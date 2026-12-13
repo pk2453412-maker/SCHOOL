@@ -20,7 +20,7 @@ type ParentDocument = {
   downloadHref: string;
 };
 
-export function ParentDocumentsPanel({ children }: { children: ChildOption[] }) {
+export function ParentDocumentsPanel({ students: children }: { students: ChildOption[] }) {
   const [selectedStudentId, setSelectedStudentId] = useState(children[0]?.id ?? "");
   const [documents, setDocuments] = useState<ParentDocument[]>([]);
   const [loading, setLoading] = useState(true);

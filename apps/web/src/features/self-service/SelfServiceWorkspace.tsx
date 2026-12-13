@@ -183,7 +183,7 @@ export function SelfServiceWorkspace({
       {kind === "PARENT" ? (
         <section aria-label="Verified child information" className="grid gap-4 md:grid-cols-2">
           <ParentResultsPanel
-            children={data.identities.children
+            students={data.identities.children
               .filter((child) => child.can_access_academics)
               .map((child) => ({
                 id: child.id,

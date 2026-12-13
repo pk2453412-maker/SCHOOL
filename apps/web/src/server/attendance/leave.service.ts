@@ -911,7 +911,7 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
 
       const startIso = app.startDate.toISOString().slice(0, 10);
       const yearCycle = app.startDate.getUTCFullYear();
-      let substituteRequirements: Array<{
+      const substituteRequirements: Array<{
         timetableEntryId: string;
         weekday: number;
         startTime: string;

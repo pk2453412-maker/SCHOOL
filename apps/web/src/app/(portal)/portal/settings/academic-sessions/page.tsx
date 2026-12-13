@@ -12,31 +12,34 @@ export default async function SchoolSettingsAcademicSessionsPage() {
   if (!actor || workspace.status !== "READY") return <AccessDeniedState />;
 
   const perms = new Set(workspace.context.permissions);
-  try {
-    const sessions = await listAcademicSessionsAdmin(actor);
-    return (
-      <PageContainer className="space-y-5 py-5">
-        <PageHeader
-          title="Academic sessions"
-          description="Manage school academic years, designate the global current session, and enforce lock policies."
-        />
-        <SchoolAcademicSessionsManager
-          canManage={perms.has("academic_sessions.update") || perms.has("academic_sessions.manage")}
-          initialSessions={sessions.map((s) => ({
-            id: s.id,
-            code: s.code,
-            name: s.name,
-            startDate: s.startDate.toISOString(),
-            endDate: s.endDate.toISOString(),
-            status: s.status,
-            isCurrent: s.isCurrent,
-            isLocked: s.isLocked,
-          }))}
-        />
-      </PageContainer>
-    );
-  } catch (error) {
-    if (error instanceof SchoolErpError && error.status === 403) return <AccessDeniedState />;
-    throw error;
-  }
+  const render = await (async () => {
+    try {
+      const sessions = await listAcademicSessionsAdmin(actor);
+      return function renderView() { return (
+        <PageContainer className="space-y-5 py-5">
+          <PageHeader
+            title="Academic sessions"
+            description="Manage school academic years, designate the global current session, and enforce lock policies."
+          />
+          <SchoolAcademicSessionsManager
+            canManage={perms.has("academic_sessions.update") || perms.has("academic_sessions.manage")}
+            initialSessions={sessions.map((s) => ({
+              id: s.id,
+              code: s.code,
+              name: s.name,
+              startDate: s.startDate.toISOString(),
+              endDate: s.endDate.toISOString(),
+              status: s.status,
+              isCurrent: s.isCurrent,
+              isLocked: s.isLocked,
+            }))}
+          />
+        </PageContainer>
+      ); };
+    } catch (error) {
+      if (error instanceof SchoolErpError && error.status === 403) return function renderView() { return <AccessDeniedState />; };
+      throw error;
+    }
+  })();
+  return render();
 }

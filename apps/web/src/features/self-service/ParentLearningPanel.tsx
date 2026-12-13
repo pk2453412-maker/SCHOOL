@@ -9,7 +9,7 @@ type ChildOption = {
   admissionNumber: string;
 };
 
-export function ParentLearningPanel({ children }: { children: ChildOption[] }) {
+export function ParentLearningPanel({ students: children }: { students: ChildOption[] }) {
   const [selectedStudentId, setSelectedStudentId] = useState(children[0]?.id ?? "");
 
   useEffect(() => {

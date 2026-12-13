@@ -43,11 +43,19 @@ bash infrastructure/scripts/verify-vps-backup.sh \
   /secure-backups/storage-<timestamp>.tar.gz.age
 ```
 
-These scripts never execute a restore. Test database recovery only into a
-separately created, empty, disposable PostgreSQL database after explicit
-operator approval. Test storage recovery into an empty staging directory,
-verify ownership and permissions, then compare checksums before any manual
-promotion. Do not restore over a live database or storage tree automatically.
+For legacy OpenSSL-encrypted `backup.sh` archives, `verify-backup.sh` invokes
+`restore.sh`, which starts a uniquely named project from
+`docker-compose.restore.yml` on an isolated internal network and restores only
+to its disposable PostgreSQL volume. Create `.env.restore` from
+`.env.restore.example`; its password is independent of every production
+credential. The script cleans up only that unique restore project. Storage is
+expanded under a temporary directory, never the live storage root.
+
+The age-based `backup-vps.sh` format is checksum/format-verified by
+`verify-vps-backup.sh`. It is not accepted by the legacy `restore.sh`; perform
+its full database and file recovery drill in an isolated recovery host, then
+run tenant-isolation and critical workflow checks there. No format check or
+successful dump command alone proves recoverability.
 
 Keep the age private identity and off-server copies under separate access
 controls. Document key rotation and ensure at least one recovery operator can

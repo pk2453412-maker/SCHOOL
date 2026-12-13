@@ -56,43 +56,43 @@ describe.skipIf(!databaseUrl)("Phase 17 Student Management PostgreSQL RLS Isolat
     await prisma.$transaction(async (tx) => {
       await applyTenantContext(tx, { schoolId: schoolAId, requestId: "stu-write-a" });
       await tx.$executeRaw`
-        INSERT INTO "branches" ("id", "school_id", "code", "name", "is_primary", "status")
-        VALUES (${branchAId}::uuid, ${schoolAId}::uuid, 'MAIN', 'Main Campus', true, 'ACTIVE'::"BranchStatus")
+        INSERT INTO "branches" ("id", "school_id", "code", "name", "is_primary", "is_active", "updated_at")
+        VALUES (${branchAId}::uuid, ${schoolAId}::uuid, 'MAIN', 'Main Campus', true, true, CURRENT_TIMESTAMP)
       `;
       await tx.$executeRaw`
         INSERT INTO "file_assets" (
           "id", "school_id", "category", "visibility", "original_filename", "mime_type",
-          "byte_size", "sha256", "storage_key"
+          "size_bytes", "checksum_sha256", "storage_key", "updated_at"
         ) VALUES (
           ${fileAssetAId}::uuid, ${schoolAId}::uuid, 'DOCUMENTS'::"FileCategory", 'PRIVATE'::"FileVisibility",
           'birth.pdf', 'application/pdf', 1024, ${"b".repeat(64)},
-          'storage/private/schools/test/students/birth.pdf'
+          ${`private/schools/${schoolAId}/documents/${fileAssetAId}.pdf`}, CURRENT_TIMESTAMP
         )
       `;
       await tx.$executeRaw`
         INSERT INTO "students" (
           "id", "school_id", "current_branch_id", "admission_number",
           "first_name", "last_name", "preferred_display_name", "normalized_name",
-          "admission_date", "status"
+          "admission_date", "status", "updated_at"
         ) VALUES (
           ${studentAId}::uuid, ${schoolAId}::uuid, ${branchAId}::uuid, 'ADM-2027-0001',
           'Aarav', 'Sharma', 'Aarav Sharma', 'aarav sharma',
-          CURRENT_DATE, 'ACTIVE'::"StudentLifecycleStatus"
+          CURRENT_DATE, 'ACTIVE'::"StudentLifecycleStatus", CURRENT_TIMESTAMP
         )
       `;
       await tx.$executeRaw`
         INSERT INTO "student_guardians" (
-          "id", "school_id", "full_name", "normalized_name", "phone", "normalized_phone", "email"
+          "id", "school_id", "full_name", "normalized_name", "phone", "normalized_phone", "email", "updated_at"
         ) VALUES (
-          ${guardianAId}::uuid, ${schoolAId}::uuid, 'Meera Sharma', 'meera sharma', '+15550101001', '15550101001', 'meera@example.test'
+          ${guardianAId}::uuid, ${schoolAId}::uuid, 'Meera Sharma', 'meera sharma', '+15550101001', '15550101001', 'meera@example.test', CURRENT_TIMESTAMP
         )
       `;
       await tx.$executeRaw`
         INSERT INTO "student_documents" (
-          "id", "school_id", "student_id", "category", "title", "file_asset_id"
+          "id", "school_id", "student_id", "category", "title", "file_asset_id", "updated_at"
         ) VALUES (
           ${docAId}::uuid, ${schoolAId}::uuid, ${studentAId}::uuid,
-          'BIRTH_CERTIFICATE'::"StudentDocumentCategory", 'Birth Certificate', ${fileAssetAId}::uuid
+          'BIRTH_CERTIFICATE'::"StudentDocumentCategory", 'Birth Certificate', ${fileAssetAId}::uuid, CURRENT_TIMESTAMP
         )
       `;
       await tx.$executeRaw`
@@ -106,11 +106,11 @@ describe.skipIf(!databaseUrl)("Phase 17 Student Management PostgreSQL RLS Isolat
       await tx.$executeRaw`
         INSERT INTO "student_certificates" (
           "id", "school_id", "student_id", "certificate_number",
-          "certificate_type", "status", "issued_snapshot", "signatory_name", "signatory_title"
+          "certificate_type", "status", "issued_snapshot", "signatory_name", "signatory_title", "updated_at"
         ) VALUES (
           ${certAId}::uuid, ${schoolAId}::uuid, ${studentAId}::uuid,
           'CERT-2027-0001', 'BONAFIDE'::"StudentCertificateType", 'ISSUED'::"StudentCertificateStatus",
-          '{"studentName":"Aarav Sharma"}'::jsonb, 'Dr. Meena Rao', 'Principal'
+          '{"studentName":"Aarav Sharma"}'::jsonb, 'Dr. Meena Rao', 'Principal', CURRENT_TIMESTAMP
         )
       `;
     });

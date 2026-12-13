@@ -10,8 +10,14 @@ test-results/
 .env
 .env.*
 !.env.example
+!.env.production.web.example
+!.env.production.worker.example
+!.env.staging.web.example
+!.env.staging.worker.example
+!.env.restore.example
 !apps/mobile/.env.example
 
+storage/app-artifacts/**
 storage/public/**
 storage/private/**
 storage/temp/**

@@ -10,6 +10,7 @@ import { Lock } from "lucide-react-native";
 import { mobileQueryClient } from "@/api/query-client";
 import { mobileApi } from "@/api/session-client";
 import { NetworkStatusBanner } from "@/components/feedback/states";
+import { AndroidSchoolAppUpdate } from "@/components/AndroidSchoolAppUpdate";
 import { AppButton, AppCard, AppScreen } from "@/components/ui/primitives";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { AppLocalizationProvider } from "@/localization/i18n";
@@ -129,6 +130,7 @@ function RootShell() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <NetworkStatusBanner isConnected={isConnected} />
+      <AndroidSchoolAppUpdate online={isConnected} />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />

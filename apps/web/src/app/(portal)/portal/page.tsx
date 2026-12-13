@@ -12,13 +12,16 @@ export default async function SchoolPortalDashboardPage() {
   const workspace = await resolveSchoolWorkspaceContext();
   if (workspace.status !== "READY") return <AccessDeniedState />;
 
-  try {
-    const dashboard = await getAuthorizedDashboardPayload({ workspace });
-    return <SchoolDashboardWorkspace workspace={workspace} initialDashboard={dashboard} />;
-  } catch (error) {
-    if (error instanceof DashboardServiceError && error.status === 403) {
-      return <AccessDeniedState />;
+  const render = await (async () => {
+    try {
+      const dashboard = await getAuthorizedDashboardPayload({ workspace });
+      return function renderView() { return <SchoolDashboardWorkspace workspace={workspace} initialDashboard={dashboard} />; };
+    } catch (error) {
+      if (error instanceof DashboardServiceError && error.status === 403) {
+        return function renderView() { return <AccessDeniedState />; };
+      }
+      throw error;
     }
-    throw error;
-  }
+  })();
+  return render();
 }

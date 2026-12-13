@@ -30,6 +30,9 @@ export async function proxy(request: NextRequest) {
   if (platformCategory !== "UNKNOWN_HOST") {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("x-arclivo-host-category", platformCategory);
+    requestHeaders.delete("x-arclivo-public-hostname");
+    requestHeaders.delete("x-arclivo-public-school-id");
+    requestHeaders.delete("x-arclivo-public-school-slug");
     requestHeaders.delete("x-forwarded-host");
     requestHeaders.set("x-forwarded-host", hostname);
     requestHeaders.set("x-forwarded-proto", process.env.NODE_ENV === "development" ? "http" : "https");
@@ -39,7 +42,8 @@ export async function proxy(request: NextRequest) {
   // Allow public school media & public form API endpoints on school domains without rewriting to /sites/*
   if (
     request.nextUrl.pathname.startsWith("/api/public/website-media/") ||
-    request.nextUrl.pathname.startsWith("/api/v1/public/")
+    request.nextUrl.pathname.startsWith("/api/v1/public/") ||
+    request.nextUrl.pathname === "/api/v1/mobile/app-update"
   ) {
     const isDevTestHost =
       process.env.NODE_ENV === "development" && hostname.endsWith(".arclivo.test");
@@ -79,6 +83,9 @@ export async function proxy(request: NextRequest) {
       requestHeaders.set("x-forwarded-host", mapping?.hostname ?? hostname);
       requestHeaders.set("x-forwarded-proto", "http");
       const path = request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname;
+      if (mapping && !mapping.isDemoFixture && /^\/(?:download-app(?:\/(?:android|iphone))?\/?|app\/[^/]+(?:\/.*)?)$/.test(path)) {
+        return NextResponse.next({ request: { headers: requestHeaders } });
+      }
       return NextResponse.rewrite(new URL(`/sites/${slug}${path}`, request.url), {
         request: { headers: requestHeaders },
       });
@@ -100,6 +107,10 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-forwarded-proto", process.env.NODE_ENV === "development" ? "http" : "https");
 
   const path = request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname;
+  // An installed PWA keeps its approved origin, including on a verified alias.
+  if (/^\/app\/[^/]+(?:\/.*)?$/.test(path)) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
   if (
     mapping.redirectToPrimary &&
     mapping.primaryHostname &&
@@ -110,6 +121,10 @@ export async function proxy(request: NextRequest) {
     target.protocol = process.env.NODE_ENV === "development" ? "http:" : "https:";
     target.port = "";
     return NextResponse.redirect(target, 308);
+  }
+
+  if (/^\/download-app(?:\/(?:android|iphone))?\/?$/.test(path)) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   const matchedRedirect = await resolvePublicRedirectForPath(mapping.schoolId, request.nextUrl.pathname);

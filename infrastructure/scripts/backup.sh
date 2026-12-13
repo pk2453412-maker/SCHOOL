@@ -5,6 +5,7 @@ set -euo pipefail
 BACKUP_ROOT="${BACKUP_ROOT:-/srv/arclivo-school/backups}"
 STORAGE_ROOT="${STORAGE_ROOT:-/srv/arclivo-school/storage}"
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.production.yml}"
+ENV_FILE="${ENV_FILE:-.env.production}"
 RETENTION_DAILY="${BACKUP_RETENTION_DAILY:-7}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT_DIR="${BACKUP_ROOT}/daily/${STAMP}"
@@ -17,7 +18,7 @@ fi
 mkdir -p "$OUT_DIR"
 
 echo "[backup] Dumping PostgreSQL (custom format)..."
-docker compose -f "$COMPOSE_FILE" exec -T postgres \
+docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T postgres \
   pg_dump -U "${POSTGRES_MIGRATION_USER:-postgres}" -d "${POSTGRES_DB:-arclivo}" -Fc \
   > "${OUT_DIR}/postgres.dump"
 

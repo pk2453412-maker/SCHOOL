@@ -16,8 +16,8 @@ export default defineConfig({
   test: {
     include: [
       "packages/**/*.test.{ts,tsx}",
-      "apps/mobile/**/*.test.{ts,tsx}",
       "apps/web/src/features/self-service/**/*.test.{ts,tsx}",
+      "apps/web/src/features/mobile-app-management/**/*.test.{ts,tsx}",
       "apps/web/src/server/lms/**/*.test.ts",
     ],
     environment: "jsdom",

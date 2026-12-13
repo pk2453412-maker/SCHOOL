@@ -26,7 +26,7 @@ describe("parent learning child selection", () => {
   it("requests learning data only for the selected verified child", async () => {
     render(
       createElement(ParentLearningPanel, {
-        children: [
+        students: [
           { id: firstChildId, name: "Asha", admissionNumber: "A-101" },
           { id: secondChildId, name: "Kabir", admissionNumber: "A-102" },
         ],

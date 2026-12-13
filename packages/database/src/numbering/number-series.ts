@@ -54,7 +54,7 @@ export async function nextTenantNumber(
       (gen_random_uuid(), ${context.schoolId}::uuid, ${context.branchId ?? null}::uuid,
        ${context.academicSessionId ?? null}::uuid, ${series.seriesKey}, ${scopeKey},
        ${series.prefix}, 1, ${series.padding}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    ON CONFLICT ("school_id", "series_key", "scope_key")
+    ON CONFLICT ("school_id", "series_key", "scope_key") WHERE "school_id" IS NOT NULL
     DO UPDATE SET
       "current_value" = "number_series"."current_value" + 1,
       "updated_at" = CURRENT_TIMESTAMP

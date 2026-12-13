@@ -16,7 +16,7 @@ export default async function ParentAcademicsPage() {
         </p>
       </header>
       <ParentResultsPanel
-        children={data.identities.children
+        students={data.identities.children
           .filter((child) => child.can_access_academics)
           .map((child) => ({
             id: child.id,
@@ -25,7 +25,7 @@ export default async function ParentAcademicsPage() {
           }))}
       />
       <ParentHomeworkPanel
-        children={data.identities.children
+        students={data.identities.children
           .filter((child) => child.can_access_academics)
           .map((child) => ({
             id: child.id,
@@ -34,7 +34,7 @@ export default async function ParentAcademicsPage() {
           }))}
       />
       <ParentLearningPanel
-        children={data.identities.children
+        students={data.identities.children
           .filter((child) => child.can_access_academics)
           .map((child) => ({
             id: child.id,

@@ -140,162 +140,165 @@ export async function SchoolCmsPortalView({
   const meta = SECTION_META[mode];
   const data: SchoolCmsPortalData = {};
 
-  try {
-    if (mode === "dashboard") {
-      const [dashboard, entries] = await Promise.all([
-        getSchoolCmsDashboardMetrics(),
-        listSimpleCmsTable("cms_content_entries"),
-      ]);
-      data.metrics = dashboard.metrics;
-      data.recentActivity = dashboard.recentActivity;
-      data.entries = mapContentEntries(entries);
-    } else if (mode === "school-info") {
-      const rows = await listSchoolProfiles();
-      data.schoolProfile = rows[0] ? serializeRecord(rows[0]) : null;
-    } else if (mode === "profiles") {
-      const [principals, directors] = await Promise.all([
-        listStaffProfiles("PRINCIPAL"),
-        listStaffProfiles("DIRECTOR"),
-      ]);
-      data.profiles = serializeRows([...principals, ...directors]);
-    } else if (mode === "teachers") {
-      const [management, teachers] = await Promise.all([
-        listStaffProfiles("MANAGEMENT"),
-        listStaffProfiles("TEACHER"),
-      ]);
-      data.profiles = serializeRows([...management, ...teachers]);
-    } else if (mode === "notices") {
-      const notices = serializeRows(await listNotices());
-      data.notices = notices;
-      if (itemId) {
-        data.editingNotice = notices.find((n) => String(n.id) === itemId) ?? null;
+  const render = await (async () => {
+    try {
+      if (mode === "dashboard") {
+        const [dashboard, entries] = await Promise.all([
+          getSchoolCmsDashboardMetrics(),
+          listSimpleCmsTable("cms_content_entries"),
+        ]);
+        data.metrics = dashboard.metrics;
+        data.recentActivity = dashboard.recentActivity;
+        data.entries = mapContentEntries(entries);
+      } else if (mode === "school-info") {
+        const rows = await listSchoolProfiles();
+        data.schoolProfile = rows[0] ? serializeRecord(rows[0]) : null;
+      } else if (mode === "profiles") {
+        const [principals, directors] = await Promise.all([
+          listStaffProfiles("PRINCIPAL"),
+          listStaffProfiles("DIRECTOR"),
+        ]);
+        data.profiles = serializeRows([...principals, ...directors]);
+      } else if (mode === "teachers") {
+        const [management, teachers] = await Promise.all([
+          listStaffProfiles("MANAGEMENT"),
+          listStaffProfiles("TEACHER"),
+        ]);
+        data.profiles = serializeRows([...management, ...teachers]);
+      } else if (mode === "notices") {
+        const notices = serializeRows(await listNotices());
+        data.notices = notices;
+        if (itemId) {
+          data.editingNotice = notices.find((n) => String(n.id) === itemId) ?? null;
+        }
+      } else if (mode === "events") {
+        data.events = serializeRows(await listEvents());
+      } else if (mode === "calendar") {
+        data.calendarEntries = serializeRows(await listCalendarEntries());
+      } else if (mode === "gallery") {
+        data.albums = serializeRows(await listGalleryAlbums());
+      } else if (mode === "videos") {
+        data.moduleRows = serializeRows(await listSimpleCmsTable("public_videos"));
+      } else if (mode === "academics") {
+        data.moduleRows = serializeRows(await listSimpleCmsTable("academic_programs"));
+      } else if (mode === "facilities") {
+        data.moduleRows = serializeRows(await listSimpleCmsTable("public_facilities"));
+      } else if (mode === "achievements") {
+        data.moduleRows = serializeRows(await listSimpleCmsTable("public_achievements"));
+      } else if (mode === "testimonials") {
+        data.moduleRows = serializeRows(await listSimpleCmsTable("public_testimonials"));
+      } else if (mode === "fees") {
+        data.moduleRows = serializeRows(await listSimpleCmsTable("public_fee_information"));
+      } else if (mode === "downloads") {
+        const [rows, docs] = await Promise.all([listSimpleCmsTable("public_downloads"), listUploadedDocumentOptions()]);
+        data.moduleRows = serializeRows(rows);
+        data.uploadedFileOptions = docs;
+      } else if (mode === "disclosures") {
+        const [rows, docs] = await Promise.all([listSimpleCmsTable("disclosure_documents"), listUploadedDocumentOptions()]);
+        data.moduleRows = serializeRows(rows);
+        data.uploadedFileOptions = docs;
+      } else if (mode === "careers") {
+        const [jobs, apps] = await Promise.all([listSimpleCmsTable("job_openings"), listCareerApplications()]);
+        data.moduleRows = serializeRows(jobs);
+        data.careerApplications = serializeRows(apps);
+      } else if (mode === "alumni") {
+        data.moduleRows = serializeRows(await listSimpleCmsTable("alumni_profiles"));
+      } else if (mode === "admissions-settings") {
+        const cfg = await getSchoolAdmissionConfig();
+        data.admissionConfig = cfg ? serializeRecord(cfg) : null;
+      } else if (mode === "admissions-enquiries") {
+        data.admissionEnquiries = serializeRows(await listAdmissionEnquiries());
+      } else if (mode === "admissions-applications") {
+        data.admissionApplications = serializeRows(await listAdmissionApplications());
+      } else if (mode === "admissions-application-detail" && itemId) {
+        const detail = await getAdmissionApplicationDetail(itemId);
+        data.applicationDetail = detail
+          ? serializeRecord({
+              ...detail.application,
+              documents: detail.documents,
+              history: detail.history,
+            })
+          : null;
+      } else if (mode === "admissions-forms") {
+        data.admissionForms = serializeRows(await listAdmissionFormDefinitions());
+      } else if (mode === "contact-enquiries") {
+        data.contactEnquiries = serializeRows(await listContactEnquiries());
+      } else if (mode === "media-consents") {
+        data.mediaConsents = serializeRows(await listMediaConsents());
+      } else if (mode === "approvals") {
+        const entries = mapContentEntries(await listSimpleCmsTable("cms_content_entries"));
+        data.entries = entries;
+        if (entries[0]) {
+          const rawRevs = serializeRows(await listEntryRevisions(entries[0].id));
+          data.revisions = rawRevs.map((rev): CmsRevisionRecord => ({
+            id: String(rev.id),
+            entryId: String(rev.entry_id ?? entries[0]!.id),
+            version: Number(rev.version ?? 1),
+            status: (rev.status as CmsApprovalStatus) ?? "DRAFT",
+            changeSummary: rev.change_summary ? String(rev.change_summary) : null,
+            snapshot: (rev.snapshot as Record<string, unknown>) ?? {},
+            authorUserId: rev.author_user_id ? String(rev.author_user_id) : null,
+            createdAt: String(rev.created_at ?? new Date().toISOString()),
+          }));
+        }
       }
-    } else if (mode === "events") {
-      data.events = serializeRows(await listEvents());
-    } else if (mode === "calendar") {
-      data.calendarEntries = serializeRows(await listCalendarEntries());
-    } else if (mode === "gallery") {
-      data.albums = serializeRows(await listGalleryAlbums());
-    } else if (mode === "videos") {
-      data.moduleRows = serializeRows(await listSimpleCmsTable("public_videos"));
-    } else if (mode === "academics") {
-      data.moduleRows = serializeRows(await listSimpleCmsTable("academic_programs"));
-    } else if (mode === "facilities") {
-      data.moduleRows = serializeRows(await listSimpleCmsTable("public_facilities"));
-    } else if (mode === "achievements") {
-      data.moduleRows = serializeRows(await listSimpleCmsTable("public_achievements"));
-    } else if (mode === "testimonials") {
-      data.moduleRows = serializeRows(await listSimpleCmsTable("public_testimonials"));
-    } else if (mode === "fees") {
-      data.moduleRows = serializeRows(await listSimpleCmsTable("public_fee_information"));
-    } else if (mode === "downloads") {
-      const [rows, docs] = await Promise.all([listSimpleCmsTable("public_downloads"), listUploadedDocumentOptions()]);
-      data.moduleRows = serializeRows(rows);
-      data.uploadedFileOptions = docs;
-    } else if (mode === "disclosures") {
-      const [rows, docs] = await Promise.all([listSimpleCmsTable("disclosure_documents"), listUploadedDocumentOptions()]);
-      data.moduleRows = serializeRows(rows);
-      data.uploadedFileOptions = docs;
-    } else if (mode === "careers") {
-      const [jobs, apps] = await Promise.all([listSimpleCmsTable("job_openings"), listCareerApplications()]);
-      data.moduleRows = serializeRows(jobs);
-      data.careerApplications = serializeRows(apps);
-    } else if (mode === "alumni") {
-      data.moduleRows = serializeRows(await listSimpleCmsTable("alumni_profiles"));
-    } else if (mode === "admissions-settings") {
-      const cfg = await getSchoolAdmissionConfig();
-      data.admissionConfig = cfg ? serializeRecord(cfg) : null;
-    } else if (mode === "admissions-enquiries") {
-      data.admissionEnquiries = serializeRows(await listAdmissionEnquiries());
-    } else if (mode === "admissions-applications") {
-      data.admissionApplications = serializeRows(await listAdmissionApplications());
-    } else if (mode === "admissions-application-detail" && itemId) {
-      const detail = await getAdmissionApplicationDetail(itemId);
-      data.applicationDetail = detail
-        ? serializeRecord({
-            ...detail.application,
-            documents: detail.documents,
-            history: detail.history,
-          })
-        : null;
-    } else if (mode === "admissions-forms") {
-      data.admissionForms = serializeRows(await listAdmissionFormDefinitions());
-    } else if (mode === "contact-enquiries") {
-      data.contactEnquiries = serializeRows(await listContactEnquiries());
-    } else if (mode === "media-consents") {
-      data.mediaConsents = serializeRows(await listMediaConsents());
-    } else if (mode === "approvals") {
-      const entries = mapContentEntries(await listSimpleCmsTable("cms_content_entries"));
-      data.entries = entries;
-      if (entries[0]) {
-        const rawRevs = serializeRows(await listEntryRevisions(entries[0].id));
-        data.revisions = rawRevs.map((rev): CmsRevisionRecord => ({
-          id: String(rev.id),
-          entryId: String(rev.entry_id ?? entries[0]!.id),
-          version: Number(rev.version ?? 1),
-          status: (rev.status as CmsApprovalStatus) ?? "DRAFT",
-          changeSummary: rev.change_summary ? String(rev.change_summary) : null,
-          snapshot: (rev.snapshot as Record<string, unknown>) ?? {},
-          authorUserId: rev.author_user_id ? String(rev.author_user_id) : null,
-          createdAt: String(rev.created_at ?? new Date().toISOString()),
-        }));
-      }
-    }
 
-    return (
-      <SchoolWebsiteShell basePath={basePath} permissions={permissions.length > 0 ? permissions : undefined}>
-        <PageContainer className="space-y-6">
-          <PageHeader
-            eyebrow="Website CMS"
-            title={meta.title}
-            description={meta.description}
-            actions={
-              <div className="flex flex-wrap gap-2">
-                <Link
-                  href={basePath}
-                  className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
-                >
-                  Website Studio
-                </Link>
-                <Link
-                  href={`${basePath}/cms`}
-                  className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
-                >
-                  CMS Dashboard
-                </Link>
-              </div>
-            }
-          />
-          <SchoolCmsPortalClient
-            mode={mode}
-            basePath={basePath}
-            schoolId={actor.schoolId}
-            currentUserId={actor.userId}
-            data={data}
-          />
-        </PageContainer>
-      </SchoolWebsiteShell>
-    );
-  } catch (error) {
-    if (error instanceof CmsServiceError && error.status === 403) {
-      return (
+      return function renderView() { return (
         <SchoolWebsiteShell basePath={basePath} permissions={permissions.length > 0 ? permissions : undefined}>
-          <PageContainer>
-            <AccessDeniedState />
+          <PageContainer className="space-y-6">
+            <PageHeader
+              eyebrow="Website CMS"
+              title={meta.title}
+              description={meta.description}
+              actions={
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={basePath}
+                    className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+                  >
+                    Website Studio
+                  </Link>
+                  <Link
+                    href={`${basePath}/cms`}
+                    className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+                  >
+                    CMS Dashboard
+                  </Link>
+                </div>
+              }
+            />
+            <SchoolCmsPortalClient
+              mode={mode}
+              basePath={basePath}
+              schoolId={actor.schoolId}
+              currentUserId={actor.userId}
+              data={data}
+            />
           </PageContainer>
         </SchoolWebsiteShell>
-      );
+      ); };
+    } catch (error) {
+      if (error instanceof CmsServiceError && error.status === 403) {
+        return function renderView() { return (
+          <SchoolWebsiteShell basePath={basePath} permissions={permissions.length > 0 ? permissions : undefined}>
+            <PageContainer>
+              <AccessDeniedState />
+            </PageContainer>
+          </SchoolWebsiteShell>
+        ); };
+      }
+      return function renderView() { return (
+        <SchoolWebsiteShell basePath={basePath} permissions={permissions.length > 0 ? permissions : undefined}>
+          <PageContainer>
+            <InlineAlert variant="error" title="Unable to load CMS module">
+              {error instanceof Error ? error.message : "Unexpected CMS module loading error."}
+            </InlineAlert>
+          </PageContainer>
+        </SchoolWebsiteShell>
+      ); };
     }
-    return (
-      <SchoolWebsiteShell basePath={basePath} permissions={permissions.length > 0 ? permissions : undefined}>
-        <PageContainer>
-          <InlineAlert variant="error" title="Unable to load CMS module">
-            {error instanceof Error ? error.message : "Unexpected CMS module loading error."}
-          </InlineAlert>
-        </PageContainer>
-      </SchoolWebsiteShell>
-    );
-  }
+  })();
+  return render();
 }
 
 export function resolvePortalCmsRoute(

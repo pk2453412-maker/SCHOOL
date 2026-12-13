@@ -17,30 +17,33 @@ export default async function SchoolSearchPage({
   const query = sp.q ?? "";
   const category = sp.category ?? "";
 
-  try {
-    const result = await executeGlobalErpSearch({
-      workspace,
-      query,
-      category: category || null,
-      bypassRateLimit: true,
-    });
-    return (
-      <PageContainer className="space-y-5 py-5">
-        <PageHeader
-          title="Global school ERP search"
-          description="Search permitted navigation modules, branches, users, website pages, notices, admissions, invoices, and support tickets."
-        />
-        <GlobalSearchPageClient
-          initialQuery={query}
-          initialCategory={category}
-          initialResult={result}
-        />
-      </PageContainer>
-    );
-  } catch (error) {
-    if (error instanceof SearchServiceError && error.status === 403) {
-      return <AccessDeniedState />;
+  const render = await (async () => {
+    try {
+      const result = await executeGlobalErpSearch({
+        workspace,
+        query,
+        category: category || null,
+        bypassRateLimit: true,
+      });
+      return function renderView() { return (
+        <PageContainer className="space-y-5 py-5">
+          <PageHeader
+            title="Global school ERP search"
+            description="Search permitted navigation modules, branches, users, website pages, notices, admissions, invoices, and support tickets."
+          />
+          <GlobalSearchPageClient
+            initialQuery={query}
+            initialCategory={category}
+            initialResult={result}
+          />
+        </PageContainer>
+      ); };
+    } catch (error) {
+      if (error instanceof SearchServiceError && error.status === 403) {
+        return function renderView() { return <AccessDeniedState />; };
+      }
+      throw error;
     }
-    throw error;
-  }
+  })();
+  return render();
 }

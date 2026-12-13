@@ -2,6 +2,7 @@
 set -euo pipefail
 
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.production.yml}"
+ENV_FILE="${ENV_FILE:-.env.production}"
 TARGET_IMAGE="${1:-}"
 HISTORY_FILE="${BACKUP_ROOT:-/srv/arclivo-school/backups}/deployment-history.log"
 
@@ -16,7 +17,7 @@ echo "NOTICE: Application rollback does NOT automatically revert forward-applied
 echo "Verify schema backward compatibility or restore a verified backup via infrastructure/scripts/restore.sh if required."
 
 export ARCLIVO_WEB_IMAGE="$TARGET_IMAGE"
-docker compose -f "$COMPOSE_FILE" up -d --no-deps web
+docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --no-deps web
 bash infrastructure/scripts/health-check.sh
 
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) rollback_target=${TARGET_IMAGE} status=ROLLED_BACK" >> "$HISTORY_FILE"

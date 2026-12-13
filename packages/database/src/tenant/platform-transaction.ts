@@ -24,6 +24,7 @@ export async function withPlatformTransaction<Result>(
   prisma: PrismaClient,
   context: PlatformContext,
   operation: (transaction: Prisma.TransactionClient) => Promise<Result>,
+  options?: { timeout: number },
 ): Promise<Result> {
   const validatedContext = platformContextSchema.parse(context);
   return prisma.$transaction(async (transaction) => {
@@ -40,5 +41,5 @@ export async function withPlatformTransaction<Result>(
       throw new TenantAccessError("Platform membership is inactive");
     }
     return operation(transaction);
-  });
+  }, options);
 }

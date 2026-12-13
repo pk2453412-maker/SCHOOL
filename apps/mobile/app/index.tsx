@@ -69,9 +69,18 @@ export default function BootstrapScreen() {
 
       const storedRefresh = await readRefreshTokenSecurely().catch(() => null);
       if (!active) return;
+      if (env.brandedApp && env.schoolCode && env.schoolName) {
+        useAuthStore.getState().setSelectedSchool({
+          schoolCode: env.schoolCode,
+          schoolName: env.schoolName,
+          logoUrl: null,
+          supportedLoginMethods: ["school-code", "email"],
+        });
+      }
+      const authRoute = env.brandedApp ? "/(auth)/login" : "/(auth)/school-select";
 
       if (!storedRefresh) {
-        router.replace("/(auth)/school-select");
+        router.replace(authRoute);
         return;
       }
 
@@ -80,7 +89,7 @@ export default function BootstrapScreen() {
       if (!active) return;
 
       if (!refreshedToken) {
-        router.replace("/(auth)/school-select");
+        router.replace(env.brandedApp ? "/(auth)/login" : "/(auth)/school-select");
         return;
       }
 
@@ -100,7 +109,7 @@ export default function BootstrapScreen() {
         }
       } catch {
         if (!active) return;
-        router.replace("/(auth)/school-select");
+        router.replace(env.brandedApp ? "/(auth)/login" : "/(auth)/school-select");
       }
     }
 

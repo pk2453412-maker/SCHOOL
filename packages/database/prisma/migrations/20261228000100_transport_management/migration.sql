@@ -54,6 +54,7 @@ CREATE UNIQUE INDEX "transport_vehicle_documents_id_school_id_key" ON "transport
 CREATE INDEX "transport_vehicle_documents_school_vehicle_expiry_idx" ON "transport_vehicle_documents"("school_id", "vehicle_id", "expires_at");
 
 CREATE TABLE "transport_routes" (
+  CONSTRAINT "transport_routes_id_school_id_key" UNIQUE ("id", "school_id"),
   "id" UUID NOT NULL,
   "school_id" UUID NOT NULL,
   "branch_id" UUID,
@@ -76,7 +77,6 @@ CREATE TABLE "transport_routes" (
   CONSTRAINT "transport_routes_days_check" CHECK (cardinality("service_days") BETWEEN 1 AND 7),
   CONSTRAINT "transport_routes_dates_check" CHECK ("effective_until" IS NULL OR "effective_until" >= "effective_from")
 );
-CREATE UNIQUE INDEX "transport_routes_id_school_id_key" ON "transport_routes"("id", "school_id");
 CREATE UNIQUE INDEX "transport_routes_school_code_version_key" ON "transport_routes"("school_id", "code", "version");
 CREATE INDEX "transport_routes_school_branch_active_from_idx" ON "transport_routes"("school_id", "branch_id", "is_active", "effective_from");
 

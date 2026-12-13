@@ -6,6 +6,7 @@ const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock("@arclivo/api-client", () => ({ portalApi: { get } }));
 
+import { PortalLocaleProvider } from "./PortalLocaleProvider";
 import { ParentFinanceCenter } from "./ParentFinanceCenter";
 
 const children = [
@@ -51,12 +52,20 @@ describe("parent fee history", () => {
             },
           },
         ],
+        onlinePaymentOrders: [],
+        onlinePaymentProviders: [],
       }),
     );
   });
 
   it("loads only the selected child's ledger and displays its verified receipt link", async () => {
-    render(createElement(ParentFinanceCenter, { children }));
+    render(
+      createElement(
+        PortalLocaleProvider,
+        null,
+        createElement(ParentFinanceCenter, { students: children }),
+      ),
+    );
     expect(await screen.findByText("INV-001 · OVERDUE")).toBeTruthy();
     expect(screen.queryByText(/DRAFT-PRIVATE/)).toBeNull();
     expect(screen.getByRole("link", { name: "Receipt" }).getAttribute("href")).toBe(

@@ -21,7 +21,7 @@ type Assignment = {
 
 type GuardianChildOption = { id: string; name: string; admissionNumber: string };
 
-export function ParentHomeworkPanel({ children }: { children: GuardianChildOption[] }) {
+export function ParentHomeworkPanel({ students: children }: { students: GuardianChildOption[] }) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [loading, setLoading] = useState(true);

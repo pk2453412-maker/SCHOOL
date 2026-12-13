@@ -21,7 +21,7 @@ COPY apps/worker ./apps/worker
 
 RUN pnpm --filter @arclivo/database generate
 
-FROM node:24-bookworm-slim AS runner
+FROM base AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

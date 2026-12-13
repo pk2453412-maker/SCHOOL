@@ -262,8 +262,8 @@ export async function uploadSchoolWebsiteMedia(
   const directoryPath = getSchoolStorageDirectory(root, "public", context.schoolId, category);
   const absolutePath = resolveSafeStoragePath(root, ...storageKey.split("/"));
 
-  let consentStatus = input.consentStatus ?? "PENDING";
-  let approvedForPublic = Boolean(input.approvedForPublic);
+  const consentStatus = input.consentStatus ?? "PENDING";
+  const approvedForPublic = Boolean(input.approvedForPublic);
   if (approvedForPublic && consentStatus === "PENDING") {
     throw new WebsiteMediaError(
       "Public media approval requires consent status VERIFIED or NOT_REQUIRED.",

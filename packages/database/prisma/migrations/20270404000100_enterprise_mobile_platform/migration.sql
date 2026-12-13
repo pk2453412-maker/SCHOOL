@@ -272,13 +272,13 @@ INSERT INTO "permissions" (
   (gen_random_uuid(), 'school.mobile.manage', 'School Mobile Manage', 'Allows configuring school mobile branding, enabled mobile modules, and push policies.', 'school.mobile', 'manage', ARRAY['SCHOOL'::"AuthorizationScope"], ARRAY['SCHOOL'::"RoleContext"], 'HIGH'::"PermissionRisk", false, 'IMPLEMENTED'::"PermissionStatus", CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT ("key") DO UPDATE SET "status" = 'IMPLEMENTED'::"PermissionStatus", "updated_at" = CURRENT_TIMESTAMP;
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['PLATFORM'::"AuthorizationScope"]
 FROM "roles" r CROSS JOIN "permissions" p
 WHERE r."key" = 'SUPER_ADMIN' AND p."module" = 'platform.mobile'
 ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['SCHOOL'::"AuthorizationScope"]
 FROM "roles" r CROSS JOIN "permissions" p
 WHERE r."key" IN ('SCHOOL_OWNER', 'SCHOOL_ADMIN') AND p."module" = 'school.mobile'

@@ -17,6 +17,11 @@ export interface VerifiedRequestSessionContext {
   rawSessionToken: string | null;
 }
 
+type VerifiedSchoolRequestActor = VerifiedSchoolActor & {
+  schoolId: string;
+  membershipId: string;
+};
+
 export async function getVerifiedRequestSession(): Promise<VerifiedRequestSessionContext | null> {
   const rawCookieToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   if (rawCookieToken) {
@@ -35,7 +40,7 @@ export async function getVerifiedRequestSession(): Promise<VerifiedRequestSessio
   return { session: bearerSession, authMode: "BEARER", rawSessionToken: null };
 }
 
-export async function getVerifiedSchoolActor(): Promise<VerifiedSchoolActor | null> {
+export async function getVerifiedSchoolActor(): Promise<VerifiedSchoolRequestActor | null> {
   const verified = await getVerifiedRequestSession();
   const session = verified?.session;
   if (!session?.schoolId || !session.membershipId) return null;
@@ -49,7 +54,7 @@ export async function getVerifiedSchoolActor(): Promise<VerifiedSchoolActor | nu
 }
 
 export async function getVerifiedSchoolActorWithSession(): Promise<{
-  actor: VerifiedSchoolActor;
+  actor: VerifiedSchoolRequestActor;
   session: CurrentAuthSession;
   authMode: "COOKIE" | "BEARER";
   rawSessionToken: string | null;

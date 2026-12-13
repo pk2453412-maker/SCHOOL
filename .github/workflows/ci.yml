@@ -36,21 +36,24 @@ jobs:
           DATABASE_MIGRATION_URL: postgresql://postgres:postgres@127.0.0.1:5432/arclivo_ci
         run: pnpm db:validate
 
-      - name: Generate Prisma client and run TypeScript typechecks
-        run: |
-          pnpm db:generate
-          pnpm --filter @arclivo/web typecheck
-          pnpm --filter @arclivo/mobile typecheck
-          pnpm --filter @arclivo/api-client typecheck
-          pnpm --filter @arclivo/portal-core typecheck
+      - name: Generate Prisma client
+        run: pnpm db:generate
 
-      - name: Run unit tests across workspace packages
+      - name: Lint the workspace
+        run: pnpm lint
+
+      - name: Typecheck the workspace
         run: |
-          npx vitest run packages/api-client/src/index.test.ts packages/portal-core/src/index.test.ts packages/auth/src packages/permissions/src/engine/policy-evaluator.test.ts
-          pnpm --filter @arclivo/mobile test
+          pnpm typecheck
+
+      - name: Run all unit and security tests
+        run: |
+          pnpm test
+          pnpm test:mobile
+          pnpm test:security
 
       - name: Build Next.js production bundle
-        run: pnpm --filter @arclivo/web build
+        run: pnpm build
 
       - name: Export Android JS verification bundle
         run: pnpm --filter @arclivo/mobile export:android

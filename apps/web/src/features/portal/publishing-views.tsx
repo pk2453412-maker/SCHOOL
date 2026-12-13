@@ -191,77 +191,80 @@ export async function SchoolPublishingView({
   const grants = await getEffectivePermissions(actor).catch(() => []);
   const permissions = grants.map((g) => g.permissionKey);
 
-  try {
-    const websiteMeta = await withTenantTransaction(
-      getPrismaClient(),
-      { schoolId: actor.schoolId, actorId: actor.userId },
-      async (tx) =>
-        tx.website.findUnique({
-          where: { schoolId: actor.schoolId! },
-          include: { school: { select: { name: true } } },
-        }),
-    );
-    if (!websiteMeta) {
-      return (
+  const render = await (async () => {
+    try {
+      const websiteMeta = await withTenantTransaction(
+        getPrismaClient(),
+        { schoolId: actor.schoolId, actorId: actor.userId },
+        async (tx) =>
+          tx.website.findUnique({
+            where: { schoolId: actor.schoolId! },
+            include: { school: { select: { name: true } } },
+          }),
+      );
+      if (!websiteMeta) {
+        return function renderView() { return (
+          <SchoolWebsiteShell basePath={basePath} permissions={permissions.length ? permissions : undefined}>
+            <PageContainer>
+              <InlineAlert variant="warning" title="Website not initialized">
+                Create your website draft in Visual Builder or Appearance before managing releases or SEO.
+              </InlineAlert>
+            </PageContainer>
+          </SchoolWebsiteShell>
+        ); };
+      }
+
+      const clientProps = await loadPublishingClientProps({
+        mode,
+        websiteId: websiteMeta.id,
+        schoolName: websiteMeta.school.name,
+        currentUserId: actor.userId,
+        baseRoutePrefix: basePath,
+        releaseId,
+      });
+
+      return function renderView() { return (
+        <SchoolWebsiteShell basePath={basePath} permissions={permissions.length ? permissions : undefined}>
+          <PageContainer className="space-y-6">
+            <PageHeader
+              eyebrow="Website Publishing & Technical SEO"
+              title={websiteMeta.name}
+              description="Immutable releases, pre-publish verification, rollbacks, sitemaps, redirects, SEO audits, and aggregate traffic."
+              actions={
+                <Link
+                  href={basePath}
+                  className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+                >
+                  Website Studio
+                </Link>
+              }
+            />
+            <WebsitePublishingPortalClient {...clientProps} />
+          </PageContainer>
+        </SchoolWebsiteShell>
+      ); };
+    } catch (error) {
+      if (error instanceof WebsitePublishingError && error.status === 403) {
+        return function renderView() { return (
+          <SchoolWebsiteShell basePath={basePath} permissions={permissions.length ? permissions : undefined}>
+            <PageContainer>
+              <AccessDeniedState />
+            </PageContainer>
+          </SchoolWebsiteShell>
+        ); };
+      }
+      return function renderView() { return (
         <SchoolWebsiteShell basePath={basePath} permissions={permissions.length ? permissions : undefined}>
           <PageContainer>
-            <InlineAlert variant="warning" title="Website not initialized">
-              Create your website draft in Visual Builder or Appearance before managing releases or SEO.
+            <InlineAlert variant="error" title="Publishing view unavailable">
+              {error instanceof Error ? error.message : "Failed to load website publishing details."}
             </InlineAlert>
           </PageContainer>
         </SchoolWebsiteShell>
-      );
+      ); };
     }
-
-    const clientProps = await loadPublishingClientProps({
-      mode,
-      websiteId: websiteMeta.id,
-      schoolName: websiteMeta.school.name,
-      currentUserId: actor.userId,
-      baseRoutePrefix: basePath,
-      releaseId,
-    });
-
-    return (
-      <SchoolWebsiteShell basePath={basePath} permissions={permissions.length ? permissions : undefined}>
-        <PageContainer className="space-y-6">
-          <PageHeader
-            eyebrow="Website Publishing & Technical SEO"
-            title={websiteMeta.name}
-            description="Immutable releases, pre-publish verification, rollbacks, sitemaps, redirects, SEO audits, and aggregate traffic."
-            actions={
-              <Link
-                href={basePath}
-                className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
-              >
-                Website Studio
-              </Link>
-            }
-          />
-          <WebsitePublishingPortalClient {...clientProps} />
-        </PageContainer>
-      </SchoolWebsiteShell>
-    );
-  } catch (error) {
-    if (error instanceof WebsitePublishingError && error.status === 403) {
-      return (
-        <SchoolWebsiteShell basePath={basePath} permissions={permissions.length ? permissions : undefined}>
-          <PageContainer>
-            <AccessDeniedState />
-          </PageContainer>
-        </SchoolWebsiteShell>
-      );
-    }
-    return (
-      <SchoolWebsiteShell basePath={basePath} permissions={permissions.length ? permissions : undefined}>
-        <PageContainer>
-          <InlineAlert variant="error" title="Publishing view unavailable">
-            {error instanceof Error ? error.message : "Failed to load website publishing details."}
-          </InlineAlert>
-        </PageContainer>
-      </SchoolWebsiteShell>
-    );
-  }
+  })();
+  return render();
 }
 
 export function resolvePortalSeoRoute(slug?: readonly string[]): PublishingPortalMode | null {

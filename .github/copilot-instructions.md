@@ -565,3 +565,15 @@
 497. Enforce server maintenance (`503`) and minimum-supported mobile version (`426`/config) checks gracefully without discarding preserved user offline drafts or private session cleanups.
 498. Isolate all offline drafts and temporary downloaded documents strictly per authenticated `(userId, schoolId)` tuple and purge sensitive caches immediately on sign-out, account switch, or session revocation.
 499. Request only minimum necessary device permissions (`CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`) on feature activation and remain functional when optional permissions are declined.
+
+## White-label application distribution
+
+500. Keep one Expo master, one common Next.js PWA engine, one API, and one PostgreSQL tenant architecture.
+501. Generate a unique Android package and iPhone PWA identity for each school. Distribute them through verified school sites with separate installation actions.
+502. Direct distribution must work without Google Play or App Store publication. iPhone installation uses the approved web app and Safari.
+503. Preserve existing Android package and signing identity. Increase version codes for upgrades, verify the actual APK and its checksum, and require approval before publication.
+504. Keep signing keys, build workspaces, and APK artifacts in appropriately isolated VPS locations. PostgreSQL owns release state.
+505. Keep stable PWA origins, manifest identities and scopes. Review service worker and API compatibility before activation or restoration.
+506. Preserve ERP authentication and permissions. Prevent cross-school asset or cache exposure. Respect the operating system’s installation prompts and normal security checks.
+507. Keep event definitions distinct and report missing evidence as unavailable. APK requests, streamed responses, standalone launches, and authenticated activations measure different behavior.
+508. Run restricted PostgreSQL integration and security checks. Report browser, signed APK, Android device and iPhone device verification separately.

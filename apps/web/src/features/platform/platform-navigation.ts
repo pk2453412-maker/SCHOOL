@@ -160,6 +160,13 @@ export const platformNavigation: NavigationSection[] = [
         permission: "platform.mobile.view",
       },
       {
+        id: "white-label-mobile-apps",
+        label: "White-label school apps",
+        href: "/admin/mobile-apps",
+        icon: "reports",
+        permission: "platform.mobile.view",
+      },
+      {
         id: "automation-overview",
         label: "Automation engine",
         href: "/admin/automation",

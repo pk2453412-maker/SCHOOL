@@ -9,6 +9,10 @@ export interface MobilePublicEnvironment {
   channel: MobileReleaseChannel;
   appVersion: string;
   easProjectId: string | null;
+  schoolId: string | null;
+  schoolCode: string | null;
+  schoolName: string | null;
+  brandedApp: boolean;
 }
 
 function normalizeUrl(raw: string | undefined, fallback: string, allowHttpInDev: boolean): string {
@@ -61,5 +65,14 @@ export function getMobilePublicEnvironment(): MobilePublicEnvironment {
       (process.env.EXPO_PUBLIC_EAS_PROJECT_ID ??
         (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId) ||
       null,
+    schoolId:
+      (process.env.EXPO_PUBLIC_SCHOOL_ID ??
+        (Constants.expoConfig?.extra as { schoolId?: string | null } | undefined)?.schoolId) ||
+      null,
+    schoolCode: process.env.EXPO_PUBLIC_SCHOOL_CODE ?? null,
+    schoolName: process.env.EXPO_PUBLIC_SCHOOL_NAME ?? null,
+    brandedApp:
+      Boolean(process.env.EXPO_PUBLIC_SCHOOL_ID) ||
+      Boolean((Constants.expoConfig?.extra as { brandedApp?: boolean } | undefined)?.brandedApp),
   };
 }

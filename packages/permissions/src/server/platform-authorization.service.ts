@@ -179,6 +179,8 @@ export async function authorizePlatformPermissionInTransaction(
     actor: VerifiedPlatformActor;
     permission: string;
     requestId?: string;
+    /** Persisted authorization time of a server-scheduled action. Never set from request input. */
+    scheduledAuthorizationTime?: Date;
   },
 ): Promise<AuthorizationDecision> {
   const requestId = input.requestId ?? randomUUID();
@@ -210,6 +212,7 @@ export async function authorizePlatformPermissionInTransaction(
 
   if (!version) throw new Error("Platform authorization version is not initialized");
   const policyVersion = version.version;
+  const factorReference = input.scheduledAuthorizationTime ?? now;
   const snapshot = await readPlatformSnapshot(transaction, {
     platformMembershipId,
     policyVersion,
@@ -228,8 +231,9 @@ export async function authorizePlatformPermissionInTransaction(
       context: "PLATFORM",
       twoFactorVerified:
         input.actor.twoFactorVerifiedAt !== null &&
-        input.actor.twoFactorVerifiedAt.getTime() <= now.getTime() &&
-        now.getTime() - input.actor.twoFactorVerifiedAt.getTime() <= recentTwoFactorWindowMs,
+        factorReference.getTime() <= now.getTime() &&
+        input.actor.twoFactorVerifiedAt.getTime() <= factorReference.getTime() &&
+        factorReference.getTime() - input.actor.twoFactorVerifiedAt.getTime() <= recentTwoFactorWindowMs,
       twoFactorRequired: snapshot.requiresTwoFactor,
       grants: snapshot.grants,
       denies: snapshot.denies,

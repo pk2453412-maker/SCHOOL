@@ -12,22 +12,44 @@ const PORTAL_HOST = (() => {
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appEnv = process.env.EXPO_PUBLIC_APP_ENV ?? "development";
   const appName = process.env.EXPO_PUBLIC_APP_NAME ?? "Arclivo School Cloud";
+  const schoolId = process.env.EXPO_PUBLIC_SCHOOL_ID;
+  const brandedApp = Boolean(schoolId && process.env.EXPO_PUBLIC_ANDROID_PACKAGE);
+  const androidPackage =
+    process.env.EXPO_PUBLIC_ANDROID_PACKAGE ??
+    "com.arclivolabs.schoolcloud";
+  const appVersion = process.env.EXPO_PUBLIC_APP_VERSION ?? "1.0.0";
+  const versionCode = Number.parseInt(
+    process.env.EXPO_PUBLIC_APP_VERSION_CODE ?? "1",
+    10,
+  );
+  const primaryColor =
+    process.env.EXPO_PUBLIC_PRIMARY_COLOR ?? "#4F46E5";
+  const icon = brandedApp ? "./assets/build/icon.png" : "./assets/icons/icon.png";
+  const adaptiveIcon = brandedApp
+    ? "./assets/build/adaptive-icon.png"
+    : "./assets/icons/adaptive-icon.png";
+  const splashImage = brandedApp
+    ? "./assets/build/splash.png"
+    : "./assets/splash/splash.png";
+  const notificationIcon = brandedApp
+    ? "./assets/build/notification-icon.png"
+    : "./assets/icons/notification-icon.png";
   const easProjectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || undefined;
 
   return {
     ...config,
     name: appName,
     slug: "arclivo-school-cloud",
-    version: "1.0.0",
+    version: appVersion,
     orientation: "portrait",
     scheme: "arclivoschool",
     userInterfaceStyle: "automatic",
-    icon: "./assets/icons/icon.png",
+    icon,
     newArchEnabled: true,
     splash: {
-      image: "./assets/splash/splash.png",
+      image: splashImage,
       resizeMode: "contain",
-      backgroundColor: "#4F46E5",
+      backgroundColor: primaryColor,
     },
     updates: {
       fallbackToCacheTimeout: 0,
@@ -58,11 +80,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     },
     android: {
-      package: "com.arclivolabs.schoolcloud",
-      versionCode: 1,
+      package: androidPackage,
+      versionCode: Number.isInteger(versionCode) && versionCode > 0 ? versionCode : 1,
       adaptiveIcon: {
-        foregroundImage: "./assets/icons/adaptive-icon.png",
-        backgroundColor: "#4F46E5",
+        foregroundImage: adaptiveIcon,
+        backgroundColor: primaryColor,
       },
       permissions: [
         "android.permission.CAMERA",
@@ -97,10 +119,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         "expo-splash-screen",
         {
-          image: "./assets/splash/splash.png",
+          image: splashImage,
           imageWidth: 220,
           resizeMode: "contain",
-          backgroundColor: "#4F46E5",
+          backgroundColor: primaryColor,
           dark: {
             backgroundColor: "#09090B",
           },
@@ -123,8 +145,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         "expo-notifications",
         {
-          icon: "./assets/icons/notification-icon.png",
-          color: "#4F46E5",
+          icon: notificationIcon,
+          color: primaryColor,
         },
       ],
       [
@@ -144,6 +166,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     extra: {
       appEnv,
+      schoolId: schoolId ?? null,
+      brandedApp,
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
   };

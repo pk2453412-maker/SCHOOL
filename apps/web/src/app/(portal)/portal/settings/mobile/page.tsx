@@ -29,6 +29,7 @@ export default async function SchoolMobileSettingsPage() {
         title="Mobile Application Settings"
         description="Configure approved school mobile accent colors, default language, offline draft policies, and push behavior."
       />
+      <a className="inline-block underline" href="/portal/settings/mobile-app">School app distribution and installation materials</a>
       <SchoolMobileSettingsPanel initialData={overview} canManage={canManage} />
     </PageContainer>
   );

@@ -1,5 +1,13 @@
 # Development progress
 
+## White-label production verification
+
+On 14 December 2026, the restricted Prisma migration login applied all 47 migrations to an empty isolated PostgreSQL 17 database. The development seed, white-label distribution RLS probe, and targeted concurrent numbering probe passed. Public reads could no longer reach draft website content after the restrictive policy was installed. The website test still failed during checkpoint cleanup. An isolated physical restore recovered three fictional school app identities and 47 migration records.
+
+The workspace regression run passed 338 cases with 30 database-gated skips. The enabled database suite finished with 53 passes, seven failed cases and three blocked by fixture setup. Dedicated security and mobile tests passed. A native TypeScript diagnostic passed for both web and worker after correcting 24 web diagnostics. The standard workspace check and production build remain open.
+
+Release readiness remains **NOT_READY**. Outstanding verification includes historical database upgrade, broader ERP database tests, workspace lint, signed Android APKs and device upgrades, installed iPhone authentication, Redis rollout, full artifact restoration, and staging. See the [blocker report](white-label-apps/FINAL_BLOCKER_RESOLUTION.md) and [release decision](final-audit/FINAL_RELEASE_REPORT.md).
+
 ## Phase 1 — Enterprise project foundation
 
 **Status:** Foundation scaffolded; dependency/build/database verification
@@ -1419,3 +1427,64 @@ runs remain pending provisioned runtime infrastructure.
 
 - **Verified**: TypeScript (`tsc --noEmit`) passed with exit `0` across `apps/mobile`, `apps/web` (`NODE_OPTIONS=--max-old-space-size=8192`), `packages/api-client`, `packages/portal-core`, `packages/auth`, and `packages/permissions`. Automated Vitest checks passed for `apps/mobile` (5 files / 17 tests), `apps/web/src/server/mobile/mobile-core.service.test.ts` (1 file / 2 tests), `packages/api-client` (5 tests), `packages/portal-core` (5 tests), and `packages/auth` (5 tests). Changed Phase 29 web files passed ESLint (`eslint` exit `0`). `expo config --type public` and `expo export --platform android` succeeded, producing a 6,243,215-byte Hermes Android JS bundle (`6,267,778` bytes total across 28 exported files).
 - **Pre-existing / External Limits**: `packages/permissions/src/engine/policy-evaluator.test.ts` still has 2 pre-existing baseline assertion failures (`students.view` feature flag reason & 32 vs 25 template count) alongside our passing Phase 29 least-privilege test. `apps/web` `next build --webpack` still fails on the pre-existing `@node-rs/argon2` `.node` binary bundle error. Live PostgreSQL migration/RLS isolation (`TENANT_TEST_DATABASE_URL`), native Android APK/AAB compilation (no JDK/Android SDK on host), native iOS `.ipa`/Xcode build (no macOS/Xcode on host), physical device testing, live FCM/APNs push dispatch, and live Razorpay/Cashfree sandbox webhooks remain unexecuted without external infrastructure/credentials.
+
+## Phase 30 — Final audit and production readiness
+
+**Status: NOT_READY.** This phase is an evidence-led audit checkpoint, not a
+production security certification. The full tenant, financial, browser,
+performance, staging, and recovery release gates remain open.
+
+### Inventory and environment evidence
+
+- The repository has 41 Prisma migration directories, 635 `route.ts` API route
+  files, 75 Expo `.tsx` files under `apps/mobile/app`, and 57 files under
+  `tests/`. These are file counts, not verified endpoint, native-screen,
+  completed-test, or supported-capacity totals.
+- The progress log contains no Phase 27 entry. Analytics/reporting source is
+  present, but complete implementation and verification were not established.
+- `pnpm` 10.28.0 and Node are available. Docker, `psql`, and `nginx` are not
+  available in this environment; therefore live PostgreSQL/RLS, Compose image,
+  Nginx, staging, and restore verification cannot be claimed.
+- The first audit check found duplicate entries in `.env.example` that
+  overrode local values. The duplicates were removed and the example files now
+  have unique variable assignments.
+
+### Fixes made during the audit
+
+- Split production/staging web and worker environment files to keep migration
+  and operator credentials out of application containers; added
+  placeholder-only environment templates and preflight checks.
+- Added a dedicated production migration image target. The deploy script no
+  longer attempts to run Prisma through the web runtime image.
+- Added the worker `start` script and retained the pinned pnpm setup in its
+  runtime image.
+- Made normal deployment preflight reject missing, incomplete, invalidly
+  checksummed, or stale database/file backups; empty-instance bootstrap now
+  requires explicit `ALLOW_BOOTSTRAP_DEPLOY=true`.
+- Moved legacy backup restore verification into a unique isolated Compose
+  project and temporary storage tree so it never targets the production
+  PostgreSQL service.
+- Added local PostgreSQL role bootstrap for distinct application, migration,
+  platform-admin, and authentication users, plus the isolated migration shadow
+  database. Existing named volumes are not retroactively modified.
+- Removed the dependency-audit workflow's `|| true` failure suppression and
+  expanded its placeholder-only check. CI now runs workspace lint, typecheck,
+  tests, security tests, and build as release gates.
+- Corrected the README and deployment notes to distinguish implemented source
+  from external and unverified release gates.
+
+### Verification still required
+
+The locked workspace dependency installation and direct repository checks are
+in progress for this audit. Docker/Compose builds, live migrations, RLS with a
+restricted runtime role, cross-tenant API/storage/cache/worker/report/mobile
+tests, financial reconciliation, restore testing, staging, load testing,
+browser accessibility checks, native Android/iOS builds, and commercial/legal
+review are not verified here. See [`RELEASE_READINESS.md`](RELEASE_READINESS.md)
+and [`security/final-security-audit.md`](security/final-security-audit.md).
+
+## White-label school application distribution
+
+Phase 2 provides separate Android and iPhone download experiences from verified school hosts, release approvals and independent active pointers, the website-builder block, update checks, the rollout console, and school-issued installation materials. PostgreSQL 17 isolation tests ran with distinct migration and restricted runtime logins. The generated poster’s QR decoded from its rendered A4 page.
+
+The verdict is **NOT_READY**. A pre-existing support migration fails on a clean database. The production web build, native signing and device tests, and VPS rollout remain unverified. See the [Phase 2 report](white-label-apps/PHASE_2_PROGRESS.md) and [test results](white-label-apps/FINAL_TEST_REPORT.md).

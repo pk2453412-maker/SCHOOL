@@ -7,6 +7,11 @@
     "node": ">=24.0.0",
     "pnpm": ">=10.0.0"
   },
+  "pnpm": {
+    "overrides": {
+      "effect": "3.22.1"
+    }
+  },
   "scripts": {
     "dev": "turbo dev",
     "build": "pnpm db:generate && turbo build",

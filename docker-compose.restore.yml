@@ -1,0 +1,26 @@
+name: arclivo-restore
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: arclivo_restore
+      POSTGRES_USER: arclivo_restore
+      POSTGRES_PASSWORD: ${RESTORE_POSTGRES_PASSWORD:?RESTORE_POSTGRES_PASSWORD must be set}
+    volumes:
+      - restore_postgres_data:/var/lib/postgresql/data
+    networks:
+      - restore_isolated
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arclivo_restore -d arclivo_restore"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  restore_postgres_data:
+
+networks:
+  restore_isolated:
+    internal: true

@@ -36,10 +36,10 @@ CREATE TABLE "library_categories" (
   "is_active" BOOLEAN NOT NULL DEFAULT true,
   "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "library_categories_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "library_categories_id_school_id_key" UNIQUE ("id", "school_id"),
   CONSTRAINT "library_categories_school_id_fkey" FOREIGN KEY ("school_id") REFERENCES "schools"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "library_categories_parent_id_school_id_fkey" FOREIGN KEY ("parent_id", "school_id") REFERENCES "library_categories"("id", "school_id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE UNIQUE INDEX "library_categories_id_school_id_key" ON "library_categories"("id", "school_id");
 CREATE UNIQUE INDEX "library_categories_school_id_code_key" ON "library_categories"("school_id", "code");
 CREATE INDEX "library_categories_school_id_parent_id_is_active_idx" ON "library_categories"("school_id", "parent_id", "is_active");
 

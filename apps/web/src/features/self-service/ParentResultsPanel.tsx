@@ -14,7 +14,7 @@ type GuardianResult = {
 
 type GuardianChildOption = { id: string; name: string; admissionNumber: string };
 
-export function ParentResultsPanel({ children }: { children: GuardianChildOption[] }) {
+export function ParentResultsPanel({ students: children }: { students: GuardianChildOption[] }) {
   const [results, setResults] = useState<GuardianResult[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [error, setError] = useState<string | null>(null);

@@ -18,7 +18,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "../../lib/cn";
 import { Badge } from "../primitives/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../primitives/tooltip";
@@ -63,7 +63,9 @@ export interface NavigationSection {
 }
 
 function isActive(href: string | undefined, currentPath: string) {
-  return Boolean(href && (currentPath === href || (href !== "/" && currentPath.startsWith(`${href}/`))));
+  return Boolean(
+    href && (currentPath === href || (href !== "/" && currentPath.startsWith(`${href}/`))),
+  );
 }
 
 export function SidebarItem({
@@ -78,10 +80,17 @@ export function SidebarItem({
   onNavigate?: () => void;
 }) {
   const childActive = item.children?.some((child) => isActive(child.href, currentPath)) ?? false;
-  const [expanded, setExpanded] = useState(childActive);
+  const activeChild = item.children?.find((child) => isActive(child.href, currentPath));
+  const [manuallyExpanded, setManuallyExpanded] = useState(false);
+  const [collapsedActiveChild, setCollapsedActiveChild] = useState<string | null>(null);
+  const expanded = activeChild ? collapsedActiveChild !== activeChild.href : manuallyExpanded;
   const active = isActive(item.href, currentPath) || childActive;
   const Icon = item.icon ? navigationIconRegistry[item.icon] : undefined;
-  const icon = Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : <span aria-hidden="true" className="size-4" />;
+  const icon = Icon ? (
+    <Icon aria-hidden="true" className="size-4 shrink-0" />
+  ) : (
+    <span aria-hidden="true" className="size-4" />
+  );
   const contents = (
     <>
       {icon}
@@ -91,26 +100,29 @@ export function SidebarItem({
   );
   const itemClass = cn(
     "flex min-h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-    active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+    active
+      ? "bg-accent text-accent-foreground"
+      : "text-muted-foreground hover:bg-muted hover:text-foreground",
     item.disabled && "cursor-not-allowed opacity-50",
     collapsed && "justify-center px-0",
   );
-
-  useEffect(() => {
-    if (childActive) setExpanded(true);
-  }, [childActive]);
 
   if (item.children?.length) {
     if (collapsed) {
       return (
         <Popover>
           <PopoverTrigger asChild>
-            <button type="button" className={itemClass} aria-label={item.label} aria-haspopup="menu">
+            <button
+              type="button"
+              className={itemClass}
+              aria-label={item.label}
+              aria-haspopup="menu"
+            >
               {icon}
             </button>
           </PopoverTrigger>
           <PopoverContent side="right" align="start" className="w-56 p-2">
-            <p className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">{item.label}</p>
+            <p className="text-muted-foreground px-2 py-1.5 text-xs font-semibold">{item.label}</p>
             <ul className="space-y-1">
               {item.children.map((child) => (
                 <li key={child.id}>
@@ -132,12 +144,18 @@ export function SidebarItem({
           aria-label={collapsed ? item.label : undefined}
           title={collapsed ? item.label : undefined}
           disabled={item.disabled}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => {
+            if (activeChild?.href) {
+              setCollapsedActiveChild(expanded ? activeChild.href : null);
+              return;
+            }
+            setManuallyExpanded((value) => !value);
+          }}
         >
           {contents}
         </button>
         {!collapsed && expanded && (
-          <ul className="ml-4 mt-1 space-y-1 border-l border-border pl-2">
+          <ul className="border-border mt-1 ml-4 space-y-1 border-l pl-2">
             {item.children.map((child) => (
               <li key={child.id}>
                 <SidebarItem item={child} currentPath={currentPath} onNavigate={onNavigate} />
@@ -196,7 +214,7 @@ export function SidebarNavigation({
       {sections.map((section) => (
         <section key={section.id} className="mb-5">
           {!collapsed && section.label && (
-            <h2 className="px-2.5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="text-muted-foreground px-2.5 pb-2 text-[0.6875rem] font-semibold tracking-wide uppercase">
               {section.label}
             </h2>
           )}

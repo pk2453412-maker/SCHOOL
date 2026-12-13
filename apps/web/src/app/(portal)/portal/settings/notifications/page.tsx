@@ -8,29 +8,32 @@ export const dynamic = "force-dynamic";
 export default async function SchoolSettingsNotificationsPage() {
   const actor = await getVerifiedSchoolActor();
   if (!actor) return <AccessDeniedState />;
-  try {
-    const prefs = await getSchoolNotificationPreferences(actor);
-    return (
-      <PageContainer className="space-y-5 py-5">
-        <PageHeader
-          title="Notification preferences"
-          description="Control in-app and email alerts across active and planned ERP notification categories."
-        />
-        <NotificationPreferencesClient
-          initialInApp={prefs.inAppEnabled}
-          initialEmail={prefs.emailEnabled}
-          initialCategories={prefs.categories}
-          registry={prefs.registry.map((r) => ({
-            key: r.key,
-            label: r.label,
-            description: r.description,
-            status: r.status,
-          }))}
-        />
-      </PageContainer>
-    );
-  } catch (error) {
-    if (error instanceof SchoolErpError && error.status === 403) return <AccessDeniedState />;
-    throw error;
-  }
+  const render = await (async () => {
+    try {
+      const prefs = await getSchoolNotificationPreferences(actor);
+      return function renderView() { return (
+        <PageContainer className="space-y-5 py-5">
+          <PageHeader
+            title="Notification preferences"
+            description="Control in-app and email alerts across active and planned ERP notification categories."
+          />
+          <NotificationPreferencesClient
+            initialInApp={prefs.inAppEnabled}
+            initialEmail={prefs.emailEnabled}
+            initialCategories={prefs.categories}
+            registry={prefs.registry.map((r) => ({
+              key: r.key,
+              label: r.label,
+              description: r.description,
+              status: r.status,
+            }))}
+          />
+        </PageContainer>
+      ); };
+    } catch (error) {
+      if (error instanceof SchoolErpError && error.status === 403) return function renderView() { return <AccessDeniedState />; };
+      throw error;
+    }
+  })();
+  return render();
 }

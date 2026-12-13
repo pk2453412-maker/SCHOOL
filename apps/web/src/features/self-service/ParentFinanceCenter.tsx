@@ -50,7 +50,7 @@ function formatMinorUnits(currency: string, value: string, locale: string) {
   );
 }
 
-export function ParentFinanceCenter({ children, cashfreeProviderOrderId }: { children: ChildOption[]; cashfreeProviderOrderId?: string }) {
+export function ParentFinanceCenter({ students: children, cashfreeProviderOrderId }: { students: ChildOption[]; cashfreeProviderOrderId?: string }) {
   const { t, locale } = usePortalLocale();
   const [selectedStudentId, setSelectedStudentId] = useState(children[0]?.id ?? "");
   const [ledger, setLedger] = useState<FeeLedger | null>(null);

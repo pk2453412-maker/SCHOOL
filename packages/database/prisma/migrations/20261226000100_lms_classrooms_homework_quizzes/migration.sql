@@ -1223,14 +1223,14 @@ INSERT INTO "permissions" ("id", "key", "display_name", "description", "module",
   (gen_random_uuid(), 'school.lms.reports.export', 'Export LMS Reports', 'Allows exporting CSV/XLSX/PDF LMS engagement and completion reports.', 'school.lms', 'reports.export', ARRAY['SCHOOL'::"AuthorizationScope",'BRANCH'::"AuthorizationScope"], ARRAY['SCHOOL'::"RoleContext"], 'HIGH'::"PermissionRisk", false, 'IMPLEMENTED'::"PermissionStatus", CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT ("key") DO UPDATE SET "status" = 'IMPLEMENTED'::"PermissionStatus", "updated_at" = CURRENT_TIMESTAMP;
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['SCHOOL'::"AuthorizationScope"]
 FROM "roles" r CROSS JOIN "permissions" p
 WHERE r."key" IN ('SCHOOL_OWNER', 'SCHOOL_ADMIN', 'PRINCIPAL', 'VICE_PRINCIPAL', 'ACADEMIC_COORDINATOR')
   AND p."module" IN ('homework', 'study_materials', 'school.lms')
 ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['ASSIGNED'::"AuthorizationScope"]
 FROM "roles" r CROSS JOIN "permissions" p
 WHERE r."key" IN ('TEACHER', 'CLASS_TEACHER')

@@ -2,8 +2,14 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  experimental: {
+    webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
+    cpus: 1,
+  },
   serverExternalPackages: ["pdfkit", "@node-rs/argon2", "@node-rs/argon2-win32-x64-msvc"],
   transpilePackages: [
+    "@arclivo/app-generator",
     "@arclivo/analytics",
     "@arclivo/automation",
     "@arclivo/billing",

@@ -9,25 +9,28 @@ export default async function PlatformWebsiteTemplatesPage() {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <PageContainer><AccessDeniedState /></PageContainer>;
 
-  try {
-    await listPlatformWebsiteTemplates(actor);
-    return (
-      <PageContainer className="space-y-6">
-        <PageHeader
-          eyebrow="Platform Website Architecture"
-          title="20 Reusable Website Templates"
-          description="Approved multi-page website template presets with selectable color variations and real isolated preview rendering."
-        />
-        <TemplateGalleryBrowser
-          mode="platform"
-          detailBaseHref="/admin/websites/templates"
-        />
-      </PageContainer>
-    );
-  } catch (error) {
-    if (error instanceof PlatformWebsiteError && error.status === 403) {
-      return <PageContainer><AccessDeniedState /></PageContainer>;
+  const render = await (async () => {
+    try {
+      await listPlatformWebsiteTemplates(actor);
+      return function renderView() { return (
+        <PageContainer className="space-y-6">
+          <PageHeader
+            eyebrow="Platform Website Architecture"
+            title="20 Reusable Website Templates"
+            description="Approved multi-page website template presets with selectable color variations and real isolated preview rendering."
+          />
+          <TemplateGalleryBrowser
+            mode="platform"
+            detailBaseHref="/admin/websites/templates"
+          />
+        </PageContainer>
+      ); };
+    } catch (error) {
+      if (error instanceof PlatformWebsiteError && error.status === 403) {
+        return function renderView() { return <PageContainer><AccessDeniedState /></PageContainer>; };
+      }
+      throw error;
     }
-    throw error;
-  }
+  })();
+  return render();
 }

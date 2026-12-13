@@ -1,7 +1,14 @@
 import "dotenv/config";
 import Redis from "ioredis";
 import { z } from "zod";
+import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { schoolAppConfigSchema } from "@arclivo/app-generator/configuration";
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
 import { Queue, Worker, type Job } from "bullmq";
+import { getPrismaClient } from "@arclivo/database/client";
+import { withTenantTransaction } from "@arclivo/database/tenant";
 import { ACADEMICS_QUEUE_NAME, executeAcademicsBackgroundJob } from "@arclivo/academics/jobs";
 import { ANALYTICS_QUEUE_NAME, executeAnalyticsBackgroundJob } from "@arclivo/analytics/jobs";
 import { ATTENDANCE_QUEUE_NAME, executeAttendanceBackgroundJob } from "@arclivo/attendance/jobs";
@@ -20,6 +27,7 @@ import { HRMS_QUEUE_NAME, executeHrmsBackgroundJob } from "@arclivo/hrms/jobs";
 import { LMS_QUEUE_NAME, executeLmsBackgroundJob } from "@arclivo/lms/jobs";
 import { PAYROLL_QUEUE_NAME, executePayrollBackgroundJob } from "@arclivo/payroll/jobs";
 import { STUDENT_QUEUE_NAME, executeStudentBackgroundJob } from "@arclivo/students/jobs";
+import { dispatchQueuedSchoolRollouts, publishScheduledSchoolReleases } from "./mobile-release-jobs";
 import {
   WEBSITE_PUBLICATION_QUEUE_NAME,
   executeWebsitePublicationJob,
@@ -59,6 +67,7 @@ async function runWorkerRuntime() {
   const communicationQueue = new Queue(COMMUNICATION_QUEUE_NAME, { connection });
   const automationQueue = new Queue(AUTOMATION_QUEUE_NAME, { connection });
   const analyticsQueue = new Queue(ANALYTICS_QUEUE_NAME, { connection });
+  const mobileBuildQueue = new Queue("arclivo-mobile-app-builds", { connection });
   await billingQueue.waitUntilReady();
   await domainQueue.waitUntilReady();
   await supportQueue.waitUntilReady();
@@ -75,6 +84,14 @@ async function runWorkerRuntime() {
   await communicationQueue.waitUntilReady();
   await automationQueue.waitUntilReady();
   await analyticsQueue.waitUntilReady();
+  await mobileBuildQueue.waitUntilReady();
+  const releaseQueue = new Queue("arclivo-mobile-app-releases", { connection });
+  await releaseQueue.upsertJobScheduler("reconcile-school-app-releases", { every: 60_000 }, { name: "mobile-app.reconcile-releases", data: {} });
+  const releaseWorker = new Worker("arclivo-mobile-app-releases", async () => {
+    await publishScheduledSchoolReleases();
+    await dispatchQueuedSchoolRollouts(mobileBuildQueue);
+  }, { connection, concurrency: 1 });
+  releaseWorker.on("error", () => console.error("School app release worker reported an error."));
   const worker = new Worker(
     "arclivo-billing",
     async (job: Job) => {
@@ -210,7 +227,248 @@ async function runWorkerRuntime() {
       limiter: { max: 30, duration: 60_000 },
     },
   );
-  console.info("Worker runtime connected to Redis; CMS, website, student, HRMS, academics, attendance, finance, payroll, examinations, LMS, communication, automation, and analytics queues registered with bounded concurrency.");
+  const mobileBuildWorker = process.env.MOBILE_RUN_ANDROID_BUILDS === "true" ? new Worker(
+    "arclivo-mobile-app-builds",
+    async (job: Job) => {
+      if (job.name !== "mobile-app.build-android") {
+        throw new Error(`Unsupported mobile application build job: ${job.name}`);
+      }
+      const payload = z
+        .object({
+          schoolId: z.string().uuid(),
+          applicationId: z.string().uuid(),
+          buildId: z.string().uuid(),
+          versionId: z.string().uuid(),
+          jobId: z.string().uuid(),
+        })
+        .parse(job.data);
+
+      const buildInputs = await withTenantTransaction(
+        getPrismaClient(),
+        { schoolId: payload.schoolId },
+        async (tx) => {
+          const build = await tx.androidBuild.findFirst({
+            where: { id: payload.buildId, applicationId: payload.applicationId, versionId: payload.versionId },
+            include: { version: true },
+          });
+          const jobRecord = await tx.applicationBuildJob.findFirst({
+            where: { id: payload.jobId, applicationId: payload.applicationId, androidBuildId: payload.buildId },
+          });
+          if (!build || !jobRecord || !["QUEUED", "FAILED"].includes(build.status) ||
+              !["QUEUED", "FAILED"].includes(jobRecord.status)) return null;
+          if (createHash("sha256").update(JSON.stringify(build.version.snapshot)).digest("hex") !== build.snapshotHash) {
+            throw new Error("Build snapshot failed integrity verification.");
+          }
+          const config = schoolAppConfigSchema.parse(build.version.snapshot);
+          const domain = await tx.domain.findFirst({
+            where: { schoolId: payload.schoolId, isPrimary: true, isActive: true, verificationStatus: "VERIFIED",
+              lifecycleStatus: "ACTIVE", routingStatus: "ACTIVE", certificateStatus: { in: ["ISSUED", "ACTIVE", "RENEWING", "EXPIRING"] } },
+            select: { normalizedHostname: true },
+          });
+          if (!domain || !config.apiBaseUrl.startsWith("https://")) throw new Error("Verified school distribution domain and API required.");
+          const claimed = await tx.androidBuild.updateMany({
+            where: { id: payload.buildId, status: build.status },
+            data: { status: "PREPARING", buildStartedAt: new Date() },
+          });
+          if (claimed.count !== 1) return null;
+          await tx.applicationBuildJob.update({
+            where: { id: payload.jobId },
+            data: { status: "PREPARING", bullJobId: String(job.id), startedAt: new Date(), attemptCount: { increment: 1 } },
+          });
+          await tx.applicationBuildLog.create({
+            data: {
+              id: randomUUID(),
+              schoolId: payload.schoolId,
+              applicationId: payload.applicationId,
+              buildId: payload.buildId,
+              stage: "PREPARING",
+              level: "INFO",
+              message: "Isolated Android build workspace preparation started.",
+            },
+          });
+          return { config, origin: `https://${domain.normalizedHostname}`, revision: build.sourceCommit };
+        },
+      );
+      if (!buildInputs) return;
+
+      const scriptPath =
+        process.env.MOBILE_BUILD_SCRIPT_PATH ??
+        path.resolve(process.cwd(), "../../infrastructure/mobile-build/scripts/build-apk.sh");
+      const result = await new Promise<{ code: number | null; output: string }>((resolve) => {
+        const child = spawn("bash", [scriptPath, payload.buildId, payload.schoolId, payload.applicationId], {
+          env: {
+            ...Object.fromEntries([
+              "PATH", "HOME", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT", "MOBILE_MASTER_ROOT", "MOBILE_BUILD_WORK_ROOT",
+              "MOBILE_ARTIFACT_ROOT", "MOBILE_ARTIFACT_SCHOOL_QUOTA_BYTES", "MOBILE_ARTIFACT_MAX_BYTES",
+              "MOBILE_BRANDING_ROOT", "MOBILE_SIGNING_ROOT", "MOBILE_MASTER_SOURCE_REVISION",
+              "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD",
+            ].map(name => [name, process.env[name]])),
+            EXPO_PUBLIC_APP_ENV: "production",
+            EXPO_PUBLIC_APP_NAME: buildInputs.config.appName,
+            EXPO_PUBLIC_ANDROID_PACKAGE: buildInputs.config.androidPackage,
+            EXPO_PUBLIC_APP_VERSION: buildInputs.config.version,
+            EXPO_PUBLIC_APP_VERSION_CODE: String(buildInputs.config.versionCode),
+            EXPO_PUBLIC_PRIMARY_COLOR: buildInputs.config.primaryColor,
+            EXPO_PUBLIC_API_BASE_URL: buildInputs.config.apiBaseUrl,
+            EXPO_PUBLIC_SCHOOL_ID: buildInputs.config.schoolId,
+            EXPO_PUBLIC_SCHOOL_CODE: buildInputs.config.schoolCode,
+            EXPO_PUBLIC_SCHOOL_NAME: buildInputs.config.schoolName,
+            EXPO_PUBLIC_SCHOOL_DISTRIBUTION_ORIGIN: buildInputs.origin,
+            MOBILE_BUILD_SOURCE_REVISION: buildInputs.revision ?? process.env.MOBILE_MASTER_SOURCE_REVISION,
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        let output = "";
+        child.stdout.on("data", (chunk) => {
+          output = `${output}${String(chunk)}`.slice(-12000);
+        });
+        child.stderr.on("data", (chunk) => {
+          output = `${output}${String(chunk)}`.slice(-12000);
+        });
+        child.on("close", (code) => resolve({ code, output }));
+        child.on("error", (error) => resolve({ code: null, output: error.message }));
+      });
+
+      await withTenantTransaction(
+        getPrismaClient(),
+        { schoolId: payload.schoolId },
+        async (tx) => {
+          const current = await tx.androidBuild.findUnique({ where: { id: payload.buildId }, select: { status: true } });
+          if (current?.status !== "PREPARING") return;
+          if (result.code === 0) {
+            const application = await tx.schoolApplication.findUnique({
+              where: { id: payload.applicationId },
+              include: { identifier: true, configuration: true },
+            });
+            const metadataPath = path.join(
+              process.env.MOBILE_ARTIFACT_ROOT ?? "/workspace/storage/app-artifacts",
+              payload.schoolId,
+              "android",
+              payload.buildId,
+              "artifact-metadata.json",
+            );
+            const metadata = JSON.parse(await readFile(metadataPath, "utf8")) as {
+              sha256: string;
+              certificateFingerprint: string;
+              androidPackage: string;
+              version: string;
+              versionCode: number;
+            };
+            const apkPath = path.join(
+              process.env.MOBILE_ARTIFACT_ROOT ?? "/workspace/storage/app-artifacts",
+              payload.schoolId,
+              "android",
+              payload.buildId,
+              "school-app.apk",
+            );
+            const apkStat = await stat(apkPath);
+            const signingIdentity = await tx.androidSigningKeyReference.findUnique({ where: { applicationId: payload.applicationId } });
+            if (signingIdentity && signingIdentity.certificateFingerprint !== metadata.certificateFingerprint) {
+              throw new Error("APK certificate does not match the established signing identity.");
+            }
+            if (!apkStat.isFile() || !apkStat.size || metadata.androidPackage !== buildInputs.config.androidPackage ||
+                metadata.version !== buildInputs.config.version || metadata.versionCode !== buildInputs.config.versionCode) {
+              throw new Error("APK metadata does not match the selected build version.");
+            }
+            await tx.androidBuild.update({
+              where: { id: payload.buildId },
+              data: { status: "COMPLETED", signatureVerified: true, buildCompletedAt: new Date() },
+            });
+            await tx.androidSigningKeyReference.upsert({
+              where: { applicationId: payload.applicationId },
+              create: {
+                id: randomUUID(),
+                schoolId: payload.schoolId,
+                applicationId: payload.applicationId,
+                provider: "LOCAL_VPS",
+                encryptedSecretKeyRef: `vps://signing-keys/${payload.applicationId}/release.keystore`,
+                certificateFingerprint: metadata.certificateFingerprint,
+              },
+              update: {},
+            });
+            await tx.androidBuildArtifact.create({
+              data: {
+                id: randomUUID(),
+                schoolId: payload.schoolId,
+                buildId: payload.buildId,
+                relativePath: `app-artifacts/${payload.schoolId}/android/${payload.buildId}/school-app.apk`,
+                fileSizeBytes: BigInt(apkStat.size),
+                sha256: metadata.sha256,
+                certificateFingerprint: metadata.certificateFingerprint,
+                versionName: metadata.version,
+                versionCode: metadata.versionCode,
+                androidPackage: metadata.androidPackage,
+              },
+            });
+            await tx.applicationBuildJob.update({
+              where: { id: payload.jobId },
+              data: { status: "COMPLETED", completedAt: new Date() },
+            });
+            await tx.schoolApplication.update({
+              where: { id: payload.applicationId },
+              data: { status: "READY" },
+            });
+            await tx.applicationBuildLog.create({
+              data: {
+                id: randomUUID(),
+                schoolId: payload.schoolId,
+                applicationId: payload.applicationId,
+                buildId: payload.buildId,
+                stage: "COMPLETED",
+                level: "INFO",
+              message: "Build worker verified the signed APK and recorded its metadata.",
+              },
+            });
+            if (!application?.identifier || !application.configuration) {
+              throw new Error("Build completed but immutable application configuration is incomplete.");
+            }
+          } else {
+            const sanitized = result.output.replace(/\b(?:password|token|secret)=\S+/gi, "[REDACTED]").slice(-2000);
+            await tx.androidBuild.update({
+              where: { id: payload.buildId },
+              data: { status: "FAILED", failureReason: sanitized || "Android build failed.", buildCompletedAt: new Date() },
+            });
+            await tx.applicationBuildJob.update({
+              where: { id: payload.jobId },
+              data: { status: "FAILED", completedAt: new Date() },
+            });
+            await tx.applicationBuildLog.create({
+              data: {
+                id: randomUUID(),
+                schoolId: payload.schoolId,
+                applicationId: payload.applicationId,
+                buildId: payload.buildId,
+                stage: "FAILED",
+                level: "ERROR",
+                message: sanitized || "Android build failed.",
+              },
+            });
+          }
+        },
+      );
+
+      if (result.code !== 0) throw new Error("Android build failed; sanitized failure details were recorded in PostgreSQL.");
+    },
+    {
+      connection,
+      concurrency: 1,
+      limiter: { max: 2, duration: 60_000 },
+    },
+  ) : undefined;
+  mobileBuildWorker?.on("error", () => console.error("Android build worker reported an error."));
+  mobileBuildWorker?.on("failed", job => {
+    if (!job?.data) return;
+    const payload = z.object({ schoolId: z.uuid(), buildId: z.uuid(), jobId: z.uuid() }).safeParse(job.data);
+    if (!payload.success) return;
+    const { schoolId, buildId, jobId } = payload.data;
+    void withTenantTransaction(getPrismaClient(), { schoolId }, async tx => {
+      await tx.androidBuild.updateMany({ where: { id: buildId, status: { in: ["PREPARING", "BUILDING", "SIGNING", "VERIFYING"] } },
+        data: { status: "FAILED", failureReason: "Build worker could not complete verification.", buildCompletedAt: new Date() } });
+      await tx.applicationBuildJob.updateMany({ where: { id: jobId, status: { in: ["PREPARING", "BUILDING", "SIGNING", "VERIFYING"] } },
+        data: { status: "FAILED", completedAt: new Date() } });
+    }).catch(() => console.error("Failed to persist Android build outcome."));
+  });
+  console.info("Worker runtime and school app release queues registered.");
 
   await new Promise<void>((resolve) => {
     let shuttingDown = false;
@@ -218,6 +476,8 @@ async function runWorkerRuntime() {
       if (shuttingDown) return;
       shuttingDown = true;
       try {
+        await releaseWorker.close();
+        await releaseQueue.close();
         await worker.close();
         await domainWorker.close();
         await supportWorker.close();
@@ -234,6 +494,7 @@ async function runWorkerRuntime() {
         await communicationWorker.close();
         await automationWorker.close();
         await analyticsWorker.close();
+        await mobileBuildWorker?.close();
         await billingQueue.close();
         await domainQueue.close();
         await supportQueue.close();
@@ -250,6 +511,7 @@ async function runWorkerRuntime() {
         await communicationQueue.close();
         await automationQueue.close();
         await analyticsQueue.close();
+        await mobileBuildQueue.close();
         await connection.quit();
       } finally {
         resolve();

@@ -14,7 +14,11 @@ services:
     networks:
       - arclivo_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_MIGRATION_USER:-postgres} -d ${POSTGRES_DB:-arclivo}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_MIGRATION_USER:-postgres} -d ${POSTGRES_DB:-arclivo}",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -26,7 +30,12 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass \"$REDIS_PASSWORD\""]
+    command:
+      [
+        "sh",
+        "-c",
+        'exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass "$REDIS_PASSWORD"',
+      ]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     volumes:
@@ -34,7 +43,7 @@ services:
     networks:
       - arclivo_internal
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      test: ["CMD-SHELL", 'redis-cli -a "$REDIS_PASSWORD" ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -51,10 +60,11 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
     env_file:
-      - .env.production
+      - .env.production.web
     environment:
       NODE_ENV: production
       STORAGE_ROOT: /srv/arclivo-school/storage
+      MOBILE_ARTIFACT_ROOT: /srv/arclivo-school/storage/app-artifacts
     volumes:
       - ${HOST_STORAGE_ROOT:-/srv/arclivo-school/storage}:/srv/arclivo-school/storage:rw
     depends_on:
@@ -65,7 +75,11 @@ services:
     networks:
       - arclivo_internal
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      test:
+        [
+          "CMD-SHELL",
+          'node -e "fetch(''http://127.0.0.1:3000/api/ready'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+        ]
       interval: 20s
       timeout: 5s
       retries: 3
@@ -82,10 +96,11 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
     env_file:
-      - .env.production
+      - .env.production.worker
     environment:
       NODE_ENV: production
       STORAGE_ROOT: /srv/arclivo-school/storage
+      MOBILE_ARTIFACT_ROOT: /srv/arclivo-school/storage/app-artifacts
     volumes:
       - ${HOST_STORAGE_ROOT:-/srv/arclivo-school/storage}:/srv/arclivo-school/storage:rw
     depends_on:
@@ -99,6 +114,22 @@ services:
       resources:
         limits:
           memory: 1G
+
+  migrator:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      target: builder
+    image: ${ARCLIVO_MIGRATOR_IMAGE:-arclivo-migrator:latest}
+    profiles: ["migration"]
+    environment:
+      NODE_ENV: production
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:?DATABASE_MIGRATION_URL must be set}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - arclivo_internal
 
   nginx:
     image: nginx:1.27-alpine

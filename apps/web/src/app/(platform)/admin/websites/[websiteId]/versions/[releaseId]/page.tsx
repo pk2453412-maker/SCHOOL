@@ -16,23 +16,26 @@ export default async function PlatformWebsiteVersionDetailPage({
   if (!actor) return <PageContainer><AccessDeniedState /></PageContainer>;
   const { websiteId, releaseId } = await params;
 
-  try {
-    const props = await loadPublishingClientProps({
-      mode: "version-detail",
-      websiteId,
-      schoolName: "School Website",
-      currentUserId: actor.userId,
-      baseRoutePrefix: `/admin/websites/${websiteId}`,
-      releaseId,
-    });
-    if (!props.selectedRelease) notFound();
-    return (
-      <PageContainer className="py-6">
-        <WebsitePublishingPortalClient {...props} />
-      </PageContainer>
-    );
-  } catch (err) {
-    if (err instanceof WebsitePublishingError && err.status === 404) notFound();
-    return <PageContainer><InlineAlert variant="error" title="Error loading release">{err instanceof Error ? err.message : "Failed"}</InlineAlert></PageContainer>;
-  }
+  const render = await (async () => {
+    try {
+      const props = await loadPublishingClientProps({
+        mode: "version-detail",
+        websiteId,
+        schoolName: "School Website",
+        currentUserId: actor.userId,
+        baseRoutePrefix: `/admin/websites/${websiteId}`,
+        releaseId,
+      });
+      if (!props.selectedRelease) notFound();
+      return function renderView() { return (
+        <PageContainer className="py-6">
+          <WebsitePublishingPortalClient {...props} />
+        </PageContainer>
+      ); };
+    } catch (err) {
+      if (err instanceof WebsitePublishingError && err.status === 404) notFound();
+      return function renderView() { return <PageContainer><InlineAlert variant="error" title="Error loading release">{err instanceof Error ? err.message : "Failed"}</InlineAlert></PageContainer>; };
+    }
+  })();
+  return render();
 }

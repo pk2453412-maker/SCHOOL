@@ -1074,7 +1074,7 @@ WHERE "key" IN (
   'timetable.view', 'timetable.create', 'timetable.update', 'timetable.publish', 'timetable.manage'
 );
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['SCHOOL'::"AuthorizationScope"]
 FROM "roles" r
 CROSS JOIN "permissions" p

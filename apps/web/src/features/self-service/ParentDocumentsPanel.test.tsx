@@ -36,7 +36,7 @@ describe("parent private document center", () => {
 
     render(
       createElement(ParentDocumentsPanel, {
-        children: [
+        students: [
           {
             id: firstChildId,
             name: "Asha",
@@ -73,7 +73,7 @@ describe("parent private document center", () => {
   });
 
   it("does not render a document selector when no child has document permission", () => {
-    render(createElement(ParentDocumentsPanel, { children: [] }));
+    render(createElement(ParentDocumentsPanel, { students: [] }));
 
     expect(screen.getByText(/No verified child relationship/)).toBeTruthy();
     expect(screen.queryByRole("combobox")).toBeNull();

@@ -10,6 +10,7 @@ const { get, post, patch } = vi.hoisted(() => ({
 
 vi.mock("@arclivo/api-client", () => ({ portalApi: { get, post, patch } }));
 
+import { PortalLocaleProvider } from "./PortalLocaleProvider";
 import { ParentMeetingsPanel } from "./ParentMeetingsPanel";
 
 const slot = {
@@ -65,7 +66,7 @@ describe("parent-teacher meeting bookings", () => {
         ],
       });
 
-    render(createElement(ParentMeetingsPanel));
+    render(createElement(PortalLocaleProvider, null, createElement(ParentMeetingsPanel)));
     expect(await screen.findByText("Term progress review")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Request this time" }));
 
@@ -100,7 +101,7 @@ describe("parent-teacher meeting bookings", () => {
       ],
     });
 
-    render(createElement(ParentMeetingsPanel));
+    render(createElement(PortalLocaleProvider, null, createElement(ParentMeetingsPanel)));
     fireEvent.click(await screen.findByRole("button", { name: "Cancel booking" }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("/api/v1/school/self-service/parent/meetings/booking-1", {

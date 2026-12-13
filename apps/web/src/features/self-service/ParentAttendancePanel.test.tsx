@@ -56,7 +56,7 @@ describe("parent attendance child selection", () => {
     get.mockResolvedValue({ results: [] });
     render(
       createElement(ParentResultsPanel, {
-        children: [
+        students: [
           { id: firstChildId, name: "Asha", admissionNumber: "A-101" },
           { id: secondChildId, name: "Kabir", admissionNumber: "A-102" },
         ],
@@ -79,7 +79,7 @@ describe("parent attendance child selection", () => {
     get.mockResolvedValue({ assignments: [] });
     render(
       createElement(ParentHomeworkPanel, {
-        children: [
+        students: [
           { id: firstChildId, name: "Asha", admissionNumber: "A-101" },
           { id: secondChildId, name: "Kabir", admissionNumber: "A-102" },
         ],

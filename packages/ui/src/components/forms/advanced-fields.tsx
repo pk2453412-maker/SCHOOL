@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useFormContext, type ControllerRenderProps, type FieldPath, type FieldValues } from "react-hook-form";
+import {
+  useFormContext,
+  type ControllerRenderProps,
+  type FieldPath,
+  type FieldValues,
+} from "react-hook-form";
 import { Input } from "../input";
 import { NativeSelect } from "../primitives/select";
 import { FormField, type FormFieldProps } from "./form";
@@ -12,10 +17,16 @@ export function SearchableSelectField<TFieldValues extends FieldValues>({
   options,
   placeholder = "Search options",
   ...props
-}: FieldProps<TFieldValues> & { options: Array<{ label: string; value: string }>; placeholder?: string }) {
+}: FieldProps<TFieldValues> & {
+  options: Array<{ label: string; value: string }>;
+  placeholder?: string;
+}) {
   const [query, setQuery] = useState("");
   const visibleOptions = useMemo(
-    () => options.filter((option) => option.label.toLocaleLowerCase().includes(query.toLocaleLowerCase())),
+    () =>
+      options.filter((option) =>
+        option.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+      ),
     [options, query],
   );
 
@@ -41,7 +52,9 @@ export function SearchableSelectField<TFieldValues extends FieldValues>({
           >
             <option value="">Select an option</option>
             {visibleOptions.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
             ))}
           </NativeSelect>
         </div>
@@ -79,33 +92,38 @@ function FileFieldControl<TFieldValues extends FieldValues>({
   const file = typeof File !== "undefined" && rawValue instanceof File ? rawValue : undefined;
 
   useEffect(() => {
-    if (!allowPreview || !file?.type.startsWith("image/")) {
-      setPreviewUrl(undefined);
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [allowPreview, file]);
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   const handleChange = (selected: File | undefined) => {
     if (!selected) {
+      setPreviewUrl(undefined);
       field.onChange(undefined);
       clearErrors(field.name);
       return;
     }
     if (selected.size > maxSizeMb * 1024 * 1024) {
+      setPreviewUrl(undefined);
       field.onChange(undefined);
-      setError(field.name, { type: "validate", message: `Choose a file smaller than ${maxSizeMb} MB.` });
+      setError(field.name, {
+        type: "validate",
+        message: `Choose a file smaller than ${maxSizeMb} MB.`,
+      });
       return;
     }
     if (acceptedMimeTypes?.length && !acceptedMimeTypes.includes(selected.type)) {
+      setPreviewUrl(undefined);
       field.onChange(undefined);
       setError(field.name, { type: "validate", message: "This file type is not allowed." });
       return;
     }
 
+    setPreviewUrl(
+      allowPreview && selected.type.startsWith("image/")
+        ? URL.createObjectURL(selected)
+        : undefined,
+    );
     clearErrors(field.name);
     field.onChange(selected);
   };
@@ -123,7 +141,7 @@ function FileFieldControl<TFieldValues extends FieldValues>({
         onChange={(event) => handleChange(event.currentTarget.files?.[0])}
       />
       {file && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           Selected: {file.name} · {(file.size / (1024 * 1024)).toFixed(2)} MB
         </p>
       )}
@@ -131,7 +149,7 @@ function FileFieldControl<TFieldValues extends FieldValues>({
         <div
           role="img"
           aria-label={`Local preview of ${file?.name ?? "selected image"}`}
-          className="size-24 rounded-md border border-border bg-cover bg-center"
+          className="border-border size-24 rounded-md border bg-cover bg-center"
           style={{ backgroundImage: `url("${previewUrl}")` }}
         />
       )}

@@ -8,24 +8,27 @@ export const dynamic = "force-dynamic";
 export default async function SchoolCalendarPage() {
   const workspace = await resolveSchoolWorkspaceContext();
   if (workspace.status !== "READY") return <AccessDeniedState />;
-  try {
-    const feed = await getSchoolCalendarFeed({ workspace });
-    return (
-      <PageContainer className="space-y-5 py-5">
-        <PageHeader
-          title="School calendar"
-          description="Authorized school events and academic calendar milestones filtered by branch scope."
-        />
-        <SchoolCalendar
-          initialMonthIso={feed.monthIso}
-          initialItems={feed.items}
-          plannedSources={feed.plannedSources}
-          authorizedBranches={workspace.authorizedBranches.map((b) => ({ id: b.id, name: b.name }))}
-        />
-      </PageContainer>
-    );
-  } catch (error) {
-    if (error instanceof SchoolErpError && error.status === 403) return <AccessDeniedState />;
-    throw error;
-  }
+  const render = await (async () => {
+    try {
+      const feed = await getSchoolCalendarFeed({ workspace });
+      return function renderView() { return (
+        <PageContainer className="space-y-5 py-5">
+          <PageHeader
+            title="School calendar"
+            description="Authorized school events and academic calendar milestones filtered by branch scope."
+          />
+          <SchoolCalendar
+            initialMonthIso={feed.monthIso}
+            initialItems={feed.items}
+            plannedSources={feed.plannedSources}
+            authorizedBranches={workspace.authorizedBranches.map((b) => ({ id: b.id, name: b.name }))}
+          />
+        </PageContainer>
+      ); };
+    } catch (error) {
+      if (error instanceof SchoolErpError && error.status === 403) return function renderView() { return <AccessDeniedState />; };
+      throw error;
+    }
+  })();
+  return render();
 }

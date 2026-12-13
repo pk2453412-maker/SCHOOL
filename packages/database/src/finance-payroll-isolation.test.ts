@@ -57,16 +57,16 @@ describe.skipIf(!databaseUrl)("Phase 21 Finance, Accounting & Payroll PostgreSQL
         VALUES (${feeCatAId}::uuid, ${schoolAId}::uuid, 'TUITION', 'Tuition Fee', CURRENT_TIMESTAMP)
       `;
       await tx.$executeRaw`
-        INSERT INTO "chart_of_accounts" ("id", "school_id", "code", "name", "type", "normal_side", "updated_at")
-        VALUES (${accountAId}::uuid, ${schoolAId}::uuid, '4001', 'Tuition Revenue', 'INCOME'::"FinanceAccountType", 'CREDIT', CURRENT_TIMESTAMP)
+        INSERT INTO "chart_of_accounts" ("id", "school_id", "code", "name", "account_type")
+        VALUES (${accountAId}::uuid, ${schoolAId}::uuid, '4001', 'Tuition Revenue', 'INCOME'::"FinanceAccountType")
       `;
       await tx.$executeRaw`
-        INSERT INTO "bank_accounts" ("id", "school_id", "account_id", "label", "bank_name", "account_last4", "account_number_encrypted", "currency", "updated_at")
-        VALUES (${bankAId}::uuid, ${schoolAId}::uuid, ${accountAId}::uuid, 'Main Fee Bank', 'State Bank', '1234', 'v1:enc', 'INR', CURRENT_TIMESTAMP)
+        INSERT INTO "bank_accounts" ("id", "school_id", "account_id", "code", "label", "bank_name", "account_number_last4", "account_number_encrypted", "currency")
+        VALUES (${bankAId}::uuid, ${schoolAId}::uuid, ${accountAId}::uuid, 'MAIN-FEE', 'Main Fee Bank', 'State Bank', '1234', 'v1:enc', 'INR')
       `;
       await tx.$executeRaw`
-        INSERT INTO "payroll_periods" ("id", "school_id", "period_code", "label", "start_date", "end_date", "payment_date")
-        VALUES (${periodAId}::uuid, ${schoolAId}::uuid, '2026-12', 'December 2026', '2026-12-01'::date, '2026-12-31'::date, '2027-01-05'::date)
+        INSERT INTO "payroll_periods" ("id", "school_id", "code", "name", "start_date", "end_date", "payment_date", "created_by_user_id")
+        VALUES (${periodAId}::uuid, ${schoolAId}::uuid, '2026-12', 'December 2026', '2026-12-01'::date, '2026-12-31'::date, '2027-01-05'::date, ${randomUUID()}::uuid)
       `;
     });
 

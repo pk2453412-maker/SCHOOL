@@ -19,7 +19,7 @@ export default async function ParentFeesPage() {
       </header>
       {children.length ? (
         <ParentFinanceCenter
-          children={children.map((child) => ({
+          students={children.map((child) => ({
             id: child.id,
             name: child.name,
             admissionNumber: child.admission_number,

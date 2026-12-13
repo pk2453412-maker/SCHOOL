@@ -6,6 +6,7 @@ CREATE TYPE "InventoryReservationStatus" AS ENUM ('ACTIVE', 'CONSUMED', 'RELEASE
 CREATE TYPE "InventoryStocktakeStatus" AS ENUM ('DRAFT', 'IN_PROGRESS', 'SUBMITTED', 'APPROVED', 'CANCELLED');
 
 CREATE TABLE "inventory_categories" (
+  CONSTRAINT "inventory_categories_id_school_id_key" UNIQUE ("id", "school_id"),
   "id" UUID NOT NULL,
   "school_id" UUID NOT NULL,
   "branch_id" UUID,
@@ -20,7 +21,6 @@ CREATE TABLE "inventory_categories" (
   CONSTRAINT "inventory_categories_branch_school_fkey" FOREIGN KEY ("branch_id", "school_id") REFERENCES "branches"("id", "school_id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "inventory_categories_parent_school_fkey" FOREIGN KEY ("parent_id", "school_id") REFERENCES "inventory_categories"("id", "school_id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE UNIQUE INDEX "inventory_categories_id_school_id_key" ON "inventory_categories"("id", "school_id");
 CREATE UNIQUE INDEX "inventory_categories_school_code_key" ON "inventory_categories"("school_id", "code");
 CREATE INDEX "inventory_categories_school_branch_status_idx" ON "inventory_categories"("school_id", "branch_id", "status");
 

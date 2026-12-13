@@ -38,7 +38,7 @@ try {
   }
 
   await prisma.$transaction(async (transaction) => {
-    await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('arclivo:platform-owner', 0))`;
+    await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('arclivo:platform-owner', 0))`;
     const now = new Date();
     const [target, operator, role] = await Promise.all([
       transaction.platformMembership.findFirst({

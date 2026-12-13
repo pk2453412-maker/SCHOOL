@@ -15,6 +15,7 @@ import { useAppLocale } from "@/localization/i18n";
 import { getOrCreateDeviceKeyId } from "@/security/secure-storage";
 import { useAuthStore } from "@/stores/auth.store";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { getMobilePublicEnvironment } from "@/config/public-env";
 
 const loginFormSchema = z.object({
   identifier: z.string().trim().min(2, "Enter your email, username, or approved login ID."),
@@ -28,6 +29,7 @@ export default function LoginScreen() {
   const { colors } = useAppTheme();
   const { t } = useAppLocale();
   const selectedSchool = useAuthStore((s) => s.selectedSchool);
+  const brandedApp = getMobilePublicEnvironment().brandedApp;
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -90,8 +92,8 @@ export default function LoginScreen() {
         <AppHeader
           title={t("Sign in")}
           subtitle={selectedSchool.schoolName}
-          showBack
-          onBack={() => router.replace("/(auth)/school-select")}
+          showBack={!brandedApp}
+          onBack={brandedApp ? undefined : () => router.replace("/(auth)/school-select")}
         />
       }
     >
@@ -101,15 +103,17 @@ export default function LoginScreen() {
           schoolCode={selectedSchool.schoolCode}
           logoUrl={selectedSchool.logoUrl}
         />
-        <Pressable
-          onPress={() => router.replace("/(auth)/school-select")}
-          style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}
-        >
-          <RefreshCw size={13} color={colors.accent} />
-          <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accent }}>
-            Change school
-          </Text>
-        </Pressable>
+        {!brandedApp ? (
+          <Pressable
+            onPress={() => router.replace("/(auth)/school-select")}
+            style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}
+          >
+            <RefreshCw size={13} color={colors.accent} />
+            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accent }}>
+              Change school
+            </Text>
+          </Pressable>
+        ) : null}
       </AppCard>
 
       <AppCard title="Authorized Credentials" subtitle="Verified email, username, or school login ID">

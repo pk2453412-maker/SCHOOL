@@ -12,22 +12,25 @@ export default async function SchoolSettingsBranchesPage() {
   if (!actor || workspace.status !== "READY") return <AccessDeniedState />;
 
   const perms = new Set(workspace.context.permissions);
-  try {
-    const branches = await listSchoolBranchesAdmin(actor);
-    return (
-      <PageContainer className="space-y-5 py-5">
-        <PageHeader
-          title="Campus branches"
-          description="Authorized campus branch configuration bounded by your active subscription quota."
-        />
-        <SchoolBranchesManager
-          canCreate={perms.has("branches.create") || perms.has("branches.manage")}
-          initialBranches={branches}
-        />
-      </PageContainer>
-    );
-  } catch (error) {
-    if (error instanceof SchoolErpError && error.status === 403) return <AccessDeniedState />;
-    throw error;
-  }
+  const render = await (async () => {
+    try {
+      const branches = await listSchoolBranchesAdmin(actor);
+      return function renderView() { return (
+        <PageContainer className="space-y-5 py-5">
+          <PageHeader
+            title="Campus branches"
+            description="Authorized campus branch configuration bounded by your active subscription quota."
+          />
+          <SchoolBranchesManager
+            canCreate={perms.has("branches.create") || perms.has("branches.manage")}
+            initialBranches={branches}
+          />
+        </PageContainer>
+      ); };
+    } catch (error) {
+      if (error instanceof SchoolErpError && error.status === 403) return function renderView() { return <AccessDeniedState />; };
+      throw error;
+    }
+  })();
+  return render();
 }

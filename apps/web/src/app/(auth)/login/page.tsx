@@ -54,7 +54,7 @@ export default function LoginPage() {
         setError(body.error ?? "Sign-in is unavailable");
         return;
       }
-      window.location.assign(values.context === "platform" ? "/platform" : "/portal");
+      window.location.assign(values.context === "platform" ? "/admin" : "/portal");
     } catch {
       setError("Sign-in is unavailable");
     } finally {
@@ -79,7 +79,7 @@ export default function LoginPage() {
         setError(body.error ?? "Verification failed");
         return;
       }
-      window.location.assign(body.session?.schoolId ? "/portal" : "/platform");
+      window.location.assign(body.session?.schoolId ? "/portal" : "/admin");
     } catch {
       setError("Two-factor verification is unavailable");
     } finally {

@@ -21,7 +21,7 @@ export default async function ParentPaymentsPage({ searchParams }: { searchParam
     <main className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6">
       <PortalLocalizedHeader title="Fee history and receipts" description="Verified payments and invoices for children whose active guardian relationship grants fee access." />
       {children.length ? (
-        <ParentFinanceCenter children={children} cashfreeProviderOrderId={cashfreeProviderOrderId} />
+        <ParentFinanceCenter students={children} cashfreeProviderOrderId={cashfreeProviderOrderId} />
       ) : (
         <Card>
           <CardHeader>

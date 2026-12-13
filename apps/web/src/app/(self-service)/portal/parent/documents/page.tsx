@@ -14,7 +14,7 @@ export default async function ParentDocumentsPage() {
         </p>
       </header>
       <ParentDocumentsPanel
-        children={data.identities.children
+        students={data.identities.children
           .filter((child) => child.can_access_documents || child.can_access_academics)
           .map((child) => ({
             id: child.id,

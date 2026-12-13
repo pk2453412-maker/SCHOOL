@@ -14,7 +14,11 @@ services:
     networks:
       - arclivo_staging_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_MIGRATION_USER:-postgres} -d ${POSTGRES_DB:-arclivo_staging}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_MIGRATION_USER:-postgres} -d ${POSTGRES_DB:-arclivo_staging}",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,7 +26,12 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass \"$REDIS_PASSWORD\""]
+    command:
+      [
+        "sh",
+        "-c",
+        'exec redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass "$REDIS_PASSWORD"',
+      ]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     volumes:
@@ -30,7 +39,7 @@ services:
     networks:
       - arclivo_staging_internal
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      test: ["CMD-SHELL", 'redis-cli -a "$REDIS_PASSWORD" ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -42,10 +51,11 @@ services:
     image: ${ARCLIVO_WEB_IMAGE:-arclivo-web:staging}
     restart: unless-stopped
     env_file:
-      - .env.staging
+      - .env.staging.web
     environment:
       NODE_ENV: production
       STORAGE_ROOT: /srv/arclivo-school-staging/storage
+      MOBILE_ARTIFACT_ROOT: /srv/arclivo-school-staging/storage/app-artifacts
     volumes:
       - ${HOST_STAGING_STORAGE_ROOT:-/srv/arclivo-school-staging/storage}:/srv/arclivo-school-staging/storage:rw
     depends_on:
@@ -65,10 +75,11 @@ services:
     image: ${ARCLIVO_WORKER_IMAGE:-arclivo-worker:staging}
     restart: unless-stopped
     env_file:
-      - .env.staging
+      - .env.staging.worker
     environment:
       NODE_ENV: production
       STORAGE_ROOT: /srv/arclivo-school-staging/storage
+      MOBILE_ARTIFACT_ROOT: /srv/arclivo-school-staging/storage/app-artifacts
     volumes:
       - ${HOST_STAGING_STORAGE_ROOT:-/srv/arclivo-school-staging/storage}:/srv/arclivo-school-staging/storage:rw
     depends_on:

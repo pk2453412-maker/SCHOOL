@@ -11,6 +11,7 @@
     "./provisioning/storage": "./src/provisioning/storage-reconciliation.ts",
     "./numbering": "./src/numbering/number-series.ts",
     "./audit": "./src/audit/audit-service.ts",
+    "./mobile-app-publication": "./src/mobile-app-publication.ts",
     "./domains": "./src/domains/domain-validation.ts",
     "./features": "./src/features/feature-entitlements.ts",
     "./settings": "./src/settings/school-settings.ts"
@@ -19,7 +20,7 @@
     "validate": "prisma validate --config prisma.config.ts",
     "generate": "prisma generate --config prisma.config.ts",
     "migrate": "prisma migrate dev --config prisma.config.ts",
-    "migrate:deploy": "prisma migrate deploy --config prisma.config.ts",
+    "migrate:deploy": "node scripts/check-migration-history.mjs && prisma migrate deploy --config prisma.config.ts",
     "status": "prisma migrate status --config prisma.config.ts",
     "studio": "prisma studio --config prisma.config.ts",
     "seed": "node --conditions=react-server --import tsx prisma/seed.ts",

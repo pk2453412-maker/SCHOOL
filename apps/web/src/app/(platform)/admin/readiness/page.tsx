@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 function badgeVariant(status: ReadinessCheckItem["status"] | string) {
   if (status === "PASS" || status === "HEALTHY") return "success";
   if (status === "ATTENTION" || status === "DEGRADED") return "warning";
-  if (status === "UNAVAILABLE") return "danger";
+  if (status === "UNAVAILABLE") return "destructive";
   return "secondary";
 }
 
@@ -20,7 +20,7 @@ export default async function PlatformReadinessPage() {
   try {
     report = await getPlatformReadinessReport(actor);
   } catch (error) {
-    if (error instanceof PlatformReportingError && error.code === "FORBIDDEN") {
+    if (error instanceof PlatformReportingError && error.status === 403) {
       return <AccessDeniedState />;
     }
     throw error;

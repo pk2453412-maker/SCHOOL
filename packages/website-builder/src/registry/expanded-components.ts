@@ -37,6 +37,7 @@ import {
   AdditionalSchoolNewsletter,
   AdditionalStudentClubs,
 } from "../components/additional/AdditionalSectionsExpanded";
+import { SchoolAppDownloadSection, schoolAppDownloadSectionSchema } from "../components/additional/SchoolAppDownloadSection";
 import {
   AdmissionsAnnouncementBanner,
   AdmissionsBenefits,
@@ -662,9 +663,11 @@ export const expandedSectionComponents: readonly WebsiteComponentDefinition[] = 
   makeComp({ key: "additional.student-clubs", category: "additional", displayName: "Additional 12 — Student Clubs Directory", description: "Highlights debate, robotics, astronomy, eco, and literacy student societies.", configSchema: cardItemListConfigSchema, defaultConfig: { heading: "Student Clubs & Societies", columns: 3, items: [{ title: "Robotics & Maker Club", icon: "cpu", description: "Weekly engineering projects." }, { title: "Literary & Debate Society", icon: "book", description: "Public speaking and editorial skills." }, { title: "Environment Club", icon: "globe", description: "Campus sustainability projects." }] }, editorFields: cardGridFields("Clubs") }),
   makeComp({ key: "additional.extracurriculars", category: "additional", displayName: "Additional 13 — Extracurricular Showcase", description: "Card grid illustrating music, theater, athletics, and visual arts programs.", configSchema: cardItemListConfigSchema, defaultConfig: { heading: "Extracurricular Life", columns: 3, items: [{ title: "Performing Arts & Music", icon: "music", description: "Vocal, instrumental, and stage confidence." }, { title: "Visual Arts & Pottery", icon: "palette", description: "Studio classes fostering creative craft." }, { title: "Inter-School Sports", icon: "trophy", description: "Teamwork across track and field sports." }] }, editorFields: cardGridFields("Activities") }),
   makeComp({ key: "additional.partner-logos", category: "additional", displayName: "Additional 14 — Community & Partner Logos", description: "Symmetric logo/emblem showcase for approved public community partners.", configSchema: cardItemListConfigSchema, defaultConfig: { heading: "Community & Public Collaborations", columns: 4, items: [{ title: "STEM Outreach", icon: "microscope" }, { title: "Youth Reading Network", icon: "library" }, { title: "Civic Green Program", icon: "globe" }, { title: "Regional Sports Council", icon: "award" }] }, editorFields: cardGridFields("Partner Cards") }),
+  makeComp({ key: "school-app-download", category: "additional", displayName: "School Application Download", description: "Links to the school's authoritative published Android and iPhone installation pages without storing executable URLs in website configuration.", configSchema: schoolAppDownloadSectionSchema, defaultConfig: { heading: "Download Our School App", description: "Stay connected with school services on Android, iPhone, and iPad.", showApplicationLogo: true, showQrCode: true, showInstructions: true, showAndroid: true, showIphone: true }, editorFields: [{ name: "heading", label: "Section Heading", type: "text", required: true, group: "Content" }, { name: "description", label: "Description", type: "long-text", group: "Content" }, { name: "showApplicationLogo", label: "Show Application Logo", type: "boolean", group: "Visibility" }, { name: "showQrCode", label: "Show QR Code", type: "boolean", group: "Visibility" }, { name: "showInstructions", label: "Show Installation Guidance", type: "boolean", group: "Visibility" }, { name: "showAndroid", label: "Show Android Option", type: "boolean", group: "Platforms" }, { name: "showIphone", label: "Show iPhone Option", type: "boolean", group: "Platforms" }] }),
 ];
 
 export const expandedSectionComponentMap = {
+  "school-app-download": SchoolAppDownloadSection,
   "hero.split-image-left": HeroSplitImageLeft,
   "hero.international-premium": HeroInternationalPremium,
   "hero.classic-academic": HeroClassicAcademic,

@@ -1,0 +1,5 @@
+# Download analytics
+
+Download page visits, APK requests, stream responses and read failures, Safari guide visits, update checks, and authenticated Android activation reports are different event categories. A stream response does not establish receipt of the whole file. Installation counts are unavailable. The Android reporting endpoint requires an authenticated account from the matching school and a historically published release. It deduplicates observations with a server-side keyed token and omits raw user and device IDs from the distribution event store.
+
+School administrators can query their own aggregates through `/api/v1/school/mobile-app/analytics`. The endpoint accepts today in UTC, rolling 7- and 30-day windows, and bounded custom dates. The platform dashboard reports school-wise activity and indexed artifact bytes separately from physical storage. The standalone PWA launch count is a client report and still needs Safari device verification. Active-user windows and full update-adoption cohort reports are unavailable.

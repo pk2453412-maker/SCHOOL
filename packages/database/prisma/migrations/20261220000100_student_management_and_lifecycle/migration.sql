@@ -763,7 +763,7 @@ WHERE "key" IN (
 );
 
 -- Seed School Owner & School Admin full school grants
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['SCHOOL'::"AuthorizationScope"]
 FROM "roles" r
 CROSS JOIN "permissions" p
@@ -780,7 +780,7 @@ WHERE r."key" IN ('SCHOOL_OWNER', 'SCHOOL_ADMIN')
 ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- Seed Branch Admin & Admission Manager branch grants
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['BRANCH'::"AuthorizationScope"]
 FROM "roles" r
 CROSS JOIN "permissions" p

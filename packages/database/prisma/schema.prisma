@@ -17,6 +17,69 @@ enum SchoolStatus {
   ARCHIVED
 }
 
+enum SchoolApplicationStatus {
+  DRAFT
+  CONFIGURED
+  BUILDING
+  READY
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ApplicationBuildStatus {
+  DRAFT
+  VALIDATING
+  QUEUED
+  PREPARING
+  BUILDING
+  SIGNING
+  VERIFYING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ApplicationBuildType {
+  ANDROID
+  PWA
+}
+
+enum ApplicationPlatform {
+  ANDROID
+  IPHONE_PWA
+}
+
+enum ApplicationReleaseStatus {
+  DRAFT
+  BUILD_REQUIRED
+  VALIDATING
+  PENDING_APPROVAL
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  SUPERSEDED
+  WITHDRAWN
+  FAILED
+}
+
+enum ApplicationDownloadEventType {
+  DOWNLOAD_PAGE_VIEW
+  ANDROID_DOWNLOAD_REQUESTED
+  ANDROID_TRANSFER_STARTED
+  ANDROID_TRANSFER_FAILED
+  IPHONE_INSTALL_PAGE_VIEW
+  PWA_STANDALONE_LAUNCH
+  FIRST_AUTHENTICATED_ACTIVATION
+  UPDATE_CHECK
+  POST_UPDATE_USAGE
+}
+
+enum ApplicationUpdatePolicy {
+  OPTIONAL
+  REQUIRED
+  BLOCKED
+}
+
 enum SchoolType {
   PUBLIC
   PRIVATE
@@ -1442,6 +1505,27 @@ model School {
   mobilePushDeliveryAttempts MobilePushDeliveryAttempt[]
   mobileSyncOperations      MobileSyncOperation[]
   mobileSecurityEvents      MobileSecurityEvent[]
+  schoolApplications        SchoolApplication[]
+  applicationAuditEvents    ApplicationAuditEvent[]
+  applicationBrandings      SchoolApplicationBranding[]
+  applicationConfigurations SchoolApplicationConfiguration[]
+  applicationFeatures      SchoolApplicationFeature[]
+  applicationIdentifiers   ApplicationIdentifier[]
+  applicationVersions      ApplicationVersion[]
+  applicationSigningKeys   AndroidSigningKeyReference[]
+  applicationAndroidBuilds AndroidBuild[]
+  applicationArtifacts     AndroidBuildArtifact[]
+  applicationPwaManifests  PWAManifestConfiguration[]
+  applicationPwaAssets     PWAGeneratedAsset[]
+  applicationBuildJobs     ApplicationBuildJob[]
+  applicationBuildLogs     ApplicationBuildLog[]
+  applicationPreviews      ApplicationPreview[]
+  applicationReleases      SchoolApplicationRelease[]
+  applicationDownloadEvents ApplicationDownloadEvent[]
+  applicationInstallationEvents ApplicationInstallationEvent[]
+  applicationRollouts      ApplicationRollout[]
+  applicationQrCodes       ApplicationQRCode[]
+  applicationUsageSummaries ApplicationUsageSummary[]
 
   @@map("schools")
 }
@@ -16842,6 +16926,620 @@ enum MobileSecurityEventType {
   CROSS_TENANT_REJECTED
   UNTRUSTED_QR_REJECTED
   SYNC_CONFLICT_REJECTED
+}
+
+model SchoolApplication {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  schoolId            String                   @map("school_id") @db.Uuid
+  applicationName     String                   @map("application_name") @db.VarChar(200)
+  shortName           String                   @map("short_name") @db.VarChar(32)
+  description         String?                  @db.VarChar(500)
+  slug                String                   @unique @db.VarChar(80)
+  status              SchoolApplicationStatus  @default(DRAFT)
+  masterSourceVersion String                   @default("master") @map("master_source_version") @db.VarChar(80)
+  createdByUserId     String                   @map("created_by_user_id") @db.Uuid
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school          School                        @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branding        SchoolApplicationBranding?
+  configuration   SchoolApplicationConfiguration?
+  features        SchoolApplicationFeature[]
+  identifier      ApplicationIdentifier?
+  versions        ApplicationVersion[]
+  signingKeys     AndroidSigningKeyReference[]
+  androidBuilds   AndroidBuild[]
+  buildJobs       ApplicationBuildJob[]
+  buildLogs       ApplicationBuildLog[]
+  pwaManifest     PWAManifestConfiguration?
+  pwaAssets       PWAGeneratedAsset[]
+  previews        ApplicationPreview[]
+  auditEvents     ApplicationAuditEvent[]
+  releases        SchoolApplicationRelease[]
+  distributionConfiguration ApplicationDistributionConfiguration?
+  downloadLinks   ApplicationDownloadLink[]
+  downloadEvents  ApplicationDownloadEvent[]
+  installationEvents ApplicationInstallationEvent[]
+  versionPolicies ApplicationVersionPolicy[]
+  updateNotifications ApplicationUpdateNotification[]
+  rollouts        ApplicationRollout[]
+  releaseHistory  ApplicationReleaseHistory[]
+  qrCodes         ApplicationQRCode[]
+  usageSummaries  ApplicationUsageSummary[]
+
+  @@unique([id, schoolId])
+  @@unique([schoolId])
+  @@index([status, updatedAt])
+  @@map("school_applications")
+}
+
+model SchoolApplicationBranding {
+  id                 String   @id @default(uuid()) @db.Uuid
+  schoolId           String   @map("school_id") @db.Uuid
+  applicationId      String   @map("application_id") @db.Uuid
+  primaryColor       String   @default("#4F46E5") @map("primary_color") @db.VarChar(16)
+  secondaryColor     String   @default("#818CF8") @map("secondary_color") @db.VarChar(16)
+  backgroundColor    String   @default("#FFFFFF") @map("background_color") @db.VarChar(16)
+  darkThemeEnabled   Boolean  @default(true) @map("dark_theme_enabled")
+  logoAssetKey       String?  @map("logo_asset_key") @db.VarChar(500)
+  androidIconAssetKey String? @map("android_icon_asset_key") @db.VarChar(500)
+  adaptiveIconAssetKey String? @map("adaptive_icon_asset_key") @db.VarChar(500)
+  notificationIconAssetKey String? @map("notification_icon_asset_key") @db.VarChar(500)
+  iphoneIconAssetKey String?  @map("iphone_icon_asset_key") @db.VarChar(500)
+  splashAssetKey     String?  @map("splash_asset_key") @db.VarChar(500)
+  loginBackgroundAssetKey String? @map("login_background_asset_key") @db.VarChar(500)
+  supportEmail       String?  @map("support_email") @db.VarChar(254)
+  supportPhone       String?  @map("support_phone") @db.VarChar(40)
+  brandingVersion    Int      @default(1) @map("branding_version")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId])
+  @@unique([applicationId, schoolId])
+  @@unique([id, schoolId])
+  @@map("school_application_brandings")
+}
+
+model SchoolApplicationConfiguration {
+  id                    String   @id @default(uuid()) @db.Uuid
+  schoolId              String   @map("school_id") @db.Uuid
+  applicationId         String   @unique @map("application_id") @db.Uuid
+  applicationVersion    String   @default("1.0.0") @map("application_version") @db.VarChar(32)
+  androidVersionCode    Int      @default(1) @map("android_version_code")
+  apiBaseUrl            String   @map("api_base_url") @db.VarChar(500)
+  approvedStartUrl      String   @map("approved_start_url") @db.VarChar(500)
+  configurationRevision Int      @default(1) @map("configuration_revision")
+  configurationSnapshot Json     @map("configuration_snapshot") @db.JsonB
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, schoolId])
+  @@unique([id, schoolId])
+  @@map("school_application_configurations")
+}
+
+model SchoolApplicationFeature {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  featureKey    String   @map("feature_key") @db.VarChar(80)
+  enabled       Boolean  @default(false)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, featureKey])
+  @@unique([id, schoolId])
+  @@index([schoolId, featureKey, enabled])
+  @@map("school_application_features")
+}
+
+model ApplicationIdentifier {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @unique @map("application_id") @db.Uuid
+  androidPackage String  @unique @map("android_package") @db.VarChar(255)
+  pwaStableId   String   @unique @map("pwa_stable_id") @db.VarChar(255)
+  reservedAt    DateTime @default(now()) @map("reserved_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([applicationId, schoolId])
+  @@unique([id, schoolId])
+  @@map("application_identifiers")
+}
+
+model ApplicationVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  versionName   String   @map("version_name") @db.VarChar(32)
+  versionCode   Int      @map("version_code")
+  brandingVersion Int    @default(1) @map("branding_version")
+  configurationRevision Int @default(1) @map("configuration_revision")
+  snapshot      Json     @map("snapshot") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  androidBuilds AndroidBuild[]
+
+  @@unique([applicationId, versionCode])
+  @@unique([id, schoolId])
+  @@map("application_versions")
+}
+
+model AndroidSigningKeyReference {
+  id                   String   @id @default(uuid()) @db.Uuid
+  schoolId             String   @map("school_id") @db.Uuid
+  applicationId        String   @map("application_id") @db.Uuid
+  provider             String   @default("LOCAL_VPS") @db.VarChar(32)
+  encryptedSecretKeyRef String  @map("encrypted_secret_key_ref") @db.VarChar(500)
+  certificateFingerprint String @map("certificate_fingerprint") @db.Char(95)
+  ownershipDocumented  Boolean  @default(true) @map("ownership_documented")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  rotatedAt            DateTime? @map("rotated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([applicationId])
+  @@unique([id, schoolId])
+  @@map("android_signing_key_references")
+}
+
+model AndroidBuild {
+  id             String                   @id @default(uuid()) @db.Uuid
+  schoolId       String                   @map("school_id") @db.Uuid
+  applicationId  String                   @map("application_id") @db.Uuid
+  versionId      String                   @map("version_id") @db.Uuid
+  status         ApplicationBuildStatus  @default(DRAFT)
+  sourceCommit   String?                  @map("source_commit") @db.VarChar(64)
+  snapshotHash   String                   @map("snapshot_hash") @db.Char(64)
+  buildStartedAt DateTime?                @map("build_started_at") @db.Timestamptz(3)
+  buildCompletedAt DateTime?             @map("build_completed_at") @db.Timestamptz(3)
+  failureReason  String?                  @map("failure_reason") @db.VarChar(1000)
+  signatureVerified Boolean              @default(false) @map("signature_verified")
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  version     ApplicationVersion @relation(fields: [versionId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  artifacts   AndroidBuildArtifact[]
+  buildJobs   ApplicationBuildJob[]
+  buildLogs   ApplicationBuildLog[]
+  releases    SchoolApplicationRelease[]
+  rolloutTargets ApplicationRolloutTarget[]
+
+  @@unique([id, schoolId])
+  @@index([schoolId, applicationId, status, createdAt])
+  @@map("android_builds")
+}
+
+model AndroidBuildArtifact {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  buildId       String   @map("build_id") @db.Uuid
+  relativePath  String   @map("relative_path") @db.VarChar(500)
+  fileSizeBytes BigInt   @default(0) @map("file_size_bytes")
+  sha256        String   @db.Char(64)
+  certificateFingerprint String @map("certificate_fingerprint") @db.Char(95)
+  versionName   String   @map("version_name") @db.VarChar(32)
+  versionCode   Int      @map("version_code")
+  androidPackage String  @map("android_package") @db.VarChar(255)
+  released      Boolean  @default(false)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  build  AndroidBuild @relation(fields: [buildId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  releases SchoolApplicationRelease[]
+
+  @@unique([id, schoolId])
+  @@map("android_build_artifacts")
+}
+
+model PWAManifestConfiguration {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @unique @map("application_id") @db.Uuid
+  stableId      String   @map("stable_id") @db.VarChar(255)
+  name          String   @db.VarChar(200)
+  shortName     String   @map("short_name") @db.VarChar(32)
+  startUrl      String   @map("start_url") @db.VarChar(500)
+  scope         String   @db.VarChar(500)
+  themeColor    String   @map("theme_color") @db.VarChar(16)
+  backgroundColor String @map("background_color") @db.VarChar(16)
+  assetVersion  Int      @default(1) @map("asset_version")
+  manifestJson  Json     @map("manifest_json") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, schoolId])
+  @@unique([id, schoolId])
+  @@map("pwa_manifest_configurations")
+}
+
+model PWAGeneratedAsset {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  assetKind     String   @map("asset_kind") @db.VarChar(40)
+  relativePath  String   @map("relative_path") @db.VarChar(500)
+  mimeType      String   @map("mime_type") @db.VarChar(100)
+  sizeBytes     BigInt   @default(0) @map("size_bytes")
+  sha256        String   @db.Char(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, assetKind, relativePath])
+  @@unique([id, schoolId])
+  @@map("pwa_generated_assets")
+}
+
+model ApplicationBuildJob {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  androidBuildId String? @map("android_build_id") @db.Uuid
+  buildType     ApplicationBuildType @default(ANDROID)
+  queueName     String   @map("queue_name") @db.VarChar(80)
+  bullJobId     String?  @map("bull_job_id") @db.VarChar(120)
+  status        ApplicationBuildStatus @default(QUEUED)
+  attemptCount  Int      @default(0) @map("attempt_count")
+  idempotencyKey String  @map("idempotency_key") @db.VarChar(128)
+  payloadJson   Json     @map("payload_json") @db.JsonB
+  startedAt     DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  androidBuild AndroidBuild? @relation(fields: [androidBuildId, schoolId], references: [id, schoolId], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([idempotencyKey])
+  @@unique([id, schoolId])
+  @@index([schoolId, status, createdAt])
+  @@map("application_build_jobs")
+}
+
+model ApplicationBuildLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  buildId       String?  @map("build_id") @db.Uuid
+  stage         String   @db.VarChar(32)
+  level         String   @default("INFO") @db.VarChar(16)
+  message       String   @db.VarChar(2000)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  build       AndroidBuild? @relation(fields: [buildId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([id, schoolId])
+  @@index([schoolId, buildId, createdAt])
+  @@map("application_build_logs")
+}
+
+model ApplicationPreview {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  platform      String   @db.VarChar(16)
+  theme         String   @db.VarChar(16)
+  routeKey      String   @map("route_key") @db.VarChar(80)
+  previewJson   Json     @map("preview_json") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, platform, theme, routeKey])
+  @@unique([id, schoolId])
+  @@map("application_previews")
+}
+
+model ApplicationAuditEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String?  @map("application_id") @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  action        String   @db.VarChar(100)
+  entityType    String   @map("entity_type") @db.VarChar(100)
+  entityId      String?  @map("entity_id") @db.VarChar(128)
+  metadata      Json     @default("{}") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication? @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([schoolId, applicationId, createdAt])
+  @@map("application_audit_events")
+}
+
+model SchoolApplicationRelease {
+  id                    String                   @id @default(uuid()) @db.Uuid
+  releaseIdentifier     String                   @unique @map("release_identifier") @db.VarChar(120)
+  schoolId              String                   @map("school_id") @db.Uuid
+  applicationId         String                   @map("application_id") @db.Uuid
+  platform              ApplicationPlatform
+  status                ApplicationReleaseStatus @default(DRAFT)
+  versionName           String                   @map("version_name") @db.VarChar(32)
+  versionCode           Int?                     @map("version_code")
+  androidBuildId        String?                  @map("android_build_id") @db.Uuid
+  androidArtifactId     String?                  @map("android_artifact_id") @db.Uuid
+  pwaAssetVersion       Int?                     @map("pwa_asset_version")
+  releaseNotes          Json                     @default("[]") @map("release_notes") @db.JsonB
+  immutableSnapshot     Json                     @map("immutable_snapshot") @db.JsonB
+  verificationResults   Json                     @default("[]") @map("verification_results") @db.JsonB
+  verificationPassed    Boolean                  @default(false) @map("verification_passed")
+  scheduledAt           DateTime?                @map("scheduled_at") @db.Timestamptz(3)
+  scheduledByUserId     String?                  @map("scheduled_by_user_id") @db.Uuid
+  scheduledByMembershipId String?                @map("scheduled_by_membership_id") @db.Uuid
+  scheduleAuthorizedAt  DateTime?                @map("schedule_authorized_at") @db.Timestamptz(3)
+  scheduleTwoFactorAt   DateTime?                @map("schedule_two_factor_at") @db.Timestamptz(3)
+  approvedAt            DateTime?                @map("approved_at") @db.Timestamptz(3)
+  approvedByUserId      String?                  @map("approved_by_user_id") @db.Uuid
+  publishedAt           DateTime?                @map("published_at") @db.Timestamptz(3)
+  publishedByUserId     String?                  @map("published_by_user_id") @db.Uuid
+  withdrawnAt           DateTime?                @map("withdrawn_at") @db.Timestamptz(3)
+  withdrawalReason      String?                  @map("withdrawal_reason") @db.VarChar(500)
+  lockVersion           Int                      @default(0) @map("lock_version")
+  createdByUserId       String                   @map("created_by_user_id") @db.Uuid
+  createdAt             DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  androidBuild AndroidBuild? @relation(fields: [androidBuildId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  androidArtifact AndroidBuildArtifact? @relation(fields: [androidArtifactId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  approvals ApplicationReleaseApproval[]
+  downloadLinks ApplicationDownloadLink[]
+  history ApplicationReleaseHistory[]
+  rolloutTargets ApplicationRolloutTarget[]
+
+  @@unique([id, schoolId])
+  @@unique([applicationId, platform, versionCode])
+  @@index([schoolId, applicationId, platform, status, createdAt])
+  @@index([applicationId, platform, status, publishedAt])
+  @@map("school_application_releases")
+}
+
+model ApplicationReleaseApproval {
+  id               String   @id @default(uuid()) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  releaseId        String   @map("release_id") @db.Uuid
+  approved         Boolean
+  decisionNote     String?  @map("decision_note") @db.VarChar(500)
+  verificationHash String   @map("verification_hash") @db.Char(64)
+  actorUserId      String   @map("actor_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  release SchoolApplicationRelease @relation(fields: [releaseId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([releaseId, actorUserId])
+  @@index([schoolId, releaseId, createdAt])
+  @@map("application_release_approvals")
+}
+
+model ApplicationDistributionConfiguration {
+  id                       String   @id @default(uuid()) @db.Uuid
+  schoolId                 String   @map("school_id") @db.Uuid
+  applicationId            String   @unique @map("application_id") @db.Uuid
+  activeAndroidReleaseId   String?  @map("active_android_release_id") @db.Uuid
+  activeIphoneReleaseId    String?  @map("active_iphone_release_id") @db.Uuid
+  publicDownloadsEnabled   Boolean  @default(true) @map("public_downloads_enabled")
+  poweredByEnabled         Boolean  @default(true) @map("powered_by_enabled")
+  privacyPolicyUrl         String?  @map("privacy_policy_url") @db.VarChar(500)
+  termsUrl                 String?  @map("terms_url") @db.VarChar(500)
+  retentionDays            Int      @default(365) @map("retention_days")
+  revision                 Int      @default(0)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, schoolId])
+  @@index([schoolId])
+  @@map("application_distribution_configurations")
+}
+
+model ApplicationDownloadLink {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  releaseId     String   @map("release_id") @db.Uuid
+  platform      ApplicationPlatform
+  publicRef     String   @unique @map("public_ref") @db.VarChar(96)
+  enabled       Boolean  @default(true)
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  release SchoolApplicationRelease @relation(fields: [releaseId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([id, schoolId])
+  @@index([schoolId, applicationId, platform, enabled])
+  @@map("application_download_links")
+}
+
+model ApplicationDownloadEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  releaseId     String?  @map("release_id") @db.Uuid
+  eventType     ApplicationDownloadEventType @map("event_type")
+  platform      ApplicationPlatform?
+  outcome       String?  @db.VarChar(32)
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  metadata      Json     @default("{}") @db.JsonB
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([schoolId, applicationId, eventType, occurredAt])
+  @@map("application_download_events")
+}
+
+model ApplicationInstallationEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  platform      ApplicationPlatform
+  observedEvent String   @map("observed_event") @db.VarChar(48)
+  versionCode   Int?     @map("version_code")
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  metadata      Json     @default("{}") @db.JsonB
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([schoolId, applicationId, platform, occurredAt])
+  @@map("application_installation_events")
+}
+
+model ApplicationVersionPolicy {
+  id                         String   @id @default(uuid()) @db.Uuid
+  schoolId                   String   @map("school_id") @db.Uuid
+  applicationId              String   @map("application_id") @db.Uuid
+  platform                   ApplicationPlatform
+  minimumSupportedVersionCode Int     @default(1) @map("minimum_supported_version_code")
+  policy                     ApplicationUpdatePolicy @default(OPTIONAL)
+  supportMessage             String?  @map("support_message") @db.VarChar(500)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, platform])
+  @@index([schoolId])
+  @@map("application_version_policies")
+}
+
+model ApplicationUpdateNotification {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  platform      ApplicationPlatform
+  versionCode   Int?     @map("version_code")
+  message       String   @db.VarChar(500)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([schoolId, applicationId, platform, active])
+  @@map("application_update_notifications")
+}
+
+model ApplicationRollout {
+  id                   String   @id @default(uuid()) @db.Uuid
+  schoolId             String   @map("school_id") @db.Uuid
+  applicationId        String   @map("application_id") @db.Uuid
+  targetSourceRevision String   @map("target_source_revision") @db.VarChar(80)
+  batchId              String?  @map("batch_id") @db.Uuid
+  status               String   @default("DRAFT") @db.VarChar(32)
+  releaseNotes         Json     @default("[]") @map("release_notes") @db.JsonB
+  createdByUserId      String   @map("created_by_user_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  targets ApplicationRolloutTarget[]
+
+  @@unique([id, schoolId])
+  @@index([schoolId, status, createdAt])
+  @@unique([batchId, applicationId], map: "school_app_rollout_batch_school")
+  @@map("application_rollouts")
+}
+
+model ApplicationRolloutTarget {
+  id         String   @id @default(uuid()) @db.Uuid
+  schoolId   String   @map("school_id") @db.Uuid
+  rolloutId  String   @map("rollout_id") @db.Uuid
+  releaseId  String?  @map("release_id") @db.Uuid
+  androidBuildId String? @unique(map: "rollout_target_build_unique") @map("android_build_id") @db.Uuid
+  platform   ApplicationPlatform
+  status     String   @default("PENDING") @db.VarChar(32)
+  errorCode  String?  @map("error_code") @db.VarChar(80)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rollout ApplicationRollout @relation(fields: [rolloutId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  androidBuild AndroidBuild? @relation(fields: [androidBuildId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "rollout_target_build_school")
+  release SchoolApplicationRelease? @relation(fields: [releaseId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([rolloutId, platform])
+  @@index([schoolId, status])
+  @@map("application_rollout_targets")
+}
+
+model ApplicationReleaseHistory {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  releaseId     String   @map("release_id") @db.Uuid
+  fromStatus    ApplicationReleaseStatus? @map("from_status")
+  toStatus      ApplicationReleaseStatus @map("to_status")
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  reason        String?  @db.VarChar(500)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+  release SchoolApplicationRelease @relation(fields: [releaseId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([schoolId, applicationId, createdAt])
+  @@map("application_release_history")
+}
+
+model ApplicationQRCode {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  purpose       String   @db.VarChar(32)
+  targetUrl     String   @map("target_url") @db.VarChar(500)
+  svgRelativePath String @map("svg_relative_path") @db.VarChar(500)
+  pngRelativePath String @map("png_relative_path") @db.VarChar(500)
+  sha256        String   @db.Char(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, purpose])
+  @@index([schoolId])
+  @@map("application_qr_codes")
+}
+
+model ApplicationUsageSummary {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  summaryDate   DateTime @map("summary_date") @db.Date
+  metrics       Json     @default("{}") @db.JsonB
+  generatedAt   DateTime @default(now()) @map("generated_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application SchoolApplication @relation(fields: [applicationId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, summaryDate])
+  @@index([schoolId, summaryDate])
+  @@map("application_usage_summaries")
 }
 
 model MobileAppVersionPolicy {

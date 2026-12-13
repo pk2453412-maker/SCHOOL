@@ -59,6 +59,7 @@ CREATE TABLE "ticket_messages" (
   "body" TEXT NOT NULL, "delivered_state" VARCHAR(32) NOT NULL DEFAULT 'PERSISTED',
   "edited_at" TIMESTAMPTZ(3), "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "ticket_messages_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "ticket_messages_id_ticket_id_key" UNIQUE ("id","ticket_id"),
   CONSTRAINT "ticket_messages_ticket_fkey" FOREIGN KEY ("ticket_id","school_id") REFERENCES "support_tickets"("id","school_id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 CREATE INDEX "ticket_messages_lookup_idx" ON "ticket_messages"("school_id","ticket_id","created_at");
@@ -113,7 +114,7 @@ CREATE TABLE "ticket_attachments" (
   "size_bytes" BIGINT NOT NULL, "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "ticket_attachments_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "ticket_attachments_ticket_fkey" FOREIGN KEY ("ticket_id","school_id") REFERENCES "support_tickets"("id","school_id") ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT "ticket_attachments_message_fkey" FOREIGN KEY ("message_id","ticket_id") REFERENCES "ticket_messages"("id","ticket_id") ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT "ticket_attachments_message_fkey" FOREIGN KEY ("message_id","ticket_id") REFERENCES "ticket_messages"("id","ticket_id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "ticket_attachments_file_fkey" FOREIGN KEY ("file_asset_id","school_id") REFERENCES "file_assets"("id","school_id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "ticket_attachments_size_check" CHECK ("size_bytes" >= 0)
 );

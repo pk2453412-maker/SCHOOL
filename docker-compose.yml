@@ -4,14 +4,20 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-arclivo_school}
-      POSTGRES_USER: ${POSTGRES_USER:-arclivo}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      DATABASE_RUNTIME_PASSWORD: ${DATABASE_RUNTIME_PASSWORD:?Set DATABASE_RUNTIME_PASSWORD in .env}
+      DATABASE_MIGRATION_PASSWORD: ${DATABASE_MIGRATION_PASSWORD:?Set DATABASE_MIGRATION_PASSWORD in .env}
+      PLATFORM_ADMIN_DATABASE_PASSWORD: ${PLATFORM_ADMIN_DATABASE_PASSWORD:?Set PLATFORM_ADMIN_DATABASE_PASSWORD in .env}
+      AUTH_RESOLVER_DATABASE_PASSWORD: ${AUTH_RESOLVER_DATABASE_PASSWORD:?Set AUTH_RESOLVER_DATABASE_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/database/bootstrap-roles.sql:/docker-entrypoint-initdb.d/01-bootstrap-roles.sql:ro
+      - ./infrastructure/database/bootstrap-local-logins.sh:/docker-entrypoint-initdb.d/02-bootstrap-local-logins.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 5s
       retries: 10

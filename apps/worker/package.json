@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "start": "node --conditions=react-server --import tsx src/index.ts",
     "build": "tsc --noEmit",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@arclivo/academics": "workspace:*",
+    "@arclivo/app-generator": "workspace:*",
+    "@arclivo/database": "workspace:*",
     "@arclivo/analytics": "workspace:*",
     "@arclivo/attendance": "workspace:*",
     "@arclivo/automation": "workspace:*",
@@ -21,6 +24,7 @@
     "@arclivo/hrms": "workspace:*",
     "@arclivo/lms": "workspace:*",
     "@arclivo/payroll": "workspace:*",
+    "@arclivo/permissions": "workspace:*",
     "@arclivo/students": "workspace:*",
     "@arclivo/website-builder": "workspace:*",
     "bullmq": "^5.66.5",

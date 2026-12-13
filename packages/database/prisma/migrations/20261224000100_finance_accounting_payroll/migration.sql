@@ -857,7 +857,7 @@ CREATE TABLE IF NOT EXISTS "fee_reminder_rules" (
   "trigger_kind" VARCHAR(32) NOT NULL,
   "offset_days" INTEGER NOT NULL DEFAULT 0,
   "cooldown_hours" INTEGER NOT NULL DEFAULT 48,
-  "channels" JSONB NOT NULL DEFAULT '[\"IN_APP\"]',
+  "channels" JSONB NOT NULL DEFAULT '["IN_APP"]',
   "is_active" BOOLEAN NOT NULL DEFAULT true,
   "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fee_reminder_rules_pkey" PRIMARY KEY ("id")
@@ -2060,9 +2060,11 @@ DO $$ BEGIN
   ALTER TABLE "payroll_employee_snapshots" ADD CONSTRAINT "payroll_employee_snapshots_employee_id_school_id_fkey" FOREIGN KEY ("employee_id", "school_id") REFERENCES "employees"("id", "school_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS "employee_compensations_id_school_id_key" ON "employee_compensations"("id", "school_id");
   ALTER TABLE "payroll_employee_snapshots" ADD CONSTRAINT "payroll_employee_snapshots_compensation_id_school_id_fkey" FOREIGN KEY ("compensation_id", "school_id") REFERENCES "employee_compensations"("id", "school_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS "payroll_attendance_snapshots_id_school_id_key" ON "payroll_attendance_snapshots"("id", "school_id");
   ALTER TABLE "payroll_employee_snapshots" ADD CONSTRAINT "payroll_employee_snapshots_attendance_snapshot_id_school_id_" FOREIGN KEY ("attendance_snapshot_id", "school_id") REFERENCES "payroll_attendance_snapshots"("id", "school_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
@@ -2262,7 +2264,7 @@ DROP TRIGGER IF EXISTS trg_payslips_immutable ON "payslips";
 CREATE TRIGGER trg_payslips_immutable BEFORE UPDATE OR DELETE ON "payslips" FOR EACH ROW EXECUTE FUNCTION enforce_phase21_posted_immutability();
 
 CREATE UNIQUE INDEX IF NOT EXISTS "cash_register_sessions_one_open_per_register"
-  ON "cash_register_sessions"("school_id", "cash_register_id")
+  ON "cash_register_sessions"("school_id", "register_id")
   WHERE "status" = 'OPEN';
 
 -- 8. Enforce PostgreSQL Row-Level Security (tenant isolation) & Runtime Grants across all Phase 21 tables
@@ -2544,19 +2546,19 @@ ON CONFLICT ("key") DO UPDATE SET "status" = 'IMPLEMENTED'::"PermissionStatus", 
 
 UPDATE "permissions" SET "status" = 'IMPLEMENTED'::"PermissionStatus", "updated_at" = CURRENT_TIMESTAMP WHERE "module" IN ('fees', 'payments', 'accounts', 'payroll');
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['SCHOOL'::"AuthorizationScope"]
 FROM "roles" r CROSS JOIN "permissions" p
 WHERE r."key" IN ('SCHOOL_OWNER', 'SCHOOL_ADMIN') AND p."module" IN ('fees', 'payments', 'accounts', 'payroll')
 ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['SCHOOL'::"AuthorizationScope"]
 FROM "roles" r CROSS JOIN "permissions" p
 WHERE r."key" = 'ACCOUNTANT' AND p."module" IN ('fees', 'payments', 'accounts')
 ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
-INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "scopes")
+INSERT INTO "role_permissions" ("id", "role_id", "permission_id", "allowed_scopes")
 SELECT gen_random_uuid(), r."id", p."id", ARRAY['SCHOOL'::"AuthorizationScope"]
 FROM "roles" r CROSS JOIN "permissions" p
 WHERE r."key" = 'HR_MANAGER' AND p."module" = 'payroll'

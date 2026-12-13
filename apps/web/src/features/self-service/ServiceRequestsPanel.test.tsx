@@ -6,6 +6,7 @@ const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 
 vi.mock("@arclivo/api-client", () => ({ portalApi: { get, post } }));
 
+import { PortalLocaleProvider } from "./PortalLocaleProvider";
 import { ServiceRequestsPanel } from "./ServiceRequestsPanel";
 
 describe("self-service requests", () => {
@@ -37,7 +38,7 @@ describe("self-service requests", () => {
   });
 
   it("loads service and profile request history from the API envelope payload", async () => {
-    render(createElement(ServiceRequestsPanel));
+    render(createElement(PortalLocaleProvider, null, createElement(ServiceRequestsPanel)));
 
     expect(await screen.findByText("Portal access")).toBeTruthy();
     expect(screen.getByText("Profile correction · student")).toBeTruthy();
@@ -50,7 +51,7 @@ describe("self-service requests", () => {
   });
 
   it("submits validated support requests and refreshes request history", async () => {
-    render(createElement(ServiceRequestsPanel));
+    render(createElement(PortalLocaleProvider, null, createElement(ServiceRequestsPanel)));
     fireEvent.click(await screen.findByRole("button", { name: /new request/i }));
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Bus route question" } });
     fireEvent.change(screen.getByLabelText("Description"), {

@@ -9,19 +9,22 @@ export default async function SchoolSetupPage() {
   const workspace = await resolveSchoolWorkspaceContext();
   if (workspace.status !== "READY") return <AccessDeniedState />;
 
-  try {
-    const setup = await getSchoolSetupChecklistData({ workspace });
-    return (
-      <PageContainer className="space-y-5 py-5">
-        <PageHeader
-          title="School setup & onboarding progress"
-          description="Verified status of current Phase 01–16 configuration milestones alongside future academic ERP steps."
-        />
-        <SchoolSetupView {...setup} />
-      </PageContainer>
-    );
-  } catch (error) {
-    if (error instanceof SchoolErpError && error.status === 403) return <AccessDeniedState />;
-    throw error;
-  }
+  const render = await (async () => {
+    try {
+      const setup = await getSchoolSetupChecklistData({ workspace });
+      return function renderView() { return (
+        <PageContainer className="space-y-5 py-5">
+          <PageHeader
+            title="School setup & onboarding progress"
+            description="Verified status of current Phase 01–16 configuration milestones alongside future academic ERP steps."
+          />
+          <SchoolSetupView {...setup} />
+        </PageContainer>
+      ); };
+    } catch (error) {
+      if (error instanceof SchoolErpError && error.status === 403) return function renderView() { return <AccessDeniedState />; };
+      throw error;
+    }
+  })();
+  return render();
 }

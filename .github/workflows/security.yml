@@ -27,11 +27,46 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Production dependency vulnerability scan
-        run: pnpm audit --prod --audit-level=high || true
+        run: pnpm audit --prod --audit-level=high
 
       - name: Check environment templates contain placeholders only
         run: |
-          if grep -rnE "(postgres|redis)://[^[:space:]]+@[^[:space:]]+" .env.example apps/mobile/.env.example; then
-            echo "Detected non-placeholder connection credentials in .env.example"
-            exit 1
-          fi
+          node <<'NODE'
+          const fs = require("node:fs");
+          const files = [
+            ".env.example",
+            ".env.production.web.example",
+            ".env.production.worker.example",
+            ".env.staging.web.example",
+            ".env.staging.worker.example",
+            ".env.restore.example",
+            "apps/mobile/.env.example",
+          ];
+          const placeholder = /CHANGE_ME|REPLACE_WITH|GENERATE_|^<.+>$/i;
+          let foundCredential = false;
+          for (const file of files) {
+            if (!fs.existsSync(file)) continue;
+            for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+              const match = /^\s*([A-Z0-9_]+)=(.*)$/.exec(line);
+              if (!match) continue;
+              const [, key, value] = match;
+              if (/(PASSWORD|SECRET|PRIVATE_KEY|ENCRYPTION_KEY|PASSPHRASE)/.test(key) && value && !placeholder.test(value)) {
+                foundCredential = true;
+              }
+              if (/(DATABASE_URL|REDIS_URL)/.test(key) && value) {
+                try {
+                  const parsed = new URL(value);
+                  if (parsed.password && !placeholder.test(decodeURIComponent(parsed.password))) {
+                    foundCredential = true;
+                  }
+                } catch {
+                  foundCredential = true;
+                }
+              }
+            }
+          }
+          if (foundCredential) {
+            console.error("A credential value in an environment example is not a placeholder.");
+            process.exit(1);
+          }
+          NODE

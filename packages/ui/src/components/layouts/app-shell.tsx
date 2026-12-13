@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppHeader, type DemoNotification } from "../navigation/app-header";
 import { AppSidebar } from "../navigation/app-sidebar";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../overlays/sheet";
@@ -24,6 +24,26 @@ export interface AppShellProps {
   appName?: string;
 }
 
+const SIDEBAR_PREFERENCE_KEY = "arclivo:sidebar-collapsed";
+const SIDEBAR_PREFERENCE_EVENT = "arclivo:sidebar-preference-change";
+
+function subscribeToSidebarPreference(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(SIDEBAR_PREFERENCE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(SIDEBAR_PREFERENCE_EVENT, onChange);
+  };
+}
+
+function getSidebarPreference() {
+  return window.localStorage.getItem(SIDEBAR_PREFERENCE_KEY) === "true";
+}
+
+function getServerSidebarPreference() {
+  return false;
+}
+
 export function AppShell({
   children,
   navigation,
@@ -38,27 +58,23 @@ export function AppShell({
   showNotifications,
   appName,
 }: AppShellProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useSyncExternalStore(
+    subscribeToSidebarPreference,
+    getSidebarPreference,
+    getServerSidebarPreference,
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem("arclivo:sidebar-collapsed");
-    setCollapsed(saved === "true");
-  }, []);
-
   const toggleCollapsed = () => {
-    setCollapsed((current) => {
-      const next = !current;
-      window.localStorage.setItem("arclivo:sidebar-collapsed", String(next));
-      return next;
-    });
+    window.localStorage.setItem(SIDEBAR_PREFERENCE_KEY, String(!collapsed));
+    window.dispatchEvent(new Event(SIDEBAR_PREFERENCE_EVENT));
   };
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="bg-background text-foreground flex min-h-screen">
       <aside
         aria-label="Application sidebar"
-        className="sticky top-0 z-[var(--z-sidebar)] hidden h-screen shrink-0 border-r border-border bg-card transition-[width] duration-[var(--motion-normal)] lg:block"
+        className="border-border bg-card sticky top-0 z-[var(--z-sidebar)] hidden h-screen shrink-0 border-r transition-[width] duration-[var(--motion-normal)] lg:block"
         style={{ width: collapsed ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)" }}
       >
         <AppSidebar
@@ -113,8 +129,17 @@ export function PageContainer({
   className?: string;
   width?: "wide" | "content" | "full";
 }) {
-  const maxWidth = width === "content" ? "max-w-4xl" : width === "wide" ? "max-w-[var(--content-max-width)]" : "max-w-none";
-  return <div className={`mx-auto w-full ${maxWidth} px-4 py-6 sm:px-6 lg:px-8 ${className ?? ""}`}>{children}</div>;
+  const maxWidth =
+    width === "content"
+      ? "max-w-4xl"
+      : width === "wide"
+        ? "max-w-[var(--content-max-width)]"
+        : "max-w-none";
+  return (
+    <div className={`mx-auto w-full ${maxWidth} px-4 py-6 sm:px-6 lg:px-8 ${className ?? ""}`}>
+      {children}
+    </div>
+  );
 }
 
 export function PageActions({ children }: { children: ReactNode }) {
@@ -135,9 +160,13 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-xs font-medium text-muted-foreground">{eyebrow}</p>}
-        <h1 className="text-2xl font-semibold leading-8 tracking-tight text-foreground sm:text-[1.75rem]">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>}
+        {eyebrow && <p className="text-muted-foreground mb-1 text-xs font-medium">{eyebrow}</p>}
+        <h1 className="text-foreground text-2xl leading-8 font-semibold tracking-tight sm:text-[1.75rem]">
+          {title}
+        </h1>
+        {description && (
+          <p className="text-muted-foreground mt-1.5 max-w-2xl text-sm leading-6">{description}</p>
+        )}
       </div>
       {actions && <PageActions>{actions}</PageActions>}
     </div>

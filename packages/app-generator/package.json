@@ -1,0 +1,25 @@
+{
+  "name": "@arclivo/app-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./configuration": "./src/configuration/school-app-config.ts",
+    "./branding": "./src/branding/branding.ts",
+    "./android": "./src/android/app-config.ts",
+    "./apk-integrity": "./src/android/apk-integrity.ts",
+    "./pwa": "./src/pwa/manifest.ts",
+    "./releases": "./src/releases/release-policy.ts",
+    "./distribution": "./src/distribution/public-metadata.ts",
+    "./installation": "./src/installation/device-detection.ts",
+    "./updates": "./src/updates/update-policy.ts",
+    "./validation": "./src/validation/schemas.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
