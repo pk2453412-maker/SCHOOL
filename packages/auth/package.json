@@ -16,7 +16,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:school-admin": "node --conditions=react-server --import tsx scripts/create-demo-school-admin.ts"
   },
   "dependencies": {
     "@arclivo/config": "workspace:*",
@@ -31,6 +32,8 @@
     "zod": "^4.1.13"
   },
   "devDependencies": {
+    "dotenv": "^17.2.3",
+    "tsx": "^4.20.6",
     "vitest": "^4.1.8"
   }
 }

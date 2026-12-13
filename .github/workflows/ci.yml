@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 30
     env:
       NODE_OPTIONS: --max-old-space-size=8192
+      DATABASE_MIGRATION_URL: postgresql://postgres:postgres@127.0.0.1:5432/arclivo_ci
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,8 +33,6 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Validate Prisma schema
-        env:
-          DATABASE_MIGRATION_URL: postgresql://postgres:postgres@127.0.0.1:5432/arclivo_ci
         run: pnpm db:validate
 
       - name: Generate Prisma client

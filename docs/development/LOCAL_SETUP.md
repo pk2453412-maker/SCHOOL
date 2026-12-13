@@ -41,6 +41,23 @@ development seed requires both `NODE_ENV=development` and
 `ALLOW_DEVELOPMENT_SEED=true`; it requires a platform-admin connection. Never
 run the seed against production.
 
+To create a fictional school-owner account for local login testing, seed the
+development school fixtures and authorization roles, then generate a fresh
+admin password:
+
+```powershell
+$env:NODE_ENV = "development"
+$env:ALLOW_DEVELOPMENT_SEED = "true"
+pnpm db:seed
+pnpm --filter @arclivo/permissions seed
+pnpm --filter @arclivo/auth demo:school-admin
+```
+
+The command prints the generated password once. Use school code
+`DEMO-SUNRISE` and the displayed email or username on the school login screen.
+Running the command again resets that demo account's password. This command
+refuses to run unless development seeding is explicitly enabled.
+
 ## Storage
 
 Set `STORAGE_ROOT` to a persistent local absolute directory when possible.
