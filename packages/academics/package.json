@@ -1,0 +1,35 @@
+{
+  "name": "@arclivo/academics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts",
+    "./schemas": "./src/schemas/index.ts",
+    "./solver": "./src/timetable/solver.ts",
+    "./conflicts": "./src/timetable/conflicts.ts",
+    "./workload": "./src/workload/index.ts",
+    "./substitute": "./src/substitute/index.ts",
+    "./imports": "./src/imports/csv-xlsx.ts",
+    "./documents": "./src/documents/pdf.ts",
+    "./jobs": "./src/jobs/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arclivo/storage": "workspace:*",
+    "@arclivo/students": "workspace:*",
+    "pdfkit": "^0.17.2",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pdfkit": "^0.17.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.8"
+  }
+}

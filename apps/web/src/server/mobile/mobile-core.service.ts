@@ -1,0 +1,1119 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { writeAuditEvent } from "@arclivo/database/audit";
+import { getPrismaClient } from "@arclivo/database/client";
+import { withTenantTransaction } from "@arclivo/database/tenant";
+import { z } from "zod";
+import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
+import { markStudentDailyAttendanceBatch } from "@/server/attendance/attendance-student.service";
+import { submitStudentAssignment } from "@/server/lms/lms-assignments-quizzes.service";
+import { getSelfServiceHome } from "@/server/workspace/self-service.service";
+import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
+
+export class MobileServiceError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+    readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = "MobileServiceError";
+  }
+}
+
+const configQuerySchema = z.object({
+  platform: z.enum(["ANDROID", "IOS"]).default("ANDROID"),
+  channel: z.enum(["development", "preview", "production"]).default("production"),
+});
+
+const deviceRegisterSchema = z
+  .object({
+    platform: z.enum(["ANDROID", "IOS"]),
+    deviceKeyId: z.string().trim().min(16).max(128),
+    deviceName: z.string().trim().min(1).max(100).optional(),
+    appVersion: z.string().trim().min(1).max(32).optional(),
+    osVersion: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict();
+
+const pushRegisterSchema = z
+  .object({
+    platform: z.enum(["ANDROID", "IOS"]),
+    provider: z.enum(["EXPO_PUSH", "FCM", "APNS"]).default("EXPO_PUSH"),
+    deviceToken: z.string().trim().min(12).max(400),
+    deviceKeyId: z.string().trim().min(16).max(128).optional(),
+    deviceName: z.string().trim().min(1).max(100).optional(),
+    appVersion: z.string().trim().min(1).max(32).optional(),
+    osVersion: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict();
+
+const pushUnregisterSchema = z
+  .object({
+    deviceToken: z.string().trim().min(12).max(400).optional(),
+    deviceKeyId: z.string().trim().min(16).max(128).optional(),
+  })
+  .strict()
+  .refine((v) => Boolean(v.deviceToken || v.deviceKeyId), "A device or token identifier is required.");
+
+const syncOperationSchema = z.discriminatedUnion("operationType", [
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("HOMEWORK_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          responseText: z.string().max(30000).optional(),
+          externalRefUrl: z.string().trim().url().max(1000).nullable().optional(),
+          attachmentAssetIds: z.array(z.string().uuid()).max(10).default([]),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("TEACHER_ATTENDANCE_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          branchId: z.string().uuid(),
+          academicSessionId: z.string().uuid(),
+          academicClassId: z.string().uuid(),
+          sectionId: z.string().uuid().nullable().optional(),
+          attendanceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          records: z
+            .array(
+              z
+                .object({
+                  studentId: z.string().uuid(),
+                  studentEnrollmentId: z.string().uuid(),
+                  status: z.enum([
+                    "NOT_MARKED",
+                    "PRESENT",
+                    "ABSENT",
+                    "LATE",
+                    "HALF_DAY",
+                    "APPROVED_LEAVE",
+                    "EXCUSED_ABSENCE",
+                    "NOT_REQUIRED",
+                  ]),
+                  remarks: z.string().trim().max(300).optional(),
+                })
+                .strict(),
+            )
+            .min(1)
+            .max(200),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
+
+const syncBatchSchema = z
+  .object({
+    deviceKeyId: z.string().trim().min(16).max(128),
+    operations: z.array(syncOperationSchema).min(1).max(25),
+  })
+  .strict();
+
+const diagnosticsSchema = z
+  .object({
+    level: z.enum(["ERROR", "WARN", "INFO"]).default("ERROR"),
+    category: z.string().trim().min(2).max(48),
+    message: z.string().trim().min(2).max(400),
+    appVersion: z.string().trim().min(1).max(32),
+    platform: z.enum(["ANDROID", "IOS"]),
+    osVersion: z.string().trim().min(1).max(64),
+    correlationId: z.string().trim().max(80).optional(),
+    sanitizedStack: z.string().max(1500).optional(),
+  })
+  .strict();
+
+const qrVerifySchema = z
+  .object({
+    rawContent: z.string().trim().min(1).max(400),
+    expectedKind: z
+      .enum(["AUTO", "LIBRARY_COPY", "ASSET", "STUDENT_ID", "EMPLOYEE_ID", "VISITOR_PASS", "GATE_PASS"])
+      .default("AUTO"),
+  })
+  .strict();
+
+function sanitizeDiagnosticText(value: string): string {
+  return value
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
+    .replace(/(password|token|secret|authorization|cookie|salary|marks|cvv|pin)=[^\s&]+/gi, "$1=[REDACTED]")
+    .slice(0, 1200);
+}
+
+function isValidHexColor(value: string | null | undefined): value is string {
+  return typeof value === "string" && /^#[0-9A-Fa-f]{6}$/.test(value);
+}
+
+export async function getPublicMobileConfig(rawQuery?: { platform?: string | null; channel?: string | null }) {
+  const query = configQuerySchema.parse({
+    platform: rawQuery?.platform ?? undefined,
+    channel: rawQuery?.channel ?? undefined,
+  });
+
+  let policy: {
+    apiVersion: string;
+    minSupportedVersion: string;
+    recommendedVersion: string;
+    latestBuildNumber: number;
+    maintenanceEnabled: boolean;
+    maintenanceMessage: string | null;
+    affectedServices: unknown;
+  } | null = null;
+
+  try {
+    policy = await getPrismaClient().mobileAppVersionPolicy.findUnique({
+      where: {
+        platform_releaseChannel: {
+          platform: query.platform,
+          releaseChannel: query.channel,
+        },
+      },
+      select: {
+        apiVersion: true,
+        minSupportedVersion: true,
+        recommendedVersion: true,
+        latestBuildNumber: true,
+        maintenanceEnabled: true,
+        maintenanceMessage: true,
+        affectedServices: true,
+      },
+    });
+  } catch {
+    policy = null;
+  }
+
+  const appOrigin = (process.env.APP_URL ?? "https://portal.school.arclivolabs.com").replace(/\/$/, "");
+  const portalOrigin = (process.env.PORTAL_DOMAIN
+    ? `https://${process.env.PORTAL_DOMAIN}`
+    : appOrigin
+  ).replace(/\/$/, "");
+
+  return {
+    platform: query.platform,
+    channel: query.channel,
+    supportedApiVersion: policy?.apiVersion ?? "1.0",
+    minSupportedVersion: policy?.minSupportedVersion ?? "0.1.0",
+    recommendedVersion: policy?.recommendedVersion ?? "0.1.0",
+    latestBuildNumber: policy?.latestBuildNumber ?? 1,
+    maintenance: {
+      enabled: policy?.maintenanceEnabled ?? false,
+      message:
+        policy?.maintenanceMessage ??
+        (policy?.maintenanceEnabled
+          ? "Arclivo School Cloud is undergoing scheduled maintenance. Offline drafts remain preserved."
+          : null),
+      affectedServices: Array.isArray(policy?.affectedServices)
+        ? policy.affectedServices.filter((v): v is string => typeof v === "string").slice(0, 12)
+        : [],
+    },
+    approvedUrls: {
+      portalOrigin,
+      privacyPolicyUrl: `${portalOrigin}/privacy-policy`,
+      supportUrl: `${portalOrigin}/help`,
+      statusUrl: `${portalOrigin}/status`,
+    },
+    supportedLocales: ["en", "hi"] as const,
+  };
+}
+
+export async function getAuthenticatedMobileBootstrap() {
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Sign in to access mobile workspaces.", 401, "UNAUTHENTICATED");
+  }
+  const [workspace, selfService] = await Promise.all([
+    resolveSchoolWorkspaceContext({
+      actor: verified.actor,
+      rawSessionToken: verified.rawSessionToken,
+    }),
+    getSelfServiceHome(),
+  ]);
+  if (workspace.status !== "READY") {
+    throw new MobileServiceError(workspace.message, 403, workspace.status);
+  }
+
+  const perms = new Set(workspace.context.permissions);
+  const schoolPolicy = await withTenantTransaction(
+    getPrismaClient(),
+    {
+      schoolId: verified.actor.schoolId!,
+      actorId: verified.actor.userId,
+      actorMembershipId: verified.actor.membershipId!,
+    },
+    async (tx) =>
+      tx.mobileSchoolPolicy
+        .findUnique({ where: { schoolId: verified.actor.schoolId! } })
+        .catch(() => null),
+  );
+
+  const operationalRoles = {
+    librarian: perms.has("library.issue") || perms.has("library.return") || perms.has("library.manage_books"),
+    transport: perms.has("transport.record_attendance") || perms.has("transport.manage_trips"),
+    hostel: perms.has("hostel.mark_attendance") || perms.has("hostel.manage_residents"),
+    inventory: perms.has("inventory.issue") || perms.has("inventory.receive") || perms.has("inventory.stocktake"),
+    reception: perms.has("visitors.view") || perms.has("visitors.create") || perms.has("visitors.update"),
+  };
+
+  const hasAdminDashboardAccess =
+    perms.has("school.update") ||
+    perms.has("users.view") ||
+    perms.has("roles.view") ||
+    perms.has("leave.approve") ||
+    perms.has("admissions.review") ||
+    perms.has("school.fees.collect") ||
+    perms.has("school.mobile.manage");
+
+  const availableRoles: Array<"STUDENT" | "PARENT" | "TEACHER" | "EMPLOYEE" | "ADMIN"> = [
+    ...selfService.availableWorkspaces,
+    ...(hasAdminDashboardAccess ? (["ADMIN"] as const) : []),
+  ];
+
+  return {
+    user: {
+      id: workspace.user.id,
+      fullName: workspace.user.fullName,
+      email: workspace.user.email,
+      initials: workspace.user.initials,
+      twoFactorVerified: workspace.user.twoFactorVerified,
+      requiresTwoFactor: workspace.user.requiresTwoFactor,
+      sessionId: verified.session.sessionId,
+      sessionExpiresAt: verified.session.expiresAt.toISOString(),
+    },
+    school: {
+      id: workspace.branding.schoolId,
+      name: workspace.branding.schoolName,
+      shortName: workspace.branding.shortName,
+      code: workspace.branding.schoolCode,
+      slug: workspace.branding.schoolSlug,
+      status: workspace.branding.schoolStatus,
+      logoUrl: workspace.branding.logoUrl,
+      accentColorHex: isValidHexColor(schoolPolicy?.accentColorHex)
+        ? schoolPolicy!.accentColorHex
+        : null,
+      darkAccentColorHex: isValidHexColor(schoolPolicy?.darkAccentColorHex)
+        ? schoolPolicy!.darkAccentColorHex
+        : null,
+      defaultLanguage:
+        schoolPolicy?.defaultLanguage === "hi" || workspace.context.locale === "hi" ? "hi" : "en",
+      timezone: workspace.context.timezone,
+      currency: workspace.context.currency,
+    },
+    branch: {
+      currentBranch: workspace.currentBranch,
+      authorizedBranches: workspace.authorizedBranches,
+      canSwitchBranch: workspace.canSwitchBranch,
+      canViewAllBranches: workspace.canViewAllBranches,
+    },
+    academicSession: {
+      currentSession: workspace.currentSession,
+      availableSessions: workspace.availableSessions,
+      isHistorical: workspace.isHistoricalSessionViewing,
+      isLocked: workspace.isLockedSessionViewing,
+    },
+    workspaces: {
+      schools: workspace.availableWorkspaces,
+      availableRoles,
+      operationalRoles,
+      identities: selfService.identities,
+      roleNames: workspace.context.roleNames,
+    },
+    capabilities: {
+      permissions: workspace.context.permissions,
+      enabledFeatures: workspace.context.enabledFeatures,
+      mobilePolicy: {
+        biometricLockAllowed: schoolPolicy?.biometricLockAllowed ?? true,
+        offlineDraftsEnabled: schoolPolicy?.offlineDraftsEnabled ?? true,
+        lowBandwidthDefault: schoolPolicy?.lowBandwidthDefault ?? false,
+        pushNotificationsEnabled: schoolPolicy?.pushNotificationsEnabled ?? true,
+      },
+    },
+    unreadNotificationCount: workspace.unreadNotificationCount,
+  };
+}
+
+export async function registerMobileDeviceContext(rawInput: unknown) {
+  const input = deviceRegisterSchema.parse(rawInput);
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+  }
+  const now = new Date();
+  return withTenantTransaction(
+    getPrismaClient(),
+    {
+      schoolId: verified.actor.schoolId!,
+      actorId: verified.actor.userId,
+      actorMembershipId: verified.actor.membershipId!,
+    },
+    async (tx) => {
+      const device = await tx.authDevice.upsert({
+        where: { deviceKeyId: input.deviceKeyId },
+        create: {
+          id: randomUUID(),
+          userId: verified.actor.userId,
+          deviceType: input.platform,
+          deviceName: input.deviceName ?? `${input.platform} Device`,
+          deviceKeyId: input.deviceKeyId,
+          lastSeenAt: now,
+        },
+        update: {
+          userId: verified.actor.userId,
+          deviceType: input.platform,
+          deviceName: input.deviceName ?? undefined,
+          lastSeenAt: now,
+        },
+        select: { id: true, deviceKeyId: true, deviceType: true, deviceName: true, lastSeenAt: true },
+      });
+
+      await writeAuditEvent(
+        tx,
+        {
+          schoolId: verified.actor.schoolId!,
+          actorId: verified.actor.userId,
+          actorMembershipId: verified.actor.membershipId!,
+        },
+        {
+          action: "mobile.device.registered",
+          entityType: "AuthDevice",
+          entityId: device.id,
+          metadata: {
+            platform: input.platform,
+            appVersion: input.appVersion ?? "unknown",
+            osVersion: input.osVersion ?? "unknown",
+          },
+        },
+      );
+
+      return {
+        deviceId: device.id,
+        deviceKeyId: device.deviceKeyId,
+        platform: device.deviceType,
+        deviceName: device.deviceName,
+        lastSeenAt: device.lastSeenAt.toISOString(),
+      };
+    },
+  );
+}
+
+export async function registerMobilePushToken(rawInput: unknown) {
+  const input = pushRegisterSchema.parse(rawInput);
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+  }
+  const now = new Date();
+  return withTenantTransaction(
+    getPrismaClient(),
+    {
+      schoolId: verified.actor.schoolId!,
+      actorId: verified.actor.userId,
+      actorMembershipId: verified.actor.membershipId!,
+    },
+    async (tx) => {
+      const existing = await tx.mobileDeviceRegistration.findUnique({
+        where: {
+          schoolId_platform_deviceToken: {
+            schoolId: verified.actor.schoolId!,
+            platform: input.platform,
+            deviceToken: input.deviceToken,
+          },
+        },
+      });
+
+      const saved = existing
+        ? await tx.mobileDeviceRegistration.update({
+            where: { id: existing.id },
+            data: {
+              userId: verified.actor.userId,
+              membershipId: verified.actor.membershipId!,
+              deviceKeyId: input.deviceKeyId ?? existing.deviceKeyId,
+              provider: input.provider,
+              deviceName: input.deviceName ?? existing.deviceName,
+              appVersion: input.appVersion ?? existing.appVersion,
+              osVersion: input.osVersion ?? existing.osVersion,
+              isActive: true,
+              revokedAt: null,
+              lastSeenAt: now,
+            },
+            select: { id: true, platform: true, provider: true, isActive: true },
+          })
+        : await tx.mobileDeviceRegistration.create({
+            data: {
+              id: randomUUID(),
+              schoolId: verified.actor.schoolId!,
+              userId: verified.actor.userId,
+              membershipId: verified.actor.membershipId!,
+              deviceKeyId: input.deviceKeyId ?? null,
+              platform: input.platform,
+              provider: input.provider,
+              deviceToken: input.deviceToken,
+              deviceName: input.deviceName ?? null,
+              appVersion: input.appVersion ?? null,
+              osVersion: input.osVersion ?? null,
+              isActive: true,
+              lastSeenAt: now,
+            },
+            select: { id: true, platform: true, provider: true, isActive: true },
+          });
+
+      await writeAuditEvent(
+        tx,
+        {
+          schoolId: verified.actor.schoolId!,
+          actorId: verified.actor.userId,
+          actorMembershipId: verified.actor.membershipId!,
+        },
+        {
+          action: "mobile.push.registered",
+          entityType: "MobileDeviceRegistration",
+          entityId: saved.id,
+          metadata: { platform: saved.platform, provider: saved.provider },
+        },
+      );
+      return saved;
+    },
+  );
+}
+
+export async function unregisterMobilePushToken(rawInput: unknown) {
+  const input = pushUnregisterSchema.parse(rawInput);
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+  }
+  const now = new Date();
+  return withTenantTransaction(
+    getPrismaClient(),
+    {
+      schoolId: verified.actor.schoolId!,
+      actorId: verified.actor.userId,
+      actorMembershipId: verified.actor.membershipId!,
+    },
+    async (tx) => {
+      const updated = await tx.mobileDeviceRegistration.updateMany({
+        where: {
+          schoolId: verified.actor.schoolId!,
+          userId: verified.actor.userId,
+          isActive: true,
+          ...(input.deviceToken ? { deviceToken: input.deviceToken } : {}),
+          ...(input.deviceKeyId ? { deviceKeyId: input.deviceKeyId } : {}),
+        },
+        data: { isActive: false, revokedAt: now },
+      });
+      return { revokedCount: updated.count };
+    },
+  );
+}
+
+export async function revokeMobileDeviceContext(rawInput: unknown) {
+  const input = z
+    .object({
+      deviceKeyId: z.string().trim().min(16).max(128).optional(),
+      revokePushTokens: z.boolean().default(true),
+    })
+    .strict()
+    .parse(rawInput);
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+  }
+  const now = new Date();
+  return withTenantTransaction(
+    getPrismaClient(),
+    {
+      schoolId: verified.actor.schoolId!,
+      actorId: verified.actor.userId,
+      actorMembershipId: verified.actor.membershipId!,
+    },
+    async (tx) => {
+      const targetDeviceKeyId = input.deviceKeyId ?? verified.session.deviceKeyId;
+      let revokedTokens = 0;
+      if (input.revokePushTokens && targetDeviceKeyId) {
+        const pushRes = await tx.mobileDeviceRegistration.updateMany({
+          where: {
+            schoolId: verified.actor.schoolId!,
+            userId: verified.actor.userId,
+            deviceKeyId: targetDeviceKeyId,
+            isActive: true,
+          },
+          data: { isActive: false, revokedAt: now },
+        });
+        revokedTokens = pushRes.count;
+      }
+      const sessionsRes = await tx.authSession.updateMany({
+        where: {
+          schoolId: verified.actor.schoolId!,
+          userId: verified.actor.userId,
+          revokedAt: null,
+          ...(verified.session.deviceId ? { deviceId: verified.session.deviceId } : { id: verified.session.sessionId }),
+        },
+        data: { revokedAt: now, revocationReason: "mobile_device_revoked" },
+      });
+      return { revokedSessions: sessionsRes.count, revokedPushTokens: revokedTokens };
+    },
+  );
+}
+
+export async function processMobileOfflineSync(rawInput: unknown) {
+  const input = syncBatchSchema.parse(rawInput);
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+  }
+
+  const schoolId = verified.actor.schoolId!;
+  const userId = verified.actor.userId;
+  const membershipId = verified.actor.membershipId!;
+
+  const schoolPolicy = await withTenantTransaction(
+    getPrismaClient(),
+    { schoolId, actorId: userId, actorMembershipId: membershipId },
+    async (tx) => tx.mobileSchoolPolicy.findUnique({ where: { schoolId } }).catch(() => null),
+  );
+  if (schoolPolicy && !schoolPolicy.offlineDraftsEnabled) {
+    throw new MobileServiceError(
+      "Offline draft synchronization is disabled by school mobile policy.",
+      403,
+      "OFFLINE_SYNC_DISABLED",
+    );
+  }
+
+  const results: Array<{
+    localOperationId: string;
+    idempotencyKey: string;
+    status: "SYNCED" | "CONFLICT" | "REJECTED";
+    serverVersion: number | null;
+    code?: string;
+    message?: string;
+  }> = [];
+
+  for (const op of input.operations) {
+    const existing = await withTenantTransaction(
+      getPrismaClient(),
+      { schoolId, actorId: userId, actorMembershipId: membershipId },
+      async (tx) =>
+        tx.mobileSyncOperation.findUnique({
+          where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+        }),
+    );
+    if (existing && existing.status === "SYNCED") {
+      results.push({
+        localOperationId: op.localOperationId,
+        idempotencyKey: op.idempotencyKey,
+        status: "SYNCED",
+        serverVersion: existing.serverVersion,
+      });
+      continue;
+    }
+
+    if (op.operationType === "HOMEWORK_DRAFT") {
+      try {
+        const studentLink = await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) =>
+            tx.studentAccountLink.findFirst({
+              where: { schoolId, userId, membershipId, status: "ACTIVE" },
+              select: { studentId: true },
+            }),
+        );
+        if (!studentLink) {
+          throw new MobileServiceError("Student link is required.", 403, "STUDENT_LINK_REQUIRED");
+        }
+
+        const currentSub = await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) =>
+            tx.assignmentSubmission.findFirst({
+              where: { schoolId, assignmentId: op.resourceId, studentId: studentLink.studentId },
+              select: { revisionNumber: true, status: true },
+            }),
+        );
+
+        const currentVersion = currentSub?.revisionNumber ?? 0;
+        if (currentVersion > op.expectedVersion || (currentSub && currentSub.status === "SUBMITTED")) {
+          await withTenantTransaction(
+            getPrismaClient(),
+            { schoolId, actorId: userId, actorMembershipId: membershipId },
+            async (tx) => {
+              await tx.mobileSyncOperation.upsert({
+                where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+                create: {
+                  id: randomUUID(),
+                  schoolId,
+                  userId,
+                  membershipId,
+                  deviceKeyId: input.deviceKeyId,
+                  localOperationId: op.localOperationId,
+                  idempotencyKey: op.idempotencyKey,
+                  operationType: op.operationType,
+                  resourceType: "assignment_submission",
+                  resourceId: op.resourceId,
+                  expectedVersion: op.expectedVersion,
+                  serverVersion: currentVersion,
+                  status: "CONFLICT",
+                  errorCode: "VERSION_CONFLICT",
+                  errorMessage: "A newer submission revision exists on the server.",
+                  clientCreatedAt: new Date(op.clientCreatedAt),
+                },
+                update: {
+                  status: "CONFLICT",
+                  serverVersion: currentVersion,
+                  errorCode: "VERSION_CONFLICT",
+                  errorMessage: "A newer submission revision exists on the server.",
+                },
+              });
+            },
+          );
+          results.push({
+            localOperationId: op.localOperationId,
+            idempotencyKey: op.idempotencyKey,
+            status: "CONFLICT",
+            serverVersion: currentVersion,
+            code: "VERSION_CONFLICT",
+            message: "Server submission is newer or already submitted.",
+          });
+          continue;
+        }
+
+        const saved = await submitStudentAssignment(op.resourceId, {
+          submissionIdempotencyKey: op.idempotencyKey,
+          action: "SAVE_DRAFT",
+          responseText: op.payload.responseText,
+          externalRefUrl: op.payload.externalRefUrl,
+          attachmentAssetIds: op.payload.attachmentAssetIds,
+        });
+
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "assignment_submission",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: saved.revisionNumber,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: {
+                status: "SYNCED",
+                serverVersion: saved.revisionNumber,
+                syncedAt: new Date(),
+                errorCode: null,
+                errorMessage: null,
+              },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: saved.revisionNumber,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync homework draft.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "REJECTED",
+          serverVersion: null,
+          code: "SYNC_REJECTED",
+          message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "TEACHER_ATTENDANCE_DRAFT") {
+      try {
+        const existingSession = await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) =>
+            tx.studentAttendanceSession.findFirst({
+              where: {
+                schoolId,
+                branchId: op.payload.branchId,
+                academicClassId: op.payload.academicClassId,
+                sectionId: op.payload.sectionId ?? null,
+                attendanceDate: new Date(`${op.payload.attendanceDate}T00:00:00.000Z`),
+                recordingMode: "DAILY",
+              },
+              select: { id: true, submissionState: true, updatedAt: true },
+            }),
+        );
+        if (existingSession && existingSession.submissionState !== "DRAFT") {
+          results.push({
+            localOperationId: op.localOperationId,
+            idempotencyKey: op.idempotencyKey,
+            status: "CONFLICT",
+            serverVersion: 1,
+            code: "ATTENDANCE_ALREADY_SUBMITTED",
+            message: `Attendance register is already ${existingSession.submissionState} and cannot be overwritten by an offline draft.`,
+          });
+          continue;
+        }
+
+        await markStudentDailyAttendanceBatch({
+          branchId: op.payload.branchId,
+          academicSessionId: op.payload.academicSessionId,
+          academicClassId: op.payload.academicClassId,
+          sectionId: op.payload.sectionId ?? null,
+          attendanceDate: op.payload.attendanceDate,
+          source: "OFFLINE_SYNC",
+          submitImmediately: false,
+          records: op.payload.records.map((r) => ({
+            studentId: r.studentId,
+            studentEnrollmentId: r.studentEnrollmentId,
+            status: r.status,
+            lateMinutes: 0,
+            remarks: r.remarks,
+          })),
+        });
+
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "student_attendance_session",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: {
+                status: "SYNCED",
+                serverVersion: op.expectedVersion + 1,
+                syncedAt: new Date(),
+              },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync attendance draft.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "REJECTED",
+          serverVersion: null,
+          code: "SYNC_REJECTED",
+          message,
+        });
+      }
+    }
+  }
+
+  return {
+    processedAt: new Date().toISOString(),
+    results,
+  };
+}
+
+export async function recordMobileDiagnostic(rawInput: unknown) {
+  const input = diagnosticsSchema.parse(rawInput);
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+  }
+  const safeMessage = sanitizeDiagnosticText(input.message);
+  const safeStack = input.sanitizedStack ? sanitizeDiagnosticText(input.sanitizedStack) : null;
+
+  await withTenantTransaction(
+    getPrismaClient(),
+    {
+      schoolId: verified.actor.schoolId!,
+      actorId: verified.actor.userId,
+      actorMembershipId: verified.actor.membershipId!,
+    },
+    async (tx) => {
+      await writeAuditEvent(
+        tx,
+        {
+          schoolId: verified.actor.schoolId!,
+          actorId: verified.actor.userId,
+          actorMembershipId: verified.actor.membershipId!,
+        },
+        {
+          action: "mobile.diagnostic.recorded",
+          entityType: "MobileClientDiagnostic",
+          entityId: verified.session.sessionId,
+          metadata: {
+            level: input.level,
+            category: input.category,
+            platform: input.platform,
+            appVersion: input.appVersion,
+            osVersion: input.osVersion,
+            correlationId: input.correlationId ?? null,
+            message: safeMessage,
+            hasStack: Boolean(safeStack),
+          },
+        },
+      );
+    },
+  );
+  return { recorded: true };
+}
+
+export async function verifyMobileScannedCode(rawInput: unknown) {
+  const input = qrVerifySchema.parse(rawInput);
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) {
+    throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+  }
+  const raw = input.rawContent.trim();
+  const schoolId = verified.actor.schoolId!;
+
+  // Untrusted input check: reject arbitrary URLs or script schemes immediately.
+  if (/^(javascript:|data:|file:|intent:|http:\/\/|https:\/\/)/i.test(raw)) {
+    await withTenantTransaction(
+      getPrismaClient(),
+      { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
+      async (tx) => {
+        await tx.mobileSecurityEvent
+          .create({
+            data: {
+              id: randomUUID(),
+              schoolId,
+              userId: verified.actor.userId,
+              sessionId: verified.session.sessionId,
+              eventType: "UNTRUSTED_QR_REJECTED",
+              severity: "WARNING",
+              metadata: { reason: "url_or_script_scheme_blocked" },
+            },
+          })
+          .catch(() => undefined);
+      },
+    );
+    throw new MobileServiceError(
+      "Scanned QR contains an untrusted URL or unsupported scheme and was blocked.",
+      400,
+      "UNTRUSTED_QR_REJECTED",
+    );
+  }
+
+  return withTenantTransaction(
+    getPrismaClient(),
+    { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
+    async (tx) => {
+      const workspace = await resolveSchoolWorkspaceContext({
+        actor: verified.actor,
+        rawSessionToken: verified.rawSessionToken,
+      });
+      if (workspace.status !== "READY") {
+        throw new MobileServiceError(workspace.message, 403, workspace.status);
+      }
+      const perms = new Set(workspace.context.permissions);
+
+      const cleanCode = raw.replace(/^(LIB|ASSET|STUDENT|EMP|VISITOR|GATEPASS):/i, "").trim();
+      const prefix = raw.includes(":") ? raw.split(":")[0]!.toUpperCase() : null;
+
+      if (
+        input.expectedKind === "LIBRARY_COPY" ||
+        prefix === "LIB" ||
+        (input.expectedKind === "AUTO" && perms.has("library.view"))
+      ) {
+        if (perms.has("library.view")) {
+          const copy = await tx.libraryBookCopy.findFirst({
+            where: {
+              schoolId,
+              OR: [{ barcode: cleanCode }, { accessionNumber: cleanCode }],
+            },
+            include: {
+              edition: { include: { title: { select: { title: true } } } },
+            },
+          });
+          if (copy) {
+            return {
+              kind: "LIBRARY_COPY" as const,
+              verified: true,
+              requiresStaffIdentityCheck: false,
+              record: {
+                copyId: copy.id,
+                barcode: copy.barcode,
+                accessionNumber: copy.accessionNumber,
+                title: copy.edition.title.title,
+                status: copy.status,
+              },
+            };
+          }
+        }
+      }
+
+      if (
+        input.expectedKind === "VISITOR_PASS" ||
+        prefix === "VISITOR" ||
+        (input.expectedKind === "AUTO" && perms.has("visitors.view"))
+      ) {
+        if (perms.has("visitors.view")) {
+          const visitor = await tx.frontOfficeVisitor.findFirst({
+            where: { schoolId, passToken: cleanCode },
+            select: {
+              id: true,
+              visitorName: true,
+              status: true,
+              purpose: true,
+              checkedInAt: true,
+              passExpiresAt: true,
+            },
+          });
+          if (visitor) {
+            return {
+              kind: "VISITOR_PASS" as const,
+              verified: visitor.status === "CHECKED_IN" && visitor.passExpiresAt > new Date(),
+              requiresStaffIdentityCheck: true,
+              record: {
+                visitorId: visitor.id,
+                visitorName: visitor.visitorName,
+                status: visitor.status,
+                purpose: visitor.purpose,
+                expiresAt: visitor.passExpiresAt.toISOString(),
+              },
+            };
+          }
+        }
+      }
+
+      if (
+        input.expectedKind === "GATE_PASS" ||
+        prefix === "GATEPASS" ||
+        (input.expectedKind === "AUTO" && perms.has("hostel.view"))
+      ) {
+        if (perms.has("hostel.view")) {
+          const pass = await tx.hostelGatePass.findFirst({
+            where: { schoolId, passNumber: cleanCode },
+            select: {
+              id: true,
+              passNumber: true,
+              pickupPersonName: true,
+              status: true,
+              validUntil: true,
+            },
+          });
+          if (pass) {
+            return {
+              kind: "GATE_PASS" as const,
+              verified: pass.status === "APPROVED" && pass.validUntil > new Date(),
+              // Never authorize child release by QR possession alone.
+              requiresStaffIdentityCheck: true,
+              notice:
+                "QR verification alone never authorizes child release. Verify guardian identity and complete staff sign-off.",
+              record: {
+                passId: pass.id,
+                passNumber: pass.passNumber,
+                pickupPersonName: pass.pickupPersonName,
+                status: pass.status,
+                validUntil: pass.validUntil.toISOString(),
+              },
+            };
+          }
+        }
+      }
+
+      if (
+        input.expectedKind === "STUDENT_ID" ||
+        prefix === "STUDENT" ||
+        (input.expectedKind === "AUTO" && perms.has("students.view"))
+      ) {
+        if (perms.has("students.view")) {
+          const student = await tx.student.findFirst({
+            where: { schoolId, admissionNumber: cleanCode, archivedAt: null },
+            select: { id: true, admissionNumber: true, preferredDisplayName: true, status: true },
+          });
+          if (student) {
+            return {
+              kind: "STUDENT_ID" as const,
+              verified: student.status === "ACTIVE",
+              requiresStaffIdentityCheck: true,
+              record: {
+                studentId: student.id,
+                admissionNumber: student.admissionNumber,
+                displayName: student.preferredDisplayName,
+                status: student.status,
+              },
+            };
+          }
+        }
+      }
+
+      if (
+        input.expectedKind === "EMPLOYEE_ID" ||
+        prefix === "EMP" ||
+        (input.expectedKind === "AUTO" && perms.has("employees.view"))
+      ) {
+        if (perms.has("employees.view")) {
+          const emp = await tx.employee.findFirst({
+            where: { schoolId, employeeCode: cleanCode },
+            select: { id: true, employeeCode: true, displayName: true, status: true },
+          });
+          if (emp) {
+            return {
+              kind: "EMPLOYEE_ID" as const,
+              verified: emp.status === "ACTIVE",
+              requiresStaffIdentityCheck: false,
+              record: {
+                employeeId: emp.id,
+                employeeCode: emp.employeeCode,
+                displayName: emp.displayName,
+                status: emp.status,
+              },
+            };
+          }
+        }
+      }
+
+      return {
+        kind: input.expectedKind,
+        verified: false,
+        requiresStaffIdentityCheck: false,
+        record: null,
+      };
+    },
+  );
+}

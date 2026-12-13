@@ -1,0 +1,15 @@
+[Unit]
+Description=Arclivo School Cloud Docker Production Stack
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/arclivo-school
+ExecStart=/usr/bin/docker compose -f docker-compose.production.yml up -d
+ExecStop=/usr/bin/docker compose -f docker-compose.production.yml stop
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

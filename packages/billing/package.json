@@ -1,0 +1,35 @@
+{
+  "name": "@arclivo/billing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./discounts": "./src/discounts.ts",
+    "./invoice-calculation": "./src/invoice-calculation.ts",
+    "./pricing": "./src/pricing.ts",
+    "./billing-periods": "./src/billing-periods.ts",
+    "./proration": "./src/proration.ts",
+    "./refunds": "./src/refunds.ts",
+    "./revenue-analytics": "./src/revenue-analytics.ts",
+    "./subscription-policy": "./src/subscription-policy.ts",
+    "./taxes": "./src/taxes.ts",
+    "./trial-periods": "./src/trial-periods.ts",
+    "./usage-capacity": "./src/usage-capacity.ts",
+    "./validations/pricing": "./src/validations/pricing.ts",
+    "./providers/razorpay": "./src/providers/razorpay/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pdfkit": "^0.17.2",
+    "server-only": "^0.0.1",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.8"
+  }
+}

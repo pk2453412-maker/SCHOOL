@@ -1,0 +1,7 @@
+# Portal navigation
+
+`SelfServicePortalShell` chooses navigation from the route's role segment and renders a reduced role-specific header, not the administrator sidebar. Student primary links are Home, Homework, Attendance, Timetable, Results, with Online quizzes and My documents in an accessible More menu on desktop and mobile. Parent links are Home, Attendance, Academics, Fees, Leave. Teacher links are Home, Classes. Employee links are Home, Attendance, Leave, Payslips, with My documents in the More menu. Pages not implemented as real workflows are not linked. The notification bell opens the account-scoped inbox at `/portal/account/notifications` and personal preferences at `/portal/account/preferences/notifications` from every role workspace.
+
+Desktop navigation is in the common header; mobile navigation is a fixed bottom bar with safe-area padding. The header provides school switching when the account has multiple workspaces, desktop branch/session switchers, role switching to linked-workspace discovery, notifications, account menu, and theme controls. Employee My documents is in the More menu. The account menu opens `/portal/account/preferences` and `/portal/account/security`; security reuses authenticated active-session listing and revocation. Existing server endpoints revalidate switch targets. Successful context switches clear TanStack Query state and refresh or navigate.
+
+No explicit persisted per-role navigation preference or child-switch control is implemented. Role links do not change server capabilities.

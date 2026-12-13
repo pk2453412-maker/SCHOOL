@@ -1,0 +1,5 @@
+# Attendance Import & Export Architecture
+
+- **Formula Injection Defense**: `@arclivo/attendance/imports` wraps `@arclivo/students/imports` (`parseCsvTable`, `parseXlsxBuffer`, `serializeCsvTable`, `buildXlsxBuffer`) and `sanitizeSpreadsheetCell` so leading `=`, `+`, `-`, `@`, `\t`, `\r` cells are prefixed safely before spreadsheet output.
+- **Validation & Staging**: `stageAndCommitAttendanceImport` (`POST /api/v1/school/attendance/import`) parses base64 CSV/XLSX buffers into `attendance_import_batches` & `attendance_import_rows`, supports non-destructive `dryRun` preview, validates `YYYY-MM-DD` date formats and student/employee codes, and logs SHA-256 checksums without storing PII in audit metadata.
+- **PDF Statement Generation**: `generateAttendanceReportExport` (`GET /api/v1/school/attendance/export`) renders checksummed landscape A4 registers via `pdfkit` (`generateAttendancePdf`), persists private VPS files under `@arclivo/storage` `reports` bucket, and inserts `FileAsset` records with `category = ATTENDANCE` & `visibility = PRIVATE`.

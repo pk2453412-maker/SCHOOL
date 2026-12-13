@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "typeRoots": ["./node_modules/@types", "../../node_modules/@types", "../support/node_modules/@types", "../billing/node_modules/@types"],
+    "types": ["node", "pdfkit"],
+    "baseUrl": ".",
+    "paths": {
+      "@arclivo/cms": ["../cms/src/index.ts"],
+      "@arclivo/storage": ["../storage/src/index.ts"],
+      "@arclivo/students": ["../students/src/index.ts"],
+      "@arclivo/students/imports": ["../students/src/imports/csv-xlsx.ts"],
+      "@arclivo/students/policies": ["../students/src/policies/index.ts"],
+      "pdfkit": ["../billing/node_modules/pdfkit"],
+      "vitest": ["../website-builder/node_modules/vitest"],
+      "zod": ["../website-builder/node_modules/zod"]
+    }
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["node_modules"]
+}

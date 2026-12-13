@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>Offline · Arclivo School Cloud</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      main {
+        max-width: 32rem;
+        margin: 1rem;
+        padding: 2rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 1rem;
+        background: white;
+      }
+      h1 {
+        margin-top: 0;
+        font-size: 1.5rem;
+      }
+      p {
+        line-height: 1.6;
+        color: #475569;
+      }
+      button {
+        min-height: 2.75rem;
+        padding: 0 1rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: #4338ca;
+        color: white;
+        font: inherit;
+        font-weight: 600;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #020617;
+          color: #f8fafc;
+        }
+        main {
+          border-color: #334155;
+          background: #0f172a;
+        }
+        p {
+          color: #cbd5e1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You’re offline</h1>
+      <p>
+        Connect to the internet and try again. Private school records are not available offline on
+        this device.
+      </p>
+      <form action="/" method="get"><button type="submit">Try again</button></form>
+    </main>
+  </body>
+</html>

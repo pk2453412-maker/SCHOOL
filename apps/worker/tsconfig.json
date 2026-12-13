@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@arclivo/automation/jobs": ["../../packages/automation/src/jobs/index.ts"],
+      "@arclivo/communication/jobs": ["../../packages/communication/src/jobs/index.ts"],
+      "@arclivo/examinations/jobs": ["../../packages/examinations/src/jobs/index.ts"],
+      "@arclivo/finance/jobs": ["../../packages/finance/src/jobs/index.ts"],
+      "@arclivo/lms/jobs": ["../../packages/lms/src/jobs/index.ts"],
+      "@arclivo/payroll/jobs": ["../../packages/payroll/src/jobs/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules"]
+}

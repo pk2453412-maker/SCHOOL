@@ -1,0 +1,56 @@
+name: CI Verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Prisma schema
+        env:
+          DATABASE_MIGRATION_URL: postgresql://postgres:postgres@127.0.0.1:5432/arclivo_ci
+        run: pnpm db:validate
+
+      - name: Generate Prisma client and run TypeScript typechecks
+        run: |
+          pnpm db:generate
+          pnpm --filter @arclivo/web typecheck
+          pnpm --filter @arclivo/mobile typecheck
+          pnpm --filter @arclivo/api-client typecheck
+          pnpm --filter @arclivo/portal-core typecheck
+
+      - name: Run unit tests across workspace packages
+        run: |
+          npx vitest run packages/api-client/src/index.test.ts packages/portal-core/src/index.test.ts packages/auth/src packages/permissions/src/engine/policy-evaluator.test.ts
+          pnpm --filter @arclivo/mobile test
+
+      - name: Build Next.js production bundle
+        run: pnpm --filter @arclivo/web build
+
+      - name: Export Android JS verification bundle
+        run: pnpm --filter @arclivo/mobile export:android

@@ -1,0 +1,44 @@
+{
+  "name": "@arclivo/automation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts",
+    "./schemas": "./src/schemas/index.ts",
+    "./registry": "./src/registry/index.ts",
+    "./triggers": "./src/triggers/index.ts",
+    "./conditions": "./src/conditions/index.ts",
+    "./actions": "./src/actions/index.ts",
+    "./expressions": "./src/expressions/index.ts",
+    "./variables": "./src/variables/index.ts",
+    "./approvals": "./src/approvals/index.ts",
+    "./delays": "./src/delays/index.ts",
+    "./workflows": "./src/workflows/index.ts",
+    "./versions": "./src/versions/index.ts",
+    "./templates": "./src/templates/index.ts",
+    "./executions": "./src/executions/index.ts",
+    "./retries": "./src/retries/index.ts",
+    "./policies": "./src/policies/index.ts",
+    "./monitoring": "./src/monitoring/index.ts",
+    "./analytics": "./src/analytics/index.ts",
+    "./engine/executor": "./src/engine/executor/index.ts",
+    "./engine/scheduler": "./src/engine/scheduler/index.ts",
+    "./engine/dispatcher": "./src/engine/dispatcher/index.ts",
+    "./engine/state-machine": "./src/engine/state-machine/index.ts",
+    "./engine/checkpoint": "./src/engine/checkpoint/index.ts",
+    "./engine/recovery": "./src/engine/recovery/index.ts",
+    "./jobs": "./src/jobs/index.ts",
+    "./repositories": "./src/repositories/index.ts",
+    "./services": "./src/services/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

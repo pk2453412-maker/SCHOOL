@@ -1,0 +1,9 @@
+# Children's Privacy & Safeguarding Design
+
+## Safeguard Controls Implemented
+1. **Verified Guardian Links Only**: Parent views and child switching (`/(parent)/`) load only children returned by PostgreSQL `StudentGuardianRelationship` (`ACTIVE`, verified by school administration) and enforce `can_access_academics`, `can_access_fees`, `can_receive_notices`, and document permissions independently. Never matches students automatically by surname or phone number.
+2. **School-Managed Onboarding**: Students/minors and staff cannot self-register arbitrarily. Activation (`/(auth)/activate`) requires a verified school-issued invitation token and prohibits using date of birth, admission numbers, or employee codes as default passwords.
+3. **No Continuous Personal Device Tracking**: Location permissions (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`) are blocked in Android configuration. Parent transport views show boarding/drop verification logs and optional active-trip vehicle location freshness only when a school vehicle integration exists.
+4. **No Child Release by QR Alone**: Visitor pass, gate pass, and student ID QR scans return `requiresStaffIdentityCheck: true` and require authorized staff identity verification before releasing a child.
+5. **No Public Student Profiles or Ad Trackers**: Zero advertising SDKs/trackers are installed, push payloads omit confidential student records/marks/finances, and student profiles remain strictly behind authenticated RBAC + RLS.
+6. **Account Deletion & Record Retention**: App store account-deletion flows route through school administration review because statutory student academic/financial ledgers may require authorized retention under school policy; document school contact/process before App Store/Play submission.

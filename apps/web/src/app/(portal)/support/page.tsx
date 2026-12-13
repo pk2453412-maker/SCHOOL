@@ -1,0 +1,30 @@
+import { AccessDeniedState, Badge, Card, CardContent, EmptyState, PageContainer, PageHeader } from "@arclivo/ui";
+import Link from "next/link";
+import { getVerifiedSchoolActor } from "@/server/authorization-context";
+import { listSchoolSupportTickets, SchoolSupportError } from "@/server/school/school-support.service";
+
+export const dynamic = "force-dynamic";
+
+export default async function SchoolSupportPage() {
+  const actor = await getVerifiedSchoolActor();
+  if (!actor) return <AccessDeniedState />;
+  let result;
+  try { result = await listSchoolSupportTickets(actor, { page: 0, pageSize: 50 }); }
+  catch (error) { if (error instanceof SchoolSupportError && error.status === 403) return <AccessDeniedState />; throw error; }
+  return (
+    <PageContainer className="space-y-5">
+      <PageHeader title="Support" description="Authorized support tickets for this school." />
+      <div className="flex justify-end"><Link href="/portal/support/tickets/new" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">New ticket</Link></div>
+      {result.items.length === 0 ? <EmptyState title="No support tickets" description="Create a ticket when you need operational or technical assistance." /> : (
+        <div className="grid gap-3">{result.items.map((ticket) => (
+          <Link key={ticket.id} href={`/portal/support/tickets/${ticket.id}`}>
+            <Card><CardContent className="flex items-center justify-between gap-3 p-4">
+              <div><p className="font-medium">{ticket.ticketNumber}</p><p className="text-sm text-muted-foreground">{ticket.subject}</p></div>
+              <Badge variant={ticket.status === "RESOLVED" ? "success" : "secondary"}>{ticket.status}</Badge>
+            </CardContent></Card>
+          </Link>
+        ))}</div>
+      )}
+    </PageContainer>
+  );
+}

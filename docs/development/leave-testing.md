@@ -1,0 +1,4 @@
+# Leave Management Testing Guide
+
+- **Unit & Engine Suites**: `packages/attendance/tests/attendance-and-leave-core.test.ts` verifies `computeAvailableLeaveHundredths`, `calculateLeaveDaysBreakdown` (half-day handling & holiday exclusion), `calculateProratedAccrualHundredths`, `assertValidLeaveTransition`, and `assertSeparationOfDutiesApproval`.
+- **Service & Workflow Suite**: `tests/phase20/leave-engine-approvals-substitutes.test.ts` validates default type seeding (`CL`, `SL`, `EL`, `LWP`, `CO`, `EMG`, `MAT`, `PAT`), idempotent cycle accrual deduplication, holiday-excluded working day count, balance reservation & concurrent overdraw rejection (`409 INSUFFICIENT_LEAVE_BALANCE`), self-approval prevention (`403 SELF_APPROVAL_BLOCKED`), teacher timetable substitute slot detection, and post-finalization leave cancellation reconciliation requests.

@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "@arclivo/ui/styles.css";
+@import "@arclivo/website-builder/styles.css";
+@source "../../../../packages/ui/src";
+@source "../../../../packages/website-builder/src";
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-family-sans);
+  text-rendering: optimizeLegibility;
+}
+
+code,
+pre {
+  font-family: var(--font-family-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

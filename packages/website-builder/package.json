@@ -1,0 +1,52 @@
+{
+  "name": "@arclivo/website-builder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schemas/index.ts",
+    "./registry": "./src/registry/index.ts",
+    "./templates": "./src/templates/index.ts",
+    "./renderer": "./src/engine/index.ts",
+    "./editor": "./src/editor/index.ts",
+    "./publishing": "./src/publishing/index.ts",
+    "./publishing-ui": "./src/publishing-ui/index.ts",
+    "./analytics": "./src/analytics/index.ts",
+    "./jobs": "./src/jobs/publication-jobs.ts",
+    "./server": "./src/server.ts",
+    "./styles.css": "./src/styles/website-engine.css",
+    "./editor-styles.css": "./src/styles/website-editor.css"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "lucide-react": "^0.563.0",
+    "motion": "^12.23.25",
+    "server-only": "^0.0.1",
+    "zod": "^4.1.13",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "jsdom": "^26.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.8"
+  }
+}

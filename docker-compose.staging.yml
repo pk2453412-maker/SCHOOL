@@ -1,0 +1,90 @@
+name: arclivo-staging
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-arclivo_staging}
+      POSTGRES_USER: ${POSTGRES_MIGRATION_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?POSTGRES_MIGRATION_PASSWORD must be set}
+    volumes:
+      - arclivo_staging_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/database/bootstrap-roles.sql:/docker-entrypoint-initdb.d/01-bootstrap-roles.sql:ro
+    networks:
+      - arclivo_staging_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_MIGRATION_USER:-postgres} -d ${POSTGRES_DB:-arclivo_staging}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass \"$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    volumes:
+      - arclivo_staging_redis_data:/data
+    networks:
+      - arclivo_staging_internal
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    image: ${ARCLIVO_WEB_IMAGE:-arclivo-web:staging}
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      STORAGE_ROOT: /srv/arclivo-school-staging/storage
+    volumes:
+      - ${HOST_STAGING_STORAGE_ROOT:-/srv/arclivo-school-staging/storage}:/srv/arclivo-school-staging/storage:rw
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - arclivo_staging_internal
+    ports:
+      - "127.0.0.1:3100:3000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/worker.Dockerfile
+    image: ${ARCLIVO_WORKER_IMAGE:-arclivo-worker:staging}
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      STORAGE_ROOT: /srv/arclivo-school-staging/storage
+    volumes:
+      - ${HOST_STAGING_STORAGE_ROOT:-/srv/arclivo-school-staging/storage}:/srv/arclivo-school-staging/storage:rw
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - arclivo_staging_internal
+
+volumes:
+  arclivo_staging_postgres_data:
+    driver: local
+  arclivo_staging_redis_data:
+    driver: local
+
+networks:
+  arclivo_staging_internal:
+    driver: bridge

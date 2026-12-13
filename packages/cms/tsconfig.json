@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "typeRoots": ["./node_modules/@types", "../../node_modules/@types", "../support/node_modules/@types", "../website-builder/node_modules/@types"],
+    "types": ["node", "react", "react-dom"],
+    "baseUrl": ".",
+    "paths": {
+      "@arclivo/storage": ["../storage/src/index.ts"],
+      "@arclivo/website-builder": ["../website-builder/src/index.ts"],
+      "@testing-library/react": ["../website-builder/node_modules/@testing-library/react"],
+      "lucide-react": ["../website-builder/node_modules/lucide-react"],
+      "react": ["../website-builder/node_modules/@types/react"],
+      "react-dom": ["../website-builder/node_modules/@types/react-dom"],
+      "vitest": ["../website-builder/node_modules/vitest"],
+      "zod": ["../website-builder/node_modules/zod"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"],
+  "exclude": ["node_modules"]
+}

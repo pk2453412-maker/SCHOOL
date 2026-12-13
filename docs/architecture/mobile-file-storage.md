@@ -1,0 +1,7 @@
+# Private Mobile File Storage & Document Viewer
+
+## Upload & Download Controls
+- **No Direct Storage Paths**: Mobile never reads raw VPS file paths, S3/Cloudinary/Firebase buckets, or unsigned URLs. All reads and writes go through authorized `/api/v1/*` routes (`POST /api/v1/mobile/student/homework/[assignmentId]/upload`, `GET /api/v1/me/documents`, `/api/v1/school/self-service/{student,parent,employee}/documents/*`, `/api/v1/school/lms/materials/[id]/stream`, `/api/v1/school/fees/receipts/[id]/pdf`).
+- **Tracked Uploads (`apps/mobile/src/storage/upload-queue.ts`)**: Uses multipart form uploads via `XMLHttpRequest` with live progress percentage, explicit cancellation (`abort()`), file-type enforcement (`image/jpeg`, `image/png`, `image/webp`, `application/pdf`), and 20 MB limit before persisting through server `saveLmsPrivateFile`.
+- **Private Temp Cache (`apps/mobile/src/storage/file-manager.ts`)**: Downloads authorized binaries into `new Directory(Paths.cache, "arclivo-private-docs")` via `expo-file-system` `File.downloadFileAsync` with memory Bearer auth headers.
+- **Retention & Safeguarding**: Temporary downloaded files older than 24h are purged via `purgeExpiredPrivateDocuments()`, all cached files delete on sign-out (`clearTemporaryPrivateDocuments()`), and exporting sensitive report cards/payslips/receipts via `expo-sharing` triggers an explicit confidential-export warning dialog.

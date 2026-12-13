@@ -1,0 +1,54 @@
+{
+  "name": "@arclivo/examinations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts",
+    "./schemas": "./src/schemas/index.ts",
+    "./terms": "./src/terms/index.ts",
+    "./exam-types": "./src/exam-types/index.ts",
+    "./exams": "./src/exams/index.ts",
+    "./assessments": "./src/assessments/index.ts",
+    "./scheduling": "./src/scheduling/index.ts",
+    "./eligibility": "./src/eligibility/index.ts",
+    "./seating": "./src/seating/index.ts",
+    "./invigilation": "./src/invigilation/index.ts",
+    "./admit-cards": "./src/admit-cards/index.ts",
+    "./attendance": "./src/attendance/index.ts",
+    "./marks": "./src/marks/index.ts",
+    "./grading": "./src/grading/index.ts",
+    "./calculations": "./src/calculations/index.ts",
+    "./moderation": "./src/moderation/index.ts",
+    "./results": "./src/results/index.ts",
+    "./publication": "./src/publication/index.ts",
+    "./report-cards": "./src/report-cards/index.ts",
+    "./supplementary": "./src/supplementary/index.ts",
+    "./rechecking": "./src/rechecking/index.ts",
+    "./promotions": "./src/promotions/index.ts",
+    "./imports": "./src/imports/index.ts",
+    "./exports": "./src/exports/index.ts",
+    "./analytics": "./src/analytics/index.ts",
+    "./policies": "./src/policies/index.ts",
+    "./jobs": "./src/jobs/index.ts",
+    "./services": "./src/services/index.ts",
+    "./repositories": "./src/repositories/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pdfkit": "^0.17.2",
+    "server-only": "^0.0.1",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pdfkit": "^0.17.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.8"
+  }
+}

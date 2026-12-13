@@ -1,0 +1,31 @@
+{
+  "name": "@arclivo/analytics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts",
+    "./datasets": "./src/datasets/index.ts",
+    "./metrics": "./src/metrics/index.ts",
+    "./dimensions": "./src/dimensions/index.ts",
+    "./aggregations": "./src/aggregations/index.ts",
+    "./query-engine": "./src/query-engine/index.ts",
+    "./expressions": "./src/expressions/index.ts",
+    "./filters": "./src/filters/index.ts",
+    "./comparisons": "./src/comparisons/index.ts",
+    "./snapshots": "./src/snapshots/index.ts",
+    "./insights": "./src/insights/index.ts",
+    "./caching": "./src/caching/index.ts",
+    "./policies": "./src/policies/index.ts",
+    "./jobs": "./src/jobs/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

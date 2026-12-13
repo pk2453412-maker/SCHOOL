@@ -1,0 +1,34 @@
+{
+  "name": "@arclivo/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc --noEmit",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arclivo/academics": "workspace:*",
+    "@arclivo/analytics": "workspace:*",
+    "@arclivo/attendance": "workspace:*",
+    "@arclivo/automation": "workspace:*",
+    "@arclivo/cms": "workspace:*",
+    "@arclivo/communication": "workspace:*",
+    "@arclivo/examinations": "workspace:*",
+    "@arclivo/finance": "workspace:*",
+    "@arclivo/hrms": "workspace:*",
+    "@arclivo/lms": "workspace:*",
+    "@arclivo/payroll": "workspace:*",
+    "@arclivo/students": "workspace:*",
+    "@arclivo/website-builder": "workspace:*",
+    "bullmq": "^5.66.5",
+    "dotenv": "^17.2.3",
+    "ioredis": "^5.8.2",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.6"
+  }
+}

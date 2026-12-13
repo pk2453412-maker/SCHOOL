@@ -1,0 +1,25 @@
+import { errorResponse, successResponse } from "@/server/api-response";
+import { getVerifiedSchoolActor } from "@/server/authorization-context";
+import { handleSchoolApiError } from "@/server/school/api-route-helper";
+import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const actor = await getVerifiedSchoolActor();
+  if (!actor) return errorResponse("UNAUTHENTICATED", "Authentication required.", 401);
+  try {
+    const resolved = await resolveSchoolWorkspaceContext({ actor });
+    if (resolved.status !== "READY") {
+      return errorResponse(resolved.status, resolved.message, 403);
+    }
+    return successResponse({
+      sections: resolved.navigationSections,
+      favoriteModuleKeys: resolved.favoriteModuleKeys,
+      recentPaths: resolved.recentPaths,
+      sidebarCollapsed: resolved.sidebarCollapsed,
+    });
+  } catch (error) {
+    return handleSchoolApiError(error);
+  }
+}

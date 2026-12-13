@@ -1,0 +1,137 @@
+name: arclivo-production
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-arclivo}
+      POSTGRES_USER: ${POSTGRES_MIGRATION_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?POSTGRES_MIGRATION_PASSWORD must be set}
+    volumes:
+      - arclivo_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/database/bootstrap-roles.sql:/docker-entrypoint-initdb.d/01-bootstrap-roles.sql:ro
+    networks:
+      - arclivo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_MIGRATION_USER:-postgres} -d ${POSTGRES_DB:-arclivo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass \"$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    volumes:
+      - arclivo_redis_data:/data
+    networks:
+      - arclivo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    image: ${ARCLIVO_WEB_IMAGE:-arclivo-web:latest}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      STORAGE_ROOT: /srv/arclivo-school/storage
+    volumes:
+      - ${HOST_STORAGE_ROOT:-/srv/arclivo-school/storage}:/srv/arclivo-school/storage:rw
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - arclivo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/worker.Dockerfile
+    image: ${ARCLIVO_WORKER_IMAGE:-arclivo-worker:latest}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      STORAGE_ROOT: /srv/arclivo-school/storage
+    volumes:
+      - ${HOST_STORAGE_ROOT:-/srv/arclivo-school/storage}:/srv/arclivo-school/storage:rw
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - arclivo_internal
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/nginx/security-headers.conf:/etc/nginx/conf.d/security-headers.snippet:ro
+      - ./infrastructure/nginx/private-storage.conf:/etc/nginx/conf.d/private-storage.snippet:ro
+      - ./infrastructure/nginx/platform.conf:/etc/nginx/conf.d/01-platform.conf:ro
+      - ./infrastructure/nginx/tenant-sites.conf:/etc/nginx/conf.d/02-tenant-sites.conf:ro
+      - ${HOST_STORAGE_ROOT:-/srv/arclivo-school/storage}:/srv/arclivo-school/storage:ro
+      - ${HOST_LETSENCRYPT_ROOT:-/etc/letsencrypt}:/etc/letsencrypt:ro
+      - ${HOST_ACME_ROOT:-/srv/arclivo/acme}:/srv/arclivo/acme:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - arclivo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "nginx -t && wget -q --spider http://127.0.0.1/api/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  arclivo_postgres_data:
+    driver: local
+  arclivo_redis_data:
+    driver: local
+
+networks:
+  arclivo_internal:
+    driver: bridge

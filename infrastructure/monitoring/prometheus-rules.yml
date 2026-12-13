@@ -1,0 +1,26 @@
+groups:
+  - name: arclivo-production-alerts
+    rules:
+      - alert: ArclivoWebUnavailable
+        expr: probe_success{job="arclivo-health"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Arclivo Web /api/health probe failing"
+
+      - alert: ArclivoHighDiskUsage
+        expr: (node_filesystem_avail_bytes{mountpoint="/srv/arclivo-school"} / node_filesystem_size_bytes{mountpoint="/srv/arclivo-school"}) < 0.20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "VPS storage volume below 20% free space"
+
+      - alert: ArclivoHighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "VPS memory utilization above 85%"

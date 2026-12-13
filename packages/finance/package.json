@@ -1,0 +1,51 @@
+{
+  "name": "@arclivo/finance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./money": "./src/money.ts",
+    "./fees": "./src/fees.ts",
+    "./accounting": "./src/accounting.ts",
+    "./installments": "./src/installments/index.ts",
+    "./invoices": "./src/invoices/index.ts",
+    "./payments": "./src/payments/index.ts",
+    "./receipts": "./src/receipts/index.ts",
+    "./discounts": "./src/discounts/index.ts",
+    "./scholarships": "./src/scholarships/index.ts",
+    "./refunds": "./src/refunds/index.ts",
+    "./gateways": "./src/gateways/index.ts",
+    "./journals": "./src/journals/index.ts",
+    "./ledgers": "./src/ledgers/index.ts",
+    "./income": "./src/income/index.ts",
+    "./expenses": "./src/expenses/index.ts",
+    "./cashbook": "./src/cashbook/index.ts",
+    "./bankbook": "./src/bankbook/index.ts",
+    "./reconciliation": "./src/reconciliation/index.ts",
+    "./budgets": "./src/budgets/index.ts",
+    "./reports": "./src/reports/index.ts",
+    "./policies": "./src/policies/index.ts",
+    "./schemas": "./src/schemas/index.ts",
+    "./types": "./src/types/index.ts",
+    "./jobs": "./src/jobs/index.ts",
+    "./services": "./src/services/index.ts",
+    "./repositories": "./src/repositories/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pdfkit": "^0.17.2",
+    "server-only": "^0.0.1",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pdfkit": "^0.17.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.8"
+  }
+}

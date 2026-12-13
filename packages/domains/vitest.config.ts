@@ -1,0 +1,9 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: { conditions: ["react-server", "node"] },
+  test: {
+    include: ["src/**/*.test.ts"],
+    environment: "node",
+  },
+});

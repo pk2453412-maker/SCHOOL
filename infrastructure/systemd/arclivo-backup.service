@@ -1,0 +1,9 @@
+[Unit]
+Description=Arclivo Encrypted Daily PostgreSQL & Storage Backup
+Requires=arclivo-stack.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/arclivo-school
+EnvironmentFile=/etc/arclivo/backup.env
+ExecStart=/usr/bin/bash /opt/arclivo-school/infrastructure/scripts/backup.sh

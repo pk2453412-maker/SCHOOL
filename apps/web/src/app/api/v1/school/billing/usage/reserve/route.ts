@@ -1,0 +1,23 @@
+import type { NextRequest } from "next/server";
+import { errorResponse, successResponse } from "@/server/api-response";
+import { getVerifiedSchoolActor } from "@/server/authorization-context";
+import { reserveSchoolUsage, SchoolBillingError } from "@/server/school/school-billing.service";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest) {
+  const actor = await getVerifiedSchoolActor();
+  if (!actor) return errorResponse("UNAUTHENTICATED", "Authentication required.", 401);
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse("INVALID_INPUT", "The request body must be valid JSON.", 400);
+  }
+  try {
+    return successResponse(await reserveSchoolUsage(actor, body), 201);
+  } catch (error) {
+    if (error instanceof SchoolBillingError) return errorResponse(error.code, error.message, error.status);
+    throw error;
+  }
+}

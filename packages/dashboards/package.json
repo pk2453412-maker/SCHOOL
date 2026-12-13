@@ -1,0 +1,25 @@
+{
+  "name": "@arclivo/dashboards",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./builder": "./src/builder/index.ts",
+    "./widgets": "./src/widgets/index.ts",
+    "./layouts": "./src/layouts/index.ts",
+    "./themes": "./src/themes/index.ts",
+    "./presets": "./src/presets/index.ts",
+    "./permissions": "./src/permissions/index.ts"
+  },
+  "dependencies": {
+    "@arclivo/analytics": "workspace:*",
+    "@arclivo/reporting": "workspace:*",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

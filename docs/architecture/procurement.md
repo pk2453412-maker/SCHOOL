@@ -1,0 +1,7 @@
+# Procurement
+
+Procurement reuses existing school Vendor and inventory item records. Requisitions retain requester, branch, currency, reason, priority, and line history. Approval is a separate operation and the requester cannot approve their own request. Quotations record each vendor's price and terms for every approved requested item. An authorized user explicitly selects a valid quotation to create one purchase order per requisition.
+
+Goods receipts are idempotent and branch-checked. Each line separates accepted quantity from damaged quantity. Accepted goods post to the inventory movement ledger in the same transaction; both quantities count toward the order fulfillment balance. Partial receipts remain supported.
+
+Purchase returns reference a posted receipt and its accepted lines. Open and posted returns are capped against the accepted quantity while receipt lines are locked. A separate authorized user must approve or reject each request. Approval creates an outbound `PURCHASE_RETURN` inventory movement in the same transaction, so insufficient usable stock or a ledger mismatch prevents posting. The request retains its vendor confirmation, replacement flag, credit-note reference, reason, decision, and linked receipt history. The credit-note reference is a procurement record only: it does not create a finance journal or payable adjustment. Vendor invoice/payment, three-way invoice reconciliation, quotation attachment handling, and printable purchase order documents are not implemented. Estimated prices are not accounting postings.

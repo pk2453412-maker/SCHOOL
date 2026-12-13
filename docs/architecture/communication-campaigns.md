@@ -1,0 +1,5 @@
+# Communication Campaigns, Deduplication & Snapshot Approvals
+
+- **Multi-Child Deduplication**: `deduplicateResolvedRecipients` normalizes phones (E.164) and emails, generating deterministic `dedupeHash` values. General circulars (`requiresStudentContextSplit = false`) collapse duplicate siblings onto ONE guardian endpoint; private student fee/exam/attendance notices (`requiresStudentContextSplit = true`) preserve separate student contexts.
+- **Snapshot-Bound Approval**: Campaigns exceeding approval thresholds (`WHOLE_SCHOOL`, `>= 100` recipients, or `PROMOTIONAL`) enter `PENDING_APPROVAL` and generate a SHA-256 `snapshotHash` (`buildCampaignSnapshotHash`). Approval attaches to the exact message body, template version, and eligible audience snapshot.
+- **Timezone-Aware Scheduling & Quiet Hours**: `evaluateQuietHoursWindow` checks the school's configured timezone (`Asia/Kolkata` default) and defers non-emergency broadcasts during quiet hours. Pending fee reminders auto-cancel (`CANCELLED`) when `finance.payment.verified` processes via the outbox.

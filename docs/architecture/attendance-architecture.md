@@ -1,0 +1,6 @@
+# Attendance System Architecture (Phase 20)
+
+- **Centralized Multi-Tenant Platform**: Single application codebase, PostgreSQL database with composite `(id, school_id)` FKs and `ENABLE`/`FORCE ROW LEVEL SECURITY` (`app.current_school_id`), centralized Phase 04 Auth + Phase 05 RBAC + Phase 16 `SchoolPortalLayout`.
+- **Packages**: `@arclivo/attendance` (percentages, reconciliation, overnight shift math, HMAC QR challenges, device adapter contract, CSV/XLSX parser/exporter, `pdfkit` reports, BullMQ `arclivo-attendance` worker jobs) and `@arclivo/leave` (hundredths ledger math, holiday-aware days breakdown, prorated accrual, separation-of-duties approval state machine).
+- **Database Migration**: `packages/database/prisma/migrations/20261223000100_attendance_and_leave/migration.sql` across 23 normalized tables and 11 enums, reusing `School`, `Branch`, `AcademicSession`, `Student`, `StudentEnrollment`, `Employee`, `AcademicClass`, `ClassSection`, `TimetableEntry`, `AcademicHoliday`, `FileAsset`, and `AuditLog`.
+- **Entitlement & Branch Safety**: All attendance server actions execute via `runAttendanceTransaction` enforcing session locks, monthly payroll lock periods, branch authorization, and subscription feature checks.

@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "typeRoots": ["./node_modules/@types", "../support/node_modules/@types"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@arclivo/finance": ["../finance/src/index.ts"],
+      "@arclivo/finance/*": ["../finance/src/*"],
+      "vitest": ["./node_modules/vitest", "../website-builder/node_modules/vitest"],
+      "zod": ["./node_modules/zod", "../website-builder/node_modules/zod"]
+    }
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["node_modules"]
+}

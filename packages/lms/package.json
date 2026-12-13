@@ -1,0 +1,46 @@
+{
+  "name": "@arclivo/lms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts",
+    "./schemas": "./src/schemas/index.ts",
+    "./classrooms": "./src/classrooms/index.ts",
+    "./courses": "./src/courses/index.ts",
+    "./syllabus": "./src/syllabus/index.ts",
+    "./chapters": "./src/chapters/index.ts",
+    "./topics": "./src/topics/index.ts",
+    "./lessons": "./src/lessons/index.ts",
+    "./lesson-plans": "./src/lesson-plans/index.ts",
+    "./resources": "./src/resources/index.ts",
+    "./videos": "./src/videos/index.ts",
+    "./homework": "./src/homework/index.ts",
+    "./assignments": "./src/assignments/index.ts",
+    "./submissions": "./src/submissions/index.ts",
+    "./grading": "./src/grading/index.ts",
+    "./rubrics": "./src/rubrics/index.ts",
+    "./feedback": "./src/feedback/index.ts",
+    "./question-bank": "./src/question-bank/index.ts",
+    "./quizzes": "./src/quizzes/index.ts",
+    "./attempts": "./src/attempts/index.ts",
+    "./discussions": "./src/discussions/index.ts",
+    "./progress": "./src/progress/index.ts",
+    "./calendar": "./src/calendar/index.ts",
+    "./analytics": "./src/analytics/index.ts",
+    "./reports": "./src/reports/index.ts",
+    "./policies": "./src/policies/index.ts",
+    "./jobs": "./src/jobs/index.ts",
+    "./repositories": "./src/repositories/index.ts",
+    "./services": "./src/services/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

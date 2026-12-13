@@ -1,0 +1,30 @@
+{
+  "name": "@arclivo/reporting",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./builder": "./src/builder/index.ts",
+    "./builder/visualizations": "./src/builder/visualizations.ts",
+    "./templates": "./src/templates/index.ts",
+    "./tables": "./src/tables/index.ts",
+    "./pivot-tables": "./src/pivot-tables/index.ts",
+    "./schedules": "./src/schedules/index.ts",
+    "./exports": "./src/exports/index.ts",
+    "./sharing": "./src/sharing/index.ts",
+    "./services": "./src/services/index.ts"
+  },
+  "dependencies": {
+    "@arclivo/analytics": "workspace:*",
+    "@arclivo/students": "workspace:*",
+    "pdfkit": "^0.17.2",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pdfkit": "^0.17.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

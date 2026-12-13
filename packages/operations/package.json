@@ -1,0 +1,17 @@
+{
+  "name": "@arclivo/operations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./transport": "./src/transport/index.ts",
+    "./hostel": "./src/hostel/index.ts",
+    "./inventory": "./src/inventory/index.ts",
+    "./procurement": "./src/procurement/index.ts",
+    "./assets": "./src/assets/index.ts",
+    "./front-office": "./src/front-office/index.ts"
+  },
+  "dependencies": { "zod": "^4.1.13" },
+  "devDependencies": { "@types/node": "^24.10.1", "typescript": "^5.9.3", "vitest": "^4.1.12" }
+}

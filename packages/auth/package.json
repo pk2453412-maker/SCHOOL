@@ -1,0 +1,36 @@
+{
+  "name": "@arclivo/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./password": "./src/services/password.service.ts",
+    "./session": "./src/services/session.service.ts",
+    "./login": "./src/services/authentication.service.ts",
+    "./discovery": "./src/services/discovery.service.ts",
+    "./two-factor": "./src/services/two-factor.service.ts",
+    "./rate-limit": "./src/security/rate-limit.ts",
+    "./validations": "./src/validations/auth.validations.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@arclivo/config": "workspace:*",
+    "@arclivo/database": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "jose": "^6.3.0",
+    "ioredis": "^5.8.2",
+    "otpauth": "^9.6.0",
+    "pg": "^8.16.3",
+    "server-only": "^0.0.1",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.8"
+  }
+}

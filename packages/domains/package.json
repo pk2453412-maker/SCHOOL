@@ -1,0 +1,26 @@
+{
+  "name": "@arclivo/domains",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./hostname": "./src/hostname.ts",
+    "./dns": "./src/dns.ts",
+    "./routing": "./src/routing.ts",
+    "./challenge": "./src/challenge.ts",
+    "./nginx": "./src/nginx.ts"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "server-only": "^0.0.1",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.8"
+  }
+}

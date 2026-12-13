@@ -1,0 +1,33 @@
+{
+  "name": "@arclivo/permissions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./validations": "./src/validations/role.validation.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed": "node --conditions=react-server --import tsx src/server/seed-authorization.ts",
+    "bootstrap:platform-owner": "node --conditions=react-server --import tsx src/server/bootstrap-platform-owner.ts"
+  },
+  "dependencies": {
+    "@arclivo/cache": "workspace:*",
+    "@arclivo/config": "workspace:*",
+    "@arclivo/database": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "ioredis": "^5.8.2",
+    "pg": "^8.16.3",
+    "server-only": "^0.0.1",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "dotenv": "^17.2.3",
+    "tsx": "^4.20.6",
+    "vitest": "^4.1.8"
+  }
+}

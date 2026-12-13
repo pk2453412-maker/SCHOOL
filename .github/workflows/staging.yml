@@ -1,0 +1,25 @@
+name: Staging Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref or SHA to deploy to staging"
+        required: true
+        default: "main"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-24.04
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Staging deployment preconditions
+        run: |
+          echo "Deploy to isolated staging VPS using docker-compose.staging.yml and .env.staging (secrets live in GitHub Environment 'staging', never PR context)."
+          echo "Required SSH secret: STAGING_VPS_HOST, STAGING_VPS_USER, STAGING_SSH_KEY"

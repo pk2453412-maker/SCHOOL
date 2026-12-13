@@ -1,0 +1,46 @@
+name: Mobile Verification & EAS Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "EAS profile (development, preview, production)"
+        required: true
+        default: "preview"
+      platform:
+        description: "Target platform (android, ios)"
+        required: true
+        default: "android"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile --filter @arclivo/mobile...
+
+      - name: Verify TypeScript, tests, and Android bundle export
+        run: |
+          pnpm --filter @arclivo/mobile typecheck
+          pnpm --filter @arclivo/mobile test
+          pnpm --filter @arclivo/mobile export:android
+
+      - name: EAS build gate (requires EXPO_TOKEN secret)
+        if: ${{ env.EXPO_TOKEN != '' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          echo "Ready for eas build --profile ${{ inputs.profile }} --platform ${{ inputs.platform }} --non-interactive"
