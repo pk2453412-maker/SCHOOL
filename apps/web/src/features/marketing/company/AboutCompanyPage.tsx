@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, Building2, Compass, Layers, ShieldCheck } from "lucide-react";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
+import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../shared/EditorialImage";
 
 const ARCHITECTURAL_PRINCIPLES = [
   {
@@ -102,6 +104,12 @@ export function AboutCompanyPage() {
               </p>
             </div>
           </div>
+          <EditorialImage
+            photo={editorialPhotos["education-future-architecture"]}
+            sizes={editorialImageSizes.wide}
+            className="mt-10 aspect-[4/3] bg-[#1E2530] sm:aspect-video lg:mt-14"
+            imageClassName="object-[54%_50%]"
+          />
         </div>
       </section>
 

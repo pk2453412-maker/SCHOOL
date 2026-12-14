@@ -9,6 +9,8 @@ import { ContextualConversionBand } from "../../shared/ContextualConversionBand"
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
 import { ShowcasePreviewFrame } from "../../shared/ShowcasePreviewFrame";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 interface ErpCommandModule {
   id:
@@ -361,6 +363,13 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
             <p className="text-sm leading-relaxed text-[#565D69]">
               Access is isolated by tenant, branch, role, class assignment, and verified parent–child guardianship—never merely hidden tabs.
             </p>
+            {!embedded && (
+              <EditorialImage
+                photo={editorialPhotos["school-administration-office"]}
+                sizes={editorialImageSizes.half}
+                className="mt-6 aspect-[3/2]"
+              />
+            )}
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:col-span-7">
             {[

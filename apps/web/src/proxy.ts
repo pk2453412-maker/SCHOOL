@@ -4,7 +4,8 @@ import { resolvePublicDomain } from "@/server/public-domain.service";
 import { resolvePublicRedirectForPath } from "@/server/publishing/seo.service";
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)"],
+  // Next's optimizer fetches these public files internally without a Host header.
+  matcher: ["/((?!_next/static|_next/image|marketing/images/|favicon.ico|robots.txt|sitemap.xml).*)"],
 };
 
 export async function proxy(request: NextRequest) {

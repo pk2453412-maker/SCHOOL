@@ -9,6 +9,15 @@ import { AvailabilityPill } from "../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../shared/ProductCrossNavigation";
+import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../shared/EditorialImage";
+
+const profilePhotos = {
+  primary: editorialPhotos["primary-school-learning"],
+  secondary: editorialPhotos["secondary-school-classroom"],
+  "senior-secondary": editorialPhotos["senior-secondary-learning"],
+  "multi-branch": editorialPhotos["school-leadership-planning"],
+};
 
 interface SchoolProfileConfig {
   id: "primary" | "secondary" | "senior-secondary" | "multi-branch";
@@ -231,6 +240,13 @@ export function SchoolsSolutionPage() {
             </div>
 
             <div className="space-y-4 lg:col-span-6">
+              <EditorialImage
+                photo={profilePhotos[activeProfile.id]}
+                sizes={editorialImageSizes.half}
+                className="aspect-[3/2] sm:aspect-video"
+                imageClassName="object-[center_43%]"
+                transition
+              />
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#565D69]">
                 Suggested Starting Modules
               </p>

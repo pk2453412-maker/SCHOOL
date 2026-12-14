@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotionPreference } from "../common/useReducedMotionPreference";
 
 export function MotionNumberCounter({
   displayValue,
@@ -10,7 +10,7 @@ export function MotionNumberCounter({
   displayValue: string;
   animate?: boolean;
 }) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotionPreference();
   const numericMatch = /^(\d+)([^\d]*)$/.exec(displayValue.trim());
   const targetNum = numericMatch ? Number(numericMatch[1]) : null;
   const suffix = numericMatch?.[2] ?? "";

@@ -1,3 +1,6 @@
+import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../shared/EditorialImage";
+
 export function Section02EditorialIntro() {
   return (
     <section
@@ -54,6 +57,12 @@ export function Section02EditorialIntro() {
             </div>
           </div>
         </div>
+        <EditorialImage
+          photo={editorialPhotos["connected-school-campus"]}
+          sizes={editorialImageSizes.wide}
+          className="mt-12 aspect-[4/3] sm:aspect-[16/9] lg:mt-16 lg:aspect-[16/7]"
+          imageClassName="object-[52%_58%]"
+        />
       </div>
     </section>
   );

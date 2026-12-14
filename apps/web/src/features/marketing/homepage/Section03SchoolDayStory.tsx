@@ -4,11 +4,20 @@ import { useState } from "react";
 import { cn } from "@arclivo/ui";
 import { schoolDayChapters, type SchoolDayChapter } from "../content/school-day-data";
 import { SchoolDaySceneIllustration } from "../illustrations/SchoolDaySceneIllustration";
+import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialImage, type EditorialPhoto } from "../shared/EditorialImage";
+
+const chapterPhotos: Partial<Record<SchoolDayChapter["id"], EditorialPhoto>> = {
+  morning: editorialPhotos["school-morning-arrival"],
+  classroom: editorialPhotos["connected-classroom"],
+  fees: editorialPhotos["parent-school-connection"],
+};
 
 export function Section03SchoolDayStory() {
   const [activeId, setActiveId] = useState<SchoolDayChapter["id"]>("morning");
   const active =
     schoolDayChapters.find((chapter) => chapter.id === activeId) ?? schoolDayChapters[0]!;
+  const photo = chapterPhotos[active.id];
 
   return (
     <section
@@ -109,7 +118,17 @@ export function Section03SchoolDayStory() {
           </div>
 
           <div className="space-y-5 lg:col-span-6">
-            <SchoolDaySceneIllustration chapterId={active.id} />
+            {photo ? (
+              <EditorialImage
+                photo={photo}
+                sizes="(min-width: 1440px) 608px, (min-width: 1024px) 42vw, calc(100vw - 5.5rem)"
+                className="aspect-[42/23] border border-[#2C3442] bg-[#12161D]"
+                imageClassName="object-[center_42%]"
+                transition
+              />
+            ) : (
+              <SchoolDaySceneIllustration chapterId={active.id} />
+            )}
 
             {/* Structured Sample Activity Feed */}
             <div className="border border-[#2C3442] bg-[#12161D] p-4">

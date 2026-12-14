@@ -729,6 +729,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .school-public-site .ws-motion-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
   .school-public-site *,
   .school-public-site *::before,
   .school-public-site *::after {

@@ -7,6 +7,7 @@ import { cn } from "@arclivo/ui";
 import { resourceCategories, type ResourceCategoryInfo } from "./resource-catalog";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
+import { EditorialImage, editorialImageSizes, type EditorialPhoto } from "../shared/EditorialImage";
 
 export interface PublicResourceSummaryView {
   slug: string;
@@ -18,6 +19,7 @@ export interface PublicResourceSummaryView {
   publishedAt: string;
   readingMinutes: number;
   featured: boolean;
+  cover?: EditorialPhoto | undefined;
 }
 
 export function ResourcesJournalPage({
@@ -195,6 +197,13 @@ export function ResourcesJournalPage({
                 </div>
 
                 <div className="flex flex-col justify-between border-t border-[#DCDCD5] pt-6 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+                  {leadArticle.cover && (
+                    <EditorialImage
+                      photo={leadArticle.cover}
+                      sizes={editorialImageSizes.third}
+                      className="mb-5 aspect-[3/2]"
+                    />
+                  )}
                   <div className="space-y-2 text-xs text-[#565D69]">
                     <p className="font-mono uppercase tracking-wider text-[#161B22]">
                       Editorial Byline
@@ -221,6 +230,13 @@ export function ResourcesJournalPage({
                     className="flex flex-col justify-between border border-[#DCDCD5] bg-[#FFFFFF] p-7 transition-colors hover:border-[#161B22]"
                   >
                     <div>
+                      {article.cover && (
+                        <EditorialImage
+                          photo={article.cover}
+                          sizes={editorialImageSizes.third}
+                          className="-mx-7 -mt-7 mb-5 aspect-[3/2]"
+                        />
+                      )}
                       <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider text-[#565D69]">
                         <span className="font-semibold text-[#3156D8]">
                           {categoryLabelMap.get(article.categorySlug) ?? article.categorySlug}

@@ -8,6 +8,8 @@ import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 const examPipeline = [
   { step: "01", label: "Exam Planning", detail: "Validate room capacities, invigilator leaves, and holiday conflicts prior to date sheet publication." },
@@ -102,6 +104,12 @@ export function ExaminationsStoryPage() {
                   ))}
                 </div>
               </div>
+              <EditorialImage
+                photo={editorialPhotos["school-assessment-classroom"]}
+                sizes={editorialImageSizes.half}
+                className="aspect-[4/3] sm:aspect-video"
+                imageClassName="object-[center_44%]"
+              />
             </div>
 
             {/* Right Interactive Fictional Report Card Showcase */}

@@ -130,6 +130,17 @@
   animation: marketing-conduit-pulse 6s linear infinite;
 }
 
+@keyframes marketing-photo-in {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marketing-photo-transition {
+    animation: marketing-photo-in 240ms ease-out;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marketing-conduit-animated {
     animation: none;

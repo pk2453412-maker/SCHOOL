@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { listPublishedMarketingArticles } from "@/server/marketing/marketing-cms.service";
+import { resourceCovers } from "@/features/marketing/resources/resource-covers";
 import {
   editorialResourceCatalog,
   resourceCategories,
@@ -38,6 +39,7 @@ export default async function ResourcesRoute() {
       publishedAt: item.publishedAt,
       readingMinutes: item.readingMinutes,
       featured: Boolean(item.featured),
+      cover: resourceCovers[item.slug],
     });
   }
 

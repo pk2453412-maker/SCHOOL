@@ -8,6 +8,8 @@ import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
+import { templatePhotos } from "../../content/template-photos";
+import { EditorialImage } from "../../shared/EditorialImage";
 
 interface StudioPreset {
   id: string;
@@ -85,6 +87,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
   const entry = getProductEntry("website-builder");
   const related = getRelatedProductEntries(entry.relatedIds);
   const currentPreset = studioPresets.find((p) => p.id === presetId) ?? studioPresets[0]!;
+  const photo = templatePhotos[currentPreset.templateKey];
 
   function handlePresetSelect(preset: StudioPreset) {
     setPresetId(preset.id);
@@ -180,7 +183,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
               </div>
             </div>
 
-            <div className="grid lg:grid-cols-12">
+            <div className="grid grid-cols-1 lg:grid-cols-12">
               {/* Left Studio Control Inspector */}
               <div className="border-b border-[#DCDCD5] bg-[#F5F3EE] p-6 lg:col-span-4 lg:border-r lg:border-b-0 space-y-6">
                 {/* 1. Preset School Picker */}
@@ -292,10 +295,10 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
               </div>
 
               {/* Right Oversized Interactive Canvas */}
-              <div className="bg-[#EFECE5] p-6 lg:col-span-8 lg:p-10 flex items-center justify-center">
+              <div className="flex min-w-0 items-center justify-center bg-[#EFECE5] p-4 sm:p-6 lg:col-span-8 lg:p-10">
                 <div
                   className={cn(
-                    "w-full border border-[#161B22] bg-[#FFFFFF] transition-all",
+                    "w-full min-w-0 border border-[#161B22] bg-[#FFFFFF] transition-all",
                     viewport === "mobile" ? "max-w-[360px]" : "max-w-full",
                   )}
                 >
@@ -316,7 +319,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                       {schoolNameOverride || currentPreset.schoolName}
                     </span>
                     {viewport === "desktop" && (
-                      <div className="flex items-center gap-4 text-xs opacity-90">
+                      <div className="hidden items-center gap-4 text-xs opacity-90 md:flex">
                         <span>About</span>
                         <span>Academics</span>
                         <span>Admissions</span>
@@ -343,6 +346,18 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                         <p className="max-w-lg text-sm leading-relaxed text-[#565D69]">
                           Welcome to the public institutional portal of {schoolNameOverride || currentPreset.schoolName}. Draft layout compiled from template `{currentPreset.templateKey}`.
                         </p>
+                        {photo && !embedded && (
+                          <EditorialImage
+                            photo={photo}
+                            sizes={
+                              viewport === "mobile"
+                                ? "(min-width: 480px) 310px, calc(100vw - 7.5rem)"
+                                : "(min-width: 1440px) 740px, (min-width: 1024px) 52vw, calc(100vw - 7.5rem)"
+                            }
+                            className="aspect-[4/3] sm:aspect-video"
+                            transition
+                          />
+                        )}
                         <div className="flex flex-wrap gap-3 pt-2">
                           <span
                             className="px-4 py-2 text-xs font-semibold text-white"

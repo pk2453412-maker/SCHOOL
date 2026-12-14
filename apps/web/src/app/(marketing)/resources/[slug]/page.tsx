@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getPublishedMarketingArticleBySlug } from "@/server/marketing/marketing-cms.service";
 import { sanitizeMarketingContent } from "@/server/marketing/marketing-schemas";
 import { editorialResourceCatalog } from "@/features/marketing/resources/resource-catalog";
+import { resourceCovers } from "@/features/marketing/resources/resource-covers";
 import {
   ResourceArticlePage,
   type PublicResourceDetailView,
@@ -72,6 +73,7 @@ async function resolvePublishedResource(slug: string): Promise<PublicResourceDet
     byline: catalogItem.byline,
     publishedAt: catalogItem.publishedAt,
     readingMinutes: catalogItem.readingMinutes,
+    cover: resourceCovers[catalogItem.slug],
     relatedProducts: catalogItem.relatedProducts,
     sections: catalogItem.sections,
   };

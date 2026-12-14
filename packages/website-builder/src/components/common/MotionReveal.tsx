@@ -1,8 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import type { AnimationPreset } from "../../types";
+import { useReducedMotionPreference } from "./useReducedMotionPreference";
 
 export function MotionReveal({
   preset = "fade-up",
@@ -15,7 +16,7 @@ export function MotionReveal({
   delay?: "none" | "short" | "medium";
   children: ReactNode;
 }) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotionPreference();
 
   if (prefersReducedMotion || preset === "none") {
     return <>{children}</>;
@@ -39,6 +40,7 @@ export function MotionReveal({
 
   return (
     <motion.div
+      className="ws-motion-reveal"
       initial={initial}
       whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.12 }}

@@ -9,6 +9,8 @@ import { ContextualConversionBand } from "../../shared/ContextualConversionBand"
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
 import { ShowcasePreviewFrame } from "../../shared/ShowcasePreviewFrame";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 interface LearningStep {
   step: string;
@@ -214,6 +216,14 @@ export function LmsDigitalClassroomPage({ embedded = false }: { embedded?: boole
                   </p>
                 </div>
               </div>
+              {!embedded && (
+                <EditorialImage
+                  photo={editorialPhotos["digital-learning-library"]}
+                  sizes={editorialImageSizes.half}
+                  className="mt-4 aspect-[3/2] sm:aspect-video"
+                  imageClassName="object-[center_44%]"
+                />
+              )}
             </div>
           </div>
         </div>

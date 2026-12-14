@@ -8,6 +8,9 @@ import {
   type WebsiteTemplateCategory,
   type WebsiteTemplateDefinition,
 } from "@arclivo/website-builder";
+import { templatePhotos } from "@/features/marketing/content/template-photos";
+
+const previewImageId = "00000000-0000-4000-8000-000000000301";
 
 export type TemplateAudienceCategory =
   | "all"
@@ -194,6 +197,7 @@ export function getPublicTemplateStudioPayload(
   const normalized = normalizeWebsiteTheme(tpl.theme);
   const previewSchoolName = "Northbridge Heritage Academy";
   const pages = buildTemplatePagesForWebsite(tpl.key, previewSchoolName);
+  const photo = templatePhotos[tpl.key];
 
   const baseSnapshot = releaseSnapshotSchema.parse({
     schemaVersion: 1,
@@ -223,18 +227,45 @@ export function getPublicTemplateStudioPayload(
       officeHours: "Mon - Fri, 8:30 AM - 4:00 PM",
       portalLoginHref: "/login",
     },
-    pages: pages.map((page, index) => ({
-      id: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, "0")}`,
-      slug: page.slug,
-      title: page.title,
-      kind: page.kind,
-      pageType: page.pageType,
-      layout: page.layout,
-      content: { version: 1, sections: page.sections },
-      seoTitle: `${tpl.name} - ${page.title}`,
-      seoDescription: page.seoDescription ?? tpl.description,
-    })),
-    media: {},
+    pages: pages.map((page, index) => {
+      const hero = photo && page.kind === "HOME"
+        ? page.sections.find((section) => (section.componentId ?? section.component)?.startsWith("hero."))
+        : undefined;
+      const sections = photo && hero
+        ? page.sections.map((section) => {
+            if (section !== hero) return section;
+            const imageProps = (hero.componentId ?? hero.component) === "hero.bento-grid"
+              ? { mainImageAssetId: previewImageId }
+              : { imageAssetId: previewImageId, imageAlt: photo.alt };
+            const props = { ...hero.config, ...hero.props, ...imageProps };
+            return { ...hero, config: props, props };
+          })
+        : page.sections;
+
+      return {
+        id: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, "0")}`,
+        slug: page.slug,
+        title: page.title,
+        kind: page.kind,
+        pageType: page.pageType,
+        layout: page.layout,
+        content: { version: 1, sections },
+        seoTitle: `${tpl.name} - ${page.title}`,
+        seoDescription: page.seoDescription ?? tpl.description,
+      };
+    }),
+    media: photo
+      ? {
+          [previewImageId]: {
+            assetId: previewImageId,
+            url: photo.src,
+            alt: photo.alt,
+            width: photo.width,
+            height: photo.height,
+            mimeType: "image/webp",
+          },
+        }
+      : {},
   });
 
   const variations: PublicTemplateVariationOption[] = (tpl.variations ?? []).map((variation) => {

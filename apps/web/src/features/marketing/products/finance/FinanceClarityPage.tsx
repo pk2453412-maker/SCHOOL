@@ -8,6 +8,8 @@ import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 const workflowStages = [
   { id: "structure", label: "Fee Structure", detail: "Configure tuition, laboratory, and transport schedules per academic term and class." },
@@ -244,11 +246,21 @@ export function FinanceClarityPage({ embedded = false }: { embedded?: boolean })
             ))}
           </div>
 
-          <div className="border border-[#161B22] bg-[#FFFFFF] p-6">
-            <p className="font-mono text-xs font-semibold text-[#166534]">
-              STAGE 0{selectedStageIdx + 1} · {activeStage.label.toUpperCase()}
-            </p>
-            <p className="mt-2 text-base text-[#161B22]">{activeStage.detail}</p>
+          <div className={cn("grid gap-6", !embedded && "lg:grid-cols-[3fr_2fr]")}>
+            <div className="border border-[#161B22] bg-[#FFFFFF] p-6">
+              <p className="font-mono text-xs font-semibold text-[#166534]">
+                STAGE 0{selectedStageIdx + 1} · {activeStage.label.toUpperCase()}
+              </p>
+              <p className="mt-2 text-base text-[#161B22]">{activeStage.detail}</p>
+            </div>
+            {!embedded && (
+              <EditorialImage
+                photo={editorialPhotos["school-finance-office"]}
+                sizes={editorialImageSizes.half}
+                className="aspect-[4/3] sm:aspect-video"
+                imageClassName="object-[center_44%]"
+              />
+            )}
           </div>
         </div>
       </section>

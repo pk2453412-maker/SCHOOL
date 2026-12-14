@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
+import { EditorialImage, type EditorialPhoto } from "../shared/EditorialImage";
 import { resourceCategories } from "./resource-catalog";
 
 export interface PublicResourceDetailView {
@@ -13,6 +14,7 @@ export interface PublicResourceDetailView {
   byline: string;
   publishedAt: string;
   readingMinutes: number;
+  cover?: EditorialPhoto | undefined;
   relatedProducts: readonly { label: string; href: string }[];
   sections: readonly {
     id: string;
@@ -75,6 +77,14 @@ export function ResourceArticlePage({
                 By {article.byline}
               </p>
             </div>
+            {article.cover && (
+              <EditorialImage
+                photo={article.cover}
+                sizes="(min-width: 960px) 896px, calc(100vw - 2.5rem)"
+                className="mt-8 aspect-[3/2] max-w-4xl sm:aspect-video"
+                imageClassName="object-[center_43%]"
+              />
+            )}
           </div>
         </header>
 

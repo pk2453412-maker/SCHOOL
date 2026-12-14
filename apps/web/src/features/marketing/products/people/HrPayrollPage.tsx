@@ -8,6 +8,8 @@ import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialImage } from "../../shared/EditorialImage";
 
 const lifecycleStages = [
   { step: "01", title: "Onboarding", summary: "Capture verified identity profiles, qualifications, and employment contract terms cleanly." },
@@ -226,6 +228,12 @@ export function HrPayrollPage() {
               </span>
             </div>
           </div>
+          <EditorialImage
+            photo={editorialPhotos["school-teacher-team"]}
+            sizes="(min-width: 1440px) 870px, (min-width: 1024px) 61vw, calc(100vw - 2.5rem)"
+            className="aspect-[3/2] sm:aspect-video lg:col-span-8 lg:col-start-5"
+            imageClassName="object-[center_42%]"
+          />
         </div>
       </section>
 

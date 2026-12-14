@@ -251,7 +251,12 @@ export function HeroBentoGrid({
   config,
   media,
   school,
+  mode,
 }: WebsiteSectionRenderProps<BentoCfg>) {
+  const mainImageAlt = mode === "preview" && config.mainImageAssetId
+    ? media[config.mainImageAssetId]?.alt || school.schoolName
+    : school.schoolName;
+
   return (
     <section className="ws-hero ws-hero-split" aria-label={config.heading}>
       <div className="ws-container" style={{ display: "grid", gap: "1.5rem" }}>
@@ -267,7 +272,7 @@ export function HeroBentoGrid({
             ) : null}
           </div>
           <div className="ws-grid ws-grid-2">
-            <ResponsiveImage media={media} assetId={config.mainImageAssetId} alt={school.schoolName} variant="medium" aspectRatio="1 / 1" priority />
+            <ResponsiveImage media={media} assetId={config.mainImageAssetId} alt={mainImageAlt} variant="medium" aspectRatio="1 / 1" priority />
             <ResponsiveImage media={media} assetId={config.secondaryImageAssetId} alt={`${school.schoolName} students & classrooms`} variant="medium" aspectRatio="1 / 1" />
           </div>
         </div>

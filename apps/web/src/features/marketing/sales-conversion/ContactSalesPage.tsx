@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { cn } from "@arclivo/ui";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
+import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialImage } from "../shared/EditorialImage";
 
 const CONTACT_CATEGORIES = [
   {
@@ -238,6 +240,11 @@ export function ContactSalesPage() {
                 </button>
               );
             })}
+            <EditorialImage
+              photo={editorialPhotos["school-consultation"]}
+              sizes="320px"
+              className="mt-7 hidden aspect-[4/5] max-w-xs lg:block"
+            />
           </div>
 
           {/* RIGHT FORM OR CUSTOMER SUPPORT GUIDE */}

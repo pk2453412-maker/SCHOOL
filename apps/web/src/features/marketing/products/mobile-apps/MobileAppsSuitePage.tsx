@@ -8,6 +8,8 @@ import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialImage } from "../../shared/EditorialImage";
 
 interface SchoolAppBrandOption {
   id: "sunrise" | "oxford" | "greenvalley";
@@ -263,13 +265,22 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
       {/* Honest Availability Notice & Dual Installation Tracks */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
         <div className="marketing-container py-16 lg:py-22 space-y-12">
-          <div className="border-l-4 border-[#B45309] bg-[#FFFFFF] p-6 space-y-2 border-y border-r border-y-[#DCDCD5] border-r-[#DCDCD5]">
-            <p className="font-mono text-xs font-semibold text-[#B45309] uppercase">
-              Verification &amp; Release Transparency
-            </p>
-            <p className="text-sm leading-relaxed text-[#161B22]">
-              The white-label branding generator, school-isolated PWA manifests, installation QR/poster builder, and Android JS bundle compilation exist in the platform repository. Signed production APK binaries and physical device tests remain in Architecture Preview pending Android SDK build host provisioning.
-            </p>
+          <div className={cn("grid gap-8", !embedded && "lg:grid-cols-[2fr_1fr] lg:items-center")}>
+            <div className="border-l-4 border-[#B45309] bg-[#FFFFFF] p-6 space-y-2 border-y border-r border-y-[#DCDCD5] border-r-[#DCDCD5]">
+              <p className="font-mono text-xs font-semibold text-[#B45309] uppercase">
+                Verification &amp; Release Transparency
+              </p>
+              <p className="text-sm leading-relaxed text-[#161B22]">
+                The white-label branding generator, school-isolated PWA manifests, installation QR/poster builder, and Android JS bundle compilation exist in the platform repository. Signed production APK binaries and physical device tests remain in Architecture Preview pending Android SDK build host provisioning.
+              </p>
+            </div>
+            {!embedded && (
+              <EditorialImage
+                photo={editorialPhotos["school-mobile-experience"]}
+                sizes="(min-width: 400px) 320px, calc(100vw - 2.5rem)"
+                className="aspect-[4/5] w-full max-w-xs justify-self-center lg:justify-self-end"
+              />
+            )}
           </div>
 
           <div className="grid gap-8 md:grid-cols-2">

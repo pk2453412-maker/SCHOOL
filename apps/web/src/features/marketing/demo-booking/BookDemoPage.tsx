@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { cn } from "@arclivo/ui";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
+import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialImage } from "../shared/EditorialImage";
 
 const INTEREST_OPTIONS = [
   { id: "school-erp", label: "School ERP & Admissions" },
@@ -290,6 +292,11 @@ export function BookDemoPage() {
                 </div>
               </div>
             </div>
+            <EditorialImage
+              photo={editorialPhotos["school-consultation"]}
+              sizes="320px"
+              className="hidden aspect-[4/5] max-w-xs lg:block"
+            />
           </aside>
 
           {/* RIGHT FORM OR CONFIRMATION */}

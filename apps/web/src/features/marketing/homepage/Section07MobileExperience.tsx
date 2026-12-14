@@ -23,7 +23,7 @@ export function Section07MobileExperience() {
       className="border-b border-[#DCDCD5] bg-[#FFFFFF]"
     >
       <div className="marketing-container py-20 lg:py-28">
-        <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
           {/* Left Narrative & Interactive Brand Switcher */}
           <div className="space-y-6 lg:col-span-5">
             <div className="flex flex-wrap items-center gap-2">
@@ -58,25 +58,25 @@ export function Section07MobileExperience() {
                       aria-pressed={selected}
                       onClick={() => setSelectedSchoolId(school.id)}
                       className={cn(
-                        "flex items-center justify-between border px-4 py-3 text-left transition-colors cursor-pointer",
+                        "flex items-center justify-between gap-2 border px-4 py-3 text-left transition-colors cursor-pointer",
                         selected
                           ? "border-[#161B22] bg-[#161B22] text-white"
                           : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
                       )}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <span
                           aria-hidden="true"
                           className="size-3.5 shrink-0 border border-white/40"
                           style={{ backgroundColor: school.accentHex }}
                         />
-                        <div>
+                        <div className="min-w-0">
                           <span className="block marketing-font-display text-sm font-semibold">
                             {school.schoolName}
                           </span>
                           <span
                             className={cn(
-                              "block font-mono text-[11px]",
+                              "block font-mono text-[11px] [overflow-wrap:anywhere]",
                               selected ? "text-[#AEB6C1]" : "text-[#565D69]",
                             )}
                           >
@@ -110,10 +110,10 @@ export function Section07MobileExperience() {
           </div>
 
           {/* Right Side-by-Side Dual Platform Frames */}
-          <div className="grid gap-6 sm:grid-cols-2 lg:col-span-7">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:col-span-7">
             {/* Android Direct APK Experience */}
             <div className="border border-[#161B22] bg-[#F5F3EE] p-5">
-              <div className="mb-4 flex items-center justify-between border-b border-[#DCDCD5] pb-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3">
                 <div className="flex items-center gap-2">
                   <Smartphone className="size-4 text-[#15803D]" aria-hidden="true" />
                   <span className="font-mono text-xs font-semibold text-[#161B22]">
@@ -159,14 +159,14 @@ export function Section07MobileExperience() {
                 </div>
               </div>
 
-              <p className="mt-4 font-mono text-[10px] text-[#565D69]">
+              <p className="mt-4 font-mono text-[10px] text-[#565D69] [overflow-wrap:anywhere]">
                 Package ID: {activeSchool.androidPackageId}
               </p>
             </div>
 
             {/* iPhone Safari PWA Experience */}
             <div className="border border-[#161B22] bg-[#F5F3EE] p-5">
-              <div className="mb-4 flex items-center justify-between border-b border-[#DCDCD5] pb-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3">
                 <div className="flex items-center gap-2">
                   <Compass className="size-4 text-[#161B22]" aria-hidden="true" />
                   <span className="font-mono text-xs font-semibold text-[#161B22]">

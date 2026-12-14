@@ -8,6 +8,14 @@ import { AvailabilityPill } from "../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../shared/ProductCrossNavigation";
+import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialImage, editorialImageSizes } from "../shared/EditorialImage";
+
+const campusPhotos = {
+  sunrise: editorialPhotos["campus-network-traditional"],
+  oxford: editorialPhotos["campus-network-modern"],
+  greenvalley: editorialPhotos["campus-network-primary"],
+};
 
 interface FictionalCampusNode {
   id: "sunrise" | "oxford" | "greenvalley";
@@ -157,7 +165,7 @@ export function SchoolGroupsSolutionPage() {
               <div
                 role="tabpanel"
                 aria-label={`${activeCampus.name} configuration preview`}
-                className="border border-[#2C3442] bg-[#12161D] p-5 space-y-4"
+                className="min-w-0 border border-[#2C3442] bg-[#12161D] p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C3442] pb-3">
                   <div className="flex items-center gap-2.5">
@@ -170,12 +178,22 @@ export function SchoolGroupsSolutionPage() {
                       {activeCampus.name}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-[#BCE6CB]">
+                  <span className="font-mono text-[11px] text-[#BCE6CB] [overflow-wrap:anywhere]">
                     {activeCampus.domain}
                   </span>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 text-xs">
+                <figure className="space-y-2">
+                  <EditorialImage
+                    photo={campusPhotos[activeCampus.id]}
+                    sizes={editorialImageSizes.half}
+                    className="aspect-video bg-[#1E2530]"
+                    transition
+                  />
+                  <figcaption className="text-xs text-[#AEB6C1]">Illustrative campus</figcaption>
+                </figure>
+
+                <div className="grid gap-4 sm:grid-cols-2 text-xs [overflow-wrap:anywhere]">
                   <div>
                     <p className="font-mono text-[10px] text-[#AEB6C1] uppercase">
                       Independent App Identities

@@ -8,6 +8,8 @@ import { cn } from "@arclivo/ui";
 import type { PublicTemplateSummary } from "@/server/marketing/public-templates.service";
 import { AvailabilityPill } from "../shared/AvailabilityPill";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
+import { templatePhotos } from "../content/template-photos";
+import { EditorialImage } from "../shared/EditorialImage";
 
 const categoryFilters = [
   { id: "all", label: "All School Types" },
@@ -251,6 +253,7 @@ export function TemplateGalleryPage({
         ) : (
           <div className="grid gap-8 md:grid-cols-12">
             {filteredTemplates.map((tpl, index) => {
+              const photo = templatePhotos[tpl.slug];
               // Vary grid spans rhythmically so items read like curated architectural plates
               const spanClass =
                 index % 5 === 0
@@ -294,6 +297,17 @@ export function TemplateGalleryPage({
                             style={{ backgroundColor: tpl.palette.accent }}
                           />
                         </div>
+                        {photo && (
+                          <EditorialImage
+                            photo={photo}
+                            sizes={
+                              viewportPreview === "mobile"
+                                ? "200px"
+                                : "(min-width: 1440px) 680px, (min-width: 1024px) 46vw, calc(100vw - 8rem)"
+                            }
+                            className="aspect-video"
+                          />
+                        )}
                         <div className="p-4 space-y-2">
                           <p className="font-mono text-[9px] uppercase" style={{ color: tpl.palette.accent }}>
                             {tpl.category}

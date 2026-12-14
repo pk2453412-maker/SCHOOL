@@ -8,6 +8,8 @@ import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialImage } from "../../shared/EditorialImage";
 
 type AttendanceState = "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "UNMARKED";
 
@@ -142,6 +144,19 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
           </div>
         </div>
       </section>
+
+      {!embedded && (
+        <div className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
+          <div className="marketing-container pb-12">
+            <EditorialImage
+              photo={editorialPhotos["teacher-classroom-attendance"]}
+              sizes="(min-width: 1440px) 880px, (min-width: 1024px) 63vw, calc(100vw - 2.5rem)"
+              className="ml-auto aspect-[3/2] max-w-[55rem] lg:aspect-[2/1]"
+              imageClassName="object-[center_38%]"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Interactive Fictional Homeroom Register Sandbox */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
