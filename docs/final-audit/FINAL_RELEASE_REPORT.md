@@ -15,3 +15,16 @@
 | Infrastructure | Isolated PostgreSQL physical restore passed. Full artifact backup, live Redis rollout and staging remain open |
 
 See the [blocker resolution report](../white-label-apps/FINAL_BLOCKER_RESOLUTION.md) for exact local results and the remaining release prerequisites.
+
+## Verification checkpoint — 14 December 2026
+
+- The bounded workspace unit suite passed: 79 test files and 338 tests passed,
+  with 19 files and 30 database-gated tests skipped.
+- Focused storage safety tests passed: 6 tests.
+- Focused website-builder editor tests passed: 3 tests.
+- The billing package type-check passed after adding a local PDFKit type
+  declaration.
+- Fresh Prisma client generation completed successfully.
+- The full workspace type-check passed 19 package tasks before the sandbox
+  denied access to later HRMS/attendance package processes. It therefore
+  remains incomplete rather than passing or failing on a repository diagnostic.

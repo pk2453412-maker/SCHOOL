@@ -6,6 +6,12 @@ On 14 December 2026, the restricted Prisma migration login applied all 47 migrat
 
 The workspace regression run passed 338 cases with 30 database-gated skips. The enabled database suite finished with 53 passes, seven failed cases and three blocked by fixture setup. Dedicated security and mobile tests passed. A native TypeScript diagnostic passed for both web and worker after correcting 24 web diagnostics. The standard workspace check and production build remain open.
 
+On 14 December 2026, a bounded rerun also passed 338 tests across 79 files with
+30 database-gated skips. Focused storage and website-builder regressions passed,
+fresh Prisma generation completed, and the billing PDF type declaration resolved
+its missing declaration error. The configured workspace type-check progressed
+through 19 packages before the sandbox denied later package process access.
+
 Release readiness remains **NOT_READY**. Outstanding verification includes historical database upgrade, broader ERP database tests, workspace lint, signed Android APKs and device upgrades, installed iPhone authentication, Redis rollout, full artifact restoration, and staging. See the [blocker report](white-label-apps/FINAL_BLOCKER_RESOLUTION.md) and [release decision](final-audit/FINAL_RELEASE_REPORT.md).
 
 ## Phase 1 — Enterprise project foundation
