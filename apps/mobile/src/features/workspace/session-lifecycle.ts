@@ -40,6 +40,15 @@ export async function finalizeAuthenticatedSession(authResult: MobileAuthRespons
   await saveRefreshTokenSecurely(authResult.tokens.refreshToken);
 
   const bootstrap = await mobileApi.get<MobileBootstrapPayload>(MOBILE_ENDPOINTS.me);
+  const env = getMobilePublicEnvironment();
+  if (
+    env.brandedApp &&
+    ((env.schoolId && bootstrap.school.id !== env.schoolId) ||
+      (env.schoolCode && bootstrap.school.code.toUpperCase() !== env.schoolCode.toUpperCase()))
+  ) {
+    await performSecureLogout().catch(() => undefined);
+    throw new Error("This account does not belong to the school authorized for this application.");
+  }
   authStore.setBootstrap(bootstrap);
   await saveSelectedSchoolCode(bootstrap.school.code);
 
@@ -70,6 +79,10 @@ export async function performWorkspaceSwitch(params: {
   branchId?: string | null;
   academicSessionId?: string;
 }): Promise<MobileBootstrapPayload> {
+  const env = getMobilePublicEnvironment();
+  if (env.brandedApp && params.schoolId && env.schoolId && params.schoolId !== env.schoolId) {
+    throw new Error("School switching is disabled in a school-locked application.");
+  }
   await clearPrivateMobileQueryCache();
 
   if (params.schoolId) {

@@ -1,5 +1,7 @@
 # Production Data Flow
 
+> **Verification boundary:** The flows below are the intended production design. They are not evidence that a VPS, provider, database role, certificate, or production secret is currently configured or reachable. See [release readiness](../RELEASE_READINESS.md).
+
 1. **Ingress & Host Classification**:
    - Nginx (`infrastructure/nginx/platform.conf`, `tenant-sites.conf`) terminates TLS, enforces security headers, rate-limits `/api/auth/` and `/api/v1/mobile/auth/`, blocks unknown HTTP `Host` headers, blocks direct access to `/private/`, `/storage/private/`, `/backups/`, `/quarantine/`, and `/temp/`, and forwards verified traffic to `web:3000`.
    - Next.js `proxy.ts` classifies requests into platform marketing, `/admin`, `/portal`, API, or verified tenant custom domains / subdomains (`/sites/<slug>`).

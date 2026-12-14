@@ -1,8 +1,10 @@
-import { checkApkIntegrity } from "@arclivo/app-generator/apk-integrity";
+import { checkApkIntegrity, openVerifiedApk } from "@arclivo/app-generator/apk-integrity";
+import { rm } from "node:fs/promises";
+import path from "node:path";
 import type { Queue } from "bullmq";
 import { getPrismaClient } from "@arclivo/database/client";
 import { activateApprovedSchoolAppRelease } from "@arclivo/database/mobile-app-publication";
-import { withPlatformTransaction } from "@arclivo/database/tenant";
+import { withPlatformTransaction, withTenantTransaction } from "@arclivo/database/tenant";
 import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
 
 export async function dispatchQueuedSchoolRollouts(queue: Queue) {
@@ -36,11 +38,20 @@ export async function publishScheduledSchoolReleases() {
   for (const release of due) {
     try {
       await withPlatformTransaction(prisma, { userId: release.userId, platformMembershipId: release.membershipId }, async tx => {
-        const actor = { userId: release.userId, platformMembershipId: release.membershipId, twoFactorVerifiedAt: release.factorAt };
         const permission = await authorizePlatformPermissionInTransaction(tx, {
-          actor, permission: "platform.mobile.publish", scheduledAuthorizationTime: release.authorizedAt,
+          actor: { userId: release.userId, platformMembershipId: release.membershipId, twoFactorVerifiedAt: release.factorAt },
+          permission: "platform.mobile_apps.publish_release",
+          scheduledAuthorizationTime: release.authorizedAt,
         });
-        if (!permission.allowed) return;
+        const actor = { userId: release.userId, platformMembershipId: release.membershipId, twoFactorVerifiedAt: release.factorAt };
+        const legacyPermission = permission.allowed
+          ? permission
+          : await authorizePlatformPermissionInTransaction(tx, {
+              actor,
+              permission: "platform.mobile.publish",
+              scheduledAuthorizationTime: release.authorizedAt,
+            });
+        if (!legacyPermission.allowed) return;
         try {
           await activateApprovedSchoolAppRelease(tx, { releaseId: release.id, expectedLockVersion: release.lockVersion,
             actorUserId: actor.userId, scheduled: true, note: "Scheduled publication" }, checkApkIntegrity);
@@ -61,5 +72,60 @@ export async function publishScheduledSchoolReleases() {
     } catch {
       console.error("Scheduled school app release could not be processed.");
     }
+  }
+}
+
+export async function verifyPublishedAndroidArtifacts() {
+  const prisma = getPrismaClient();
+  const published = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT set_config('app.mobile_release_scheduler', 'due', true)`;
+    return tx.$queryRaw<Array<{ schoolId: string; applicationId: string; releaseId: string; relativePath: string; fileSizeBytes: bigint; sha256: string }>>`
+      SELECT a.school_id AS "schoolId", r.application_id AS "applicationId", r.id AS "releaseId",
+        a.relative_path AS "relativePath", a.file_size_bytes AS "fileSizeBytes", a.sha256
+      FROM application_distribution_configurations dc
+      JOIN school_application_releases r ON r.id = dc.active_android_release_id AND r.school_id = dc.school_id AND r.status = 'PUBLISHED'
+      JOIN android_build_artifacts a ON a.id = r.android_artifact_id AND a.school_id = r.school_id
+      LIMIT 100
+    `;
+  }).catch(() => []);
+
+  for (const item of published) {
+    const ok = await checkApkIntegrity(item).catch(() => false);
+    if (!ok) {
+      await withTenantTransaction(prisma, { schoolId: item.schoolId }, async tx => {
+        await tx.$executeRaw`
+          INSERT INTO application_audit_events (id, school_id, application_id, action, entity_type, entity_id, metadata)
+          VALUES (gen_random_uuid(), ${item.schoolId}::uuid, ${item.applicationId}::uuid, 'PUBLISHED_ARTIFACT_INTEGRITY_FAILED', 'SchoolApplicationRelease', ${item.releaseId}, '{"severity":"CRITICAL"}'::jsonb)
+        `;
+      }).catch(() => undefined);
+    }
+  }
+}
+
+export async function cleanupExpiredHistoricalArtifacts() {
+  const prisma = getPrismaClient();
+  const candidates = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT set_config('app.mobile_release_scheduler', 'due', true)`;
+    return tx.$queryRaw<Array<{ id: string; schoolId: string; relativePath: string; fileSizeBytes: bigint; sha256: string }>>`
+      SELECT a.id, a.school_id AS "schoolId", a.relative_path AS "relativePath", a.file_size_bytes AS "fileSizeBytes", a.sha256
+      FROM android_build_artifacts a
+      LEFT JOIN application_distribution_configurations dc ON dc.school_id = a.school_id
+      LEFT JOIN school_application_releases r ON r.android_artifact_id = a.id AND r.status NOT IN ('WITHDRAWN', 'FAILED')
+      WHERE a.released = FALSE
+        AND r.id IS NULL
+        AND a.created_at < now() - make_interval(days => COALESCE(dc.retention_days, 365))
+      ORDER BY a.created_at ASC
+      LIMIT 25
+    `;
+  }).catch(() => []);
+
+  const root = path.resolve(process.env.MOBILE_ARTIFACT_ROOT ?? "../../storage/app-artifacts");
+  for (const item of candidates) {
+    const verified = await openVerifiedApk(item).catch(() => null);
+    if (verified) await verified.handle.close().catch(() => undefined);
+    const match = /^app-artifacts\/([a-f0-9-]{36})\/android\/([a-f0-9-]{36})\/school-app\.apk$/i.exec(item.relativePath);
+    if (!match || match[1] !== item.schoolId) continue;
+    const artifactDir = path.join(root, match[1], "android", match[2]!);
+    await rm(artifactDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }

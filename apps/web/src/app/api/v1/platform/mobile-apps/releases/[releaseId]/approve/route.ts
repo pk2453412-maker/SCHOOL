@@ -3,7 +3,7 @@ import { z } from "zod";
 import { evaluateReleaseVerification, releaseDecisionSchema, type ReleaseVerificationResult } from "@arclivo/app-generator";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
-import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
+import { authorizeMobileAppPermission } from "@/server/white-label/mobile-apps.service";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { errorResponse, successResponse } from "@/server/api-response";
 
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
   try {
     const input = releaseDecisionSchema.parse(await request.json());
     const result = await withPlatformTransaction(getPrismaClient(), { userId: actor.userId, platformMembershipId: actor.platformMembershipId! }, async (tx) => {
-      const decision = await authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.approve" });
+      const decision = await authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.approve_release");
       if (!decision.allowed) throw Object.assign(new Error("Release approval denied."), { status: 403 });
       const rows = await tx.$queryRaw<Array<{ id: string; schoolId: string; applicationId: string; platform: "ANDROID" | "IPHONE_PWA"; status: string; lockVersion: number; verificationPassed: boolean; verificationResults: ReleaseVerificationResult[] }>>`
         SELECT id, school_id AS "schoolId", application_id AS "applicationId", platform, status,

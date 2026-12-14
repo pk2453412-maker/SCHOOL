@@ -13,6 +13,10 @@ export type PwaManifest = {
   icons: Array<{ src: string; sizes: string; type: "image/png"; purpose: "any" | "maskable" }>;
 };
 
+export function generateAppleTouchIconPath(schoolSlug: string): string {
+  return `/app/${schoolSlug}/icons/apple-touch-icon.png`;
+}
+
 export function generatePwaManifest(
   config: SchoolAppConfig,
   stableId: string,
@@ -35,4 +39,137 @@ export function generatePwaManifest(
       { src: `${scope}icons/maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
+}
+
+export function generateSchoolServiceWorkerScript(input: {
+  schoolSlug: string;
+  assetVersion: number;
+  offlineFallbackUrl?: string;
+}): string {
+  const cleanSlug = input.schoolSlug.replace(/[^a-z0-9-]/gi, "-").toLowerCase();
+  const cachePrefix = `arclivo-pwa-${cleanSlug}-`;
+  const cacheName = `${cachePrefix}v${Math.max(1, Math.trunc(input.assetVersion))}`;
+  const scope = `/app/${cleanSlug}/`;
+  const offlineUrl = input.offlineFallbackUrl ?? "/offline.html";
+  const precacheUrls = JSON.stringify([
+    offlineUrl,
+    "/arclivo.svg",
+    `${scope}icons/icon-192.png`,
+    `${scope}icons/icon-512.png`,
+    `${scope}icons/apple-touch-icon.png`,
+  ]);
+
+  return `/* School-isolated PWA Service Worker (${cleanSlug} v${input.assetVersion}) */
+const SCHOOL_SCOPE = ${JSON.stringify(scope)};
+const CACHE_PREFIX = ${JSON.stringify(cachePrefix)};
+const CACHE_NAME = ${JSON.stringify(cacheName)};
+const OFFLINE_URL = ${JSON.stringify(offlineUrl)};
+const PRECACHE_ASSETS = ${precacheUrls};
+const SENSITIVE_PATH_PREFIXES = [
+  "/api/",
+  "/portal/",
+  "/admin/",
+  "/school/",
+  "/login",
+  "/activate",
+  "/forgot-password",
+  "/logout",
+  "/verify-email"
+];
+
+function isCacheableStaticRequest(request, url) {
+  if (request.method !== "GET") return false;
+  if (url.origin !== self.location.origin) return false;
+  if (SENSITIVE_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return false;
+  if (url.pathname.startsWith("/_next/static/")) return true;
+  if (url.pathname === OFFLINE_URL || url.pathname === "/arclivo.svg") return true;
+  if (url.pathname.startsWith(SCHOOL_SCOPE + "icons/")) return true;
+  return false;
+}
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        PRECACHE_ASSETS.map((asset) =>
+          cache.add(new Request(asset, { cache: "reload" })).catch(() => undefined)
+        )
+      )
+    )
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((oldKey) => caches.delete(oldKey))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "ACTIVATE_APPROVED_UPDATE" || event.data?.type === "SKIP_WAITING") {
+    self.skipWaiting();
+    return;
+  }
+  if (!event.data || typeof event.data !== "object") return;
+  if (event.data.type === "CLEAR_SCHOOL_CACHE") {
+    event.waitUntil(
+      caches.keys().then((keys) =>
+        Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX)).map((key) => caches.delete(key)))
+      )
+    );
+  }
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (SENSITIVE_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+    return;
+  }
+
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cached = await caches.match(OFFLINE_URL);
+        return cached || new Response("Offline — please check your internet connection.", {
+          status: 503,
+          headers: { "content-type": "text/plain; charset=utf-8" }
+        });
+      })
+    );
+    return;
+  }
+
+  if (!isCacheableStaticRequest(request, url)) {
+    return;
+  }
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(request);
+      const networkPromise = fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === "basic") {
+            void cache.put(request, response.clone());
+          }
+          return response;
+        })
+        .catch(() => undefined);
+      return cached || (await networkPromise) || new Response(null, { status: 504 });
+    })
+  );
+});
+`;
 }

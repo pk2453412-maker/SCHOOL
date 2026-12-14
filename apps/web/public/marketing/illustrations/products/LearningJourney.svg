@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" fill="none" role="img" aria-label="Five-stage classroom learning sequence">
+  <rect width="640" height="180" fill="#FFFFFF" />
+  <line x1="56" y1="90" x2="584" y2="90" stroke="#15803D" strokeWidth="2" />
+  <circle cx="76" cy="90" r="24" fill="#BCE6CB" stroke="#161B22" />
+  <circle cx="198" cy="90" r="24" fill="#FFFFFF" stroke="#161B22" />
+  <circle cx="320" cy="90" r="24" fill="#BCE6CB" stroke="#15803D" />
+  <circle cx="442" cy="90" r="24" fill="#FFCB70" stroke="#161B22" />
+  <circle cx="564" cy="90" r="24" fill="#161B22" />
+</svg>

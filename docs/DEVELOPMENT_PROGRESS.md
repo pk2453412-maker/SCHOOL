@@ -1432,7 +1432,7 @@ runs remain pending provisioned runtime infrastructure.
 ### Verification Summary & Remaining External Blockers
 
 - **Verified**: TypeScript (`tsc --noEmit`) passed with exit `0` across `apps/mobile`, `apps/web` (`NODE_OPTIONS=--max-old-space-size=8192`), `packages/api-client`, `packages/portal-core`, `packages/auth`, and `packages/permissions`. Automated Vitest checks passed for `apps/mobile` (5 files / 17 tests), `apps/web/src/server/mobile/mobile-core.service.test.ts` (1 file / 2 tests), `packages/api-client` (5 tests), `packages/portal-core` (5 tests), and `packages/auth` (5 tests). Changed Phase 29 web files passed ESLint (`eslint` exit `0`). `expo config --type public` and `expo export --platform android` succeeded, producing a 6,243,215-byte Hermes Android JS bundle (`6,267,778` bytes total across 28 exported files).
-- **Pre-existing / External Limits**: `packages/permissions/src/engine/policy-evaluator.test.ts` still has 2 pre-existing baseline assertion failures (`students.view` feature flag reason & 32 vs 25 template count) alongside our passing Phase 29 least-privilege test. `apps/web` `next build --webpack` still fails on the pre-existing `@node-rs/argon2` `.node` binary bundle error. Live PostgreSQL migration/RLS isolation (`TENANT_TEST_DATABASE_URL`), native Android APK/AAB compilation (no JDK/Android SDK on host), native iOS `.ipa`/Xcode build (no macOS/Xcode on host), physical device testing, live FCM/APNs push dispatch, and live Razorpay/Cashfree sandbox webhooks remain unexecuted without external infrastructure/credentials.
+- **Pre-existing / External Limits**: `packages/permissions/src/engine/policy-evaluator.test.ts` still has 2 pre-existing baseline assertion failures (`students.view` feature flag reason & 32 vs 25 template count) alongside our passing Phase 29 least-privilege test. Live PostgreSQL migration/RLS isolation (`TENANT_TEST_DATABASE_URL`), native Android APK/AAB compilation (no JDK/Android SDK on host), native iOS `.ipa`/Xcode build (no macOS/Xcode on host), physical device testing, live FCM/APNs push dispatch, and live Razorpay/Cashfree sandbox webhooks remain unexecuted without external infrastructure/credentials.
 
 ## Phase 30 — Final audit and production readiness
 
@@ -1493,4 +1493,40 @@ and [`security/final-security-audit.md`](security/final-security-audit.md).
 
 Phase 2 provides separate Android and iPhone download experiences from verified school hosts, release approvals and independent active pointers, the website-builder block, update checks, the rollout console, and school-issued installation materials. PostgreSQL 17 isolation tests ran with distinct migration and restricted runtime logins. The generated poster’s QR decoded from its rendered A4 page.
 
-The verdict is **NOT_READY**. A pre-existing support migration fails on a clean database. The production web build, native signing and device tests, and VPS rollout remain unverified. See the [Phase 2 report](white-label-apps/PHASE_2_PROGRESS.md) and [test results](white-label-apps/FINAL_TEST_REPORT.md).
+The verdict is **NOT_READY**. On the 2026-12-14 local Windows verification checkpoint, conflict resolution, Prisma client generation, Next.js production webpack build (`226/226` pages), workspace TypeScript checks, white-label ESLint, Expo Android JS/Hermes export (`3,176` modules), and offline security (`28/28`), mobile (`20/20`), and root Vitest suites (`356 passed`, `30` DB-gated skipped) all exited `0`. A prior Linux host noted an unresolved support migration issue on a clean DB; native JDK/Android APK signing, live PostgreSQL RLS verification (`TENANT_TEST_DATABASE_URL`), physical Android/iPhone tests, and VPS deployment remain unverified prerequisites. See the [Phase 2 report](white-label-apps/PHASE_2_PROGRESS.md) and [test results](white-label-apps/FINAL_TEST_REPORT.md).
+
+## Phase 30 — Final Security Audit, System Testing & Production Readiness (2026-12-13)
+
+**Status: NOT_READY.** Repository checks now pass for installation, offline tests, schema validation, monorepo typecheck, and web production build. Mandatory live PostgreSQL/RLS, lint, Docker/staging, financial reconciliation, backup restore, load, and native marketplace gates remain open.
+
+### Verification completed in this checkpoint
+
+- `pnpm install --frozen-lockfile`: passed against the final lockfile.
+- `pnpm test`: 77 files / 332 tests passed; 18 files / 29 database-backed tests skipped. The root command then ran the separate app-specific mobile suite: 5 files / 17 tests passed.
+- `pnpm test:security`: 5 files / 28 tests passed.
+- `pnpm test:database`: 7 files / 33 offline tests passed; 18 files / 29 database tests skipped because `TENANT_TEST_DATABASE_URL` is not configured.
+- `pnpm db:validate`: valid schema with five existing required-field `SetNull` relation warnings. Prisma client generation/typecheck/build used a process-local placeholder `DATABASE_MIGRATION_URL`; no database connection or migration was made.
+- `pnpm typecheck`: passed, 27 Turbo tasks. The web typecheck now reserves an 8 GB Node heap. Fixed five real TypeScript errors in `/admin/readiness` (error status property and badge variant).
+- `pnpm build`: exited successfully. Next.js compiled, typechecked, and generated all 216 static pages. Turbo reported a non-blocking missing-output declaration for the worker's `build` task, whose script is `tsc --noEmit`.
+- `pnpm --filter @arclivo/ui lint`: passed with four warnings. Full `pnpm lint` remains failed in `@arclivo/web` with 463 errors and 98 warnings.
+- `pnpm audit`: initially reported one high and five moderate production dependency advisories. Added patched-version overrides for `effect`, `minimatch`, and `css-what`; refreshed the lockfile. Both full `pnpm audit` and `pnpm audit --prod` now report no known vulnerabilities.
+- `bash -n` passed for every `infrastructure/scripts/*.sh` file using Git Bash. This is syntax-only; scripts were not executed.
+
+### Repairs and documentation
+
+- Root Vitest now runs mobile tests using the app's own alias configuration. Added jsdom local storage/intersection observer setup and React Testing Library cleanup. Added the missing workspace test dependency and wrapped self-service tests in the required locale provider; corrected the parent fee fixture and teacher marks wait condition.
+- Reworked shared UI state to avoid synchronous state updates in effects; shared UI lint now passes.
+- Changed web typecheck to use an 8 GB heap and fixed readiness route error handling and badge typing.
+- Tightened the platform backup-readiness view: it now requires a valid recent manifest marked restore-verified and non-empty encrypted database/storage archives before returning `PASS`. `verify-backup.sh` marks the manifest only after checksum and isolated restore checks succeed. Three unit tests cover verified, unverified, stale, malformed, and incomplete cases. No backup was actually created or restored.
+- Added release/security/tenant/privacy/incident/deployment/testing readiness reports; qualified the architecture and data-flow docs as target-state designs pending runtime verification.
+
+### Counts and remaining blockers
+
+- Source counts: 476 Next.js `page.tsx` files, 637 `route.ts` handlers, 597 Prisma models, 41 SQL migration files, and 66 mobile `.tsx` screens excluding layouts.
+- Unit suites verify 20 website templates, 50 workflow templates, 100 report templates, 23 analytics datasets, and 24 metrics; this does not prove deployed functionality.
+- No Docker/Nginx binary, production VPS, staging database, payment or messaging credentials, backup target, or approved domain is available. Compose/image/staging/deploy/restore/load/monitoring checks were not run.
+- No root `test:integration`, `test:e2e`, `test:tenant`, or `test:financial` script exists. Do not claim tenant RLS, financial reconciliation, or production readiness from unit tests.
+- Android/iOS source tests pass, but native signed builds, device validation, and marketplace/privacy approvals remain open.
+- Dependency installation still reports peer/deprecation warnings for ESLint, `@testing-library/jest-dom`, `lucide-react-native`, and five transitive packages; compatibility upgrades need review.
+
+Detailed status: [release readiness](RELEASE_READINESS.md), [known limitations](KNOWN_LIMITATIONS.md), [final security audit](security/final-security-audit.md), and [test report](testing/final-test-report.md).

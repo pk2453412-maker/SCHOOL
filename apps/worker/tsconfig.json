@@ -9,7 +9,10 @@
       "@arclivo/examinations/jobs": ["../../packages/examinations/src/jobs/index.ts"],
       "@arclivo/finance/jobs": ["../../packages/finance/src/jobs/index.ts"],
       "@arclivo/lms/jobs": ["../../packages/lms/src/jobs/index.ts"],
-      "@arclivo/payroll/jobs": ["../../packages/payroll/src/jobs/index.ts"]
+      "@arclivo/payroll/jobs": ["../../packages/payroll/src/jobs/index.ts"],
+      "@arclivo/app-generator/configuration": ["../../packages/app-generator/src/configuration/school-app-config.ts"],
+      "@arclivo/app-generator/repositories": ["../../packages/app-generator/src/repositories/white-label-repo.ts"],
+      "@arclivo/app-generator/builds": ["../../packages/app-generator/src/builds/build-engine.ts"]
     }
   },
   "include": ["src/**/*.ts"],

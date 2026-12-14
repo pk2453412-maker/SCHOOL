@@ -4,7 +4,7 @@ import { createReleaseSchema } from "@arclivo/app-generator";
 import { z } from "zod";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
-import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
+import { authorizeMobileAppPermission } from "@/server/white-label/mobile-apps.service";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { errorResponse, successResponse } from "@/server/api-response";
 
@@ -18,7 +18,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ sc
   const data = await withPlatformTransaction(getPrismaClient(), {
     userId: actor.userId, platformMembershipId: actor.platformMembershipId!,
   }, async (tx) => {
-    const decision = await authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.view" });
+    const decision = await authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.view");
     if (!decision.allowed) return null;
     return tx.$queryRaw`
       SELECT id, release_identifier AS "releaseIdentifier", platform, status,
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sc
     const release = await withPlatformTransaction(getPrismaClient(), {
       userId: actor.userId, platformMembershipId: actor.platformMembershipId!,
     }, async (tx) => {
-      const decision = await authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.manage_releases" });
+      const decision = await authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.manage_releases");
       if (!decision.allowed) throw Object.assign(new Error("Denied."), { status: 403 });
       const apps = await tx.$queryRaw<Array<{ schoolId: string; snapshot: unknown; assetVersion: number | null; manifest: unknown; startUrl: string | null; hostname: string | null }>>`
         SELECT sa.school_id AS "schoolId", sac.configuration_snapshot AS snapshot, pwa.asset_version AS "assetVersion",

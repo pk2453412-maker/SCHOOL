@@ -82,7 +82,8 @@ describe("teacher marks register", () => {
   it("saves marks using the server-listed assigned section and student roster", async () => {
     render(createElement(TeacherMarksPanel));
 
-    await screen.findByText("Asha");
+    await screen.findByRole("button", { name: "Save draft" });
+    expect(await screen.findByText("Asha")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Marks / 100"), { target: { value: "82.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
 

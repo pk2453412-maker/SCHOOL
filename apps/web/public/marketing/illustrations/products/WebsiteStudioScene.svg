@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none" role="img" aria-label="Website Design Studio framing schematic">
+  <rect width="640" height="360" fill="#F5F3EE" />
+  <rect x="28" y="28" width="584" height="304" fill="#FFFFFF" stroke="#161B22" strokeWidth="1.5" />
+  <rect x="28" y="28" width="584" height="34" fill="#161B22" />
+  <circle cx="48" cy="45" r="4" fill="#FFCB70" />
+  <rect x="64" y="38" width="180" height="14" fill="#2C3442" />
+  <rect x="52" y="84" width="380" height="220" fill="#FAF9F6" stroke="#DCDCD5" />
+  <rect x="52" y="84" width="380" height="46" fill="#3156D8" />
+  <rect x="454" y="84" width="134" height="220" fill="#F9F8F4" stroke="#DCDCD5" />
+  <rect x="470" y="102" width="32" height="32" fill="#3156D8" />
+  <rect x="510" y="102" width="32" height="32" fill="#FFCB70" />
+  <rect x="470" y="146" width="102" height="12" fill="#DCDCD5" />
+  <rect x="470" y="170" width="84" height="12" fill="#DCDCD5" />
+</svg>

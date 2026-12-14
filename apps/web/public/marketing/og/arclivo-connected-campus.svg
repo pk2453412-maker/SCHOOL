@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#F5F3EE"/>
+  <path d="M0 82H1200M0 164H1200M0 246H1200M0 328H1200M0 410H1200M0 492H1200M0 574H1200M84 0V630M166 0V630M248 0V630M330 0V630M412 0V630M494 0V630M576 0V630M658 0V630M740 0V630M822 0V630M904 0V630M986 0V630M1068 0V630M1150 0V630" stroke="#DCDCD5" stroke-opacity=".48"/>
+  <g transform="translate(250 0) scale(.8)">
+  <path d="M636 137 1047 379 636 564 225 379 636 137Z" fill="#fff" fill-opacity=".72" stroke="#DCDCD5" stroke-width="2"/>
+  <path d="M636 194 949 379 636 520 323 379 636 194Z" fill="#BCE6CB" fill-opacity=".52" stroke="#82C9A0" stroke-width="2"/>
+  <g stroke="#3156D8" stroke-width="3" stroke-linecap="round" opacity=".85">
+    <path d="M636 371 402 259M636 371 636 230M636 371 863 268M636 371 412 466M636 371 817 477"/>
+  </g>
+  <g stroke="#161B22" stroke-width="2">
+    <path d="M340 255 402 218 464 255 402 292 340 255Z" fill="#fff"/><path d="M340 255v51l62 37v-51l-62-37Z" fill="#EFECE5"/><path d="m402 292 62-37v51l-62 37v-51Z" fill="#D5D9E2"/>
+    <path d="M574 196 636 159l62 37-62 37-62-37Z" fill="#3156D8"/><path d="M574 196v50l62 37v-50l-62-37Z" fill="#EFECE5"/><path d="m636 233 62-37v50l-62 37v-50Z" fill="#CBD5E8"/>
+    <path d="M800 260 862 223l62 37-62 37-62-37Z" fill="#FFCB70"/><path d="M800 260v48l62 37v-48l-62-37Z" fill="#EFECE5"/><path d="m862 297 62-37v48l-62 37v-48Z" fill="#DCD6C8"/>
+    <path d="M351 465 413 428l62 37-62 37-62-37Z" fill="#BCE6CB"/><path d="M351 465v42l62 37v-42l-62-37Z" fill="#EFECE5"/><path d="m413 502 62-37v42l-62 37v-42Z" fill="#CDE5D5"/>
+    <path d="M755 473 817 436l62 37-62 37-62-37Z" fill="#fff"/><path d="M755 473v42l62 37v-42l-62-37Z" fill="#EFECE5"/><path d="m817 510 62-37v42l-62 37v-42Z" fill="#C9D7F5"/>
+  </g>
+  </g>
+  <rect x="74" y="78" width="450" height="3" fill="#3156D8"/>
+  <text x="74" y="145" fill="#161B22" font-family="Arial, sans-serif" font-size="53" font-weight="700" letter-spacing="-2">THE CONNECTED</text>
+  <text x="74" y="204" fill="#161B22" font-family="Arial, sans-serif" font-size="53" font-weight="700" letter-spacing="-2">CAMPUS</text>
+  <text x="74" y="250" fill="#626976" font-family="Arial, sans-serif" font-size="22">School operations, learning and identity in one</text>
+  <text x="74" y="280" fill="#626976" font-family="Arial, sans-serif" font-size="22">connected institutional platform.</text>
+  <text x="74" y="566" fill="#3156D8" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="3">ARCLIVO SCHOOL CLOUD</text>
+</svg>

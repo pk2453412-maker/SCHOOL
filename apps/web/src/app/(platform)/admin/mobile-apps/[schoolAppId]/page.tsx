@@ -1,5 +1,6 @@
 import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
+import { SchoolAppSubNav } from "@/features/mobile-admin/SchoolAppSubNav";
 import { SchoolApplicationDetail } from "@/features/mobile-admin/SchoolApplicationDetail";
 import { ReleaseManagementTable } from "@/features/mobile-app-management/ReleaseManagementTable";
 
@@ -15,8 +16,11 @@ export default async function SchoolApplicationDetailPage({
   const { schoolAppId } = await params;
   return (
     <PageContainer className="space-y-5">
-      <PageHeader title="School application" description="Configuration, Android builds, PWA manifest, preview, and version history." />
-      <a className="inline-block underline" href={`/admin/mobile-apps/${schoolAppId}/distribution`}>Distribution settings and Android update policy</a>
+      <PageHeader
+        title="School application"
+        description="Configuration, Android builds, iPhone PWA manifest, preview, and version history."
+      />
+      <SchoolAppSubNav schoolAppId={schoolAppId} />
       <SchoolApplicationDetail key={schoolAppId} applicationId={schoolAppId} />
       <ReleaseManagementTable applicationId={schoolAppId} />
     </PageContainer>

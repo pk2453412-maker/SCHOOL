@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" fill="none" role="img" aria-label="Arclivo School Cloud architectural campus overview blueprint">
+  <rect width="800" height="560" fill="#F5F3EE" />
+  <polygon points="400,46 736,274 400,514 64,274" fill="#FFFFFF" stroke="#DCDCD5" strokeWidth="1.25" />
+  <polygon points="400,192 508,274 400,356 292,274" fill="#BCE6CB" fillOpacity="0.45" stroke="#82C9A0" strokeWidth="1" />
+  <line x1="185" y1="175" x2="400" y2="274" stroke="#3156D8" strokeWidth="1.75" />
+  <line x1="400" y1="112" x2="400" y2="274" stroke="#3156D8" strokeWidth="1.75" />
+  <line x1="615" y1="178" x2="400" y2="274" stroke="#3156D8" strokeWidth="1.75" />
+  <line x1="165" y1="345" x2="400" y2="274" stroke="#3156D8" strokeWidth="1.75" />
+  <line x1="632" y1="350" x2="400" y2="274" stroke="#3156D8" strokeWidth="1.75" />
+  <line x1="486" y1="425" x2="400" y2="274" stroke="#3156D8" strokeWidth="1.75" />
+  <polygon points="400,238 446,264 400,290 354,264" fill="#161B22" />
+  <polygon points="400,250 422,262 400,274 378,262" fill="#FFCB70" />
+</svg>

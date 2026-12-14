@@ -2,7 +2,20 @@
 
 Local verification on 14 December 2026.
 
-## Blocker-resolution verification
+## Updated Local Verification Checkpoint (Windows 11 Host — 2026-12-14)
+
+- `pnpm db:validate && pnpm db:generate` (against local `DATABASE_MIGRATION_URL` string, no live DB connection for schema generation): **Exit 0**, Prisma Client `7.10.1` generated cleanly.
+- Focused White-Label Vitest (`release-policy`, `white-label-phase1`, `white-label-phase2`, `mobile-apps.service`, `android-download`, `installation-poster`, `phase2-distribution`, `policy-evaluator`): **8 files / 38 tests passed (0 failed, 0 skipped)**.
+- Workspace TypeScript (`tsc --noEmit` across `@arclivo/app-generator`, `@arclivo/permissions`, `@arclivo/mobile`, `@arclivo/worker`, and `@arclivo/web` with `NODE_OPTIONS=--max-old-space-size=8192`): **Exit 0**.
+- Focused ESLint on white-label web implementation (`apps/web`): **Exit 0 (0 errors, 0 warnings)**.
+- Production Next.js Webpack build (`apps/web`, `next.cmd build --webpack`, `NODE_OPTIONS=--max-old-space-size=8192`): **Exit 0** (`Compiled successfully in 89s`, `Finished TypeScript in 66s`, `Generating static pages (226/226) in 7.0s`).
+- Security Vitest (`vitest.security.config.ts`): **5 files / 28 tests passed**.
+- Root Vitest (`vitest run --maxWorkers=2 --testTimeout=30000`): **84 files / 356 tests passed**, **19 files / 30 database-gated tests skipped** (`TENANT_TEST_DATABASE_URL` unavailable on host).
+- Mobile Vitest (`apps/mobile`, `vitest.config.ts`): **6 files / 20 tests passed**.
+- Mobile Android Hermes bundle export (`apps/mobile/../../node_modules/.bin/expo.cmd export --platform android`): **Exit 0** (3,176 modules bundled).
+- `bash` was unavailable on this shell (`bash=unavailable`), and `java`/`javac`/`keytool`/`gradle`/`apksigner`/`adb`/`ANDROID_SDK_ROOT`/`docker` remain absent (`runAndroidBuildPreflight` reported `androidBuildReady: false`, `signingReady: false`).
+
+## Blocker-resolution verification (Prior Linux/Postgres Host Run)
 
 | Command or check | Result |
 | --- | --- |

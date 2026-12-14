@@ -2,27 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, InlineAlert } from "@arclivo/ui";
-
-type School = { id: string; name: string; schoolCode: string; slug: string; status: string };
-const featureKeys = [
-  ["student","Student portal"],["parent","Parent portal"],["teacher","Teacher portal"],["employee","Employee portal"],
-  ["admin","Admin workspace"],["attendance","Attendance"],["fees","Fees"],["examinations","Examinations"],
-  ["homework","Homework"],["lms","LMS"],["transport","Transport"],["library","Library"],["hostel","Hostel"],
-  ["notifications","Notifications"],["communication","Communication"],
-] as const;
+import { generateAndroidPackageId } from "@arclivo/app-generator/android";
+import { APPLICATION_FEATURE_CATALOG } from "@arclivo/app-generator/types";
+import { Button, Card, CardContent, CardHeader, CardTitle, InlineAlert } from "@arclivo/ui";
+import { SchoolSelector, type SchoolDirectoryCandidate } from "./BuildOperationsPanels";
+import { AppThemeEditor, MobileAppPreview } from "./WhiteLabelWorkspacePanels";
 
 export function CreateSchoolAppWizard() {
   const router = useRouter();
-  const [schools, setSchools] = useState<School[]>([]);
+  const [schools, setSchools] = useState<SchoolDirectoryCandidate[]>([]);
   const [schoolId, setSchoolId] = useState("");
   const [applicationName, setApplicationName] = useState("");
   const [shortName, setShortName] = useState("");
+  const [description, setDescription] = useState("");
+  const [applicationVersion, setApplicationVersion] = useState("1.0.0");
   const [androidPackage, setAndroidPackage] = useState("");
-  const [primaryColor, setPrimaryColor] = useState("#DC2626");
-  const [secondaryColor, setSecondaryColor] = useState("#991B1B");
+  const [primaryColor, setPrimaryColor] = useState("#4F46E5");
+  const [secondaryColor, setSecondaryColor] = useState("#818CF8");
   const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
-  const [features, setFeatures] = useState<string[]>(["student","parent","attendance","notifications"]);
+  const [darkThemeEnabled, setDarkThemeEnabled] = useState(true);
+  const [features, setFeatures] = useState<string[]>(["student", "parent", "teacher", "attendance", "notifications"]);
+  const [generatePwaNow, setGeneratePwaNow] = useState(true);
+  const [queueAndroidNow, setQueueAndroidNow] = useState(false);
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -30,7 +31,7 @@ export function CreateSchoolAppWizard() {
   useEffect(() => {
     void fetch("/api/v1/platform/mobile-apps/schools")
       .then(async (response) => {
-        const json = (await response.json()) as { data?: School[]; error?: { message: string } };
+        const json = (await response.json()) as { data?: SchoolDirectoryCandidate[]; error?: { message: string } };
         if (!response.ok) throw new Error(json.error?.message ?? "Failed to load schools.");
         setSchools(json.data ?? []);
       })
@@ -38,6 +39,8 @@ export function CreateSchoolAppWizard() {
   }, []);
 
   const selected = schools.find((school) => school.id === schoolId) ?? null;
+  const effectivePackageId =
+    androidPackage.trim() || (selected ? generateAndroidPackageId(selected.slug) : "com.arclivolabs.school.app");
 
   async function createApplication() {
     if (!selected) return setError("Select a verified school.");
@@ -46,15 +49,30 @@ export function CreateSchoolAppWizard() {
     try {
       const response = await fetch("/api/v1/platform/mobile-apps", {
         method: "POST",
-        headers: { "content-type":"application/json" },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          schoolId, applicationName, shortName, applicationVersion:"1.0.0",
-          androidPackage: androidPackage.trim() || undefined, primaryColor, secondaryColor,
-          backgroundColor, features,
+          schoolId,
+          applicationName: applicationName.trim() || selected.name,
+          shortName: shortName.trim() || selected.schoolCode,
+          description: description.trim() || undefined,
+          applicationVersion: applicationVersion.trim() || "1.0.0",
+          androidPackage: androidPackage.trim() || undefined,
+          primaryColor,
+          secondaryColor,
+          backgroundColor,
+          darkThemeEnabled,
+          features,
         }),
       });
-      const json = (await response.json()) as { data?: { id:string }; error?: {message:string} };
+      const json = (await response.json()) as { data?: { id: string }; error?: { message: string } };
       if (!response.ok || !json.data) throw new Error(json.error?.message ?? "Failed to create application.");
+
+      if (generatePwaNow) {
+        await fetch(`/api/v1/platform/mobile-apps/${json.data.id}/generate-pwa`, { method: "POST" }).catch(() => undefined);
+      }
+      if (queueAndroidNow) {
+        await fetch(`/api/v1/platform/mobile-apps/${json.data.id}/build-android`, { method: "POST" }).catch(() => undefined);
+      }
       router.push(`/admin/mobile-apps/${json.data.id}`);
       router.refresh();
     } catch (err) {
@@ -66,55 +84,155 @@ export function CreateSchoolAppWizard() {
 
   return (
     <Card>
-      <CardHeader><CardTitle>Step {step} of 6</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle>Step {step} of 6</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
         {step === 1 ? (
-          <div className="space-y-3">
-            <label className="block space-y-1"><span className="text-sm font-medium">School</span>
-              <select className="w-full rounded-md border bg-background px-3 py-2" value={schoolId} onChange={(event) => setSchoolId(event.target.value)}>
-                <option value="">Select a school</option>
-                {schools.map((school) => <option key={school.id} value={school.id}>{school.name} · {school.schoolCode}</option>)}
-              </select>
-            </label>
-            {selected ? <div className="rounded-md border p-3 text-sm"><p className="font-semibold">{selected.name}</p><p className="text-muted-foreground">Code {selected.schoolCode} · Status {selected.status}</p></div> : null}
-          </div>
+          <SchoolSelector schools={schools} selectedSchoolId={schoolId} onSelect={setSchoolId} />
         ) : null}
         {step === 2 ? (
           <div className="grid gap-3 md:grid-cols-2">
-            <label className="space-y-1"><span className="text-sm font-medium">Application name</span><input className="w-full rounded-md border bg-background px-3 py-2" value={applicationName} onChange={(event) => setApplicationName(event.target.value)} placeholder={selected?.name ?? "School application"} /></label>
-            <label className="space-y-1"><span className="text-sm font-medium">Short name</span><input className="w-full rounded-md border bg-background px-3 py-2" value={shortName} onChange={(event) => setShortName(event.target.value)} placeholder="School" /></label>
-            <label className="space-y-1 md:col-span-2"><span className="text-sm font-medium">Android application identifier (optional)</span><input className="w-full rounded-md border bg-background px-3 py-2 font-mono" value={androidPackage} onChange={(event) => setAndroidPackage(event.target.value)} placeholder={`com.arclivolabs.school.${selected?.slug.replace(/[^a-z0-9]/gi,"").toLowerCase() ?? "school"}`} /></label>
+            <label className="space-y-1">
+              <span className="text-sm font-medium">Application name</span>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={applicationName}
+                onChange={(e) => setApplicationName(e.target.value)}
+                placeholder={selected?.name ?? "School application"}
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-sm font-medium">Short name (Home screen label)</span>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={shortName}
+                onChange={(e) => setShortName(e.target.value)}
+                placeholder={selected?.schoolCode ?? "School"}
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-sm font-medium">Android package identifier</span>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 font-mono text-sm"
+                value={androidPackage}
+                onChange={(e) => setAndroidPackage(e.target.value)}
+                placeholder={effectivePackageId}
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-sm font-medium">Initial version</span>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 font-mono text-sm"
+                value={applicationVersion}
+                onChange={(e) => setApplicationVersion(e.target.value)}
+              />
+            </label>
+            <label className="space-y-1 md:col-span-2">
+              <span className="text-sm font-medium">Application description</span>
+              <textarea
+                rows={2}
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Official mobile portal for students, parents, teachers, and staff."
+              />
+            </label>
           </div>
         ) : null}
         {step === 3 ? (
-          <div className="grid gap-3 md:grid-cols-3">
-            <label className="space-y-1"><span className="text-sm font-medium">Primary color</span><input type="color" className="h-10 w-full rounded-md border bg-background p-1" value={primaryColor} onChange={(event) => setPrimaryColor(event.target.value)} /></label>
-            <label className="space-y-1"><span className="text-sm font-medium">Secondary color</span><input type="color" className="h-10 w-full rounded-md border bg-background p-1" value={secondaryColor} onChange={(event) => setSecondaryColor(event.target.value)} /></label>
-            <label className="space-y-1"><span className="text-sm font-medium">Background color</span><input type="color" className="h-10 w-full rounded-md border bg-background p-1" value={backgroundColor} onChange={(event) => setBackgroundColor(event.target.value)} /></label>
+          <div className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="space-y-1">
+                <span className="text-sm font-medium">Primary color ({primaryColor})</span>
+                <input type="color" className="h-10 w-full rounded-md border bg-background p-1" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value.toUpperCase())} />
+              </label>
+              <label className="space-y-1">
+                <span className="text-sm font-medium">Secondary color ({secondaryColor})</span>
+                <input type="color" className="h-10 w-full rounded-md border bg-background p-1" value={secondaryColor} onChange={(e) => setSecondaryColor(e.target.value.toUpperCase())} />
+              </label>
+              <label className="space-y-1">
+                <span className="text-sm font-medium">Background color ({backgroundColor})</span>
+                <input type="color" className="h-10 w-full rounded-md border bg-background p-1" value={backgroundColor} onChange={(e) => setBackgroundColor(e.target.value.toUpperCase())} />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={darkThemeEnabled} onChange={(e) => setDarkThemeEnabled(e.target.checked)} />
+              Support Dark Theme
+            </label>
+            <AppThemeEditor
+              primaryColor={primaryColor}
+              secondaryColor={secondaryColor}
+              backgroundColor={backgroundColor}
+              darkThemeEnabled={darkThemeEnabled}
+            />
           </div>
         ) : null}
         {step === 4 ? (
-          <div className="grid gap-2 sm:grid-cols-2">{featureKeys.map(([key,label]) => (
-            <label key={key} className="flex items-center gap-2 rounded-md border p-3 text-sm"><input type="checkbox" checked={features.includes(key)} onChange={(event) => setFeatures((current) => event.target.checked ? [...current,key] : current.filter((item) => item !== key))} />{label}</label>
-          ))}</div>
-        ) : null}
-        {step === 5 ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border p-5" style={{ borderTopColor:primaryColor,borderTopWidth:4 }}><Badge>Android preview · Fictional demonstration</Badge><p className="mt-4 text-xl font-bold" style={{color:primaryColor}}>{applicationName || selected?.name}</p><p className="mt-2 text-sm text-muted-foreground">Login · Dashboard · Bottom navigation</p></div>
-            <div className="mx-auto w-64 rounded-[2rem] border p-4 text-center" style={{backgroundColor}}><Badge>PWA preview · Fictional demonstration</Badge><p className="mt-6 text-lg font-bold">{shortName || "School"}</p><div className="mt-6 h-24 rounded-md" style={{backgroundColor:primaryColor}} /></div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {APPLICATION_FEATURE_CATALOG.map((item) => (
+              <label key={item.key} className="flex items-start gap-2 rounded-md border p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={features.includes(item.key)}
+                  onChange={(e) =>
+                    setFeatures((cur) => (e.target.checked ? [...cur, item.key] : cur.filter((k) => k !== item.key)))
+                  }
+                />
+                <div>
+                  <p className="font-medium">{item.label}</p>
+                  <p className="text-xs text-muted-foreground">{item.description}</p>
+                </div>
+              </label>
+            ))}
           </div>
         ) : null}
-        {step === 6 ? (
-          <div className="space-y-3 text-sm"><p><span className="font-medium">School:</span> {selected?.name}</p><p><span className="font-medium">Application:</span> {applicationName}</p><p><span className="font-medium">Android:</span> {androidPackage || `com.arclivolabs.school.${selected?.slug.replace(/[^a-z0-9]/gi,"").toLowerCase()}`}</p><p><span className="font-medium">PWA:</span> /app/{selected?.slug}/</p></div>
+        {step === 5 ? (
+          <MobileAppPreview
+            overridePreviewConfig={{
+              schoolName: selected?.name ?? "Selected School",
+              schoolCode: selected?.schoolCode ?? "SCHOOL",
+              applicationName: applicationName.trim() || selected?.name || "School Application",
+              shortName: shortName.trim() || selected?.schoolCode || "School",
+              primaryColor,
+              secondaryColor,
+              backgroundColor,
+              darkThemeEnabled,
+              androidPackage: effectivePackageId,
+              version: applicationVersion,
+              versionCode: 1,
+              enabledFeatures: features,
+            }}
+          />
         ) : null}
-        <div className="flex justify-between border-t pt-4">
-          <Button variant="outline" onClick={() => setStep((current) => Math.max(1,current-1))} disabled={step === 1}>Back</Button>
-          {step < 6 ? <Button onClick={() => {
-            if (step === 1 && !selected) return setError("Select a verified school.");
-            if (step === 2 && (!applicationName.trim() || !shortName.trim())) return setError("Application name and short name are required.");
-            setError(null); setStep((current) => current+1);
-          }}>Continue</Button> : <Button onClick={() => void createApplication()} disabled={saving}>{saving ? "Saving..." : "Save and generate configuration"}</Button>}
+        {step === 6 ? (
+          <div className="space-y-3 rounded-md border p-4 text-sm">
+            <p className="font-semibold">Confirm school-isolated generation settings</p>
+            <p className="text-muted-foreground">
+              Application: {applicationName.trim() || selected?.name} ({effectivePackageId}) · {features.length} modules
+            </p>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={generatePwaNow} onChange={(e) => setGeneratePwaNow(e.target.checked)} />
+              Generate iPhone PWA manifest & PNG icons immediately
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={queueAndroidNow} onChange={(e) => setQueueAndroidNow(e.target.checked)} />
+              Queue Android APK compilation job immediately
+            </label>
+          </div>
+        ) : null}
+        <div className="flex justify-between">
+          <Button variant="outline" disabled={step === 1 || saving} onClick={() => setStep((s) => s - 1)}>
+            Back
+          </Button>
+          {step < 6 ? (
+            <Button onClick={() => setStep((s) => s + 1)}>Continue</Button>
+          ) : (
+            <Button disabled={saving} onClick={() => void createApplication()}>
+              {saving ? "Saving configuration..." : "Generate Application"}
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

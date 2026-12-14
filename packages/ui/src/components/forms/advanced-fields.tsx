@@ -125,6 +125,11 @@ function FileFieldControl<TFieldValues extends FieldValues>({
         : undefined,
     );
     clearErrors(field.name);
+    setPreviewUrl(
+      allowPreview && selected.type.startsWith("image/")
+        ? URL.createObjectURL(selected)
+        : undefined,
+    );
     field.onChange(selected);
   };
 
@@ -145,7 +150,7 @@ function FileFieldControl<TFieldValues extends FieldValues>({
           Selected: {file.name} · {(file.size / (1024 * 1024)).toFixed(2)} MB
         </p>
       )}
-      {previewUrl && (
+      {allowPreview && previewUrl && (
         <div
           role="img"
           aria-label={`Local preview of ${file?.name ?? "selected image"}`}

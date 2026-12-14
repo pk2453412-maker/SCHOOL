@@ -2,8 +2,9 @@ import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
 import { z } from "zod";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
-import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
+import { authorizeMobileAppPermission } from "@/server/white-label/mobile-apps.service";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
+import { SchoolAppSubNav } from "@/features/mobile-admin/SchoolAppSubNav";
 import { DistributionSettingsForm, type DistributionSettings } from "@/features/mobile-app-management/DistributionSettingsForm";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function DistributionSettingsPage({ params }: { params: Pro
   const { schoolAppId } = await params;
   if (!actor?.platformMembershipId || !z.uuid().safeParse(schoolAppId).success) return <AccessDeniedState />;
   const rows = await withPlatformTransaction(getPrismaClient(), { userId: actor.userId, platformMembershipId: actor.platformMembershipId }, async tx => {
-    if (!(await authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.publish" })).allowed) return [];
+    if (!(await authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.manage_distribution")).allowed) return [];
     return tx.$queryRaw<Array<DistributionSettings & { name: string }>>`
       SELECT a.application_name AS name, coalesce(d.public_downloads_enabled,true) AS "publicDownloadsEnabled",
         coalesce(d.powered_by_enabled,true) AS "poweredByEnabled", d.privacy_policy_url AS "privacyPolicyUrl", d.terms_url AS "termsUrl",
@@ -26,6 +27,7 @@ export default async function DistributionSettingsPage({ params }: { params: Pro
   if (!rows[0]) return <AccessDeniedState />;
   return <PageContainer className="space-y-5">
     <PageHeader title={rows[0].name} description="Control school distribution and Android update policy." />
+    <SchoolAppSubNav schoolAppId={schoolAppId} />
     <DistributionSettingsForm applicationId={schoolAppId} settings={rows[0]} />
   </PageContainer>;
 }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none" role="img" aria-label="Digital classroom architectural notebook scene">
+  <rect width="640" height="360" fill="#F5F3EE" />
+  <rect x="44" y="34" width="552" height="292" fill="#FFFFFF" stroke="#161B22" strokeWidth="1.5" />
+  <line x1="108" y1="34" x2="108" y2="326" stroke="#15803D" strokeOpacity="0.45" strokeWidth="1.5" />
+  <path d="M138 92H550M138 140H520M138 188H536M138 236H488" stroke="#DCDCD5" strokeWidth="1.5" />
+  <rect x="138" y="108" width="180" height="62" fill="#BCE6CB" fillOpacity="0.55" stroke="#15803D" />
+  <rect x="342" y="108" width="208" height="62" fill="#F9F8F4" stroke="#DCDCD5" />
+</svg>

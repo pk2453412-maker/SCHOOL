@@ -24,12 +24,22 @@ export async function GET() {
 
   if (category !== "UNKNOWN_HOST") {
     const robots = generateSchoolRobotsTxt({
-      canonicalHostname: hostname.includes(".") ? hostname : null,
+      canonicalHostname: category === "PLATFORM_MARKETING"
+        ? (process.env.APP_URL?.replace(/^https?:\/\//, "").split("/")[0] || (process.env.NODE_ENV === "development" ? rawHost : platform.marketingDomain))
+        : hostname.includes(".") ? hostname : null,
       websitePublished: category === "PLATFORM_MARKETING",
       allowSearchIndexing: category === "PLATFORM_MARKETING",
       protocol,
     });
-    return new NextResponse(robots, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    const marketingBase = process.env.APP_URL?.startsWith("https://") || process.env.APP_URL?.startsWith("http://")
+      ? new URL(process.env.APP_URL).origin
+      : process.env.NODE_ENV === "development"
+        ? `${protocol}://${rawHost}`
+        : `${protocol}://${platform.marketingDomain}`;
+    const sitemapLine = category === "PLATFORM_MARKETING" && !robots.includes("Sitemap:")
+      ? `Sitemap: ${new URL("/sitemap.xml", marketingBase).toString()}\n`
+      : "";
+    return new NextResponse(`${robots}${sitemapLine}`, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
 
   const mapping = await resolvePublicDomain(hostname);

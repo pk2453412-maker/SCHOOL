@@ -7,11 +7,12 @@ import sharp from "sharp";
 import { createInstallationPoster, installPath } from "@/server/school-app-print";
 
 export async function GET(request: Request) {
-  const settings = await getSchoolAppSettings();
-  if (!settings?.origin || !settings.app || !settings.published) return errorResponse("UNAVAILABLE", "School installation materials are unavailable.", 404);
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const options = z.object({ purpose: z.enum(["general", "android", "iphone"]).default("general"), format: z.enum(["png", "svg", "pdf"]).default("png") }).strict().safeParse(params);
   if (!options.success) return errorResponse("INVALID_FORMAT", "Invalid print format or purpose.", 400);
+  const requiredPerm = options.data.format === "pdf" ? "school.mobile_app.download_poster" : "school.mobile_app.download_qr";
+  const settings = await getSchoolAppSettings(requiredPerm);
+  if (!settings?.origin || !settings.app || !settings.published) return errorResponse("UNAVAILABLE", "School installation materials are unavailable.", 404);
   const { purpose, format } = options.data;
   const url = settings.origin + installPath[format === "pdf" ? "general" : purpose];
   const headers = { "Content-Disposition": `attachment; filename="school-app-${purpose}.${format}"`,

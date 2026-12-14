@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generatePwaManifest, schoolAppConfigSchema } from "@arclivo/app-generator";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
-import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
+import { authorizeMobileAppPermission } from "@/server/white-label/mobile-apps.service";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { errorResponse, successResponse } from "@/server/api-response";
 
@@ -20,7 +20,7 @@ const batchInput = z.object({
 }).strict();
 
 function bulkPermission(tx: Prisma.TransactionClient, actor: NonNullable<Awaited<ReturnType<typeof getVerifiedPlatformActor>>>) {
-  return authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.bulk_update" });
+  return authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.bulk_update");
 }
 
 export async function POST(request: Request) {

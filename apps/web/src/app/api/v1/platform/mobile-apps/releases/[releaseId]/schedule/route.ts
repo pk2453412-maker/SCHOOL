@@ -2,7 +2,7 @@ import { z } from "zod";
 import { releaseScheduleSchema } from "@arclivo/app-generator/releases";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
-import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
+import { authorizeMobileAppPermission } from "@/server/white-label/mobile-apps.service";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { errorResponse, successResponse } from "@/server/api-response";
 
@@ -18,7 +18,7 @@ export async function POST(request: Request, context: { params: Promise<{ releas
   if (when.getTime() <= Date.now()) return errorResponse("INVALID_SCHEDULE", "Choose a future release time.", 400);
 
   return withPlatformTransaction(getPrismaClient(), { userId: actor.userId, platformMembershipId: actor.platformMembershipId }, async tx => {
-    const permission = await authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.publish" });
+    const permission = await authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.publish_release");
     if (!permission.allowed) return errorResponse("FORBIDDEN", "Release scheduling denied.", 403);
     const changed = await tx.$executeRaw`
       WITH scheduled AS (

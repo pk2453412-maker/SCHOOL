@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" fill="none" role="img" aria-label="Six-step institutional school transformation journey">
+  <rect width="720" height="220" fill="#F5F3EE" />
+  <path d="M40 164C180 164 260 110 360 110C460 110 540 56 680 56" stroke="#334155" strokeWidth="2.5" />
+  <circle cx="80" cy="158" r="10" fill="#FFFFFF" stroke="#161B22" strokeWidth="2" />
+  <circle cx="195" cy="140" r="10" fill="#FFFFFF" stroke="#161B22" strokeWidth="2" />
+  <circle cx="310" cy="116" r="10" fill="#BCE6CB" stroke="#161B22" strokeWidth="2" />
+  <circle cx="425" cy="96" r="10" fill="#FFCB70" stroke="#161B22" strokeWidth="2" />
+  <circle cx="540" cy="70" r="10" fill="#3156D8" />
+  <circle cx="655" cy="56" r="12" fill="#161B22" />
+</svg>

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
+import { getMobilePublicEnvironment } from "@/config/public-env";
 
 export interface SelectedSchoolSummary {
   schoolCode: string;
@@ -41,13 +42,31 @@ export const useAuthStore = create<AuthSessionState>((set) => ({
   biometricUnlocked: true,
   workspaceEpoch: 1,
 
-  setSelectedSchool: (selectedSchool) => set({ selectedSchool }),
+  setSelectedSchool: (selectedSchool) =>
+    set((state) => {
+      const env = getMobilePublicEnvironment();
+      if (env.brandedApp && env.schoolCode) {
+        if (!selectedSchool || selectedSchool.schoolCode.toUpperCase() !== env.schoolCode.toUpperCase()) {
+          return state;
+        }
+      }
+      return { selectedSchool };
+    }),
 
   setAccessToken: (accessToken, expiresAt = null, absoluteExpiresAt = null) =>
     set({ accessToken, expiresAt, absoluteExpiresAt }),
 
   setBootstrap: (bootstrap) =>
     set((state) => {
+      const env = getMobilePublicEnvironment();
+      if (
+        bootstrap &&
+        env.brandedApp &&
+        ((env.schoolId && bootstrap.school.id !== env.schoolId) ||
+          (env.schoolCode && bootstrap.school.code.toUpperCase() !== env.schoolCode.toUpperCase()))
+      ) {
+        return state;
+      }
       const roles = bootstrap?.workspaces.availableRoles ?? [];
       const currentRoleValid = state.activeRole && roles.includes(state.activeRole);
       const nextRole = currentRoleValid ? state.activeRole : roles[0] ?? null;
@@ -96,14 +115,27 @@ export const useAuthStore = create<AuthSessionState>((set) => ({
     set((state) => ({ workspaceEpoch: state.workspaceEpoch + 1 })),
 
   resetAll: () =>
-    set((state) => ({
-      accessToken: null,
-      expiresAt: null,
-      absoluteExpiresAt: null,
-      bootstrap: null,
-      activeRole: null,
-      selectedChildId: null,
-      biometricUnlocked: false,
-      workspaceEpoch: state.workspaceEpoch + 1,
-    })),
+    set((state) => {
+      const env = getMobilePublicEnvironment();
+      const lockedSchool =
+        env.brandedApp && env.schoolCode && env.schoolName
+          ? {
+              schoolCode: env.schoolCode,
+              schoolName: env.schoolName,
+              logoUrl: null,
+              supportedLoginMethods: ["school-code", "email"],
+            }
+          : null;
+      return {
+        accessToken: null,
+        expiresAt: null,
+        absoluteExpiresAt: null,
+        bootstrap: null,
+        activeRole: null,
+        selectedChildId: null,
+        selectedSchool: lockedSchool,
+        biometricUnlocked: false,
+        workspaceEpoch: state.workspaceEpoch + 1,
+      };
+    }),
 }));

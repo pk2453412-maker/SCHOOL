@@ -150,13 +150,14 @@ export default function RootLayout() {
   const themeMode = usePreferencesStore((s) => s.themeMode);
   const userLanguage = usePreferencesStore((s) => s.language);
   const bootstrap = useAuthStore((s) => s.bootstrap);
+  const publicEnv = getMobilePublicEnvironment();
 
   return (
     <QueryClientProvider client={mobileQueryClient}>
       <AppThemeProvider
         preference={themeMode}
-        schoolAccentHex={bootstrap?.school.accentColorHex}
-        schoolDarkAccentHex={bootstrap?.school.darkAccentColorHex}
+        schoolAccentHex={bootstrap?.school.accentColorHex ?? publicEnv.primaryColor}
+        schoolDarkAccentHex={bootstrap?.school.darkAccentColorHex ?? publicEnv.secondaryColor}
       >
         <AppLocalizationProvider
           userLanguage={userLanguage}

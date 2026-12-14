@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" fill="none" role="img" aria-label="Website publishing governance flow diagram">
+  <rect width="640" height="200" fill="#FFFFFF" />
+  <path d="M90 100H550" stroke="#C2830A" strokeWidth="2" />
+  <rect x="30" y="54" width="130" height="92" fill="#F5F3EE" stroke="#161B22" />
+  <rect x="180" y="54" width="130" height="92" fill="#FEF3C7" stroke="#C2830A" />
+  <rect x="330" y="54" width="130" height="92" fill="#FFFFFF" stroke="#3156D8" />
+  <rect x="480" y="54" width="130" height="92" fill="#161B22" />
+</svg>

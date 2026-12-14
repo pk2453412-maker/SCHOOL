@@ -5,16 +5,28 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./types": "./src/types/white-label.ts",
     "./configuration": "./src/configuration/school-app-config.ts",
     "./branding": "./src/branding/branding.ts",
     "./android": "./src/android/app-config.ts",
     "./apk-integrity": "./src/android/apk-integrity.ts",
     "./pwa": "./src/pwa/manifest.ts",
+    "./assets": "./src/assets/image-assets.ts",
+    "./builds": "./src/builds/build-engine.ts",
+    "./signing": "./src/signing/keystore.ts",
+    "./storage": "./src/storage/paths.ts",
+    "./services": "./src/services/preview-builder.ts",
+    "./repositories": "./src/repositories/white-label-repo.ts",
     "./releases": "./src/releases/release-policy.ts",
     "./distribution": "./src/distribution/public-metadata.ts",
     "./installation": "./src/installation/device-detection.ts",
     "./updates": "./src/updates/update-policy.ts",
-    "./validation": "./src/validation/schemas.ts"
+    "./validation": "./src/validation/schemas.ts",
+    "./artifacts": "./src/artifacts/index.ts",
+    "./qr-codes": "./src/qr-codes/index.ts",
+    "./analytics": "./src/analytics/index.ts",
+    "./policies": "./src/policies/index.ts",
+    "./notifications": "./src/notifications/index.ts"
   },
   "dependencies": {
     "zod": "^4.1.13"

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 40" fill="none" role="img" aria-label="Arclivo School Cloud dark background wordmark">
+  <path d="M4 34V15.5L17 6.5V17.5L11.5 21.2V34H4Z" fill="#F5F3EE" />
+  <path d="M19 6.5L32 15.5V34H24.5V21.2L19 17.5V6.5Z" fill="#5B7CFA" />
+  <rect x="13.5" y="23.5" width="9" height="4.5" rx="1" fill="#FFCB70" />
+  <circle cx="18" cy="32" r="2.25" fill="#BCE6CB" />
+  <text x="44" y="21" fill="#FFFFFF" font-family="Manrope, DM Sans, system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.03em">Arclivo</text>
+  <text x="44" y="34" fill="#AEB6C1" font-family="DM Sans, system-ui, sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.14em">SCHOOL CLOUD</text>
+</svg>

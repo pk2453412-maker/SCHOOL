@@ -1,6 +1,8 @@
-import { Button, Card, CardContent, CardHeader, CardTitle, PageContainer } from "@arclivo/ui";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageContainer } from "@arclivo/ui";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { contrastTextColor } from "@arclivo/app-generator";
 import { SchoolPwaUpdate } from "@/features/mobile-app-management/SchoolPwaUpdate";
 import { loadSchoolPwaRelease } from "@/server/school-pwa-release";
 
@@ -12,11 +14,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { schoolSlug } = await params;
   const release = await loadSchoolPwaRelease(schoolSlug);
   if (!release) return { robots: { index: false, follow: false } };
+  const scope = release.manifest.scope;
   return {
     title: release.manifest.name,
-    manifest: release.manifest.scope + "manifest.webmanifest",
-    appleWebApp: { capable: true, title: release.manifest.short_name },
-    icons: { apple: release.manifest.scope + "icons/icon-192.png" },
+    applicationName: release.manifest.short_name,
+    manifest: `${scope}manifest.webmanifest`,
+    appleWebApp: {
+      capable: true,
+      title: release.manifest.short_name,
+      statusBarStyle: "default",
+    },
+    icons: {
+      apple: `${scope}icons/apple-touch-icon.png`,
+      icon: [
+        { url: `${scope}icons/icon-192.png`, sizes: "192x192", type: "image/png" },
+        { url: `${scope}icons/icon-512.png`, sizes: "512x512", type: "image/png" },
+      ],
+    },
   };
 }
 
@@ -24,16 +38,70 @@ export default async function SchoolPwaPage({ params }: Props) {
   const { schoolSlug } = await params;
   const release = await loadSchoolPwaRelease(schoolSlug);
   if (!release) notFound();
-  const portal = process.env.PORTAL_DOMAIN ?? "portal.school.arclivolabs.com";
-  const login = new URL("/login", `https://${portal}`);
-  return <PageContainer className="flex min-h-dvh items-center justify-center">
-    <Card className="w-full max-w-md">
-      <CardHeader><CardTitle>{release.manifest.name}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
-        <p>Sign in with your {release.schoolName} account. School code: <strong>{release.schoolCode}</strong></p>
-        <Button asChild><a href={login.toString()}>Sign in to the school portal</a></Button>
-        <SchoolPwaUpdate scope={release.manifest.scope} />
-      </CardContent>
-    </Card>
-  </PageContainer>;
+
+  const headerStore = await headers();
+  const host = headerStore.get("x-arclivo-public-hostname") ?? headerStore.get("host");
+  const portalHost = process.env.PORTAL_DOMAIN ?? host ?? "portal.school.arclivolabs.com";
+  const protocol = portalHost.startsWith("localhost") || portalHost.startsWith("127.") ? "http" : "https";
+  const login = new URL("/login", `${protocol}://${portalHost}`);
+  login.searchParams.set("schoolCode", release.schoolCode);
+
+  const buttonText = contrastTextColor(release.primaryColor);
+  const scope = release.manifest.scope;
+
+  return (
+    <PageContainer className="flex min-h-dvh items-center justify-center py-8">
+      <Card
+        className="w-full max-w-md overflow-hidden border"
+        style={{ borderTopWidth: 4, borderTopColor: release.primaryColor }}
+      >
+        <CardHeader className="space-y-3">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`${scope}icons/apple-touch-icon.png`}
+              alt={`${release.manifest.name} icon`}
+              width={52}
+              height={52}
+              className="rounded-xl border"
+            />
+            <div className="min-w-0">
+              <CardTitle className="truncate text-lg">{release.manifest.name}</CardTitle>
+              <p className="text-muted-foreground text-xs">
+                {release.schoolName} · Code {release.schoolCode}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">v{release.version}</Badge>
+            <Badge variant="outline">School-locked iPhone PWA</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          <p className="text-muted-foreground">
+            Sign in with your authorized {release.schoolName} student, parent, teacher, employee, or administrator account.
+          </p>
+          <Button
+            asChild
+            className="w-full"
+            style={{ backgroundColor: release.primaryColor, color: buttonText }}
+          >
+            <a href={login.toString()}>Sign in to {release.manifest.short_name}</a>
+          </Button>
+          <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+            <p className="font-medium text-foreground">Install on iPhone (Safari)</p>
+            <p className="mt-1">
+              Tap the Safari Share button, choose Add to Home Screen, keep Open as Web App enabled, and launch directly from your home screen.
+            </p>
+          </div>
+          {release.supportEmail || release.supportPhone ? (
+            <p className="text-xs text-muted-foreground">
+              Support: {[release.supportEmail, release.supportPhone].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
+          <SchoolPwaUpdate scope={scope} />
+        </CardContent>
+      </Card>
+    </PageContainer>
+  );
 }

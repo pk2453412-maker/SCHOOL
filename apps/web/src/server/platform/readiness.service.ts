@@ -1,11 +1,15 @@
 import "server-only";
-import { access, constants, readdir, stat } from "node:fs/promises";
+import { access, constants, readFile, readdir, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getServerEnv } from "@arclivo/config/server-env";
 import { getStorageRoot } from "@arclivo/storage";
-import { authorizePlatformPermission, type VerifiedPlatformActor } from "@arclivo/permissions/server";
+import {
+  authorizePlatformPermission,
+  type VerifiedPlatformActor,
+} from "@arclivo/permissions/server";
 import { getPlatformSystemHealth } from "./platform-monitoring.service";
 import { PlatformReportingError } from "./platform-reporting.service";
+import { evaluateBackupFreshness } from "./backup-readiness";
 
 export interface ReadinessCheckItem {
   key: string;
@@ -47,7 +51,8 @@ async function probeStorageWritable(storageRootConfig: string): Promise<Readines
       key: "storage_root",
       label: "Persistent Local Storage",
       status: "UNAVAILABLE",
-      summary: "Configured STORAGE_ROOT is not yet initialized or not writable by the runtime user.",
+      summary:
+        "Configured STORAGE_ROOT is not yet initialized or not writable by the runtime user.",
     };
   }
 }
@@ -75,20 +80,29 @@ async function probeLatestBackupManifest(): Promise<ReadinessCheckItem> {
         summary: "No encrypted backup snapshot folder was found under BACKUP_ROOT/daily.",
       };
     }
-    const info = await stat(resolve(dailyDir, latest));
-    const ageHours = Math.round((Date.now() - info.mtimeMs) / 3_600_000);
-    return {
-      key: "backup_manifest",
-      label: "Encrypted Backup Freshness",
-      status: ageHours <= 24 ? "PASS" : "ATTENTION",
-      summary: `Latest backup directory '${latest}' was modified ~${ageHours}h ago.`,
-    };
+    const backupDir = resolve(dailyDir, latest);
+    const [manifestText, databaseBackupExists, storageBackupExists] = await Promise.all([
+      readFile(resolve(backupDir, "manifest.json"), "utf8").catch(() => null),
+      stat(resolve(backupDir, "postgres.dump.enc"))
+        .then((info) => info.isFile() && info.size > 0)
+        .catch(() => false),
+      stat(resolve(backupDir, "storage.tar.gz.enc"))
+        .then((info) => info.isFile() && info.size > 0)
+        .catch(() => false),
+    ]);
+    return evaluateBackupFreshness({
+      manifestText,
+      databaseBackupExists,
+      storageBackupExists,
+      nowMs: Date.now(),
+    });
   } catch {
     return {
       key: "backup_manifest",
       label: "Encrypted Backup Freshness",
       status: "UNAVAILABLE",
-      summary: "Backup root could not be read from the web runtime (isolated backup host or uninitialized mount).",
+      summary:
+        "Backup root could not be read from the web runtime (isolated backup host or uninitialized mount).",
     };
   }
 }

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" fill="none" role="img" aria-label="Institutional analytics bar and grid diagram">
+  <rect width="640" height="280" fill="#FFFFFF" />
+  <line x1="60" y1="220" x2="580" y2="220" stroke="#161B22" strokeWidth="1.5" />
+  <line x1="60" y1="60" x2="60" y2="220" stroke="#161B22" strokeWidth="1.5" />
+  <rect x="96" y="132" width="52" height="88" fill="#0F172A" />
+  <rect x="176" y="92" width="52" height="128" fill="#3156D8" />
+  <rect x="256" y="114" width="52" height="106" fill="#BCE6CB" stroke="#161B22" />
+  <rect x="336" y="76" width="52" height="144" fill="#FFCB70" stroke="#161B22" />
+  <rect x="416" y="104" width="52" height="116" fill="#3156D8" fillOpacity="0.65" />
+</svg>

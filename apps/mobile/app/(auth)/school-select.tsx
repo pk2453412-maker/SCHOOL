@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { ArrowRight, Globe, ShieldCheck } from "lucide-react-native";
 import { mobileApi, MobileApiError } from "@/api/session-client";
+import { getMobilePublicEnvironment } from "@/config/public-env";
 import { AppButton, AppCard, AppScreen } from "@/components/ui/primitives";
 import { SchoolBranding, SchoolSelector } from "@/components/navigation/workspace-bars";
 import { useAppLocale } from "@/localization/i18n";
@@ -18,11 +19,23 @@ export default function SchoolSelectScreen() {
   const setLanguage = usePreferencesStore((s) => s.setLanguage);
   const selectedSchool = useAuthStore((s) => s.selectedSchool);
   const setSelectedSchool = useAuthStore((s) => s.setSelectedSchool);
+  const env = getMobilePublicEnvironment();
 
-  const [schoolCode, setSchoolCode] = useState(selectedSchool?.schoolCode ?? "");
+  const [schoolCode, setSchoolCode] = useState(selectedSchool?.schoolCode ?? env.schoolCode ?? "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verifiedSchool, setVerifiedSchool] = useState(selectedSchool);
+
+  useEffect(() => {
+    if (env.brandedApp && env.schoolCode && env.schoolName) {
+      setSelectedSchool({
+        schoolCode: env.schoolCode,
+        schoolName: env.schoolName,
+        logoUrl: null,
+        supportedLoginMethods: ["school-code", "email"],
+      });
+    }
+  }, [env.brandedApp, env.schoolCode, env.schoolName, setSelectedSchool]);
 
   useEffect(() => {
     void readSelectedSchoolCode().then((saved) => {
@@ -31,6 +44,10 @@ export default function SchoolSelectScreen() {
       }
     });
   }, [schoolCode]);
+
+  if (env.brandedApp) {
+    return <Redirect href="/(auth)/login" />;
+  }
 
   const handleLookup = async () => {
     const cleanCode = schoolCode.trim().toUpperCase();

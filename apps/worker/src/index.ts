@@ -4,6 +4,8 @@ import { z } from "zod";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { schoolAppConfigSchema } from "@arclivo/app-generator/configuration";
+import { computeConfigurationSnapshotHash } from "@arclivo/app-generator/repositories";
+import { sanitizeBuildLogMessage } from "@arclivo/app-generator/builds";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { Queue, Worker, type Job } from "bullmq";
@@ -27,7 +29,12 @@ import { HRMS_QUEUE_NAME, executeHrmsBackgroundJob } from "@arclivo/hrms/jobs";
 import { LMS_QUEUE_NAME, executeLmsBackgroundJob } from "@arclivo/lms/jobs";
 import { PAYROLL_QUEUE_NAME, executePayrollBackgroundJob } from "@arclivo/payroll/jobs";
 import { STUDENT_QUEUE_NAME, executeStudentBackgroundJob } from "@arclivo/students/jobs";
-import { dispatchQueuedSchoolRollouts, publishScheduledSchoolReleases } from "./mobile-release-jobs";
+import {
+  cleanupExpiredHistoricalArtifacts,
+  dispatchQueuedSchoolRollouts,
+  publishScheduledSchoolReleases,
+  verifyPublishedAndroidArtifacts,
+} from "./mobile-release-jobs";
 import {
   WEBSITE_PUBLICATION_QUEUE_NAME,
   executeWebsitePublicationJob,
@@ -87,7 +94,13 @@ async function runWorkerRuntime() {
   await mobileBuildQueue.waitUntilReady();
   const releaseQueue = new Queue("arclivo-mobile-app-releases", { connection });
   await releaseQueue.upsertJobScheduler("reconcile-school-app-releases", { every: 60_000 }, { name: "mobile-app.reconcile-releases", data: {} });
-  const releaseWorker = new Worker("arclivo-mobile-app-releases", async () => {
+  await releaseQueue.upsertJobScheduler("maintain-school-app-artifacts", { every: 21_600_000 }, { name: "mobile-app.maintain-artifacts", data: {} });
+  const releaseWorker = new Worker("arclivo-mobile-app-releases", async (job: Job) => {
+    if (job.name === "mobile-app.maintain-artifacts") {
+      await verifyPublishedAndroidArtifacts();
+      await cleanupExpiredHistoricalArtifacts();
+      return;
+    }
     await publishScheduledSchoolReleases();
     await dispatchQueuedSchoolRollouts(mobileBuildQueue);
   }, { connection, concurrency: 1 });
@@ -256,7 +269,11 @@ async function runWorkerRuntime() {
           });
           if (!build || !jobRecord || !["QUEUED", "FAILED"].includes(build.status) ||
               !["QUEUED", "FAILED"].includes(jobRecord.status)) return null;
-          if (createHash("sha256").update(JSON.stringify(build.version.snapshot)).digest("hex") !== build.snapshotHash) {
+          const snapshotHashLegacy = createHash("sha256").update(JSON.stringify(build.version.snapshot)).digest("hex");
+          const snapshotHashCanonical = computeConfigurationSnapshotHash(
+            (build.version.snapshot ?? {}) as Record<string, unknown>,
+          );
+          if (snapshotHashLegacy !== build.snapshotHash && snapshotHashCanonical !== build.snapshotHash) {
             throw new Error("Build snapshot failed integrity verification.");
           }
           const config = schoolAppConfigSchema.parse(build.version.snapshot);
@@ -265,7 +282,12 @@ async function runWorkerRuntime() {
               lifecycleStatus: "ACTIVE", routingStatus: "ACTIVE", certificateStatus: { in: ["ISSUED", "ACTIVE", "RENEWING", "EXPIRING"] } },
             select: { normalizedHostname: true },
           });
-          if (!domain || !config.apiBaseUrl.startsWith("https://")) throw new Error("Verified school distribution domain and API required.");
+          if (!config.apiBaseUrl.startsWith("https://")) {
+            throw new Error("Verified HTTPS API base URL is required for release APK builds.");
+          }
+          const resolvedOrigin = domain
+            ? `https://${domain.normalizedHostname}`
+            : new URL(config.apiBaseUrl).origin;
           const claimed = await tx.androidBuild.updateMany({
             where: { id: payload.buildId, status: build.status },
             data: { status: "PREPARING", buildStartedAt: new Date() },
@@ -286,7 +308,7 @@ async function runWorkerRuntime() {
               message: "Isolated Android build workspace preparation started.",
             },
           });
-          return { config, origin: `https://${domain.normalizedHostname}`, revision: build.sourceCommit };
+          return { config, origin: resolvedOrigin, revision: build.sourceCommit };
         },
       );
       if (!buildInputs) return;
@@ -305,10 +327,13 @@ async function runWorkerRuntime() {
             ].map(name => [name, process.env[name]])),
             EXPO_PUBLIC_APP_ENV: "production",
             EXPO_PUBLIC_APP_NAME: buildInputs.config.appName,
+            EXPO_PUBLIC_APP_SHORT_NAME: buildInputs.config.shortName,
             EXPO_PUBLIC_ANDROID_PACKAGE: buildInputs.config.androidPackage,
             EXPO_PUBLIC_APP_VERSION: buildInputs.config.version,
             EXPO_PUBLIC_APP_VERSION_CODE: String(buildInputs.config.versionCode),
             EXPO_PUBLIC_PRIMARY_COLOR: buildInputs.config.primaryColor,
+            EXPO_PUBLIC_SECONDARY_COLOR: buildInputs.config.secondaryColor,
+            EXPO_PUBLIC_BACKGROUND_COLOR: buildInputs.config.backgroundColor,
             EXPO_PUBLIC_API_BASE_URL: buildInputs.config.apiBaseUrl,
             EXPO_PUBLIC_SCHOOL_ID: buildInputs.config.schoolId,
             EXPO_PUBLIC_SCHOOL_CODE: buildInputs.config.schoolCode,
@@ -423,7 +448,7 @@ async function runWorkerRuntime() {
               throw new Error("Build completed but immutable application configuration is incomplete.");
             }
           } else {
-            const sanitized = result.output.replace(/\b(?:password|token|secret)=\S+/gi, "[REDACTED]").slice(-2000);
+            const sanitized = sanitizeBuildLogMessage(result.output);
             await tx.androidBuild.update({
               where: { id: payload.buildId },
               data: { status: "FAILED", failureReason: sanitized || "Android build failed.", buildCompletedAt: new Date() },

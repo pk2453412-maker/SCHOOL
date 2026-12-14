@@ -4,6 +4,8 @@ import { classifyPlatformHostname } from "@arclivo/domains";
 import { renderSitemapXml } from "@arclivo/website-builder";
 import { resolvePublicDomain } from "@/server/public-domain.service";
 import { loadPublicSitemapAndRobotsForSchool } from "@/server/publishing/seo.service";
+import { buildMarketingSitemapPaths } from "@/features/marketing/content/sitemap-paths";
+import { listPublishedMarketingArticles } from "@/server/marketing/marketing-cms.service";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +22,31 @@ export async function GET() {
   };
 
   const category = classifyPlatformHostname(hostname, platform);
-  if (category !== "UNKNOWN_HOST") {
+  if (category === "PLATFORM_MARKETING") {
     const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
-    const xml = renderSitemapXml([{ loc: `${protocol}://${hostname}/`, priority: "1.0" }]);
+    const configuredBase = process.env.APP_URL?.startsWith("https://") || process.env.APP_URL?.startsWith("http://")
+      ? new URL(process.env.APP_URL).origin
+      : process.env.NODE_ENV === "development"
+        ? `${protocol}://${rawHost}`
+        : `${protocol}://${platform.marketingDomain}`;
+    const [cmsResources, cmsHelp] = await Promise.all([
+      listPublishedMarketingArticles({ articleKind: "RESOURCE", limit: 50 }),
+      listPublishedMarketingArticles({ articleKind: "HELP", limit: 50 }),
+    ]);
+    const xml = renderSitemapXml(
+      buildMarketingSitemapPaths({ cmsResources, cmsHelp }).map((path) => ({
+        loc: new URL(path, configuredBase).toString(),
+        priority: path === "/" ? "1.0" : path.startsWith("/templates/") ? "0.6" : "0.7",
+      })),
+    );
     return new NextResponse(xml, { status: 200, headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+  }
+
+  if (category !== "UNKNOWN_HOST") {
+    return new NextResponse(renderSitemapXml([]), {
+      status: 200,
+      headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" },
+    });
   }
 
   const mapping = await resolvePublicDomain(hostname);

@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     webpackBuildWorker: true,
     cpus: 1,
   },
-  serverExternalPackages: ["pdfkit", "@node-rs/argon2", "@node-rs/argon2-win32-x64-msvc"],
+  serverExternalPackages: ["pdfkit", "bullmq", "ioredis", "@node-rs/argon2", "@node-rs/argon2-win32-x64-msvc"],
   transpilePackages: [
     "@arclivo/app-generator",
     "@arclivo/analytics",

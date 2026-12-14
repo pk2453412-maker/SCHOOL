@@ -164,7 +164,7 @@ export const platformNavigation: NavigationSection[] = [
         label: "White-label school apps",
         href: "/admin/mobile-apps",
         icon: "reports",
-        permission: "platform.mobile.view",
+        permission: "platform.mobile_apps.view",
       },
       {
         id: "automation-overview",
@@ -275,6 +275,26 @@ export const platformNavigation: NavigationSection[] = [
         href: "/admin/billing/refunds",
         icon: "reports",
         permission: "platform.billing.refunds.request",
+      },
+    ],
+  },
+  {
+    id: "growth-sales-cms",
+    label: "Sales & Marketing",
+    items: [
+      {
+        id: "sales-crm",
+        label: "School sales CRM",
+        href: "/admin/sales",
+        icon: "dashboard",
+        permission: "platform.sales.leads.view",
+      },
+      {
+        id: "marketing-cms",
+        label: "Marketing content & legal",
+        href: "/admin/marketing/content",
+        icon: "website",
+        permission: "platform.marketing.content.create",
       },
     ],
   },

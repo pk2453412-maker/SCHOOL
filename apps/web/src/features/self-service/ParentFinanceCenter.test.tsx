@@ -9,10 +9,13 @@ vi.mock("@arclivo/api-client", () => ({ portalApi: { get } }));
 import { PortalLocaleProvider } from "./PortalLocaleProvider";
 import { ParentFinanceCenter } from "./ParentFinanceCenter";
 
-const children = [
+const students = [
   { id: "child-a", name: "Asha Rao", admissionNumber: "A-01" },
   { id: "child-b", name: "Dev Rao", admissionNumber: "A-02" },
 ];
+const parentFinanceProps: Parameters<typeof ParentFinanceCenter>[0] = {
+  students,
+};
 
 describe("parent fee history", () => {
   beforeEach(() => {
@@ -63,7 +66,7 @@ describe("parent fee history", () => {
       createElement(
         PortalLocaleProvider,
         null,
-        createElement(ParentFinanceCenter, { students: children }),
+        createElement(ParentFinanceCenter, parentFinanceProps),
       ),
     );
     expect(await screen.findByText("INV-001 · OVERDUE")).toBeTruthy();

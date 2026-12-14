@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" fill="none" role="img" aria-label="Daily campus attendance timeline diagram">
+  <rect width="640" height="200" fill="#FFFFFF" />
+  <line x1="40" y1="100" x2="600" y2="100" stroke="#C2410C" strokeWidth="2" />
+  <circle cx="80" cy="100" r="18" fill="#FFEDD5" stroke="#C2410C" strokeWidth="1.5" />
+  <circle cx="190" cy="100" r="18" fill="#BCE6CB" stroke="#161B22" strokeWidth="1.5" />
+  <circle cx="300" cy="100" r="18" fill="#FFCB70" stroke="#161B22" strokeWidth="1.5" />
+  <circle cx="410" cy="100" r="18" fill="#FFFFFF" stroke="#161B22" strokeWidth="1.5" />
+  <circle cx="520" cy="100" r="18" fill="#161B22" />
+</svg>

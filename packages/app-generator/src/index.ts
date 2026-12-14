@@ -1,3 +1,4 @@
+export * from "./types/white-label";
 export * from "./configuration/school-app-config";
 export * from "./branding/branding";
 export * from "./android/app-config";
@@ -7,3 +8,9 @@ export * from "./distribution/public-metadata";
 export * from "./installation/device-detection";
 export * from "./updates/update-policy";
 export * from "./validation/schemas";
+export * from "./services/preview-builder";
+export * from "./artifacts/index";
+export * from "./qr-codes/index";
+export * from "./analytics/index";
+export * from "./policies/index";
+export * from "./notifications/index";

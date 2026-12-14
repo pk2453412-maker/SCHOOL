@@ -1,6 +1,6 @@
 # White-label Phase 2 progress
 
-Status on 14 December 2026 is **NOT_READY**. Distribution code, release management, school materials, and release reporting are integrated. Several production acceptance gates remain open.
+Status on 14 December 2026 is **NOT_READY**. Distribution code, release management, permission matrices (`platform.mobile_apps.*` & `school.mobile_app.*`), bilingual Android/iPhone installation & update flows, Next.js webpack build (`226/226` static pages), Expo Android Hermes export (`3,176` modules), and all offline TypeScript/Vitest checks are verified. Mandatory native Android APK compilation/signing (`java`/`ANDROID_SDK_ROOT` unavailable), live PostgreSQL RLS acceptance (`30` DB-gated tests skipped on host), Redis runtime rollouts, and iPhone/Android physical device acceptance remain open.
 
 - The release database uses independent Android and iPhone pointers, app-level locking, immutable snapshots and approved evidence, history, version checks, and restricted-role tests.
 - Installed Android builds can query their embedded school distribution origin. The update prompt opens the approved school download page for OS-confirmed installation.

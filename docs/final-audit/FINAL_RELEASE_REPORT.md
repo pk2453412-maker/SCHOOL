@@ -28,3 +28,15 @@ See the [blocker resolution report](../white-label-apps/FINAL_BLOCKER_RESOLUTION
 - The full workspace type-check passed 19 package tasks before the sandbox
   denied access to later HRMS/attendance package processes. It therefore
   remains incomplete rather than passing or failing on a repository diagnostic.
+
+## Marketing Phase 4 checkpoint — 14 December 2026
+
+The marketing implementation received a scoped local check. Its verdict is **PARTIAL / NOT_READY** and does not change the project-wide `NOT_READY` decision above.
+
+- All 32 planned marketing route types exist; 85 local sitemap URLs returned HTTP 200 with titles, canonical URLs and one main landmark. Four invalid/draft slugs returned the scoped 404.
+- The marketing suite passed 30/30 tests; web TypeScript passed; scoped ESLint exited 0 with one existing Pages-directory warning; the optimized Webpack production build passed with a bounded 8 GB Node heap.
+- A local sweep checked 115 unique same-origin anchor destinations with no HTTP failures. All seven guided product stops passed the live landmark/heading check. The template studio fit 390px and 320px viewports.
+- Valid synthetic demo and contact submissions returned 503 because `DATABASE_URL` and staging CRM were absent. No lead, assignment, notification, public domain, Search Console outcome, or staging URL was verified.
+- Full-page screenshot files were not persisted; 1024px and 768px screenshot checks, automated accessibility review, production performance measurements, and full-project regression remain incomplete.
+
+Detailed scope, acceptance matrix and separate marketing verdicts are in [the Phase 4 marketing report](../marketing/FINAL_MARKETING_RELEASE_REPORT.md). Do not treat this checkpoint as closure of any ERP, tenant-isolation, white-label app, migration or infrastructure blocker above.

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" fill="none" role="img" aria-label="Multi-campus school group network preserving independent school identities">
+  <rect width="760" height="320" fill="#F5F3EE" />
+  <rect x="240" y="28" width="280" height="72" fill="#161B22" />
+  <line x1="380" y1="100" x2="140" y2="196" stroke="#3156D8" strokeWidth="1.8" />
+  <line x1="380" y1="100" x2="380" y2="196" stroke="#3156D8" strokeWidth="1.8" />
+  <line x1="380" y1="100" x2="620" y2="196" stroke="#3156D8" strokeWidth="1.8" />
+  <rect x="44" y="196" width="192" height="96" fill="#FFFFFF" stroke="#C81E1E" strokeWidth="1.6" />
+  <rect x="284" y="196" width="192" height="96" fill="#FFFFFF" stroke="#3156D8" strokeWidth="1.6" />
+  <rect x="524" y="196" width="192" height="96" fill="#FFFFFF" stroke="#15803D" strokeWidth="1.6" />
+</svg>

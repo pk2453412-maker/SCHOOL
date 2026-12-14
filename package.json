@@ -7,11 +7,6 @@
     "node": ">=24.0.0",
     "pnpm": ">=10.0.0"
   },
-  "pnpm": {
-    "overrides": {
-      "effect": "3.22.1"
-    }
-  },
   "scripts": {
     "dev": "turbo dev",
     "build": "pnpm db:generate && turbo build",
@@ -19,7 +14,7 @@
     "typecheck": "pnpm db:generate && turbo typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run && pnpm test:mobile",
     "test:mobile": "pnpm --filter @arclivo/mobile test",
     "test:security": "vitest run --config vitest.security.config.ts",
     "test:database": "vitest run --config vitest.database.config.ts",
@@ -50,5 +45,12 @@
     "turbo": "^2.11.14",
     "typescript": "^5.9.3",
     "vitest": "^4.1.8"
+  },
+  "pnpm": {
+    "overrides": {
+      "effect": ">=3.22.1 <4",
+      "minimatch": ">=11.0.8 <12",
+      "css-what": ">=8.1.0 <9"
+    }
   }
 }

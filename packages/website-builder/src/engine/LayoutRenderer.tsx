@@ -10,19 +10,23 @@ export function LayoutRenderer({
   pageTitle,
   navigation,
   school,
+  mainLandmark = true,
   children,
 }: {
   layout: PageLayoutKey;
   pageTitle: string;
   navigation: readonly ResolvedNavigationItem[];
   school: WebsiteSchoolPublicInfo;
+  mainLandmark?: boolean;
   children: ReactNode;
 }) {
   const layoutDef = resolvePageLayout(layout);
+  const MainLandmark = mainLandmark ? "main" : "section";
+  const landmarkLabel = mainLandmark ? undefined : `${pageTitle} preview`;
 
   if (layoutDef.hasSidebar) {
     return (
-      <main id="website-main" className={`ws-main ${layoutDef.mainClass}`} data-layout={layoutDef.key}>
+      <MainLandmark id="website-main" aria-label={landmarkLabel} className={`ws-main ${layoutDef.mainClass}`} data-layout={layoutDef.key}>
         <WebsiteContainer width="wide">
           <div className="ws-sidebar-shell">
             <div style={{ minWidth: 0 }}>{children}</div>
@@ -51,21 +55,21 @@ export function LayoutRenderer({
             </aside>
           </div>
         </WebsiteContainer>
-      </main>
+      </MainLandmark>
     );
   }
 
   if (layout === "narrow") {
     return (
-      <main id="website-main" className={`ws-main ${layoutDef.mainClass}`} data-layout={layoutDef.key}>
+      <MainLandmark id="website-main" aria-label={landmarkLabel} className={`ws-main ${layoutDef.mainClass}`} data-layout={layoutDef.key}>
         <WebsiteContainer width="narrow">{children}</WebsiteContainer>
-      </main>
+      </MainLandmark>
     );
   }
 
   return (
-    <main id="website-main" className={`ws-main ${layoutDef.mainClass}`} data-layout={layoutDef.key}>
+    <MainLandmark id="website-main" aria-label={landmarkLabel} className={`ws-main ${layoutDef.mainClass}`} data-layout={layoutDef.key}>
       {children}
-    </main>
+    </MainLandmark>
   );
 }

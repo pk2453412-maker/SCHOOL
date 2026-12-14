@@ -167,6 +167,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       appEnv,
       schoolId: schoolId ?? null,
+      schoolCode: process.env.EXPO_PUBLIC_SCHOOL_CODE ?? null,
+      schoolName: process.env.EXPO_PUBLIC_SCHOOL_NAME ?? null,
+      shortName: process.env.EXPO_PUBLIC_APP_SHORT_NAME ?? null,
+      primaryColor,
+      secondaryColor: process.env.EXPO_PUBLIC_SECONDARY_COLOR ?? "#818CF8",
+      backgroundColor: process.env.EXPO_PUBLIC_BACKGROUND_COLOR ?? "#FFFFFF",
       brandedApp,
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },

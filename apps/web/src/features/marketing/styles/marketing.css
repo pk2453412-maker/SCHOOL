@@ -1,0 +1,138 @@
+/* Scoped Marketing Design System — Phase 1: The Connected Campus
+   Strictly scoped to .marketing-theme so ERP and tenant school website styles remain untouched. */
+
+.marketing-theme,
+.dark .marketing-theme {
+  color-scheme: light;
+  --marketing-background: #F5F3EE;
+  --marketing-surface: #FFFFFF;
+  --marketing-surface-subtle: #EFEDE6;
+  --marketing-ink: #161B22;
+  --marketing-muted: #565D69;
+  --marketing-primary: #3156D8;
+  --marketing-primary-hover: #2746B9;
+  --marketing-mint: #BCE6CB;
+  --marketing-mint-ink: #0F3B24;
+  --marketing-amber: #FFCB70;
+  --marketing-amber-ink: #3D2800;
+  --marketing-border: #DCDCD5;
+  --marketing-border-strong: #C8C8BF;
+  --marketing-dark-surface: #161B22;
+  --marketing-dark-elevated: #1E2530;
+  --marketing-dark-border: #2C3442;
+  --marketing-dark-muted: #AEB6C1;
+
+  /* Map shared semantic variables cleanly within marketing subtree */
+  --background: var(--marketing-background);
+  --foreground: var(--marketing-ink);
+  --card: var(--marketing-surface);
+  --card-foreground: var(--marketing-ink);
+  --muted: var(--marketing-surface-subtle);
+  --muted-foreground: var(--marketing-muted);
+  --border: var(--marketing-border);
+  --primary: var(--marketing-primary);
+  --primary-foreground: #FFFFFF;
+  --ring: var(--marketing-primary);
+
+  background-color: var(--marketing-background);
+  color: var(--marketing-ink);
+  font-family: var(--font-marketing-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.marketing-font-display {
+  font-family: var(--font-marketing-display), var(--font-marketing-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.marketing-font-serif {
+  font-family: var(--font-marketing-serif), Georgia, "Times New Roman", serif;
+}
+
+.marketing-font-sans {
+  font-family: var(--font-marketing-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.marketing-hero-h1 {
+  font-family: var(--font-marketing-display), var(--font-marketing-sans), sans-serif;
+  font-size: clamp(2.55rem, 4.9vw + 0.75rem, 6rem);
+  line-height: 0.98;
+  letter-spacing: -0.036em;
+  font-weight: 600;
+}
+
+.marketing-section-h2 {
+  font-family: var(--font-marketing-display), var(--font-marketing-sans), sans-serif;
+  font-size: clamp(2rem, 3.3vw + 0.55rem, 4.35rem);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+
+.marketing-h3 {
+  font-family: var(--font-marketing-display), var(--font-marketing-sans), sans-serif;
+  font-size: clamp(1.5rem, 1.8vw + 0.55rem, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.024em;
+  font-weight: 600;
+}
+
+.marketing-editorial-quote {
+  font-family: var(--font-marketing-serif), Georgia, serif;
+  font-size: clamp(2.15rem, 3.1vw + 0.75rem, 3.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  font-weight: 400;
+}
+
+.marketing-blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(22, 27, 34, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22, 27, 34, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.marketing-blueprint-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(174, 182, 193, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(174, 182, 193, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.marketing-container {
+  width: 100%;
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(1.25rem, 3.5vw, 3.5rem);
+  padding-right: clamp(1.25rem, 3.5vw, 3.5rem);
+}
+
+.marketing-theme :is(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--marketing-primary);
+  outline-offset: 3px;
+}
+
+.marketing-dark-focus:is(a, button):focus-visible {
+  outline: 2px solid var(--marketing-amber);
+  outline-offset: 3px;
+}
+
+@keyframes marketing-conduit-pulse {
+  0%, 100% {
+    stroke-dashoffset: 24;
+  }
+  50% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.marketing-conduit-animated {
+  stroke-dasharray: 4 4;
+  animation: marketing-conduit-pulse 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing-conduit-animated {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}

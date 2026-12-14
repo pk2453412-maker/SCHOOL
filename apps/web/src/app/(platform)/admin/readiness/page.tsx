@@ -1,11 +1,24 @@
-import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
+import {
+  AccessDeniedState,
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  PageContainer,
+  PageHeader,
+  type BadgeVariant,
+} from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
-import { getPlatformReadinessReport, type ReadinessCheckItem } from "@/server/platform/readiness.service";
+import {
+  getPlatformReadinessReport,
+  type ReadinessCheckItem,
+} from "@/server/platform/readiness.service";
 import { PlatformReportingError } from "@/server/platform/platform-reporting.service";
 
 export const dynamic = "force-dynamic";
 
-function badgeVariant(status: ReadinessCheckItem["status"] | string) {
+function badgeVariant(status: ReadinessCheckItem["status"] | string): BadgeVariant {
   if (status === "PASS" || status === "HEALTHY") return "success";
   if (status === "ATTENTION" || status === "DEGRADED") return "warning";
   if (status === "UNAVAILABLE") return "destructive";
@@ -40,7 +53,7 @@ export default async function PlatformReadinessPage() {
               <CardTitle className="text-base">{svc.service}</CardTitle>
               <Badge variant={badgeVariant(svc.status)}>{svc.status}</Badge>
             </CardHeader>
-            <CardContent className="space-y-1 text-sm text-muted-foreground">
+            <CardContent className="text-muted-foreground space-y-1 text-sm">
               <p>{svc.summary}</p>
               <p className="text-xs">Source: {svc.metricSource}</p>
             </CardContent>
@@ -50,9 +63,11 @@ export default async function PlatformReadinessPage() {
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-2">
             <CardTitle className="text-base">{report.storageCheck.label}</CardTitle>
-            <Badge variant={badgeVariant(report.storageCheck.status)}>{report.storageCheck.status}</Badge>
+            <Badge variant={badgeVariant(report.storageCheck.status)}>
+              {report.storageCheck.status}
+            </Badge>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
+          <CardContent className="text-muted-foreground text-sm">
             {report.storageCheck.summary}
           </CardContent>
         </Card>
@@ -65,15 +80,18 @@ export default async function PlatformReadinessPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {report.securityEnvChecks.map((item) => (
-              <div key={item.key} className="flex items-start justify-between gap-3 border-b border-border pb-2 last:border-0">
+              <div
+                key={item.key}
+                className="border-border flex items-start justify-between gap-3 border-b pb-2 last:border-0"
+              >
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium">{item.label}</p>
-                  <p className="text-xs text-muted-foreground">{item.summary}</p>
+                  <p className="text-muted-foreground text-xs">{item.summary}</p>
                 </div>
                 <Badge variant={badgeVariant(item.status)}>{item.status}</Badge>
               </div>
             ))}
-            <div className="flex items-center justify-between border-t border-border pt-2 text-sm">
+            <div className="border-border flex items-center justify-between border-t pt-2 text-sm">
               <span>Prisma SQL migrations on disk</span>
               <Badge variant="secondary">{report.migrationCount ?? "Unavailable"}</Badge>
             </div>
@@ -86,10 +104,13 @@ export default async function PlatformReadinessPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {[report.backupCheck, ...report.externalAdapters].map((item) => (
-              <div key={item.key} className="flex items-start justify-between gap-3 border-b border-border pb-2 last:border-0">
+              <div
+                key={item.key}
+                className="border-border flex items-start justify-between gap-3 border-b pb-2 last:border-0"
+              >
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium">{item.label}</p>
-                  <p className="text-xs text-muted-foreground">{item.summary}</p>
+                  <p className="text-muted-foreground text-xs">{item.summary}</p>
                 </div>
                 <Badge variant={badgeVariant(item.status)}>{item.status}</Badge>
               </div>
@@ -98,7 +119,7 @@ export default async function PlatformReadinessPage() {
         </Card>
       </div>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-muted-foreground text-xs">
         Environment: {report.nodeEnv} · Checked at {report.checkedAt}
       </p>
     </PageContainer>

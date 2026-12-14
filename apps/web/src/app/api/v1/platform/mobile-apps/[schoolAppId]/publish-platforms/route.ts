@@ -3,7 +3,7 @@ import { checkApkIntegrity } from "@arclivo/app-generator/apk-integrity";
 import { getPrismaClient } from "@arclivo/database/client";
 import { activateApprovedSchoolAppRelease } from "@arclivo/database/mobile-app-publication";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
-import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
+import { authorizeMobileAppPermission } from "@/server/white-label/mobile-apps.service";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { errorResponse, successResponse } from "@/server/api-response";
 
@@ -21,7 +21,7 @@ export async function POST(request: Request, context: { params: Promise<{ school
   const { android, iphone } = input.data;
   try {
     const result = await withPlatformTransaction(getPrismaClient(), { userId: actor.userId, platformMembershipId: actor.platformMembershipId }, async tx => {
-      const decision = await authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.publish" });
+      const decision = await authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.publish_release");
       if (!decision.allowed) throw Object.assign(new Error("Release publication denied."), { status: 403 });
       const rows = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM school_application_releases WHERE application_id=${schoolAppId}::uuid AND

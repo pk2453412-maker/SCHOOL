@@ -577,3 +577,19 @@
 506. Preserve ERP authentication and permissions. Prevent cross-school asset or cache exposure. Respect the operating system’s installation prompts and normal security checks.
 507. Keep event definitions distinct and report missing evidence as unavailable. APK requests, streamed responses, standalone launches, and authenticated activations measure different behavior.
 508. Run restricted PostgreSQL integration and security checks. Report browser, signed APK, Android device and iPhone device verification separately.
+509. Enforce granular `platform.mobile_apps.*` RBAC permissions in `mobile-apps.service.ts` (keeping `manage_signing` and `download_artifacts` strictly isolated without legacy fallbacks), check school subscription entitlements (`getSchoolFeatureEntitlements`), and never return signing keystore secrets or unredacted build logs.
+510. Synthesize and validate binary image assets via `@arclivo/app-generator/assets` (`validateUploadedImageBuffer` rejecting SVG/scripts and mismatched MIME headers) alongside WCAG contrast checks (`evaluateBrandingContrast`) before persisting branding updates.
+511. Bind white-label Android applications strictly via `brandedApp` (`EXPO_PUBLIC_SCHOOL_ID`/`EXPO_PUBLIC_SCHOOL_CODE`) across `auth.store.ts`, `school-select.tsx`, and `session-lifecycle.ts`, while enforcing custom-domain `schoolSlug` parity and isolated `arclivo-pwa-<slug>-` service worker caches in `loadSchoolPwaRelease` and `/app/[schoolSlug]/service-worker`.
+512. Measure real host tooling via `runAndroidBuildPreflight()`; never claim native `.apk`, device installation, or Safari home-screen verification when JDK, Android SDK, `apksigner`, ADB, or physical iOS/Android test hardware is absent.
+513. Enforce all 12 Section 30 granular permissions (`platform.mobile_apps.{manage_releases,approve_release,publish_release,withdraw_release,manage_distribution,bulk_update,analytics.view}` and `school.mobile_app.{view,download_qr,download_poster,analytics.view,request_update}`) separated strictly from non-admin roles (`TEACHER`, `STUDENT`, `PARENT`) and platform signing/artifact permissions.
+514. Classify updates into `RUNTIME_UPDATE`, `PWA_UPDATE`, or `ANDROID_NATIVE_UPDATE` (`classifyUpdateImpact`) before triggering unnecessary APK rebuilds, keep bilingual English/Hindi download and update UI consistent, and preserve active released APKs + signing keystores during `cleanupExpiredHistoricalArtifacts`.
+
+## Marketing website rules
+
+515. Keep The Connected Campus styling scoped to the `(marketing)` route group; do not alter tenant website themes or ERP component tokens to match the marketing brand.
+516. Keep public capability claims aligned with verified release evidence; label the school-branded mobile suite as an architecture preview until native signing and device verification are complete.
+517. Public demo and contact forms must validate server-side, record explicit privacy consent, use idempotency for persistence, and show honest failure states when persistence is unavailable.
+518. Do not publish draft or archived marketing articles in public lists, slug routes, metadata, or sitemaps.
+519. Resolve marketing canonicals and social metadata from the configured `APP_URL`; do not substitute an unapproved production domain.
+520. Use fictional, isolated datasets in marketing demonstrations; never connect them to or mutate live school tenants.
+521. Preserve operational routing, authentication, authorization, tenant isolation, and individual school sites while changing public marketing routes.

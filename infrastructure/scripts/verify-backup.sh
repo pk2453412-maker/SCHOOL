@@ -10,4 +10,18 @@ if [[ -z "$LATEST_DIR" || ! -d "$LATEST_DIR" ]]; then
 fi
 
 bash infrastructure/scripts/restore.sh "$LATEST_DIR"
+
+MANIFEST="$LATEST_DIR/manifest.json"
+VERIFIED_MANIFEST="$LATEST_DIR/.manifest.json.verified"
+if [[ ! -f "$MANIFEST" ]] || ! grep -Eq '"verified"[[:space:]]*:[[:space:]]*false' "$MANIFEST"; then
+  echo "ERROR: Backup manifest is missing or is not marked unverified." >&2
+  exit 1
+fi
+sed -E 's/"verified"[[:space:]]*:[[:space:]]*false/"verified":true/' "$MANIFEST" > "$VERIFIED_MANIFEST"
+if ! grep -Eq '"verified"[[:space:]]*:[[:space:]]*true' "$VERIFIED_MANIFEST"; then
+  rm -f -- "$VERIFIED_MANIFEST"
+  echo "ERROR: Could not record backup restore verification." >&2
+  exit 1
+fi
+mv -f -- "$VERIFIED_MANIFEST" "$MANIFEST"
 echo "[verify-backup] Restore verification succeeded for $LATEST_DIR"

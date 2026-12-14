@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
-import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
+import { authorizeMobileAppPermission } from "@/server/white-label/mobile-apps.service";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { errorResponse, successResponse } from "@/server/api-response";
 
@@ -25,7 +25,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ schoo
 
   const data = input.data;
   return withPlatformTransaction(getPrismaClient(), { userId: actor.userId, platformMembershipId: actor.platformMembershipId! }, async tx => {
-    if (!(await authorizePlatformPermissionInTransaction(tx, { actor, permission: "platform.mobile.publish" })).allowed) {
+    if (!(await authorizeMobileAppPermission(tx, actor, "platform.mobile_apps.manage_distribution")).allowed) {
       return errorResponse("FORBIDDEN", "Distribution management denied.", 403);
     }
     const [app] = await tx.$queryRaw<Array<{ id: string; schoolId: string }>>`

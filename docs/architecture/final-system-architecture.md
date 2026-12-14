@@ -1,5 +1,7 @@
 # Final System Architecture — Arclivo School Cloud
 
+> **Verification boundary:** This document describes the repository's target architecture. Phase 30 verified source configuration and offline checks only. It did not verify live PostgreSQL roles/RLS, Redis, VPS storage, production network paths, backups, or deployed instances. See [release readiness](../RELEASE_READINESS.md).
+
 ## Overview
 
 Arclivo School Cloud is a single multi-tenant SaaS codebase deployed across four core runtimes backed by PostgreSQL 17 with Row-Level Security (RLS), Redis 7, BullMQ workers, and local persistent VPS object storage:

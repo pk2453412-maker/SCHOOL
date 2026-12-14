@@ -1,68 +1,60 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getPrismaClient } from "@arclivo/database/client";
-import { withTenantTransaction } from "@arclivo/database/tenant";
+import { z } from "zod";
+import { checkPublicSubmissionRateLimit } from "@arclivo/cms";
+import { getPublicSchoolAppConfig } from "@/server/white-label/mobile-apps.service";
 
 export const dynamic = "force-dynamic";
 
+const querySchema = z
+  .object({
+    schoolId: z.string().uuid().optional(),
+    schoolSlug: z
+      .string()
+      .trim()
+      .min(2)
+      .max(80)
+      .regex(/^[a-z0-9-]+$/i)
+      .optional(),
+    androidPackage: z
+      .string()
+      .trim()
+      .regex(/^com\.arclivolabs\.school\.[a-z][a-z0-9]{1,50}$/)
+      .optional(),
+  })
+  .strict();
+
 export async function GET(request: NextRequest) {
-  const schoolId = request.nextUrl.searchParams.get("schoolId");
-  const schoolSlug = request.nextUrl.searchParams.get("schoolSlug");
-  if (!schoolId && !schoolSlug) {
-    return NextResponse.json({ data: null, error: { code: "INVALID_REQUEST", message: "School identity required." } }, { status: 400 });
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = checkPublicSubmissionRateLimit(`mobile-app-config:${ip}`, 60, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { data: null, error: { code: "RATE_LIMITED", message: "Too many app configuration lookups. Retry shortly." } },
+      { status: 429 },
+    );
   }
 
-  let resolvedSchoolId = schoolId;
-  if (!resolvedSchoolId && schoolSlug) {
-    const school = await getPrismaClient().school.findUnique({
-      where: { slug: schoolSlug },
-      select: { id: true },
-    });
-    resolvedSchoolId = school?.id ?? null;
-  }
-  if (!resolvedSchoolId) {
-    return NextResponse.json({ data: null, error: { code: "NOT_FOUND", message: "School not found." } }, { status: 404 });
-  }
-
-  const publicConfig = await withTenantTransaction(
-    getPrismaClient(),
-    { schoolId: resolvedSchoolId },
-    async (tx) => {
-      const application = await tx.schoolApplication.findUnique({
-        where: { schoolId: resolvedSchoolId },
-        select: {
-          id: true,
-          applicationName: true,
-          shortName: true,
-          schoolId: true,
-          school: { select: { name: true, schoolCode: true } },
-          identifier: { select: { androidPackage: true, pwaStableId: true } },
-          branding: { select: { primaryColor: true, secondaryColor: true, backgroundColor: true, darkThemeEnabled: true } },
-          features: { where: { enabled: true }, select: { featureKey: true } },
-          configuration: { select: { applicationVersion: true, androidVersionCode: true, apiBaseUrl: true, approvedStartUrl: true } },
-        },
-      });
-      if (!application) return null;
-      return {
-        schoolId: application.schoolId,
-        schoolCode: application.school.schoolCode,
-        schoolName: application.school.name,
-        applicationId: application.id,
-        applicationName: application.applicationName,
-        shortName: application.shortName,
-        androidPackage: application.identifier?.androidPackage ?? null,
-        pwaStableId: application.identifier?.pwaStableId ?? null,
-        version: application.configuration?.applicationVersion ?? "1.0.0",
-        versionCode: application.configuration?.androidVersionCode ?? 1,
-        branding: application.branding,
-        startUrl: application.configuration?.approvedStartUrl ?? `/app/${schoolSlug ?? ""}/`,
-        enabledFeatures: application.features.map((feature) => feature.featureKey),
-      };
-    },
-  );
-  if (!publicConfig) {
-    return NextResponse.json({ data: null, error: { code: "NOT_FOUND", message: "School application not configured." } }, { status: 404 });
-  }
-  return NextResponse.json({ data: publicConfig, error: null }, {
-    headers: { "cache-control": "private, max-age=60, s-maxage=0", vary: "Host" },
+  const parsed = querySchema.safeParse({
+    schoolId: request.nextUrl.searchParams.get("schoolId") ?? undefined,
+    schoolSlug: request.nextUrl.searchParams.get("schoolSlug") ?? undefined,
+    androidPackage: request.nextUrl.searchParams.get("androidPackage") ?? undefined,
   });
+  if (!parsed.success || (!parsed.data.schoolId && !parsed.data.schoolSlug && !parsed.data.androidPackage)) {
+    return NextResponse.json(
+      { data: null, error: { code: "INVALID_REQUEST", message: "Valid schoolId, schoolSlug, or androidPackage is required." } },
+      { status: 400 },
+    );
+  }
+
+  const publicConfig = await getPublicSchoolAppConfig(parsed.data);
+  if (!publicConfig) {
+    return NextResponse.json(
+      { data: null, error: { code: "NOT_FOUND", message: "School application not configured." } },
+      { status: 404 },
+    );
+  }
+
+  return NextResponse.json(
+    { data: publicConfig, error: null },
+    { headers: { "cache-control": "private, max-age=60, s-maxage=0", vary: "Host" } },
+  );
 }

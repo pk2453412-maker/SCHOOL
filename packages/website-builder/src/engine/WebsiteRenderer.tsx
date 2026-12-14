@@ -33,6 +33,7 @@ export interface WebsiteRendererProps {
   ) => ReactNode;
   emptyState?: ReactNode;
   cmsCollections?: WebsiteCmsCollectionsData;
+  mainLandmark?: boolean;
 }
 
 export function WebsiteRenderer({
@@ -47,6 +48,7 @@ export function WebsiteRenderer({
   renderSectionWrapper,
   emptyState,
   cmsCollections,
+  mainLandmark = true,
 }: WebsiteRendererProps) {
   const requestedSlug = normalizePageSlug(pageSlug).slug;
   const page =
@@ -129,6 +131,7 @@ export function WebsiteRenderer({
         pageTitle={page.title}
         navigation={mainNav}
         school={resolvedSchool}
+        mainLandmark={mainLandmark}
       >
         <PageRenderer
           page={page}

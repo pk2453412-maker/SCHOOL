@@ -315,4 +315,21 @@ describe("authorization policy evaluator", () => {
     expect(student?.permissions.some((g) => g.permissionKey === "school.mobile.view")).toBe(false);
     expect(parent?.permissions.some((g) => g.permissionKey === "school.mobile.view")).toBe(false);
   });
+
+  it("activates Phase 3 sales CRM and marketing CMS permissions with strict separation of duties", () => {
+    const salesExec = defaultRoleTemplates.find((r) => r.key === "SALES_EXECUTIVE");
+    const websiteDesigner = defaultRoleTemplates.find((r) => r.key === "WEBSITE_DESIGNER");
+    const teacher = defaultRoleTemplates.find((r) => r.key === "TEACHER");
+    const superAdmin = defaultRoleTemplates.find((r) => r.key === "SUPER_ADMIN");
+
+    expect(salesExec?.permissions.some((g) => g.permissionKey === "platform.sales.leads.view")).toBe(true);
+    expect(salesExec?.permissions.some((g) => g.permissionKey === "platform.sales.leads.manage")).toBe(true);
+    expect(salesExec?.permissions.some((g) => g.permissionKey === "platform.sales.leads.assign")).toBe(false);
+    expect(salesExec?.permissions.some((g) => g.permissionKey === "platform.billing.manage")).toBe(false);
+    expect(websiteDesigner?.permissions.some((g) => g.permissionKey === "platform.marketing.content.create")).toBe(true);
+    expect(websiteDesigner?.permissions.some((g) => g.permissionKey === "platform.marketing.content.publish")).toBe(false);
+    expect(websiteDesigner?.permissions.some((g) => g.permissionKey === "platform.marketing.legal.approve")).toBe(false);
+    expect(teacher?.permissions.some((g) => g.permissionKey === "platform.sales.leads.view")).toBe(false);
+    expect(superAdmin?.permissions.some((g) => g.permissionKey === "platform.marketing.legal.publish")).toBe(true);
+  });
 });

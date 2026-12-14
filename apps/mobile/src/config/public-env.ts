@@ -12,7 +12,17 @@ export interface MobilePublicEnvironment {
   schoolId: string | null;
   schoolCode: string | null;
   schoolName: string | null;
+  shortName: string | null;
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  backgroundColor: string | null;
   brandedApp: boolean;
+}
+
+function normalizeHex(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return /^#[0-9A-Fa-f]{6}$/.test(trimmed) ? trimmed : null;
 }
 
 function normalizeUrl(raw: string | undefined, fallback: string, allowHttpInDev: boolean): string {
@@ -69,8 +79,30 @@ export function getMobilePublicEnvironment(): MobilePublicEnvironment {
       (process.env.EXPO_PUBLIC_SCHOOL_ID ??
         (Constants.expoConfig?.extra as { schoolId?: string | null } | undefined)?.schoolId) ||
       null,
-    schoolCode: process.env.EXPO_PUBLIC_SCHOOL_CODE ?? null,
-    schoolName: process.env.EXPO_PUBLIC_SCHOOL_NAME ?? null,
+    schoolCode:
+      (process.env.EXPO_PUBLIC_SCHOOL_CODE ??
+        (Constants.expoConfig?.extra as { schoolCode?: string | null } | undefined)?.schoolCode) ||
+      null,
+    schoolName:
+      (process.env.EXPO_PUBLIC_SCHOOL_NAME ??
+        (Constants.expoConfig?.extra as { schoolName?: string | null } | undefined)?.schoolName) ||
+      null,
+    shortName:
+      (process.env.EXPO_PUBLIC_APP_SHORT_NAME ??
+        (Constants.expoConfig?.extra as { shortName?: string | null } | undefined)?.shortName) ||
+      null,
+    primaryColor: normalizeHex(
+      process.env.EXPO_PUBLIC_PRIMARY_COLOR ??
+        (Constants.expoConfig?.extra as { primaryColor?: string | null } | undefined)?.primaryColor,
+    ),
+    secondaryColor: normalizeHex(
+      process.env.EXPO_PUBLIC_SECONDARY_COLOR ??
+        (Constants.expoConfig?.extra as { secondaryColor?: string | null } | undefined)?.secondaryColor,
+    ),
+    backgroundColor: normalizeHex(
+      process.env.EXPO_PUBLIC_BACKGROUND_COLOR ??
+        (Constants.expoConfig?.extra as { backgroundColor?: string | null } | undefined)?.backgroundColor,
+    ),
     brandedApp:
       Boolean(process.env.EXPO_PUBLIC_SCHOOL_ID) ||
       Boolean((Constants.expoConfig?.extra as { brandedApp?: boolean } | undefined)?.brandedApp),
