@@ -19,6 +19,7 @@ export default async function SchoolCalendarPage() {
           />
           <SchoolCalendar
             initialMonthIso={feed.monthIso}
+            initialNow={Date.now()}
             initialItems={feed.items}
             plannedSources={feed.plannedSources}
             authorizedBranches={workspace.authorizedBranches.map((b) => ({ id: b.id, name: b.name }))}

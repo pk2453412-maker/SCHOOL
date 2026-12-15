@@ -150,7 +150,7 @@ export function AutomationPortalSection({
   }, [mode, workflowId, executionId]);
 
   useEffect(() => {
-    void loadData();
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   const handleInstallTemplate = async (code: string) => {

@@ -46,8 +46,16 @@ function platformTx<T>(
   );
 }
 
+export type MarketingCmsArticleKind =
+  | "RESOURCE"
+  | "HELP"
+  | "ANNOUNCEMENT"
+  | "DOC"
+  | "CHANGELOG"
+  | "ACADEMY";
+
 export async function listPublishedMarketingArticles(options: {
-  articleKind: "RESOURCE" | "HELP" | "ANNOUNCEMENT";
+  articleKind: MarketingCmsArticleKind;
   categorySlug?: string;
   q?: string;
   limit?: number;
@@ -98,7 +106,7 @@ export async function listPublishedMarketingArticles(options: {
 
 export async function getPublishedMarketingArticleBySlug(
   slug: string,
-  articleKind: "RESOURCE" | "HELP",
+  articleKind: MarketingCmsArticleKind,
 ) {
   try {
     return await getPrismaClient().$transaction(async (tx) => {

@@ -43,7 +43,7 @@ export function ArclivoBrandMark({
       </svg>
 
       {!compact && (
-        <span className="flex flex-col leading-none">
+        <span className="flex flex-col leading-none whitespace-nowrap">
           <span
             className={cn(
               "marketing-font-display text-[1.0625rem] font-semibold tracking-[-0.025em]",
@@ -54,7 +54,7 @@ export function ArclivoBrandMark({
           </span>
           <span
             className={cn(
-              "mt-0.5 text-[10px] font-semibold tracking-[0.16em] uppercase",
+              "mt-0.5 text-[10px] font-semibold tracking-[0.16em] uppercase whitespace-nowrap",
               isDark ? "text-[#AEB6C1]" : "text-[#565D69]",
             )}
           >

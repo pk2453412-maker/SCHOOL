@@ -9,6 +9,7 @@ import {
   REFRESH_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   sessionCookieOptions,
+  sendLocalEmailSecondFactor,
 } from "@arclivo/auth";
 import { getServerEnv } from "@arclivo/config/server-env";
 
@@ -78,8 +79,14 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error) {
     if (error instanceof ChallengeRequiredError) {
+      let emailCodeSent = false;
+      try {
+        emailCodeSent = await sendLocalEmailSecondFactor(error.challengeToken);
+      } catch {
+        emailCodeSent = false;
+      }
       return NextResponse.json(
-        { requiresTwoFactor: true, challengeToken: error.challengeToken },
+        { requiresTwoFactor: true, challengeToken: error.challengeToken, emailCodeSent },
         { status: 401 },
       );
     }

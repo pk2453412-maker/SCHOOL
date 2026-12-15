@@ -80,11 +80,14 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setCourses([]);
-    setSelectedCourseId(null);
-    setError(null);
-    setLoadingCourses(true);
-    void loadCourses(controller.signal)
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setCourses([]);
+      setSelectedCourseId(null);
+      setError(null);
+      setLoadingCourses(true);
+      return loadCourses(controller.signal);
+    })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(cause instanceof Error ? cause.message : "Courses could not be loaded.");
@@ -98,19 +101,25 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
   const selectedCourse = courses.find((course) => course.id === selectedCourseId) ?? null;
 
   useEffect(() => {
+    const controller = new AbortController();
     if (!selectedCourse) {
+      void Promise.resolve().then(() => {
+        if (controller.signal.aborted) return;
+        setLessons([]);
+        setMaterials([]);
+        setExpandedLessonId(null);
+      });
+      return () => controller.abort();
+    }
+
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoadingLessons(true);
+      setError(null);
       setLessons([]);
       setMaterials([]);
       setExpandedLessonId(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    setLoadingLessons(true);
-    setError(null);
-    setLessons([]);
-    setMaterials([]);
-    setExpandedLessonId(null);
+    });
     const studentQuery = studentId ? `&studentId=${encodeURIComponent(studentId)}` : "";
     void Promise.all([
       portalApi.get<{ lessons: Lesson[] }>(

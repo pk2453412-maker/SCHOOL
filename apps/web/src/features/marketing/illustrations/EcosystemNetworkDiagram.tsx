@@ -1,70 +1,106 @@
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+
+const ecosystemModules = [
+  {
+    tag: "01",
+    title: "Operations",
+    sub: "ERP · Fees · HR · Transport",
+    href: "/products/school-erp",
+    accent: "#3156D8",
+    bg: "bg-[#F5F3EE]",
+  },
+  {
+    tag: "02",
+    title: "Instruction",
+    sub: "LMS · Exams · Timetables",
+    href: "/products/lms",
+    accent: "#161B22",
+    bg: "bg-[#FFFFFF]",
+  },
+  {
+    tag: "03",
+    title: "Web & Identity",
+    sub: "Sites · Custom Domains",
+    href: "/products/website-builder",
+    accent: "#3156D8",
+    bg: "bg-[#FFFFFF]",
+  },
+  {
+    tag: "04",
+    title: "Community",
+    sub: "Portals · Mobile Suite",
+    href: "/products/mobile-apps",
+    accent: "#15803D",
+    bg: "bg-[#F5F3EE]",
+  },
+] as const;
+
 export function EcosystemNetworkDiagram() {
   return (
-    <svg
-      viewBox="0 0 880 340"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      role="img"
-      aria-label="Arclivo Connected Ecosystem diagram linking Administration, Learning, Communication, and Websites to one tenant-isolated foundation"
-      className="h-auto w-full border border-[#DCDCD5] bg-[#FFFFFF]"
+    <div
+      role="region"
+      aria-label="Arclivo Connected Ecosystem diagram linking Operations, Instruction, Web & Identity, and Community to one tenant-isolated foundation"
+      className="marketing-plate relative overflow-hidden p-5 sm:p-8 lg:p-10 marketing-blueprint-grid"
     >
-      <defs>
-        <pattern id="ecosystem-dots" width="24" height="24" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1" fill="#161B22" fillOpacity="0.08" />
-        </pattern>
-      </defs>
-      <rect width="880" height="340" fill="url(#ecosystem-dots)" />
-
-      {/* Horizontal connecting spine */}
-      <line x1="150" y1="92" x2="730" y2="92" stroke="#DCDCD5" strokeWidth="1.5" />
-      <line x1="440" y1="92" x2="440" y2="236" stroke="#3156D8" strokeWidth="2" className="marketing-conduit-animated" />
-      <line x1="150" y1="92" x2="440" y2="236" stroke="#161B22" strokeOpacity="0.28" strokeWidth="1.25" />
-      <line x1="730" y1="92" x2="440" y2="236" stroke="#161B22" strokeOpacity="0.28" strokeWidth="1.25" />
-      <line x1="340" y1="92" x2="440" y2="236" stroke="#3156D8" strokeOpacity="0.55" strokeWidth="1.5" />
-      <line x1="540" y1="92" x2="440" y2="236" stroke="#3156D8" strokeOpacity="0.55" strokeWidth="1.5" />
-
       {/* Top 4 Campus Spokes */}
-      {[
-        { x: 64, tag: "01", title: "Operations", sub: "ERP · Fees · HR", bg: "#F5F3EE", accent: "#3156D8" },
-        { x: 254, tag: "02", title: "Instruction", sub: "LMS · Exams · Timetables", bg: "#FFFFFF", accent: "#161B22" },
-        { x: 468, tag: "03", title: "Web & Identity", sub: "Sites · Custom Domains", bg: "#FFFFFF", accent: "#3156D8" },
-        { x: 658, tag: "04", title: "Community", sub: "Portals · Mobile Suite", bg: "#F5F3EE", accent: "#BCE6CB" },
-      ].map((node) => (
-        <g key={node.tag}>
-          <rect
-            x={node.x}
-            y="42"
-            width="158"
-            height="92"
-            fill={node.bg}
-            stroke="#161B22"
-            strokeWidth="1.3"
-          />
-          <rect x={node.x} y="42" width="158" height="6" fill={node.accent} />
-          <text x={node.x + 14} y="70" fill="#565D69" fontSize="10" fontFamily="monospace">
-            MODULE {node.tag}
-          </text>
-          <text x={node.x + 14} y="92" fill="#161B22" fontSize="15" fontWeight="600">
-            {node.title}
-          </text>
-          <text x={node.x + 14} y="114" fill="#565D69" fontSize="11.5">
-            {node.sub}
-          </text>
-        </g>
-      ))}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {ecosystemModules.map((node) => (
+          <Link
+            key={node.tag}
+            href={node.href}
+            className={`group relative flex flex-col justify-between rounded-[3px] border border-[#161B22] p-5 transition-colors hover:border-[#3156D8] ${node.bg}`}
+          >
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-1.5"
+              style={{ backgroundColor: node.accent }}
+            />
+            <div className="flex items-center justify-between pt-1">
+              <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#565D69]">
+                MODULE {node.tag}
+              </span>
+              <ArrowUpRight
+                className="size-3.5 text-[#565D69] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#3156D8]"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-3">
+              <h3 className="marketing-font-display text-lg font-semibold text-[#161B22] group-hover:text-[#3156D8]">
+                {node.title}
+              </h3>
+              <p className="mt-1 text-xs text-[#565D69]">{node.sub}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      {/* Architectural SVG Conduit Spine (scales cleanly without text shrinking) */}
+      <div className="hidden lg:block" aria-hidden="true">
+        <svg viewBox="0 0 880 54" fill="none" className="h-14 w-full">
+          <line x1="110" y1="0" x2="440" y2="54" stroke="#161B22" strokeOpacity="0.28" strokeWidth="1.5" />
+          <line x1="330" y1="0" x2="440" y2="54" stroke="#3156D8" strokeOpacity="0.65" strokeWidth="1.75" className="marketing-conduit-animated" />
+          <line x1="550" y1="0" x2="440" y2="54" stroke="#3156D8" strokeOpacity="0.65" strokeWidth="1.75" className="marketing-conduit-animated" />
+          <line x1="770" y1="0" x2="440" y2="54" stroke="#161B22" strokeOpacity="0.28" strokeWidth="1.5" />
+        </svg>
+      </div>
+      <div className="flex justify-center py-3 lg:hidden" aria-hidden="true">
+        <div className="h-7 w-0.5 bg-[#3156D8]/60" />
+      </div>
 
       {/* Central Multi-Tenant Core Plinth */}
-      <rect x="230" y="214" width="420" height="88" fill="#161B22" />
-      <rect x="230" y="214" width="420" height="5" fill="#FFCB70" />
-      <text x="254" y="244" fill="#FFCB70" fontSize="10.5" fontFamily="monospace" letterSpacing="0.12em">
-        UNIFIED MULTI-TENANT FOUNDATION
-      </text>
-      <text x="254" y="270" fill="#FFFFFF" fontSize="16" fontWeight="600">
-        PostgreSQL Row-Level Security · RBAC · Audit Log · Private Storage
-      </text>
-      <text x="254" y="290" fill="#AEB6C1" fontSize="11">
-        One central codebase serving every institution inside strict tenant isolation.
-      </text>
-    </svg>
+      <div className="relative mx-auto max-w-3xl overflow-hidden rounded-[3px] border border-[#161B22] bg-[#161B22] px-6 py-6 text-white">
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-[#FFCB70]" />
+        <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#FFCB70] uppercase">
+          Unified Multi-Tenant Foundation
+        </p>
+        <p className="mt-2 marketing-font-display text-base sm:text-lg font-semibold text-white">
+          PostgreSQL Row-Level Security · RBAC · Audit Log · Private Storage
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-[#AEB6C1]">
+          One central codebase serving every institution inside strict tenant isolation.
+        </p>
+      </div>
+    </div>
   );
 }

@@ -1,15 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Monitor, Smartphone, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Monitor, Smartphone, RotateCcw } from "lucide-react";
 import { cn } from "@arclivo/ui";
+import { marketingRoutes } from "../../config/marketing-config";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { templatePhotos } from "../../content/template-photos";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
 import { getProductEntry, getRelatedProductEntries } from "../../product-content/product-registry";
 import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
-import { templatePhotos } from "../../content/template-photos";
-import { EditorialImage } from "../../shared/EditorialImage";
 
 interface StudioPreset {
   id: string;
@@ -108,7 +112,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
             ]}
           />
 
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-end mb-12">
+          <EditorialReveal className="grid gap-10 lg:grid-cols-12 lg:items-end mb-12">
             <div className="lg:col-span-7 space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#B45309] uppercase">
@@ -116,42 +120,42 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                 </span>
                 <AvailabilityPill status={entry.availability} />
               </div>
-              <HeroHeading className="marketing-hero-h1 text-[#161B22]">
+              <HeroHeading className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 Every school deserves its own{" "}
-                <span className="marketing-font-serif italic font-normal text-[#B45309]">
+                <span className="marketing-serif-emphasis text-[#B45309]">
                   digital identity.
                 </span>
               </HeroHeading>
             </div>
 
-            <p className="lg:col-span-5 text-base leading-relaxed text-[#565D69]">
+            <p className="lg:col-span-5 marketing-lead">
               A dedicated school website studio built right inside Arclivo: customize approved visual themes in draft mode, preview across screen sizes, route updates for review, and publish to your verified custom domain. Changes below remain isolated in-browser only.
             </p>
-          </div>
+          </EditorialReveal>
 
           {/* Interactive Isolated Design Studio Workbench */}
-          <div className="border border-[#161B22] bg-[#FFFFFF]">
+          <div className="overflow-hidden rounded-[4px] border border-[#161B22] bg-[#FFFFFF] shadow-sm">
             {/* Top Studio Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DCDCD5] bg-[#F9F8F4] px-5 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[11px] font-semibold text-[#161B22] uppercase">
                   Studio Sandbox
                 </span>
-                <span className="border border-[#DCDCD5] bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-[10px] text-[#565D69]">
+                <span className="rounded-[2px] border border-[#DCDCD5] bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-[10px] text-[#565D69]">
                   Template: {currentPreset.templateKey}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   aria-pressed={viewport === "desktop"}
                   onClick={() => setViewport("desktop")}
                   className={cn(
-                    "inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-[3px] border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                     viewport === "desktop"
                       ? "border-[#161B22] bg-[#161B22] text-white"
-                      : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22]",
+                      : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22] hover:border-[#3156D8]",
                   )}
                 >
                   <Monitor className="size-3.5" aria-hidden="true" />
@@ -162,10 +166,10 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                   aria-pressed={viewport === "mobile"}
                   onClick={() => setViewport("mobile")}
                   className={cn(
-                    "inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-[3px] border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                     viewport === "mobile"
                       ? "border-[#161B22] bg-[#161B22] text-white"
-                      : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22]",
+                      : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22] hover:border-[#3156D8]",
                   )}
                 >
                   <Smartphone className="size-3.5" aria-hidden="true" />
@@ -175,7 +179,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                   type="button"
                   onClick={() => handlePresetSelect(studioPresets[0]!)}
                   aria-label="Reset design demonstration"
-                  className="inline-flex items-center gap-1 border border-[#DCDCD5] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#565D69] hover:text-[#161B22] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#565D69] hover:text-[#161B22] cursor-pointer"
                 >
                   <RotateCcw className="size-3" aria-hidden="true" />
                   <span className="hidden sm:inline">Reset</span>
@@ -298,21 +302,27 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
               <div className="flex min-w-0 items-center justify-center bg-[#EFECE5] p-4 sm:p-6 lg:col-span-8 lg:p-10">
                 <div
                   className={cn(
-                    "w-full min-w-0 border border-[#161B22] bg-[#FFFFFF] transition-all",
+                    "w-full min-w-0 overflow-hidden rounded-[4px] border border-[#161B22] bg-[#FFFFFF] shadow-sm transition-all duration-300",
                     viewport === "mobile" ? "max-w-[360px]" : "max-w-full",
                   )}
                 >
                   {/* Mock Browser Chrome */}
-                  <div className="flex items-center justify-between border-b border-[#DCDCD5] bg-[#F9F8F4] px-4 py-2 text-[11px] font-mono text-[#565D69]">
-                    <span className="truncate">
-                      https://{currentPreset.id}.school-domain.example/
-                    </span>
+                  <div className="flex items-center justify-between gap-2 border-b border-[#DCDCD5] bg-[#F9F8F4] px-4 py-2 text-[11px] font-mono text-[#565D69]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                        <span className="size-1.5 rounded-full bg-[#DCDCD5]" />
+                        <span className="size-1.5 rounded-full bg-[#DCDCD5]" />
+                      </span>
+                      <span className="truncate">
+                        https://{currentPreset.id}.school-domain.example/
+                      </span>
+                    </div>
                     <span className="shrink-0">Preview Mode</span>
                   </div>
 
                   {/* Live School Site Header */}
                   <div
-                    className="flex items-center justify-between px-6 py-4 text-white"
+                    className="flex items-center justify-between px-6 py-4 text-white transition-colors"
                     style={{ backgroundColor: accentHex }}
                   >
                     <span className="marketing-font-display text-base font-bold truncate">
@@ -323,7 +333,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                         <span>About</span>
                         <span>Academics</span>
                         <span>Admissions</span>
-                        <span className="border border-white/40 px-2.5 py-1 text-[11px] font-semibold">
+                        <span className="rounded-[2px] border border-white/40 px-2.5 py-1 text-[11px] font-semibold">
                           Portal Login
                         </span>
                       </div>
@@ -331,7 +341,10 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                   </div>
 
                   {/* Dynamic Section Output */}
-                  <div className="p-6 sm:p-8 space-y-6">
+                  <PlateSwitchPanel
+                    switchKey={`${currentPreset.id}-${activeSection}-${viewport}`}
+                    className="p-6 sm:p-8 space-y-6"
+                  >
                     {activeSection === "hero" && (
                       <div className="space-y-4">
                         <p
@@ -344,7 +357,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                           {currentPreset.headline}
                         </h2>
                         <p className="max-w-lg text-sm leading-relaxed text-[#565D69]">
-                          Welcome to the public institutional portal of {schoolNameOverride || currentPreset.schoolName}. Draft layout compiled from template `{currentPreset.templateKey}`.
+                          Welcome to the public institutional portal of {schoolNameOverride || currentPreset.schoolName}. Draft layout compiled from template “{currentPreset.templateKey}”.
                         </p>
                         {photo && !embedded && (
                           <EditorialImage
@@ -360,12 +373,12 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                         )}
                         <div className="flex flex-wrap gap-3 pt-2">
                           <span
-                            className="px-4 py-2 text-xs font-semibold text-white"
+                            className="rounded-[2px] px-4 py-2 text-xs font-semibold text-white"
                             style={{ backgroundColor: accentHex }}
                           >
                             Apply for Admission
                           </span>
-                          <span className="border border-[#DCDCD5] px-4 py-2 text-xs font-semibold text-[#161B22]">
+                          <span className="rounded-[2px] border border-[#DCDCD5] px-4 py-2 text-xs font-semibold text-[#161B22]">
                             Academic Calendar
                           </span>
                         </div>
@@ -373,7 +386,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                     )}
 
                     {activeSection === "admissions" && (
-                      <div className="border border-[#DCDCD5] bg-[#F5F3EE] p-6 space-y-3">
+                      <div className="rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-6 space-y-3">
                         <span className="font-mono text-[11px] font-semibold text-[#565D69] uppercase">
                           Configurable Public Intake Form Block
                         </span>
@@ -391,7 +404,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                         <span className="font-mono text-[11px] font-semibold uppercase" style={{ color: accentHex }}>
                           Approved Public Circulars
                         </span>
-                        <div className="border-l-2 border-[#161B22] bg-[#F9F8F4] p-4 space-y-1">
+                        <div className="rounded-[3px] border-l-2 border-[#161B22] bg-[#F9F8F4] p-4 space-y-1">
                           <p className="text-sm font-semibold text-[#161B22]">
                             {currentPreset.noticeTitle}
                           </p>
@@ -403,7 +416,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                     )}
 
                     {activeSection === "app" && (
-                      <div className="border border-[#DCDCD5] p-5 space-y-4">
+                      <div className="rounded-[3px] border border-[#DCDCD5] p-5 space-y-4">
                         <p className="font-mono text-[11px] font-semibold uppercase text-[#565D69]">
                           Embedded SchoolAppDownloadSection Component
                         </p>
@@ -411,19 +424,19 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                           Get {schoolNameOverride || currentPreset.schoolName} for Your Phone
                         </h3>
                         <div className="flex flex-wrap gap-3 text-xs font-semibold">
-                          <span className="bg-[#15803D] px-4 py-2 text-white">
+                          <span className="rounded-[2px] bg-[#15803D] px-4 py-2 text-white">
                             Download for Android (Direct APK)
                           </span>
-                          <span className="bg-[#161B22] px-4 py-2 text-white">
+                          <span className="rounded-[2px] bg-[#161B22] px-4 py-2 text-white">
                             Install for iPhone (Safari Web App)
                           </span>
                         </div>
                       </div>
                     )}
-                  </div>
+                  </PlateSwitchPanel>
 
                   {/* Site Footer Band */}
-                  <div className="border-t border-[#DCDCD5] bg-[#161B22] px-6 py-4 text-[11px] text-[#AEB6C1] flex items-center justify-between">
+                  <div className="border-t border-[#DCDCD5] bg-[#161B22] px-6 py-4 text-[11px] text-[#AEB6C1] flex flex-wrap items-center justify-between gap-2">
                     <span>{schoolNameOverride || currentPreset.schoolName}</span>
                     <span>Draft Sandbox · No Changes Saved</span>
                   </div>
@@ -437,7 +450,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
       {/* Asymmetrical Alternating Proportion Template Gallery (Anti-Uniform Cards) */}
       <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
         <div className="marketing-container py-16 lg:py-22 space-y-10">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-[#DCDCD5] pb-6">
+          <EditorialReveal className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-[#DCDCD5] pb-6">
             <div className="space-y-2">
               <span className="font-mono text-xs font-semibold text-[#B45309] uppercase">
                 Curated Architecture
@@ -446,26 +459,41 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                 Twenty purpose-built templates across distinct school traditions.
               </h2>
             </div>
-            <p className="max-w-md text-xs leading-relaxed text-[#565D69]">
-              Every institutional website uses verified design presets, responsive layout verification, and accessible color contrast checks before public release.
-            </p>
-          </div>
+            <Link
+              href={marketingRoutes.templates}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-4 text-xs font-semibold text-[#161B22] transition-colors hover:bg-[#161B22] hover:text-white"
+            >
+              <span>Inspect All 20 Templates</span>
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </EditorialReveal>
 
-          <div className="grid gap-6 lg:grid-cols-12">
+          <EditorialReveal delay={0.08} className="grid gap-6 lg:grid-cols-12">
             {/* Wide Editorial Spread */}
-            <div className="border border-[#DCDCD5] bg-[#F5F3EE] p-6 lg:col-span-7 flex flex-col justify-between gap-6">
-              <div>
-                <span className="font-mono text-[10px] text-[#B45309] uppercase">
-                  Editorial Multi-Column Architecture
-                </span>
-                <h3 className="mt-1 marketing-font-display text-xl font-semibold text-[#161B22]">
-                  CBSE, ICSE, Luxury Preparatory, STEM &amp; Residential Themes
-                </h3>
-                <p className="mt-2 text-sm text-[#565D69]">
-                  Pages support hero headers, mission statements, principal messages, statutory disclosures, photo galleries, and contact maps configured through visual drag-and-drop editing.
-                </p>
+            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE] p-6 lg:col-span-7 flex flex-col justify-between gap-6">
+              <div className="grid gap-5 sm:grid-cols-12 sm:items-center">
+                <div className="sm:col-span-7 space-y-2">
+                  <span className="font-mono text-[10px] text-[#B45309] uppercase">
+                    Editorial Multi-Column Architecture
+                  </span>
+                  <h3 className="marketing-font-display text-xl font-semibold text-[#161B22]">
+                    CBSE, ICSE, Luxury Preparatory, STEM &amp; Residential Themes
+                  </h3>
+                  <p className="text-sm text-[#565D69]">
+                    Pages support hero headers, mission statements, principal messages, statutory disclosures, photo galleries, and contact maps configured through visual editing.
+                  </p>
+                </div>
+                {!embedded && (
+                  <div className="sm:col-span-5">
+                    <EditorialImage
+                      photo={editorialPhotos["professional-school-website"]}
+                      sizes={editorialImageSizes.third}
+                      className="aspect-[3/2]"
+                    />
+                  </div>
+                )}
               </div>
-              <div className="grid grid-cols-3 gap-3 border-t border-[#DCDCD5] pt-4 text-xs font-mono text-[#161B22]">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 border-t border-[#DCDCD5] pt-4 text-xs font-mono text-[#161B22]">
                 <span>cbse-academic</span>
                 <span>icse-academic</span>
                 <span>residential-boarding</span>
@@ -473,7 +501,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
             </div>
 
             {/* Upright Portrait Governance Panel */}
-            <div className="border border-[#161B22] bg-[#161B22] p-6 text-white lg:col-span-5 flex flex-col justify-between gap-6">
+            <div className="rounded-[4px] border border-[#161B22] bg-[#161B22] p-6 text-white lg:col-span-5 flex flex-col justify-between gap-6">
               <div>
                 <span className="font-mono text-[10px] text-[#FFCB70] uppercase">
                   Approval &amp; Rollback Workflow
@@ -489,7 +517,7 @@ export function WebsiteStudioPage({ embedded = false }: { embedded?: boolean }) 
                 Custom Domain DNS &amp; Automatic Sitemap Generation Included
               </span>
             </div>
-          </div>
+          </EditorialReveal>
         </div>
       </section>
 

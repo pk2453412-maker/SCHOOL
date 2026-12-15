@@ -149,7 +149,9 @@ export const leadUpdateSchema = z
 export const marketingArticleUpsertSchema = z
   .object({
     slug: z.string().trim().min(3).max(200).regex(/^[a-z0-9-]+$/),
-    articleKind: z.enum(["RESOURCE", "HELP", "ANNOUNCEMENT"]).default("RESOURCE"),
+    articleKind: z
+      .enum(["RESOURCE", "HELP", "ANNOUNCEMENT", "DOC", "CHANGELOG", "ACADEMY"])
+      .default("RESOURCE"),
     categorySlug: z.string().trim().min(2).max(80),
     title: z.string().trim().min(4).max(240),
     subtitle: z.string().trim().max(320).optional(),

@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight } from "lucide-react";
 import type { LegalDocumentDefinition } from "./legal-documents-data";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
+import { LegalLanguageNotice } from "../localization";
 
 const POLICY_NAV_LINKS = [
   { label: "Privacy Policy", href: "/privacy" },
@@ -40,6 +41,7 @@ export function LegalDocumentView({
 
             <h1 className="marketing-section-h2 text-[#161B22]">{document.title}</h1>
             <p className="text-lg leading-relaxed text-[#4F5663]">{document.summary}</p>
+            <LegalLanguageNotice />
           </div>
         </div>
       </header>
@@ -48,7 +50,7 @@ export function LegalDocumentView({
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           {/* LEFT NAVIGATION & TOC */}
           <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
-            <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-6">
+            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
                 Sections
               </p>
@@ -65,7 +67,7 @@ export function LegalDocumentView({
               </nav>
             </div>
 
-            <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-6">
+            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#565D69]">
                 Legal &amp; Trust Policies
               </p>
@@ -91,10 +93,10 @@ export function LegalDocumentView({
           </aside>
 
           {/* RIGHT PRINT-READY DOCUMENT */}
-          <article className="space-y-8 border border-[#DCDCD5] bg-[#FFFFFF] p-8 sm:p-12 lg:col-span-8">
+          <article className="space-y-8 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-8 shadow-2xs sm:p-12 lg:col-span-8">
             <div
               role="note"
-              className="flex items-start gap-3 border border-[#E3B252] bg-[#FFCB70]/25 p-5 text-sm text-[#3D2800]"
+              className="flex items-start gap-3 rounded-[3px] border border-[#E3B252] bg-[#FFCB70]/25 p-5 text-sm text-[#3D2800]"
             >
               <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
               <div>
@@ -111,7 +113,7 @@ export function LegalDocumentView({
               >
                 <h2 className="marketing-h3 text-[#161B22]">{section.heading}</h2>
                 {section.body.map((paragraph, pIdx) => (
-                  <p key={pIdx} className="text-base leading-[1.78] text-[#3F4652]">
+                  <p key={pIdx} className="marketing-reading-measure text-base leading-[1.78] text-[#3F4652]">
                     {paragraph}
                   </p>
                 ))}

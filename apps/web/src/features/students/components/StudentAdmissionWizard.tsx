@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ShieldAlert } from "lucide-react";
 import {
   Button,
@@ -230,12 +231,12 @@ export function StudentAdmissionWizard({
             Master identity, admission history, guardian linkage, and initial academic placement have been saved safely inside PostgreSQL.
           </p>
           <div className="flex gap-2 pt-2">
-            <a href={`/portal/students/${createdResult.studentId}`}>
-              <Button size="sm">Open Student Profile</Button>
-            </a>
-            <a href="/portal/students">
-              <Button size="sm" variant="outline">Back to Directory</Button>
-            </a>
+            <Button asChild size="sm">
+              <Link href={`/portal/students/${createdResult.studentId}`}>Open Student Profile</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/portal/students">Back to Directory</Link>
+            </Button>
           </div>
         </CardContent>
       </Card>

@@ -41,7 +41,9 @@ export function StudentTimetablePanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) setLoading(true);
+    });
     void portalApi
       .get<{ timetable: Schedule }>(
         `/api/v1/school/self-service/student/timetable?date=${encodeURIComponent(date)}`,

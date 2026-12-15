@@ -18,6 +18,7 @@ import {
   type WebsiteBreakpointMode,
 } from "@arclivo/website-builder";
 import type { PublicTemplateStudioPayload } from "@/server/marketing/public-templates.service";
+import { PlateSwitchPanel } from "../motion/MarketingMotion";
 import { AvailabilityPill } from "../shared/AvailabilityPill";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 
@@ -198,14 +199,14 @@ export function TemplatePreviewStudioPage({
                 type="button"
                 onClick={() => setControlsOpen((prev) => !prev)}
                 aria-expanded={controlsOpen}
-                className="inline-flex items-center gap-2 rounded-full border border-[#DCDCD5] bg-[#FFFFFF] px-4 py-2.5 text-sm font-medium text-[#161B22] transition-colors hover:border-[#161B22]"
+                className="inline-flex items-center gap-2 rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] px-4 py-2.5 text-sm font-medium text-[#161B22] transition-colors hover:border-[#161B22] cursor-pointer"
               >
                 <Palette className="h-4 w-4 text-[#3156D8]" aria-hidden="true" />
                 {controlsOpen ? "Hide Studio Controls" : "Customize Preview"}
               </button>
               <Link
                 href={`/book-demo?source=template-preview&template=${encodeURIComponent(summary.slug)}`}
-                className="inline-flex items-center gap-2 rounded-full bg-[#3156D8] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2746B9]"
+                className="inline-flex items-center gap-2 rounded-[3px] bg-[#3156D8] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2746B9]"
               >
                 Request This Design
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -230,7 +231,7 @@ export function TemplatePreviewStudioPage({
             <div
               role="group"
               aria-label="Preview viewport width"
-              className="inline-flex rounded-full border border-[#DCDCD5] bg-[#FFFFFF] p-1"
+              className="inline-flex rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] p-1"
             >
               {(
                 [
@@ -245,7 +246,7 @@ export function TemplatePreviewStudioPage({
                   onClick={() => setViewport(id)}
                   aria-pressed={viewport === id}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                     viewport === id
                       ? "bg-[#161B22] text-white"
                       : "text-[#4F5663] hover:text-[#161B22]",
@@ -273,7 +274,7 @@ export function TemplatePreviewStudioPage({
                 onClick={() => setActivePageSlug(page.slug)}
                 aria-pressed={active}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  "rounded-[3px] border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-[#3156D8] bg-[#3156D8] text-white"
                     : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22] hover:border-[#161B22]",
@@ -292,7 +293,7 @@ export function TemplatePreviewStudioPage({
           {controlsOpen ? (
             <aside
               aria-label="Isolated template customization controls"
-              className="min-w-0 space-y-6 rounded-2xl border border-[#DCDCD5] bg-[#FFFFFF] p-6 lg:col-span-4 xl:col-span-3"
+              className="min-w-0 space-y-6 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 shadow-2xs lg:col-span-4 xl:col-span-3"
             >
               <div className="flex items-center justify-between border-b border-[#DCDCD5] pb-4">
                 <div>
@@ -306,7 +307,7 @@ export function TemplatePreviewStudioPage({
                 <button
                   type="button"
                   onClick={handleResetStudio}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#DCDCD5] px-2.5 py-1 text-[11px] font-medium text-[#4F5663] hover:border-[#161B22] hover:text-[#161B22]"
+                  className="inline-flex items-center gap-1 rounded-[3px] border border-[#DCDCD5] px-2.5 py-1 text-[11px] font-medium text-[#4F5663] hover:border-[#161B22] hover:text-[#161B22] cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   Reset
@@ -327,7 +328,7 @@ export function TemplatePreviewStudioPage({
                   maxLength={60}
                   value={fictionalSchoolName}
                   onChange={(e) => setFictionalSchoolName(e.target.value)}
-                  className="mt-2 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                  className="mt-2 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                   placeholder="Enter sample institution name"
                 />
               </div>
@@ -345,7 +346,7 @@ export function TemplatePreviewStudioPage({
                       onClick={() => setSelectedCrestId(crest.id)}
                       aria-pressed={selectedCrestId === crest.id}
                       className={cn(
-                        "flex flex-col items-center rounded-xl border p-2.5 text-center transition-colors",
+                        "flex flex-col items-center rounded-[3px] border p-2.5 text-center transition-colors cursor-pointer",
                         selectedCrestId === crest.id
                           ? "border-[#3156D8] bg-[#3156D8]/5"
                           : "border-[#DCDCD5] bg-[#FFFFFF] hover:border-[#161B22]",
@@ -376,7 +377,7 @@ export function TemplatePreviewStudioPage({
                       type="button"
                       onClick={() => handleSelectVariation("default")}
                       className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-medium",
+                        "rounded-[2px] border px-3 py-1 text-xs font-medium cursor-pointer",
                         selectedVariationKey === "default"
                           ? "border-[#161B22] bg-[#161B22] text-white"
                           : "border-[#DCDCD5] text-[#4F5663]",
@@ -390,7 +391,7 @@ export function TemplatePreviewStudioPage({
                         type="button"
                         onClick={() => handleSelectVariation(v.key)}
                         className={cn(
-                          "rounded-full border px-3 py-1 text-xs font-medium",
+                          "rounded-[2px] border px-3 py-1 text-xs font-medium cursor-pointer",
                           selectedVariationKey === v.key
                             ? "border-[#161B22] bg-[#161B22] text-white"
                             : "border-[#DCDCD5] text-[#4F5663]",
@@ -417,7 +418,7 @@ export function TemplatePreviewStudioPage({
                         setCustomPrimary(preset.primary);
                         setCustomAccent(preset.accent);
                       }}
-                      className="flex items-center gap-2 rounded-lg border border-[#DCDCD5] px-2.5 py-2 text-left text-xs text-[#161B22] hover:border-[#161B22]"
+                      className="flex items-center gap-2 rounded-[3px] border border-[#DCDCD5] px-2.5 py-2 text-left text-xs text-[#161B22] hover:border-[#161B22] cursor-pointer"
                     >
                       <span
                         className="h-4 w-4 shrink-0 rounded-full border border-black/10"
@@ -435,7 +436,7 @@ export function TemplatePreviewStudioPage({
                       type="text"
                       value={customPrimary}
                       onChange={(e) => setCustomPrimary(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-[#DCDCD5] bg-[#F5F3EE] px-2.5 py-1.5 font-mono text-xs text-[#161B22]"
+                      className="mt-1 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-2.5 py-1.5 font-mono text-xs text-[#161B22]"
                     />
                   </label>
                   <label className="text-[11px] font-medium text-[#565D69]">
@@ -444,7 +445,7 @@ export function TemplatePreviewStudioPage({
                       type="text"
                       value={customAccent}
                       onChange={(e) => setCustomAccent(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-[#DCDCD5] bg-[#F5F3EE] px-2.5 py-1.5 font-mono text-xs text-[#161B22]"
+                      className="mt-1 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-2.5 py-1.5 font-mono text-xs text-[#161B22]"
                     />
                   </label>
                 </div>
@@ -475,13 +476,13 @@ export function TemplatePreviewStudioPage({
 
           {/* PREVIEW FRAME */}
           <div className={cn("min-w-0", controlsOpen ? "lg:col-span-8 xl:col-span-9" : "lg:col-span-12")}>
-            <div onClickCapture={handlePreviewNavigation} className="overflow-hidden rounded-2xl border border-[#DCDCD5] bg-[#FFFFFF]">
+            <div onClickCapture={handlePreviewNavigation} className="overflow-hidden rounded-[4px] border border-[#161B22] bg-[#FFFFFF] shadow-sm">
               {/* Simulated Browser Chrome Header */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCDCD5] bg-[#F5F3EE] px-4 py-3">
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold text-white"
+                    className="flex h-7 w-7 items-center justify-center rounded-[3px] text-xs font-bold text-white"
                     style={{ backgroundColor: safePrimary }}
                   >
                     {selectedCrest.monogram}
@@ -495,7 +496,7 @@ export function TemplatePreviewStudioPage({
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full border border-[#DCDCD5] bg-[#FFFFFF] px-3 py-1 font-mono text-[11px] text-[#565D69]">
+                <span className="rounded-[2px] border border-[#DCDCD5] bg-[#FFFFFF] px-3 py-1 font-mono text-[11px] text-[#565D69]">
                   preview.school.arclivolabs.com/{activePageSlug}
                 </span>
               </div>
@@ -503,17 +504,19 @@ export function TemplatePreviewStudioPage({
               {/* Scrollable / Centered Breakpoint Viewport */}
               <div className="min-w-0 max-w-full overflow-x-auto bg-[#ECEAE3] p-4 sm:p-6">
                 <div
-                  className="mx-auto overflow-hidden rounded-xl border border-[#DCDCD5] bg-[#FFFFFF] transition-all duration-200"
+                  className="marketing-template-preview isolate mx-auto overflow-hidden rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] shadow-xs transition-all duration-200"
                   style={{ width: frameWidth, maxWidth: "100%" }}
                 >
-                  <WebsiteRenderer
-                    snapshot={sandboxedSnapshot}
-                    schoolName={cleanSchoolName}
-                    pageSlug={activePageSlug}
-                    mode="preview"
-                    activeBreakpoint={viewport}
-                    mainLandmark={false}
-                  />
+                  <PlateSwitchPanel switchKey={`${activePageSlug}-${viewport}`}>
+                    <WebsiteRenderer
+                      snapshot={sandboxedSnapshot}
+                      schoolName={cleanSchoolName}
+                      pageSlug={activePageSlug}
+                      mode="preview"
+                      activeBreakpoint={viewport}
+                      mainLandmark={false}
+                    />
+                  </PlateSwitchPanel>
                 </div>
               </div>
             </div>

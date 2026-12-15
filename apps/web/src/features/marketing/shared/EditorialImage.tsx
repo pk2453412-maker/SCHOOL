@@ -20,15 +20,22 @@ export function EditorialImage({
   className,
   imageClassName,
   transition = false,
+  priority = false,
 }: {
   photo: EditorialPhoto;
   sizes: string;
   className?: string;
   imageClassName?: string;
   transition?: boolean;
+  priority?: boolean;
 }) {
   return (
-    <div className={cn("overflow-hidden bg-[#E7E4DC]", className)}>
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-[3px] border border-[#DCDCD5]/80 bg-[#E7E4DC]",
+        className,
+      )}
+    >
       <Image
         key={photo.src}
         src={photo.src}
@@ -36,8 +43,9 @@ export function EditorialImage({
         width={photo.width}
         height={photo.height}
         sizes={sizes}
+        priority={priority}
         className={cn(
-          "block size-full object-cover",
+          "block size-full object-cover transition-transform duration-500 ease-out",
           transition && "marketing-photo-transition",
           imageClassName,
         )}

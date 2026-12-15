@@ -8,6 +8,7 @@ import {
   marketingAvailabilityLabels,
   type MarketingFeatureStatus,
 } from "../../config/marketing-config";
+import { EditorialReveal, SmoothDisclosure } from "../../motion/MarketingMotion";
 import { getProductEntry, getRelatedProductEntries } from "../../product-content/product-registry";
 import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
@@ -59,16 +60,17 @@ export function FeatureDirectoryClient() {
             ]}
           />
 
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
+          <EditorialReveal className="grid gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7 space-y-4">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#3156D8] uppercase">
+                <span className="marketing-eyebrow">
                   The Digital Product Catalogue
                 </span>
                 <AvailabilityPill status={entry.availability} />
               </div>
               <h1 className="marketing-section-h2 text-[#161B22]">
-                Sixteen operational disciplines inside one verified platform.
+                Sixteen operational disciplines inside{" "}
+                <span className="marketing-serif-emphasis text-[#3156D8]">one verified platform</span>.
               </h1>
             </div>
 
@@ -88,7 +90,7 @@ export function FeatureDirectoryClient() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Search attendance, ledgers, LMS, websites, security..."
-                  className="h-12 w-full border border-[#161B22] bg-[#FFFFFF] pr-4 pl-11 text-sm text-[#161B22] placeholder:text-[#565D69]"
+                  className="h-12 w-full rounded-[3px] border border-[#161B22] bg-[#FFFFFF] pr-4 pl-11 text-sm text-[#161B22] placeholder:text-[#565D69] focus:border-[#3156D8]"
                 />
               </div>
 
@@ -103,7 +105,7 @@ export function FeatureDirectoryClient() {
                       aria-pressed={active}
                       onClick={() => setStatusFilter(status)}
                       className={cn(
-                        "border px-3 py-1.5 font-mono text-[11px] font-medium transition-colors cursor-pointer",
+                        "rounded-[3px] border px-3 py-1.5 font-mono text-[11px] font-medium transition-colors cursor-pointer",
                         active
                           ? "border-[#161B22] bg-[#161B22] text-white"
                           : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22] hover:border-[#3156D8]",
@@ -115,7 +117,7 @@ export function FeatureDirectoryClient() {
                 })}
               </div>
             </div>
-          </div>
+          </EditorialReveal>
         </div>
       </section>
 
@@ -124,7 +126,7 @@ export function FeatureDirectoryClient() {
         <div className="grid gap-10 lg:grid-cols-12">
           {/* Left Sticky Category Directory */}
           <aside className="lg:col-span-4">
-            <div className="lg:sticky lg:top-24 border border-[#DCDCD5] bg-[#F5F3EE] p-5 space-y-4">
+            <div className="lg:sticky lg:top-24 rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE] p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-[#DCDCD5] pb-3">
                 <span className="font-mono text-xs font-semibold text-[#161B22] uppercase">
                   Category Index
@@ -132,13 +134,13 @@ export function FeatureDirectoryClient() {
                 <span className="font-mono text-xs text-[#565D69]">16 Groups</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1" role="group" aria-label="Category filter">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1" role="group" aria-label="Category filter">
                 <button
                   type="button"
                   aria-pressed={activeCategoryId === "all"}
                   onClick={() => setActiveCategoryId("all")}
                   className={cn(
-                    "flex items-center justify-between px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer",
+                    "flex items-center justify-between rounded-[3px] px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer",
                     activeCategoryId === "all"
                       ? "bg-[#3156D8] text-white"
                       : "bg-[#FFFFFF] text-[#161B22] hover:bg-[#EFECE5]",
@@ -157,7 +159,7 @@ export function FeatureDirectoryClient() {
                       aria-pressed={selected}
                       onClick={() => setActiveCategoryId(cat.id)}
                       className={cn(
-                        "flex items-center justify-between px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer",
+                        "flex items-center justify-between rounded-[3px] px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer",
                         selected
                           ? "bg-[#161B22] text-white"
                           : "bg-transparent text-[#161B22] hover:bg-[#FFFFFF]",
@@ -175,7 +177,7 @@ export function FeatureDirectoryClient() {
           {/* Center Capability Ledger */}
           <div className="lg:col-span-8 space-y-12">
             {filteredCategories.length === 0 ? (
-              <div className="border border-[#DCDCD5] bg-[#F5F3EE] p-10 text-center space-y-3">
+              <div className="rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE] p-10 text-center space-y-3">
                 <p className="marketing-font-display text-lg font-semibold text-[#161B22]">
                   No documented capability matches “{query}”.
                 </p>
@@ -186,7 +188,7 @@ export function FeatureDirectoryClient() {
                     setStatusFilter("ALL");
                     setActiveCategoryId("all");
                   }}
-                  className="border border-[#161B22] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#161B22] cursor-pointer"
+                  className="rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#161B22] hover:bg-[#161B22] hover:text-white transition-colors cursor-pointer"
                 >
                   Reset Catalogue Filters
                 </button>
@@ -230,27 +232,27 @@ export function FeatureDirectoryClient() {
                             </div>
                             <ChevronDown
                               className={cn(
-                                "mt-1 size-4 shrink-0 text-[#565D69] transition-transform",
+                                "mt-1 size-4 shrink-0 text-[#565D69] transition-transform duration-200",
                                 isOpen && "rotate-180 text-[#3156D8]",
                               )}
                               aria-hidden="true"
                             />
                           </button>
 
-                          {isOpen && (
+                          <SmoothDisclosure open={isOpen}>
                             <div className="border-t border-[#DCDCD5] bg-[#F5F3EE] px-4 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                               <p className="max-w-xl text-xs leading-relaxed text-[#161B22]">
                                 {item.explanation}
                               </p>
                               <Link
                                 href={item.productRoute}
-                                className="inline-flex shrink-0 items-center gap-1.5 border border-[#161B22] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#161B22] hover:bg-[#3156D8] hover:border-[#3156D8] hover:text-white"
+                                className="inline-flex shrink-0 items-center gap-1.5 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#161B22] transition-colors hover:bg-[#3156D8] hover:border-[#3156D8] hover:text-white"
                               >
                                 <span>Open {item.productName}</span>
                                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
                               </Link>
                             </div>
-                          )}
+                          </SmoothDisclosure>
                         </div>
                       );
                     })}

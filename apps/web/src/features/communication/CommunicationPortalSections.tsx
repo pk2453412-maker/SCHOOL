@@ -106,7 +106,7 @@ export function CommunicationPortalSection({ mode }: { mode: CommunicationSectio
   };
 
   useEffect(() => {
-    void loadData();
+    void Promise.resolve().then(loadData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, logChannel]);
 

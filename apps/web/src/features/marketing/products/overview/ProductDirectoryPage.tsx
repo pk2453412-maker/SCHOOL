@@ -4,9 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@arclivo/ui";
+import { marketingRoutes } from "../../config/marketing-config";
+import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
 import { getProductEntry, getRelatedProductEntries } from "../../product-content/product-registry";
 import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
 
@@ -107,21 +111,21 @@ export function ProductDirectoryPage() {
             {/* Left 35% Directory Controls */}
             <div className="space-y-6 lg:col-span-5">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#3156D8] uppercase">
+                <span className="marketing-eyebrow">
                   The Architectural Directory
                 </span>
                 <AvailabilityPill status={entry.availability} detail={entry.availabilityDetail} />
               </div>
 
-              <h1 className="marketing-hero-h1 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 One platform.{" "}
-                <span className="marketing-font-serif italic font-normal text-[#3156D8]">
+                <span className="marketing-serif-emphasis text-[#3156D8]">
                   An entire school,
                 </span>{" "}
                 connected.
               </h1>
 
-              <p className="text-base leading-relaxed text-[#565D69]">
+              <p className="marketing-lead">
                 Select any architectural family below or click a wing on the floorplan plate to inspect connected departments, operational continuity, and dedicated product studios.
               </p>
 
@@ -129,7 +133,7 @@ export function ProductDirectoryPage() {
               <div
                 role="tablist"
                 aria-label="Platform capability families"
-                className="border border-[#DCDCD5] divide-y divide-[#DCDCD5] bg-[#F5F3EE]"
+                className="overflow-hidden rounded-[4px] border border-[#DCDCD5] divide-y divide-[#DCDCD5] bg-[#F5F3EE]"
               >
                 {platformFamilies.map((fam) => {
                   const active = fam.id === selectedFamilyId;
@@ -171,96 +175,81 @@ export function ProductDirectoryPage() {
 
             {/* Right 65% Orthogonal Top-Down Architectural Floorplan Plate */}
             <div className="space-y-6 lg:col-span-7">
-              <div className="border border-[#161B22] bg-[#F5F3EE]">
-                <div className="flex items-center justify-between border-b border-[#DCDCD5] bg-[#FFFFFF] px-4 py-2.5 text-[11px] font-mono text-[#565D69]">
+              <div className="overflow-hidden rounded-[4px] border border-[#161B22] bg-[#F5F3EE] shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] bg-[#FFFFFF] px-4 py-2.5 text-[11px] font-mono text-[#565D69]">
                   <span>ARCH-DIR · ORTHOGONAL FLOORPLAN PLATE</span>
                   <span className="text-[#161B22] font-semibold">
                     {activeFamily.number} · {activeFamily.name.toUpperCase()}
                   </span>
                 </div>
 
-                <div className="p-4 sm:p-6">
-                  <svg
-                    viewBox="0 0 640 400"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    role="img"
-                    aria-label="Architectural platform floorplan separating Manage, Educate, Connect, and Understand"
-                    className="h-auto w-full border border-[#DCDCD5] bg-[#FFFFFF]"
-                  >
-                    <defs>
-                      <pattern id="dir-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                        <path d="M20 0H0V20" stroke="#161B22" strokeOpacity="0.06" strokeWidth="0.7" />
-                      </pattern>
-                    </defs>
-                    <rect width="640" height="400" fill="url(#dir-grid)" />
-
-                    {/* Central Cross Corridor */}
-                    <line x1="315" y1="16" x2="315" y2="384" stroke="#DCDCD5" strokeWidth="1.5" strokeDasharray="4 4" />
-                    <line x1="16" y1="201" x2="624" y2="201" stroke="#DCDCD5" strokeWidth="1.5" strokeDasharray="4 4" />
-
+                {/* Responsive Top-Down Campus Quadrant Grid */}
+                <div
+                  role="img"
+                  aria-label="Architectural platform floorplan separating Manage, Educate, Connect, and Understand"
+                  className="relative p-4 sm:p-6 marketing-blueprint-grid"
+                >
+                  <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
                     {platformFamilies.map((fam) => {
                       const active = fam.id === selectedFamilyId;
                       return (
-                        <g
+                        <button
                           key={fam.id}
+                          type="button"
                           onClick={() => setSelectedFamilyId(fam.id)}
-                          className="cursor-pointer"
+                          className={cn(
+                            "relative flex flex-col justify-between rounded-[3px] border border-t-[5px] p-4 text-left transition-all cursor-pointer",
+                            active
+                              ? "border-[#3156D8] border-t-[#FFCB70] bg-[#161B22] text-white shadow-sm"
+                              : "border-[#161B22]/60 border-t-[#3156D8] bg-[#FFFFFF] text-[#161B22] hover:border-[#3156D8]",
+                          )}
                         >
-                          <rect
-                            x={fam.floorplanZone.x}
-                            y={fam.floorplanZone.y}
-                            width={fam.floorplanZone.w}
-                            height={fam.floorplanZone.h}
-                            fill={active ? "#161B22" : "#F5F3EE"}
-                            stroke={active ? "#3156D8" : "#161B22"}
-                            strokeWidth={active ? "2" : "1.1"}
-                          />
-                          <rect
-                            x={fam.floorplanZone.x}
-                            y={fam.floorplanZone.y}
-                            width={fam.floorplanZone.w}
-                            height="6"
-                            fill={active ? "#FFCB70" : "#3156D8"}
-                          />
-                          <text
-                            x={fam.floorplanZone.x + 16}
-                            y={fam.floorplanZone.y + 34}
-                            fill={active ? "#FFCB70" : "#3156D8"}
-                            fontSize="11"
-                            fontFamily="monospace"
-                            fontWeight="600"
-                          >
-                            WING {fam.number}
-                          </text>
-                          <text
-                            x={fam.floorplanZone.x + 16}
-                            y={fam.floorplanZone.y + 62}
-                            fill={active ? "#FFFFFF" : "#161B22"}
-                            fontSize="20"
-                            fontWeight="600"
-                          >
-                            {fam.name}
-                          </text>
-                          {fam.products.slice(0, 3).map((p, idx) => (
-                            <text
-                              key={p.route}
-                              x={fam.floorplanZone.x + 16}
-                              y={fam.floorplanZone.y + 94 + idx * 20}
-                              fill={active ? "#AEB6C1" : "#565D69"}
-                              fontSize="12"
-                            >
-                              · {p.title}
-                            </text>
-                          ))}
-                        </g>
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={cn(
+                                  "font-mono text-[11px] font-semibold",
+                                  active ? "text-[#FFCB70]" : "text-[#3156D8]",
+                                )}
+                              >
+                                WING {fam.number}
+                              </span>
+                              <span
+                                className={cn(
+                                  "size-2 rounded-full",
+                                  active ? "bg-[#BCE6CB]" : "bg-[#DCDCD5]",
+                                )}
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <p className="mt-1 marketing-font-display text-lg font-semibold">
+                              {fam.name}
+                            </p>
+                            <ul className="mt-2.5 space-y-1 text-xs">
+                              {fam.products.slice(0, 3).map((p) => (
+                                <li
+                                  key={p.route}
+                                  className={cn(
+                                    active ? "text-[#AEB6C1]" : "text-[#565D69]",
+                                  )}
+                                >
+                                  · {p.title}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </button>
                       );
                     })}
+                  </div>
 
-                    {/* Central Identity Hub Seal */}
-                    <circle cx="315" cy="201" r="24" fill="#FFFFFF" stroke="#3156D8" strokeWidth="2" />
-                    <circle cx="315" cy="201" r="10" fill="#BCE6CB" stroke="#161B22" strokeWidth="1.2" />
-                  </svg>
+                  {/* Center Campus Nexus Hub Seal on >=sm Viewports */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 sm:flex size-11 items-center justify-center rounded-full border-2 border-[#3156D8] bg-[#FFFFFF] shadow-sm"
+                  >
+                    <span className="size-4 rounded-full border border-[#161B22] bg-[#BCE6CB]" />
+                  </div>
                 </div>
               </div>
 
@@ -268,41 +257,43 @@ export function ProductDirectoryPage() {
               <div
                 role="tabpanel"
                 aria-label={`${activeFamily.name} product suite`}
-                className="border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-5"
+                className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 shadow-2xs"
               >
-                <div className="border-b border-[#DCDCD5] pb-4 space-y-1.5">
-                  <p className="font-mono text-[11px] font-semibold text-[#3156D8] uppercase">
-                    {activeFamily.number} / {activeFamily.name}
-                  </p>
-                  <p className="text-base font-medium text-[#161B22]">{activeFamily.tagline}</p>
-                  <p className="text-xs leading-relaxed text-[#565D69]">{activeFamily.useCase}</p>
-                </div>
+                <PlateSwitchPanel switchKey={activeFamily.id} className="space-y-5">
+                  <div className="border-b border-[#DCDCD5] pb-4 space-y-1.5">
+                    <p className="font-mono text-[11px] font-semibold text-[#3156D8] uppercase">
+                      {activeFamily.number} / {activeFamily.name}
+                    </p>
+                    <p className="text-base font-medium text-[#161B22]">{activeFamily.tagline}</p>
+                    <p className="text-xs leading-relaxed text-[#565D69]">{activeFamily.useCase}</p>
+                  </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {activeFamily.products.map((prod) => (
-                    <Link
-                      key={prod.route}
-                      href={prod.route}
-                      className="group flex flex-col justify-between border border-[#DCDCD5] bg-[#F5F3EE] p-4 transition-colors hover:border-[#3156D8] hover:bg-[#FFFFFF]"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="marketing-font-display text-sm font-semibold text-[#161B22] group-hover:text-[#3156D8]">
-                            {prod.title}
-                          </span>
-                          {prod.badge ? (
-                            <span className="border border-[#E3B252] bg-[#FFCB70]/40 px-1.5 py-0.5 font-mono text-[10px] text-[#3D2800]">
-                              {prod.badge}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {activeFamily.products.map((prod) => (
+                      <Link
+                        key={prod.route}
+                        href={prod.route}
+                        className="group flex flex-col justify-between rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-4 transition-colors hover:border-[#3156D8] hover:bg-[#FFFFFF]"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="marketing-font-display text-sm font-semibold text-[#161B22] group-hover:text-[#3156D8]">
+                              {prod.title}
                             </span>
-                          ) : (
-                            <ArrowUpRight className="size-3.5 text-[#565D69] group-hover:text-[#3156D8]" aria-hidden="true" />
-                          )}
+                            {prod.badge ? (
+                              <span className="rounded-[2px] border border-[#E3B252] bg-[#FFCB70]/40 px-1.5 py-0.5 font-mono text-[10px] text-[#3D2800]">
+                                {prod.badge}
+                              </span>
+                            ) : (
+                              <ArrowUpRight className="size-3.5 text-[#565D69] group-hover:text-[#3156D8]" aria-hidden="true" />
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs text-[#565D69]">{prod.summary}</p>
                         </div>
-                        <p className="mt-1 text-xs text-[#565D69]">{prod.summary}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+                      </Link>
+                    ))}
+                  </div>
+                </PlateSwitchPanel>
               </div>
             </div>
           </div>
@@ -311,18 +302,25 @@ export function ProductDirectoryPage() {
 
       {/* Architectural Interoperability Story Band */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-20">
-          <div className="grid gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-4 space-y-2">
-              <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
-                Platform Continuity
-              </span>
-              <h2 className="marketing-h3 text-[#161B22]">
-                Shared data without shared vulnerability.
-              </h2>
+        <div className="marketing-container py-16 lg:py-24">
+          <EditorialReveal className="grid gap-10 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="space-y-2">
+                <span className="marketing-eyebrow">
+                  Platform Continuity
+                </span>
+                <h2 className="marketing-h3 text-[#161B22]">
+                  Shared data without shared vulnerability.
+                </h2>
+              </div>
+              <EditorialImage
+                photo={editorialPhotos["campus-library-collaboration"]}
+                sizes={editorialImageSizes.half}
+                className="aspect-[16/10] w-full"
+              />
             </div>
 
-            <div className="grid gap-6 sm:grid-cols-3 lg:col-span-8">
+            <div className="grid gap-6 sm:grid-cols-3 lg:grid-cols-1 lg:col-span-7">
               {[
                 {
                   title: "Connected Admissions-to-Alumni Chain",
@@ -337,7 +335,10 @@ export function ProductDirectoryPage() {
                   body: "School custom domains publish curated CMS websites and direct app installation guides without opening internal ERP directories.",
                 },
               ].map((block) => (
-                <div key={block.title} className="border-t-2 border-[#161B22] pt-4 space-y-2">
+                <div
+                  key={block.title}
+                  className="rounded-[3px] border border-[#DCDCD5] border-t-2 border-t-[#161B22] bg-[#FFFFFF] p-5 space-y-2"
+                >
                   <h3 className="marketing-font-display text-base font-semibold text-[#161B22]">
                     {block.title}
                   </h3>
@@ -345,7 +346,7 @@ export function ProductDirectoryPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </EditorialReveal>
         </div>
       </section>
 
@@ -357,6 +358,8 @@ export function ProductDirectoryPage() {
         description={entry.longDescription}
         primaryLabel={entry.ctaLabel}
         primaryHref={entry.ctaHref}
+        secondaryLabel="Browse All Capabilities"
+        secondaryHref={marketingRoutes.features}
       />
     </main>
   );

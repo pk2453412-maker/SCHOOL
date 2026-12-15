@@ -28,8 +28,30 @@ export const marketingRoutes = {
   pricing: "/pricing",
   templates: "/templates",
   demo: "/demo",
+  demoSchool: "/demo/school",
+  studio: "/studio",
+  studioWebsite: "/studio/website",
+  studioMobileApp: "/studio/mobile-app",
+  tour: "/tour",
+  tools: "/tools",
+  toolsReadiness: "/tools/readiness",
+  toolsSoftwareCost: "/tools/software-cost",
+  toolsFeeCalculator: "/tools/fee-calculator",
+  toolsErpSelector: "/tools/erp-selector",
+  toolsWebsiteAudit: "/tools/website-audit",
+  compare: "/compare",
   bookDemo: "/book-demo",
   about: "/about",
+  vision: "/company/vision",
+  technology: "/technology",
+  brandCenter: "/brand",
+  changelog: "/changelog",
+  roadmap: "/roadmap",
+  implementation: "/implementation",
+  docs: "/docs",
+  gettingStarted: "/getting-started",
+  academy: "/academy",
+  customers: "/customers",
   contact: "/contact",
   security: "/security",
   helpCenter: "/help",
@@ -40,6 +62,7 @@ export const marketingRoutes = {
   dataProtection: "/data-protection",
   refundPolicy: "/refund-policy",
   systemStatus: "/status",
+  systemStatusIncidents: "/status/incidents",
   sections: {
     campus: "/#campus",
     overview: "/#platform-overview",
@@ -115,29 +138,64 @@ export const marketingTopNavigation: readonly TopNavigationItem[] = [
 
 export const marketingResourceLinks: readonly SolutionNavEntry[] = [
   {
+    title: "Personalized School Studio",
+    subtitle: "Customize your school name, logo crest, palette, website & mobile app preview",
+    href: "/studio",
+  },
+  {
+    title: "Live Role-Based ERP Demo",
+    subtitle: "Experience Arclivo Demo Academy across 7 isolated roles safely",
+    href: "/demo/school",
+  },
+  {
+    title: "10-Chapter Guided Tour",
+    subtitle: "Interactive architectural walkthrough filtered by school leadership roles",
+    href: "/tour",
+  },
+  {
+    title: "Free School Management Tools",
+    subtitle: "Readiness audit, fee calculator, ERP selector, cost & website audit",
+    href: "/tools",
+  },
+  {
+    title: "Product & Architecture Compare",
+    subtitle: "Side-by-side comparison of manual tools, point utilities & Connected Campus",
+    href: "/compare",
+  },
+  {
     title: "Website Template Gallery",
     subtitle: "Inspect 20 school website designs and interactive theme sandboxes",
     href: "/templates",
   },
   {
-    title: "Guided Interactive Demo",
-    subtitle: "Walk through 8 role-scoped workflows using synthetic data",
-    href: "/demo",
+    title: "Documentation Archive",
+    subtitle: "Structured architecture, ERP, Website Builder, and role access guides",
+    href: "/docs",
+  },
+  {
+    title: "Arclivo Video Academy",
+    subtitle: "Step-by-step transcripts, lesson scripts, and role training curricula",
+    href: "/academy",
+  },
+  {
+    title: "Implementation Journey",
+    subtitle: "10-stage institutional launch blueprint with downloadable checklists",
+    href: "/implementation",
+  },
+  {
+    title: "Help Center & FAQ",
+    subtitle: "Operational troubleshooting across 13 campus categories and instant answers",
+    href: "/help",
+  },
+  {
+    title: "Product Changelog",
+    subtitle: "Truthful evolution journal grounded in repository releases and build gates",
+    href: "/changelog",
   },
   {
     title: "Resources & Editorial Journal",
     subtitle: "Deep guides on school ERP, fee accounting, and safe rollouts",
     href: "/resources",
-  },
-  {
-    title: "Help Center",
-    subtitle: "Step-by-step operational documentation across 13 campus categories",
-    href: "/help",
-  },
-  {
-    title: "Frequently Asked Questions",
-    subtitle: "Direct answers covering multi-tenancy, mobile readiness, and pricing",
-    href: "/faq",
   },
 ];
 
@@ -148,14 +206,29 @@ export const marketingCompanyLinks: readonly SolutionNavEntry[] = [
     href: "/about",
   },
   {
+    title: "Mission & Vision Manifesto",
+    subtitle: "Calm institutional software principles without exaggerated promises",
+    href: "/company/vision",
+  },
+  {
+    title: "Platform Technology",
+    subtitle: "Interactive architecture explorer across multi-tenant web and mobile layers",
+    href: "/technology",
+  },
+  {
     title: "Security & Trust Center",
-    subtitle: "PostgreSQL RLS isolation, private storage, and child safeguarding",
+    subtitle: "PostgreSQL RLS isolation, capability registry, and responsible disclosure",
     href: "/security",
   },
   {
-    title: "Contact Our Team",
-    subtitle: "Route product, pricing, website, multi-campus, or support questions",
-    href: "/contact",
+    title: "Brand & Media Center",
+    subtitle: "Approved twin-wing SVG marks, tokens, and usage spacing rules",
+    href: "/brand",
+  },
+  {
+    title: "Public Roadmap & Status",
+    subtitle: "Transparent delivery outlook alongside live database health checks",
+    href: "/roadmap",
   },
 ];
 

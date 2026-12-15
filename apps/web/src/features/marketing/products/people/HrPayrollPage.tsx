@@ -9,7 +9,8 @@ import { ContextualConversionBand } from "../../shared/ContextualConversionBand"
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
 import { editorialPhotos } from "../../content/editorial-photos";
-import { EditorialImage } from "../../shared/EditorialImage";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 const lifecycleStages = [
   { step: "01", title: "Onboarding", summary: "Capture verified identity profiles, qualifications, and employment contract terms cleanly." },
@@ -78,7 +79,7 @@ export function HrPayrollPage() {
           />
 
           <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-6 lg:col-span-6">
+            <EditorialReveal className="space-y-6 lg:col-span-6">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#9A3412] uppercase">
                   People Behind Every School
@@ -86,26 +87,26 @@ export function HrPayrollPage() {
                 <AvailabilityPill status={entry.availability} />
               </div>
 
-              <h1 className="marketing-hero-h1 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 Support the people who make education{" "}
-                <span className="marketing-font-serif italic font-normal text-[#9A3412]">
+                <span className="marketing-serif-emphasis text-[#9A3412]">
                   possible.
                 </span>
               </h1>
 
-              <p className="max-w-xl text-base leading-relaxed text-[#565D69]">
+              <p className="max-w-xl marketing-lead">
                 Schools run on dedicated educators, counselors, librarians, bus coordinators, and office teams. Arclivo brings staffing structures, attendance, approved leaves, and private payroll runs under one respectful workspace.
               </p>
-            </div>
+            </EditorialReveal>
 
             {/* Organizational Hierarchy & Department Blueprint */}
-            <div className="border border-[#161B22] bg-[#FFFFFF] p-6 lg:col-span-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-[#DCDCD5] pb-3 font-mono text-[11px] text-[#565D69]">
+            <EditorialReveal delay={0.08} className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-6 lg:col-span-6 space-y-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3 font-mono text-[11px] text-[#565D69]">
                 <span>PEOPLE WORKSPACE · INSTITUTIONAL CHART SPEC</span>
                 <span className="text-[#9A3412] font-semibold">Privacy Protected</span>
               </div>
 
-              <div className="border border-[#161B22] bg-[#161B22] p-4 text-white text-center">
+              <div className="rounded-[3px] border border-[#161B22] bg-[#161B22] p-4 text-white text-center">
                 <span className="font-mono text-[10px] text-[#FFCB70] uppercase">Principal &amp; Campus Leadership</span>
                 <p className="mt-1 marketing-font-display text-base font-semibold">School Organization Directory</p>
               </div>
@@ -116,20 +117,20 @@ export function HrPayrollPage() {
                   { dept: "Operations Desk", scope: "Transport, Library & Stores" },
                   { dept: "Finance & HR", scope: "Leave Sync & Payroll Approval" },
                 ].map((unit) => (
-                  <div key={unit.dept} className="border border-[#9A3412]/40 bg-[#F9F8F4] p-4 space-y-1">
+                  <div key={unit.dept} className="rounded-[3px] border border-[#9A3412]/35 bg-[#F9F8F4] p-4 space-y-1">
                     <p className="font-semibold text-[#161B22]">{unit.dept}</p>
                     <p className="text-[#565D69]">{unit.scope}</p>
                   </div>
                 ))}
               </div>
-            </div>
+            </EditorialReveal>
           </div>
         </div>
       </section>
 
       {/* Interactive 6-Stage Employee Lifecycle */}
       <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container py-16 lg:py-22 space-y-8">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 space-y-8">
           <div className="space-y-2">
             <span className="font-mono text-xs font-semibold text-[#9A3412] uppercase">
               Employee Lifecycle Continuum
@@ -152,9 +153,9 @@ export function HrPayrollPage() {
                 aria-selected={idx === activeLifecycleIdx}
                 onClick={() => setActiveLifecycleIdx(idx)}
                 className={cn(
-                  "border p-3.5 text-left transition-colors cursor-pointer",
+                  "rounded-[3px] border p-3.5 text-left transition-colors cursor-pointer",
                   idx === activeLifecycleIdx
-                    ? "border-[#9A3412] bg-[#9A3412] text-white"
+                    ? "border-[#9A3412] bg-[#9A3412] text-white shadow-xs"
                     : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#9A3412]",
                 )}
               >
@@ -164,19 +165,21 @@ export function HrPayrollPage() {
             ))}
           </div>
 
-          <div className="border border-[#161B22] bg-[#F5F3EE] p-6">
-            <span className="font-mono text-xs font-semibold text-[#9A3412]">
-              STAGE {currentStage.step} · {currentStage.title.toUpperCase()}
-            </span>
-            <p className="mt-2 text-base text-[#161B22]">{currentStage.summary}</p>
+          <div className="rounded-[4px] border border-[#161B22] bg-[#F5F3EE] p-6">
+            <PlateSwitchPanel switchKey={currentStage.step}>
+              <span className="font-mono text-xs font-semibold text-[#9A3412]">
+                STAGE {currentStage.step} · {currentStage.title.toUpperCase()}
+              </span>
+              <p className="mt-2 text-base text-[#161B22]">{currentStage.summary}</p>
+            </PlateSwitchPanel>
           </div>
-        </div>
+        </EditorialReveal>
       </section>
 
       {/* 3-Role Perspective Switcher */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-22 grid gap-10 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-4">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 grid gap-10 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-5 lg:col-span-5">
             <span className="font-mono text-xs font-semibold text-[#9A3412] uppercase">
               Role-Based Confidentiality
             </span>
@@ -191,7 +194,7 @@ export function HrPayrollPage() {
                   aria-pressed={role === activeRole}
                   onClick={() => setActiveRole(role)}
                   className={cn(
-                    "border px-4 py-3 text-left text-sm font-semibold cursor-pointer transition-colors",
+                    "rounded-[3px] border px-4 py-3 text-left text-sm font-semibold cursor-pointer transition-colors",
                     role === activeRole
                       ? "border-[#161B22] bg-[#161B22] text-white"
                       : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22] hover:border-[#9A3412]",
@@ -201,40 +204,43 @@ export function HrPayrollPage() {
                 </button>
               ))}
             </div>
+
+            <EditorialImage
+              photo={editorialPhotos["school-teacher-team"]}
+              sizes={editorialImageSizes.half}
+              className="aspect-[16/10] w-full"
+              imageClassName="object-[center_42%]"
+            />
           </div>
 
-          <div className="border border-[#161B22] bg-[#FFFFFF] p-7 lg:col-span-8 space-y-6">
-            <div className="border-b border-[#DCDCD5] pb-4">
-              <p className="font-mono text-xs text-[#9A3412] uppercase">{activeRole} Seat</p>
-              <h3 className="mt-1 marketing-font-display text-xl font-semibold text-[#161B22]">
-                {currentRoleView.focus}
-              </h3>
-            </div>
+          <div className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-7 lg:col-span-7 shadow-2xs">
+            <PlateSwitchPanel switchKey={activeRole} className="space-y-6">
+              <div className="border-b border-[#DCDCD5] pb-4">
+                <p className="font-mono text-xs text-[#9A3412] uppercase">{activeRole} Seat</p>
+                <h3 className="mt-1 marketing-font-display text-xl font-semibold text-[#161B22]">
+                  {currentRoleView.focus}
+                </h3>
+              </div>
 
-            <ul className="space-y-3">
-              {currentRoleView.points.map((pt) => (
-                <li key={pt} className="flex items-start gap-2.5 text-sm text-[#161B22]">
-                  <span className="mt-1.5 size-1.5 shrink-0 bg-[#9A3412]" aria-hidden="true" />
-                  <span>{pt}</span>
-                </li>
-              ))}
-            </ul>
+              <ul className="space-y-3">
+                {currentRoleView.points.map((pt) => (
+                  <li key={pt} className="flex items-start gap-2.5 text-sm text-[#161B22]">
+                    <span className="mt-1.5 size-1.5 shrink-0 bg-[#9A3412]" aria-hidden="true" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
 
-            <div className="flex items-start gap-3 border border-[#DCDCD5] bg-[#F5F3EE] p-4 text-xs text-[#565D69]">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#9A3412]" aria-hidden="true" />
-              <span>
-                <strong className="text-[#161B22]">Privacy &amp; Compliance Boundary: </strong>
-                {currentRoleView.boundary} Note: Schools remain responsible for reviewing local regional tax and statutory filings prior to live payroll disbursement.
-              </span>
-            </div>
+              <div className="flex items-start gap-3 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-4 text-xs text-[#565D69]">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#9A3412]" aria-hidden="true" />
+                <span>
+                  <strong className="text-[#161B22]">Privacy &amp; Compliance Boundary: </strong>
+                  {currentRoleView.boundary} Note: Schools remain responsible for reviewing local regional tax and statutory filings prior to live payroll disbursement.
+                </span>
+              </div>
+            </PlateSwitchPanel>
           </div>
-          <EditorialImage
-            photo={editorialPhotos["school-teacher-team"]}
-            sizes="(min-width: 1440px) 870px, (min-width: 1024px) 61vw, calc(100vw - 2.5rem)"
-            className="aspect-[3/2] sm:aspect-video lg:col-span-8 lg:col-start-5"
-            imageClassName="object-[center_42%]"
-          />
-        </div>
+        </EditorialReveal>
       </section>
 
       <ProductCrossNavigation related={related} />

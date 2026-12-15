@@ -25,6 +25,18 @@ export const editorialPhotos = {
     width: 1448,
     height: 1086,
   },
+  "student-evening-study": {
+    src: "/marketing/images/homepage/student-evening-study.webp",
+    alt: "A secondary-school student writes homework in an open notebook at an evening study desk beside a closed laptop.",
+    width: 1448,
+    height: 1086,
+  },
+  "principal-evening-review": {
+    src: "/marketing/images/homepage/principal-evening-review.webp",
+    alt: "A school principal reviews institutional folders at a wooden desk in warm late-afternoon light.",
+    width: 1448,
+    height: 1086,
+  },
   "school-administration-office": {
     src: "/marketing/images/erp/school-administration-office.webp",
     alt: "A school administrator works beside a laptop and organized documents.",
@@ -52,6 +64,42 @@ export const editorialPhotos = {
   "template-international-school": {
     src: "/marketing/images/website-templates/template-international-school.webp",
     alt: "A modern campus with deep overhangs, louvres and a planted courtyard.",
+    width: 1600,
+    height: 900,
+  },
+  "template-stem-laboratory": {
+    src: "/marketing/images/website-templates/template-stem-laboratory.webp",
+    alt: "Two students adjust an optical microscope at a sunlit school laboratory bench as a teacher observes.",
+    width: 1600,
+    height: 900,
+  },
+  "template-boarding-campus": {
+    src: "/marketing/images/website-templates/template-boarding-campus.webp",
+    alt: "A serene sandstone residential school quadrangle with arched stone colonnades and mature shade trees.",
+    width: 1600,
+    height: 900,
+  },
+  "template-montessori-room": {
+    src: "/marketing/images/website-templates/template-montessori-room.webp",
+    alt: "Young learners work with wooden Montessori rods alongside a teacher in a sunlit natural-wood classroom.",
+    width: 1600,
+    height: 900,
+  },
+  "template-sports-campus": {
+    src: "/marketing/images/website-templates/template-sports-campus.webp",
+    alt: "A school athletic clay running track and green playing field beside a shaded concrete pavilion.",
+    width: 1600,
+    height: 900,
+  },
+  "template-community-school": {
+    src: "/marketing/images/website-templates/template-community-school.webp",
+    alt: "A warm terracotta and cream community school courtyard shaded by a mature mango tree.",
+    width: 1600,
+    height: 900,
+  },
+  "campus-library-collaboration": {
+    src: "/marketing/images/campus/campus-library-collaboration.webp",
+    alt: "Students and faculty collaborate at wooden reading tables inside a sunlit school library pavilion.",
     width: 1600,
     height: 900,
   },
@@ -177,8 +225,10 @@ export const editorialPhotos = {
   },
   "school-fee-records": {
     src: "/marketing/images/resources/school-fee-records.webp",
-    alt: "Receipts and labelled-free folders are arranged on a school office desk.",
+    alt: "Receipts and unlabelled folders are arranged on a school office desk.",
     width: 1536,
     height: 1024,
   },
 } satisfies Record<string, EditorialPhoto>;
+
+export type EditorialPhotoKey = keyof typeof editorialPhotos;

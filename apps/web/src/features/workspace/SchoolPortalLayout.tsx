@@ -40,8 +40,10 @@ export function SchoolPortalLayout({
 
 
   useEffect(() => {
-    setFavoriteModuleKeys(workspace.favoriteModuleKeys);
-    setCollapsed(workspace.sidebarCollapsed);
+    void Promise.resolve().then(() => {
+      setFavoriteModuleKeys(workspace.favoriteModuleKeys);
+      setCollapsed(workspace.sidebarCollapsed);
+    });
   }, [workspace.context.schoolId, workspace.favoriteModuleKeys, workspace.sidebarCollapsed]);
 
   const handleToggleCollapsed = async () => {

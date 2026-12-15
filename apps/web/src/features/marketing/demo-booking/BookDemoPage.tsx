@@ -200,14 +200,14 @@ export function BookDemoPage() {
           />
           <div className="mt-4 grid gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
+              <p className="marketing-eyebrow">
                 01 / Institutional Walkthrough
               </p>
-              <h1 className="marketing-hero-h1 mt-3 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact mt-3 text-[#161B22]">
                 Schedule a structured campus consultation.
               </h1>
             </div>
-            <p className="text-base leading-relaxed text-[#565D69] lg:col-span-4">
+            <p className="marketing-lead lg:col-span-4">
               Share your institution profile and priority workflows. An implementation specialist reviews your request and confirms a tailored walkthrough time by email or phone.
             </p>
           </div>
@@ -219,7 +219,7 @@ export function BookDemoPage() {
           {/* LEFT BRIEF */}
           <aside className="space-y-6 lg:col-span-5">
             {(initialContext.plan || initialContext.template || initialContext.students) ? (
-              <div className="border border-[#3156D8]/35 bg-[#FFFFFF] p-6">
+              <div className="rounded-[4px] border border-[#3156D8]/35 bg-[#FFFFFF] p-6 shadow-2xs">
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">Attached Context</p>
                 <h2 className="marketing-font-display mt-2 text-lg font-semibold text-[#161B22]">
                   Carried from your exploration
@@ -251,7 +251,7 @@ export function BookDemoPage() {
               </div>
             ) : null}
 
-            <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-6 sm:p-8">
+            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 shadow-2xs sm:p-8">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">What We Cover</p>
               <h2 className="marketing-h3 mt-2 text-[#161B22]">
                 Designed around your school operations.
@@ -305,7 +305,7 @@ export function BookDemoPage() {
               <div
                 role="status"
                 aria-live="polite"
-                className="border border-[#0F766E]/35 bg-[#FFFFFF] p-8 sm:p-10"
+                className="rounded-[4px] border border-[#0F766E]/35 bg-[#FFFFFF] p-8 shadow-2xs sm:p-10"
               >
                 <div className="flex items-center gap-3">
                   <CheckCircle2 className="h-7 w-7 text-[#0F766E]" aria-hidden="true" />
@@ -320,7 +320,7 @@ export function BookDemoPage() {
                   Your walkthrough inquiry has been saved in the Arclivo onboarding queue. Consultation timing remains <strong>Pending Specialist Confirmation</strong> until our team confirms directly with you.
                 </p>
 
-                <dl className="mt-6 grid gap-4 rounded-xl border border-[#DCDCD5] bg-[#F5F3EE] p-5 sm:grid-cols-2">
+                <dl className="mt-6 grid gap-4 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-5 sm:grid-cols-2">
                   <div>
                     <dt className="text-xs font-medium uppercase tracking-wide text-[#565D69]">
                       Reference Number
@@ -342,13 +342,13 @@ export function BookDemoPage() {
                 <div className="mt-8 flex flex-wrap items-center gap-4">
                   <Link
                     href="/demo"
-                    className="rounded-full bg-[#3156D8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2746B9]"
+                    className="rounded-[3px] bg-[#3156D8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2746B9]"
                   >
                     Explore Product Demo
                   </Link>
                   <Link
                     href="/templates"
-                    className="rounded-full border border-[#DCDCD5] bg-[#FFFFFF] px-5 py-2.5 text-sm font-semibold text-[#161B22] hover:border-[#161B22]"
+                    className="rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] px-5 py-2.5 text-sm font-semibold text-[#161B22] hover:border-[#161B22]"
                   >
                     Browse Website Templates
                   </Link>
@@ -365,12 +365,12 @@ export function BookDemoPage() {
               <form
                 onSubmit={handleSubmit}
                 noValidate
-                className="space-y-8 rounded-2xl border border-[#DCDCD5] bg-[#FFFFFF] p-6 sm:p-10"
+                className="space-y-8 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 shadow-2xs sm:p-10"
               >
                 {errorMessage ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-3 rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-sm text-[#991B1B]"
+                    className="flex items-start gap-3 rounded-[3px] border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-sm text-[#991B1B]"
                   >
                     <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                     <span>{errorMessage}</span>
@@ -407,7 +407,7 @@ export function BookDemoPage() {
                         maxLength={120}
                         value={contactName}
                         onChange={(e) => setContactName(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                         placeholder="Dr. Meera Kulkarni"
                       />
                     </div>
@@ -422,7 +422,7 @@ export function BookDemoPage() {
                         maxLength={80}
                         value={contactRole}
                         onChange={(e) => setContactRole(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                         placeholder="Principal / Director / IT Head"
                       />
                     </div>
@@ -437,7 +437,7 @@ export function BookDemoPage() {
                         maxLength={254}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                         placeholder="principal@institution.edu"
                       />
                     </div>
@@ -453,7 +453,7 @@ export function BookDemoPage() {
                         maxLength={32}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                         placeholder="+91 98000 00000"
                       />
                     </div>
@@ -477,7 +477,7 @@ export function BookDemoPage() {
                         maxLength={160}
                         value={schoolName}
                         onChange={(e) => setSchoolName(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                         placeholder="Sunrise Public School"
                       />
                     </div>
@@ -492,7 +492,7 @@ export function BookDemoPage() {
                         maxLength={80}
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                       />
                     </div>
                     <div>
@@ -506,7 +506,7 @@ export function BookDemoPage() {
                         maxLength={80}
                         value={stateProvince}
                         onChange={(e) => setStateProvince(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                       />
                     </div>
                     <div>
@@ -517,7 +517,7 @@ export function BookDemoPage() {
                         id="demo-school-type"
                         value={schoolType}
                         onChange={(e) => setSchoolType(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                       >
                         <option value="K-12 Private / Independent">K-12 Private / Independent</option>
                         <option value="International Curriculum">International Curriculum</option>
@@ -581,7 +581,7 @@ export function BookDemoPage() {
                             onClick={() => toggleInterest(option.id)}
                             aria-pressed={checked}
                             className={cn(
-                              "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+                              "rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                               checked
                                 ? "border-[#3156D8] bg-[#3156D8] text-white"
                                 : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22] hover:border-[#161B22]",
@@ -604,7 +604,7 @@ export function BookDemoPage() {
                         maxLength={120}
                         value={existingSoftware}
                         onChange={(e) => setExistingSoftware(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                         placeholder="Spreadsheets / Legacy ERP"
                       />
                     </div>
@@ -618,7 +618,7 @@ export function BookDemoPage() {
                         onChange={(e) =>
                           setPreferredContactMethod(e.target.value as "EMAIL" | "PHONE" | "WHATSAPP_INQUIRY")
                         }
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                       >
                         <option value="EMAIL">Work Email</option>
                         <option value="PHONE">Direct Phone Call</option>
@@ -634,7 +634,7 @@ export function BookDemoPage() {
                         type="date"
                         value={preferredConsultationDate}
                         onChange={(e) => setPreferredConsultationDate(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                        className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-2 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                       />
                     </div>
                   </div>
@@ -649,7 +649,7 @@ export function BookDemoPage() {
                       maxLength={1500}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                       placeholder="Academic session start dates, migration questions, custom domain or white-label app priorities..."
                     />
                   </div>
@@ -693,7 +693,7 @@ export function BookDemoPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#3156D8] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#2746B9] disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-[3px] bg-[#3156D8] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#2746B9] disabled:opacity-60 cursor-pointer"
                   >
                     {submitting ? "Recording Request..." : "Request Consultation"}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />

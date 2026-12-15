@@ -42,7 +42,7 @@ export function ParentLeavePanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal)
+    void Promise.resolve().then(() => load(controller.signal))
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(

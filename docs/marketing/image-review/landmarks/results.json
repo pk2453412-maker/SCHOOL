@@ -1,0 +1,21 @@
+{
+  "origin": "http://localhost:3102",
+  "results": [
+    {
+      "route": "/book-demo",
+      "main": 1,
+      "h1": 1,
+      "title": "Book a Consultation — Arclivo School Cloud",
+      "canonical": "http://localhost:3000/book-demo"
+    },
+    {
+      "route": "/templates",
+      "main": 1,
+      "h1": 1,
+      "title": "School Website Templates Gallery — Arclivo School Cloud",
+      "canonical": "http://localhost:3000/templates"
+    }
+  ],
+  "errors": [],
+  "consoleMessages": []
+}

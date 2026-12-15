@@ -9,7 +9,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
 
   return (
-    <ThemeProvider>
+    <ThemeProvider suppressScriptTagWarning={process.env.NODE_ENV === "development"}>
       <MotionConfig reducedMotion="user">
         <TooltipProvider delayDuration={500}>
           <QueryClientProvider client={queryClient}>

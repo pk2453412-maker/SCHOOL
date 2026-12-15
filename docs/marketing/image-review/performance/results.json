@@ -1,0 +1,46 @@
+{
+  "origin": "http://localhost:3102",
+  "results": [
+    {
+      "width": 390,
+      "lcp": 224,
+      "cls": 0.0015153523056535118,
+      "scrollY": 0,
+      "transferBytes": 732210,
+      "photoResources": [],
+      "photo": {
+        "currentSrc": "http://localhost:3102/_next/image?url=%2Fmarketing%2Fimages%2Fhomepage%2Fconnected-school-campus.webp&w=384&q=75",
+        "renderedWidth": 335,
+        "naturalWidth": 362,
+        "encodedBodyBytes": 20952,
+        "transferBytes": 21252
+      }
+    },
+    {
+      "width": 1440,
+      "lcp": 148,
+      "cls": 0.0012140467579768134,
+      "scrollY": 0,
+      "transferBytes": 1075086,
+      "photoResources": [
+        {
+          "url": "http://localhost:3102/_next/image?url=%2Fmarketing%2Fimages%2Fhomepage%2Fconnected-school-campus.webp&w=1920&q=75",
+          "encodedBodyBytes": 252790
+        },
+        {
+          "url": "http://localhost:3102/_next/image?url=%2Fmarketing%2Fimages%2Fhomepage%2Fschool-morning-arrival.webp&w=640&q=75",
+          "encodedBodyBytes": 50350
+        }
+      ],
+      "photo": {
+        "currentSrc": "http://localhost:3102/_next/image?url=%2Fmarketing%2Fimages%2Fhomepage%2Fconnected-school-campus.webp&w=1920&q=75",
+        "renderedWidth": 1324,
+        "naturalWidth": 1150,
+        "encodedBodyBytes": 252790,
+        "transferBytes": 253090
+      }
+    }
+  ],
+  "errors": [],
+  "consoleMessages": []
+}

@@ -9,6 +9,7 @@ import { ContextualConversionBand } from "../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../shared/ProductCrossNavigation";
 import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialReveal, PlateSwitchPanel } from "../motion/MarketingMotion";
 import { EditorialImage, editorialImageSizes } from "../shared/EditorialImage";
 
 const campusPhotos = {
@@ -89,7 +90,7 @@ export function SchoolGroupsSolutionPage() {
           />
 
           <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
-            <div className="space-y-6 lg:col-span-5">
+            <EditorialReveal className="space-y-6 lg:col-span-5">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#BCE6CB] uppercase">
                   The Connected Campus Network
@@ -97,9 +98,9 @@ export function SchoolGroupsSolutionPage() {
                 <AvailabilityPill status={entry.availability} dark />
               </div>
 
-              <h1 className="marketing-hero-h1 text-white">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-white">
                 Many institutions.{" "}
-                <span className="marketing-font-serif italic font-normal text-[#BCE6CB]">
+                <span className="marketing-serif-emphasis text-[#BCE6CB]">
                   One connected
                 </span>{" "}
                 foundation.
@@ -108,11 +109,11 @@ export function SchoolGroupsSolutionPage() {
               <p className="text-base leading-relaxed text-[#AEB6C1]">
                 Education trusts run multiple sister schools without forcing every institution into identical branding, shared student pools, or messy duplicate deployments. Each campus keeps its own website, logo, app identity, and isolated data perimeter.
               </p>
-            </div>
+            </EditorialReveal>
 
             {/* Interactive Three-Campus Topology Plate */}
-            <div className="border border-[#2C3442] bg-[#1E2530] p-6 lg:col-span-7 space-y-6">
-              <div className="border border-[#FFCB70] bg-[#12161D] p-5 text-center space-y-1">
+            <EditorialReveal delay={0.08} className="rounded-[4px] border border-[#2C3442] bg-[#1E2530] p-6 lg:col-span-7 space-y-6 shadow-xl">
+              <div className="rounded-[3px] border border-[#FFCB70] bg-[#12161D] p-5 text-center space-y-1">
                 <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#FFCB70] uppercase">
                   Authorized Multi-School Platform Foundation
                 </span>
@@ -137,9 +138,9 @@ export function SchoolGroupsSolutionPage() {
                       aria-selected={selected}
                       onClick={() => setSelectedCampusId(campus.id)}
                       className={cn(
-                        "marketing-dark-focus flex flex-col justify-between border p-4 text-left cursor-pointer transition-colors",
+                        "marketing-dark-focus flex flex-col justify-between rounded-[3px] border p-4 text-left cursor-pointer transition-colors",
                         selected
-                          ? "border-white bg-[#FFFFFF] text-[#161B22]"
+                          ? "border-white bg-[#FFFFFF] text-[#161B22] shadow-xs"
                           : "border-[#2C3442] bg-[#12161D] text-white hover:border-[#728EF5]",
                       )}
                     >
@@ -165,71 +166,73 @@ export function SchoolGroupsSolutionPage() {
               <div
                 role="tabpanel"
                 aria-label={`${activeCampus.name} configuration preview`}
-                className="min-w-0 border border-[#2C3442] bg-[#12161D] p-5 space-y-4"
+                className="min-w-0 rounded-[3px] border border-[#2C3442] bg-[#12161D] p-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C3442] pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="size-3"
-                      style={{ backgroundColor: activeCampus.accentHex }}
-                      aria-hidden="true"
+                <PlateSwitchPanel switchKey={activeCampus.id} className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C3442] pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="size-3 rounded-[2px]"
+                        style={{ backgroundColor: activeCampus.accentHex }}
+                        aria-hidden="true"
+                      />
+                      <span className="marketing-font-display text-base font-semibold text-white">
+                        {activeCampus.name}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] text-[#BCE6CB] [overflow-wrap:anywhere]">
+                      {activeCampus.domain}
+                    </span>
+                  </div>
+
+                  <figure className="space-y-2">
+                    <EditorialImage
+                      photo={campusPhotos[activeCampus.id]}
+                      sizes={editorialImageSizes.half}
+                      className="aspect-video border-[#2C3442] bg-[#1E2530]"
+                      transition
                     />
-                    <span className="marketing-font-display text-base font-semibold text-white">
-                      {activeCampus.name}
-                    </span>
-                  </div>
-                  <span className="font-mono text-[11px] text-[#BCE6CB] [overflow-wrap:anywhere]">
-                    {activeCampus.domain}
-                  </span>
-                </div>
+                    <figcaption className="text-xs text-[#AEB6C1]">Illustrative campus architecture</figcaption>
+                  </figure>
 
-                <figure className="space-y-2">
-                  <EditorialImage
-                    photo={campusPhotos[activeCampus.id]}
-                    sizes={editorialImageSizes.half}
-                    className="aspect-video bg-[#1E2530]"
-                    transition
-                  />
-                  <figcaption className="text-xs text-[#AEB6C1]">Illustrative campus</figcaption>
-                </figure>
-
-                <div className="grid gap-4 sm:grid-cols-2 text-xs [overflow-wrap:anywhere]">
-                  <div>
-                    <p className="font-mono text-[10px] text-[#AEB6C1] uppercase">
-                      Independent App Identities
-                    </p>
-                    <p className="mt-1 font-mono text-white">Android: {activeCampus.androidId}</p>
-                    <p className="mt-0.5 font-mono text-[#AEB6C1]">iPhone PWA: {activeCampus.pwaOrigin}</p>
+                  <div className="grid gap-4 sm:grid-cols-2 text-xs [overflow-wrap:anywhere]">
+                    <div>
+                      <p className="font-mono text-[10px] text-[#AEB6C1] uppercase">
+                        Independent App Identities
+                      </p>
+                      <p className="mt-1 font-mono text-white">Android: {activeCampus.androidId}</p>
+                      <p className="mt-0.5 font-mono text-[#AEB6C1]">iPhone PWA: {activeCampus.pwaOrigin}</p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] text-[#AEB6C1] uppercase">
+                        Administrative Scope
+                      </p>
+                      <p className="mt-1 text-[#AEB6C1]">{activeCampus.managementScope}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-mono text-[10px] text-[#AEB6C1] uppercase">
-                      Administrative Scope
-                    </p>
-                    <p className="mt-1 text-[#AEB6C1]">{activeCampus.managementScope}</p>
-                  </div>
-                </div>
 
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {activeCampus.enabledModules.map((mod) => (
-                    <span
-                      key={mod}
-                      className="border border-[#2C3442] bg-[#1E2530] px-2.5 py-1 font-mono text-[10px] text-[#FFCB70]"
-                    >
-                      {mod}
-                    </span>
-                  ))}
-                </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {activeCampus.enabledModules.map((mod) => (
+                      <span
+                        key={mod}
+                        className="rounded-[2px] border border-[#2C3442] bg-[#1E2530] px-2.5 py-1 font-mono text-[10px] text-[#FFCB70]"
+                      >
+                        {mod}
+                      </span>
+                    ))}
+                  </div>
+                </PlateSwitchPanel>
               </div>
-            </div>
+            </EditorialReveal>
           </div>
         </div>
       </section>
 
       {/* Centralized Governance vs Local School Autonomy Matrix */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-22 space-y-10">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 space-y-10">
           <div className="max-w-3xl space-y-2">
-            <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
+            <span className="marketing-eyebrow">
               Governance Architecture Comparison
             </span>
             <h2 className="marketing-section-h2 text-[#161B22]">
@@ -238,7 +241,7 @@ export function SchoolGroupsSolutionPage() {
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            <div className="border border-[#161B22] bg-[#FFFFFF] p-7 space-y-4">
+            <div className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-7 space-y-4">
               <span className="font-mono text-xs font-semibold text-[#3156D8]">
                 AUTHORIZED PLATFORM &amp; GROUP LAYER
               </span>
@@ -250,7 +253,7 @@ export function SchoolGroupsSolutionPage() {
               </ul>
             </div>
 
-            <div className="border border-[#161B22] bg-[#FFFFFF] p-7 space-y-4">
+            <div className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-7 space-y-4">
               <span className="font-mono text-xs font-semibold text-[#15803D]">
                 SCHOOL-LEVEL OPERATIONAL PERIMETER
               </span>
@@ -263,13 +266,13 @@ export function SchoolGroupsSolutionPage() {
             </div>
           </div>
 
-          <div className="flex items-start gap-3 border border-[#DCDCD5] bg-[#FFFFFF] p-5 text-xs leading-relaxed text-[#565D69]">
+          <div className="flex items-start gap-3 rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] p-5 text-xs leading-relaxed text-[#565D69]">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#3156D8]" aria-hidden="true" />
             <span>
               Safeguarding Boundary: Granting a school administrator seat at Campus A never exposes student directories, financial receipts, or CMS drafts belonging to Campus B. Cross-campus platform operations obey explicit authorized memberships and auditable support boundaries.
             </span>
           </div>
-        </div>
+        </EditorialReveal>
       </section>
 
       <ProductCrossNavigation related={related} />

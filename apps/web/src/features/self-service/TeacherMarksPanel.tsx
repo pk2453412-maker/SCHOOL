@@ -177,7 +177,7 @@ export function TeacherMarksPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadWorkspace(controller.signal);
+    void Promise.resolve().then(() => loadWorkspace(controller.signal));
     return () => controller.abort();
   }, [loadWorkspace]);
 

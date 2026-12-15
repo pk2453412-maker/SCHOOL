@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Minus, Plus, Search } from "lucide-react";
 import { cn } from "@arclivo/ui";
 import { editorialFaqItems } from "../content/roles-automation-data";
+import { EditorialReveal, SmoothDisclosure } from "../motion/MarketingMotion";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
 
@@ -182,12 +183,12 @@ export function FaqDirectoryPage() {
             ]}
           />
 
-          <div className="mt-4 grid gap-8 lg:grid-cols-12 lg:items-end">
+          <EditorialReveal className="mt-4 grid gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7 space-y-4">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
+              <p className="marketing-eyebrow">
                 Institutional FAQ Directory
               </p>
-              <h1 className="marketing-hero-h1 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 Direct answers across every department.
               </h1>
             </div>
@@ -207,14 +208,14 @@ export function FaqDirectoryPage() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search multi-tenancy, fees, websites, Android, pricing..."
-                  className="h-12 w-full border border-[#161B22] bg-[#F5F3EE] pr-4 pl-11 text-sm text-[#161B22]"
+                  className="h-12 w-full rounded-[3px] border border-[#161B22] bg-[#F5F3EE] pr-4 pl-11 text-sm text-[#161B22] focus:border-[#3156D8]"
                 />
               </div>
               <p className="text-xs text-[#565D69]">
                 Showing {filtered.length} question{filtered.length === 1 ? "" : "s"} across {FAQ_CATEGORIES.length} topics.
               </p>
             </div>
-          </div>
+          </EditorialReveal>
 
           <div className="mt-8 flex flex-wrap gap-2 border-t border-[#DCDCD5] pt-6">
             <button
@@ -222,7 +223,7 @@ export function FaqDirectoryPage() {
               onClick={() => setSelectedCategory("All")}
               aria-pressed={selectedCategory === "All"}
               className={cn(
-                "border px-3.5 py-1.5 text-xs font-medium transition-colors",
+                "rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                 selectedCategory === "All"
                   ? "border-[#161B22] bg-[#161B22] text-white"
                   : "border-[#DCDCD5] bg-[#FFFFFF] text-[#4F5663] hover:border-[#161B22]",
@@ -237,7 +238,7 @@ export function FaqDirectoryPage() {
                 onClick={() => setSelectedCategory(category)}
                 aria-pressed={selectedCategory === category}
                 className={cn(
-                  "border px-3.5 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                   selectedCategory === category
                     ? "border-[#3156D8] bg-[#3156D8] text-white"
                     : "border-[#DCDCD5] bg-[#FFFFFF] text-[#4F5663] hover:border-[#161B22]",
@@ -251,9 +252,9 @@ export function FaqDirectoryPage() {
       </section>
 
       <section className="marketing-container py-12 lg:py-16">
-        <div className="mx-auto max-w-4xl border-t border-[#161B22]">
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-[4px] border border-[#DCDCD5] border-t-2 border-t-[#161B22] bg-[#FFFFFF]">
           {filtered.length === 0 ? (
-            <div className="border border-t-0 border-[#DCDCD5] bg-[#FFFFFF] p-10 text-center">
+            <div className="p-10 text-center">
               <p className="font-semibold text-[#161B22]">No matching questions found.</p>
               <p className="mt-2 text-sm text-[#565D69]">
                 Explore operational documentation in Help Center or reach out via Contact.
@@ -265,13 +266,13 @@ export function FaqDirectoryPage() {
                     setQuery("");
                     setSelectedCategory("All");
                   }}
-                  className="border border-[#161B22] bg-[#161B22] px-4 py-2 text-xs font-semibold text-white"
+                  className="rounded-[3px] border border-[#161B22] bg-[#161B22] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
                   Reset Search
                 </button>
                 <Link
                   href="/contact"
-                  className="border border-[#DCDCD5] px-4 py-2 text-xs font-semibold text-[#161B22]"
+                  className="rounded-[3px] border border-[#DCDCD5] px-4 py-2 text-xs font-semibold text-[#161B22]"
                 >
                   Ask Our Team
                 </Link>
@@ -281,13 +282,13 @@ export function FaqDirectoryPage() {
             filtered.map((item) => {
               const isOpen = openId === item.id;
               return (
-                <div key={item.id} className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
+                <div key={item.id} className="border-b last:border-b-0 border-[#DCDCD5]">
                   <h2>
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpenId(isOpen ? null : item.id)}
-                      className="flex w-full items-center justify-between gap-6 px-6 py-6 text-left transition-colors hover:bg-[#F5F3EE]/50"
+                      className="flex w-full items-center justify-between gap-6 px-6 py-6 text-left transition-colors hover:bg-[#F9F8F4] cursor-pointer"
                     >
                       <div>
                         <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#3156D8]">
@@ -299,16 +300,16 @@ export function FaqDirectoryPage() {
                       </div>
                       <span
                         aria-hidden="true"
-                        className="flex size-8 shrink-0 items-center justify-center border border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22]"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22]"
                       >
                         {isOpen ? <Minus className="size-4" /> : <Plus className="size-4" />}
                       </span>
                     </button>
                   </h2>
 
-                  {isOpen ? (
-                    <div className="border-t border-[#DCDCD5] bg-[#F5F3EE]/40 px-6 py-5 text-sm leading-relaxed text-[#3F4652]">
-                      <p>{item.answer}</p>
+                  <SmoothDisclosure open={isOpen}>
+                    <div className="border-t border-[#DCDCD5] bg-[#F5F3EE]/50 px-6 py-5 text-sm leading-relaxed text-[#3F4652]">
+                      <p className="marketing-reading-measure">{item.answer}</p>
                       {item.relatedHref && item.relatedLabel ? (
                         <Link
                           href={item.relatedHref}
@@ -319,7 +320,7 @@ export function FaqDirectoryPage() {
                         </Link>
                       ) : null}
                     </div>
-                  ) : null}
+                  </SmoothDisclosure>
                 </div>
               );
             })

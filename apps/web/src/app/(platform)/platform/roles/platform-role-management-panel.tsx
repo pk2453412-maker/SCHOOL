@@ -113,7 +113,7 @@ export function PlatformRoleManagementPanel({
   }, []);
 
   useEffect(() => {
-    void loadData();
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   async function submitAssignment(event: FormEvent<HTMLFormElement>) {

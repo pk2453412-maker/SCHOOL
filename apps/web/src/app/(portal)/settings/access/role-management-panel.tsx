@@ -158,7 +158,7 @@ export function RoleManagementPanel({
   }, [canAssign]);
 
   useEffect(() => {
-    void loadRoles();
+    void Promise.resolve().then(loadRoles);
   }, [loadRoles]);
 
   function togglePermission(permissionKey: string, checked: boolean) {

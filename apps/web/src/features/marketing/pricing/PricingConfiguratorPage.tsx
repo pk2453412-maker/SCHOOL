@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, ChevronDown, RotateCcw } from "lucide-react";
 import { cn } from "@arclivo/ui";
 import type { PublicPlanCatalogResult, PublicPublishedPlanView } from "@/server/marketing/public-plans.service";
+import { EditorialReveal, SmoothDisclosure } from "../motion/MarketingMotion";
 import { AvailabilityPill } from "../shared/AvailabilityPill";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 
@@ -180,9 +181,9 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
 
           <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
             {/* Left Editorial Positioning */}
-            <div className="space-y-6 lg:col-span-5">
+            <EditorialReveal className="space-y-6 lg:col-span-5">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#3156D8] uppercase">
+                <span className="marketing-eyebrow">
                   Your School. Your Possibilities.
                 </span>
                 <AvailabilityPill
@@ -191,29 +192,29 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                 />
               </div>
 
-              <h1 className="marketing-hero-h1 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 A platform that{" "}
-                <span className="marketing-font-serif italic font-normal text-[#3156D8]">
+                <span className="marketing-serif-emphasis text-[#3156D8]">
                   grows
                 </span>{" "}
                 with your school.
               </h1>
 
-              <p className="text-base leading-relaxed text-[#565D69]">
+              <p className="marketing-lead">
                 Rather than forcing institutions into rigid feature bundles, configure your student strength, branch count, digital identity needs, and operational departments below to inspect your matching institutional tier.
               </p>
 
               {/* Transparent Catalog Disclosure */}
-              <div className="border-l-2 border-[#3156D8] bg-[#F5F3EE] p-4 text-xs leading-relaxed text-[#161B22]">
+              <div className="rounded-[3px] border-l-2 border-[#3156D8] bg-[#F5F3EE] p-4 text-xs leading-relaxed text-[#161B22]">
                 <p className="font-semibold uppercase font-mono text-[10px] text-[#3156D8]">
                   Commercial Catalog Transparency
                 </p>
                 <p className="mt-1 text-[#565D69]">{catalog.notice}</p>
               </div>
-            </div>
+            </EditorialReveal>
 
             {/* Right Interactive Institutional Configurator Workbench */}
-            <div className="border border-[#161B22] bg-[#F5F3EE] lg:col-span-7">
+            <EditorialReveal delay={0.08} className="overflow-hidden rounded-[4px] border border-[#161B22] bg-[#F5F3EE] shadow-xs lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#161B22] bg-[#161B22] px-5 py-3 text-white">
                 <span className="font-mono text-xs font-semibold text-[#FFCB70] uppercase">
                   Institutional Plan Configurator
@@ -227,7 +228,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                     setSelectedModules(["school-erp", "attendance", "website-builder", "finance"]);
                     setSelectedServices(["website-onboarding"]);
                   }}
-                  className="inline-flex items-center gap-1 border border-white/30 px-2.5 py-1 font-mono text-[10px] hover:bg-white hover:text-[#161B22] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-[2px] border border-white/30 px-2.5 py-1 font-mono text-[10px] hover:bg-white hover:text-[#161B22] transition-colors cursor-pointer"
                 >
                   <RotateCcw className="size-3" aria-hidden="true" />
                   <span>Reset</span>
@@ -237,7 +238,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
               <div className="p-6 lg:p-8 space-y-7">
                 {/* Sliders & Billing Cycle */}
                 <div className="grid gap-6 sm:grid-cols-2">
-                  <label className="block space-y-2 text-xs">
+                  <label className="block space-y-2.5 text-xs">
                     <span className="flex justify-between font-semibold text-[#161B22]">
                       <span>Estimated Students</span>
                       <span className="font-mono text-[#3156D8]">{students.toLocaleString("en-IN")}</span>
@@ -249,11 +250,11 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                       step={50}
                       value={students}
                       onChange={(e) => setStudents(Number(e.target.value))}
-                      className="w-full accent-[#3156D8]"
+                      className="marketing-range w-full accent-[#3156D8]"
                     />
                   </label>
 
-                  <label className="block space-y-2 text-xs">
+                  <label className="block space-y-2.5 text-xs">
                     <span className="flex justify-between font-semibold text-[#161B22]">
                       <span>Campus Branches</span>
                       <span className="font-mono text-[#3156D8]">{branches}</span>
@@ -265,7 +266,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                       step={1}
                       value={branches}
                       onChange={(e) => setBranches(Number(e.target.value))}
-                      className="w-full accent-[#3156D8]"
+                      className="marketing-range w-full accent-[#3156D8]"
                     />
                   </label>
                 </div>
@@ -275,13 +276,13 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                   <span className="font-mono text-[11px] font-semibold uppercase text-[#565D69]">
                     Preferred Review Cadence
                   </span>
-                  <div className="inline-flex border border-[#161B22] bg-[#FFFFFF] p-0.5" role="group" aria-label="Billing preference">
+                  <div className="inline-flex rounded-[3px] border border-[#161B22] bg-[#FFFFFF] p-0.5" role="group" aria-label="Billing preference">
                     <button
                       type="button"
                       aria-pressed={billingPref === "MONTHLY"}
                       onClick={() => setBillingPref("MONTHLY")}
                       className={cn(
-                        "px-3 py-1.5 text-xs font-semibold cursor-pointer",
+                        "rounded-[2px] px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors",
                         billingPref === "MONTHLY" ? "bg-[#161B22] text-white" : "text-[#161B22]",
                       )}
                     >
@@ -292,7 +293,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                       aria-pressed={billingPref === "ANNUAL_REVIEW"}
                       onClick={() => setBillingPref("ANNUAL_REVIEW")}
                       className={cn(
-                        "px-3 py-1.5 text-xs font-semibold cursor-pointer",
+                        "rounded-[2px] px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors",
                         billingPref === "ANNUAL_REVIEW" ? "bg-[#161B22] text-white" : "text-[#161B22]",
                       )}
                     >
@@ -316,10 +317,10 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                           aria-pressed={active}
                           onClick={() => toggleModule(mod.id)}
                           className={cn(
-                            "flex items-center justify-between border px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors",
+                            "flex items-center justify-between rounded-[3px] border px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors",
                             active
                               ? "border-[#3156D8] bg-[#E8EEFF] text-[#161B22] font-semibold"
-                              : "border-[#DCDCD5] bg-[#FFFFFF] text-[#565D69]",
+                              : "border-[#DCDCD5] bg-[#FFFFFF] text-[#565D69] hover:border-[#3156D8]",
                           )}
                         >
                           <span>{mod.label}</span>
@@ -331,9 +332,9 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                 </div>
 
                 {/* Result Recommendation Display */}
-                <div className="border-2 border-[#161B22] bg-[#FFFFFF] p-6 space-y-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[#DCDCD5] pb-4">
-                    <div>
+                <div className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-6 space-y-4 shadow-2xs">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between border-b border-[#DCDCD5] pb-4">
+                    <div className="space-y-1">
                       <span className="font-mono text-[10px] font-semibold uppercase text-[#3156D8]">
                         Recommended Institutional Fit
                       </span>
@@ -342,7 +343,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                       </h2>
                     </div>
 
-                    <div className="text-right">
+                    <div className="sm:text-right shrink-0">
                       <p className="marketing-font-display text-2xl sm:text-3xl font-bold text-[#161B22]">
                         {matchedPriceDisplay ?? "Quote on Request"}
                       </p>
@@ -363,7 +364,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                     </span>
                     <Link
                       href={demoHref}
-                      className="inline-flex h-10 items-center gap-2 bg-[#3156D8] px-5 text-xs font-semibold text-white hover:bg-[#2746B9]"
+                      className="inline-flex h-10 items-center gap-2 rounded-[3px] bg-[#3156D8] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#2746B9]"
                     >
                       <span>Request Consultation With Selection</span>
                       <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -381,16 +382,16 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                   </p>
                 </div>
               </div>
-            </div>
+            </EditorialReveal>
           </div>
         </div>
       </section>
 
       {/* Expandable 13-Domain Plan Comparison Matrix */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-22 space-y-8">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 space-y-8">
           <div className="max-w-2xl space-y-2">
-            <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
+            <span className="marketing-eyebrow">
               Capability Comparison Matrix
             </span>
             <h2 className="marketing-section-h2 text-[#161B22]">
@@ -398,7 +399,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
             </h2>
           </div>
 
-          <div className="border-t border-[#161B22] divide-y divide-[#DCDCD5] bg-[#FFFFFF]">
+          <div className="overflow-hidden rounded-[4px] border border-[#DCDCD5] border-t-2 border-t-[#161B22] divide-y divide-[#DCDCD5] bg-[#FFFFFF]">
             {comparisonGroups.map((group) => {
               const isOpen = openGroup === group.name;
               return (
@@ -413,12 +414,12 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                       {group.name}
                     </span>
                     <ChevronDown
-                      className={cn("size-4 text-[#565D69] transition-transform", isOpen && "rotate-180")}
+                      className={cn("size-4 text-[#565D69] transition-transform duration-200", isOpen && "rotate-180 text-[#3156D8]")}
                       aria-hidden="true"
                     />
                   </button>
 
-                  {isOpen && (
+                  <SmoothDisclosure open={isOpen}>
                     <div className="overflow-x-auto border-t border-[#DCDCD5]">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[#F5F3EE] font-mono uppercase text-[#565D69]">
@@ -441,20 +442,20 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                         </tbody>
                       </table>
                     </div>
-                  )}
+                  </SmoothDisclosure>
                 </div>
               );
             })}
           </div>
-        </div>
+        </EditorialReveal>
       </section>
 
       {/* Optional Services Editorial Separation */}
       <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container py-16 lg:py-22 space-y-8">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 space-y-8">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-[#DCDCD5] pb-6">
             <div className="space-y-2">
-              <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
+              <span className="marketing-eyebrow">
                 Optional Institutional Services
               </span>
               <h2 className="marketing-h3 text-[#161B22]">
@@ -476,8 +477,10 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
                   aria-pressed={checked}
                   onClick={() => toggleService(svc.id)}
                   className={cn(
-                    "border p-5 text-left transition-colors cursor-pointer space-y-2",
-                    checked ? "border-[#161B22] bg-[#F5F3EE]" : "border-[#DCDCD5] bg-[#FFFFFF]",
+                    "rounded-[4px] border p-5 text-left transition-colors cursor-pointer space-y-2",
+                    checked
+                      ? "border-[#161B22] bg-[#F5F3EE] shadow-2xs"
+                      : "border-[#DCDCD5] bg-[#FFFFFF] hover:border-[#3156D8]",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -493,7 +496,7 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
               );
             })}
           </div>
-        </div>
+        </EditorialReveal>
       </section>
     </main>
   );

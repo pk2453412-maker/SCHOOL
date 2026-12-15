@@ -9,7 +9,8 @@ import { ContextualConversionBand } from "../../shared/ContextualConversionBand"
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
 import { editorialPhotos } from "../../content/editorial-photos";
-import { EditorialImage } from "../../shared/EditorialImage";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 type AttendanceState = "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "UNMARKED";
 
@@ -76,7 +77,7 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
             ]}
           />
 
-          <div className="max-w-4xl space-y-5 mb-12">
+          <EditorialReveal className="max-w-4xl space-y-5 mb-12">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#C2410C] uppercase">
                 Every School Day, Accounted For
@@ -84,20 +85,20 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
               <AvailabilityPill status={entry.availability} />
             </div>
 
-            <HeroHeading className="marketing-hero-h1 text-[#161B22]">
+            <HeroHeading className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
               Know how your school day{" "}
-              <span className="marketing-font-serif italic font-normal text-[#C2410C]">
+              <span className="marketing-serif-emphasis text-[#C2410C]">
                 is unfolding.
               </span>
             </HeroHeading>
 
-            <p className="max-w-2xl text-base leading-relaxed text-[#565D69]">
+            <p className="max-w-2xl marketing-lead">
               Daily registers connect students, teachers, coordinators, and parents cleanly while maintaining an essential academic invariant: unmarked registers are never falsified as confirmed absences.
             </p>
-          </div>
+          </EditorialReveal>
 
           {/* 6-Stage Horizontal Timeline */}
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div
               role="tablist"
               aria-label="Daily attendance timeline stages"
@@ -113,9 +114,9 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
                     aria-selected={selected}
                     onClick={() => setActiveStageIdx(idx)}
                     className={cn(
-                      "flex flex-col items-start border p-4 text-left transition-colors cursor-pointer",
+                      "flex flex-col items-start rounded-[3px] border p-4 text-left transition-colors cursor-pointer",
                       selected
-                        ? "border-[#C2410C] bg-[#C2410C] text-white"
+                        ? "border-[#C2410C] bg-[#C2410C] text-white shadow-xs"
                         : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#C2410C]",
                     )}
                   >
@@ -130,37 +131,45 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
               })}
             </div>
 
-            <div className="border border-[#161B22] bg-[#F5F3EE] p-5 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <span className="font-mono text-xs font-semibold text-[#C2410C]">
-                  {stage.time} · {stage.label}
-                </span>
-                <p className="text-sm text-[#161B22]">{stage.note}</p>
+            {/* Balanced Timeline Stage Plate + Classroom Photograph */}
+            <div className={cn("grid gap-6", !embedded && "lg:grid-cols-12 lg:items-center")}>
+              <div className={cn("rounded-[4px] border border-[#161B22] bg-[#F5F3EE] p-6 sm:p-8 shadow-2xs", !embedded ? "lg:col-span-6" : "col-span-full")}>
+                <PlateSwitchPanel switchKey={stage.label} className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3">
+                    <span className="font-mono text-xs font-semibold text-[#C2410C]">
+                      {stage.time} · {stage.label}
+                    </span>
+                    <span className="rounded-[2px] border border-[#DCDCD5] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[10px] text-[#565D69]">
+                      Fictional Timeline Story
+                    </span>
+                  </div>
+                  <p className="marketing-font-display text-xl font-semibold text-[#161B22]">
+                    {stage.note}
+                  </p>
+                  <p className="text-xs leading-relaxed text-[#565D69]">
+                    Timestamped submission windows distinguish homeroom confirmation from unsubmitted sections, protecting institutional accuracy for teachers and families alike.
+                  </p>
+                </PlateSwitchPanel>
               </div>
-              <span className="font-mono text-[11px] text-[#565D69]">
-                Fictional Timeline Story
-              </span>
+
+              {!embedded && (
+                <div className="lg:col-span-6">
+                  <EditorialImage
+                    photo={editorialPhotos["teacher-classroom-attendance"]}
+                    sizes={editorialImageSizes.half}
+                    className="aspect-[16/10] w-full"
+                    imageClassName="object-[center_38%]"
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {!embedded && (
-        <div className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-          <div className="marketing-container pb-12">
-            <EditorialImage
-              photo={editorialPhotos["teacher-classroom-attendance"]}
-              sizes="(min-width: 1440px) 880px, (min-width: 1024px) 63vw, calc(100vw - 2.5rem)"
-              className="ml-auto aspect-[3/2] max-w-[55rem] lg:aspect-[2/1]"
-              imageClassName="object-[center_38%]"
-            />
-          </div>
-        </div>
-      )}
-
       {/* Interactive Fictional Homeroom Register Sandbox */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-22 space-y-8">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-2">
               <span className="font-mono text-xs font-semibold text-[#C2410C] uppercase">
@@ -174,7 +183,7 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
             <button
               type="button"
               onClick={resetRoster}
-              className="inline-flex items-center gap-1.5 border border-[#161B22] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#161B22] hover:bg-[#161B22] hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#161B22] hover:bg-[#161B22] hover:text-white transition-colors cursor-pointer"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
               <span>Reset Sample Roster</span>
@@ -192,7 +201,7 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
                 { key: "UNMARKED", label: "Unmarked (Not Absent)", tone: "bg-[#FFFFFF] border-[#161B22] text-[#161B22]" },
               ] as const
             ).map((tile) => (
-              <div key={tile.key} className={`border p-4 ${tile.tone}`}>
+              <div key={tile.key} className={`rounded-[3px] border p-4 ${tile.tone}`}>
                 <p className="font-mono text-[10px] uppercase">{tile.label}</p>
                 <p className="mt-1 marketing-font-display text-2xl font-bold tabular-nums">
                   {counts[tile.key]}
@@ -202,7 +211,7 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
           </div>
 
           {/* Interactive Student Rows */}
-          <div className="border border-[#161B22] bg-[#FFFFFF] divide-y divide-[#DCDCD5]">
+          <div className="overflow-hidden rounded-[4px] border border-[#161B22] bg-[#FFFFFF] divide-y divide-[#DCDCD5] shadow-2xs">
             {initialRoster.map((student) => {
               const current = statuses[student.id] ?? "UNMARKED";
               return (
@@ -227,7 +236,7 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
                         aria-pressed={current === opt}
                         onClick={() => setStatuses((prev) => ({ ...prev, [student.id]: opt }))}
                         className={cn(
-                          "border px-2.5 py-1.5 font-mono text-[11px] font-medium cursor-pointer transition-colors",
+                          "rounded-[2px] border px-2.5 py-1.5 font-mono text-[11px] font-medium cursor-pointer transition-colors",
                           current === opt
                             ? "border-[#161B22] bg-[#161B22] text-white"
                             : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#C2410C]",
@@ -245,7 +254,7 @@ export function AttendanceTimelinePage({ embedded = false }: { embedded?: boolea
           <p className="text-xs text-[#565D69]">
             Notice: Registers accept authorized teacher updates and correction logs cleanly inside the web ERP and school portal without claiming facial recognition, biometric hardware, or continuous child GPS tracking.
           </p>
-        </div>
+        </EditorialReveal>
       </section>
 
       <ProductCrossNavigation related={related} />

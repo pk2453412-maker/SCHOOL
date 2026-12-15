@@ -47,12 +47,12 @@ export function NotificationCenter({
   };
 
   useEffect(() => {
-    setUnreadCount(initialUnreadCount);
+    void Promise.resolve().then(() => setUnreadCount(initialUnreadCount));
   }, [initialUnreadCount]);
 
   useEffect(() => {
     if (open && !demoItems) {
-      void loadNotifications();
+      void Promise.resolve().then(loadNotifications);
     }
   }, [open, demoItems]);
 

@@ -28,9 +28,11 @@ export function ParentDocumentsPanel({ students: children }: { students: ChildOp
   const selectedChild = children.find((child) => child.id === selectedStudentId);
 
   useEffect(() => {
-    setSelectedStudentId((current) =>
-      children.some((child) => child.id === current) ? current : (children[0]?.id ?? ""),
-    );
+    void Promise.resolve().then(() => {
+      setSelectedStudentId((current) =>
+        children.some((child) => child.id === current) ? current : (children[0]?.id ?? ""),
+      );
+    });
   }, [children]);
 
   const load = useCallback(
@@ -112,7 +114,7 @@ export function ParentDocumentsPanel({ students: children }: { students: ChildOp
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal);
+    void Promise.resolve().then(() => load(controller.signal));
     return () => controller.abort();
   }, [load]);
 

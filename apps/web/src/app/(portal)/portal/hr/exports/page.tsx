@@ -16,19 +16,25 @@ export default async function HrExportsPage() {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Download Staff Roster</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap gap-3 text-xs">
-          <a href="/api/v1/school/employees/export?format=CSV" className="rounded-md bg-indigo-600 px-3 py-2 font-medium text-white hover:bg-indigo-700">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/api/v1/school/employees/export?format=CSV" download className="rounded-md bg-indigo-600 px-3 py-2 font-medium text-white hover:bg-indigo-700">
             Download CSV
           </a>
-          <a href="/api/v1/school/employees/export?format=XLSX" className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/api/v1/school/employees/export?format=XLSX" download className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted">
             Download Excel (.xlsx)
           </a>
-          <a href="/api/v1/school/employees/export?format=PDF" className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/api/v1/school/employees/export?format=PDF" download className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted">
             Download Print PDF
           </a>
           {canComp ? (
-            <a href="/api/v1/school/employees/export?format=CSV&includeCompensation=1" className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted">
-              CSV with Configured Gross
-            </a>
+            <>
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/api/v1/school/employees/export?format=CSV&includeCompensation=1" download className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted">
+                CSV with Configured Gross
+              </a>
+            </>
           ) : null}
         </CardContent>
       </Card>

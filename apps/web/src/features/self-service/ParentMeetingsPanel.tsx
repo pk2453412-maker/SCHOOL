@@ -62,7 +62,7 @@ export function ParentMeetingsPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal)
+    void Promise.resolve().then(() => load(controller.signal))
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
           setError(cause instanceof Error ? t(cause.message) : t("Meetings could not be loaded."));

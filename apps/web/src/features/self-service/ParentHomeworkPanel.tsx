@@ -29,9 +29,12 @@ export function ParentHomeworkPanel({ students: children }: { students: Guardian
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setAssignments([]);
-    setError(null);
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoading(true);
+      setAssignments([]);
+      setError(null);
+    });
     const query = new URLSearchParams();
     if (selectedStudentId) query.set("studentId", selectedStudentId);
     const queryString = query.toString();

@@ -1,75 +1,45 @@
 # Image Visual Review
 
-The desktop and mobile comparisons are available in the [full-page screenshot gallery](C:/Users/pk245/.codex/visualizations/2026/12/14/01a275f1-a496-7e23-b049-665a22e1b613/arclivo-image-review/index.html). Each screenshot opens at its captured resolution.
+## Screenshots
 
-## Responsive page review
+[Open the screenshot gallery](image-review/index.html). It links to the original JPEG captures at their recorded resolution.
 
-| Width | Successful renders | Horizontal overflow | Broken images at measurement |
-| ---: | ---: | ---: | ---: |
-| 320 px | 26 | 0 | 0 |
-| 390 px | 26 | 0 | 0 |
-| 768 px | 26 | 0 | 0 |
-| 1024 px | 26 | 0 | 0 |
-| 1440 px | 26 | 0 | 0 |
-| 1920 px | 26 | 0 | 0 |
+- **Before:** parent revision `3dd6e7d` was extracted to a temporary directory and served separately. The homepage editorial section and builder were captured at 390 and 1440 px. The enhanced revision is `e1235b5`.
+- **Enhanced revision:** the same sections were captured on the current revision before the final layout fixes.
+- **Final:** 52 viewport captures cover 26 enhanced routes at 390 and 1440 px. Captures are centered on the first marketing photograph when present; form asides hidden on mobile remain hidden.
 
-Chrome rendered 156 of 156 page-and-viewport runs, covering 26 routes in the final audit. The baseline opened 85 sitemap routes. The screenshot gallery pairs the original captures with the final views, and records the tested viewport on each image.
+The homepage comparison preserves the interactive campus illustration. The wide photograph appears below the editorial statement.
 
-- before 1440 px captures · 56 saved full pages.
-- after 1440 px captures · 26 saved full pages.
-- before 390 px captures · 56 saved full pages.
-- after 390 px captures · 26 saved full pages.
+## Responsive checks
 
-All 104 gallery links were checked against the captured files. The viewport sweep validates layout after resizing. Photo files and responsive transport were verified separately, since lazy photos can remain deferred until scrolled into view.
+Chrome checked the 26 routes at 320, 390, 768, 1024, 1440 and 1920 px: **156/156** final renders fitted the viewport, had a canonical link and had no broken images after decoding. The browser recorded no uncaught runtime exceptions.
 
-The editorial photographs have their own layout space, with no text superimposed. Cropping was reviewed against the subjects in the homepage story, school profiles and the architectural preview frames. Mobile adjustments include the Website Builder layout, school-group identifiers and the homepage mobile showcase at 320 px.
+The first sweep found a 10 px overflow on the mobile-apps page at 320 px. The device grid now permits shrinking and wraps its labels. The marketing template preview also keeps its sample header inside the preview instead of letting it cover the site navigation. Both fixes were reviewed in the final captures.
 
 ## Functional checks
 
-- School day photography and SVG chapter fallback · passed.
-- School profile photo switching · passed.
-- Fictional campus network and photo switching · passed.
-- Live template preview navigation and breakpoint · passed.
-- Interactive website builder preview · passed.
-- ERP module demo · passed.
-- LMS progression · passed.
-- Attendance timeline · passed.
-- HR employee lifecycle · passed.
-- Examination workflow · passed.
-- Automation canvas · passed.
-- Analytics datasets · passed.
-- Finance inputs and workflow · passed.
-- Mobile app branding and role switchers · passed.
-- Pricing configurator term · passed.
-- Public school fixture host and scoped media · unverified in this run.
-- Mobile menu and article navigation · passed.
-- Demo booking form and local confirmation · passed.
-- Contact form and local confirmation · passed.
-- All 34 marketing tests passed in the serial validation run.
-- ESLint on the 31 changed TypeScript and TSX files completed with zero errors and zero warnings.
-- Full web lint reports existing errors in portal and administration code.
-- All 156 route-and-width checks returned HTTP 200, retained the expected canonical URL and fitted the viewport.
-- All 30 local WebP endpoints returned the expected format and byte count. Next.js served the 384 px homepage courtyard candidate as a 20,952 B WebP.
-- HR employee lifecycle switching passed on retry after the client finished hydrating.
-- The local school-domain fixture returned HTTP 500 with a proxy socket error. Live tenant routing remains unverified.
+- 17 control checks passed: homepage chapters, ERP, website builder, mobile branding and roles, LMS, finance, attendance, HR, examinations, automation, analytics, school profiles, school groups, pricing, guided demo and template viewport. Sandboxed About navigation also passed.
+- School profile, group and homepage chapter changes also changed their photographs.
+- Empty demo and contact forms failed native validation as expected. Synthetic API requests returned 400 for invalid input and 503 for valid input without a database; no lead was saved. [Form results](image-review/form-checks.json)
+- A development school fixture returned HTTP 200 for its home and about routes; the home contained the school identity and no marketing photo URL. Live tenant routing requires a configured database.
+- Marketing tests: 30 passed. Web typecheck passed. Full web lint completed with 0 errors and 108 warnings. The changed marketing files passed scoped lint.
+- Production [sitemap and link audit](image-review/route-audit.json): 85 HTTP 200 routes with titles and canonical links, 96 marketing link destinations without HTTP errors. Two routes required browser hydration to verify their landmarks; both had one main and at least one H1. Five paths belong to the sandboxed preview. Robots returned HTTP 200.
+- Production control checks recorded no console errors or warnings. All 30 image endpoints returned the expected WebP type and byte count.
+- The production build passed with `NODE_OPTIONS=--max-old-space-size=8192`. The first attempt compiled but exhausted the default TypeScript heap.
 
-The form checks use local synthetic confirmations. The school-routing check uses the dedicated development fixture.
+## Visual decisions
 
-## Browser performance
+All 30 existing WebPs were reviewed together and the final desktop and mobile captures were scanned. The photos remain separate from text and interactive controls. The generated arrival alternative was rejected in favor of the existing image's stronger gate framing and centered teacher. See the [asset manifest](IMAGE_ASSET_MANIFEST.md).
 
-| Capture | Page | Lighthouse profile | Performance | LCP | CLS |
-| --- | --- | --- | ---: | ---: | ---: |
-| before | home | mobile | 60 | 1.41 s | 0.000 |
-| after | home | mobile | 70 | 1.65 s | 0.000 |
+## Reproduce
 
+Start the web app, then run:
 
-In the local Chrome opening view, the 390 px homepage recorded 4.79 s LCP and 0 CLS. The 1440 px view recorded 5.29 s LCP and 0 CLS. The courtyard used a 384 px candidate in its 350 px mobile slot.
+```text
+node scripts/marketing/visual-review.mjs final http://localhost:3100
+node scripts/marketing/visual-review.mjs interactions http://localhost:3100
+node scripts/marketing/visual-review.mjs performance http://localhost:3100
+node scripts/marketing/build-image-gallery.mjs
+```
 
-These are local lab measurements. The browser audit separately records loading behavior before scrolling on every captured page. The homepage requested 0 new photographs during the opening view at the tested widths.
-
-## Evidence files
-
-- [Before render results](C:/Users/pk245/.codex/visualizations/2026/12/14/01a275f1-a496-7e23-b049-665a22e1b613/arclivo-image-review/before.json)
-- [Responsive Chrome results](C:/Users/pk245/.codex/visualizations/2026/12/14/01a275f1-a496-7e23-b049-665a22e1b613/arclivo-image-review/responsive-final.json)
-- [Selected image proofs](C:/Users/pk245/.codex/visualizations/2026/12/14/01a275f1-a496-7e23-b049-665a22e1b613/arclivo-image-review/contact-sheet-1.jpg)
-- [Asset sizes and generation prompts](IMAGE_ASSET_MANIFEST.md)
+The runner uses locally installed Chrome through its debugging protocol. Set `CHROME_PATH` if Chrome is installed elsewhere. Raw results are in [responsive results](image-review/final/results.json) and [interaction results](image-review/interactions/results.json).

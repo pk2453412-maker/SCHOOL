@@ -9,10 +9,12 @@ Phase 4.
   are stored in PostgreSQL.
 - Web secrets are placed in HttpOnly, host-only, secure-production cookies.
 - Privileged platform login requires an enabled TOTP and a short-lived
-  challenge; TOTP secrets are stored as encrypted JWE tokens.
+  challenge; TOTP secrets are stored as encrypted JWE tokens. Local development
+  can enable a Resend email-code fallback for platform sign-in with
+  `AUTH_EMAIL_OTP_ENABLED=true`. This fallback is disabled outside development.
 - School membership and branch membership must be verified from PostgreSQL.
 - The app role never receives browser-supplied roles or permissions.
 - Redis is used for login throttling with a bounded in-memory fallback.
 
-Complete RBAC, email/SMS delivery, OAuth providers, and mobile application
+General school email/SMS delivery, OAuth providers, and mobile application
 screen/API product flows remain outside this phase.

@@ -10,6 +10,7 @@ import { ContextualConversionBand } from "../shared/ContextualConversionBand";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../shared/ProductCrossNavigation";
 import { editorialPhotos } from "../content/editorial-photos";
+import { EditorialReveal, PlateSwitchPanel } from "../motion/MarketingMotion";
 import { EditorialImage, editorialImageSizes } from "../shared/EditorialImage";
 
 const profilePhotos = {
@@ -130,7 +131,7 @@ export function SchoolsSolutionPage() {
             ]}
           />
 
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
+          <EditorialReveal className="grid gap-12 lg:grid-cols-12 lg:items-center">
             <div className="space-y-6 lg:col-span-7">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#334155] uppercase">
@@ -139,20 +140,20 @@ export function SchoolsSolutionPage() {
                 <AvailabilityPill status={entry.availability} />
               </div>
 
-              <h1 className="marketing-hero-h1 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 Built around the way{" "}
-                <span className="marketing-font-serif italic font-normal text-[#3156D8]">
+                <span className="marketing-serif-emphasis text-[#3156D8]">
                   your school
                 </span>{" "}
                 works.
               </h1>
 
-              <p className="max-w-xl text-base leading-relaxed text-[#565D69] sm:text-lg">
+              <p className="max-w-xl marketing-lead">
                 Whether nurturing early years or preparing senior secondary cohorts for board exams, adopt digital capabilities calmly—aligned strictly to your institutional structure.
               </p>
             </div>
 
-            <div className="border border-[#161B22] bg-[#FFFFFF] p-7 lg:col-span-5 space-y-4">
+            <div className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-7 lg:col-span-5 space-y-4 shadow-xs">
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#3156D8]">
                 Rollout Philosophy
               </span>
@@ -163,21 +164,21 @@ export function SchoolsSolutionPage() {
                 Timelines and operational scope depend cleanly on each school’s internal data readiness and term schedule—never pre-packaged savings promises.
               </p>
             </div>
-          </div>
+          </EditorialReveal>
         </div>
       </section>
 
       {/* Interactive School Profile Selector */}
       <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
         <div className="marketing-container py-16 lg:py-22 space-y-10">
-          <div className="space-y-3">
-            <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
+          <EditorialReveal className="space-y-3">
+            <span className="marketing-eyebrow">
               Tailored Institutional Fit
             </span>
             <h2 className="marketing-section-h2 text-[#161B22]">
               Select your school profile to explore recommended workflows.
             </h2>
-          </div>
+          </EditorialReveal>
 
           <div
             role="tablist"
@@ -194,9 +195,9 @@ export function SchoolsSolutionPage() {
                   aria-selected={selected}
                   onClick={() => setSelectedProfileId(prof.id)}
                   className={cn(
-                    "border p-4 text-left text-sm font-semibold cursor-pointer transition-colors",
+                    "rounded-[3px] border p-4 text-left text-sm font-semibold cursor-pointer transition-colors",
                     selected
-                      ? "border-[#161B22] bg-[#161B22] text-white"
+                      ? "border-[#161B22] bg-[#161B22] text-white shadow-xs"
                       : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
                   )}
                 >
@@ -209,72 +210,74 @@ export function SchoolsSolutionPage() {
           <div
             role="tabpanel"
             aria-label={`${activeProfile.label} fit overview`}
-            className="border border-[#161B22] bg-[#F5F3EE] p-6 lg:p-10 grid gap-10 lg:grid-cols-12"
+            className="rounded-[4px] border border-[#161B22] bg-[#F5F3EE] p-6 lg:p-10 shadow-2xs"
           >
-            <div className="space-y-6 lg:col-span-6">
-              <div>
-                <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
-                  {activeProfile.label} Focus
-                </span>
-                <h3 className="mt-1 marketing-h3 text-[#161B22]">{activeProfile.headline}</h3>
+            <PlateSwitchPanel switchKey={activeProfile.id} className="grid gap-10 lg:grid-cols-12">
+              <div className="space-y-6 lg:col-span-6">
+                <div>
+                  <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
+                    {activeProfile.label} Focus
+                  </span>
+                  <h3 className="mt-1 marketing-h3 text-[#161B22]">{activeProfile.headline}</h3>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#565D69]">
+                    Common Operational Needs Addressed
+                  </p>
+                  <ul className="space-y-2.5">
+                    {activeProfile.challenges.map((ch) => (
+                      <li key={ch} className="flex items-start gap-2.5 text-sm text-[#161B22]">
+                        <span className="mt-1.5 size-1.5 shrink-0 bg-[#3156D8]" aria-hidden="true" />
+                        <span>{ch}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-[3px] border-l-2 border-[#161B22] bg-[#FFFFFF] p-4 text-xs leading-relaxed text-[#565D69]">
+                  <span className="block font-semibold text-[#161B22]">Workflow Example</span>
+                  {activeProfile.workflowSpotlight}
+                </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-4 lg:col-span-6">
+                <EditorialImage
+                  photo={profilePhotos[activeProfile.id]}
+                  sizes={editorialImageSizes.half}
+                  className="aspect-[3/2] sm:aspect-video"
+                  imageClassName="object-[center_43%]"
+                  transition
+                />
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#565D69]">
-                  Common Operational Needs Addressed
+                  Suggested Starting Modules
                 </p>
-                <ul className="space-y-2.5">
-                  {activeProfile.challenges.map((ch) => (
-                    <li key={ch} className="flex items-start gap-2.5 text-sm text-[#161B22]">
-                      <span className="mt-1.5 size-1.5 shrink-0 bg-[#3156D8]" aria-hidden="true" />
-                      <span>{ch}</span>
-                    </li>
+                <div className="space-y-3">
+                  {activeProfile.recommendedSuites.map((suite) => (
+                    <Link
+                      key={suite.route + suite.title}
+                      href={suite.route}
+                      className="group flex items-center justify-between rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] p-4 transition-colors hover:border-[#3156D8]"
+                    >
+                      <div>
+                        <p className="marketing-font-display text-base font-semibold text-[#161B22] group-hover:text-[#3156D8]">
+                          {suite.title}
+                        </p>
+                        <p className="text-xs text-[#565D69]">{suite.reason}</p>
+                      </div>
+                      <ArrowUpRight className="size-4 text-[#565D69] group-hover:text-[#3156D8]" aria-hidden="true" />
+                    </Link>
                   ))}
-                </ul>
+                </div>
               </div>
-
-              <div className="border-l-2 border-[#161B22] bg-[#FFFFFF] p-4 text-xs leading-relaxed text-[#565D69]">
-                <span className="block font-semibold text-[#161B22]">Workflow Example</span>
-                {activeProfile.workflowSpotlight}
-              </div>
-            </div>
-
-            <div className="space-y-4 lg:col-span-6">
-              <EditorialImage
-                photo={profilePhotos[activeProfile.id]}
-                sizes={editorialImageSizes.half}
-                className="aspect-[3/2] sm:aspect-video"
-                imageClassName="object-[center_43%]"
-                transition
-              />
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#565D69]">
-                Suggested Starting Modules
-              </p>
-              <div className="space-y-3">
-                {activeProfile.recommendedSuites.map((suite) => (
-                  <Link
-                    key={suite.route + suite.title}
-                    href={suite.route}
-                    className="group flex items-center justify-between border border-[#DCDCD5] bg-[#FFFFFF] p-4 hover:border-[#3156D8]"
-                  >
-                    <div>
-                      <p className="marketing-font-display text-base font-semibold text-[#161B22] group-hover:text-[#3156D8]">
-                        {suite.title}
-                      </p>
-                      <p className="text-xs text-[#565D69]">{suite.reason}</p>
-                    </div>
-                    <ArrowUpRight className="size-4 text-[#565D69] group-hover:text-[#3156D8]" aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
-            </div>
+            </PlateSwitchPanel>
           </div>
         </div>
       </section>
 
       {/* 6-Stage School Transformation Journey */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-22 space-y-10">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 space-y-10">
           <div className="space-y-2 max-w-2xl">
             <span className="font-mono text-xs font-semibold text-[#334155] uppercase">
               Six-Stage Implementation Sequence
@@ -286,7 +289,7 @@ export function SchoolsSolutionPage() {
 
           <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {transformationSteps.map((st) => (
-              <li key={st.num} className="border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-2">
+              <li key={st.num} className="marketing-surface-card rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-2">
                 <span className="font-mono text-lg font-semibold text-[#3156D8]">{st.num}</span>
                 <h3 className="marketing-font-display text-lg font-semibold text-[#161B22]">
                   {st.title}
@@ -295,7 +298,7 @@ export function SchoolsSolutionPage() {
               </li>
             ))}
           </ol>
-        </div>
+        </EditorialReveal>
       </section>
 
       <ProductCrossNavigation related={related} />

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@arclivo/ui";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
 import { getProductEntry, getRelatedProductEntries } from "../../product-content/product-registry";
 import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
@@ -110,7 +111,7 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
             ]}
           />
 
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-end mb-12">
+          <EditorialReveal className="grid gap-10 lg:grid-cols-12 lg:items-end mb-12">
             <div className="lg:col-span-7 space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#0F172A] uppercase">
@@ -119,22 +120,22 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
                 <AvailabilityPill status={entry.availability} />
               </div>
 
-              <HeroHeading className="marketing-hero-h1 text-[#161B22]">
+              <HeroHeading className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 See the bigger picture.{" "}
-                <span className="marketing-font-serif italic font-normal text-[#3156D8]">
+                <span className="marketing-serif-emphasis text-[#3156D8]">
                   Understand
                 </span>{" "}
                 the details.
               </HeroHeading>
             </div>
 
-            <p className="lg:col-span-5 text-base leading-relaxed text-[#565D69]">
+            <p className="lg:col-span-5 marketing-lead">
               Inspect consistent operational, academic, and fee datasets structured with explicit units, accessible table alternatives, and CSV formula guards. Figures below are internally consistent fictional samples.
             </p>
-          </div>
+          </EditorialReveal>
 
           {/* Interactive Sample Report Explorer */}
-          <div className="border border-[#0F172A] bg-[#F5F3EE]">
+          <EditorialReveal delay={0.08} className="overflow-hidden rounded-[4px] border border-[#0F172A] bg-[#F5F3EE] shadow-xs">
             {/* Top Explorer Controls */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DCDCD5] bg-[#0F172A] px-5 py-4 text-white">
               <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Select sample dataset">
@@ -146,7 +147,7 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
                     aria-selected={ds.id === datasetId}
                     onClick={() => setDatasetId(ds.id)}
                     className={cn(
-                      "px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors",
+                      "rounded-[3px] px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors",
                       ds.id === datasetId
                         ? "bg-[#3156D8] text-white"
                         : "bg-white/10 text-[#AEB6C1] hover:text-white",
@@ -165,10 +166,10 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
                     aria-pressed={period === p}
                     onClick={() => setPeriod(p)}
                     className={cn(
-                      "border px-2.5 py-1 font-mono text-[10px] cursor-pointer",
+                      "rounded-[3px] border px-2.5 py-1 font-mono text-[10px] cursor-pointer transition-colors",
                       period === p
                         ? "border-[#FFCB70] bg-[#FFCB70] text-[#161B22] font-semibold"
-                        : "border-white/25 text-[#AEB6C1]",
+                        : "border-white/25 text-[#AEB6C1] hover:text-white",
                     )}
                   >
                     {p === "term1" ? "Term I" : p === "term2" ? "Term II" : "Full Session"}
@@ -177,14 +178,14 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
                 <button
                   type="button"
                   onClick={() => setViewMode((v) => (v === "chart" ? "table" : "chart"))}
-                  className="border border-white/30 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white cursor-pointer"
+                  className="rounded-[3px] border border-white/30 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white hover:bg-white/20 transition-colors cursor-pointer"
                 >
                   {viewMode === "chart" ? "View Accessible Table" : "View Bar Visualization"}
                 </button>
               </div>
             </div>
 
-            <div className="p-6 lg:p-10 space-y-6">
+            <PlateSwitchPanel switchKey={`${dataset.id}-${viewMode}`} className="p-6 lg:p-10 space-y-6">
               <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[#DCDCD5] pb-4">
                 <div>
                   <h2 className="marketing-h3 text-[#161B22]">{dataset.headline}</h2>
@@ -196,7 +197,7 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
               </div>
 
               {viewMode === "chart" ? (
-                <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-5">
+                <div className="rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-5">
                   {dataset.bars.map((bar) => {
                     const value = bar[period];
                     const widthPct = Math.min(100, Math.round((value / maxValue) * 100));
@@ -208,9 +209,9 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
                             {datasetId === "admissions" ? `${value} applicants` : `${value}%`}
                           </span>
                         </div>
-                        <div className="h-4 w-full bg-[#F5F3EE] border border-[#DCDCD5]">
+                        <div className="h-4 w-full overflow-hidden rounded-[2px] bg-[#F5F3EE] border border-[#DCDCD5]">
                           <div
-                            className="h-full bg-[#0F172A] transition-all"
+                            className="h-full bg-[#0F172A] transition-all duration-300"
                             style={{ width: `${widthPct}%` }}
                           />
                         </div>
@@ -219,7 +220,7 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
                   })}
                 </div>
               ) : (
-                <div className="overflow-x-auto border border-[#DCDCD5] bg-[#FFFFFF]">
+                <div className="overflow-x-auto rounded-[3px] border border-[#DCDCD5] bg-[#FFFFFF]">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-[#DCDCD5] bg-[#F9F8F4] font-mono text-[11px] uppercase text-[#565D69]">
                       <tr>
@@ -244,8 +245,8 @@ export function AnalyticsIntelligencePage({ embedded = false }: { embedded?: boo
               <p className="text-[11px] text-[#565D69]">
                 Fictional Sample Data Notice: Charts showcase consistent mock school data strictly for layout exploration; production workspaces evaluate user RBAC &amp; tenant isolation prior to export.
               </p>
-            </div>
-          </div>
+            </PlateSwitchPanel>
+          </EditorialReveal>
         </div>
       </section>
 

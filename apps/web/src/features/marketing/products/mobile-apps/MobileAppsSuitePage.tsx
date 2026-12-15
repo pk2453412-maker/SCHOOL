@@ -9,7 +9,8 @@ import { ContextualConversionBand } from "../../shared/ContextualConversionBand"
 import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
 import { editorialPhotos } from "../../content/editorial-photos";
-import { EditorialImage } from "../../shared/EditorialImage";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
+import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 interface SchoolAppBrandOption {
   id: "sunrise" | "oxford" | "greenvalley";
@@ -101,9 +102,9 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
             ]}
           />
 
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
+          <div className="grid min-w-0 grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
             {/* Left Copy & Brand/Role Controls */}
-            <div className="space-y-6 lg:col-span-5">
+            <EditorialReveal className="min-w-0 space-y-6 lg:col-span-5">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#FFCB70] uppercase">
                   Your School, In Your Pocket
@@ -111,9 +112,9 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                 <AvailabilityPill status={entry.availability} detail={entry.availabilityDetail} dark />
               </div>
 
-              <HeroHeading className="marketing-hero-h1 text-white">
+              <HeroHeading className="marketing-hero-h1 marketing-hero-h1-compact text-white">
                 Your school.{" "}
-                <span className="marketing-font-serif italic font-normal text-[#FFCB70]">
+                <span className="marketing-serif-emphasis text-[#FFCB70]">
                   Your identity.
                 </span>{" "}
                 Your own app.
@@ -136,14 +137,14 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                       aria-pressed={brand.id === selectedBrandId}
                       onClick={() => setSelectedBrandId(brand.id)}
                       className={cn(
-                        "marketing-dark-focus inline-flex items-center gap-2 border px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
+                        "marketing-dark-focus inline-flex items-center gap-2 rounded-[3px] border px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
                         brand.id === selectedBrandId
                           ? "border-[#FFCB70] bg-[#1E2530] text-white"
                           : "border-[#2C3442] bg-[#12161D] text-[#AEB6C1] hover:text-white",
                       )}
                     >
                       <span
-                        className="size-2.5"
+                        className="size-2.5 rounded-[1px]"
                         style={{ backgroundColor: brand.accentHex }}
                         aria-hidden="true"
                       />
@@ -166,7 +167,7 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                       aria-pressed={role === selectedRole}
                       onClick={() => setSelectedRole(role)}
                       className={cn(
-                        "marketing-dark-focus border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors",
+                        "marketing-dark-focus rounded-[3px] border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors",
                         role === selectedRole
                           ? "border-[#3156D8] bg-[#3156D8] text-white"
                           : "border-[#2C3442] bg-transparent text-[#AEB6C1] hover:text-white",
@@ -177,13 +178,13 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                   ))}
                 </div>
               </div>
-            </div>
+            </EditorialReveal>
 
             {/* Right Dual Device Showcase */}
-            <div className="grid gap-6 sm:grid-cols-2 lg:col-span-7">
+            <EditorialReveal delay={0.1} className="grid min-w-0 grid-cols-1 gap-6 sm:grid-cols-2 lg:col-span-7">
               {/* Android Device */}
-              <div className="border border-[#2C3442] bg-[#1E2530] p-5 space-y-4">
-                <div className="flex items-center justify-between text-[11px] font-mono">
+              <div className="min-w-0 space-y-4 rounded-[4px] border border-[#2C3442] bg-[#1E2530] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono">
                   <span className="inline-flex items-center gap-1.5 text-[#BCE6CB]">
                     <Smartphone className="size-3.5" aria-hidden="true" />
                     ANDROID DIRECT APK CONCEPT
@@ -191,24 +192,34 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                   <span className="text-[#AEB6C1]">Preview</span>
                 </div>
 
-                <div className="mx-auto max-w-[270px] border-2 border-[#0B0E14] bg-[#FFFFFF] text-[#161B22]">
-                  <div className="p-4 text-white" style={{ backgroundColor: activeBrand.accentHex }}>
-                    <div className="flex items-center justify-between text-[10px] font-mono opacity-85">
-                      <span>SCHOOL-LOCKED</span>
-                      <span>{activeRoleCopy.badge}</span>
+                <div className="mx-auto max-w-[270px] rounded-[28px] border-[5px] border-[#0B0E14] bg-[#FFFFFF] p-1 text-[#161B22] shadow-[0_20px_38px_-18px_rgba(0,0,0,0.6)]">
+                  <div className="overflow-hidden rounded-[21px] border border-[#DCDCD5] bg-[#FFFFFF]">
+                    <div className="flex items-center justify-between bg-[#0B0E14] px-4 py-1.5 text-[9px] font-mono text-white/80">
+                      <span>08:45</span>
+                      <span className="h-1.5 w-8 rounded-full bg-white/25" aria-hidden="true" />
+                      <span>5G</span>
                     </div>
-                    <p className="mt-2 marketing-font-display text-base font-bold leading-snug">
-                      {activeBrand.name}
-                    </p>
-                    <p className="mt-0.5 text-[11px] opacity-90">{activeRoleCopy.headline}</p>
-                  </div>
 
-                  <div className="p-4 space-y-2.5 text-xs">
-                    {activeRoleCopy.rows.map((line) => (
-                      <div key={line} className="border border-[#DCDCD5] bg-[#F5F3EE] p-2.5 font-medium">
-                        {line}
+                    <PlateSwitchPanel switchKey={`mob-android-${activeBrand.id}-${selectedRole}`}>
+                      <div className="p-4 text-white" style={{ backgroundColor: activeBrand.accentHex }}>
+                        <div className="flex items-center justify-between text-[10px] font-mono opacity-85">
+                          <span>SCHOOL-LOCKED</span>
+                          <span>{activeRoleCopy.badge}</span>
+                        </div>
+                        <p className="mt-2 marketing-font-display text-base font-bold leading-snug">
+                          {activeBrand.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] opacity-90">{activeRoleCopy.headline}</p>
                       </div>
-                    ))}
+
+                      <div className="p-4 space-y-2.5 text-xs">
+                        {activeRoleCopy.rows.map((line) => (
+                          <div key={line} className="rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-2.5 font-medium">
+                            {line}
+                          </div>
+                        ))}
+                      </div>
+                    </PlateSwitchPanel>
                   </div>
                 </div>
 
@@ -218,8 +229,8 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
               </div>
 
               {/* iPhone PWA Device */}
-              <div className="border border-[#2C3442] bg-[#1E2530] p-5 space-y-4">
-                <div className="flex items-center justify-between text-[11px] font-mono">
+              <div className="min-w-0 space-y-4 rounded-[4px] border border-[#2C3442] bg-[#1E2530] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono">
                   <span className="inline-flex items-center gap-1.5 text-[#FFCB70]">
                     <Compass className="size-3.5" aria-hidden="true" />
                     IPHONE SAFARI WEB APP
@@ -227,29 +238,36 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                   <span className="text-[#AEB6C1]">Web App</span>
                 </div>
 
-                <div className="mx-auto max-w-[270px] border-2 border-[#0B0E14] bg-[#FFFFFF] text-[#161B22]">
-                  <div className="border-b border-[#DCDCD5] bg-[#F9F8F4] px-3 py-2 font-mono text-[10px] text-[#565D69] truncate">
-                    {activeBrand.pwaUrl}
-                  </div>
-                  <div className="p-4 text-white" style={{ backgroundColor: activeBrand.accentHex }}>
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-9 place-items-center bg-white/15 font-mono text-xs font-bold border border-white/30">
-                        {activeBrand.shortName.slice(0, 2).toUpperCase()}
-                      </span>
-                      <div>
-                        <p className="marketing-font-display text-sm font-bold">{activeBrand.shortName} App</p>
-                        <p className="text-[10px] opacity-85">Standalone Safari PWA</p>
-                      </div>
+                <div className="mx-auto max-w-[270px] rounded-[28px] border-[5px] border-[#0B0E14] bg-[#FFFFFF] p-1 text-[#161B22] shadow-[0_20px_38px_-18px_rgba(0,0,0,0.6)]">
+                  <div className="overflow-hidden rounded-[21px] border border-[#DCDCD5] bg-[#FFFFFF]">
+                    <div className="flex items-center justify-between border-b border-[#DCDCD5] bg-[#F9F8F4] px-3 py-2 font-mono text-[10px] text-[#565D69]">
+                      <span className="size-1.5 rounded-full bg-[#15803D] shrink-0" aria-hidden="true" />
+                      <span className="truncate px-1.5">{activeBrand.pwaUrl}</span>
+                      <span className="w-1.5 shrink-0" aria-hidden="true" />
                     </div>
-                  </div>
 
-                  <div className="p-4 space-y-3 text-xs">
-                    <p className="font-semibold text-[#161B22]">
-                      Runs inside {activeBrand.shortName}’s verified domain origin—not an IPA file.
-                    </p>
-                    <p className="text-[11px] leading-relaxed text-[#565D69]">
-                      Authenticated school logins load {selectedRole.toLowerCase()} self-service dashboards with isolated service-worker scope.
-                    </p>
+                    <PlateSwitchPanel switchKey={`mob-ios-${activeBrand.id}-${selectedRole}`}>
+                      <div className="p-4 text-white" style={{ backgroundColor: activeBrand.accentHex }}>
+                        <div className="flex items-center gap-3">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-[3px] bg-white/15 font-mono text-xs font-bold border border-white/30">
+                            {activeBrand.shortName.slice(0, 2).toUpperCase()}
+                          </span>
+                          <div>
+                            <p className="marketing-font-display text-sm font-bold">{activeBrand.shortName} App</p>
+                            <p className="text-[10px] opacity-85">Standalone Safari PWA</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-4 space-y-3 text-xs">
+                        <p className="font-semibold text-[#161B22]">
+                          Runs inside {activeBrand.shortName}’s verified domain origin—not an IPA file.
+                        </p>
+                        <p className="text-[11px] leading-relaxed text-[#565D69]">
+                          Authenticated school logins load {selectedRole.toLowerCase()} self-service dashboards with isolated service-worker scope.
+                        </p>
+                      </div>
+                    </PlateSwitchPanel>
                   </div>
                 </div>
 
@@ -257,35 +275,49 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                   No App Store or third-party IPA required
                 </p>
               </div>
-            </div>
+            </EditorialReveal>
           </div>
         </div>
       </section>
 
       {/* Honest Availability Notice & Dual Installation Tracks */}
       <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-22 space-y-12">
-          <div className={cn("grid gap-8", !embedded && "lg:grid-cols-[2fr_1fr] lg:items-center")}>
-            <div className="border-l-4 border-[#B45309] bg-[#FFFFFF] p-6 space-y-2 border-y border-r border-y-[#DCDCD5] border-r-[#DCDCD5]">
-              <p className="font-mono text-xs font-semibold text-[#B45309] uppercase">
-                Verification &amp; Release Transparency
-              </p>
-              <p className="text-sm leading-relaxed text-[#161B22]">
-                The white-label branding generator, school-isolated PWA manifests, installation QR/poster builder, and Android JS bundle compilation exist in the platform repository. Signed production APK binaries and physical device tests remain in Architecture Preview pending Android SDK build host provisioning.
-              </p>
+        <div className="marketing-container py-16 lg:py-22 space-y-10">
+          <EditorialReveal className={cn("grid gap-8 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 lg:p-8", !embedded && "lg:grid-cols-12 lg:items-center")}>
+            <div className={cn("space-y-4", !embedded ? "lg:col-span-7" : "col-span-full")}>
+              <div className="border-l-4 border-[#B45309] pl-4 space-y-2">
+                <p className="font-mono text-xs font-semibold text-[#B45309] uppercase">
+                  Verification &amp; Release Transparency
+                </p>
+                <p className="text-sm leading-relaxed text-[#161B22]">
+                  The white-label branding generator, school-isolated PWA manifests, installation QR/poster builder, and Android JS bundle compilation exist in the platform repository. Signed production APK binaries and physical device tests remain in Architecture Preview pending Android SDK build host provisioning.
+                </p>
+              </div>
+              <div className="grid gap-3 pt-2 sm:grid-cols-2 text-xs text-[#565D69]">
+                <div className="rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-3.5">
+                  <p className="font-semibold text-[#161B22]">Strict Domain Isolation</p>
+                  <p className="mt-1">Every install manifest and API token stays scoped strictly to your verified school host.</p>
+                </div>
+                <div className="rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-3.5">
+                  <p className="font-semibold text-[#161B22]">Print-Ready Onboarding Kit</p>
+                  <p className="mt-1">Parents receive QR flyers tailored to each institution’s primary name and color.</p>
+                </div>
+              </div>
             </div>
             {!embedded && (
-              <EditorialImage
-                photo={editorialPhotos["school-mobile-experience"]}
-                sizes="(min-width: 400px) 320px, calc(100vw - 2.5rem)"
-                className="aspect-[4/5] w-full max-w-xs justify-self-center lg:justify-self-end"
-              />
+              <div className="lg:col-span-5">
+                <EditorialImage
+                  photo={editorialPhotos["school-mobile-experience"]}
+                  sizes={editorialImageSizes.half}
+                  className="aspect-[16/11] w-full"
+                />
+              </div>
             )}
-          </div>
+          </EditorialReveal>
 
-          <div className="grid gap-8 md:grid-cols-2">
+          <EditorialReveal delay={0.08} className="grid gap-8 md:grid-cols-2">
             {/* Android Path */}
-            <article className="border border-[#15803D] bg-[#FFFFFF] p-7 space-y-4">
+            <article className="rounded-[4px] border border-[#DCDCD5] border-t-4 border-t-[#15803D] bg-[#FFFFFF] p-7 space-y-4 shadow-2xs">
               <div className="flex items-center justify-between border-b border-[#DCDCD5] pb-3">
                 <span className="font-mono text-xs font-semibold text-[#15803D]">
                   TRACK 01 · ANDROID DIRECT DISTRIBUTION
@@ -294,7 +326,7 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
               </div>
               <h2 className="marketing-h3 text-[#161B22]">Signed School APK via School Website</h2>
               <ol className="space-y-2.5 text-sm text-[#565D69]">
-                <li>1. Family visits your school’s own `/download-app` page.</li>
+                <li>1. Family visits your school’s own <code className="font-mono text-xs text-[#161B22]">/download-app</code> page.</li>
                 <li>2. Verifies published Android release checksum &amp; package metadata.</li>
                 <li>3. Confirms standard Android installation prompts cleanly (never bypassing OS protection).</li>
                 <li>4. Opens school-locked app tailored solely to authorized members.</li>
@@ -302,7 +334,7 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
             </article>
 
             {/* iPhone Path */}
-            <article className="border border-[#161B22] bg-[#FFFFFF] p-7 space-y-4">
+            <article className="rounded-[4px] border border-[#DCDCD5] border-t-4 border-t-[#161B22] bg-[#FFFFFF] p-7 space-y-4 shadow-2xs">
               <div className="flex items-center justify-between border-b border-[#DCDCD5] pb-3">
                 <span className="font-mono text-xs font-semibold text-[#161B22]">
                   TRACK 02 · IPHONE SAFARI WEB APPLICATION
@@ -317,7 +349,7 @@ export function MobileAppsSuitePage({ embedded = false }: { embedded?: boolean }
                 <li>4. Signs in through verified institutional session security.</li>
               </ol>
             </article>
-          </div>
+          </EditorialReveal>
 
           <div className="flex items-start gap-3 border border-[#DCDCD5] bg-[#FFFFFF] p-5 text-xs leading-relaxed text-[#565D69]">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#3156D8]" aria-hidden="true" />

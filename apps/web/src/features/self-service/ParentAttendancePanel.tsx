@@ -38,8 +38,11 @@ export function ParentAttendancePanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setChildren([]);
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoading(true);
+      setChildren([]);
+    });
     const query = new URLSearchParams({ month });
     if (selectedStudentId) query.set("studentId", selectedStudentId);
     void portalApi

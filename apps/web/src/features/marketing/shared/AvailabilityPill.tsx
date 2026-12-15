@@ -28,7 +28,7 @@ export function AvailabilityPill({
   return (
     <span
       title={detail}
-      className={`inline-flex items-center gap-2 border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] ${toneClasses}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] ${toneClasses}`}
     >
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       <span>{label}</span>

@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { TOTP } from "otpauth";
 import { z } from "zod";
@@ -21,6 +21,7 @@ const challengePayloadSchema = z.object({
   deviceType: z.enum(["WEB", "ANDROID", "IOS"]).optional(),
   deviceName: z.string().max(100).optional(),
   deviceKeyId: z.string().max(128).optional(),
+  emailOtpHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).strict();
 
 function getAuthPrisma(): PrismaClient {
@@ -171,6 +172,83 @@ export async function getTwoFactorStatus(userId: string): Promise<{ enabled: boo
   }
 }
 
+function localEmailOtpHash(challengeId: string, code: string, secret: string): Buffer {
+  return createHmac("sha256", secret).update(`${challengeId}:${code}`).digest();
+}
+
+export async function sendLocalEmailSecondFactor(challengeToken: string): Promise<boolean> {
+  const env = getServerEnv();
+  if (
+    env.NODE_ENV !== "development" || env.AUTH_EMAIL_OTP_ENABLED !== "true" ||
+    !env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || !env.AUTH_SECRET
+  ) {
+    return false;
+  }
+
+  const prisma = getAuthPrisma();
+  try {
+    const challenge = await prisma.authChallenge.findUnique({
+      where: { tokenHash: createHash("sha256").update(challengeToken).digest("hex") },
+    });
+    if (
+      !challenge || challenge.status !== "PENDING" || challenge.purpose !== "TWO_FACTOR" ||
+      challenge.expiresAt <= new Date()
+    ) {
+      return false;
+    }
+    const payload = challengePayloadSchema.safeParse(challenge.payload);
+    if (!payload.success || payload.data.context !== "platform") return false;
+    const user = await prisma.user.findUnique({
+      where: { id: challenge.userId },
+      select: { email: true, status: true },
+    });
+    if (!user?.email || user.status !== "ACTIVE") return false;
+
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const codeHash = localEmailOtpHash(challenge.id, code, env.AUTH_SECRET);
+    const originalPayload = payload.data;
+    await prisma.authChallenge.update({
+      where: { id: challenge.id },
+      data: { payload: { ...originalPayload, emailOtpHash: codeHash.toString("hex") } },
+    });
+
+    let response: Response;
+    try {
+      response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: env.RESEND_FROM_EMAIL,
+          to: [user.email],
+          subject: "Your Arclivo local sign-in code",
+          text: `Your local Arclivo sign-in code is ${code}. It expires in five minutes. If you did not request this code, you can ignore this email.`,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      await prisma.authChallenge.update({
+        where: { id: challenge.id },
+        data: { payload: originalPayload },
+      });
+      return false;
+    }
+
+    if (!response.ok) {
+      await prisma.authChallenge.update({
+        where: { id: challenge.id },
+        data: { payload: originalPayload },
+      });
+      return false;
+    }
+    return true;
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
 export async function confirmTotpEnrollment(userId: string, code: string) {
   const prisma = getAuthPrisma();
   try {
@@ -251,6 +329,9 @@ export async function verifyTotpChallenge(input: unknown): Promise<Authenticated
       throw new AuthenticationError();
     }
 
+    const payloadResult = challengePayloadSchema.safeParse(challenge.payload);
+    if (!payloadResult.success) throw new AuthenticationError();
+    const payload = payloadResult.data;
     let verified = false;
     if (/^[0-9]{6}$/.test(parsed.code)) {
       const secret = await decryptTotpSecret(method.encryptedSecret);
@@ -262,6 +343,14 @@ export async function verifyTotpChallenge(input: unknown): Promise<Authenticated
         secret,
       });
       verified = totp.validate({ token: parsed.code, window: 1 }) !== null;
+      if (
+        !verified && env.NODE_ENV === "development" && env.AUTH_EMAIL_OTP_ENABLED === "true" &&
+        payload.context === "platform" && payload.emailOtpHash && env.AUTH_SECRET
+      ) {
+        const expected = Buffer.from(payload.emailOtpHash, "hex");
+        const candidate = localEmailOtpHash(challenge.id, parsed.code, env.AUTH_SECRET);
+        verified = expected.length === candidate.length && timingSafeEqual(expected, candidate);
+      }
     } else {
       const codeHash = createHash("sha256").update(parsed.code).digest("hex");
       const remainingCodes = (method.backupCodesHash as unknown as string[]).filter(
@@ -289,9 +378,6 @@ export async function verifyTotpChallenge(input: unknown): Promise<Authenticated
       data: { status: "VERIFIED", verifiedAt: new Date() },
     });
     const now = new Date();
-    const payloadResult = challengePayloadSchema.safeParse(challenge.payload);
-    if (!payloadResult.success) throw new AuthenticationError();
-    const payload = payloadResult.data;
     if (payload.context === "school") {
       if (!challenge.schoolId || !payload.membershipId || payload.platformMembershipId) {
         throw new AuthenticationError();

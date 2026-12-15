@@ -62,21 +62,29 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
   const child = children.find((item) => item.id === selectedStudentId);
 
   useEffect(() => {
-    if (!children.some((item) => item.id === selectedStudentId)) {
-      setSelectedStudentId(children[0]?.id ?? "");
-    }
+    void Promise.resolve().then(() => {
+      if (!children.some((item) => item.id === selectedStudentId)) {
+        setSelectedStudentId(children[0]?.id ?? "");
+      }
+    });
   }, [children, selectedStudentId]);
 
   useEffect(() => {
-    if (!selectedStudentId) {
-      setLedger(null);
-      setLoading(false);
-      return;
-    }
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    setLedger(null);
+    if (!selectedStudentId) {
+      void Promise.resolve().then(() => {
+        if (controller.signal.aborted) return;
+        setLedger(null);
+        setLoading(false);
+      });
+      return () => controller.abort();
+    }
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoading(true);
+      setError(null);
+      setLedger(null);
+    });
     void portalApi
       .get<FeeLedger>(
         "/api/v1/school/fees/students/" + encodeURIComponent(selectedStudentId) + "/ledger",
@@ -96,8 +104,11 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
   useEffect(() => {
     if (!cashfreeProviderOrderId) return;
     let active = true;
-    setError(null);
-    setNotice("Checking payment status with Cashfree…");
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setError(null);
+      setNotice("Checking payment status with Cashfree…");
+    });
     void portalApi.post<{ status: string }>("/api/v1/school/payments/verify", { provider: "CASHFREE", providerOrderId: cashfreeProviderOrderId })
       .then((result) => {
         if (!active) return;
@@ -110,7 +121,9 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
 
   useEffect(() => {
     if (ledger?.onlinePaymentProviders.length && !ledger.onlinePaymentProviders.includes(selectedProvider)) {
-      setSelectedProvider(ledger.onlinePaymentProviders[0]);
+      void Promise.resolve().then(() =>
+        setSelectedProvider(ledger.onlinePaymentProviders[0]),
+      );
     }
   }, [ledger, selectedProvider]);
 

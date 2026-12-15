@@ -28,3 +28,9 @@ The school profile and school group selectors swap one contextual image at a tim
 Six published, built-in resource articles each have their own image in the journal and on the article page. The article topic determines the subject and composition. CMS-provided articles keep their current treatment, while the help directory and guides remain structured for quick reference.
 
 All asset locations, including the selected template and article routes, are in [the asset manifest](IMAGE_ASSET_MANIFEST.md).
+
+## Final refinements
+
+- Constrained the mobile-app device grid at narrow widths and allowed device labels to wrap.
+- Kept the sample template header inside the marketing preview frame so it cannot cover the main navigation. Live school sites retain their existing sticky header behavior.
+- Kept the original morning arrival photo after comparing a newly generated alternative.

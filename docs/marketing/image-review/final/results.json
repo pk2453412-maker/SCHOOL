@@ -1,0 +1,1574 @@
+{
+  "origin": "http://localhost:3100",
+  "widths": [
+    320,
+    390,
+    768,
+    1024,
+    1440,
+    1920
+  ],
+  "results": [
+    {
+      "route": "/",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Arclivo School Cloud — The Connected Campus Platform",
+      "images": 2,
+      "broken": [],
+      "canonical": "http://localhost:3000"
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Arclivo School Cloud — The Connected Campus Platform",
+      "images": 2,
+      "broken": [],
+      "canonical": "http://localhost:3000"
+    },
+    {
+      "route": "/",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Arclivo School Cloud — The Connected Campus Platform",
+      "images": 2,
+      "broken": [],
+      "canonical": "http://localhost:3000"
+    },
+    {
+      "route": "/",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Arclivo School Cloud — The Connected Campus Platform",
+      "images": 2,
+      "broken": [],
+      "canonical": "http://localhost:3000"
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Arclivo School Cloud — The Connected Campus Platform",
+      "images": 2,
+      "broken": [],
+      "canonical": "http://localhost:3000"
+    },
+    {
+      "route": "/",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Arclivo School Cloud — The Connected Campus Platform",
+      "images": 2,
+      "broken": [],
+      "canonical": "http://localhost:3000"
+    },
+    {
+      "route": "/products/school-erp",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School ERP Command Center — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/school-erp"
+    },
+    {
+      "route": "/products/school-erp",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School ERP Command Center — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/school-erp"
+    },
+    {
+      "route": "/products/school-erp",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School ERP Command Center — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/school-erp"
+    },
+    {
+      "route": "/products/school-erp",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School ERP Command Center — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/school-erp"
+    },
+    {
+      "route": "/products/school-erp",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School ERP Command Center — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/school-erp"
+    },
+    {
+      "route": "/products/school-erp",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School ERP Command Center — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/school-erp"
+    },
+    {
+      "route": "/products/website-builder",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School Website Design Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/website-builder"
+    },
+    {
+      "route": "/products/website-builder",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School Website Design Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/website-builder"
+    },
+    {
+      "route": "/products/website-builder",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School Website Design Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/website-builder"
+    },
+    {
+      "route": "/products/website-builder",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School Website Design Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/website-builder"
+    },
+    {
+      "route": "/products/website-builder",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School Website Design Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/website-builder"
+    },
+    {
+      "route": "/products/website-builder",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School Website Design Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/website-builder"
+    },
+    {
+      "route": "/products/mobile-apps",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School-Branded Mobile Apps (Android APK & iPhone PWA) — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/mobile-apps"
+    },
+    {
+      "route": "/products/mobile-apps",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School-Branded Mobile Apps (Android APK & iPhone PWA) — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/mobile-apps"
+    },
+    {
+      "route": "/products/mobile-apps",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School-Branded Mobile Apps (Android APK & iPhone PWA) — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/mobile-apps"
+    },
+    {
+      "route": "/products/mobile-apps",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School-Branded Mobile Apps (Android APK & iPhone PWA) — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/mobile-apps"
+    },
+    {
+      "route": "/products/mobile-apps",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School-Branded Mobile Apps (Android APK & iPhone PWA) — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/mobile-apps"
+    },
+    {
+      "route": "/products/mobile-apps",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School-Branded Mobile Apps (Android APK & iPhone PWA) — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/mobile-apps"
+    },
+    {
+      "route": "/products/lms",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School Learning Management & Homework — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/lms"
+    },
+    {
+      "route": "/products/lms",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School Learning Management & Homework — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/lms"
+    },
+    {
+      "route": "/products/lms",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School Learning Management & Homework — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/lms"
+    },
+    {
+      "route": "/products/lms",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School Learning Management & Homework — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/lms"
+    },
+    {
+      "route": "/products/lms",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School Learning Management & Homework — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/lms"
+    },
+    {
+      "route": "/products/lms",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School Learning Management & Homework — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/lms"
+    },
+    {
+      "route": "/products/finance",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School Fees & Double-Entry Accounting — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/finance"
+    },
+    {
+      "route": "/products/finance",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School Fees & Double-Entry Accounting — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/finance"
+    },
+    {
+      "route": "/products/finance",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School Fees & Double-Entry Accounting — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/finance"
+    },
+    {
+      "route": "/products/finance",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School Fees & Double-Entry Accounting — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/finance"
+    },
+    {
+      "route": "/products/finance",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School Fees & Double-Entry Accounting — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/finance"
+    },
+    {
+      "route": "/products/finance",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School Fees & Double-Entry Accounting — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/finance"
+    },
+    {
+      "route": "/products/attendance",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Student & Staff Attendance Software — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/attendance"
+    },
+    {
+      "route": "/products/attendance",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Student & Staff Attendance Software — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/attendance"
+    },
+    {
+      "route": "/products/attendance",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Student & Staff Attendance Software — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/attendance"
+    },
+    {
+      "route": "/products/attendance",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Student & Staff Attendance Software — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/attendance"
+    },
+    {
+      "route": "/products/attendance",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Student & Staff Attendance Software — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/attendance"
+    },
+    {
+      "route": "/products/attendance",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Student & Staff Attendance Software — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/attendance"
+    },
+    {
+      "route": "/products/hr-payroll",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School HR & Payroll Management — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/hr-payroll"
+    },
+    {
+      "route": "/products/hr-payroll",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School HR & Payroll Management — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/hr-payroll"
+    },
+    {
+      "route": "/products/hr-payroll",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School HR & Payroll Management — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/hr-payroll"
+    },
+    {
+      "route": "/products/hr-payroll",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School HR & Payroll Management — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/hr-payroll"
+    },
+    {
+      "route": "/products/hr-payroll",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School HR & Payroll Management — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/hr-payroll"
+    },
+    {
+      "route": "/products/hr-payroll",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School HR & Payroll Management — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/hr-payroll"
+    },
+    {
+      "route": "/products/examinations",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School Examinations & Report Card Engine — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/examinations"
+    },
+    {
+      "route": "/products/examinations",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School Examinations & Report Card Engine — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/examinations"
+    },
+    {
+      "route": "/products/examinations",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School Examinations & Report Card Engine — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/examinations"
+    },
+    {
+      "route": "/products/examinations",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School Examinations & Report Card Engine — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/examinations"
+    },
+    {
+      "route": "/products/examinations",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School Examinations & Report Card Engine — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/examinations"
+    },
+    {
+      "route": "/products/examinations",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School Examinations & Report Card Engine — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/products/examinations"
+    },
+    {
+      "route": "/solutions/schools",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Solutions for Schools — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/schools"
+    },
+    {
+      "route": "/solutions/schools",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Solutions for Schools — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/schools"
+    },
+    {
+      "route": "/solutions/schools",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Solutions for Schools — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/schools"
+    },
+    {
+      "route": "/solutions/schools",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Solutions for Schools — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/schools"
+    },
+    {
+      "route": "/solutions/schools",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Solutions for Schools — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/schools"
+    },
+    {
+      "route": "/solutions/schools",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Solutions for Schools — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/schools"
+    },
+    {
+      "route": "/solutions/school-groups",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Solutions for School Groups & Multi-Campus Trusts — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/school-groups"
+    },
+    {
+      "route": "/solutions/school-groups",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Solutions for School Groups & Multi-Campus Trusts — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/school-groups"
+    },
+    {
+      "route": "/solutions/school-groups",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Solutions for School Groups & Multi-Campus Trusts — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/school-groups"
+    },
+    {
+      "route": "/solutions/school-groups",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Solutions for School Groups & Multi-Campus Trusts — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/school-groups"
+    },
+    {
+      "route": "/solutions/school-groups",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Solutions for School Groups & Multi-Campus Trusts — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/school-groups"
+    },
+    {
+      "route": "/solutions/school-groups",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Solutions for School Groups & Multi-Campus Trusts — Arclivo",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/solutions/school-groups"
+    },
+    {
+      "route": "/about",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "About Arclivo School Cloud — Mission & Architecture",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/about"
+    },
+    {
+      "route": "/about",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "About Arclivo School Cloud — Mission & Architecture",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/about"
+    },
+    {
+      "route": "/about",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "About Arclivo School Cloud — Mission & Architecture",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/about"
+    },
+    {
+      "route": "/about",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "About Arclivo School Cloud — Mission & Architecture",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/about"
+    },
+    {
+      "route": "/about",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "About Arclivo School Cloud — Mission & Architecture",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/about"
+    },
+    {
+      "route": "/about",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "About Arclivo School Cloud — Mission & Architecture",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/about"
+    },
+    {
+      "route": "/book-demo",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Book a Consultation — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/book-demo"
+    },
+    {
+      "route": "/book-demo",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Book a Consultation — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/book-demo"
+    },
+    {
+      "route": "/book-demo",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Book a Consultation — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/book-demo"
+    },
+    {
+      "route": "/book-demo",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Book a Consultation — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/book-demo"
+    },
+    {
+      "route": "/book-demo",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Book a Consultation — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/book-demo"
+    },
+    {
+      "route": "/book-demo",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Book a Consultation — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/book-demo"
+    },
+    {
+      "route": "/contact",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Contact — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/contact"
+    },
+    {
+      "route": "/contact",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Contact — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/contact"
+    },
+    {
+      "route": "/contact",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Contact — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/contact"
+    },
+    {
+      "route": "/contact",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Contact — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/contact"
+    },
+    {
+      "route": "/contact",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Contact — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/contact"
+    },
+    {
+      "route": "/contact",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Contact — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/contact"
+    },
+    {
+      "route": "/templates",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "School Website Templates Gallery — Arclivo School Cloud",
+      "images": 4,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates"
+    },
+    {
+      "route": "/templates",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "School Website Templates Gallery — Arclivo School Cloud",
+      "images": 4,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates"
+    },
+    {
+      "route": "/templates",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "School Website Templates Gallery — Arclivo School Cloud",
+      "images": 4,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates"
+    },
+    {
+      "route": "/templates",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "School Website Templates Gallery — Arclivo School Cloud",
+      "images": 4,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates"
+    },
+    {
+      "route": "/templates",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "School Website Templates Gallery — Arclivo School Cloud",
+      "images": 4,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates"
+    },
+    {
+      "route": "/templates",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "School Website Templates Gallery — Arclivo School Cloud",
+      "images": 4,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates"
+    },
+    {
+      "route": "/templates/modern-premium",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Modern Premium Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-premium"
+    },
+    {
+      "route": "/templates/modern-premium",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Modern Premium Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-premium"
+    },
+    {
+      "route": "/templates/modern-premium",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Modern Premium Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-premium"
+    },
+    {
+      "route": "/templates/modern-premium",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Modern Premium Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-premium"
+    },
+    {
+      "route": "/templates/modern-premium",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Modern Premium Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-premium"
+    },
+    {
+      "route": "/templates/modern-premium",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Modern Premium Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-premium"
+    },
+    {
+      "route": "/templates/heritage-school",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Heritage School Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/heritage-school"
+    },
+    {
+      "route": "/templates/heritage-school",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Heritage School Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/heritage-school"
+    },
+    {
+      "route": "/templates/heritage-school",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Heritage School Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/heritage-school"
+    },
+    {
+      "route": "/templates/heritage-school",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Heritage School Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/heritage-school"
+    },
+    {
+      "route": "/templates/heritage-school",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Heritage School Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/heritage-school"
+    },
+    {
+      "route": "/templates/heritage-school",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Heritage School Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/heritage-school"
+    },
+    {
+      "route": "/templates/creative-kindergarten",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Creative Kindergarten Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/creative-kindergarten"
+    },
+    {
+      "route": "/templates/creative-kindergarten",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Creative Kindergarten Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/creative-kindergarten"
+    },
+    {
+      "route": "/templates/creative-kindergarten",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Creative Kindergarten Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/creative-kindergarten"
+    },
+    {
+      "route": "/templates/creative-kindergarten",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Creative Kindergarten Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/creative-kindergarten"
+    },
+    {
+      "route": "/templates/creative-kindergarten",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Creative Kindergarten Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/creative-kindergarten"
+    },
+    {
+      "route": "/templates/creative-kindergarten",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Creative Kindergarten Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/creative-kindergarten"
+    },
+    {
+      "route": "/templates/modern-global-academy",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Modern Global Academy Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-global-academy"
+    },
+    {
+      "route": "/templates/modern-global-academy",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Modern Global Academy Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-global-academy"
+    },
+    {
+      "route": "/templates/modern-global-academy",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Modern Global Academy Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-global-academy"
+    },
+    {
+      "route": "/templates/modern-global-academy",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Modern Global Academy Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-global-academy"
+    },
+    {
+      "route": "/templates/modern-global-academy",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Modern Global Academy Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-global-academy"
+    },
+    {
+      "route": "/templates/modern-global-academy",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Modern Global Academy Template Studio — Arclivo School Cloud",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/templates/modern-global-academy"
+    },
+    {
+      "route": "/resources",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Resources & Institutional Journal — Arclivo School Cloud",
+      "images": 6,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources"
+    },
+    {
+      "route": "/resources",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Resources & Institutional Journal — Arclivo School Cloud",
+      "images": 6,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources"
+    },
+    {
+      "route": "/resources",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Resources & Institutional Journal — Arclivo School Cloud",
+      "images": 6,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources"
+    },
+    {
+      "route": "/resources",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Resources & Institutional Journal — Arclivo School Cloud",
+      "images": 6,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources"
+    },
+    {
+      "route": "/resources",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Resources & Institutional Journal — Arclivo School Cloud",
+      "images": 6,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources"
+    },
+    {
+      "route": "/resources",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Resources & Institutional Journal — Arclivo School Cloud",
+      "images": 6,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources"
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "A Practical Guide to Digital School Management — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/practical-guide-to-digital-school-management"
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "A Practical Guide to Digital School Management — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/practical-guide-to-digital-school-management"
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "A Practical Guide to Digital School Management — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/practical-guide-to-digital-school-management"
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "A Practical Guide to Digital School Management — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/practical-guide-to-digital-school-management"
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "A Practical Guide to Digital School Management — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/practical-guide-to-digital-school-management"
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "A Practical Guide to Digital School Management — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/practical-guide-to-digital-school-management"
+    },
+    {
+      "route": "/resources/how-to-evaluate-school-erp-software",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "How to Evaluate School ERP Software Without Marketing Hype — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/how-to-evaluate-school-erp-software"
+    },
+    {
+      "route": "/resources/how-to-evaluate-school-erp-software",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "How to Evaluate School ERP Software Without Marketing Hype — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/how-to-evaluate-school-erp-software"
+    },
+    {
+      "route": "/resources/how-to-evaluate-school-erp-software",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "How to Evaluate School ERP Software Without Marketing Hype — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/how-to-evaluate-school-erp-software"
+    },
+    {
+      "route": "/resources/how-to-evaluate-school-erp-software",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "How to Evaluate School ERP Software Without Marketing Hype — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/how-to-evaluate-school-erp-software"
+    },
+    {
+      "route": "/resources/how-to-evaluate-school-erp-software",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "How to Evaluate School ERP Software Without Marketing Hype — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/how-to-evaluate-school-erp-software"
+    },
+    {
+      "route": "/resources/how-to-evaluate-school-erp-software",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "How to Evaluate School ERP Software Without Marketing Hype — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/how-to-evaluate-school-erp-software"
+    },
+    {
+      "route": "/resources/building-a-professional-school-website",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Building a Professional School Website Parents Actually Trust — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/building-a-professional-school-website"
+    },
+    {
+      "route": "/resources/building-a-professional-school-website",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Building a Professional School Website Parents Actually Trust — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/building-a-professional-school-website"
+    },
+    {
+      "route": "/resources/building-a-professional-school-website",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Building a Professional School Website Parents Actually Trust — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/building-a-professional-school-website"
+    },
+    {
+      "route": "/resources/building-a-professional-school-website",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Building a Professional School Website Parents Actually Trust — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/building-a-professional-school-website"
+    },
+    {
+      "route": "/resources/building-a-professional-school-website",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Building a Professional School Website Parents Actually Trust — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/building-a-professional-school-website"
+    },
+    {
+      "route": "/resources/building-a-professional-school-website",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Building a Professional School Website Parents Actually Trust — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/building-a-professional-school-website"
+    },
+    {
+      "route": "/resources/android-apk-and-iphone-pwa-explained",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Android APK and iPhone Safari PWA Distribution Explained — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/android-apk-and-iphone-pwa-explained"
+    },
+    {
+      "route": "/resources/android-apk-and-iphone-pwa-explained",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Android APK and iPhone Safari PWA Distribution Explained — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/android-apk-and-iphone-pwa-explained"
+    },
+    {
+      "route": "/resources/android-apk-and-iphone-pwa-explained",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Android APK and iPhone Safari PWA Distribution Explained — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/android-apk-and-iphone-pwa-explained"
+    },
+    {
+      "route": "/resources/android-apk-and-iphone-pwa-explained",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Android APK and iPhone Safari PWA Distribution Explained — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/android-apk-and-iphone-pwa-explained"
+    },
+    {
+      "route": "/resources/android-apk-and-iphone-pwa-explained",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Android APK and iPhone Safari PWA Distribution Explained — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/android-apk-and-iphone-pwa-explained"
+    },
+    {
+      "route": "/resources/android-apk-and-iphone-pwa-explained",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Android APK and iPhone Safari PWA Distribution Explained — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/android-apk-and-iphone-pwa-explained"
+    },
+    {
+      "route": "/resources/improving-student-attendance-administration",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Improving Student Attendance Administration With Explicit States — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/improving-student-attendance-administration"
+    },
+    {
+      "route": "/resources/improving-student-attendance-administration",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Improving Student Attendance Administration With Explicit States — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/improving-student-attendance-administration"
+    },
+    {
+      "route": "/resources/improving-student-attendance-administration",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Improving Student Attendance Administration With Explicit States — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/improving-student-attendance-administration"
+    },
+    {
+      "route": "/resources/improving-student-attendance-administration",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Improving Student Attendance Administration With Explicit States — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/improving-student-attendance-administration"
+    },
+    {
+      "route": "/resources/improving-student-attendance-administration",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Improving Student Attendance Administration With Explicit States — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/improving-student-attendance-administration"
+    },
+    {
+      "route": "/resources/improving-student-attendance-administration",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Improving Student Attendance Administration With Explicit States — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/improving-student-attendance-administration"
+    },
+    {
+      "route": "/resources/managing-school-fee-records",
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "title": "Managing School Fee Records & Double-Entry Reconciliation — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/managing-school-fee-records"
+    },
+    {
+      "route": "/resources/managing-school-fee-records",
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "title": "Managing School Fee Records & Double-Entry Reconciliation — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/managing-school-fee-records"
+    },
+    {
+      "route": "/resources/managing-school-fee-records",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "title": "Managing School Fee Records & Double-Entry Reconciliation — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/managing-school-fee-records"
+    },
+    {
+      "route": "/resources/managing-school-fee-records",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "title": "Managing School Fee Records & Double-Entry Reconciliation — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/managing-school-fee-records"
+    },
+    {
+      "route": "/resources/managing-school-fee-records",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "title": "Managing School Fee Records & Double-Entry Reconciliation — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/managing-school-fee-records"
+    },
+    {
+      "route": "/resources/managing-school-fee-records",
+      "width": 1920,
+      "client": 1905,
+      "scroll": 1905,
+      "title": "Managing School Fee Records & Double-Entry Reconciliation — Arclivo Resources",
+      "images": 1,
+      "broken": [],
+      "canonical": "http://localhost:3000/resources/managing-school-fee-records"
+    }
+  ],
+  "errors": []
+}

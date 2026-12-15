@@ -1,0 +1,160 @@
+{
+  "origin": "http://localhost:3102",
+  "results": [
+    {
+      "route": "/",
+      "label": "Daily campus timeline chapters",
+      "passed": true,
+      "count": 5,
+      "selected": "true",
+      "photoChanged": true
+    },
+    {
+      "route": "/products/school-erp",
+      "label": "ERP Command Center modules",
+      "passed": true,
+      "count": 8,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/website-builder",
+      "label": "Select fictional school template",
+      "passed": true,
+      "count": 4,
+      "selected": "true",
+      "photoChanged": true
+    },
+    {
+      "route": "/products/mobile-apps",
+      "label": "Select fictional school brand",
+      "passed": true,
+      "count": 3,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/mobile-apps",
+      "label": "Select mobile role workspace",
+      "passed": true,
+      "count": 4,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/lms",
+      "label": "Classroom learning progression",
+      "passed": true,
+      "count": 5,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/finance",
+      "label": "Financial ledger workflow steps",
+      "passed": true,
+      "count": 6,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/attendance",
+      "label": "Daily attendance timeline stages",
+      "passed": true,
+      "count": 6,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/hr-payroll",
+      "label": "Employee lifecycle stages",
+      "passed": true,
+      "count": 6,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/examinations",
+      "label": "Examination workflow stages",
+      "passed": true,
+      "count": 5,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/automation",
+      "label": "Illustrative automation workflows",
+      "passed": true,
+      "count": 5,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/products/analytics",
+      "label": "Select sample dataset",
+      "passed": true,
+      "count": 5,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/solutions/schools",
+      "label": "School profile selector",
+      "passed": true,
+      "count": 4,
+      "selected": "true",
+      "photoChanged": true
+    },
+    {
+      "route": "/solutions/school-groups",
+      "label": "Fictional sister campuses in group network",
+      "passed": true,
+      "count": 3,
+      "selected": "true",
+      "photoChanged": true
+    },
+    {
+      "route": "/pricing",
+      "label": "Billing preference",
+      "passed": true,
+      "count": 2,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/demo",
+      "label": "Demo module stops",
+      "passed": true,
+      "count": 7,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/templates/modern-premium",
+      "label": "Preview viewport width",
+      "passed": true,
+      "count": 3,
+      "selected": "true",
+      "photoChanged": false
+    },
+    {
+      "route": "/book-demo",
+      "label": "Empty form validation",
+      "passed": true,
+      "requiredFields": 8
+    },
+    {
+      "route": "/contact",
+      "label": "Empty form validation",
+      "passed": true,
+      "requiredFields": 5
+    },
+    {
+      "route": "/templates/modern-premium",
+      "label": "Sandboxed About navigation",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "consoleMessages": []
+}

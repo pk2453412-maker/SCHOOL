@@ -93,7 +93,7 @@ export function TeacherLessonPlansPanel() {
   }, []);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   async function saveDraft(event: FormEvent<HTMLFormElement>) {

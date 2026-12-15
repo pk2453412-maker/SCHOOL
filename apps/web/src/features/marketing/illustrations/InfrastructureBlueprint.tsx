@@ -1,83 +1,83 @@
 export function InfrastructureBlueprint() {
   return (
-    <svg
-      viewBox="0 0 540 420"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
+    <div
       role="img"
       aria-label="Arclivo architectural security blueprint showing server authorization, PostgreSQL Row-Level Security, and separated private file storage"
-      className="h-auto w-full border border-[#DCDCD5] bg-[#FFFFFF]"
+      className="rounded-[4px] border border-[#161B22] bg-[#F9F8F4] marketing-blueprint-grid p-4 sm:p-6 shadow-xs"
     >
-      <defs>
-        <pattern id="infra-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-          <path d="M24 0H0V24" stroke="#161B22" strokeOpacity="0.06" strokeWidth="0.75" />
-        </pattern>
-      </defs>
-      <rect width="540" height="420" fill="#F9F8F4" />
-      <rect width="540" height="420" fill="url(#infra-grid)" />
-
-      {/* Outer Frame */}
-      <rect x="24" y="24" width="492" height="372" stroke="#161B22" strokeWidth="1.2" />
-      <text x="38" y="48" fill="#565D69" fontSize="10" fontFamily="monospace" letterSpacing="0.12em">
-        BLUEPRINT · MULTI-TENANT BOUNDARY SPEC
-      </text>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3 mb-5">
+        <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#565D69] uppercase">
+          BLUEPRINT · MULTI-TENANT BOUNDARY SPEC
+        </span>
+        <span className="rounded-[2px] border border-[#DCDCD5] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[10px] font-medium text-[#161B22]">
+          PostgreSQL RLS Enforced
+        </span>
+      </div>
 
       {/* Layer 1: Edge & Authorization */}
-      <rect x="44" y="68" width="452" height="68" fill="#FFFFFF" stroke="#161B22" strokeWidth="1.25" />
-      <rect x="44" y="68" width="8" height="68" fill="#3156D8" />
-      <text x="68" y="94" fill="#161B22" fontSize="14" fontWeight="600">
-        01 · Authenticated Gateway &amp; RBAC Policy Engine
-      </text>
-      <text x="68" y="116" fill="#565D69" fontSize="11.5">
-        Verifies school membership, branch scope, and server-side action permissions per request.
-      </text>
+      <div className="rounded-[3px] border border-[#161B22] bg-[#FFFFFF] border-l-[6px] border-l-[#3156D8] p-4 shadow-2xs">
+        <p className="marketing-font-display text-sm font-semibold text-[#161B22]">
+          01 · Authenticated Gateway &amp; RBAC Policy Engine
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-[#565D69]">
+          Verifies school membership, branch scope, and server-side action permissions per request.
+        </p>
+      </div>
 
-      {/* Conduit */}
-      <line x1="270" y1="136" x2="270" y2="164" stroke="#3156D8" strokeWidth="1.75" />
+      {/* Fork Conduit */}
+      <div className="flex justify-center" aria-hidden="true">
+        <svg viewBox="0 0 320 26" className="h-6 w-full max-w-[320px] hidden sm:block" fill="none">
+          <path d="M160 0V12M160 12H75V26M160 12H245V26" stroke="#3156D8" strokeWidth="1.5" />
+        </svg>
+        <div className="h-4 w-0.5 bg-[#3156D8] sm:hidden" />
+      </div>
 
       {/* Layer 2: Split Tenant Vaults */}
-      <rect x="44" y="164" width="214" height="106" fill="#161B22" />
-      <rect x="44" y="164" width="214" height="5" fill="#BCE6CB" />
-      <text x="60" y="192" fill="#BCE6CB" fontSize="10" fontFamily="monospace">
-        TENANT CONTEXT A
-      </text>
-      <text x="60" y="216" fill="#FFFFFF" fontSize="14" fontWeight="600">
-        School A Records
-      </text>
-      <text x="60" y="236" fill="#AEB6C1" fontSize="11">
-        PostgreSQL RLS scoped strictly to
-      </text>
-      <text x="60" y="252" fill="#FFCB70" fontSize="11" fontFamily="monospace">
-        app.current_school_id = School A
-      </text>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-[3px] border-t-[4px] border-t-[#BCE6CB] bg-[#161B22] p-4 text-white">
+          <p className="font-mono text-[10px] font-semibold text-[#BCE6CB]">TENANT CONTEXT A</p>
+          <p className="mt-1.5 marketing-font-display text-sm font-semibold text-white">
+            School A Records
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-[#AEB6C1]">
+            PostgreSQL RLS scoped strictly to
+          </p>
+          <p className="mt-2 rounded-[2px] bg-[#212833] px-2 py-1 font-mono text-[11px] text-[#FFCB70] [overflow-wrap:anywhere]">
+            app.current_school_id = School A
+          </p>
+        </div>
 
-      <rect x="282" y="164" width="214" height="106" fill="#161B22" />
-      <rect x="282" y="164" width="214" height="5" fill="#FFCB70" />
-      <text x="298" y="192" fill="#FFCB70" fontSize="10" fontFamily="monospace">
-        TENANT CONTEXT B
-      </text>
-      <text x="298" y="216" fill="#FFFFFF" fontSize="14" fontWeight="600">
-        School B Records
-      </text>
-      <text x="298" y="236" fill="#AEB6C1" fontSize="11">
-        Isolated partition key &amp; non-owner
-      </text>
-      <text x="298" y="252" fill="#BCE6CB" fontSize="11" fontFamily="monospace">
-        app.current_school_id = School B
-      </text>
+        <div className="rounded-[3px] border-t-[4px] border-t-[#FFCB70] bg-[#161B22] p-4 text-white">
+          <p className="font-mono text-[10px] font-semibold text-[#FFCB70]">TENANT CONTEXT B</p>
+          <p className="mt-1.5 marketing-font-display text-sm font-semibold text-white">
+            School B Records
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-[#AEB6C1]">
+            Isolated partition key &amp; non-owner
+          </p>
+          <p className="mt-2 rounded-[2px] bg-[#212833] px-2 py-1 font-mono text-[11px] text-[#BCE6CB] [overflow-wrap:anywhere]">
+            app.current_school_id = School B
+          </p>
+        </div>
+      </div>
 
-      {/* Conduit */}
-      <line x1="151" y1="270" x2="151" y2="298" stroke="#161B22" strokeWidth="1.4" />
-      <line x1="389" y1="270" x2="389" y2="298" stroke="#161B22" strokeWidth="1.4" />
+      {/* Convergence Conduit */}
+      <div className="flex justify-center" aria-hidden="true">
+        <svg viewBox="0 0 320 26" className="h-6 w-full max-w-[320px] hidden sm:block" fill="none">
+          <path d="M75 0V14H245V0M160 14V26" stroke="#161B22" strokeWidth="1.4" />
+        </svg>
+        <div className="h-4 w-0.5 bg-[#161B22] sm:hidden" />
+      </div>
 
       {/* Layer 3: Storage & Audit */}
-      <rect x="44" y="298" width="452" height="74" fill="#FFFFFF" stroke="#161B22" strokeWidth="1.25" />
-      <text x="64" y="326" fill="#161B22" fontSize="14" fontWeight="600">
-        03 · Separated Private Storage &amp; Immutable Audit Trail
-      </text>
-      <text x="64" y="348" fill="#565D69" fontSize="11.5">
-        Public school site media stays separate from student PDFs, receipts, and keystore guards.
-      </text>
-    </svg>
+      <div className="rounded-[3px] border border-[#161B22] bg-[#FFFFFF] p-4">
+        <p className="marketing-font-display text-sm font-semibold text-[#161B22]">
+          03 · Separated Private Storage &amp; Immutable Audit Trail
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-[#565D69]">
+          Public school site media stays separate from student PDFs, receipts, and keystore guards.
+        </p>
+      </div>
+    </div>
   );
 }

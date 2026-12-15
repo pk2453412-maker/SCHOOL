@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   automationCacheKey,
+  authorizationCacheKey,
   communicationCacheKey,
   dashboardCacheKey,
   domainCacheKey,
@@ -291,5 +292,17 @@ describe("tenant cache isolation", () => {
         "62b5f211-2177-4e84-9d99-a138a4d94c82",
       ),
     ).toBe(1);
+  });
+});
+
+describe("authorization cache isolation", () => {
+  it("normalizes the platform authorization context and scopes keys by membership", () => {
+    const key = authorizationCacheKey({
+      environment: "development",
+      contextId: "platform",
+      membershipId: "82b5f211-2177-4e84-9d99-a138a4d94c82",
+      policyVersion: 1,
+    });
+    expect(key).toBe("arclivo:development:authz:platform:82b5f211-2177-4e84-9d99-a138a4d94c82:1");
   });
 });

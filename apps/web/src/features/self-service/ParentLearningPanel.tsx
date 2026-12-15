@@ -13,8 +13,10 @@ export function ParentLearningPanel({ students: children }: { students: ChildOpt
   const [selectedStudentId, setSelectedStudentId] = useState(children[0]?.id ?? "");
 
   useEffect(() => {
-    setSelectedStudentId((current) =>
-      children.some((child) => child.id === current) ? current : (children[0]?.id ?? ""),
+    void Promise.resolve().then(() =>
+      setSelectedStudentId((current) =>
+        children.some((child) => child.id === current) ? current : (children[0]?.id ?? ""),
+      ),
     );
   }, [children]);
 

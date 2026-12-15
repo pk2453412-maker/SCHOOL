@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Play, RotateCcw } from "lucide-react";
 import { cn } from "@arclivo/ui";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
 import { getProductEntry, getRelatedProductEntries } from "../../product-content/product-registry";
 import { AvailabilityPill } from "../../shared/AvailabilityPill";
 import { ContextualConversionBand } from "../../shared/ContextualConversionBand";
@@ -123,7 +124,7 @@ export function AutomationCanvasPage() {
             ]}
           />
 
-          <div className="max-w-4xl space-y-5 mb-12">
+          <EditorialReveal className="max-w-4xl space-y-5 mb-12">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#10B981] uppercase">
                 The Connected Workflow Canvas
@@ -131,9 +132,9 @@ export function AutomationCanvasPage() {
               <AvailabilityPill status={entry.availability} dark />
             </div>
 
-            <h1 className="marketing-hero-h1 text-white">
+            <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-white">
               Let routine work{" "}
-              <span className="marketing-font-serif italic font-normal text-[#BCE6CB]">
+              <span className="marketing-serif-emphasis text-[#BCE6CB]">
                 flow
               </span>{" "}
               naturally.
@@ -142,7 +143,7 @@ export function AutomationCanvasPage() {
             <p className="max-w-2xl text-base leading-relaxed text-[#AEB6C1]">
               Automate attendance follow-ups, scheduled reminders, inquiry queues, and report digests behind deterministic conditions, staff approval gates, and idempotent job safety—without sending test dispatches or claiming autonomous AI agents.
             </p>
-          </div>
+          </EditorialReveal>
 
           {/* Scenario Selector Strip */}
           <div
@@ -162,7 +163,7 @@ export function AutomationCanvasPage() {
                   setSimStepCount(4);
                 }}
                 className={cn(
-                  "marketing-dark-focus border px-4 py-2.5 text-xs font-semibold cursor-pointer transition-colors",
+                  "marketing-dark-focus rounded-[3px] border px-4 py-2.5 text-xs font-semibold cursor-pointer transition-colors",
                   sc.id === selectedScenarioId
                     ? "border-[#10B981] bg-[#10B981] text-[#0F3B24]"
                     : "border-[#2C3442] bg-[#1E2530] text-[#AEB6C1] hover:text-white",
@@ -174,7 +175,7 @@ export function AutomationCanvasPage() {
           </div>
 
           {/* Interactive Workflow Canvas Workbench */}
-          <div className="border border-[#2C3442] bg-[#1E2530] p-6 lg:p-8 space-y-8">
+          <EditorialReveal delay={0.08} className="rounded-[4px] border border-[#2C3442] bg-[#1E2530] p-6 lg:p-8 space-y-8 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2C3442] pb-4">
               <div>
                 <span className="font-mono text-[10px] text-[#FFCB70] uppercase">
@@ -189,14 +190,14 @@ export function AutomationCanvasPage() {
                 <button
                   type="button"
                   onClick={() => setConditionPasses((p) => !p)}
-                  className="marketing-dark-focus border border-[#2C3442] bg-[#12161D] px-3 py-1.5 font-mono text-[11px] text-[#BCE6CB] cursor-pointer"
+                  className="marketing-dark-focus rounded-[3px] border border-[#2C3442] bg-[#12161D] px-3 py-1.5 font-mono text-[11px] text-[#BCE6CB] cursor-pointer"
                 >
                   Condition: {conditionPasses ? "PASS" : "HOLD"} (Toggle)
                 </button>
                 <button
                   type="button"
                   onClick={runIsolatedSimulation}
-                  className="inline-flex items-center gap-1.5 bg-[#3156D8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2746B9] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[3px] bg-[#3156D8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2746B9] transition-colors cursor-pointer"
                 >
                   <Play className="size-3.5" aria-hidden="true" />
                   <span>Simulate Trace</span>
@@ -209,81 +210,83 @@ export function AutomationCanvasPage() {
                     setSimStepCount(4);
                   }}
                   aria-label="Reset workflow simulation"
-                  className="border border-[#2C3442] p-1.5 text-[#AEB6C1] hover:text-white cursor-pointer"
+                  className="rounded-[3px] border border-[#2C3442] p-1.5 text-[#AEB6C1] hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            {/* Connected Node Visual Strip */}
-            <div className="grid gap-4 md:grid-cols-4">
-              {activeScenario.nodes.map((node, idx) => {
-                const isSelected = idx === activeNodeIdx;
-                const isReachable = idx < simStepCount;
-                return (
-                  <button
-                    key={node.code}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => setActiveNodeIdx(idx)}
-                    className={cn(
-                      "marketing-dark-focus flex flex-col justify-between border p-4 text-left cursor-pointer transition-colors",
-                      !isReachable
-                        ? "border-[#2C3442]/60 bg-[#12161D]/50 text-[#AEB6C1]/50"
-                        : isSelected
-                          ? "border-[#10B981] bg-[#12161D] text-white ring-1 ring-[#10B981]"
-                          : "border-[#2C3442] bg-[#12161D] text-[#AEB6C1] hover:border-[#3156D8]",
-                    )}
-                  >
-                    <div>
-                      <span className="font-mono text-[10px] font-semibold text-[#10B981]">
-                        {node.code}
-                      </span>
-                      <p className="mt-1 marketing-font-display text-sm font-semibold text-white">
-                        {node.label}
-                      </p>
-                      <p className="mt-1.5 text-xs leading-relaxed">{node.summary}</p>
-                    </div>
-                    <div className="mt-4 h-1 w-full bg-[#2C3442]">
-                      <div
-                        className="h-full"
-                        style={{
-                          width: isReachable ? "100%" : "0%",
-                          backgroundColor: isSelected ? "#10B981" : "#3156D8",
-                        }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Simulation Output Box */}
-            <div className="grid gap-6 border-t border-[#2C3442] pt-6 lg:grid-cols-2">
-              <div className="border border-[#2C3442] bg-[#12161D] p-5 space-y-2">
-                <p className="font-mono text-[10px] text-[#FFCB70] uppercase">
-                  Selected Node · {activeNode.code}
-                </p>
-                <p className="text-sm font-semibold text-white">{activeNode.label}</p>
-                <p className="text-xs leading-relaxed text-[#AEB6C1]">{activeNode.summary}</p>
+            <PlateSwitchPanel switchKey={activeScenario.id} className="space-y-8">
+              {/* Connected Node Visual Strip */}
+              <div className="grid gap-4 md:grid-cols-4">
+                {activeScenario.nodes.map((node, idx) => {
+                  const isSelected = idx === activeNodeIdx;
+                  const isReachable = idx < simStepCount;
+                  return (
+                    <button
+                      key={node.code}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setActiveNodeIdx(idx)}
+                      className={cn(
+                        "marketing-dark-focus flex flex-col justify-between rounded-[3px] border p-4 text-left cursor-pointer transition-colors",
+                        !isReachable
+                          ? "border-[#2C3442]/60 bg-[#12161D]/50 text-[#AEB6C1]/50"
+                          : isSelected
+                            ? "border-[#10B981] bg-[#12161D] text-white ring-1 ring-[#10B981]"
+                            : "border-[#2C3442] bg-[#12161D] text-[#AEB6C1] hover:border-[#3156D8]",
+                      )}
+                    >
+                      <div>
+                        <span className="font-mono text-[10px] font-semibold text-[#10B981]">
+                          {node.code}
+                        </span>
+                        <p className="mt-1 marketing-font-display text-sm font-semibold text-white">
+                          {node.label}
+                        </p>
+                        <p className="mt-1.5 text-xs leading-relaxed">{node.summary}</p>
+                      </div>
+                      <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-[#2C3442]">
+                        <div
+                          className="h-full transition-all duration-300"
+                          style={{
+                            width: isReachable ? "100%" : "0%",
+                            backgroundColor: isSelected ? "#10B981" : "#3156D8",
+                          }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="border border-[#2C3442] bg-[#12161D] p-5 space-y-2">
-                <p className="font-mono text-[10px] text-[#BCE6CB] uppercase">
-                  Isolated Branch Preview ({conditionPasses ? "Branch Executes" : "Safely Halted"})
-                </p>
-                <p className="text-xs text-[#AEB6C1]">Condition Checked: {activeScenario.conditionLabel}</p>
-                <p className="text-sm font-medium text-white">
-                  {conditionPasses ? activeScenario.branchPassOutcome : activeScenario.branchHoldOutcome}
-                </p>
+              {/* Simulation Output Box */}
+              <div className="grid gap-6 border-t border-[#2C3442] pt-6 lg:grid-cols-2">
+                <div className="rounded-[3px] border border-[#2C3442] bg-[#12161D] p-5 space-y-2">
+                  <p className="font-mono text-[10px] text-[#FFCB70] uppercase">
+                    Selected Node · {activeNode.code}
+                  </p>
+                  <p className="text-sm font-semibold text-white">{activeNode.label}</p>
+                  <p className="text-xs leading-relaxed text-[#AEB6C1]">{activeNode.summary}</p>
+                </div>
+
+                <div className="rounded-[3px] border border-[#2C3442] bg-[#12161D] p-5 space-y-2">
+                  <p className="font-mono text-[10px] text-[#BCE6CB] uppercase">
+                    Isolated Branch Preview ({conditionPasses ? "Branch Executes" : "Safely Halted"})
+                  </p>
+                  <p className="text-xs text-[#AEB6C1]">Condition Checked: {activeScenario.conditionLabel}</p>
+                  <p className="text-sm font-medium text-white">
+                    {conditionPasses ? activeScenario.branchPassOutcome : activeScenario.branchHoldOutcome}
+                  </p>
+                </div>
               </div>
-            </div>
+            </PlateSwitchPanel>
 
             <p className="text-[11px] text-[#AEB6C1]">
               Isolation Guarantee: Demonstrations run exclusively in local component state—zero emails, SMS, WhatsApp messages, or BullMQ jobs execute from this public canvas.
             </p>
-          </div>
+          </EditorialReveal>
         </div>
       </section>
 

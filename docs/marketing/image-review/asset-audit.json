@@ -1,0 +1,429 @@
+{
+  "assets": [
+    {
+      "file": "apps/web/public/marketing/images/attendance/teacher-classroom-attendance.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 133932,
+      "format": "webp",
+      "recordedOriginalBytes": 2273161
+    },
+    {
+      "file": "apps/web/public/marketing/images/campus/campus-network-modern.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 231906,
+      "format": "webp",
+      "recordedOriginalBytes": 2710451
+    },
+    {
+      "file": "apps/web/public/marketing/images/campus/campus-network-primary.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 380412,
+      "format": "webp",
+      "recordedOriginalBytes": 3463414
+    },
+    {
+      "file": "apps/web/public/marketing/images/campus/campus-network-traditional.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 329720,
+      "format": "webp",
+      "recordedOriginalBytes": 3235478
+    },
+    {
+      "file": "apps/web/public/marketing/images/company/education-future-architecture.webp",
+      "width": 1664,
+      "height": 936,
+      "bytes": 211116,
+      "format": "webp",
+      "recordedOriginalBytes": 2385462
+    },
+    {
+      "file": "apps/web/public/marketing/images/contact/school-consultation.webp",
+      "width": 1120,
+      "height": 1400,
+      "bytes": 100988,
+      "format": "webp",
+      "recordedOriginalBytes": 2133627
+    },
+    {
+      "file": "apps/web/public/marketing/images/erp/school-administration-office.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 110822,
+      "format": "webp",
+      "recordedOriginalBytes": 2045176
+    },
+    {
+      "file": "apps/web/public/marketing/images/examinations/school-assessment-classroom.webp",
+      "width": 1448,
+      "height": 1086,
+      "bytes": 154702,
+      "format": "webp",
+      "recordedOriginalBytes": 2382959
+    },
+    {
+      "file": "apps/web/public/marketing/images/finance/school-finance-office.webp",
+      "width": 1448,
+      "height": 1086,
+      "bytes": 127342,
+      "format": "webp",
+      "recordedOriginalBytes": 2220347
+    },
+    {
+      "file": "apps/web/public/marketing/images/homepage/connected-classroom.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 113138,
+      "format": "webp",
+      "recordedOriginalBytes": 2061785
+    },
+    {
+      "file": "apps/web/public/marketing/images/homepage/connected-school-campus.webp",
+      "width": 1664,
+      "height": 936,
+      "bytes": 391240,
+      "format": "webp",
+      "recordedOriginalBytes": 3043281
+    },
+    {
+      "file": "apps/web/public/marketing/images/homepage/parent-school-connection.webp",
+      "width": 1448,
+      "height": 1086,
+      "bytes": 148578,
+      "format": "webp",
+      "recordedOriginalBytes": 2434963
+    },
+    {
+      "file": "apps/web/public/marketing/images/homepage/school-morning-arrival.webp",
+      "width": 1448,
+      "height": 1086,
+      "bytes": 216820,
+      "format": "webp",
+      "recordedOriginalBytes": 2645880
+    },
+    {
+      "file": "apps/web/public/marketing/images/hr/school-teacher-team.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 127670,
+      "format": "webp",
+      "recordedOriginalBytes": 2268847
+    },
+    {
+      "file": "apps/web/public/marketing/images/learning/digital-learning-library.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 149690,
+      "format": "webp",
+      "recordedOriginalBytes": 2301244
+    },
+    {
+      "file": "apps/web/public/marketing/images/mobile-apps/school-mobile-experience.webp",
+      "width": 1120,
+      "height": 1400,
+      "bytes": 154528,
+      "format": "webp",
+      "recordedOriginalBytes": 2357037
+    },
+    {
+      "file": "apps/web/public/marketing/images/resources/digital-school-management.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 136992,
+      "format": "webp",
+      "recordedOriginalBytes": 2315293
+    },
+    {
+      "file": "apps/web/public/marketing/images/resources/professional-school-website.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 182706,
+      "format": "webp",
+      "recordedOriginalBytes": 2512478
+    },
+    {
+      "file": "apps/web/public/marketing/images/resources/school-erp-evaluation.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 140340,
+      "format": "webp",
+      "recordedOriginalBytes": 2337090
+    },
+    {
+      "file": "apps/web/public/marketing/images/resources/school-fee-records.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 161132,
+      "format": "webp",
+      "recordedOriginalBytes": 2353774
+    },
+    {
+      "file": "apps/web/public/marketing/images/resources/school-mobile-installation.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 228222,
+      "format": "webp",
+      "recordedOriginalBytes": 2874979
+    },
+    {
+      "file": "apps/web/public/marketing/images/resources/student-attendance-administration.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 79774,
+      "format": "webp",
+      "recordedOriginalBytes": 2015558
+    },
+    {
+      "file": "apps/web/public/marketing/images/solutions/primary-school-learning.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 113722,
+      "format": "webp",
+      "recordedOriginalBytes": 2145336
+    },
+    {
+      "file": "apps/web/public/marketing/images/solutions/school-leadership-planning.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 143614,
+      "format": "webp",
+      "recordedOriginalBytes": 2309444
+    },
+    {
+      "file": "apps/web/public/marketing/images/solutions/secondary-school-classroom.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 170330,
+      "format": "webp",
+      "recordedOriginalBytes": 2551119
+    },
+    {
+      "file": "apps/web/public/marketing/images/solutions/senior-secondary-learning.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 129292,
+      "format": "webp",
+      "recordedOriginalBytes": 2216820
+    },
+    {
+      "file": "apps/web/public/marketing/images/website-templates/template-heritage-school.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 362960,
+      "format": "webp",
+      "recordedOriginalBytes": 3306564
+    },
+    {
+      "file": "apps/web/public/marketing/images/website-templates/template-international-school.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 330862,
+      "format": "webp",
+      "recordedOriginalBytes": 3021321
+    },
+    {
+      "file": "apps/web/public/marketing/images/website-templates/template-modern-academy.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 197144,
+      "format": "webp",
+      "recordedOriginalBytes": 2440193
+    },
+    {
+      "file": "apps/web/public/marketing/images/website-templates/template-primary-school.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 342546,
+      "format": "webp",
+      "recordedOriginalBytes": 3218438
+    }
+  ],
+  "failures": [],
+  "totalOptimizedBytes": 5802240,
+  "totalRecordedOriginalBytes": 75581519,
+  "http": [
+    {
+      "url": "http://localhost:3102/marketing/images/attendance/teacher-classroom-attendance.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 133932
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/campus/campus-network-modern.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 231906
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/campus/campus-network-primary.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 380412
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/campus/campus-network-traditional.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 329720
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/company/education-future-architecture.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 211116
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/contact/school-consultation.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 100988
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/erp/school-administration-office.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 110822
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/examinations/school-assessment-classroom.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 154702
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/finance/school-finance-office.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 127342
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/homepage/connected-classroom.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 113138
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/homepage/connected-school-campus.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 391240
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/homepage/parent-school-connection.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 148578
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/homepage/school-morning-arrival.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 216820
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/hr/school-teacher-team.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 127670
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/learning/digital-learning-library.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 149690
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/mobile-apps/school-mobile-experience.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 154528
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/resources/digital-school-management.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 136992
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/resources/professional-school-website.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 182706
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/resources/school-erp-evaluation.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 140340
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/resources/school-fee-records.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 161132
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/resources/school-mobile-installation.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 228222
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/resources/student-attendance-administration.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 79774
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/solutions/primary-school-learning.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 113722
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/solutions/school-leadership-planning.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 143614
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/solutions/secondary-school-classroom.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 170330
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/solutions/senior-secondary-learning.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 129292
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/website-templates/template-heritage-school.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 362960
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/website-templates/template-international-school.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 330862
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/website-templates/template-modern-academy.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 197144
+    },
+    {
+      "url": "http://localhost:3102/marketing/images/website-templates/template-primary-school.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 342546
+    }
+  ]
+}

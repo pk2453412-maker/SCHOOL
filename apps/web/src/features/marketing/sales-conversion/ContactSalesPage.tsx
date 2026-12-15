@@ -182,14 +182,14 @@ export function ContactSalesPage() {
           />
           <div className="mt-4 grid gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
+              <p className="marketing-eyebrow">
                 Connected Routing Desk
               </p>
-              <h1 className="marketing-hero-h1 mt-3 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact mt-3 text-[#161B22]">
                 Direct your question to the right team.
               </h1>
             </div>
-            <p className="text-base leading-relaxed text-[#565D69] lg:col-span-4">
+            <p className="marketing-lead lg:col-span-4">
               Select an institutional inquiry path below. Existing signed-in customers are guided directly to authenticated workspace support.
             </p>
           </div>
@@ -215,15 +215,15 @@ export function ContactSalesPage() {
                   }}
                   aria-pressed={active}
                   className={cn(
-                    "flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition-colors",
+                    "flex w-full items-start gap-4 rounded-[4px] border p-4 text-left transition-colors cursor-pointer",
                     active
-                      ? "border-[#3156D8] bg-[#FFFFFF]"
+                      ? "border-[#3156D8] bg-[#FFFFFF] shadow-2xs"
                       : "border-[#DCDCD5] bg-[#FFFFFF]/70 hover:border-[#161B22]",
                   )}
                 >
                   <span
                     className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-[3px]",
                       active ? "bg-[#3156D8] text-white" : "bg-[#F5F3EE] text-[#161B22]",
                     )}
                   >
@@ -250,7 +250,7 @@ export function ContactSalesPage() {
           {/* RIGHT FORM OR CUSTOMER SUPPORT GUIDE */}
           <div className="lg:col-span-7">
             {activeCategoryMeta.isSupportRedirect ? (
-              <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-8 sm:p-10">
+              <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-8 shadow-2xs sm:p-10">
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
                   Existing School Accounts
                 </p>
@@ -264,14 +264,14 @@ export function ContactSalesPage() {
                 <div className="mt-8 grid gap-4 sm:grid-cols-2">
                   <Link
                     href="/login"
-                    className="flex items-center justify-between rounded-xl bg-[#161B22] px-5 py-4 text-sm font-semibold text-white hover:bg-[#27303C]"
+                    className="flex items-center justify-between rounded-[3px] bg-[#161B22] px-5 py-4 text-sm font-semibold text-white hover:bg-[#27303C] transition-colors"
                   >
                     Sign In to Support Portal
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   <Link
                     href="/help"
-                    className="flex items-center justify-between rounded-xl border border-[#DCDCD5] bg-[#F5F3EE] px-5 py-4 text-sm font-semibold text-[#161B22] hover:border-[#161B22]"
+                    className="flex items-center justify-between rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-5 py-4 text-sm font-semibold text-[#161B22] hover:border-[#161B22] transition-colors"
                   >
                     Browse Help Center Guides
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -293,7 +293,7 @@ export function ContactSalesPage() {
               <div
                 role="status"
                 aria-live="polite"
-                className="border border-[#0F766E]/35 bg-[#FFFFFF] p-8 sm:p-10"
+                className="rounded-[4px] border border-[#0F766E]/35 bg-[#FFFFFF] p-8 shadow-2xs sm:p-10"
               >
                 <div className="flex items-center gap-3">
                   <CheckCircle2 className="h-7 w-7 text-[#0F766E]" aria-hidden="true" />
@@ -305,7 +305,7 @@ export function ContactSalesPage() {
                 <p className="mt-3 text-base leading-relaxed text-[#4F5663]">
                   Your inquiry under <strong>{activeCategoryMeta.label}</strong> has been logged in our institutional response queue. Keep the reference code below for any follow-up.
                 </p>
-                <div className="mt-6 rounded-xl border border-[#DCDCD5] bg-[#F5F3EE] p-4">
+                <div className="mt-6 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-4">
                   <p className="text-xs font-medium uppercase tracking-wide text-[#565D69]">
                     Reference Code
                   </p>
@@ -320,7 +320,7 @@ export function ContactSalesPage() {
                       setConfirmed(null);
                       setIdempotencyKey(generateContactIdempotencyKey());
                     }}
-                    className="rounded-full border border-[#DCDCD5] px-5 py-2.5 text-sm font-semibold text-[#161B22] hover:border-[#161B22]"
+                    className="rounded-[3px] border border-[#DCDCD5] px-5 py-2.5 text-sm font-semibold text-[#161B22] hover:border-[#161B22] cursor-pointer"
                   >
                     Send Another Inquiry
                   </button>
@@ -333,7 +333,7 @@ export function ContactSalesPage() {
               <form
                 onSubmit={handleSubmit}
                 noValidate
-                className="space-y-6 rounded-2xl border border-[#DCDCD5] bg-[#FFFFFF] p-6 sm:p-10"
+                className="space-y-6 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 shadow-2xs sm:p-10"
               >
                 <div className="border-b border-[#DCDCD5] pb-4">
                   <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">Selected Path</p>
@@ -345,7 +345,7 @@ export function ContactSalesPage() {
                 {errorMessage ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-3 rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-sm text-[#991B1B]"
+                    className="flex items-start gap-3 rounded-[3px] border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-sm text-[#991B1B]"
                   >
                     <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                     <span>{errorMessage}</span>
@@ -376,7 +376,7 @@ export function ContactSalesPage() {
                       maxLength={120}
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                     />
                   </div>
                   <div>
@@ -388,7 +388,7 @@ export function ContactSalesPage() {
                       maxLength={80}
                       value={contactRole}
                       onChange={(e) => setContactRole(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                     />
                   </div>
                   <div>
@@ -402,7 +402,7 @@ export function ContactSalesPage() {
                       maxLength={254}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                     />
                   </div>
                   <div>
@@ -417,7 +417,7 @@ export function ContactSalesPage() {
                       maxLength={32}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -431,7 +431,7 @@ export function ContactSalesPage() {
                       maxLength={160}
                       value={schoolName}
                       onChange={(e) => setSchoolName(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                     />
                   </div>
                   <div>
@@ -443,7 +443,7 @@ export function ContactSalesPage() {
                       maxLength={80}
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -486,7 +486,7 @@ export function ContactSalesPage() {
                       rows={4}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
+                      className="mt-1.5 w-full rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3.5 py-2.5 text-sm text-[#161B22] outline-none focus:border-[#3156D8]"
                       placeholder="Describe your school context, questions, or implementation timeline..."
                     />
                   </div>
@@ -529,7 +529,7 @@ export function ContactSalesPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#161B22] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#27303C] disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-[3px] bg-[#161B22] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#3156D8] disabled:opacity-60 cursor-pointer"
                   >
                     {submitting ? "Sending Inquiry..." : "Submit Inquiry"}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />

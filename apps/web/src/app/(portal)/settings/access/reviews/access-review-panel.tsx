@@ -98,7 +98,7 @@ export function AccessReviewPanel({
   }, []);
 
   useEffect(() => {
-    void loadReviews();
+    void Promise.resolve().then(loadReviews);
   }, [loadReviews]);
 
   async function startReview(event: FormEvent<HTMLFormElement>) {

@@ -72,7 +72,9 @@ export function PortalLocaleProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<PortalLanguage>("en");
   useEffect(() => {
     const saved = window.localStorage.getItem("arclivo.portal.language");
-    if (saved === "en" || saved === "hi") setLanguage(saved);
+    if (saved === "en" || saved === "hi") {
+      void Promise.resolve().then(() => setLanguage(saved));
+    }
   }, []);
   useEffect(() => { window.localStorage.setItem("arclivo.portal.language", language); }, [language]);
   const value = useMemo<PortalLocaleValue>(() => ({

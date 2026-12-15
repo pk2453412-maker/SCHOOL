@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Wrench } from "lucide-react";
 import { helpCategories } from "./help-catalog";
+import { HelpArticleFeedback } from "./HelpArticleFeedback";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { ContextualConversionBand } from "../shared/ContextualConversionBand";
 
@@ -69,7 +70,7 @@ export function HelpArticlePage({
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           {/* LEFT: SAME-CATEGORY NAVIGATION */}
           <aside className="space-y-6 lg:col-span-3">
-            <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-5">
+            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-5">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#565D69]">
                 In {categoryTitle}
               </p>
@@ -94,9 +95,9 @@ export function HelpArticlePage({
           </aside>
 
           {/* CENTER: CLEAN STEP-BY-STEP READER */}
-          <article className="space-y-8 border border-[#DCDCD5] bg-[#FFFFFF] p-8 sm:p-10 lg:col-span-6">
+          <article className="space-y-8 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-8 shadow-2xs sm:p-10 lg:col-span-6">
             {guide.previewNotice ? (
-              <div className="flex items-start gap-3 border border-[#E3B252] bg-[#FFCB70]/25 p-4 text-sm text-[#3D2800]">
+              <div className="flex items-start gap-3 rounded-[3px] border border-[#E3B252] bg-[#FFCB70]/25 p-4 text-sm text-[#3D2800]">
                 <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Preview &amp; Operational Readiness Notice</p>
@@ -123,9 +124,9 @@ export function HelpArticlePage({
                 {guide.steps.map((step, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-4 border border-[#DCDCD5] bg-[#F5F3EE]/60 p-4 text-sm leading-relaxed text-[#161B22]"
+                    className="flex items-start gap-4 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE]/60 p-4 text-sm leading-relaxed text-[#161B22]"
                   >
-                    <span className="flex size-6 shrink-0 items-center justify-center bg-[#161B22] font-mono text-xs font-bold text-white">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-[2px] bg-[#161B22] font-mono text-xs font-bold text-white">
                       {idx + 1}
                     </span>
                     <span>{step}</span>
@@ -134,16 +135,19 @@ export function HelpArticlePage({
               </ol>
             </section>
 
-            <section id="troubleshooting" className="scroll-mt-24 border-t border-[#DCDCD5] pt-8">
-              <div className="flex items-center gap-2">
-                <Wrench className="size-4 text-[#B45309]" aria-hidden="true" />
-                <h2 className="marketing-font-display text-lg font-semibold text-[#161B22]">
-                  Troubleshooting Note
-                </h2>
+            <section id="troubleshooting" className="scroll-mt-24 border-t border-[#DCDCD5] pt-8 space-y-6">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Wrench className="size-4 text-[#B45309]" aria-hidden="true" />
+                  <h2 className="marketing-font-display text-lg font-semibold text-[#161B22]">
+                    Troubleshooting Note
+                  </h2>
+                </div>
+                <p className="marketing-reading-measure mt-2.5 text-sm leading-relaxed text-[#4F5663]">
+                  {guide.troubleshooting}
+                </p>
               </div>
-              <p className="mt-2.5 text-sm leading-relaxed text-[#4F5663]">
-                {guide.troubleshooting}
-              </p>
+              <HelpArticleFeedback slug={guide.slug} />
             </section>
 
             {/* PREV / NEXT NAVIGATION */}
@@ -154,7 +158,7 @@ export function HelpArticlePage({
               {prevGuide ? (
                 <Link
                   href={`/help/${prevGuide.slug}`}
-                  className="border border-[#DCDCD5] p-4 transition-colors hover:border-[#161B22]"
+                  className="rounded-[3px] border border-[#DCDCD5] p-4 transition-colors hover:border-[#161B22]"
                 >
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#565D69]">
                     Previous Guide
@@ -169,7 +173,7 @@ export function HelpArticlePage({
               {nextGuide ? (
                 <Link
                   href={`/help/${nextGuide.slug}`}
-                  className="border border-[#DCDCD5] p-4 text-right transition-colors hover:border-[#161B22]"
+                  className="rounded-[3px] border border-[#DCDCD5] p-4 text-right transition-colors hover:border-[#161B22]"
                 >
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#565D69]">
                     Next Guide
@@ -186,7 +190,7 @@ export function HelpArticlePage({
 
           {/* RIGHT: RELATED MODULE & TOC */}
           <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-3">
-            <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-5">
+            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-5">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
                 On This Page
               </p>
@@ -203,7 +207,7 @@ export function HelpArticlePage({
               </nav>
             </div>
 
-            <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-5">
+            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-5">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#565D69]">
                 Related Capability
               </p>

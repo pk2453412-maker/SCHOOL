@@ -25,7 +25,10 @@ export function StaffRequestInbox() {
   const load = useCallback(async (signal?: AbortSignal) => setData(await portalApi.get<ReviewData>("/api/v1/school/self-service/requests/review", { signal })), []);
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal).catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Requests could not be loaded."); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    void Promise.resolve()
+      .then(() => load(controller.signal))
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Requests could not be loaded."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [load]);
   async function update(requestId: string, change: Record<string, string | null>) {

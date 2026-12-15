@@ -179,8 +179,11 @@ export function EmployeeImportWizard() {
           <p className="text-xs text-muted-foreground">Preserves leading zeros, neutralizes formulas, and validates capacity before importing.</p>
         </div>
         <div className="flex gap-2 text-xs">
-          <a href="/api/v1/school/employees/import?format=csv" className="text-indigo-600 hover:underline">Sample CSV</a>
-          <a href="/api/v1/school/employees/import?format=xlsx" className="text-indigo-600 hover:underline">Sample XLSX</a>
+          {/* API routes return file attachments, so these must remain native download links. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/api/v1/school/employees/import?format=csv" download className="text-indigo-600 hover:underline">Sample CSV</a>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/api/v1/school/employees/import?format=xlsx" download className="text-indigo-600 hover:underline">Sample XLSX</a>
         </div>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">

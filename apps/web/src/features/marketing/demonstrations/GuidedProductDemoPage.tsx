@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@arclivo/ui";
+import { EditorialReveal, PlateSwitchPanel } from "../motion/MarketingMotion";
 import { AvailabilityPill } from "../shared/AvailabilityPill";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { SchoolErpCommandPage } from "../products/erp/SchoolErpCommandPage";
@@ -119,7 +120,7 @@ export function GuidedProductDemoPage() {
             ]}
           />
 
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
+          <EditorialReveal className="grid gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#3156D8] uppercase">
@@ -127,9 +128,9 @@ export function GuidedProductDemoPage() {
                 </span>
                 <AvailabilityPill status="AVAILABLE" detail="Isolated interactive marketing sandbox — zero live ERP mutations." />
               </div>
-              <h1 className="marketing-hero-h1 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 Explore workflows before{" "}
-                <span className="marketing-font-serif italic font-normal text-[#3156D8]">
+                <span className="marketing-serif-emphasis text-[#3156D8]">
                   booking a walkthrough.
                 </span>
               </h1>
@@ -141,7 +142,7 @@ export function GuidedProductDemoPage() {
               </p>
 
               {/* Mode Switcher */}
-              <div className="inline-flex border border-[#161B22] bg-[#F5F3EE] p-1" role="tablist" aria-label="Demo exploration mode">
+              <div className="inline-flex rounded-[3px] border border-[#161B22] bg-[#F5F3EE] p-1" role="tablist" aria-label="Demo exploration mode">
                 {(
                   [
                     { id: "guided", label: "Guided Tour" },
@@ -156,7 +157,7 @@ export function GuidedProductDemoPage() {
                     aria-selected={mode === m.id}
                     onClick={() => setMode(m.id)}
                     className={cn(
-                      "px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
+                      "rounded-[2px] px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
                       mode === m.id ? "bg-[#161B22] text-white" : "text-[#161B22]",
                     )}
                   >
@@ -165,7 +166,7 @@ export function GuidedProductDemoPage() {
                 ))}
               </div>
             </div>
-          </div>
+          </EditorialReveal>
 
           {/* Controls per Selected Mode */}
           <div className="mt-8 border-t border-[#DCDCD5] pt-6">
@@ -181,10 +182,10 @@ export function GuidedProductDemoPage() {
                       setSelectedStop(r.stop);
                     }}
                     className={cn(
-                      "border p-3 text-left text-xs cursor-pointer transition-colors",
+                      "rounded-[3px] border p-3 text-left text-xs cursor-pointer transition-colors",
                       selectedRole === r.role
                         ? "border-[#3156D8] bg-[#3156D8] text-white"
-                        : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22]",
+                        : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
                     )}
                   >
                     <span className="block font-semibold">{r.role}</span>
@@ -202,7 +203,7 @@ export function GuidedProductDemoPage() {
                     aria-selected={selectedStop === stop.id}
                     onClick={() => setSelectedStop(stop.id)}
                     className={cn(
-                      "border px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
+                      "rounded-[3px] border px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
                       selectedStop === stop.id
                         ? "border-[#161B22] bg-[#161B22] text-white"
                         : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
@@ -216,7 +217,7 @@ export function GuidedProductDemoPage() {
             )}
 
             {/* Context Explanation Strip */}
-            <div className="mt-6 flex flex-col gap-4 border border-[#DCDCD5] bg-[#F5F3EE] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-6 flex flex-col gap-4 rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE] p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[11px] font-semibold text-[#3156D8] uppercase">
@@ -228,13 +229,22 @@ export function GuidedProductDemoPage() {
                 </p>
                 <p className="text-xs text-[#565D69]">Workflow: {activeStop.workflow}</p>
               </div>
-              <Link
-                href={`/book-demo?source=demo&module=${activeStop.id}`}
-                className="inline-flex h-10 shrink-0 items-center gap-2 bg-[#3156D8] px-4 text-xs font-semibold text-white hover:bg-[#2746B9]"
-              >
-                <span>Request Personalized Demo</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
+              <div className="flex flex-wrap gap-2.5">
+                <Link
+                  href="/demo/school"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-4 text-xs font-semibold text-[#161B22] transition-colors hover:bg-[#161B22] hover:text-white"
+                >
+                  <span>Launch Arclivo Demo Academy</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  href={`/book-demo?source=demo&module=${activeStop.id}`}
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[3px] bg-[#3156D8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#2746B9]"
+                >
+                  <span>Request Personalized Demo</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -242,13 +252,15 @@ export function GuidedProductDemoPage() {
 
       {/* Lazy Module Mount Rendering Only Active Selected Demonstration */}
       <div className="border-b border-[#DCDCD5]">
-        {selectedStop === "erp" && <SchoolErpCommandPage embedded />}
-        {selectedStop === "attendance" && <AttendanceTimelinePage embedded />}
-        {selectedStop === "finance" && <FinanceClarityPage embedded />}
-        {selectedStop === "lms" && <LmsDigitalClassroomPage embedded />}
-        {selectedStop === "website" && <WebsiteStudioPage embedded />}
-        {selectedStop === "mobile" && <MobileAppsSuitePage embedded />}
-        {selectedStop === "analytics" && <AnalyticsIntelligencePage embedded />}
+        <PlateSwitchPanel switchKey={selectedStop}>
+          {selectedStop === "erp" && <SchoolErpCommandPage embedded />}
+          {selectedStop === "attendance" && <AttendanceTimelinePage embedded />}
+          {selectedStop === "finance" && <FinanceClarityPage embedded />}
+          {selectedStop === "lms" && <LmsDigitalClassroomPage embedded />}
+          {selectedStop === "website" && <WebsiteStudioPage embedded />}
+          {selectedStop === "mobile" && <MobileAppsSuitePage embedded />}
+          {selectedStop === "analytics" && <AnalyticsIntelligencePage embedded />}
+        </PlateSwitchPanel>
       </div>
     </main>
   );

@@ -214,7 +214,7 @@ export function LibraryPortalView({ section }: { section: LibraryPortalSectionKe
   }, [selectedLibraryId]);
 
   useEffect(() => {
-    void refresh();
+    void Promise.resolve().then(refresh);
   }, [refresh]);
 
   async function submit(path: string, payload: unknown, success: string, form?: HTMLFormElement) {

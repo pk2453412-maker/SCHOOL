@@ -48,3 +48,7 @@ The plan calls for 30 photographs with fictional people and locations, natural l
 - **school-fee-records.webp** (3:2) — /resources/managing-school-fee-records
 
 Generation prompts and verification are recorded in [the asset manifest](IMAGE_ASSET_MANIFEST.md).
+
+## Review of the existing collection
+
+The current revision already contains the 30 planned WebPs and their placements. Review found the collection suitable for the existing design. One additional arrival candidate was generated and compared; the existing composition was retained. The candidate and decision are recorded in the manifest. No further photos were added to the live pages.

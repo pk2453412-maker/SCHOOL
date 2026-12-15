@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "demo:school-admin": "node --conditions=react-server --import tsx scripts/create-demo-school-admin.ts"
+    "demo:school-admin": "node --conditions=react-server --import tsx scripts/create-demo-school-admin.ts",
+    "demo:platform-admin": "node --conditions=react-server --import tsx scripts/create-local-platform-admin.ts"
   },
   "dependencies": {
     "@arclivo/config": "workspace:*",

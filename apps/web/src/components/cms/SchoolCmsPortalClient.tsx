@@ -426,7 +426,8 @@ export function SchoolCmsPortalClient({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-xs">
             <span>Accepted applicants remain pre-enrollment records until future Student Enrollment integration (Phase 17).</span>
-            <a href="/api/v1/school/cms/admission-applications?format=csv" className="rounded border border-border px-3 py-1 font-medium hover:bg-muted">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/api/v1/school/cms/admission-applications?format=csv" download className="rounded border border-border px-3 py-1 font-medium hover:bg-muted">
               Export CSV (Formula-Safe)
             </a>
           </div>

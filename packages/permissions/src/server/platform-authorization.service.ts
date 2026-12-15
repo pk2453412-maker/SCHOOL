@@ -139,7 +139,7 @@ async function readPlatformSnapshot(
   if (!redis) return loadPlatformSnapshot(transaction, input);
   const key = authorizationCacheKey({
     environment: getServerEnv().NODE_ENV,
-    contextId: "PLATFORM",
+    contextId: "platform",
     membershipId: input.platformMembershipId,
     policyVersion: input.policyVersion,
   });

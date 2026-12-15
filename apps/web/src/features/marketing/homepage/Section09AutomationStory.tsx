@@ -7,6 +7,7 @@ import {
   type ConceptualAutomationFlow,
 } from "../content/roles-automation-data";
 import { AutomationWorkflowDiagram } from "../illustrations/AutomationWorkflowDiagram";
+import { EditorialReveal, PlateSwitchPanel } from "../motion/MarketingMotion";
 
 export function Section09AutomationStory() {
   const [selectedFlowId, setSelectedFlowId] =
@@ -23,9 +24,9 @@ export function Section09AutomationStory() {
       className="border-b border-[#DCDCD5] bg-[#FFFFFF]"
     >
       <div className="marketing-container py-20 lg:py-28">
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-end mb-10">
+        <EditorialReveal className="grid gap-10 lg:grid-cols-12 lg:items-end mb-10">
           <div className="lg:col-span-7 space-y-3">
-            <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#3156D8] uppercase">
+            <span className="marketing-eyebrow">
               09 / AUTOMATED OPERATIONS ARCHITECTURE
             </span>
             <h2 id="automation-heading" className="marketing-section-h2 text-[#161B22]">
@@ -43,9 +44,9 @@ export function Section09AutomationStory() {
                   aria-pressed={selected}
                   onClick={() => setSelectedFlowId(flow.id)}
                   className={cn(
-                    "border px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                    "rounded-[3px] border px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer",
                     selected
-                      ? "border-[#161B22] bg-[#161B22] text-white"
+                      ? "border-[#161B22] bg-[#161B22] text-white shadow-xs"
                       : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
                   )}
                 >
@@ -54,13 +55,15 @@ export function Section09AutomationStory() {
               );
             })}
           </div>
-        </div>
+        </EditorialReveal>
 
-        <p className="max-w-3xl text-base leading-relaxed text-[#565D69] mb-8">
-          {activeFlow.description}
-        </p>
+        <PlateSwitchPanel switchKey={activeFlow.id}>
+          <p className="marketing-reading-measure text-base leading-relaxed text-[#565D69] mb-8">
+            {activeFlow.description}
+          </p>
 
-        <AutomationWorkflowDiagram flow={activeFlow} />
+          <AutomationWorkflowDiagram flow={activeFlow} />
+        </PlateSwitchPanel>
       </div>
     </section>
   );

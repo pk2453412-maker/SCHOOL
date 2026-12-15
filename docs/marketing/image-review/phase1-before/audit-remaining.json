@@ -1,0 +1,376 @@
+{
+  "origin": "http://localhost:3000",
+  "errors": [],
+  "rows": [
+    {
+      "route": "/contact",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": [
+        "/_next/image?url=%2Fmarketing%2Fimages%2Fcontact%2Fschool-consultation.webp&w=3840&q=75"
+      ]
+    },
+    {
+      "route": "/contact",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": [
+        "/_next/image?url=%2Fmarketing%2Fimages%2Fcontact%2Fschool-consultation.webp&w=3840&q=75"
+      ]
+    },
+    {
+      "route": "/contact",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/contact",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/contact",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/book-demo",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/book-demo",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/book-demo",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/book-demo",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/book-demo",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 6,
+      "brokenImgs": [
+        "/_next/image?url=%2Fmarketing%2Fimages%2Fresources%2Fstudent-attendance-administration.webp&w=3840&q=75",
+        "/_next/image?url=%2Fmarketing%2Fimages%2Fresources%2Fschool-fee-records.webp&w=3840&q=75"
+      ]
+    },
+    {
+      "route": "/resources",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 6,
+      "brokenImgs": [
+        "/_next/image?url=%2Fmarketing%2Fimages%2Fresources%2Fstudent-attendance-administration.webp&w=3840&q=75",
+        "/_next/image?url=%2Fmarketing%2Fimages%2Fresources%2Fschool-fee-records.webp&w=3840&q=75"
+      ]
+    },
+    {
+      "route": "/resources",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 6,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 6,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 6,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/resources/practical-guide-to-digital-school-management",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 1,
+      "brokenImgs": []
+    },
+    {
+      "route": "/help",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/help",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/help",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/help",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/help",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/faq",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/faq",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/faq",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/faq",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/faq",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/security",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/security",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/security",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/security",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/security",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/privacy",
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/privacy",
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/privacy",
+      "width": 768,
+      "client": 753,
+      "scroll": 753,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/privacy",
+      "width": 1024,
+      "client": 1009,
+      "scroll": 1009,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    },
+    {
+      "route": "/privacy",
+      "width": 1440,
+      "client": 1425,
+      "scroll": 1425,
+      "overflow": false,
+      "imageCount": 0,
+      "brokenImgs": []
+    }
+  ]
+}

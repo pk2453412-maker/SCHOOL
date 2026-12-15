@@ -20,6 +20,7 @@ type LoginInput = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [emailCodeSent, setEmailCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const form = useForm<LoginInput>({
@@ -48,6 +49,7 @@ export default function LoginPage() {
       const body = await response.json();
       if (body.requiresTwoFactor) {
         setChallengeToken(body.challengeToken);
+        setEmailCodeSent(body.emailCodeSent === true);
         return;
       }
       if (!response.ok) {
@@ -108,9 +110,11 @@ export default function LoginPage() {
             <TwoFactorForm
               loading={loading}
               error={error}
+              emailCodeSent={emailCodeSent}
               onSubmit={submitTwoFactor}
               onCancel={() => {
                 setChallengeToken(null);
+                setEmailCodeSent(false);
                 setError(null);
               }}
             />
@@ -205,11 +209,13 @@ export default function LoginPage() {
 function TwoFactorForm({
   loading,
   error,
+  emailCodeSent,
   onSubmit,
   onCancel,
 }: {
   loading: boolean;
   error: string | null;
+  emailCodeSent: boolean;
   onSubmit: (code: string) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -225,7 +231,9 @@ function TwoFactorForm({
       <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/40 p-3">
         <ShieldCheck className="mt-0.5 text-primary" size={20} aria-hidden="true" />
         <p className="text-sm leading-6 text-muted-foreground">
-          Enter a six-digit authenticator code or a recovery code.
+          {emailCodeSent
+            ? "Enter your authenticator code, recovery code, or the code sent to your email."
+            : "Enter a six-digit authenticator code or a recovery code."}
         </p>
       </div>
       <div className="space-y-2">

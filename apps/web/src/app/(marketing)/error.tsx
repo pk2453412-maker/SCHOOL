@@ -19,10 +19,10 @@ export default function MarketingError({
           Try the page again, or return to the campus overview. No operational school data was changed by this request.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <button type="button" onClick={() => reset()} className="inline-flex min-h-11 items-center bg-[#3156D8] px-5 text-sm font-semibold text-white hover:bg-[#2746B9]">
+          <button type="button" onClick={() => reset()} className="inline-flex min-h-11 items-center rounded-[3px] bg-[#3156D8] px-5 text-sm font-semibold text-white hover:bg-[#2746B9] transition-colors cursor-pointer">
             Try again
           </button>
-          <Link href="/" className="inline-flex min-h-11 items-center border border-[#161B22] bg-white px-5 text-sm font-semibold text-[#161B22] hover:bg-[#F9F8F4]">
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-[3px] border border-[#161B22] bg-white px-5 text-sm font-semibold text-[#161B22] hover:bg-[#F9F8F4] transition-colors">
             Campus overview
           </Link>
         </div>

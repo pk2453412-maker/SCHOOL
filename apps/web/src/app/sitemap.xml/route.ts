@@ -29,12 +29,14 @@ export async function GET() {
       : process.env.NODE_ENV === "development"
         ? `${protocol}://${rawHost}`
         : `${protocol}://${platform.marketingDomain}`;
-    const [cmsResources, cmsHelp] = await Promise.all([
+    const [cmsResources, cmsHelp, cmsDocs, cmsChangelog] = await Promise.all([
       listPublishedMarketingArticles({ articleKind: "RESOURCE", limit: 50 }),
       listPublishedMarketingArticles({ articleKind: "HELP", limit: 50 }),
+      listPublishedMarketingArticles({ articleKind: "DOC", limit: 50 }),
+      listPublishedMarketingArticles({ articleKind: "CHANGELOG", limit: 50 }),
     ]);
     const xml = renderSitemapXml(
-      buildMarketingSitemapPaths({ cmsResources, cmsHelp }).map((path) => ({
+      buildMarketingSitemapPaths({ cmsResources, cmsHelp, cmsDocs, cmsChangelog }).map((path) => ({
         loc: new URL(path, configuredBase).toString(),
         priority: path === "/" ? "1.0" : path.startsWith("/templates/") ? "0.6" : "0.7",
       })),

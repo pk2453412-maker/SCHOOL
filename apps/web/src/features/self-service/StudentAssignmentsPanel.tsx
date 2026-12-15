@@ -43,7 +43,7 @@ export function StudentAssignmentsPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal)
+    void Promise.resolve().then(() => load(controller.signal))
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(cause instanceof Error ? cause.message : "Assignments could not be loaded.");

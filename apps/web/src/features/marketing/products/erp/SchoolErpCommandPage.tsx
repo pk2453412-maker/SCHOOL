@@ -10,6 +10,7 @@ import { MarketingBreadcrumb } from "../../shared/MarketingBreadcrumb";
 import { ProductCrossNavigation } from "../../shared/ProductCrossNavigation";
 import { ShowcasePreviewFrame } from "../../shared/ShowcasePreviewFrame";
 import { editorialPhotos } from "../../content/editorial-photos";
+import { EditorialReveal, PlateSwitchPanel } from "../../motion/MarketingMotion";
 import { EditorialImage, editorialImageSizes } from "../../shared/EditorialImage";
 
 interface ErpCommandModule {
@@ -180,7 +181,7 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
             ]}
           />
 
-          <div className="max-w-4xl space-y-5 mb-12">
+          <EditorialReveal className="max-w-4xl space-y-5 mb-12">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#FFCB70] uppercase">
                 Command Center · Module Suite 01
@@ -188,9 +189,9 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
               <AvailabilityPill status={entry.availability} dark />
             </div>
 
-            <HeroHeading className="marketing-hero-h1 text-white">
+            <HeroHeading className="marketing-hero-h1 marketing-hero-h1-compact text-white">
               Bring your entire school{" "}
-              <span className="marketing-font-serif italic font-normal text-[#FFCB70]">
+              <span className="marketing-serif-emphasis text-[#FFCB70]">
                 into focus.
               </span>
             </HeroHeading>
@@ -198,14 +199,21 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
             <p className="max-w-2xl text-base leading-relaxed text-[#AEB6C1] sm:text-lg">
               One centralized institutional command console linking branches, admissions, timetables, registers, operations, and financial accountability inside real server-enforced boundaries.
             </p>
-          </div>
+          </EditorialReveal>
 
           {/* Full-Width Interactive 8-Module Command Console */}
-          <div className="border border-[#2C3442] bg-[#1E2530]">
+          <EditorialReveal delay={0.08} className="overflow-hidden rounded-[4px] border border-[#2C3442] bg-[#1E2530] shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C3442] bg-[#12161D] px-5 py-3">
-              <span className="font-mono text-xs text-[#FFCB70]">
-                ARCLIVO CORE ERP CONSOLE · INTERACTIVE WORKBENCH
-              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="flex items-center gap-1" aria-hidden="true">
+                  <span className="size-2 rounded-full bg-[#2C3442]" />
+                  <span className="size-2 rounded-full bg-[#2C3442]" />
+                  <span className="size-2 rounded-full bg-[#3156D8]" />
+                </span>
+                <span className="font-mono text-xs text-[#FFCB70]">
+                  ARCLIVO CORE ERP CONSOLE · INTERACTIVE WORKBENCH
+                </span>
+              </div>
               <span className="font-mono text-[11px] text-[#AEB6C1]">
                 Illustrative Fictional School Context
               </span>
@@ -245,49 +253,51 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
               <div
                 role="tabpanel"
                 aria-label={`${activeMod.label} demonstration panel`}
-                className="p-6 lg:col-span-9 lg:p-8 space-y-6"
+                className="p-6 lg:col-span-9 lg:p-8"
               >
-                <div className="space-y-2 border-b border-[#2C3442] pb-5">
-                  <span className="font-mono text-xs text-[#BCE6CB]">{activeMod.code}</span>
-                  <h2 className="marketing-h3 text-white">{activeMod.title}</h2>
-                  <p className="max-w-2xl text-sm leading-relaxed text-[#AEB6C1]">
-                    {activeMod.explanation}
-                  </p>
-                </div>
+                <PlateSwitchPanel switchKey={activeMod.id} className="space-y-6">
+                  <div className="space-y-2 border-b border-[#2C3442] pb-5">
+                    <span className="font-mono text-xs text-[#BCE6CB]">{activeMod.code}</span>
+                    <h2 className="marketing-h3 text-white">{activeMod.title}</h2>
+                    <p className="max-w-2xl text-sm leading-relaxed text-[#AEB6C1]">
+                      {activeMod.explanation}
+                    </p>
+                  </div>
 
-                <div className="border border-[#2C3442] bg-[#12161D] divide-y divide-[#2C3442]">
-                  {activeMod.rows.map((row) => (
-                    <div
-                      key={row.item}
-                      className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-white">{row.item}</p>
-                        <p className="text-xs text-[#AEB6C1]">{row.scope}</p>
+                  <div className="overflow-hidden rounded-[3px] border border-[#2C3442] bg-[#12161D] divide-y divide-[#2C3442]">
+                    {activeMod.rows.map((row) => (
+                      <div
+                        key={row.item}
+                        className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-white">{row.item}</p>
+                          <p className="text-xs text-[#AEB6C1]">{row.scope}</p>
+                        </div>
+                        <span className="w-fit rounded-[2px] border border-[#2C3442] bg-[#1E2530] px-2.5 py-1 font-mono text-[11px] text-[#FFCB70]">
+                          {row.badge}
+                        </span>
                       </div>
-                      <span className="w-fit border border-[#2C3442] bg-[#1E2530] px-2.5 py-1 font-mono text-[11px] text-[#FFCB70]">
-                        {row.badge}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
 
-                <div className="flex items-start gap-3 border-l-2 border-[#BCE6CB] bg-[#161B22] px-4 py-3 text-xs text-[#AEB6C1]">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#BCE6CB]" aria-hidden="true" />
-                  <span>{activeMod.auditNote}</span>
-                </div>
+                  <div className="flex items-start gap-3 rounded-[3px] border-l-2 border-[#BCE6CB] bg-[#161B22] px-4 py-3 text-xs text-[#AEB6C1]">
+                    <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#BCE6CB]" aria-hidden="true" />
+                    <span>{activeMod.auditNote}</span>
+                  </div>
+                </PlateSwitchPanel>
               </div>
             </div>
-          </div>
+          </EditorialReveal>
         </div>
       </section>
 
       {/* Interactive Student Lifecycle Architecture Diagram Band */}
       <section id="academics" className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
         <div className="marketing-container py-18 lg:py-24 space-y-10">
-          <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
+          <EditorialReveal className="grid gap-6 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7 space-y-2">
-              <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
+              <span className="marketing-eyebrow">
                 Student Lifecycle Model
               </span>
               <h2 className="marketing-section-h2 text-[#161B22]">
@@ -297,7 +307,7 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
             <p className="lg:col-span-5 text-sm leading-relaxed text-[#565D69]">
               Every record carries forward without breaking attendance history, examination transcripts, or ledger reconciliation.
             </p>
-          </div>
+          </EditorialReveal>
 
           <div
             role="group"
@@ -313,9 +323,9 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
                   aria-pressed={active}
                   onClick={() => setSelectedLifecycleIdx(idx)}
                   className={cn(
-                    "flex flex-col items-start border p-4 text-left transition-colors cursor-pointer",
+                    "flex flex-col items-start rounded-[3px] border p-4 text-left transition-colors cursor-pointer",
                     active
-                      ? "border-[#3156D8] bg-[#3156D8] text-white"
+                      ? "border-[#3156D8] bg-[#3156D8] text-white shadow-xs"
                       : "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22] hover:border-[#161B22]",
                   )}
                 >
@@ -340,21 +350,23 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
             title={activeStage.title}
             disclosure="Architectural Lifecycle Specification"
           >
-            <div className="p-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-base text-[#161B22]">{activeStage.note}</p>
-              <span className="font-mono text-xs text-[#3156D8] shrink-0">
-                Inquiry → Admission → Enrollment → Learning → Exam → Progress
-              </span>
-            </div>
+            <PlateSwitchPanel switchKey={activeStage.stage}>
+              <div className="p-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-base text-[#161B22]">{activeStage.note}</p>
+                <span className="font-mono text-xs text-[#3156D8] shrink-0">
+                  Inquiry → Admission → Enrollment → Learning → Exam → Progress
+                </span>
+              </div>
+            </PlateSwitchPanel>
           </ShowcasePreviewFrame>
         </div>
       </section>
 
       {/* Governance & Administrative Visibility Strip */}
       <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container py-16 lg:py-22 grid gap-10 lg:grid-cols-12">
+        <EditorialReveal className="marketing-container py-16 lg:py-22 grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-5 space-y-3">
-            <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
+            <span className="marketing-eyebrow">
               Role-Based Authorization
             </span>
             <h2 className="marketing-h3 text-[#161B22]">
@@ -371,7 +383,7 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
               />
             )}
           </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:col-span-7">
+          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-7">
             {[
               {
                 heading: "Multi-Branch Visibility",
@@ -390,7 +402,10 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
                 copy: "Timetables, LMS classrooms, attendance registers, and examinations read from one coherent academic enrollment chart.",
               },
             ].map((item) => (
-              <div key={item.heading} className="border border-[#DCDCD5] bg-[#F5F3EE] p-5 space-y-2">
+              <div
+                key={item.heading}
+                className="marketing-surface-card rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE] p-5 space-y-2"
+              >
                 <h3 className="marketing-font-display text-base font-semibold text-[#161B22]">
                   {item.heading}
                 </h3>
@@ -398,7 +413,7 @@ export function SchoolErpCommandPage({ embedded = false }: { embedded?: boolean 
               </div>
             ))}
           </div>
-        </div>
+        </EditorialReveal>
       </section>
 
       <ProductCrossNavigation related={related} />

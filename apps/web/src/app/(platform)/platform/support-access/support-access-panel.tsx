@@ -97,7 +97,7 @@ export function SupportAccessPanel({
   }, []);
 
   useEffect(() => {
-    void loadGrants();
+    void Promise.resolve().then(loadGrants);
   }, [loadGrants]);
 
   function togglePermission(key: string) {

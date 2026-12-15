@@ -119,12 +119,14 @@ export function StudentQuizzesPanel() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
-  const [clockTick, setClockTick] = useState(Date.now());
+  const [clockTick, setClockTick] = useState<number | null>(null);
   const attemptRef = useRef<AttemptSession | null>(null);
   const answerQueueRef = useRef(new Map<string, QuizAnswer>());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savePromiseRef = useRef<Promise<void> | null>(null);
-  const clockAnchorRef = useRef<{ serverMs: number; clientMs: number } | null>(null);
+  const [clockAnchor, setClockAnchor] = useState<{ serverMs: number; clientMs: number } | null>(
+    null,
+  );
   const finishingRef = useRef(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -137,7 +139,7 @@ export function StudentQuizzesPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal)
+    void Promise.resolve().then(() => load(controller.signal))
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
           setError(cause instanceof Error ? cause.message : "Quizzes could not be loaded.");
@@ -150,14 +152,18 @@ export function StudentQuizzesPanel() {
   }, [load]);
 
   useEffect(() => {
-    const timer = setInterval(() => setClockTick(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = window.setInterval(() => setClockTick(Date.now()), 1000);
+    const firstTick = window.setTimeout(() => setClockTick(Date.now()), 0);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(firstTick);
+    };
   }, []);
 
   const remainingMs = (() => {
-    if (!activeAttempt || !clockAnchorRef.current) return 0;
+    if (!activeAttempt || !clockAnchor || clockTick === null) return 0;
     const estimatedServerNow =
-      clockAnchorRef.current.serverMs + (clockTick - clockAnchorRef.current.clientMs);
+      clockAnchor.serverMs + (clockTick - clockAnchor.clientMs);
     return Date.parse(activeAttempt.deadlineAtIso) - estimatedServerNow;
   })();
 
@@ -206,7 +212,7 @@ export function StudentQuizzesPanel() {
     }, 700);
   }
 
-  async function startOrResume(quiz: Quiz) {
+  async function startOrResume(quiz: Quiz, clientStartedAt: number) {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -227,7 +233,7 @@ export function StudentQuizzesPanel() {
       setActiveAttempt(session);
       setAnswers(restored);
       answerQueueRef.current.clear();
-      clockAnchorRef.current = { serverMs: Date.parse(session.serverNowIso), clientMs: Date.now() };
+      setClockAnchor({ serverMs: Date.parse(session.serverNowIso), clientMs: clientStartedAt });
       finishingRef.current = false;
       setSaveState("saved");
     } catch (cause) {
@@ -330,11 +336,12 @@ export function StudentQuizzesPanel() {
             {quizzes.map((quiz) => {
               const openAttempt = quiz.attempts.find((attempt) => attempt.status === "IN_PROGRESS");
               const usedAttempts = quiz.attempts.length;
-              const now = Date.now();
+              const now = clockTick ?? 0;
+              const clockReady = clockTick !== null;
               const notStarted = quiz.availableFrom ? Date.parse(quiz.availableFrom) > now : false;
               const closed = quiz.availableUntil ? Date.parse(quiz.availableUntil) < now : false;
               const canStart =
-                !openAttempt && usedAttempts < quiz.attemptLimit && !notStarted && !closed;
+                clockReady && !openAttempt && usedAttempts < quiz.attemptLimit && !notStarted && !closed;
               return (
                 <li key={quiz.id} className="space-y-2 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -374,7 +381,7 @@ export function StudentQuizzesPanel() {
                         type="button"
                         size="sm"
                         disabled={busy || Boolean(activeAttempt)}
-                        onClick={() => void startOrResume(quiz)}
+                        onClick={() => void startOrResume(quiz, Date.now())}
                       >
                         {openAttempt ? "Resume attempt" : "Start quiz"}
                       </Button>

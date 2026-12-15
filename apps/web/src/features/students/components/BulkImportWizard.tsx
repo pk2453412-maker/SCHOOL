@@ -161,12 +161,15 @@ export function BulkImportWizard({
         </CardHeader>
         <CardContent className="space-y-4 text-xs">
           <div className="flex flex-wrap gap-2">
-            <a href="/api/v1/school/students/import?template=csv">
+            {/* API routes return file attachments, so these must remain native download links. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/api/v1/school/students/import?template=csv" download>
               <Button type="button" size="sm" variant="outline">
                 <Download className="mr-1.5 size-3.5" aria-hidden="true" /> Sample CSV Template
               </Button>
             </a>
-            <a href="/api/v1/school/students/import?template=xlsx">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/api/v1/school/students/import?template=xlsx" download>
               <Button type="button" size="sm" variant="outline">
                 <Download className="mr-1.5 size-3.5" aria-hidden="true" /> Sample Excel (.xlsx) Template
               </Button>

@@ -16,6 +16,9 @@ interface MarketingArticleRow {
 export function MarketingCmsConsole() {
   const [articles, setArticles] = useState<MarketingArticleRow[]>([]);
   const [slug, setSlug] = useState("");
+  const [articleKind, setArticleKind] = useState<
+    "RESOURCE" | "HELP" | "ANNOUNCEMENT" | "DOC" | "CHANGELOG" | "ACADEMY"
+  >("RESOURCE");
   const [title, setTitle] = useState("");
   const [categorySlug, setCategorySlug] = useState("school-management");
   const [summary, setSummary] = useState("");
@@ -64,7 +67,7 @@ export function MarketingCmsConsole() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         slug: slug.trim(),
-        articleKind: "RESOURCE",
+        articleKind,
         categorySlug,
         title: title.trim(),
         summary: summary.trim(),
@@ -107,10 +110,25 @@ export function MarketingCmsConsole() {
       {statusMessage && <InlineAlert variant="success">{statusMessage}</InlineAlert>}
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Author Marketing Resource Draft</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Author Public Content Draft</CardTitle></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2">
           <Input placeholder="Slug (e.g. parent-orientation-checklist)" value={slug} onChange={(e) => setSlug(e.target.value)} />
-          <Input placeholder="Category slug (e.g. school-management)" value={categorySlug} onChange={(e) => setCategorySlug(e.target.value)} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <select
+              aria-label="Content type"
+              value={articleKind}
+              onChange={(e) => setArticleKind(e.target.value as typeof articleKind)}
+              className="h-9 rounded-md border border-border bg-background px-3 text-sm"
+            >
+              <option value="RESOURCE">Resource Journal</option>
+              <option value="HELP">Help Center Guide</option>
+              <option value="DOC">Documentation Reference</option>
+              <option value="CHANGELOG">Changelog Release</option>
+              <option value="ACADEMY">Academy Tutorial</option>
+              <option value="ANNOUNCEMENT">Announcement</option>
+            </select>
+            <Input placeholder="Category slug" value={categorySlug} onChange={(e) => setCategorySlug(e.target.value)} />
+          </div>
           <Input placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} className="md:col-span-2" />
           <Input placeholder="Summary" value={summary} onChange={(e) => setSummary(e.target.value)} className="md:col-span-2" />
           <textarea

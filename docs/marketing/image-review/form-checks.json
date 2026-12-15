@@ -1,0 +1,26 @@
+[
+  {
+    "path": "/api/v1/public/demo-requests",
+    "kind": "invalid",
+    "status": 400,
+    "code": "INVALID_INPUT"
+  },
+  {
+    "path": "/api/v1/public/demo-requests",
+    "kind": "valid-synthetic",
+    "status": 503,
+    "code": "PERSISTENCE_UNAVAILABLE"
+  },
+  {
+    "path": "/api/v1/public/contact-inquiries",
+    "kind": "invalid",
+    "status": 400,
+    "code": "INVALID_INPUT"
+  },
+  {
+    "path": "/api/v1/public/contact-inquiries",
+    "kind": "valid-synthetic",
+    "status": 503,
+    "code": "PERSISTENCE_UNAVAILABLE"
+  }
+]

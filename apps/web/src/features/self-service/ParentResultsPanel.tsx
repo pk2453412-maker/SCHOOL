@@ -22,9 +22,12 @@ export function ParentResultsPanel({ students: children }: { students: GuardianC
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setResults([]);
-    setError(null);
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoading(true);
+      setResults([]);
+      setError(null);
+    });
     const query = new URLSearchParams();
     if (selectedStudentId) query.set("studentId", selectedStudentId);
     const queryString = query.toString();

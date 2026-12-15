@@ -18,10 +18,10 @@ export default function MarketingNotFound() {
           The address may have changed, or this page may no longer be published. Start at the campus overview or browse the help center.
         </p>
         <nav aria-label="Page recovery" className="mt-8 flex flex-wrap gap-3">
-          <Link href="/" className="inline-flex min-h-11 items-center bg-[#3156D8] px-5 text-sm font-semibold text-white hover:bg-[#2746B9]">
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-[3px] bg-[#3156D8] px-5 text-sm font-semibold text-white hover:bg-[#2746B9] transition-colors">
             Campus overview
           </Link>
-          <Link href="/product" className="inline-flex min-h-11 items-center border border-[#161B22] bg-white px-5 text-sm font-semibold text-[#161B22] hover:bg-[#F9F8F4]">
+          <Link href="/product" className="inline-flex min-h-11 items-center rounded-[3px] border border-[#161B22] bg-white px-5 text-sm font-semibold text-[#161B22] hover:bg-[#F9F8F4] transition-colors">
             Explore the platform
           </Link>
           <Link href="/help" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-[#3156D8] hover:underline">

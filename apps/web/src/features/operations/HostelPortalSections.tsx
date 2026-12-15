@@ -53,7 +53,7 @@ export function HostelPortalView({ section }: { section: HostelSection }) {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void Promise.resolve().then(refresh); }, [refresh]);
 
   async function submit(event: FormEvent<HTMLFormElement>, path: string, method: string, payload: (data: FormData) => unknown, success: string) {
     event.preventDefault();

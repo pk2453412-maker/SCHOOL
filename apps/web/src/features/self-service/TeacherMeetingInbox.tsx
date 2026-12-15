@@ -23,7 +23,16 @@ export function TeacherMeetingInbox() {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal).catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Meeting inbox could not be loaded."); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    void Promise.resolve()
+      .then(() => load(controller.signal))
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : "Meeting inbox could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, [load]);
   useEffect(() => {

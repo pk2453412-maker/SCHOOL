@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import {
   Badge,
@@ -21,23 +21,31 @@ import type { CalendarEventItem } from "@/server/school/school-erp.service";
 
 export function SchoolCalendar({
   initialMonthIso,
+  initialNow,
   initialItems,
   plannedSources,
   authorizedBranches,
 }: {
   initialMonthIso: string;
+  initialNow: number;
   initialItems: CalendarEventItem[];
   plannedSources: Array<{ key: string; label: string; phase: string }>;
   authorizedBranches: Array<{ id: string; name: string }>;
 }) {
   const [view, setView] = useState<"month" | "week" | "list">("month");
+  const [now, setNow] = useState(initialNow);
   const [monthIso, setMonthIso] = useState(initialMonthIso);
   const [items, setItems] = useState(initialItems);
   const [branchId, setBranchId] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<CalendarEventItem | null>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = new Date(now).toISOString().slice(0, 10);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadMonth = async (nextMonth: string, branch = branchId, cat = categoryFilter) => {
     const params = new URLSearchParams({ month: nextMonth });
@@ -83,11 +91,10 @@ export function SchoolCalendar({
 
   const visibleItems = useMemo(() => {
     if (view === "week") {
-      const now = Date.now();
       return items.filter((i) => Math.abs(new Date(i.startAt).getTime() - now) <= 7 * 86_400_000);
     }
     return items;
-  }, [items, view]);
+  }, [items, now, view]);
 
   return (
     <div className="space-y-4">

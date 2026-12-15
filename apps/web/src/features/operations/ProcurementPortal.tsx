@@ -50,7 +50,7 @@ export function ProcurementPortal() {
       if (!receiptOrderId) setReceiptOrderId(records.purchaseOrders.find((order) => ["ISSUED", "PARTIALLY_RECEIVED"].includes(order.status))?.id ?? "");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load procurement records."); }
   }, [quoteRequestId, receiptOrderId]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void Promise.resolve().then(refresh); }, [refresh]);
 
   async function submit(event: FormEvent<HTMLFormElement>, path: string, method: string, makeBody: (form: FormData) => unknown, success: string) {
     event.preventDefault(); setBusy(true); setError(null); setNotice(null);

@@ -92,7 +92,7 @@ export function ResourceArticlePage({
         <div className="marketing-container py-12 lg:py-16">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
             <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
-              <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-6">
+              <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6">
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
                   In This Guide
                 </p>
@@ -113,7 +113,7 @@ export function ResourceArticlePage({
               </div>
 
               {article.relatedProducts.length > 0 ? (
-                <div className="border border-[#DCDCD5] bg-[#FFFFFF] p-6">
+                <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6">
                   <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#565D69]">
                     Related Modules
                   </p>
@@ -134,8 +134,8 @@ export function ResourceArticlePage({
               ) : null}
             </aside>
 
-            <div className="space-y-10 border border-[#DCDCD5] bg-[#FFFFFF] p-8 sm:p-12 lg:col-span-8">
-              <p className="border-l-2 border-[#3156D8] pl-5 text-base font-medium leading-relaxed text-[#161B22]">
+            <div className="space-y-10 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-8 sm:p-12 lg:col-span-8 shadow-2xs">
+              <p className="marketing-reading-measure border-l-2 border-[#3156D8] pl-5 text-base font-medium leading-relaxed text-[#161B22]">
                 {article.summary}
               </p>
 
@@ -145,7 +145,7 @@ export function ResourceArticlePage({
                   {section.paragraphs.map((paragraph, pIdx) => (
                     <p
                       key={pIdx}
-                      className="text-base leading-[1.8] text-[#3F4652]"
+                      className="marketing-reading-measure text-base leading-[1.8] text-[#3F4652]"
                     >
                       {paragraph}
                     </p>
@@ -165,7 +165,7 @@ export function ResourceArticlePage({
                   <Link
                     key={rel.slug}
                     href={`/resources/${rel.slug}`}
-                    className="border border-[#DCDCD5] bg-[#FFFFFF] p-6 transition-colors hover:border-[#161B22]"
+                    className="marketing-surface-card rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 transition-colors hover:border-[#161B22]"
                   >
                     <p className="font-mono text-[11px] uppercase tracking-wider text-[#3156D8]">
                       {rel.readingMinutes} min read

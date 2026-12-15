@@ -132,8 +132,16 @@ export const legalDocumentsCatalog: Record<LegalDocumentDefinition["type"], Lega
         id: "retention-backup",
         heading: "3. Retention, Exports & Backup Verification Status",
         body: [
-          "Authorized school operators generate formula-escaped tabular exports cleanly inside scoped permissions.",
-          "Note: Encrypted offsite backup restoration drills and automated retention disposal schedules must be executed and verified on the target production Linux VPS prior to live customer onboarding.",
+          "Authorized school operators generate formula-escaped tabular exports cleanly inside scoped permissions across attendance, finance, and student registers.",
+          "Retention durations follow institutional academic mandates and pending commercial terms. Encrypted offsite backup restoration drills and automated disposal schedules must be commissioned on the target production Linux VPS prior to live customer onboarding.",
+        ],
+      },
+      {
+        id: "correction-termination",
+        heading: "4. Record Correction, Access Rights & Account Termination",
+        body: [
+          "Guardians and staff submit factual identity or enrollment corrections through their institution administrator inside the school portal; audited fee journals preserve immutable adjustment logs instead of silent erasure.",
+          "Upon school account closure or membership revocation, active authentication sessions terminate immediately and tenant export packages are coordinated with authorized institutional leadership under formal offboarding review.",
         ],
       },
     ],

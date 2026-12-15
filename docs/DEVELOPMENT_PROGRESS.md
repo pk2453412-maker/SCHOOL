@@ -1530,3 +1530,33 @@ The verdict is **NOT_READY**. On the 2026-12-14 local Windows verification check
 - Dependency installation still reports peer/deprecation warnings for ESLint, `@testing-library/jest-dom`, `lucide-react-native`, and five transitive packages; compatibility upgrades need review.
 
 Detailed status: [release readiness](RELEASE_READINESS.md), [known limitations](KNOWN_LIMITATIONS.md), [final security audit](security/final-security-audit.md), and [test report](testing/final-test-report.md).
+
+---
+
+## Public Marketing Improvement Phases 1–3 (2026-12-15)
+
+**Status:** Implemented and verified locally across UI/unit tests, security tests, scoped ESLint, workspace TypeScript, Next.js production webpack build (`326/326` pages), and headless Chrome visual/responsive QA across `320px–1920px`. Live PostgreSQL/Redis telemetry, external monitoring collectors, Android APK signing runners, legal/commercial approvals, and recorded Academy `.mp4` captures remain pending infrastructure/business provisioning.
+
+### Implemented across Improvement Phases 1–3
+
+- **Phase 1 — Visual, Typography, Imagery & Motion Polish:** Refined editorial campus palette/tokens inside `.marketing-theme`, integrated `motion` (`prefers-reduced-motion`-respecting transitions), generated and integrated original WebP institutional photography across homepage chapters and website templates, and resolved tablet/mobile layout/wrapping defects without touching CRM intake workflows or ERP themes.
+- **Phase 2 — Interactive Product Exploration Platform (`/studio`, `/demo/school`, `/tour`, `/tools/*`, `/compare`):**
+  - Built zero-registration **Arclivo School Studio** (`/studio`, `/studio/website`, `/studio/mobile-app`) reusing `@arclivo/website-builder` and `@arclivo/app-generator/services` across 20 templates and 10 mobile screens with PNG/JPEG/WebP magic-byte Crest upload validation and WCAG contrast checks.
+  - Added browser-session-isolated **Arclivo Demo Academy** (`/demo/school`, `/api/v1/public/demo/status`) supporting 7 scoped school roles (`SUPER_ADMIN` blocked) with zero live DB or external notification mutations.
+  - Added **10-Chapter Guided Tour** (`/tour`), 5 no-email-gate **Free School Tools** (`/tools`, `/tools/readiness`, `/tools/fee-calculator` in exact minor-unit paise arithmetic, `/tools/software-cost` bound to approved public plans, `/tools/erp-selector`, SSRF-hardened `/tools/website-audit`), **Comparison** (`/compare`), universal bilingual `Ctrl+K` **Public Search**, search-grounded read-only **Product Assistant**, and **EN/HI Language Switcher** paired with `Noto Sans Devanagari`.
+- **Phase 3 — Enterprise Identity, Knowledge Ecosystem & Real Status Transparency:**
+  - Upgraded **Company & Technology** surfaces (`/about`, `/company/vision`, interactive `/technology` topology, `/brand` SVG exports) governed by `verifiedCompanyRegistry` (omitting unapproved CIN/office fields).
+  - Upgraded **Security & Data Protection** (`/security`, `/data-protection`) with filterable `SECURITY_CAPABILITY_REGISTRY`, backup transparency stages, responsible disclosure guidance, and zero fake certifications.
+  - Implemented repository-grounded **Changelog** (`/changelog`, `/changelog/[slug]`), **Public Roadmap** (`/roadmap`), and **10-Stage Implementation Experience** (`/implementation` with downloadable checklist).
+  - Expanded **Knowledge & Academy** surfaces (`/help` rate-limited anonymous feedback, `/docs` & `/docs/[...slug]` 35 published reference pages + `/getting-started` 9 roles + `DRAFT` exclusion, `/academy` & `/academy/[slug]` 15 written scripts across 5 Role Paths with honest `hasPublishedVideoFile: false` state and HTTP `206` Range media endpoint, empty `/customers` approval gate).
+  - Built **Real Platform Status** (`/status`, `/status/incidents`, `/status/incidents/[slug]`, `/api/v1/public/status`) reusing Prisma incident/maintenance/health-snapshot models with staleness (`>10 min` -> `UNKNOWN`) and unconfigured honesty (`NOT_MONITORED`, no fake `99.9%` history), extended existing `MarketingArticle` CMS kinds (`DOC`, `CHANGELOG`, `ACADEMY`), and wired all public search, assistant, navigation, footer, and sitemap indexes.
+
+### Post-Final-Edit Verification
+
+- Marketing & Server Vitest (`pnpm exec vitest run apps/web/src/features/marketing apps/web/src/server/marketing`): **10 files / 72 tests passed, 0 failed**.
+- Security Suite (`pnpm test:security`): **5 files / 29 tests passed, 0 failed**.
+- Scoped ESLint (marketing UI, server, routes, status, public APIs, admin incident wrapper): **0 errors, 0 warnings**.
+- Web Typecheck (`pnpm --filter @arclivo/web typecheck`): **0 errors**.
+- Next.js Production Build (`NODE_OPTIONS="--max-old-space-size=8192" pnpm --filter @arclivo/web build`): **Exited `0`** (**326/326** static/SSG pages generated cleanly).
+- Headless Chrome CDP Visual & Responsive QA: **35/35** public routes HTTP `200`, **3/3** hidden draft/unapproved routes HTTP `404`, **0** horizontal overflows across `320px–1920px`, **0** broken images, **0** runtime/console errors, **30** screenshots archived.
+- Details: [`docs/marketing/IMPROVEMENT_PHASE_2_REPORT.md`](marketing/IMPROVEMENT_PHASE_2_REPORT.md), [`docs/marketing/IMPROVEMENT_PHASE_3_REPORT.md`](marketing/IMPROVEMENT_PHASE_3_REPORT.md), [`docs/marketing/COMPANY_INFORMATION_REGISTRY.md`](marketing/COMPANY_INFORMATION_REGISTRY.md), and [`docs/marketing/PLATFORM_STATUS_AND_ACADEMY_MANIFEST.md`](marketing/PLATFORM_STATUS_AND_ACADEMY_MANIFEST.md).

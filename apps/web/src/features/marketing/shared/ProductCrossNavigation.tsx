@@ -19,9 +19,9 @@ export function ProductCrossNavigation({
       aria-label={heading}
       className="border-t border-b border-[#DCDCD5] bg-[#F5F3EE]"
     >
-      <div className="marketing-container py-14">
+      <div className="marketing-container py-14 lg:py-16">
         <div className="mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-[#DCDCD5] pb-4">
-          <h2 className="marketing-font-display text-xl font-semibold text-[#161B22]">
+          <h2 className="marketing-font-display text-xl font-semibold tracking-tight text-[#161B22]">
             {heading}
           </h2>
           <Link
@@ -32,15 +32,15 @@ export function ProductCrossNavigation({
           </Link>
         </div>
 
-        <div className="grid divide-y divide-[#DCDCD5] border border-[#DCDCD5] bg-[#FFFFFF] md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="grid divide-y divide-[#DCDCD5] overflow-hidden rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] md:grid-cols-3 md:divide-x md:divide-y-0">
           {related.map((item) => (
             <Link
               key={item.id}
               href={item.route}
-              className="group flex flex-col justify-between p-6 transition-colors hover:bg-[#F9F8F4]"
+              className="group flex flex-col justify-between p-6 transition-colors hover:bg-[#FAF9F5]"
             >
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
                     className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em]"
                     style={{ color: item.accentHex }}
@@ -49,7 +49,7 @@ export function ProductCrossNavigation({
                   </span>
                   <AvailabilityPill status={item.availability} />
                 </div>
-                <h3 className="marketing-font-display text-lg font-semibold text-[#161B22] group-hover:text-[#3156D8]">
+                <h3 className="marketing-font-display text-lg font-semibold text-[#161B22] transition-colors group-hover:text-[#3156D8]">
                   {item.displayName}
                 </h3>
                 <p className="text-sm leading-relaxed text-[#565D69]">
@@ -57,9 +57,12 @@ export function ProductCrossNavigation({
                 </p>
               </div>
 
-              <div className="mt-6 flex items-center justify-between border-t border-[#DCDCD5] pt-3 text-xs font-semibold text-[#161B22] group-hover:text-[#3156D8]">
+              <div className="mt-6 flex items-center justify-between border-t border-[#DCDCD5] pt-3.5 text-xs font-semibold text-[#161B22] transition-colors group-hover:text-[#3156D8]">
                 <span>Explore {item.creativeConcept}</span>
-                <ArrowUpRight className="size-4" aria-hidden="true" />
+                <ArrowUpRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                />
               </div>
             </Link>
           ))}

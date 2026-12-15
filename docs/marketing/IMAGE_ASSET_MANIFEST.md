@@ -1,6 +1,6 @@
 # Image Asset Manifest
 
-All **30** photos were generated with the built-in OpenAI ImageGen tool for this project. The scenes, schools and people are illustrative. The applicable OpenAI terms govern output ownership and use. [Terms of Use](https://openai.com/policies/row-terms-of-use/) · [Services Agreement](https://openai.com/policies/services-agreement/)
+The previous revision records **30** photos generated with the built-in OpenAI ImageGen tool for this project. Their optimized files and dimensions were verified in this review; the original PNGs were not present in this checkout. The scenes, schools and people are illustrative. The applicable OpenAI terms govern output ownership and use. [Terms of Use](https://openai.com/policies/row-terms-of-use/) · [Services Agreement](https://openai.com/policies/services-agreement/)
 
 The existing brand SVGs, technical illustrations and social preview remain repository assets with their original provenance.
 
@@ -167,4 +167,14 @@ Requested aspect ratio 3:2. Warm documentary still life of a few orderly stacks 
 
 ## Verification
 
-All 30 WebPs were visually reviewed for composition, believable anatomy and architecture, and visible personal information or branding. All initial photographs were accepted after review. [Page-level verification](IMAGE_VISUAL_REVIEW.md)
+All 30 WebPs were visually reviewed for composition, believable anatomy and architecture, and visible personal information or branding. Their dimensions and byte counts match the table. [Page-level verification](IMAGE_VISUAL_REVIEW.md)
+
+## Additional candidate, rejected
+
+- **File:** [school-morning-arrival-alternative.webp](image-review/school-morning-arrival-alternative.webp), review evidence only; not served by the website.
+- **Tool and origin:** built-in OpenAI ImageGen, fictional school and people; use is subject to the applicable OpenAI terms above.
+- **Source:** `C:\Users\i-Windows\.codex\generated_images\01a27369-2fae-73e0-afda-e5e44b76939e\exec-8eaf30dd-0ca3-411c-8804-9ac0f2abe2a8.png`.
+- **Original:** 1448 × 1086, 2,766,551 B. **Review WebP:** 1448 × 1086, 231,130 B, Sharp quality 82.
+- **Proposed placement and alt:** homepage morning chapter; “Students with backpacks arrive at a school entrance as a teacher greets them.”
+- **Decision:** keep the existing photo. Its centered teacher and framed gate give the chapter a clearer, more natural composition.
+- **Prompt:** Create one original photorealistic editorial photograph, landscape 4:3 composition. A candid morning arrival at a modest, well-maintained contemporary Indian day school. A teacher in a muted warm ivory sari stands near an open blue-painted school gate greeting two school-age students in simple navy and white uniforms with backpacks; a few other students walk in the background. Natural relaxed expressions and anatomically plausible hands, no posed smiles. Eye-level documentary framing, subjects fully inside the center two-thirds with generous headroom for responsive cropping, authentic plaster and masonry, soft warm morning daylight, restrained warm neutral grading, subtle film texture, premium editorial photography. No readable text, signage, logos, watermarks, uniforms with emblems, or identifying details. Fictional people and school.

@@ -32,6 +32,19 @@ export function NotificationInbox({
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [pushStatus, setPushStatus] = useState<string>("");
 
+  async function reload(cat: string, unread: boolean) {
+    const params = new URLSearchParams();
+    if (cat) params.set("category", cat);
+    if (unread) params.set("unreadOnly", "true");
+    params.set("pageSize", "50");
+    const res = await fetch(`/api/v1/school/notifications?${params.toString()}`);
+    if (res.ok) {
+      const json = await res.json();
+      setItems(json.data?.items ?? []);
+      setUnreadCount(json.data?.unreadCount ?? 0);
+    }
+  }
+
   useEffect(() => {
     if (typeof EventSource === "undefined") return;
     const source = new EventSource("/api/v1/school/notifications/stream");
@@ -77,19 +90,6 @@ export function NotificationInbox({
     setPushStatus(
       "Service worker registered. Configure VAPID_PUBLIC_KEY to activate browser push delivery.",
     );
-  };
-
-  const reload = async (cat: string, unread: boolean) => {
-    const params = new URLSearchParams();
-    if (cat) params.set("category", cat);
-    if (unread) params.set("unreadOnly", "true");
-    params.set("pageSize", "50");
-    const res = await fetch(`/api/v1/school/notifications?${params.toString()}`);
-    if (res.ok) {
-      const json = await res.json();
-      setItems(json.data?.items ?? []);
-      setUnreadCount(json.data?.unreadCount ?? 0);
-    }
   };
 
   const handleMarkRead = async (id: string) => {

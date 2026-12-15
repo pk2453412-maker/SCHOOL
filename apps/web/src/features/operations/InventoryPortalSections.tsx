@@ -53,7 +53,7 @@ export function InventoryPortalView({ section }: { section: InventorySection }) 
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load authorized inventory records."); }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void Promise.resolve().then(refresh); }, [refresh]);
 
   async function submit(event: FormEvent<HTMLFormElement>, path: string, method: string, payload: (data: FormData) => unknown, success: string) {
     event.preventDefault(); const form = event.currentTarget; setBusy(true); setError(null); setNotice(null);

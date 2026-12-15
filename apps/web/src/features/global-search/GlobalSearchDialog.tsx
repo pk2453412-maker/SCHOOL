@@ -44,9 +44,9 @@ export function GlobalSearchDialog({
     if (!open) return;
     try {
       const saved = window.sessionStorage.getItem(storageKey);
-      setRecentQueries(saved ? (JSON.parse(saved) as string[]) : []);
+      void Promise.resolve().then(() => setRecentQueries(saved ? (JSON.parse(saved) as string[]) : []));
     } catch {
-      setRecentQueries([]);
+      void Promise.resolve().then(() => setRecentQueries([]));
     }
   }, [open, storageKey]);
 
@@ -54,9 +54,11 @@ export function GlobalSearchDialog({
     if (!open) return;
     const trimmed = query.trim();
     if (!trimmed) {
-      setResponse(null);
-      setErrorMsg(null);
-      setLoading(false);
+      void Promise.resolve().then(() => {
+        setResponse(null);
+        setErrorMsg(null);
+        setLoading(false);
+      });
       return;
     }
 
@@ -67,18 +69,20 @@ export function GlobalSearchDialog({
           item.title.toLowerCase().includes(needle) ||
           item.subtitle.toLowerCase().includes(needle),
       );
-      setResponse({
-        query: trimmed,
-        totalCount: matched.length,
-        truncated: false,
-        sensitiveQueryBlocked: false,
-        groups:
-          matched.length > 0
-            ? [{ category: "navigation", label: "Demo results", items: matched.slice(0, 12) }]
-            : [],
-        plannedAdapters: [],
+      void Promise.resolve().then(() => {
+        setResponse({
+          query: trimmed,
+          totalCount: matched.length,
+          truncated: false,
+          sensitiveQueryBlocked: false,
+          groups:
+            matched.length > 0
+              ? [{ category: "navigation", label: "Demo results", items: matched.slice(0, 12) }]
+              : [],
+          plannedAdapters: [],
+        });
+        setActiveIndex(0);
       });
-      setActiveIndex(0);
       return;
     }
 
@@ -148,8 +152,6 @@ export function GlobalSearchDialog({
       if (selected) navigateToItem(selected);
     }
   };
-
-  let runningIndex = -1;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -246,8 +248,7 @@ export function GlobalSearchDialog({
                     {group.label}
                   </p>
                   {group.items.map((item) => {
-                    runningIndex += 1;
-                    const highlighted = runningIndex === activeIndex;
+                    const highlighted = flatItems.indexOf(item) === activeIndex;
                     return (
                       <button
                         key={item.id}

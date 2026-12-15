@@ -180,7 +180,7 @@ export function WorkflowCanvas({
       return;
     }
     const edge: WorkflowGraphEdge = {
-      id: `edge-${Date.now()}`,
+      id: `edge-${pendingConnect.nodeId}-${targetNodeId}-${graph.edges.length}`,
       source: pendingConnect.nodeId,
       sourceHandle: pendingConnect.handle,
       target: targetNodeId,

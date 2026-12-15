@@ -1,0 +1,1342 @@
+{
+  "origin": "http://localhost:3102",
+  "robotsStatus": 200,
+  "results": [
+    {
+      "path": "/",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/about",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/about",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/book-demo",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/book-demo",
+      "serverMain": 0,
+      "serverH1": 0,
+      "browserLandmarks": {
+        "main": 1,
+        "h1": 1
+      },
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/contact",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/contact",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/data-protection",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/data-protection",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/demo",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/demo",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/faq",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/faq",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/features",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/features",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/accessing-verified-fee-receipts",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/accessing-verified-fee-receipts",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/account-invitation-and-password-recovery",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/account-invitation-and-password-recovery",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/class-section-and-subject-setup",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/class-section-and-subject-setup",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/configuring-school-automation-workflows",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/configuring-school-automation-workflows",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/configuring-school-branches-and-sessions",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/configuring-school-branches-and-sessions",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/connecting-verified-custom-school-domains",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/connecting-verified-custom-school-domains",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/contacting-institutional-support-safely",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/contacting-institutional-support-safely",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/creating-lms-lessons-and-homework",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/creating-lms-lessons-and-homework",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/editing-your-school-website-safely",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/editing-your-school-website-safely",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/employee-leave-and-payroll-preparation",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/employee-leave-and-payroll-preparation",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/exam-scheduling-moderation-and-report-cards",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/exam-scheduling-moderation-and-report-cards",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/exporting-analytics-reports-safely",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/exporting-analytics-reports-safely",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/generating-fee-invoices-and-structures",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/generating-fee-invoices-and-structures",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/grading-student-submissions-with-rubrics",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/grading-student-submissions-with-rubrics",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/installing-branded-android-school-app",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/installing-branded-android-school-app",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/installing-iphone-safari-school-pwa",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/installing-iphone-safari-school-pwa",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/library-catalog-circulation-and-barcodes",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/library-catalog-circulation-and-barcodes",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/managing-school-roles-and-permissions",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/managing-school-roles-and-permissions",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/managing-sessions-and-two-factor-authentication",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/managing-sessions-and-two-factor-authentication",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/parent-portal-linked-child-monitoring",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/parent-portal-linked-child-monitoring",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/previewing-and-publishing-website-releases",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/previewing-and-publishing-website-releases",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/recording-daily-and-period-attendance",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/recording-daily-and-period-attendance",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/running-server-timed-online-quizzes",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/running-server-timed-online-quizzes",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/school-login-and-workspace-switching",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/school-login-and-workspace-switching",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/student-admission-and-conversion",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/student-admission-and-conversion",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/submitting-attendance-correction-requests",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/submitting-attendance-correction-requests",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/teacher-subject-assignment-and-timetables",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/teacher-subject-assignment-and-timetables",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/transport-routes-hostel-and-pickup-security",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/transport-routes-hostel-and-pickup-security",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/updating-school-mobile-apps-and-pwas",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/updating-school-mobile-apps-and-pwas",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/help/viewing-school-subscription-and-usage-limits",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/help/viewing-school-subscription-and-usage-limits",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/pricing",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/pricing",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/privacy",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/privacy",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/product",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/product",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/analytics",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/analytics",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/attendance",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/attendance",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/automation",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/automation",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/examinations",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/examinations",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/finance",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/finance",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/hr-payroll",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/hr-payroll",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/lms",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/lms",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/mobile-apps",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/mobile-apps",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/school-erp",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/school-erp",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/products/website-builder",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/products/website-builder",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/refund-policy",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/refund-policy",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/resources",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/resources",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/resources/android-apk-and-iphone-pwa-explained",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/resources/android-apk-and-iphone-pwa-explained",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/resources/building-a-professional-school-website",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/resources/building-a-professional-school-website",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/resources/how-to-evaluate-school-erp-software",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/resources/how-to-evaluate-school-erp-software",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/resources/improving-student-attendance-administration",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/resources/improving-student-attendance-administration",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/resources/managing-school-fee-records",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/resources/managing-school-fee-records",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/resources/practical-guide-to-digital-school-management",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/resources/practical-guide-to-digital-school-management",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/security",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/security",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/solutions/school-groups",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/solutions/school-groups",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/solutions/schools",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/solutions/schools",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/templates",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates",
+      "serverMain": 0,
+      "serverH1": 0,
+      "browserLandmarks": {
+        "main": 1,
+        "h1": 1
+      },
+      "main": 1,
+      "h1": 1
+    },
+    {
+      "path": "/templates/bold-contemporary",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/bold-contemporary",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/cbse-academic",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/cbse-academic",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/classic-academic",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/classic-academic",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/creative-kindergarten",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/creative-kindergarten",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/future-learning",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/future-learning",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/heritage-school",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/heritage-school",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/icse-academic",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/icse-academic",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/little-learners",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/little-learners",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/luxury-private",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/luxury-private",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/modern-global-academy",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/modern-global-academy",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/modern-minimal",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/modern-minimal",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/modern-premium",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/modern-premium",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/montessori-inspired",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/montessori-inspired",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/multi-branch-group",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/multi-branch-group",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/playful-preschool",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/playful-preschool",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/premium-institution",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/premium-institution",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/residential-boarding",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/residential-boarding",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/rural-community",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/rural-community",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/science-technology",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/science-technology",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/templates/sports-academy",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/templates/sports-academy",
+      "serverMain": 1,
+      "serverH1": 2,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 2
+    },
+    {
+      "path": "/terms",
+      "status": 200,
+      "title": true,
+      "canonical": "http://localhost:3000/terms",
+      "serverMain": 1,
+      "serverH1": 1,
+      "browserLandmarks": null,
+      "main": 1,
+      "h1": 1
+    }
+  ],
+  "failures": [],
+  "linkResults": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/about",
+      "status": 200
+    },
+    {
+      "path": "/book-demo",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=about",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=demo&module=erp",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=faq",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=help-center",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=pricing&plan=COMPREHENSIVE_CAMPUS&students=450&branches=1",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=resource-article",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=resources",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=bold-contemporary",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=cbse-academic",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=classic-academic",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=creative-kindergarten",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=future-learning",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=heritage-school",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=icse-academic",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=little-learners",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=luxury-private",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=modern-global-academy",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=modern-minimal",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=modern-premium",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=montessori-inspired",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=multi-branch-group",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=playful-preschool",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=premium-institution",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=residential-boarding",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=rural-community",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=science-technology",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=template-preview&template=sports-academy",
+      "status": 200
+    },
+    {
+      "path": "/book-demo?source=trust-center",
+      "status": 200
+    },
+    {
+      "path": "/contact",
+      "status": 200
+    },
+    {
+      "path": "/data-protection",
+      "status": 200
+    },
+    {
+      "path": "/demo",
+      "status": 200
+    },
+    {
+      "path": "/faq",
+      "status": 200
+    },
+    {
+      "path": "/features",
+      "status": 200
+    },
+    {
+      "path": "/help",
+      "status": 200
+    },
+    {
+      "path": "/help/accessing-verified-fee-receipts",
+      "status": 200
+    },
+    {
+      "path": "/help/account-invitation-and-password-recovery",
+      "status": 200
+    },
+    {
+      "path": "/help/class-section-and-subject-setup",
+      "status": 200
+    },
+    {
+      "path": "/help/configuring-school-automation-workflows",
+      "status": 200
+    },
+    {
+      "path": "/help/configuring-school-branches-and-sessions",
+      "status": 200
+    },
+    {
+      "path": "/help/connecting-verified-custom-school-domains",
+      "status": 200
+    },
+    {
+      "path": "/help/contacting-institutional-support-safely",
+      "status": 200
+    },
+    {
+      "path": "/help/creating-lms-lessons-and-homework",
+      "status": 200
+    },
+    {
+      "path": "/help/editing-your-school-website-safely",
+      "status": 200
+    },
+    {
+      "path": "/help/employee-leave-and-payroll-preparation",
+      "status": 200
+    },
+    {
+      "path": "/help/exam-scheduling-moderation-and-report-cards",
+      "status": 200
+    },
+    {
+      "path": "/help/exporting-analytics-reports-safely",
+      "status": 200
+    },
+    {
+      "path": "/help/generating-fee-invoices-and-structures",
+      "status": 200
+    },
+    {
+      "path": "/help/grading-student-submissions-with-rubrics",
+      "status": 200
+    },
+    {
+      "path": "/help/installing-branded-android-school-app",
+      "status": 200
+    },
+    {
+      "path": "/help/installing-iphone-safari-school-pwa",
+      "status": 200
+    },
+    {
+      "path": "/help/library-catalog-circulation-and-barcodes",
+      "status": 200
+    },
+    {
+      "path": "/help/managing-school-roles-and-permissions",
+      "status": 200
+    },
+    {
+      "path": "/help/managing-sessions-and-two-factor-authentication",
+      "status": 200
+    },
+    {
+      "path": "/help/parent-portal-linked-child-monitoring",
+      "status": 200
+    },
+    {
+      "path": "/help/previewing-and-publishing-website-releases",
+      "status": 200
+    },
+    {
+      "path": "/help/recording-daily-and-period-attendance",
+      "status": 200
+    },
+    {
+      "path": "/help/running-server-timed-online-quizzes",
+      "status": 200
+    },
+    {
+      "path": "/help/school-login-and-workspace-switching",
+      "status": 200
+    },
+    {
+      "path": "/help/student-admission-and-conversion",
+      "status": 200
+    },
+    {
+      "path": "/help/submitting-attendance-correction-requests",
+      "status": 200
+    },
+    {
+      "path": "/help/teacher-subject-assignment-and-timetables",
+      "status": 200
+    },
+    {
+      "path": "/help/transport-routes-hostel-and-pickup-security",
+      "status": 200
+    },
+    {
+      "path": "/help/updating-school-mobile-apps-and-pwas",
+      "status": 200
+    },
+    {
+      "path": "/help/viewing-school-subscription-and-usage-limits",
+      "status": 200
+    },
+    {
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "path": "/pricing",
+      "status": 200
+    },
+    {
+      "path": "/privacy",
+      "status": 200
+    },
+    {
+      "path": "/privacy-policy",
+      "status": 200
+    },
+    {
+      "path": "/product",
+      "status": 200
+    },
+    {
+      "path": "/products/analytics",
+      "status": 200
+    },
+    {
+      "path": "/products/attendance",
+      "status": 200
+    },
+    {
+      "path": "/products/automation",
+      "status": 200
+    },
+    {
+      "path": "/products/examinations",
+      "status": 200
+    },
+    {
+      "path": "/products/finance",
+      "status": 200
+    },
+    {
+      "path": "/products/hr-payroll",
+      "status": 200
+    },
+    {
+      "path": "/products/lms",
+      "status": 200
+    },
+    {
+      "path": "/products/mobile-apps",
+      "status": 200
+    },
+    {
+      "path": "/products/school-erp",
+      "status": 200
+    },
+    {
+      "path": "/products/website-builder",
+      "status": 200
+    },
+    {
+      "path": "/refund-policy",
+      "status": 200
+    },
+    {
+      "path": "/resources",
+      "status": 200
+    },
+    {
+      "path": "/resources/android-apk-and-iphone-pwa-explained",
+      "status": 200
+    },
+    {
+      "path": "/resources/building-a-professional-school-website",
+      "status": 200
+    },
+    {
+      "path": "/resources/how-to-evaluate-school-erp-software",
+      "status": 200
+    },
+    {
+      "path": "/resources/improving-student-attendance-administration",
+      "status": 200
+    },
+    {
+      "path": "/resources/managing-school-fee-records",
+      "status": 200
+    },
+    {
+      "path": "/resources/practical-guide-to-digital-school-management",
+      "status": 200
+    },
+    {
+      "path": "/security",
+      "status": 200
+    },
+    {
+      "path": "/solutions/school-groups",
+      "status": 200
+    },
+    {
+      "path": "/solutions/schools",
+      "status": 200
+    },
+    {
+      "path": "/status",
+      "status": 200
+    },
+    {
+      "path": "/templates",
+      "status": 200
+    },
+    {
+      "path": "/terms",
+      "status": 200
+    }
+  ],
+  "brokenLinks": [],
+  "previewLinks": [
+    "/academics",
+    "/admissions",
+    "/facilities",
+    "/gallery",
+    "/mandatory-disclosure"
+  ]
+}

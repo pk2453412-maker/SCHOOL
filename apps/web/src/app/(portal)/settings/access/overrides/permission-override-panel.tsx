@@ -98,10 +98,12 @@ export function PermissionOverridePanel({ canManage }: { canManage: boolean }) {
   const targetBranches = selectedMembership?.branches.map(({ branch }) => branch) ?? [];
 
   useEffect(() => {
-    if (!allowedScopes.includes(scope)) {
-      setScope(allowedScopes[0] ?? "SCHOOL");
-      setBranchId("");
-    }
+    void Promise.resolve().then(() => {
+      if (!allowedScopes.includes(scope)) {
+        setScope(allowedScopes[0] ?? "SCHOOL");
+        setBranchId("");
+      }
+    });
   }, [allowedScopes, scope]);
 
   const loadOverrides = useCallback(async () => {
@@ -126,7 +128,7 @@ export function PermissionOverridePanel({ canManage }: { canManage: boolean }) {
   }, []);
 
   useEffect(() => {
-    void loadOverrides();
+    void Promise.resolve().then(loadOverrides);
   }, [loadOverrides]);
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {

@@ -9,6 +9,7 @@ import type { PublicTemplateSummary } from "@/server/marketing/public-templates.
 import { AvailabilityPill } from "../shared/AvailabilityPill";
 import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
 import { templatePhotos } from "../content/template-photos";
+import { EditorialReveal } from "../motion/MarketingMotion";
 import { EditorialImage } from "../shared/EditorialImage";
 
 const categoryFilters = [
@@ -96,7 +97,7 @@ export function TemplateGalleryPage({
             ]}
           />
 
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
+          <EditorialReveal className="grid gap-10 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7 space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#B45309] uppercase">
@@ -105,9 +106,9 @@ export function TemplateGalleryPage({
                 <AvailabilityPill status="AVAILABLE" detail={`${templates.length} approved templates from @arclivo/website-builder`} />
               </div>
 
-              <h1 className="marketing-hero-h1 text-[#161B22]">
+              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
                 Every school has a story.{" "}
-                <span className="marketing-font-serif italic font-normal text-[#B45309]">
+                <span className="marketing-serif-emphasis text-[#B45309]">
                   Give yours
                 </span>{" "}
                 a digital identity.
@@ -129,18 +130,18 @@ export function TemplateGalleryPage({
                     syncUrl({ q: e.target.value });
                   }}
                   placeholder="Search CBSE, Montessori, STEM, Preparatory..."
-                  className="h-12 w-full border border-[#161B22] bg-[#F5F3EE] pr-4 pl-11 text-sm text-[#161B22]"
+                  className="h-12 w-full rounded-[3px] border border-[#161B22] bg-[#F5F3EE] pr-4 pl-11 text-sm text-[#161B22] focus:border-[#3156D8]"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="inline-flex border border-[#DCDCD5] bg-[#F5F3EE] p-0.5" role="group" aria-label="Gallery preview viewport">
+                <div className="inline-flex rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-0.5" role="group" aria-label="Gallery preview viewport">
                   <button
                     type="button"
                     aria-pressed={viewportPreview === "desktop"}
                     onClick={() => setViewportPreview("desktop")}
                     className={cn(
-                      "inline-flex items-center gap-1 px-3 py-1 font-medium cursor-pointer",
+                      "inline-flex items-center gap-1 rounded-[2px] px-3 py-1 font-medium cursor-pointer transition-colors",
                       viewportPreview === "desktop" ? "bg-[#161B22] text-white" : "text-[#161B22]",
                     )}
                   >
@@ -152,7 +153,7 @@ export function TemplateGalleryPage({
                     aria-pressed={viewportPreview === "mobile"}
                     onClick={() => setViewportPreview("mobile")}
                     className={cn(
-                      "inline-flex items-center gap-1 px-3 py-1 font-medium cursor-pointer",
+                      "inline-flex items-center gap-1 rounded-[2px] px-3 py-1 font-medium cursor-pointer transition-colors",
                       viewportPreview === "mobile" ? "bg-[#161B22] text-white" : "text-[#161B22]",
                     )}
                   >
@@ -166,7 +167,7 @@ export function TemplateGalleryPage({
                 </span>
               </div>
             </div>
-          </div>
+          </EditorialReveal>
 
           {/* Filter Strip */}
           <div className="mt-8 space-y-3 border-t border-[#DCDCD5] pt-6">
@@ -181,7 +182,7 @@ export function TemplateGalleryPage({
                     syncUrl({ category: cat.id });
                   }}
                   className={cn(
-                    "border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors",
+                    "rounded-[3px] border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors",
                     category === cat.id
                       ? "border-[#161B22] bg-[#161B22] text-white"
                       : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#B45309]",
@@ -202,7 +203,7 @@ export function TemplateGalleryPage({
                   syncUrl({ style: "all" });
                 }}
                 className={cn(
-                  "px-2 py-0.5 font-mono text-[11px] cursor-pointer",
+                  "rounded-[2px] px-2 py-0.5 font-mono text-[11px] cursor-pointer",
                   styleFilter === "all" ? "bg-[#3156D8] text-white" : "text-[#565D69] underline",
                 )}
               >
@@ -218,7 +219,7 @@ export function TemplateGalleryPage({
                     syncUrl({ style });
                   }}
                   className={cn(
-                    "px-2 py-0.5 font-mono text-[11px] cursor-pointer",
+                    "rounded-[2px] px-2 py-0.5 font-mono text-[11px] cursor-pointer",
                     styleFilter === style ? "bg-[#3156D8] text-white" : "text-[#565D69] hover:text-[#161B22]",
                   )}
                 >
@@ -233,7 +234,7 @@ export function TemplateGalleryPage({
       {/* Varied Portfolio Gallery Canvas */}
       <section className="marketing-container py-14 lg:py-20">
         {filteredTemplates.length === 0 ? (
-          <div className="border border-[#161B22] bg-[#FFFFFF] p-12 text-center space-y-4">
+          <div className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-12 text-center space-y-4">
             <p className="marketing-font-display text-xl font-semibold text-[#161B22]">
               No website templates match the current filters.
             </p>
@@ -245,7 +246,7 @@ export function TemplateGalleryPage({
                 setStyleFilter("all");
                 syncUrl({ category: "all", q: "", style: "all" });
               }}
-              className="border border-[#161B22] bg-[#F5F3EE] px-5 py-2.5 text-xs font-semibold text-[#161B22] cursor-pointer"
+              className="rounded-[3px] border border-[#161B22] bg-[#F5F3EE] px-5 py-2.5 text-xs font-semibold text-[#161B22] cursor-pointer"
             >
               Reset Gallery Filters
             </button>
@@ -263,86 +264,87 @@ export function TemplateGalleryPage({
                     : "md:col-span-6 lg:col-span-4";
 
               return (
-                <article
+                <EditorialReveal
                   key={tpl.slug}
-                  className={cn(
-                    "flex flex-col justify-between border border-[#DCDCD5] bg-[#FFFFFF] p-6",
-                    spanClass,
-                  )}
+                  delay={Math.min((index % 5) * 0.04, 0.16)}
+                  className={cn("flex", spanClass)}
                 >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[#565D69]">
-                      <span>PLATE {String(index + 1).padStart(2, "0")} · {tpl.designStyle}</span>
-                      <span className="border border-[#DCDCD5] bg-[#F5F3EE] px-2 py-0.5 uppercase">
-                        {tpl.entitlementTier}
-                      </span>
-                    </div>
+                  <article className="marketing-surface-card group flex w-full flex-col justify-between rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#565D69]">
+                        <span>PLATE {String(index + 1).padStart(2, "0")} · {tpl.designStyle}</span>
+                        <span className="rounded-[2px] border border-[#DCDCD5] bg-[#F5F3EE] px-2 py-0.5 uppercase">
+                          {tpl.entitlementTier}
+                        </span>
+                      </div>
 
-                    {/* Visual Proportion Mockup respecting desktop vs mobile switcher */}
-                    <div className="flex justify-center bg-[#F5F3EE] border border-[#DCDCD5] p-5">
-                      <div
-                        className={cn(
-                          "border border-[#161B22] overflow-hidden transition-all w-full",
-                          viewportPreview === "mobile" ? "max-w-[200px]" : "max-w-full",
-                        )}
-                        style={{ backgroundColor: tpl.palette.surface }}
-                      >
+                      {/* Visual Proportion Mockup respecting desktop vs mobile switcher */}
+                      <div className="flex justify-center rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] p-5">
                         <div
-                          className="px-3 py-2 flex items-center justify-between text-[10px] font-semibold text-white"
-                          style={{ backgroundColor: tpl.palette.primary }}
+                          className={cn(
+                            "w-full overflow-hidden rounded-[3px] border border-[#161B22] shadow-xs transition-all duration-300",
+                            viewportPreview === "mobile" ? "max-w-[205px]" : "max-w-full",
+                          )}
+                          style={{ backgroundColor: tpl.palette.surface }}
                         >
-                          <span className="truncate">{tpl.name}</span>
-                          <span
-                            className="size-2 shrink-0"
-                            style={{ backgroundColor: tpl.palette.accent }}
-                          />
-                        </div>
-                        {photo && (
-                          <EditorialImage
-                            photo={photo}
-                            sizes={
-                              viewportPreview === "mobile"
-                                ? "200px"
-                                : "(min-width: 1440px) 680px, (min-width: 1024px) 46vw, calc(100vw - 8rem)"
-                            }
-                            className="aspect-video"
-                          />
-                        )}
-                        <div className="p-4 space-y-2">
-                          <p className="font-mono text-[9px] uppercase" style={{ color: tpl.palette.accent }}>
-                            {tpl.category}
-                          </p>
-                          <p
-                            className="marketing-font-display text-sm font-semibold leading-snug"
-                            style={{ color: tpl.palette.primary }}
+                          <div
+                            className="px-3 py-2 flex items-center justify-between text-[10px] font-semibold text-white"
+                            style={{ backgroundColor: tpl.palette.primary }}
                           >
-                            {tpl.previewSummary}
-                          </p>
+                            <span className="truncate">{tpl.name}</span>
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: tpl.palette.accent }}
+                            />
+                          </div>
+                          {photo && (
+                            <EditorialImage
+                              photo={photo}
+                              sizes={
+                                viewportPreview === "mobile"
+                                  ? "205px"
+                                  : "(min-width: 1440px) 680px, (min-width: 1024px) 46vw, calc(100vw - 8rem)"
+                              }
+                              className="aspect-video rounded-none border-0"
+                              imageClassName="group-hover:scale-[1.03]"
+                            />
+                          )}
+                          <div className="p-4 space-y-1.5">
+                            <p className="font-mono text-[9px] uppercase" style={{ color: tpl.palette.accent }}>
+                              {tpl.category}
+                            </p>
+                            <p
+                              className="marketing-font-display text-sm font-semibold leading-snug"
+                              style={{ color: tpl.palette.primary }}
+                            >
+                              {tpl.previewSummary}
+                            </p>
+                          </div>
                         </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <h2 className="marketing-font-display text-xl font-semibold text-[#161B22]">
+                          {tpl.name}
+                        </h2>
+                        <p className="text-sm leading-relaxed text-[#565D69]">{tpl.description}</p>
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <h2 className="marketing-font-display text-xl font-semibold text-[#161B22]">
-                        {tpl.name}
-                      </h2>
-                      <p className="text-sm leading-relaxed text-[#565D69]">{tpl.description}</p>
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#DCDCD5] pt-4 text-xs">
+                      <span className="font-mono text-[#565D69]">
+                        {tpl.supportedPages.length} Pages · {tpl.supportedSectionCount} Sections
+                      </span>
+                      <Link
+                        href={`/templates/${tpl.slug}${querySuffix}`}
+                        className="inline-flex items-center gap-1.5 font-semibold text-[#3156D8] hover:text-[#2746B9]"
+                      >
+                        <span>Open Interactive Studio</span>
+                        <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                      </Link>
                     </div>
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between border-t border-[#DCDCD5] pt-4 text-xs">
-                    <span className="font-mono text-[#565D69]">
-                      {tpl.supportedPages.length} Pages · {tpl.supportedSectionCount} Sections
-                    </span>
-                    <Link
-                      href={`/templates/${tpl.slug}${querySuffix}`}
-                      className="inline-flex items-center gap-1.5 font-semibold text-[#3156D8] hover:text-[#2746B9]"
-                    >
-                      <span>Open Interactive Studio</span>
-                      <ArrowUpRight className="size-4" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </article>
+                  </article>
+                </EditorialReveal>
               );
             })}
           </div>

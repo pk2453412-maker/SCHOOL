@@ -97,15 +97,18 @@ export function TeacherClassroomsPanel() {
 
   useEffect(() => {
     if (!selectedClassroom) {
-      setRegister(null);
+      void Promise.resolve().then(() => setRegister(null));
       return;
     }
 
     const controller = new AbortController();
-    setLoadingRegister(true);
-    setAttendanceError(null);
-    setNotice(null);
-    setRegister(null);
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoadingRegister(true);
+      setAttendanceError(null);
+      setNotice(null);
+      setRegister(null);
+    });
     void loadRegister(selectedClassroom, attendanceDate, controller.signal)
       .then(setRegister)
       .catch((cause: unknown) => {
