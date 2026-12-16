@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { PrismaClient } from "../../../database/generated/client/client";
 import { getServerEnv } from "@arclivo/config/server-env";
 import { hashSessionToken, verifyMobileAccessToken } from "../services/session.service";
+import { getActivePlatformRoleTwoFactorRequirement } from "../services/platform-role-security";
 
 export interface CurrentAuthSession {
   sessionId: string;
@@ -68,18 +69,37 @@ async function validateAndTouchSession(
     ) {
       return null;
     }
-  } else if (
-    !session.activePlatformMembershipId ||
-    !session.platformMembership ||
-    session.platformMembership.id !== session.activePlatformMembershipId ||
-    session.platformMembership.userId !== session.userId ||
-    session.platformMembership.status !== "ACTIVE" ||
-    session.activeMembershipId !== null ||
-    session.activeBranchId !== null ||
-    !session.twoFactorVerifiedAt ||
-    !["TWO_FACTOR", "REAUTHENTICATED"].includes(session.authenticationLevel)
-  ) {
-    return null;
+  } else {
+    if (
+      !session.activePlatformMembershipId ||
+      !session.platformMembership ||
+      session.platformMembership.id !== session.activePlatformMembershipId ||
+      session.platformMembership.userId !== session.userId ||
+      session.platformMembership.status !== "ACTIVE" ||
+      session.activeMembershipId !== null ||
+      session.activeBranchId !== null
+    ) {
+      return null;
+    }
+
+    const roleSecurity = await getActivePlatformRoleTwoFactorRequirement(
+      prisma,
+      session.userId,
+      session.activePlatformMembershipId,
+    );
+    if (!roleSecurity.hasActiveRole) return null;
+    if (
+      roleSecurity.requiresTwoFactor &&
+      (!session.twoFactorVerifiedAt || !["TWO_FACTOR", "REAUTHENTICATED"].includes(session.authenticationLevel))
+    ) {
+      return null;
+    }
+    if (
+      ["TWO_FACTOR", "REAUTHENTICATED"].includes(session.authenticationLevel) &&
+      !session.twoFactorVerifiedAt
+    ) {
+      return null;
+    }
   }
 
   const nextExpiresAt = new Date(

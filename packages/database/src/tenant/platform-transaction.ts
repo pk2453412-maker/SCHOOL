@@ -25,7 +25,7 @@ export async function withPlatformTransaction<Result>(
   prisma: PrismaClient,
   context: PlatformContext,
   operation: (transaction: Prisma.TransactionClient) => Promise<Result>,
-  options?: { timeout: number },
+  options?: { maxWait?: number; timeout?: number },
 ): Promise<Result> {
   const validatedContext = platformContextSchema.parse(context);
   return prisma.$transaction(async (transaction) => {

@@ -1,6 +1,7 @@
 /* Arclivo School Cloud — Push and public static asset cache. */
-const STATIC_CACHE = "arclivo-static-v28";
+const STATIC_CACHE = "arclivo-static-v29";
 const STATIC_PATHS = new Set(["/arclivo.svg", "/offline.html"]);
+const IS_LOCAL_DEVELOPMENT = ["localhost", "127.0.0.1", "::1"].includes(self.location.hostname);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll([...STATIC_PATHS])));
@@ -11,15 +12,22 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith("arclivo-static-") && key !== STATIC_CACHE)
-            .map((key) => caches.delete(key)),
-        ),
-      ),
+      .then(async (keys) => {
+        const oldCaches = keys.filter(
+          (key) => key.startsWith("arclivo-static-") && key !== STATIC_CACHE,
+        );
+        await Promise.all(oldCaches.map((key) => caches.delete(key)));
+        await self.clients.claim();
+
+        // If a development cache from an older service worker existed, its
+        // page chunks may already be in memory. Reload local tabs once after
+        // activating this no-dev-cache worker so they fetch a consistent build.
+        if (IS_LOCAL_DEVELOPMENT && oldCaches.length > 0) {
+          const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+          await Promise.all(windows.map((client) => client.navigate(client.url)));
+        }
+      }),
   );
-  self.clients.claim();
 });
 
 // Only immutable Next assets and the public app icon are cached. API responses,
@@ -39,6 +47,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const isImmutableNextAsset = url.pathname.startsWith("/_next/static/");
+  // Next.js reuses Webpack chunk URLs during development. Never cache those
+  // mutable assets on localhost or a service worker can mix old chunks with a
+  // newly compiled app (for example, loading an outdated React runtime).
+  if (IS_LOCAL_DEVELOPMENT && isImmutableNextAsset) return;
   if (!isImmutableNextAsset && !STATIC_PATHS.has(url.pathname)) return;
 
   event.respondWith(

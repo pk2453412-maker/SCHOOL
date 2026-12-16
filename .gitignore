@@ -3,6 +3,7 @@ node_modules/
 .turbo/
 .next/
 apps/web/.next-dev-clean/
+apps/web/.next-dev-reset/
 apps/web/.next-dev-turbo/
 apps/web/.next-dev-turbo-fresh/
 apps/web/.next-dev-turbo-sales/

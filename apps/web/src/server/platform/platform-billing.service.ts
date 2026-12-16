@@ -37,6 +37,7 @@ async function requirePermission(
 function transaction<Result>(
   actor: VerifiedPlatformActor,
   operation: (transaction: Prisma.TransactionClient) => Promise<Result>,
+  options?: { maxWait?: number; timeout?: number },
 ) {
   if (!actor.platformMembershipId) {
     throw new PlatformBillingError("A verified platform context is required.", 403, "FORBIDDEN");
@@ -45,6 +46,7 @@ function transaction<Result>(
     getPrismaClient(),
     { userId: actor.userId, platformMembershipId: actor.platformMembershipId },
     operation,
+    options,
   );
 }
 
@@ -569,7 +571,7 @@ export async function getPlatformSubscriptionDirectory(
       }),
     ]);
     return { items, total, page: parsed.page, pageSize: parsed.pageSize };
-  });
+  }, { maxWait: 15_000, timeout: 30_000 });
 }
 
 export async function getPlatformInvoiceDirectory(
@@ -592,7 +594,7 @@ export async function getPlatformInvoiceDirectory(
       }),
     ]);
     return { items, total, page: parsed.page, pageSize: parsed.pageSize };
-  });
+  }, { maxWait: 15_000, timeout: 30_000 });
 }
 
 export async function getPlatformPaymentDirectory(
@@ -615,7 +617,7 @@ export async function getPlatformPaymentDirectory(
       }),
     ]);
     return { items, total, page: parsed.page, pageSize: parsed.pageSize };
-  });
+  }, { maxWait: 15_000, timeout: 30_000 });
 }
 
 export async function getPlatformRefundDirectory(
@@ -647,12 +649,12 @@ export async function getPlatformRefundDirectory(
       }),
     ]);
     return { items, total, page: parsed.page, pageSize: parsed.pageSize };
-  });
+  }, { maxWait: 15_000, timeout: 30_000 });
 }
 
 export async function getPlatformBillingAnalytics(actor: VerifiedPlatformActor) {
   return transaction(actor, async (tx) => {
-    await requirePermission(tx, actor, "platform.billing.view");
+    await requirePermission(tx, actor, "platform.billing.invoices.view");
     const [subscriptions, invoices, payments, refunds] = await Promise.all([
       tx.$queryRaw<Array<{ status: string; count: string }>>`
         SELECT "status"::text AS "status", COUNT(*)::text AS "count"
@@ -698,5 +700,5 @@ export async function getPlatformBillingAnalytics(actor: VerifiedPlatformActor) 
       payments: payments.map((row) => ({ ...row, count: Number(row.count) })),
       refunds: refunds.map((row) => ({ ...row, count: Number(row.count) })),
     };
-  });
+  }, { maxWait: 15_000, timeout: 30_000 });
 }

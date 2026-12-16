@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "demo:school-admin": "node --conditions=react-server --import tsx scripts/create-demo-school-admin.ts",
-    "demo:platform-admin": "node --conditions=react-server --import tsx scripts/create-local-platform-admin.ts"
+    "demo:platform-admin": "node --conditions=react-server --import tsx scripts/create-local-platform-admin.ts",
+    "demo:platform-role-accounts": "node --conditions=react-server --import tsx scripts/create-local-platform-role-demos.ts"
   },
   "dependencies": {
     "@arclivo/config": "workspace:*",

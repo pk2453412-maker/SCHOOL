@@ -25,15 +25,18 @@ function getChallengeToken(error: unknown): string | null {
 }
 
 export async function POST(request: NextRequest) {
+  let stage = "parse";
   try {
     const parsed = loginInputSchema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid authentication details" }, { status: 400 });
     }
+    stage = "environment";
     const env = getServerEnv();
     const forwardAddress = request.headers.get("x-real-ip")
       ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     const rateKey = `${forwardAddress ?? "unknown"}:${parsed.data.identifier.toLowerCase()}`;
+    stage = "rate-limit";
     const limit = await consumeLoginRateLimit(
       env.REDIS_URL,
       rateKey,
@@ -47,6 +50,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    stage = "authenticate";
     const result = await authenticateLogin(parsed.data, {
       ipAddress: forwardAddress ?? undefined,
       userAgent: request.headers.get("user-agent") ?? undefined,
@@ -55,6 +59,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid authentication details" }, { status: 401 });
     }
 
+    stage = "create-response";
     const response = NextResponse.json({
       authenticated: true,
       session: {
@@ -102,8 +107,27 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     }
-    if (error instanceof AuthenticationError || error instanceof AccountSecurityError) {
+    const errorName =
+      error && typeof error === "object" && "name" in error
+        ? String((error as { name?: unknown }).name)
+        : "";
+    if (
+      error instanceof AuthenticationError ||
+      error instanceof AccountSecurityError ||
+      errorName === "AuthenticationError" ||
+      errorName === "AccountSecurityError"
+    ) {
       return NextResponse.json({ error: "Invalid authentication details" }, { status: 401 });
+    }
+    if (process.env.NODE_ENV === "development") {
+      const code = error && typeof error === "object" && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : undefined;
+      console.error("Unexpected login service failure", {
+        stage,
+        name: error instanceof Error ? error.name : typeof error,
+        code,
+      });
     }
     return NextResponse.json({ error: "Authentication is unavailable" }, { status: 503 });
   }

@@ -50,12 +50,14 @@ async function requirePlatformPermission(
 function platformTransaction<Result>(
   actor: VerifiedPlatformActor,
   operation: (transaction: Prisma.TransactionClient) => Promise<Result>,
+  options?: { maxWait?: number; timeout?: number },
 ): Promise<Result> {
   const platformMembershipId = getPlatformMembershipId(actor);
   return withPlatformTransaction(
     getPrismaClient(),
     { userId: actor.userId, platformMembershipId },
     operation,
+    options,
   );
 }
 
@@ -114,7 +116,7 @@ export async function getPlatformBillingPlans(
       }),
     ]);
     return { items, total, page: page.page, pageSize: page.pageSize };
-  });
+  }, { maxWait: 15_000, timeout: 30_000 });
 }
 
 export async function createPlatformBillingPlan(

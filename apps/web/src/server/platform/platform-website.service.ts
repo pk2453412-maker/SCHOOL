@@ -125,6 +125,7 @@ async function assertDesignerOrUnrestrictedAccess(
 function transaction<Result>(
   actor: VerifiedPlatformActor,
   operation: (tx: Prisma.TransactionClient) => Promise<Result>,
+  options?: { maxWait?: number; timeout?: number },
 ) {
   if (!actor.platformMembershipId) {
     throw new PlatformWebsiteError("A verified platform context is required.", 403, "FORBIDDEN");
@@ -133,6 +134,7 @@ function transaction<Result>(
     getPrismaClient(),
     { userId: actor.userId, platformMembershipId: actor.platformMembershipId },
     operation,
+    options,
   );
 }
 
@@ -229,7 +231,7 @@ export async function listPlatformWebsiteProjects(
     ]);
 
     return { total, page, pageSize, items };
-  });
+  }, { maxWait: 15_000, timeout: 30_000 });
 }
 
 export async function getPlatformWebsiteConfiguration(

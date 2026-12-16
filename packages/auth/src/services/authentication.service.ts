@@ -8,6 +8,7 @@ import { AccountSecurityError, AuthenticationError, ChallengeRequiredError } fro
 import { loginInputSchema } from "../validations/auth.validations";
 import { verifyPassword } from "./password.service";
 import { createAuthSession, createOpaqueToken } from "./session.service";
+import { getActivePlatformRoleTwoFactorRequirement } from "./platform-role-security";
 import type { AuthenticatedSession } from "../types/auth-types";
 
 function getAuthPrisma(): PrismaClient {
@@ -36,10 +37,16 @@ export async function authenticateLogin(input: unknown, request: {
   ipAddress?: string;
   userAgent?: string;
 }): Promise<LoginResult> {
+  let stage = "parse-input";
   const parsed = loginInputSchema.parse(input);
-  const env = getServerEnv();
-  const prisma = getAuthPrisma();
+  let env: ReturnType<typeof getServerEnv>;
+  let prisma: PrismaClient | null = null;
   try {
+    stage = "resolve-configuration";
+    env = getServerEnv();
+    stage = "create-database-client";
+    prisma = getAuthPrisma();
+    stage = "resolve-account";
     const normalizedIdentifier = normalizeIdentifier(parsed.identifier);
 
     let schoolId: string | null = null;
@@ -165,6 +172,7 @@ export async function authenticateLogin(input: unknown, request: {
       throw new AccountSecurityError();
     }
 
+    stage = "verify-password";
     const verified = await verifyPassword(credential.passwordHash, parsed.password);
     if (!verified) {
       await prisma.authCredential.update({
@@ -187,6 +195,7 @@ export async function authenticateLogin(input: unknown, request: {
     });
 
     if (parsed.context === "platform") {
+      stage = "resolve-platform-membership";
       const platformMembership = await prisma.platformMembership.findFirst({
         where: { id: platformMembershipId!, userId: user.id, status: "ACTIVE" },
         select: { id: true },
@@ -195,36 +204,84 @@ export async function authenticateLogin(input: unknown, request: {
         throw new AuthenticationError();
       }
 
+      stage = "resolve-platform-role-security";
+      const roleRequirements = await getActivePlatformRoleTwoFactorRequirement(
+        prisma,
+        user.id,
+        platformMembership.id,
+      );
+      if (!roleRequirements.hasActiveRole) {
+        throw new AuthenticationError();
+      }
+
       const twoFactor = await prisma.twoFactorMethod.findUnique({
         where: { userId: user.id },
         select: { isEnabled: true, encryptedSecret: true },
       });
-      if (!twoFactor?.isEnabled || !twoFactor.encryptedSecret) {
-        throw new AccountSecurityError();
+      const hasEnabledTwoFactor = Boolean(twoFactor?.isEnabled && twoFactor.encryptedSecret);
+      if (roleRequirements.requiresTwoFactor || twoFactor?.isEnabled) {
+        if (!hasEnabledTwoFactor) {
+          throw new AccountSecurityError();
+        }
+
+        const challengeToken = createOpaqueToken(32);
+        const challenge = await prisma.authChallenge.create({
+          data: {
+            id: randomUUID(),
+            userId: user.id,
+            purpose: "TWO_FACTOR",
+            tokenHash: createHash("sha256").update(challengeToken).digest("hex"),
+            payload: {
+              context: "platform",
+              platformMembershipId: platformMembership.id,
+              deviceType: parsed.deviceType,
+              deviceName: parsed.deviceName,
+              deviceKeyId: parsed.deviceKeyId,
+            },
+            expiresAt: new Date(Date.now() + 5 * 60_000),
+          },
+          select: { id: true },
+        });
+        if (!challenge.id) {
+          throw new Error("Could not create authentication challenge");
+        }
+        throw new ChallengeRequiredError(challengeToken);
       }
 
-      const challengeToken = createOpaqueToken(32);
-      const challenge = await prisma.authChallenge.create({
-        data: {
-          id: randomUUID(),
-          userId: user.id,
-          purpose: "TWO_FACTOR",
-          tokenHash: createHash("sha256").update(challengeToken).digest("hex"),
-          payload: {
-            context: "platform",
-            platformMembershipId: platformMembership.id,
-            deviceType: parsed.deviceType,
-            deviceName: parsed.deviceName,
-            deviceKeyId: parsed.deviceKeyId,
-          },
-          expiresAt: new Date(Date.now() + 5 * 60_000),
-        },
-        select: { id: true },
+      stage = "create-platform-session";
+      const session = await createAuthSession(prisma, {
+        userId: user.id,
+        platformMembershipId: platformMembership.id,
+        deviceType: parsed.deviceType,
+        deviceName: parsed.deviceName,
+        deviceKeyId: parsed.deviceKeyId,
+        ipAddress: request.ipAddress,
+        userAgent: request.userAgent,
+        authenticationLevel: "PASSWORD",
+        idleTimeoutMinutes: env.AUTH_SESSION_IDLE_TIMEOUT_MINUTES,
+        absoluteLifetimeHours: env.AUTH_SESSION_ABSOLUTE_LIFETIME_HOURS,
+        withRefreshToken: parsed.deviceType !== "WEB",
       });
-      if (!challenge.id) {
-        throw new Error("Could not create authentication challenge");
-      }
-      throw new ChallengeRequiredError(challengeToken);
+      stage = "record-platform-login";
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      });
+      await prisma.$executeRaw`
+        INSERT INTO "audit_logs" (
+          "id", "school_id", "actor_id", "action", "entity_type", "entity_id", "metadata", "created_at"
+        ) VALUES (
+          ${randomUUID()}::uuid,
+          NULL,
+          ${user.id}::uuid,
+          'authentication.login',
+          'auth_session',
+          ${session.sessionId},
+          ${JSON.stringify({ deviceType: parsed.deviceType, context: parsed.context })}::jsonb,
+          CURRENT_TIMESTAMP
+        )
+      `;
+      return { session };
     }
 
     if (!membership) {
@@ -293,7 +350,26 @@ export async function authenticateLogin(input: unknown, request: {
       )
     `;
     return { session };
+  } catch (error) {
+    if (
+      process.env.NODE_ENV === "development" &&
+      !(error instanceof AuthenticationError) &&
+      !(error instanceof AccountSecurityError) &&
+      !(error instanceof ChallengeRequiredError)
+    ) {
+      const code = error && typeof error === "object" && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : undefined;
+      const stack = error instanceof Error ? error.stack?.split("\n").slice(1, 4).join("\n") : undefined;
+      console.error("Unexpected authentication service failure", {
+        stage,
+        name: error instanceof Error ? error.name : typeof error,
+        code,
+        stack,
+      });
+    }
+    throw error;
   } finally {
-    await prisma.$disconnect();
+    if (prisma) await prisma.$disconnect();
   }
 }

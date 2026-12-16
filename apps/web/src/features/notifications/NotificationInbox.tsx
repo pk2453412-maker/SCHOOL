@@ -70,7 +70,10 @@ export function NotificationInbox({
       setPushStatus("Notification permission denied by browser user.");
       return;
     }
-    const reg = await navigator.serviceWorker.register("/sw.js");
+    const reg = await navigator.serviceWorker.register("/sw.js", {
+      scope: "/app/",
+      updateViaCache: "none",
+    });
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
       const raw = sub.toJSON();
