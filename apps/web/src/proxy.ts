@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { classifyPlatformHostname } from "@arclivo/domains";
-import { resolvePublicDomain } from "@/server/public-domain.service";
-import { resolvePublicRedirectForPath } from "@/server/publishing/seo.service";
 
 export const config = {
   // Next's optimizer fetches these public files internally without a Host header.
@@ -48,6 +46,7 @@ export async function proxy(request: NextRequest) {
   ) {
     const isDevTestHost =
       process.env.NODE_ENV === "development" && hostname.endsWith(".arclivo.test");
+    const { resolvePublicDomain } = await import("@/server/public-domain.service");
     const mapping = await resolvePublicDomain(hostname);
     if (!mapping && !isDevTestHost) {
       return new NextResponse("Website public endpoint unavailable", { status: 404 });
@@ -70,6 +69,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (process.env.NODE_ENV === "development" && hostname.endsWith(".arclivo.test")) {
+    const { resolvePublicDomain } = await import("@/server/public-domain.service");
     const mapping = await resolvePublicDomain(hostname);
     const slug = mapping?.schoolSlug ?? hostname.slice(0, -".arclivo.test".length);
     if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug)) {
@@ -93,6 +93,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  const { resolvePublicDomain } = await import("@/server/public-domain.service");
   const mapping = await resolvePublicDomain(hostname);
   if (!mapping) {
     return new NextResponse("Unknown or inactive school domain", { status: 404 });
@@ -128,6 +129,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
+  const { resolvePublicRedirectForPath } = await import("@/server/publishing/seo.service");
   const matchedRedirect = await resolvePublicRedirectForPath(mapping.schoolId, request.nextUrl.pathname);
   if (matchedRedirect) {
     const dest = matchedRedirect.destination.startsWith("/")

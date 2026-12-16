@@ -13,6 +13,17 @@ import {
 } from "@arclivo/auth";
 import { getServerEnv } from "@arclivo/config/server-env";
 
+function getChallengeToken(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+
+  const candidate = error as { name?: unknown; challengeToken?: unknown };
+  const recognizedError =
+    error instanceof ChallengeRequiredError || candidate.name === "ChallengeRequiredError";
+  return recognizedError && typeof candidate.challengeToken === "string"
+    ? candidate.challengeToken
+    : null;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const parsed = loginInputSchema.safeParse(await request.json());
@@ -78,15 +89,16 @@ export async function POST(request: NextRequest) {
     }
     return response;
   } catch (error) {
-    if (error instanceof ChallengeRequiredError) {
+    const challengeToken = getChallengeToken(error);
+    if (challengeToken) {
       let emailCodeSent = false;
       try {
-        emailCodeSent = await sendLocalEmailSecondFactor(error.challengeToken);
+        emailCodeSent = await sendLocalEmailSecondFactor(challengeToken);
       } catch {
         emailCodeSent = false;
       }
       return NextResponse.json(
-        { requiresTwoFactor: true, challengeToken: error.challengeToken, emailCodeSent },
+        { requiresTwoFactor: true, challengeToken, emailCodeSent },
         { status: 401 },
       );
     }

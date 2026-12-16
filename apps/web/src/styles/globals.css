@@ -3,6 +3,12 @@
 @import "@arclivo/website-builder/styles.css";
 @source "../../../../packages/ui/src";
 @source "../../../../packages/website-builder/src";
+@source not "../../.next-audit";
+@source not "../../.next";
+@source not "../../.next-dev-clean";
+@source not "../../.next-dev-turbo";
+@source not "../../.next-dev-turbo-fresh";
+@source not "../../.next-dev-turbo-sales";
 
 * {
   border-color: var(--border);

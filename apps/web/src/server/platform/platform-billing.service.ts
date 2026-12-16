@@ -61,6 +61,10 @@ export async function createPlatformSubscription(
   const parsed = parse(createSubscriptionInputSchema, input, "The subscription configuration is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.subscriptions.manage");
+    const lockedSchools = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "schools" WHERE "id" = ${parsed.schoolId}::uuid FOR UPDATE
+    `;
+    if (lockedSchools.length === 0) throw new PlatformBillingError("School not found.", 404, "NOT_FOUND");
     const [school, version] = await Promise.all([
       tx.school.findUnique({ where: { id: parsed.schoolId }, select: { id: true, status: true } }),
       tx.planVersion.findUnique({
@@ -150,10 +154,11 @@ export async function issuePlatformSubscriptionInvoice(
   const parsed = parse(invoiceIssueInputSchema, input, "The invoice issue request is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.invoices.issue");
-    const invoice = await tx.billingInvoice.findUnique({
-      where: { id: parsed.invoiceId },
-      include: { school: { select: { id: true } } },
-    });
+    const lockedInvoices = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "billing_invoices" WHERE "id" = ${parsed.invoiceId}::uuid FOR UPDATE
+    `;
+    if (lockedInvoices.length === 0) throw new PlatformBillingError("Invoice not found.", 404, "NOT_FOUND");
+    const invoice = await tx.billingInvoice.findUnique({ where: { id: parsed.invoiceId } });
     if (!invoice) throw new PlatformBillingError("Invoice not found.", 404, "NOT_FOUND");
     if (invoice.status !== "DRAFT") throw new PlatformBillingError("Only draft invoices can be issued.", 409, "CONFLICT");
     const issued = await tx.billingInvoice.update({
@@ -188,11 +193,26 @@ export async function createPlatformSubscriptionInvoice(
   }).strict(), input, "The invoice request is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.invoices.issue");
+    const lockedSubscriptions = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "school_subscriptions" WHERE "id" = ${parsed.subscriptionId}::uuid FOR UPDATE
+    `;
+    if (lockedSubscriptions.length === 0) throw new PlatformBillingError("Subscription not found.", 404, "NOT_FOUND");
     const subscription = await tx.schoolSubscription.findUnique({
       where: { id: parsed.subscriptionId },
       include: { planVersion: { select: { configuration: true } } },
     });
     if (!subscription) throw new PlatformBillingError("Subscription not found.", 404, "NOT_FOUND");
+    const existingPeriodInvoice = await tx.billingInvoice.findFirst({
+      where: {
+        subscriptionId: subscription.id,
+        periodStart: subscription.currentPeriodStart,
+        periodEnd: subscription.currentPeriodEnd,
+      },
+      select: { id: true },
+    });
+    if (existingPeriodInvoice) {
+      throw new PlatformBillingError("An invoice already exists for this subscription period.", 409, "CONFLICT");
+    }
     const configuration = planVersionConfigurationSchema.parse(subscription.planVersion.configuration);
     if (configuration.pricing.model !== "FIXED") {
       throw new PlatformBillingError("Server invoice creation supports fixed-price plans only.", 409, "CONFLICT");
@@ -260,12 +280,20 @@ export async function recordPlatformManualPayment(
   const parsed = parse(manualPaymentInputSchema, input, "The manual payment is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.payments.record");
+    const lockedInvoices = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "billing_invoices"
+      WHERE "id" = ${parsed.invoiceId}::uuid AND "school_id" = ${parsed.schoolId}::uuid
+      FOR UPDATE
+    `;
     const [school, invoice] = await Promise.all([
       tx.school.findUnique({ where: { id: parsed.schoolId }, select: { id: true } }),
-      tx.billingInvoice.findUnique({ where: { id: parsed.invoiceId } }),
+      lockedInvoices.length > 0 ? tx.billingInvoice.findUnique({ where: { id: parsed.invoiceId } }) : Promise.resolve(null),
     ]);
     if (!school || !invoice || invoice.schoolId !== parsed.schoolId) {
       throw new PlatformBillingError("The invoice does not belong to this school.", 404, "NOT_FOUND");
+    }
+    if (!["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status)) {
+      throw new PlatformBillingError("Only issued invoices with an outstanding balance can receive payments.", 409, "CONFLICT");
     }
     if (invoice.currency !== parsed.currency) throw new PlatformBillingError("Payment currency mismatch.", 409, "CONFLICT");
     const amount = BigInt(parsed.amountMinor);
@@ -282,6 +310,7 @@ export async function recordPlatformManualPayment(
         currency: parsed.currency,
         amountMinor: parsed.amountMinor,
         provider: "MANUAL",
+        metadata: { invoiceId: invoice.id },
         manual: {
           create: {
             id: randomUUID(),
@@ -323,6 +352,10 @@ export async function approvePlatformManualPayment(
   }).strict(), input, "The verification decision is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.payments.approve");
+    const lockedPayments = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "billing_payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE
+    `;
+    if (lockedPayments.length === 0) throw new PlatformBillingError("Manual payment not found.", 404, "NOT_FOUND");
     const payment = await tx.billingPayment.findUnique({
       where: { id: paymentId },
       include: { manual: true, allocations: true },
@@ -336,9 +369,23 @@ export async function approvePlatformManualPayment(
     if (payment.manual.submittedBy === actor.userId) {
       throw new PlatformBillingError("The recorder cannot approve the same payment.", 409, "CONFLICT");
     }
-    const invoice = await tx.billingInvoice.findUnique({ where: { id: parsed.invoiceId } });
+    const metadata = z.object({ invoiceId: z.uuid() }).passthrough().safeParse(payment.metadata);
+    if (!metadata.success || metadata.data.invoiceId !== parsed.invoiceId) {
+      throw new PlatformBillingError("The selected invoice does not match the invoice recorded for this payment.", 409, "CONFLICT");
+    }
+    const lockedInvoices = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "billing_invoices"
+      WHERE "id" = ${parsed.invoiceId}::uuid AND "school_id" = ${payment.schoolId}::uuid
+      FOR UPDATE
+    `;
+    const invoice = lockedInvoices.length > 0
+      ? await tx.billingInvoice.findUnique({ where: { id: parsed.invoiceId } })
+      : null;
     if (!invoice || invoice.schoolId !== payment.schoolId) {
       throw new PlatformBillingError("Invoice not found for this payment.", 404, "NOT_FOUND");
+    }
+    if (!["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status)) {
+      throw new PlatformBillingError("Only issued invoices with an outstanding balance can receive payments.", 409, "CONFLICT");
     }
     if (invoice.currency !== payment.currency) throw new PlatformBillingError("Payment currency mismatch.", 409, "CONFLICT");
     const outstanding = BigInt(invoice.totalMinor) - BigInt(invoice.paidMinor);
@@ -405,6 +452,10 @@ export async function requestPlatformRefund(
   }).strict(), input, "The refund request is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.refunds.request");
+    const lockedPayments = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "billing_payments" WHERE "id" = ${parsed.paymentId}::uuid FOR UPDATE
+    `;
+    if (lockedPayments.length === 0) throw new PlatformBillingError("Refundable captured payment not found.", 404, "NOT_FOUND");
     const payment = await tx.billingPayment.findUnique({
       where: { id: parsed.paymentId },
       include: { refunds: true, allocations: true },
@@ -466,6 +517,10 @@ export async function approvePlatformRefund(
   }).strict(), input, "The refund decision is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.refunds.approve");
+    const lockedRefunds = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "billing_refunds" WHERE "id" = ${refundId}::uuid FOR UPDATE
+    `;
+    if (lockedRefunds.length === 0) throw new PlatformBillingError("Refund not found.", 404, "NOT_FOUND");
     const refund = await tx.billingRefund.findUnique({ where: { id: refundId } });
     if (!refund) throw new PlatformBillingError("Refund not found.", 404, "NOT_FOUND");
     if (refund.status !== "REQUESTED") throw new PlatformBillingError("Only requested refunds can be approved.", 409, "CONFLICT");
@@ -504,7 +559,10 @@ export async function getPlatformSubscriptionDirectory(
     const [total, items] = await Promise.all([
       tx.schoolSubscription.count(),
       tx.schoolSubscription.findMany({
-        include: { school: { select: { id: true, name: true, schoolCode: true } } },
+        include: {
+          school: { select: { id: true, name: true, schoolCode: true } },
+          planVersion: { select: { version: true, plan: { select: { code: true } } } },
+        },
         orderBy: { updatedAt: "desc" },
         skip: parsed.page * parsed.pageSize,
         take: parsed.pageSize,
@@ -573,6 +631,16 @@ export async function getPlatformRefundDirectory(
     const [total, items] = await Promise.all([
       tx.billingRefund.count(),
       tx.billingRefund.findMany({
+        include: {
+          payment: {
+            select: {
+              method: true,
+              provider: true,
+              amountMinor: true,
+              school: { select: { id: true, name: true, schoolCode: true } },
+            },
+          },
+        },
         orderBy: { createdAt: "desc" },
         skip: parsed.page * parsed.pageSize,
         take: parsed.pageSize,
@@ -586,50 +654,38 @@ export async function getPlatformBillingAnalytics(actor: VerifiedPlatformActor) 
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.view");
     const [subscriptions, invoices, payments, refunds] = await Promise.all([
-      tx.schoolSubscription.findMany({
-        select: { status: true },
-        take: 10_000,
-      }),
-      tx.billingInvoice.findMany({
-        select: { status: true, currency: true, totalMinor: true, paidMinor: true },
-        take: 10_000,
-      }),
-      tx.billingPayment.findMany({
-        select: { status: true, currency: true, amountMinor: true },
-        take: 10_000,
-      }),
-      tx.billingRefund.findMany({
-        select: { status: true, currency: true, amountMinor: true },
-        take: 10_000,
-      }),
+      tx.$queryRaw<Array<{ status: string; count: string }>>`
+        SELECT "status"::text AS "status", COUNT(*)::text AS "count"
+        FROM "school_subscriptions"
+        GROUP BY "status"::text
+        ORDER BY "status"::text
+      `,
+      tx.$queryRaw<Array<{ status: string; currency: string; count: string; totalMinor: string; paidMinor: string }>>`
+        SELECT "status"::text AS "status", "currency"::text AS "currency",
+          COUNT(*)::text AS "count",
+          COALESCE(SUM("total_minor"::numeric), 0)::text AS "totalMinor",
+          COALESCE(SUM("paid_minor"::numeric), 0)::text AS "paidMinor"
+        FROM "billing_invoices"
+        GROUP BY "status"::text, "currency"::text
+        ORDER BY "status"::text, "currency"::text
+      `,
+      tx.$queryRaw<Array<{ status: string; currency: string; count: string; amountMinor: string }>>`
+        SELECT "status"::text AS "status", "currency"::text AS "currency",
+          COUNT(*)::text AS "count",
+          COALESCE(SUM("amount_minor"::numeric), 0)::text AS "amountMinor"
+        FROM "billing_payments"
+        GROUP BY "status"::text, "currency"::text
+        ORDER BY "status"::text, "currency"::text
+      `,
+      tx.$queryRaw<Array<{ status: string; currency: string; count: string; amountMinor: string }>>`
+        SELECT "status"::text AS "status", "currency"::text AS "currency",
+          COUNT(*)::text AS "count",
+          COALESCE(SUM("amount_minor"::numeric), 0)::text AS "amountMinor"
+        FROM "billing_refunds"
+        GROUP BY "status"::text, "currency"::text
+        ORDER BY "status"::text, "currency"::text
+      `,
     ]);
-    const subscriptionCounts = new Map<string, number>();
-    for (const row of subscriptions) subscriptionCounts.set(row.status, (subscriptionCounts.get(row.status) ?? 0) + 1);
-    const invoiceTotals = new Map<string, { count: number; totalMinor: bigint; paidMinor: bigint }>();
-    for (const row of invoices) {
-      const key = `${row.status}:${row.currency}`;
-      const current = invoiceTotals.get(key) ?? { count: 0, totalMinor: 0n, paidMinor: 0n };
-      current.count++;
-      current.totalMinor += BigInt(row.totalMinor);
-      current.paidMinor += BigInt(row.paidMinor);
-      invoiceTotals.set(key, current);
-    }
-    const paymentTotals = new Map<string, { count: number; amountMinor: bigint }>();
-    for (const row of payments) {
-      const key = `${row.status}:${row.currency}`;
-      const current = paymentTotals.get(key) ?? { count: 0, amountMinor: 0n };
-      current.count++;
-      current.amountMinor += BigInt(row.amountMinor);
-      paymentTotals.set(key, current);
-    }
-    const refundTotals = new Map<string, { count: number; amountMinor: bigint }>();
-    for (const row of refunds) {
-      const key = `${row.status}:${row.currency}`;
-      const current = refundTotals.get(key) ?? { count: 0, amountMinor: 0n };
-      current.count++;
-      current.amountMinor += BigInt(row.amountMinor);
-      refundTotals.set(key, current);
-    }
     return {
       definitions: {
         mrr: "Unavailable: no persisted recurring revenue model or immutable normalized subscriptions.",
@@ -637,19 +693,10 @@ export async function getPlatformBillingAnalytics(actor: VerifiedPlatformActor) 
         collectedPayments: "CAPTURED manual and provider payments only.",
         outstandingInvoices: "ISSUED and partially paid invoice totals, not collected revenue.",
       },
-      subscriptions: [...subscriptionCounts].map(([status, count]) => ({ status, count })),
-      invoices: [...invoiceTotals].map(([key, value]) => {
-        const [status, currency] = key.split(":");
-        return { status, currency, count: value.count, totalMinor: value.totalMinor.toString(), paidMinor: value.paidMinor.toString() };
-      }),
-      payments: [...paymentTotals].map(([key, value]) => {
-        const [status, currency] = key.split(":");
-        return { status, currency, count: value.count, amountMinor: value.amountMinor.toString() };
-      }),
-      refunds: [...refundTotals].map(([key, value]) => {
-        const [status, currency] = key.split(":");
-        return { status, currency, count: value.count, amountMinor: value.amountMinor.toString() };
-      }),
+      subscriptions: subscriptions.map((row) => ({ status: row.status, count: Number(row.count) })),
+      invoices: invoices.map((row) => ({ ...row, count: Number(row.count) })),
+      payments: payments.map((row) => ({ ...row, count: Number(row.count) })),
+      refunds: refunds.map((row) => ({ ...row, count: Number(row.count) })),
     };
   });
 }

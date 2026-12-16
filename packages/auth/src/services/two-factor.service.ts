@@ -213,6 +213,10 @@ export async function sendLocalEmailSecondFactor(challengeToken: string): Promis
     });
 
     let response: Response;
+    const emailRecipient =
+      env.NODE_ENV === "development"
+        ? env.AUTH_EMAIL_OTP_DEV_RECIPIENT ?? user.email
+        : user.email;
     try {
       response = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -222,7 +226,7 @@ export async function sendLocalEmailSecondFactor(challengeToken: string): Promis
         },
         body: JSON.stringify({
           from: env.RESEND_FROM_EMAIL,
-          to: [user.email],
+          to: [emailRecipient],
           subject: "Your Arclivo local sign-in code",
           text: `Your local Arclivo sign-in code is ${code}. It expires in five minutes. If you did not request this code, you can ignore this email.`,
         }),

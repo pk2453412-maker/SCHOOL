@@ -2,6 +2,11 @@ node_modules/
 .pnpm-store/
 .turbo/
 .next/
+apps/web/.next-dev-clean/
+apps/web/.next-dev-turbo/
+apps/web/.next-dev-turbo-fresh/
+apps/web/.next-dev-turbo-sales/
+apps/web/.next-audit/
 dist/
 coverage/
 playwright-report/

@@ -2,10 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  distDir: process.env.NEXT_DIST_DIR ?? (process.env.NODE_ENV === "development" ? ".next-dev-clean" : ".next"),
   experimental: {
+    optimizePackageImports: ["@arclivo/ui"],
     webpackMemoryOptimizations: true,
     webpackBuildWorker: true,
-    cpus: 1,
+    cpus: 2,
   },
   serverExternalPackages: ["pdfkit", "bullmq", "ioredis", "@node-rs/argon2", "@node-rs/argon2-win32-x64-msvc"],
   transpilePackages: [

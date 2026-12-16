@@ -29,6 +29,7 @@ const serverEnvironmentSchema = z.object({
   AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(3).max(100).default(10),
   AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   AUTH_EMAIL_OTP_ENABLED: z.enum(["true", "false"]).default("false"),
+  AUTH_EMAIL_OTP_DEV_RECIPIENT: z.email().optional(),
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.email().optional(),
   BILLING_CURRENCY: z.string().regex(/^[A-Z]{3}$/).default("INR"),

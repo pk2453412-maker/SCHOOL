@@ -16,6 +16,8 @@ import {
   getPlatformBillingPlans,
   PlatformBillingCatalogError,
 } from "@/server/platform/platform-billing-catalog.service";
+import { PlatformBillingPagination } from "@/features/platform/PlatformBillingPagination";
+import { parseBillingPage } from "@/features/platform/billing-format";
 
 export const dynamic = "force-dynamic";
 
@@ -42,13 +44,19 @@ function priceSummary(configuration: ReturnType<typeof planVersionConfigurationS
   });
 }
 
-export default async function PlatformBillingPlansPage() {
+export default async function PlatformBillingPlansPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <AccessDeniedState />;
 
+  const page = parseBillingPage((await searchParams).page);
+  const pageSize = 50;
   let result;
   try {
-    result = await getPlatformBillingPlans(actor, { page: 0, pageSize: 50 });
+    result = await getPlatformBillingPlans(actor, { page, pageSize });
   } catch (error) {
     if (error instanceof PlatformBillingCatalogError && error.status === 403) {
       return <AccessDeniedState />;
@@ -60,16 +68,17 @@ export default async function PlatformBillingPlansPage() {
     <PageContainer className="space-y-5">
       <PageHeader
         title="Subscription plans"
-        description="Versioned SaaS plan catalog. Published versions are immutable; subscription workflows are not implemented yet."
+        description="Versioned SaaS plan catalog. Published versions are immutable; future pricing changes use a new version."
       />
       {result.items.length === 0 ? (
         <EmptyState
           title="No subscription plans"
-          description="Plans can be created through the authorized platform billing API. Labeled draft examples are available only through the explicit development seed."
+          description="The catalog is empty. Plans can be added through the authorized platform billing API; sample draft plans require the explicit development seed."
         />
       ) : (
-        <div className="grid gap-4">
-          {result.items.map((plan) => {
+        <div className="space-y-4">
+          <div className="grid gap-4">
+            {result.items.map((plan) => {
             const activeConfiguration = plan.activeVersion
               ? planVersionConfigurationSchema.parse(plan.activeVersion.configuration)
               : null;
@@ -107,7 +116,9 @@ export default async function PlatformBillingPlansPage() {
                 </CardContent>
               </Card>
             );
-          })}
+            })}
+          </div>
+          <PlatformBillingPagination basePath="/admin/billing/plans" page={page} pageSize={pageSize} total={result.total} />
         </div>
       )}
     </PageContainer>
