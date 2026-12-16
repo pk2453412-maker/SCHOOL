@@ -6,6 +6,7 @@ export const platformContextSchema = z
   .object({
     userId: z.uuid(),
     platformMembershipId: z.uuid(),
+    platformSchoolId: z.uuid().optional(),
     requestId: requestIdSchema.optional(),
   })
   .strict();

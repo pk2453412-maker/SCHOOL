@@ -416,6 +416,7 @@ export const permissionRegistry: readonly PermissionDefinition[] = modules.flatM
       "roles.manage_permissions",
       "permissions.view",
       "platform.schools.view",
+      "platform.schools.create",
       "platform.branches.view",
       "platform.domains.view",
       "platform.domains.create",

@@ -1584,3 +1584,22 @@ Detailed status: [release readiness](RELEASE_READINESS.md), [known limitations](
 - Temporary build outputs `.next-audit` and `.next-dev-clean` remain in the workspace because the shell safety policy rejected their removal. No source code is stored in those generated directories.
 
 The role matrices, repair log, and exact remaining work are in [`docs/final-audit/platform-roles/FINAL_SIX_ROLE_RELEASE_REPORT.md`](final-audit/platform-roles/FINAL_SIX_ROLE_RELEASE_REPORT.md) and [`docs/final-audit/platform-roles/REMAINING_BLOCKERS.md`](final-audit/platform-roles/REMAINING_BLOCKERS.md). No production deployment, payment, external provider operation, or separate sales-system change was made.
+
+## Post-sync verification (2026-12-16)
+
+- Fast-forwarded local `main` to `origin/main` at `2b1ae60166fb128442f3a56fc03b08d2cd94e079`; the checkout was clean before verification.
+- The marketing suite passed **72/72 tests in 10 files** and `pnpm --filter @arclivo/web typecheck` exited 0.
+- The initial default-heap production build compiled but its TypeScript worker ran out of memory. Retried with `NODE_OPTIONS=--max-old-space-size=8192`; the build exited 0 and generated **326/326** static pages.
+- The pulled commit includes `20270409000100_grant_sales_crm_runtime_access`, which grants the runtime role access to sales CRM tables. This is an upstream change in the synced commit and conflicts with the Phase 4 sales-system exclusion. The migration was **not applied** during this verification; no CRM request or sales operation was run.
+- The local review server was not listening on port 3000. No new browser audit or screenshots were captured. Existing production, marketing, Search Console, accessibility, and field-performance blockers remain as previously documented.
+
+## Local demo-school creation checkpoint (2026-12-16)
+
+- Recovered the existing PostgreSQL 18 development cluster at `%LOCALAPPDATA%\ArclivoSchoolCloudTesting\pgdata`; it is running on loopback port `55432`. The separate listener on `5432` was left untouched.
+- Updated the six local database endpoint port strings in the ignored, hard-linked `.env` / `apps/web/.env.local` files so a normal local app restart reaches that cluster. After a local migration credential appeared in diagnostic output, rotated that local role password, updated its ignored environment entries, and verified the new connection; no credential value is in Git or these reports.
+- Bootstrapped the requested local `PLATFORM_ADMIN` using the repository's development-only helper. A read-only local DB check confirmed one active platform membership, active role assignment, and enabled MFA. Browser login was not attempted; credentials remain in the ignored local environment file.
+- The demo database had **0 schools, 0 branches, 0 academic sessions, 0 students, 0 guardian profiles/relationships, 0 employees, 0 websites, and 0 school memberships**. No demo tenant or school data was inserted.
+- `/admin/schools` is explicitly a read-only directory and `/api/platform/schools` exports `GET` only. No authorized school-creation UI/API is available in this checkout, so provisioning was stopped rather than bypassing app permissions or manually inserting tenant data.
+- `pnpm db:status` found 49 of 51 migrations applied. The pending `20270409000100_grant_sales_crm_runtime_access` grants the runtime role access to sales CRM tables, which conflicts with the demo brief's sales-system exclusion. Neither pending migration was applied.
+- `http://localhost:3000/login` returns HTTP 200 and the local dev server remains running. No external email, SMS, WhatsApp, payment, domain, publication, or app-build action was triggered. No screenshot was saved.
+- Full checkpoint and the required owner-facing notes are under [`docs/demo-school/`](demo-school/FINAL_DEMO_SCHOOL_REPORT.md). Completion is blocked before school creation; no role portal, website, workflow, APK, or student journey is claimed as verified.

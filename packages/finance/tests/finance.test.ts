@@ -29,6 +29,7 @@ import {
   evaluateRefundRequest,
   evaluateScholarshipAward,
   formatMinorUnits,
+  feeAssignmentIdempotencyKey,
   generateInstallmentSchedule,
   invoiceLifecycleStatus,
   parseFinanceCsv,
@@ -46,6 +47,18 @@ import {
 } from "../src/index";
 
 describe("@arclivo/finance enterprise suite", () => {
+  it("keeps fee-assignment idempotency keys stable and within the database column limit", () => {
+    const input = {
+      studentId: "42cfe11a-e170-46ce-8256-ea4cc9ca02e2",
+      academicSessionId: "8ede138e-84fb-4f1c-996d-4008ae02d066",
+      structureId: "6c71a1a1-2aaf-4160-9741-c9eadfe2d3ec",
+    };
+    const key = feeAssignmentIdempotencyKey(input);
+
+    expect(key).toBe(feeAssignmentIdempotencyKey(input));
+    expect(key.length).toBeLessThanOrEqual(128);
+  });
+
   it("performs exact BigInt monetary parsing, formatting, and zero-drift installment splitting", () => {
     const annual = parseMinorUnits("35000.00", "INR");
     expect(annual.amountMinor).toBe(3_500_000n);

@@ -40,7 +40,7 @@ export async function countAuthoritativeHrmsUsage(
     FROM "employees"
     WHERE "school_id" = ${schoolId}::uuid
       AND "archived_at" IS NULL
-  `.catch(() => [{ total_cnt: 0, teacher_cnt: 0 }]);
+  `;
 
   return {
     activeStaffCount: Number(rows[0]?.total_cnt ?? 0),
@@ -58,8 +58,7 @@ export async function getHrmsCapacitySnapshotInTx(
   tx: Prisma.TransactionClient,
   schoolId: string,
 ): Promise<HrmsCapacitySnapshot> {
-  const [subRows, overrideRows, counts, counterRows] = await Promise.all([
-    tx.$queryRaw<Array<{ configuration: unknown }>>`
+  const subRows = await tx.$queryRaw<Array<{ configuration: unknown }>>`
       SELECT pv."configuration"
       FROM "school_subscriptions" ss
       INNER JOIN "plan_versions" pv ON pv."id" = ss."plan_version_id"
@@ -67,39 +66,18 @@ export async function getHrmsCapacitySnapshotInTx(
         AND ss."status"::text IN ('TRIALING', 'PENDING_PAYMENT', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD')
       ORDER BY ss."created_at" DESC
       LIMIT 1
-    `.catch(() => []),
-    tx.$queryRaw<Array<{ resource_key: string; limit_value: string | null }>>`
-      SELECT "resource_key", "limit_value"
-      FROM "school_entitlement_overrides"
-      WHERE "school_id" = ${schoolId}::uuid
-        AND "resource_key" IN ('staff', 'activeStaff', 'teachers', 'activeTeachers')
-        AND "is_active" = true
-        AND ("expires_at" IS NULL OR "expires_at" > CURRENT_TIMESTAMP)
-      ORDER BY "updated_at" DESC
-    `.catch(() => []),
-    countAuthoritativeHrmsUsage(tx, schoolId),
-    tx.$queryRaw<Array<{ resource_key: string; reserved_value: string | number }>>`
+    `;
+  const counts = await countAuthoritativeHrmsUsage(tx, schoolId);
+  const counterRows = await tx.$queryRaw<Array<{ resource_key: string; reserved_value: string | number }>>`
       SELECT "resource_key", "reserved_value"
       FROM "usage_counters"
       WHERE "school_id" = ${schoolId}::uuid
         AND "resource_key" IN ('staff', 'teachers')
-    `.catch(() => []),
-  ]);
+    `;
 
   const rawLimits = (subRows[0]?.configuration as { limits?: Record<string, unknown> } | undefined)?.limits ?? {};
-  let staffLimit = parseOptionalLimit(rawLimits.staff ?? rawLimits.activeStaff);
-  let teacherLimit = parseOptionalLimit(rawLimits.teachers ?? rawLimits.activeTeachers);
-
-  for (const ov of overrideRows) {
-    const parsed = parseOptionalLimit(ov.limit_value);
-    if (parsed !== null) {
-      if (ov.resource_key === "staff" || ov.resource_key === "activeStaff") {
-        staffLimit = parsed;
-      } else {
-        teacherLimit = parsed;
-      }
-    }
-  }
+  const staffLimit = parseOptionalLimit(rawLimits.staff ?? rawLimits.activeStaff);
+  const teacherLimit = parseOptionalLimit(rawLimits.teachers ?? rawLimits.activeTeachers);
 
   let reservedStaffCount = 0;
   let reservedTeacherCount = 0;
@@ -165,7 +143,7 @@ export async function reserveEmployeeCapacityInTx(
     WHERE "school_id" = ${schoolId}::uuid
       AND "status"::text = ANY(${ACTIVE_SUBSCRIPTION_STATUSES}::text[])
     LIMIT 1
-  `.catch(() => []);
+  `;
 
   if (!subCheck[0]) {
     return { reservationId: null, snapshot };
@@ -176,7 +154,7 @@ export async function reserveEmployeeCapacityInTx(
   await tx.$executeRaw`
     INSERT INTO "usage_reservations" ("id", "school_id", "resource_key", "amount", "status", "expires_at")
     VALUES (${reservationId}::uuid, ${schoolId}::uuid, 'staff', ${counts.totalCount}, 'RESERVED', ${expiresAt})
-  `.catch(() => undefined);
+  `;
 
   return { reservationId, snapshot };
 }
@@ -193,18 +171,18 @@ export async function commitOrReleaseEmployeeCapacityInTx(
       UPDATE "usage_reservations"
       SET "status" = ${outcome === "COMMIT" ? "COMMITTED" : "RELEASED"}, "resolved_at" = CURRENT_TIMESTAMP
       WHERE "id" = ${reservationId}::uuid AND "school_id" = ${schoolId}::uuid
-    `.catch(() => undefined);
+    `;
   }
   await tx.$executeRaw`
-    INSERT INTO "usage_counters" ("id", "school_id", "resource_key", "used_value", "reserved_value", "observed_at")
-    VALUES (${randomUUID()}::uuid, ${schoolId}::uuid, 'staff', ${authoritative.activeStaffCount}::bigint, 0::bigint, CURRENT_TIMESTAMP)
+    INSERT INTO "usage_counters" ("id", "school_id", "resource_key", "used_value", "reserved_value", "observed_at", "updated_at")
+    VALUES (${randomUUID()}::uuid, ${schoolId}::uuid, 'staff', ${String(authoritative.activeStaffCount)}, '0', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     ON CONFLICT ("school_id", "resource_key")
-    DO UPDATE SET "used_value" = ${authoritative.activeStaffCount}::bigint, "reserved_value" = 0::bigint, "observed_at" = CURRENT_TIMESTAMP
-  `.catch(() => undefined);
+    DO UPDATE SET "used_value" = ${String(authoritative.activeStaffCount)}, "reserved_value" = '0', "observed_at" = CURRENT_TIMESTAMP, "updated_at" = CURRENT_TIMESTAMP
+  `;
   await tx.$executeRaw`
-    INSERT INTO "usage_counters" ("id", "school_id", "resource_key", "used_value", "reserved_value", "observed_at")
-    VALUES (${randomUUID()}::uuid, ${schoolId}::uuid, 'teachers', ${authoritative.activeTeacherCount}::bigint, 0::bigint, CURRENT_TIMESTAMP)
+    INSERT INTO "usage_counters" ("id", "school_id", "resource_key", "used_value", "reserved_value", "observed_at", "updated_at")
+    VALUES (${randomUUID()}::uuid, ${schoolId}::uuid, 'teachers', ${String(authoritative.activeTeacherCount)}, '0', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     ON CONFLICT ("school_id", "resource_key")
-    DO UPDATE SET "used_value" = ${authoritative.activeTeacherCount}::bigint, "reserved_value" = 0::bigint, "observed_at" = CURRENT_TIMESTAMP
-  `.catch(() => undefined);
+    DO UPDATE SET "used_value" = ${String(authoritative.activeTeacherCount)}, "reserved_value" = '0', "observed_at" = CURRENT_TIMESTAMP, "updated_at" = CURRENT_TIMESTAMP
+  `;
 }

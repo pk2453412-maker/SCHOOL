@@ -2016,7 +2016,7 @@ model TicketMessage {
   ticketId       String                 @map("ticket_id") @db.Uuid
   schoolId       String                 @map("school_id") @db.Uuid
   authorId       String                 @map("author_id") @db.Uuid
-  authorType     SupportAuthorType
+  authorType     SupportAuthorType       @map("author_type")
   visibility     SupportMessageVisibility @default(PUBLIC)
   body           String                 @db.Text
   deliveredState String                 @default("PERSISTED") @map("delivered_state") @db.VarChar(32)
@@ -2088,8 +2088,8 @@ model TicketStatusHistory {
   id          String              @id @default(uuid()) @db.Uuid
   ticketId    String              @map("ticket_id") @db.Uuid
   schoolId    String              @map("school_id") @db.Uuid
-  fromStatus  SupportTicketStatus?
-  toStatus    SupportTicketStatus
+  fromStatus  SupportTicketStatus? @map("from_status")
+  toStatus    SupportTicketStatus  @map("to_status")
   actorId     String?             @map("actor_id") @db.Uuid
   reason      String?             @db.VarChar(500)
   createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)

@@ -16,24 +16,22 @@ export async function getSchoolFeatureEntitlements(
   context: TenantContext,
 ) {
   await assertCurrentTenantContext(transaction, context);
-  const [definitions, overrides, subscription] = await Promise.all([
-    transaction.featureDefinition.findMany({
-      orderBy: { key: "asc" },
-      select: { id: true, key: true, name: true, defaultEnabled: true },
-    }),
-    transaction.schoolFeatureOverride.findMany({
-      where: { schoolId: context.schoolId },
-      select: { featureId: true, enabled: true },
-    }),
-    transaction.schoolSubscription.findFirst({
-      where: { schoolId: context.schoolId },
-      orderBy: { createdAt: "desc" },
-      select: {
-        status: true,
-        planVersion: { select: { configuration: true } },
-      },
-    }),
-  ]);
+  const definitions = await transaction.featureDefinition.findMany({
+    orderBy: { key: "asc" },
+    select: { id: true, key: true, name: true, defaultEnabled: true },
+  });
+  const overrides = await transaction.schoolFeatureOverride.findMany({
+    where: { schoolId: context.schoolId },
+    select: { featureId: true, enabled: true },
+  });
+  const subscription = await transaction.schoolSubscription.findFirst({
+    where: { schoolId: context.schoolId },
+    orderBy: { createdAt: "desc" },
+    select: {
+      status: true,
+      planVersion: { select: { configuration: true } },
+    },
+  });
   const enabledByFeatureId = new Map(overrides.map((override) => [override.featureId, override.enabled]));
   const hasActiveSubscription = Boolean(
     subscription && activeEntitlementSubscriptionStatuses.has(subscription.status),

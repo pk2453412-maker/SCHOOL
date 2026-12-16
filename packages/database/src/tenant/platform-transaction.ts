@@ -16,6 +16,7 @@ export async function applyPlatformContext(
       set_config('app.current_actor_id', ${validatedContext.userId}, true),
       set_config('app.current_actor_membership_id', '', true),
       set_config('app.current_platform_membership_id', ${validatedContext.platformMembershipId}, true),
+      set_config('app.current_platform_school_id', ${validatedContext.platformSchoolId ?? ''}, true),
       set_config('app.current_request_id', ${validatedContext.requestId ?? ''}, true)
   `;
 }

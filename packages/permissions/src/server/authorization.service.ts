@@ -274,37 +274,33 @@ export async function authorizeSchoolPermissionInTransaction(
   if (!schoolId || !membershipId) return denied(input.permission, "missing_context", requestId);
 
   const now = new Date();
-  const [membership, school, version] = await Promise.all([
-    transaction.schoolMembership.findFirst({
-      where: { id: membershipId, schoolId, userId: input.actor.userId, status: "ACTIVE" },
-      select: { id: true, user: { select: { status: true } } },
-    }),
-    transaction.school.findFirst({
-      where: { id: schoolId, status: { in: ["ACTIVE", "TRIAL"] } },
-      select: { id: true },
-    }),
-    transaction.authorizationVersion.findUnique({
-      where: { schoolId },
-      select: { version: true },
-    }),
-  ]);
+  const membership = await transaction.schoolMembership.findFirst({
+    where: { id: membershipId, schoolId, userId: input.actor.userId, status: "ACTIVE" },
+    select: { id: true, user: { select: { status: true } } },
+  });
   if (!membership || membership.user.status !== "ACTIVE") {
     return denied(input.permission, "inactive_membership", requestId);
   }
+  const school = await transaction.school.findFirst({
+    where: { id: schoolId, status: { in: ["ACTIVE", "TRIAL"] } },
+    select: { id: true },
+  });
   if (!school) return denied(input.permission, "inactive_school", requestId);
+  const version = await transaction.authorizationVersion.findUnique({
+    where: { schoolId },
+    select: { version: true },
+  });
 
   let verifiedBranchId: string | undefined;
   if (input.branchId) {
-    const [branch, memberBranch] = await Promise.all([
-      transaction.branch.findFirst({
-        where: { id: input.branchId, schoolId, isActive: true },
-        select: { id: true },
-      }),
-      transaction.branchMembership.findFirst({
-        where: { membershipId, schoolId, branchId: input.branchId, isActive: true },
-        select: { branchId: true },
-      }),
-    ]);
+    const branch = await transaction.branch.findFirst({
+      where: { id: input.branchId, schoolId, isActive: true },
+      select: { id: true },
+    });
+    const memberBranch = await transaction.branchMembership.findFirst({
+      where: { membershipId, schoolId, branchId: input.branchId, isActive: true },
+      select: { branchId: true },
+    });
     if (!branch || !memberBranch) return denied(input.permission, "scope_denied", requestId);
     verifiedBranchId = branch.id;
   } else if (input.actor.branchMembershipId) {
@@ -443,21 +439,20 @@ export async function getEffectivePermissionsInTransaction(
   const schoolId = actor.schoolId;
   const membershipId = actor.membershipId;
   if (!schoolId || !membershipId) return [];
-  const [membership, school, version] = await Promise.all([
-    transaction.schoolMembership.findFirst({
-      where: { id: membershipId, schoolId, userId: actor.userId, status: "ACTIVE" },
-      select: { id: true, user: { select: { status: true } } },
-    }),
-    transaction.school.findFirst({
-      where: { id: schoolId, status: { in: ["ACTIVE", "TRIAL"] } },
-      select: { id: true },
-    }),
-    transaction.authorizationVersion.findUnique({
-      where: { schoolId },
-      select: { version: true },
-    }),
-  ]);
-  if (!membership || membership.user.status !== "ACTIVE" || !school) return [];
+  const membership = await transaction.schoolMembership.findFirst({
+    where: { id: membershipId, schoolId, userId: actor.userId, status: "ACTIVE" },
+    select: { id: true, user: { select: { status: true } } },
+  });
+  if (!membership || membership.user.status !== "ACTIVE") return [];
+  const school = await transaction.school.findFirst({
+    where: { id: schoolId, status: { in: ["ACTIVE", "TRIAL"] } },
+    select: { id: true },
+  });
+  if (!school) return [];
+  const version = await transaction.authorizationVersion.findUnique({
+    where: { schoolId },
+    select: { version: true },
+  });
   const snapshot = await readSnapshot(transaction, {
     schoolId,
     membershipId,
@@ -517,46 +512,45 @@ export async function getEffectiveSchoolAuthorizationSummaryInTransaction(
   const membershipId = actor.membershipId;
   if (!schoolId || !membershipId) return empty;
   const now = new Date();
-  const [membership, school, version, activeAssignments, entitlements] = await Promise.all([
-    transaction.schoolMembership.findFirst({
-      where: { id: membershipId, schoolId, userId: actor.userId, status: "ACTIVE" },
-      select: { id: true, user: { select: { status: true } } },
-    }),
-    transaction.school.findFirst({
-      where: { id: schoolId, status: { in: ["ACTIVE", "TRIAL", "SUSPENDED"] } },
-      select: { id: true, status: true },
-    }),
-    transaction.authorizationVersion.findUnique({
-      where: { schoolId },
-      select: { version: true },
-    }),
-    transaction.schoolRoleAssignment.findMany({
-      where: {
-        schoolId,
-        membershipId,
-        status: "ACTIVE",
-        startsAt: { lte: now },
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        role: {
-          is: {
-            context: "SCHOOL",
-            isActive: true,
-            archivedAt: null,
-            OR: [{ schoolId: null }, { schoolId }],
-          },
+  const membership = await transaction.schoolMembership.findFirst({
+    where: { id: membershipId, schoolId, userId: actor.userId, status: "ACTIVE" },
+    select: { id: true, user: { select: { status: true } } },
+  });
+  if (!membership || membership.user.status !== "ACTIVE") return empty;
+  const school = await transaction.school.findFirst({
+    where: { id: schoolId, status: { in: ["ACTIVE", "TRIAL", "SUSPENDED"] } },
+    select: { id: true, status: true },
+  });
+  if (!school) return empty;
+  const version = await transaction.authorizationVersion.findUnique({
+    where: { schoolId },
+    select: { version: true },
+  });
+  const activeAssignments = await transaction.schoolRoleAssignment.findMany({
+    where: {
+      schoolId,
+      membershipId,
+      status: "ACTIVE",
+      startsAt: { lte: now },
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      role: {
+        is: {
+          context: "SCHOOL",
+          isActive: true,
+          archivedAt: null,
+          OR: [{ schoolId: null }, { schoolId }],
         },
       },
-      select: {
-        role: { select: { id: true, key: true, displayName: true } },
-      },
-    }),
-    getSchoolFeatureEntitlements(transaction, {
-      schoolId,
-      actorId: actor.userId,
-      actorMembershipId: membershipId,
-    }),
-  ]);
-  if (!membership || membership.user.status !== "ACTIVE" || !school) return empty;
+    },
+    select: {
+      role: { select: { id: true, key: true, displayName: true } },
+    },
+  });
+  const entitlements = await getSchoolFeatureEntitlements(transaction, {
+    schoolId,
+    actorId: actor.userId,
+    actorMembershipId: membershipId,
+  });
   const policyVersion = version?.version ?? 1;
   const snapshot = await readSnapshot(transaction, {
     schoolId,

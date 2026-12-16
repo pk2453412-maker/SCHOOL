@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Sunrise Public School crest</title>
+  <desc id="desc">A navy shield with a golden sunrise over an open book.</desc>
+  <path d="M128 10 226 44v79c0 65-40 116-98 144-58-28-98-79-98-144V44L128 10Z" fill="#172554" stroke="#d4a853" stroke-width="8"/>
+  <path d="M128 29 208 57v66c0 52-29 94-80 120-51-26-80-68-80-120V57l80-28Z" fill="none" stroke="#3156d8" stroke-width="4"/>
+  <path d="M76 122a52 52 0 0 1 104 0" fill="none" stroke="#d4a853" stroke-linecap="round" stroke-width="13"/>
+  <path d="M128 55v-12m-37 25-9-9m92 9 9-9M68 96l-13-4m146 4 13-4" fill="none" stroke="#d4a853" stroke-linecap="round" stroke-width="7"/>
+  <path d="M61 129c24-10 47-6 67 11v51c-20-16-43-20-67-12v-50Zm134 0c-24-10-47-6-67 11v51c20-16 43-20 67-12v-50Z" fill="#f7f4ec" stroke="#d4a853" stroke-linejoin="round" stroke-width="5"/>
+  <path d="M128 140v51" stroke="#3156d8" stroke-width="4"/>
+</svg>

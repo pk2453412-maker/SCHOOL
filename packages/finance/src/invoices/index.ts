@@ -106,6 +106,17 @@ export function invoiceIdempotencyKey(input: {
   return `FEEINV:${input.schoolId}:${input.academicSessionId}:${input.studentId}:${input.billingPeriodKey}`;
 }
 
+export function feeAssignmentIdempotencyKey(input: {
+  studentId: string;
+  academicSessionId: string;
+  structureId: string;
+}): string {
+  // The school is already part of the database's composite unique key.
+  // Keeping this value below the idempotency_key VARCHAR(128) limit avoids
+  // duplicating the tenant UUID in the stored key.
+  return `FEEASG:${input.academicSessionId}:${input.studentId}:${input.structureId}`;
+}
+
 export function classifyInvoiceAging(input: {
   status: StudentFeeInvoiceStatus;
   dueDate: Date;

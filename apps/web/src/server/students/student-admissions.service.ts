@@ -382,14 +382,12 @@ export async function createWalkInStudentAdmission(rawInput: unknown) {
       await assertStudentManagementEnabled(tx, scope.schoolId);
 
       // Verify branch and academic session belong to school
-      const [branchRow, sessionRow] = await Promise.all([
-        tx.$queryRaw<Array<{ id: string }>>`
-          SELECT "id"::text FROM "branches" WHERE "id" = ${data.admission.branchId}::uuid AND "school_id" = ${scope.schoolId}::uuid LIMIT 1
-        `,
-        tx.$queryRaw<Array<{ id: string }>>`
-          SELECT "id"::text FROM "academic_sessions" WHERE "id" = ${data.admission.academicSessionId}::uuid AND "school_id" = ${scope.schoolId}::uuid LIMIT 1
-        `,
-      ]);
+      const branchRow = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"::text FROM "branches" WHERE "id" = ${data.admission.branchId}::uuid AND "school_id" = ${scope.schoolId}::uuid LIMIT 1
+      `;
+      const sessionRow = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"::text FROM "academic_sessions" WHERE "id" = ${data.admission.academicSessionId}::uuid AND "school_id" = ${scope.schoolId}::uuid LIMIT 1
+      `;
       if (!branchRow[0]) throw new StudentServiceError("Selected branch not found.", 404, "BRANCH_NOT_FOUND");
       if (!sessionRow[0]) throw new StudentServiceError("Selected academic session not found.", 404, "SESSION_NOT_FOUND");
 
@@ -905,24 +903,22 @@ export async function convertOnlineApplicationToStudent(applicationId: string, r
 
 export async function getStudentCapacityAndAdmissionMetadata() {
   return runStudentTransaction("students.view", async (tx, scope) => {
-    const [capacity, numberConfig, branches, sessions] = await Promise.all([
-      getStudentCapacitySnapshotInTx(tx, scope.schoolId),
-      getAdmissionNumberConfigInTx(tx, scope.schoolId),
-      tx.$queryRaw<Array<{ id: string; code: string; name: string; is_primary: boolean }>>`
+    const capacity = await getStudentCapacitySnapshotInTx(tx, scope.schoolId);
+    const numberConfig = await getAdmissionNumberConfigInTx(tx, scope.schoolId);
+    const branches = await tx.$queryRaw<Array<{ id: string; code: string; name: string; is_primary: boolean }>>`
         SELECT "id"::text, "code", "name", "is_primary"
         FROM "branches"
-        WHERE "school_id" = ${scope.schoolId}::uuid AND "status"::text = 'ACTIVE'
+        WHERE "school_id" = ${scope.schoolId}::uuid AND "is_active" = true
         ORDER BY "is_primary" DESC, "name" ASC
-      `,
-      tx.$queryRaw<
+      `;
+    const sessions = await tx.$queryRaw<
         Array<{ id: string; code: string; name: string; is_current: boolean; is_locked: boolean; status: string }>
       >`
         SELECT "id"::text, "code", "name", "is_current", "is_locked", "status"::text
         FROM "academic_sessions"
         WHERE "school_id" = ${scope.schoolId}::uuid
         ORDER BY "is_current" DESC, "start_date" DESC
-      `,
-    ]);
+      `;
 
     const visibleBranches = scope.hasSchoolWideAccess
       ? branches

@@ -1040,12 +1040,18 @@ export async function createSchoolWebsitePreview(
         createdBy: context.actorId,
       },
     });
+    await tx.$executeRaw`
+      UPDATE "website_preview_tokens"
+      SET "expires_at" = clock_timestamp() + INTERVAL '30 minutes'
+      WHERE "id" = ${tokenRecord.id}::uuid
+        AND "school_id" = ${context.schoolId}::uuid
+    `;
 
     await writeAuditEvent(tx, context, {
       action: "website.preview.created",
       entityType: "WebsitePreviewToken",
       entityId: tokenRecord.id,
-      metadata: { releaseId, pageSlug },
+      metadata: { ...(releaseId ? { releaseId } : {}), pageSlug },
     });
 
     return {

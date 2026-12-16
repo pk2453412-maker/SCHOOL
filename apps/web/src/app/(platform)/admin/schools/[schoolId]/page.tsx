@@ -13,6 +13,8 @@ import {
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getPlatformSchoolDetail } from "@/server/platform/platform-reporting.service";
+import { ActivateSchoolAction } from "@/features/platform/activate-school-action";
+import { ApplyPlanFeaturesAction } from "@/features/platform/apply-plan-features-action";
 
 function statusVariant(status: string) {
   if (status === "ACTIVE" || status === "TRIAL") return "success" as const;
@@ -38,7 +40,10 @@ export default async function PlatformSchoolDetailPage({
 }) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <PageContainer><AccessDeniedState /></PageContainer>;
-  const permission = await authorizePlatformPermission({ actor, permission: "platform.schools.view" });
+  const [permission, createPermission] = await Promise.all([
+    authorizePlatformPermission({ actor, permission: "platform.schools.view" }),
+    authorizePlatformPermission({ actor, permission: "platform.schools.create" }),
+  ]);
   if (!permission.allowed || permission.scope !== "PLATFORM") {
     return <PageContainer><AccessDeniedState /></PageContainer>;
   }
@@ -61,7 +66,14 @@ export default async function PlatformSchoolDetailPage({
       <PageHeader
         title={school.name}
         description={`${school.schoolCode} · ${school.slug}`}
-        actions={<Badge variant={statusVariant(school.status)}>{school.status}</Badge>}
+        actions={(
+          <div className="flex items-center gap-3">
+            <Badge variant={statusVariant(school.status)}>{school.status}</Badge>
+            {school.status === "PENDING" && createPermission.allowed && createPermission.scope === "PLATFORM"
+              ? <ActivateSchoolAction schoolId={school.id} />
+              : null}
+          </div>
+        )}
       />
 
       <section className="grid gap-4 lg:grid-cols-2">
@@ -150,6 +162,14 @@ export default async function PlatformSchoolDetailPage({
                 ))}
               </ul>
             ) : <p className="text-sm text-muted-foreground">No features are currently enabled.</p>}
+            {createPermission.allowed && createPermission.scope === "PLATFORM" ? (
+              <div className="space-y-2 border-t pt-4">
+                <ApplyPlanFeaturesAction schoolId={school.id} />
+                <p className="text-xs text-muted-foreground">
+                  This removes local feature overrides only for modules included in the current active or trial plan. Subscription entitlements remain the source of access.
+                </p>
+              </div>
+            ) : null}
             <div className="grid gap-4 sm:grid-cols-2">
               <Detail label="Created" value={new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(school.createdAt))} />
               <Detail label="Last updated" value={new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(school.updatedAt))} />

@@ -83,18 +83,23 @@ export async function writeAuditEvent(
     }
   }
 
-  await transaction.auditLog.create({
-    data: {
-      schoolId: context.schoolId,
-      branchId: context.branchId,
-      actorId: context.actorId,
-      requestId: context.requestId,
-      action: event.action,
-      entityType: event.entityType,
-      entityId: event.entityId,
-      metadata: event.metadata,
-    },
-  });
+  await transaction.$executeRaw`
+    INSERT INTO "audit_logs" (
+      "id", "school_id", "branch_id", "actor_id", "request_id",
+      "action", "entity_type", "entity_id", "metadata", "created_at"
+    ) VALUES (
+      ${randomUUID()}::uuid,
+      ${context.schoolId}::uuid,
+      ${context.branchId ?? null}::uuid,
+      ${context.actorId ?? null}::uuid,
+      ${context.requestId ?? null},
+      ${event.action},
+      ${event.entityType},
+      ${event.entityId ?? null},
+      ${JSON.stringify(event.metadata)}::jsonb,
+      CURRENT_TIMESTAMP
+    )
+  `;
 }
 
 export async function writePlatformAuditEvent(
@@ -127,15 +132,22 @@ export async function writePlatformAuditEvent(
       throw new Error(`Sensitive audit metadata is not allowed: ${key}`);
     }
   }
-  await transaction.auditLog.create({
-    data: {
-      id: randomUUID(),
-      actorId: validatedContext.actorId,
-      requestId: validatedContext.requestId,
-      action: event.action,
-      entityType: event.entityType,
-      entityId: event.entityId,
-      metadata: event.metadata,
-    },
-  });
+  // audit_logs is append-only for the runtime role. Prisma's create() adds a
+  // RETURNING clause, which also requires SELECT and defeats that narrow grant.
+  // Keep the platform transaction guard above, then issue INSERT without
+  // returning the newly inserted row.
+  await transaction.$executeRaw`
+    INSERT INTO "audit_logs" (
+      "id", "actor_id", "request_id", "action", "entity_type", "entity_id", "metadata", "created_at"
+    ) VALUES (
+      ${randomUUID()}::uuid,
+      ${validatedContext.actorId}::uuid,
+      ${validatedContext.requestId ?? null},
+      ${event.action},
+      ${event.entityType},
+      ${event.entityId ?? null},
+      ${JSON.stringify(event.metadata)}::jsonb,
+      CURRENT_TIMESTAMP
+    )
+  `;
 }

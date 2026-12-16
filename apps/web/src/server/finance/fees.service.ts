@@ -22,6 +22,7 @@ import {
   evaluateRefundRequest,
   evaluateScholarshipAward,
   filterEligibleStructureItemsForStudent,
+  feeAssignmentIdempotencyKey,
   formatMinorUnits,
   generateInstallmentSchedule,
   invoiceIdempotencyKey,
@@ -71,9 +72,11 @@ export async function listFeeCategoriesAndStructures(options?: {
 }) {
   return runFinanceTransaction(["school.fees.view", "fees.view"], async (tx, scope) => {
     await ensureSchoolFinanceBaselineInTx(tx, scope.schoolId, scope.currency);
-    const [categories, structures, discounts, scholarships, lateRules] = await Promise.all([
-      tx.feeCategory.findMany({ where: { schoolId: scope.schoolId }, orderBy: { code: "asc" } }),
-      tx.feeStructure.findMany({
+    const categories = await tx.feeCategory.findMany({
+      where: { schoolId: scope.schoolId },
+      orderBy: { code: "asc" },
+    });
+    const structures = await tx.feeStructure.findMany({
         where: {
           schoolId: scope.schoolId,
           ...(options?.academicSessionId ? { academicSessionId: options.academicSessionId } : {}),
@@ -87,14 +90,13 @@ export async function listFeeCategoriesAndStructures(options?: {
           branch: true,
         },
         orderBy: { createdAt: "desc" },
-      }),
-      tx.feeDiscount.findMany({ where: { schoolId: scope.schoolId }, orderBy: { code: "asc" } }),
-      tx.scholarship.findMany({ where: { schoolId: scope.schoolId }, orderBy: { code: "asc" } }),
-      tx.lateFeeRule.findMany({
-        where: { schoolId: scope.schoolId },
-        orderBy: { createdAt: "desc" },
-      }),
-    ]);
+      });
+    const discounts = await tx.feeDiscount.findMany({ where: { schoolId: scope.schoolId }, orderBy: { code: "asc" } });
+    const scholarships = await tx.scholarship.findMany({ where: { schoolId: scope.schoolId }, orderBy: { code: "asc" } });
+    const lateRules = await tx.lateFeeRule.findMany({
+      where: { schoolId: scope.schoolId },
+      orderBy: { createdAt: "desc" },
+    });
 
     return serializeBigIntFields({
       currency: scope.currency,
@@ -353,7 +355,6 @@ export async function assignFeeStructureToStudents(input: {
           where: {
             schoolId: scope.schoolId,
             academicSessionId: input.academicSessionId,
-            structureId: structure.id,
           },
         },
       },
@@ -375,17 +376,33 @@ export async function assignFeeStructureToStudents(input: {
           "ENROLLMENT_MISSING",
         );
       }
+      const existingAssignment = learner.feeAssignments[0];
+      if (existingAssignment) {
+        if (existingAssignment.structureId !== structure.id || existingAssignment.status !== "ACTIVE") {
+          throw new FinanceServiceError(
+            `An active-session fee assignment already exists for admission ${learner.admissionNumber}.`,
+            409,
+            "FEE_ASSIGNMENT_EXISTS",
+          );
+        }
+        assignedResults.push(existingAssignment);
+        continue;
+      }
       verifyStudentFeeAssignmentEligibility({
         studentStatus: learner.status,
         studentSchoolId: learner.schoolId,
         structureSchoolId: structure.schoolId,
         academicSessionId: enrollment.academicSessionId,
         structureSessionId: structure.academicSessionId,
-        alreadyAssignedCount: learner.feeAssignments.length,
+          alreadyAssignedCount: 0,
       });
 
       const assignmentId = randomUUID();
-      const idempKey = `ASSIGN:${scope.schoolId}:${input.academicSessionId}:${learner.id}:${structure.id}`;
+      const idempKey = feeAssignmentIdempotencyKey({
+        studentId: learner.id,
+        academicSessionId: input.academicSessionId,
+        structureId: structure.id,
+      });
       const assignment = await tx.studentFeeAssignment.create({
         data: {
           id: assignmentId,
@@ -655,20 +672,25 @@ export async function generateFeeInvoicesForAssignments(input: {
             postedJournalId,
             issuedByUserId: scope.actorId,
             issuedAt: input.issueImmediately !== false ? new Date() : null,
-            items: {
-              create: invoiceLinesData.map((l) => ({
-                schoolId: scope.schoolId,
-                feeCategoryId: l.feeCategoryId,
-                description: l.description,
-                quantity: 1,
-                unitAmountMinor: l.unitAmountMinor,
-                discountMinor: l.discountMinor,
-                amountMinor: l.amountMinor,
-              })),
-            },
           },
         });
-        createdInvoices.push(invoice);
+        await tx.studentFeeInvoiceItem.createMany({
+          data: invoiceLinesData.map((l) => ({
+            schoolId: scope.schoolId,
+            invoiceId: invoice.id,
+            feeCategoryId: l.feeCategoryId,
+            description: l.description,
+            quantity: 1,
+            unitAmountMinor: l.unitAmountMinor,
+            discountMinor: l.discountMinor,
+            amountMinor: l.amountMinor,
+          })),
+        });
+        const invoiceWithItems = await tx.studentFeeInvoice.findUniqueOrThrow({
+          where: { id_schoolId: { id: invoice.id, schoolId: scope.schoolId } },
+          include: { items: true },
+        });
+        createdInvoices.push(invoiceWithItems);
       }
 
       await invalidateFinanceAndDashboardCaches(scope.schoolId);
@@ -794,7 +816,7 @@ export async function collectOrRecordStudentFeePaymentInTx(
     ((input.method === "UPI" || input.method === "BANK_TRANSFER") && !input.verifyImmediately);
 
   const paymentId = randomUUID();
-  const payment = await tx.feePayment.create({
+  const paymentRow = await tx.feePayment.create({
     data: {
       id: paymentId,
       schoolId: scope.schoolId,
@@ -816,15 +838,21 @@ export async function collectOrRecordStudentFeePaymentInTx(
       verifiedAt: isClaimedOnly ? null : new Date(),
       verifiedByUserId: isClaimedOnly ? null : scope.actorId,
       createdByUserId: scope.actorId,
-      allocations: {
-        create: allocPlan.allocations.map((a) => ({
-          schoolId: scope.schoolId,
-          invoiceId: a.invoiceId,
-          feeCategoryId: a.feeCategoryId,
-          amountMinor: a.allocatedMinor,
-        })),
-      },
     },
+  });
+  if (allocPlan.allocations.length > 0) {
+    await tx.feePaymentAllocation.createMany({
+      data: allocPlan.allocations.map((a) => ({
+        schoolId: scope.schoolId,
+        paymentId: paymentRow.id,
+        invoiceId: a.invoiceId,
+        feeCategoryId: a.feeCategoryId,
+        amountMinor: a.allocatedMinor,
+      })),
+    });
+  }
+  const payment = await tx.feePayment.findUniqueOrThrow({
+    where: { id_schoolId: { id: paymentRow.id, schoolId: scope.schoolId } },
     include: { allocations: true },
   });
 

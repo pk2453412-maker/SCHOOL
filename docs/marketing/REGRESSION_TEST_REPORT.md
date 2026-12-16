@@ -13,3 +13,11 @@
 | Interactive browser audit | Local in-app browser | All seven guided product stops have one main and one page-level h1. Template About navigation stayed inside the preview. |
 
 The Next build and standalone TypeScript check required a bounded 8 GB Node heap in this workspace; default 4 GB workers previously ran out of heap without emitting TypeScript diagnostics. Existing unrelated white-label changes and merge conflicts were not reset, and their full regression status is outside this report.
+
+## Post-sync verification — 16 December 2026
+
+After syncing `main` to `2b1ae60166fb128442f3a56fc03b08d2cd94e079`, the marketing suite was rerun: **10 files / 72 tests passed, 0 failed**. `pnpm --filter @arclivo/web typecheck` exited 0.
+
+The first production build attempt compiled but its TypeScript worker exhausted the default 4 GB heap. Retrying with `NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter @arclivo/web build` exited 0: compilation, TypeScript, all **326/326** static pages, page optimization, and build trace collection completed. This is a build check; it does not measure live performance or prove production readiness.
+
+The local review server was not listening on port 3000 during this verification. No new browser route sweep, accessibility scan, screenshot capture, Search Console check, or staging check was performed. Earlier evidence and limitations above remain historical and are not represented as newly repeated checks.

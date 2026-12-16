@@ -139,15 +139,17 @@ export async function createSchoolSupportTicket(actor: VerifiedSchoolActor, inpu
         source: "SCHOOL_PORTAL",
         relatedResourceRef: idempotencyKey,
         lastActivityAt: now,
-        messages: {
-          create: {
-            id: randomUUID(),
-            authorId: context.actorId,
-            authorType: "CUSTOMER",
-            visibility: "PUBLIC",
-            body: sanitizeSupportText(parsed.data.description),
-          },
-        },
+      },
+    });
+    await tx.ticketMessage.create({
+      data: {
+        id: randomUUID(),
+        ticketId,
+        schoolId: context.schoolId,
+        authorId: context.actorId,
+        authorType: "CUSTOMER",
+        visibility: "PUBLIC",
+        body: sanitizeSupportText(parsed.data.description),
       },
     });
     await tx.ticketStatusHistory.create({

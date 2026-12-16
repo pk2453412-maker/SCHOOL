@@ -278,22 +278,26 @@ export async function postSystemJournalInTx(
       createdByUserId: scope.actorId,
       approvedByUserId: input.approvedByUserId ?? scope.actorId,
       postedAt: new Date(),
-      lines: {
-        create: numbered.map((l) => ({
-          schoolId: scope.schoolId,
-          lineNumber: l.lineNumber,
-          accountId: l.accountId,
-          branchId: l.branchId ?? input.branchId ?? null,
-          costCenterId: l.costCenterId ?? input.costCenterId ?? null,
-          accountCodeSnapshot: l.accountCode,
-          accountNameSnapshot: l.accountName,
-          description: l.description ?? input.description.slice(0, 240),
-          currency: scope.currency,
-          debitMinor: l.debitMinor,
-          creditMinor: l.creditMinor,
-        })),
-      },
     },
+  });
+  await tx.accountingJournalLine.createMany({
+    data: numbered.map((l) => ({
+      schoolId: scope.schoolId,
+      journalId: journal.id,
+      lineNumber: l.lineNumber,
+      accountId: l.accountId,
+      branchId: l.branchId ?? input.branchId ?? null,
+      costCenterId: l.costCenterId ?? input.costCenterId ?? null,
+      accountCodeSnapshot: l.accountCode,
+      accountNameSnapshot: l.accountName,
+      description: l.description ?? input.description.slice(0, 240),
+      currency: scope.currency,
+      debitMinor: l.debitMinor,
+      creditMinor: l.creditMinor,
+    })),
+  });
+  const journalWithLines = await tx.accountingJournal.findUniqueOrThrow({
+    where: { id: journal.id },
     include: { lines: true },
   });
 
@@ -314,7 +318,7 @@ export async function postSystemJournalInTx(
     });
   }
 
-  return journal;
+  return journalWithLines;
 }
 
 export async function listFinancialYearsAndPeriods() {

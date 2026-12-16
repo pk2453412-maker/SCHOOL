@@ -294,32 +294,30 @@ export async function resolveSchoolWorkspaceContext(options?: {
       prisma,
       { schoolId: actor.schoolId, actorId: actor.userId },
       async (tx) => {
-        const [school, membership] = await Promise.all([
-          tx.school.findUnique({
-            where: { id: actor.schoolId! },
-            include: {
-              profile: true,
-              settings: true,
+        const school = await tx.school.findUnique({
+          where: { id: actor.schoolId! },
+          include: {
+            profile: true,
+            settings: true,
+          },
+        });
+        const membership = await tx.schoolMembership.findFirst({
+          where: {
+            id: actor.membershipId!,
+            schoolId: actor.schoolId!,
+            userId: actor.userId,
+          },
+          include: {
+            user: {
+              select: { id: true, displayName: true, email: true, status: true },
             },
-          }),
-          tx.schoolMembership.findFirst({
-            where: {
-              id: actor.membershipId!,
-              schoolId: actor.schoolId!,
-              userId: actor.userId,
+            branches: {
+              where: { isActive: true, branch: { isActive: true } },
+              include: { branch: true },
+              orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
             },
-            include: {
-              user: {
-                select: { id: true, displayName: true, email: true, status: true },
-              },
-              branches: {
-                where: { isActive: true, branch: { isActive: true } },
-                include: { branch: true },
-                orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
-              },
-            },
-          }),
-        ]);
+          },
+        });
 
         if (!school || school.status === "ARCHIVED") {
           return {
@@ -338,25 +336,16 @@ export async function resolveSchoolWorkspaceContext(options?: {
           };
         }
 
-        const [
-          authSummary,
-          allSchoolBranches,
-          allAcademicSessions,
-          workspacePrefRows,
-          favoriteRows,
-          unreadCountRows,
-          activeSubscription,
-        ] = await Promise.all([
-          getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor!),
-          tx.branch.findMany({
-            where: { schoolId: school.id, isActive: true },
-            orderBy: [{ isPrimary: "desc" }, { name: "asc" }],
-          }),
-          tx.academicSession.findMany({
-            where: { schoolId: school.id },
-            orderBy: [{ isCurrent: "desc" }, { startDate: "desc" }],
-          }),
-          tx.$queryRaw<
+        const authSummary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor!);
+        const allSchoolBranches = await tx.branch.findMany({
+          where: { schoolId: school.id, isActive: true },
+          orderBy: [{ isPrimary: "desc" }, { name: "asc" }],
+        });
+        const allAcademicSessions = await tx.academicSession.findMany({
+          where: { schoolId: school.id },
+          orderBy: [{ isCurrent: "desc" }, { startDate: "desc" }],
+        });
+        const workspacePrefRows = await tx.$queryRaw<
             Array<{
               selected_branch_id: string | null;
               selected_academic_session_id: string | null;
@@ -368,44 +357,43 @@ export async function resolveSchoolWorkspaceContext(options?: {
             FROM "user_workspace_preferences"
             WHERE "school_id" = ${school.id}::uuid AND "user_id" = ${actor!.userId}::uuid
             LIMIT 1
-          `.catch(() => []),
-          tx.$queryRaw<Array<{ module_key: string }>>`
+          `.catch(() => []);
+        const favoriteRows = await tx.$queryRaw<Array<{ module_key: string }>>`
             SELECT "module_key" FROM "user_favorite_navigation"
             WHERE "school_id" = ${school.id}::uuid AND "membership_id" = ${actor!.membershipId!}::uuid
             ORDER BY "sort_order" ASC, "created_at" ASC
             LIMIT 12
-          `.catch(() => []),
-          tx.$queryRaw<Array<{ cnt: bigint }>>`
+          `.catch(() => []);
+        const unreadCountRows = await tx.$queryRaw<Array<{ cnt: bigint }>>`
             SELECT COUNT(*)::bigint AS cnt FROM "school_notifications"
             WHERE "school_id" = ${school.id}::uuid
               AND "recipient_user_id" = ${actor!.userId}::uuid
               AND "read_at" IS NULL
-          `.catch(() => [{ cnt: 0n }]),
-          tx.schoolSubscription.findFirst({
-            where: {
-              schoolId: school.id,
-              status: {
-                in: [
-                  "TRIALING",
-                  "PENDING_PAYMENT",
-                  "ACTIVE",
-                  "PAST_DUE",
-                  "GRACE_PERIOD",
-                  "SUSPENDED",
-                ],
+          `.catch(() => [{ cnt: 0n }]);
+        const activeSubscription = await tx.schoolSubscription.findFirst({
+          where: {
+            schoolId: school.id,
+            status: {
+              in: [
+                "TRIALING",
+                "PENDING_PAYMENT",
+                "ACTIVE",
+                "PAST_DUE",
+                "GRACE_PERIOD",
+                "SUSPENDED",
+              ],
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          include: {
+            planVersion: {
+              select: {
+                configuration: true,
+                plan: { select: { code: true } },
               },
             },
-            orderBy: { createdAt: "desc" },
-            include: {
-              planVersion: {
-                select: {
-                  configuration: true,
-                  plan: { select: { code: true } },
-                },
-              },
-            },
-          }),
-        ]);
+          },
+        });
 
         // Determine authorized branches strictly from RBAC + BranchMembership
         const preliminaryPerms = buildEffectivePermissionSets(
@@ -674,12 +662,10 @@ export async function switchSchoolSessionPreference(
       actorMembershipId: actor.membershipId,
     },
     async (tx) => {
-      const [session, authSummary] = await Promise.all([
-        tx.academicSession.findFirst({
-          where: { id: cleanId.data, schoolId: actor.schoolId! },
-        }),
-        getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor),
-      ]);
+      const session = await tx.academicSession.findFirst({
+        where: { id: cleanId.data, schoolId: actor.schoolId! },
+      });
+      const authSummary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
 
       if (!session) {
         throw new WorkspaceError("Academic session not found in this school.", 404, "NOT_FOUND");

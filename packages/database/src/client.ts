@@ -17,8 +17,8 @@ function createPrismaClient() {
   const pool = new Pool({
     connectionString: DATABASE_URL,
     max: 10,
-    connectionTimeoutMillis: 1500,
-    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
   });
   pool.on("error", () => {
     console.error("PostgreSQL connection pool reported an error.");

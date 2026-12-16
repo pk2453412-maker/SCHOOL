@@ -86,10 +86,10 @@ export async function getWebsiteEntitlementsInTransaction(
   };
 
   const hasActiveSubscription =
-    Boolean(subscription) && activeSubscriptionStatuses.has(subscription!.status);
+    Boolean(subscription && activeSubscriptionStatuses.has(subscription.status));
 
   const parsedConfig = subscription
-    ? limitConfigSchema.safeParse(subscription.planVersion.configuration)
+    ? limitConfigSchema.safeParse(subscription.planVersion?.configuration)
     : null;
   const planFeatures = new Set(parsedConfig?.success ? parsedConfig.data.features : []);
   const limits = parsedConfig?.success ? parsedConfig.data.limits : {};
@@ -101,7 +101,7 @@ export async function getWebsiteEntitlementsInTransaction(
       : builderOverride === true ||
         (hasActiveSubscription && (planFeatures.has("website-builder") || Boolean(limits.websites)));
 
-  const planCode = subscription?.planVersion.plan.code ?? null;
+  const planCode = subscription?.planVersion?.plan?.code ?? null;
   const premiumOverride = featureOverride("premium-website-components");
   const maxPages = parseNullableIntLimit(limits.websitePages);
   const maxWebsites = parseNullableIntLimit(limits.websites);

@@ -18,7 +18,7 @@ function getAuthPrisma(): PrismaClient {
   const pool = new Pool({
     connectionString: env.AUTH_RESOLVER_DATABASE_URL,
     max: 5,
-    connectionTimeoutMillis: 1500,
+    connectionTimeoutMillis: 10_000,
   });
   return new PrismaClient({ adapter: new PrismaPg(pool) });
 }
@@ -278,17 +278,20 @@ export async function authenticateLogin(input: unknown, request: {
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
-    await prisma.auditLog.create({
-      data: {
-        id: randomUUID(),
-        schoolId: membership?.schoolId ?? schoolId,
-        actorId: user.id,
-        action: "authentication.login",
-        entityType: "auth_session",
-        entityId: session.sessionId,
-        metadata: { deviceType: parsed.deviceType, context: parsed.context },
-      },
-    });
+    await prisma.$executeRaw`
+      INSERT INTO "audit_logs" (
+        "id", "school_id", "actor_id", "action", "entity_type", "entity_id", "metadata", "created_at"
+      ) VALUES (
+        ${randomUUID()}::uuid,
+        ${membership?.schoolId ?? schoolId}::uuid,
+        ${user.id}::uuid,
+        'authentication.login',
+        'auth_session',
+        ${session.sessionId},
+        ${JSON.stringify({ deviceType: parsed.deviceType, context: parsed.context })}::jsonb,
+        CURRENT_TIMESTAMP
+      )
+    `;
     return { session };
   } finally {
     await prisma.$disconnect();

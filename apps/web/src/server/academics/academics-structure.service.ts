@@ -170,10 +170,10 @@ export async function listAcademicClasses(filters?: {
         ORDER BY c."display_order" ASC, c."name" ASC
       `;
 
-      return classes.map((c) => ({
-        ...c,
-        sectionCount: Number(c.section_count),
-        enrolledCount: Number(c.enrolled_count),
+      return classes.map(({ section_count, enrolled_count, ...academicClass }) => ({
+        ...academicClass,
+        sectionCount: Number(section_count),
+        enrolledCount: Number(enrolled_count),
       }));
     },
     { allowSuspendedSchoolReadOnly: true, requestedBranchId: filters?.branchId },

@@ -18,6 +18,22 @@ import { applyTenantContext } from "../tenant/tenant-transaction";
 const schoolInputSchema = z
   .object({
     name: z.string().trim().min(2).max(200),
+    schoolCode: z
+      .string()
+      .trim()
+      .min(1)
+      .max(32)
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .transform((value) => value.toUpperCase())
+      .optional(),
+    slug: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1)
+      .max(63)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .optional(),
     legalName: z.string().trim().max(240).optional(),
     schoolType: z.enum(["PUBLIC", "PRIVATE", "CHARTER", "INTERNATIONAL", "OTHER"]).optional(),
     registrationNumber: z.string().trim().max(100).optional(),
@@ -30,27 +46,89 @@ const schoolInputSchema = z
     city: z.string().trim().max(120).optional(),
     stateProvince: z.string().trim().max(120).optional(),
     postalCode: z.string().trim().max(24).optional(),
-    countryCode: z.string().trim().regex(/^[A-Za-z]{2}$/).transform((value) => value.toUpperCase()).optional(),
+    countryCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{2}$/)
+      .transform((value) => value.toUpperCase())
+      .optional(),
     establishmentYear: z.number().int().min(1000).max(9999).optional(),
+    tagline: z.string().trim().max(240).optional(),
+    brandColors: z
+      .object({
+        primary: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+        secondary: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+        accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+      })
+      .strict()
+      .default({ primary: "#172554", secondary: "#3156D8", accent: "#D4A853" }),
+    additionalBranches: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(2).max(200),
+            code: z
+              .string()
+              .trim()
+              .min(1)
+              .max(32)
+              .regex(/^[A-Za-z0-9_-]+$/)
+              .transform((value) => value.toUpperCase()),
+          })
+          .strict(),
+      )
+      .max(12)
+      .default([]),
     timezone: z.string().trim().min(1).max(64).default("UTC"),
     language: z.string().trim().min(2).max(16).default("en"),
-    currency: z.string().trim().regex(/^[A-Za-z]{3}$/).transform((value) => value.toUpperCase()).default("USD"),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{3}$/)
+      .transform((value) => value.toUpperCase())
+      .default("USD"),
     branchName: z.string().trim().min(2).max(200).default("Main Branch"),
-    branchCode: z.string().trim().min(1).max(32).regex(/^[A-Za-z0-9_-]+$/).default("MAIN"),
+    branchCode: z
+      .string()
+      .trim()
+      .min(1)
+      .max(32)
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .default("MAIN"),
   })
   .strict()
   .superRefine((school, context) => {
     try {
       new Intl.DateTimeFormat("en", { timeZone: school.timezone });
     } catch {
-      context.addIssue({ code: "custom", path: ["timezone"], message: "A valid IANA timezone is required" });
+      context.addIssue({
+        code: "custom",
+        path: ["timezone"],
+        message: "A valid IANA timezone is required",
+      });
+    }
+    const branchCodes = [
+      school.branchCode.toUpperCase(),
+      ...school.additionalBranches.map((branch) => branch.code),
+    ];
+    if (new Set(branchCodes).size !== branchCodes.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["additionalBranches"],
+        message: "Branch codes must be unique within the school",
+      });
     }
   });
 
 const academicSessionSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
-    code: z.string().trim().min(1).max(32).regex(/^[A-Za-z0-9_-]+$/),
+    code: z
+      .string()
+      .trim()
+      .min(1)
+      .max(32)
+      .regex(/^[A-Za-z0-9_-]+$/),
     startDate: z.iso.date(),
     endDate: z.iso.date(),
   })
@@ -62,33 +140,178 @@ const academicSessionSchema = z
 
 const provisioningInputSchema = z
   .object({
-    idempotencyKey: z.string().trim().min(16).max(128).regex(/^[A-Za-z0-9._:-]+$/),
+    idempotencyKey: z
+      .string()
+      .trim()
+      .min(16)
+      .max(128)
+      .regex(/^[A-Za-z0-9._:-]+$/),
     school: schoolInputSchema,
     academicSession: academicSessionSchema,
   })
   .strict();
 
 const defaultWebsitePages = [
-  { slug: "/", title: "Home", kind: "HOME" as const, pageType: "home", layout: "hero-first", isSystem: false },
-  { slug: "/about", title: "About", kind: "STANDARD" as const, pageType: "about", layout: "editorial", isSystem: false },
-  { slug: "/principal-message", title: "Principal's Message", kind: "STANDARD" as const, pageType: "principal-message", layout: "editorial", isSystem: false },
-  { slug: "/management", title: "Management", kind: "STANDARD" as const, pageType: "management", layout: "standard", isSystem: false },
-  { slug: "/teachers", title: "Teachers", kind: "STANDARD" as const, pageType: "teachers", layout: "grid", isSystem: false },
-  { slug: "/academics", title: "Academics", kind: "STANDARD" as const, pageType: "academics", layout: "grid", isSystem: false },
-  { slug: "/admissions", title: "Admissions", kind: "STANDARD" as const, pageType: "admissions", layout: "sidebar", isSystem: false },
-  { slug: "/online-application", title: "Online Application", kind: "STANDARD" as const, pageType: "online-application", layout: "narrow", isSystem: false },
-  { slug: "/facilities", title: "Facilities", kind: "STANDARD" as const, pageType: "facilities", layout: "grid", isSystem: false },
-  { slug: "/fee-structure", title: "Fee Structure", kind: "STANDARD" as const, pageType: "fee-structure", layout: "narrow", isSystem: false },
-  { slug: "/gallery", title: "Gallery", kind: "STANDARD" as const, pageType: "gallery", layout: "standard", isSystem: false },
-  { slug: "/events", title: "Events", kind: "STANDARD" as const, pageType: "events", layout: "grid", isSystem: false },
-  { slug: "/notices", title: "Notices", kind: "STANDARD" as const, pageType: "notices", layout: "standard", isSystem: false },
-  { slug: "/achievements", title: "Achievements", kind: "STANDARD" as const, pageType: "achievements", layout: "grid", isSystem: false },
-  { slug: "/calendar", title: "School Calendar", kind: "STANDARD" as const, pageType: "calendar", layout: "standard", isSystem: false },
-  { slug: "/contact", title: "Contact", kind: "STANDARD" as const, pageType: "contact", layout: "standard", isSystem: false },
-  { slug: "/mandatory-disclosure", title: "Mandatory Disclosure", kind: "SYSTEM" as const, pageType: "mandatory-disclosure", layout: "narrow", isSystem: true },
-  { slug: "/downloads", title: "Downloads", kind: "STANDARD" as const, pageType: "downloads", layout: "narrow", isSystem: false },
-  { slug: "/privacy-policy", title: "Privacy Policy", kind: "SYSTEM" as const, pageType: "privacy-policy", layout: "narrow", isSystem: true },
-  { slug: "/login", title: "Login", kind: "SYSTEM" as const, pageType: "custom", layout: "narrow", isSystem: true },
+  {
+    slug: "/",
+    title: "Home",
+    kind: "HOME" as const,
+    pageType: "home",
+    layout: "hero-first",
+    isSystem: false,
+  },
+  {
+    slug: "/about",
+    title: "About",
+    kind: "STANDARD" as const,
+    pageType: "about",
+    layout: "editorial",
+    isSystem: false,
+  },
+  {
+    slug: "/principal-message",
+    title: "Principal's Message",
+    kind: "STANDARD" as const,
+    pageType: "principal-message",
+    layout: "editorial",
+    isSystem: false,
+  },
+  {
+    slug: "/management",
+    title: "Management",
+    kind: "STANDARD" as const,
+    pageType: "management",
+    layout: "standard",
+    isSystem: false,
+  },
+  {
+    slug: "/teachers",
+    title: "Teachers",
+    kind: "STANDARD" as const,
+    pageType: "teachers",
+    layout: "grid",
+    isSystem: false,
+  },
+  {
+    slug: "/academics",
+    title: "Academics",
+    kind: "STANDARD" as const,
+    pageType: "academics",
+    layout: "grid",
+    isSystem: false,
+  },
+  {
+    slug: "/admissions",
+    title: "Admissions",
+    kind: "STANDARD" as const,
+    pageType: "admissions",
+    layout: "sidebar",
+    isSystem: false,
+  },
+  {
+    slug: "/online-application",
+    title: "Online Application",
+    kind: "STANDARD" as const,
+    pageType: "online-application",
+    layout: "narrow",
+    isSystem: false,
+  },
+  {
+    slug: "/facilities",
+    title: "Facilities",
+    kind: "STANDARD" as const,
+    pageType: "facilities",
+    layout: "grid",
+    isSystem: false,
+  },
+  {
+    slug: "/fee-structure",
+    title: "Fee Structure",
+    kind: "STANDARD" as const,
+    pageType: "fee-structure",
+    layout: "narrow",
+    isSystem: false,
+  },
+  {
+    slug: "/gallery",
+    title: "Gallery",
+    kind: "STANDARD" as const,
+    pageType: "gallery",
+    layout: "standard",
+    isSystem: false,
+  },
+  {
+    slug: "/events",
+    title: "Events",
+    kind: "STANDARD" as const,
+    pageType: "events",
+    layout: "grid",
+    isSystem: false,
+  },
+  {
+    slug: "/notices",
+    title: "Notices",
+    kind: "STANDARD" as const,
+    pageType: "notices",
+    layout: "standard",
+    isSystem: false,
+  },
+  {
+    slug: "/achievements",
+    title: "Achievements",
+    kind: "STANDARD" as const,
+    pageType: "achievements",
+    layout: "grid",
+    isSystem: false,
+  },
+  {
+    slug: "/calendar",
+    title: "School Calendar",
+    kind: "STANDARD" as const,
+    pageType: "calendar",
+    layout: "standard",
+    isSystem: false,
+  },
+  {
+    slug: "/contact",
+    title: "Contact",
+    kind: "STANDARD" as const,
+    pageType: "contact",
+    layout: "standard",
+    isSystem: false,
+  },
+  {
+    slug: "/mandatory-disclosure",
+    title: "Mandatory Disclosure",
+    kind: "SYSTEM" as const,
+    pageType: "mandatory-disclosure",
+    layout: "narrow",
+    isSystem: true,
+  },
+  {
+    slug: "/downloads",
+    title: "Downloads",
+    kind: "STANDARD" as const,
+    pageType: "downloads",
+    layout: "narrow",
+    isSystem: false,
+  },
+  {
+    slug: "/privacy-policy",
+    title: "Privacy Policy",
+    kind: "SYSTEM" as const,
+    pageType: "privacy-policy",
+    layout: "narrow",
+    isSystem: true,
+  },
+  {
+    slug: "/login",
+    title: "Login",
+    kind: "SYSTEM" as const,
+    pageType: "custom",
+    layout: "narrow",
+    isSystem: true,
+  },
 ] as const;
 
 export interface ProvisionedSchool {
@@ -101,6 +324,8 @@ export interface ProvisionedSchool {
 export interface ProvisioningOptions {
   platformDomain?: string;
   allowDevelopmentHostnames?: boolean;
+  actorId?: string;
+  platformMembershipId?: string;
 }
 
 function stableSerialize(value: unknown): string {
@@ -180,6 +405,8 @@ function prepareProvisioningInput(input: unknown, options: ProvisioningOptions) 
   const academicSession = parsed.academicSession;
   const persistedInput = {
     name: school.name,
+    schoolCode: school.schoolCode ?? null,
+    slug: school.slug ?? null,
     legalName: school.legalName ?? null,
     schoolType: school.schoolType ?? null,
     registrationNumber: school.registrationNumber ?? null,
@@ -194,6 +421,9 @@ function prepareProvisioningInput(input: unknown, options: ProvisioningOptions) 
     postalCode: school.postalCode ?? null,
     countryCode: school.countryCode ?? null,
     establishmentYear: school.establishmentYear ?? null,
+    tagline: school.tagline ?? null,
+    brandColors: school.brandColors,
+    additionalBranches: school.additionalBranches,
     timezone: school.timezone,
     language: school.language,
     currency: school.currency,
@@ -233,12 +463,14 @@ export async function provisionSchoolInTransaction(
   }
 
   const schoolId = randomUUID();
-  const schoolCode = await nextPlatformNumber(transaction, {
-    seriesKey: "SCHOOL_CODE",
-    prefix: "SCH-",
-    padding: 6,
-  });
-  const slug = createSlug(prepared.school.name, schoolId);
+  const schoolCode =
+    prepared.school.schoolCode ??
+    (await nextPlatformNumber(transaction, {
+      seriesKey: "SCHOOL_CODE",
+      prefix: "SCH-",
+      padding: 6,
+    }));
+  const slug = prepared.school.slug ?? createSlug(prepared.school.name, schoolId);
   const domain = validateDomainRegistration(
     { hostname: `${slug}.${prepared.platformDomain}`, type: "PLATFORM_SUBDOMAIN" },
     prepared.platformDomain,
@@ -254,6 +486,8 @@ export async function provisionSchoolInTransaction(
   await applyTenantContext(transaction, {
     schoolId,
     requestId: prepared.requestKey,
+    ...(options.actorId ? { actorId: options.actorId } : {}),
+    ...(options.platformMembershipId ? { platformMembershipId: options.platformMembershipId } : {}),
   });
 
   await transaction.school.create({
@@ -305,6 +539,26 @@ export async function provisionSchoolInTransaction(
       countryCode: prepared.school.countryCode,
     },
   });
+  if (prepared.school.additionalBranches.length > 0) {
+    await transaction.branch.createMany({
+      data: prepared.school.additionalBranches.map((branch) => ({
+        schoolId,
+        code: branch.code,
+        name: branch.name,
+        isPrimary: false,
+        isActive: true,
+        timezone: prepared.school.timezone,
+        email: prepared.school.email,
+        phone: prepared.school.phone,
+        addressLine1: prepared.school.addressLine1,
+        addressLine2: prepared.school.addressLine2,
+        city: prepared.school.city,
+        stateProvince: prepared.school.stateProvince,
+        postalCode: prepared.school.postalCode,
+        countryCode: prepared.school.countryCode,
+      })),
+    });
+  }
   await transaction.academicSession.create({
     data: {
       schoolId,
@@ -341,15 +595,40 @@ export async function provisionSchoolInTransaction(
   await transaction.websiteSettings.create({
     data: {
       schoolId,
-      headerConfig: websiteHeaderConfigSchema.parse({ showLogo: false, showSchoolName: true }),
+      headerConfig: websiteHeaderConfigSchema.parse({
+        showLogo: false,
+        showSchoolName: true,
+        announcement: prepared.school.tagline,
+        topBarPhone: prepared.school.phone,
+        topBarEmail: prepared.school.email,
+      }),
       footerConfig: websiteFooterConfigSchema.parse({
         showAddress: Boolean(prepared.school.addressLine1 || prepared.school.city),
         showContactDetails: Boolean(prepared.school.email || prepared.school.phone),
+        description: prepared.school.tagline,
+        address:
+          [
+            prepared.school.addressLine1,
+            prepared.school.addressLine2,
+            prepared.school.city,
+            prepared.school.stateProvince,
+          ]
+            .filter(Boolean)
+            .join(", ")
+            .slice(0, 300) || undefined,
+        phone: prepared.school.phone,
+        email: prepared.school.email,
       }),
     },
   });
   await transaction.websiteTheme.create({
-    data: { schoolId, ...websiteThemeSchema.parse({ colors: {}, fonts: {} }) },
+    data: {
+      schoolId,
+      ...websiteThemeSchema.parse({
+        colors: prepared.school.brandColors,
+        fonts: { heading: "plus-jakarta", body: "inter" },
+      }),
+    },
   });
   await transaction.websitePage.createMany({
     data: defaultWebsitePages.map((page, index) => ({
@@ -411,7 +690,14 @@ export async function provisionSchoolInTransaction(
   });
   await writeAuditEvent(
     transaction,
-    { schoolId, requestId: prepared.requestKey },
+    {
+      schoolId,
+      requestId: prepared.requestKey,
+      ...(options.actorId ? { actorId: options.actorId } : {}),
+      ...(options.platformMembershipId
+        ? { platformMembershipId: options.platformMembershipId }
+        : {}),
+    },
     {
       action: "school.provisioned",
       entityType: "school",

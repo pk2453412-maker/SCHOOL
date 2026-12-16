@@ -349,7 +349,7 @@ export async function saveFinancePrivateFile(input: {
       mimeType: input.mimeType,
       sizeBytes: BigInt(input.data.length),
       visibility: "PRIVATE",
-      category: "FINANCE",
+      category: input.bucket === "receipts" ? "RECEIPTS" : "DOCUMENTS",
       lifecycleStatus: "ACTIVE",
     },
     select: { id: true, storageKey: true },

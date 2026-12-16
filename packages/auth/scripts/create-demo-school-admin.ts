@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { config as loadEnv } from "dotenv";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,22 +14,42 @@ if (process.env.NODE_ENV !== "development" || process.env.ALLOW_DEVELOPMENT_SEED
   throw new Error("Demo admin creation requires NODE_ENV=development and ALLOW_DEVELOPMENT_SEED=true");
 }
 
-const databaseUrl = process.env.PLATFORM_ADMIN_DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error("PLATFORM_ADMIN_DATABASE_URL is required for demo admin creation");
+const databaseUrl = process.env.DATABASE_URL;
+const databaseAdmin = process.env.POSTGRES_USER;
+const databaseAdminPassword = process.env.POSTGRES_PASSWORD;
+if (!databaseUrl || !databaseAdmin || !databaseAdminPassword) {
+  throw new Error("Local database admin configuration is required for demo admin creation");
 }
+const localDatabaseUrl = new URL(databaseUrl);
+if (
+  localDatabaseUrl.hostname !== "127.0.0.1" ||
+  localDatabaseUrl.port !== "55432" ||
+  localDatabaseUrl.pathname !== "/arclivo_school"
+) {
+  throw new Error("Demo admin creation accepts only the isolated local Arclivo test database");
+}
+localDatabaseUrl.username = databaseAdmin;
+localDatabaseUrl.password = databaseAdminPassword;
 
-const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 1500 });
+const pool = new Pool({ connectionString: localDatabaseUrl.toString(), max: 1, connectionTimeoutMillis: 1500 });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
-const schoolCode = "DEMO-SUNRISE";
-const email = "demo-admin@sunrise.example.com";
-const username = "demo-admin";
+const schoolCode = process.env.DEMO_SCHOOL_CODE?.trim().toUpperCase() ?? "SPS-DEMO-001";
+const email = process.env.DEMO_SCHOOL_ADMIN_EMAIL?.trim().toLowerCase() ?? "school-admin@sunrise-demo.local";
+const username = process.env.DEMO_SCHOOL_ADMIN_USERNAME?.trim().toLowerCase() ?? "school-admin";
 const password = `Test-${randomBytes(24).toString("base64url")}!`;
 const now = new Date();
+const credentialsFile = resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env.local-demo-accounts");
 
 try {
+  const administratorCheck = await prisma.$queryRaw<Array<{ is_superuser: boolean }>>`
+    SELECT rolsuper AS is_superuser FROM pg_roles WHERE rolname = current_user
+  `;
+  if (!administratorCheck[0]?.is_superuser) {
+    throw new Error("Demo admin creation requires the local PostgreSQL administrator account");
+  }
+
   const school = await prisma.school.findFirst({
-    where: { schoolCode, status: "ACTIVE" },
+    where: { schoolCode, status: { in: ["PENDING", "ACTIVE"] } },
     select: {
       id: true,
       branches: {
@@ -177,11 +198,22 @@ try {
     }
   });
 
-  console.info("Development demo school admin is ready. This generated password is shown only once:");
+  const existingLines = readFileSync(credentialsFile, "utf8")
+    .split(/\r?\n/)
+    .filter((line) => !line.startsWith("SUNRISE_SCHOOL_ADMIN_"));
+  writeFileSync(
+    credentialsFile,
+    `${existingLines.join("\n").replace(/\n+$/, "")}\n` +
+      `SUNRISE_SCHOOL_ADMIN_EMAIL=${email}\n` +
+      `SUNRISE_SCHOOL_ADMIN_USERNAME=${username}\n` +
+      `SUNRISE_SCHOOL_ADMIN_PASSWORD=${password}\n` +
+      `SUNRISE_SCHOOL_ADMIN_CODE=${schoolCode}\n`,
+    "utf8",
+  );
+  console.info("Development school administrator is ready; credentials were stored in the ignored .env.local-demo-accounts file.");
   console.info(`School code: ${schoolCode}`);
   console.info(`Email: ${email}`);
   console.info(`Username: ${username}`);
-  console.info(`Password: ${password}`);
 } finally {
   await prisma.$disconnect();
   await pool.end();

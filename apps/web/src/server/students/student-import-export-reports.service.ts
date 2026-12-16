@@ -77,20 +77,18 @@ export async function previewStudentImportUpload(input: {
     await assertStudentManagementEnabled(tx, scope.schoolId);
     if (input.defaultBranchId) assertBranchAuthorized(scope, input.defaultBranchId);
 
-    const [branches, sessions, capacity, existingAdmRows] = await Promise.all([
-      tx.$queryRaw<Array<{ id: string; code: string; name: string }>>`
+    const branches = await tx.$queryRaw<Array<{ id: string; code: string; name: string }>>`
         SELECT "id"::text, UPPER("code") AS "code", "name"
-        FROM "branches" WHERE "school_id" = ${scope.schoolId}::uuid AND "status"::text = 'ACTIVE'
-      `,
-      tx.$queryRaw<Array<{ id: string; code: string; name: string; is_locked: boolean }>>`
+        FROM "branches" WHERE "school_id" = ${scope.schoolId}::uuid AND "is_active" = true
+      `;
+    const sessions = await tx.$queryRaw<Array<{ id: string; code: string; name: string; is_locked: boolean }>>`
         SELECT "id"::text, UPPER("code") AS "code", UPPER("name") AS "name", "is_locked"
         FROM "academic_sessions" WHERE "school_id" = ${scope.schoolId}::uuid
-      `,
-      getStudentCapacitySnapshotInTx(tx, scope.schoolId),
-      tx.$queryRaw<Array<{ admission_number: string }>>`
+      `;
+    const capacity = await getStudentCapacitySnapshotInTx(tx, scope.schoolId);
+    const existingAdmRows = await tx.$queryRaw<Array<{ admission_number: string }>>`
         SELECT UPPER("admission_number") AS "admission_number" FROM "students" WHERE "school_id" = ${scope.schoolId}::uuid
-      `,
-    ]);
+      `;
 
     const branchByCode = new Map(branches.map((b) => [b.code, b.id]));
     const sessionByKey = new Map<string, { id: string; isLocked: boolean }>();
@@ -314,6 +312,7 @@ export async function executeStudentImportBatch(batchId: string, options?: { ret
 
     for (const row of rowsToProcess) {
       const p = row.normalized_payload;
+      await tx.$executeRaw`SAVEPOINT student_import_row`;
       try {
         const admDate = String(p.admissionDate ?? new Date().toISOString().slice(0, 10));
         const admYear = Number(admDate.slice(0, 4)) || new Date().getUTCFullYear();
@@ -398,14 +397,17 @@ export async function executeStudentImportBatch(batchId: string, options?: { ret
           SET "row_status" = 'IMPORTED', "created_student_id" = ${studentId}::uuid, "error_message" = NULL
           WHERE "id" = ${row.id}::uuid AND "school_id" = ${scope.schoolId}::uuid
         `;
+        await tx.$executeRaw`RELEASE SAVEPOINT student_import_row`;
         importedCount += 1;
       } catch (err) {
         const message = err instanceof Error ? err.message.slice(0, 390) : "Row import failed";
+        await tx.$executeRaw`ROLLBACK TO SAVEPOINT student_import_row`;
         await tx.$executeRaw`
           UPDATE "student_import_rows"
           SET "row_status" = 'FAILED', "error_message" = ${message}
           WHERE "id" = ${row.id}::uuid AND "school_id" = ${scope.schoolId}::uuid
         `;
+        await tx.$executeRaw`RELEASE SAVEPOINT student_import_row`;
         failedCount += 1;
       }
     }

@@ -90,14 +90,13 @@ export async function listHrmsMetadata() {
   return runHrmsTransaction("hr.view", async (tx, scope) => {
     await ensureHrmsSchoolDefaultsInTx(tx, scope.schoolId);
 
-    const [categories, departments, designations, numberConfigs, customFields] = await Promise.all([
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+    const categories = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT "id"::text, "key", "name", "is_teaching", "is_system", "is_active"
         FROM "employee_categories"
         WHERE "school_id" = ${scope.schoolId}::uuid
         ORDER BY "name" ASC
-      `,
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+      `;
+    const departments = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT d."id"::text, d."branch_id"::text, d."parent_department_id"::text, d."code", d."name",
                d."description", d."head_employee_id"::text, d."is_active",
                COUNT(e."id") FILTER (WHERE e."archived_at" IS NULL)::int AS "employee_count"
@@ -106,8 +105,8 @@ export async function listHrmsMetadata() {
         WHERE d."school_id" = ${scope.schoolId}::uuid
         GROUP BY d."id"
         ORDER BY d."name" ASC
-      `,
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+      `;
+    const designations = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT g."id"::text, g."code", g."name", g."category_key", g."hierarchy_level", g."is_teaching_role", g."is_active",
                COUNT(e."id") FILTER (WHERE e."archived_at" IS NULL)::int AS "employee_count"
         FROM "hr_designations" g
@@ -115,20 +114,19 @@ export async function listHrmsMetadata() {
         WHERE g."school_id" = ${scope.schoolId}::uuid
         GROUP BY g."id"
         ORDER BY g."hierarchy_level" ASC, g."name" ASC
-      `,
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+      `;
+    const numberConfigs = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT "prefix", "include_year", "padding", "starting_number"
         FROM "employee_number_configs"
         WHERE "school_id" = ${scope.schoolId}::uuid
         LIMIT 1
-      `,
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+      `;
+    const customFields = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT "id"::text, "field_key", "label", "field_type", "is_required", "is_sensitive", "options", "display_order", "is_active"
         FROM "employee_custom_field_definitions"
         WHERE "school_id" = ${scope.schoolId}::uuid
         ORDER BY "display_order" ASC, "label" ASC
-      `,
-    ]);
+      `;
 
     return {
       categories,
@@ -343,8 +341,7 @@ export async function assignEmployeeReportingManager(employeeId: string, rawInpu
 export async function getSchoolOrganizationChart() {
   return runHrmsTransaction("hr.view", async (tx, scope) => {
     const branchIds = getAllowedEmployeeBranchFilterList(scope);
-    const [nodes, reportingEdges] = await Promise.all([
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+    const nodes = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT e."id"::text, e."employee_code", e."display_name", e."is_teacher", e."status"::text,
                e."current_branch_id"::text AS "branch_id", b."name" AS "branch_name",
                d."name" AS "department_name", g."name" AS "designation_name", g."hierarchy_level"
@@ -357,14 +354,13 @@ export async function getSchoolOrganizationChart() {
           AND e."status"::text IN ('ACTIVE', 'ON_LEAVE', 'ONBOARDING')
           AND (${branchIds === null} OR e."current_branch_id" = ANY(${branchIds ?? []}::uuid[]))
         ORDER BY COALESCE(g."hierarchy_level", 99) ASC, e."display_name" ASC
-      `,
-      tx.$queryRaw<Array<{ employee_id: string; manager_employee_id: string; reporting_role: string }>>`
+      `;
+    const reportingEdges = await tx.$queryRaw<Array<{ employee_id: string; manager_employee_id: string; reporting_role: string }>>`
         SELECT "employee_id"::text, "manager_employee_id"::text, "reporting_role"
         FROM "employee_reporting_assignments"
         WHERE "school_id" = ${scope.schoolId}::uuid
           AND "is_active" = true
-      `,
-    ]);
+      `;
 
     return {
       nodes,
@@ -553,11 +549,15 @@ export async function processEmployeeImportBatch(batchId: string, onlyRetryFaile
     `;
     const numCfg = numConfigs[0] ?? { prefix: "EMP-", include_year: false, padding: 6 };
 
-    const [branches, depts, desigs] = await Promise.all([
-      tx.$queryRaw<Array<{ id: string; code: string }>>`SELECT "id"::text, "code" FROM "branches" WHERE "school_id" = ${scope.schoolId}::uuid`,
-      tx.$queryRaw<Array<{ id: string; code: string }>>`SELECT "id"::text, "code" FROM "hr_departments" WHERE "school_id" = ${scope.schoolId}::uuid`,
-      tx.$queryRaw<Array<{ id: string; code: string }>>`SELECT "id"::text, "code" FROM "hr_designations" WHERE "school_id" = ${scope.schoolId}::uuid`,
-    ]);
+    const branches = await tx.$queryRaw<Array<{ id: string; code: string }>>`
+      SELECT "id"::text, "code" FROM "branches" WHERE "school_id" = ${scope.schoolId}::uuid
+    `;
+    const depts = await tx.$queryRaw<Array<{ id: string; code: string }>>`
+      SELECT "id"::text, "code" FROM "hr_departments" WHERE "school_id" = ${scope.schoolId}::uuid
+    `;
+    const desigs = await tx.$queryRaw<Array<{ id: string; code: string }>>`
+      SELECT "id"::text, "code" FROM "hr_designations" WHERE "school_id" = ${scope.schoolId}::uuid
+    `;
     const branchMap = new Map(branches.map((b) => [b.code.toUpperCase(), b.id]));
     const deptMap = new Map(depts.map((d) => [d.code.toUpperCase(), d.id]));
     const desigMap = new Map(desigs.map((g) => [g.code.toUpperCase(), g.id]));
@@ -578,6 +578,7 @@ export async function processEmployeeImportBatch(batchId: string, onlyRetryFaile
         continue;
       }
 
+      await tx.$executeRaw`SAVEPOINT employee_import_row`;
       try {
         const empId = randomUUID();
         const joiningDate = p.joining_date?.trim() || new Date().toISOString().slice(0, 10);
@@ -607,7 +608,7 @@ export async function processEmployeeImportBatch(batchId: string, onlyRetryFaile
             "id", "school_id", "employee_code", "first_name", "middle_name", "last_name", "display_name", "normalized_name",
             "date_of_birth", "gender", "official_email", "normalized_official_email", "personal_phone", "normalized_phone",
             "category_key", "is_teacher", "employment_type", "joining_date", "status",
-            "current_branch_id", "current_department_id", "current_designation_id", "created_by_user_id"
+            "current_branch_id", "current_department_id", "current_designation_id", "created_by_user_id", "updated_at"
           )
           VALUES (
             ${empId}::uuid, ${scope.schoolId}::uuid, ${empCode}, ${p.first_name.trim()}, ${p.middle_name?.trim() || null},
@@ -618,17 +619,18 @@ export async function processEmployeeImportBatch(batchId: string, onlyRetryFaile
             ${p.category?.trim().toUpperCase() || (isTeacher ? "TEACHING" : "NON_TEACHING")}, ${isTeacher},
             ${(p.employment_type?.trim().toUpperCase() || "PERMANENT")}::"EmploymentType",
             ${joiningDate}::date, 'ACTIVE'::"EmployeeLifecycleStatus",
-            ${branchId}::uuid, ${deptId}::uuid, ${desigId}::uuid, ${scope.actorId}::uuid
+            ${branchId}::uuid, ${deptId}::uuid, ${desigId}::uuid, ${scope.actorId}::uuid, CURRENT_TIMESTAMP
           )
         `;
 
         if (isTeacher) {
           await tx.$executeRaw`
-            INSERT INTO "teacher_profiles" ("id", "school_id", "employee_id", "highest_qualification", "subject_expertise")
+            INSERT INTO "teacher_profiles" ("id", "school_id", "employee_id", "highest_qualification", "subject_expertise", "updated_at")
             VALUES (
               ${randomUUID()}::uuid, ${scope.schoolId}::uuid, ${empId}::uuid,
               ${p.highest_qualification?.trim() || null},
-              ${JSON.stringify(p.subject_expertise ? p.subject_expertise.split("|").map((s) => s.trim()).filter(Boolean) : [])}::jsonb
+              ${JSON.stringify(p.subject_expertise ? p.subject_expertise.split("|").map((s) => s.trim()).filter(Boolean) : [])}::jsonb,
+              CURRENT_TIMESTAMP
             )
           `;
         }
@@ -638,8 +640,11 @@ export async function processEmployeeImportBatch(batchId: string, onlyRetryFaile
           SET "row_status" = 'IMPORTED', "created_employee_id" = ${empId}::uuid, "error_message" = NULL
           WHERE "id" = ${row.id}::uuid AND "school_id" = ${scope.schoolId}::uuid
         `;
+        await tx.$executeRaw`RELEASE SAVEPOINT employee_import_row`;
         importedCount += 1;
       } catch (err) {
+        await tx.$executeRaw`ROLLBACK TO SAVEPOINT employee_import_row`;
+        await tx.$executeRaw`RELEASE SAVEPOINT employee_import_row`;
         failedCount += 1;
         await tx.$executeRaw`
           UPDATE "employee_import_rows"
