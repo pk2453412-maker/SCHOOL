@@ -163,6 +163,35 @@ describe("authorization policy evaluator", () => {
     expect(schoolContext.allowed).toBe(false);
   });
 
+  it("does not reuse a platform-scoped grant for a different permission", () => {
+    const websiteViewGrant = {
+      permissionKey: "platform.websites.view",
+      scopes: ["PLATFORM"] as const,
+      schoolId: null,
+      branchId: null,
+      restrictedResourceIds: [],
+    };
+    const platformSubject: AuthorizationSubject = {
+      ...subject,
+      schoolId: null,
+      membershipId: "platform-member",
+      context: "PLATFORM",
+      twoFactorVerified: true,
+      grants: [websiteViewGrant],
+    };
+
+    for (const permission of [
+      "platform.websites.assign_designer",
+      "platform.sales.leads.view",
+    ]) {
+      const result = evaluateAuthorization(request(permission, {
+        subject: platformSubject,
+      }));
+      expect(result.allowed, permission).toBe(false);
+      expect(result.reason, permission).toBe("scope_denied");
+    }
+  });
+
   it("fails closed for unverified own, linked, assigned, class, and subject relationships", () => {
     for (const [permissionKey, scope] of [
       ["students.view", "OWN"],

@@ -50,14 +50,21 @@ function scopeMatches(
   return false;
 }
 
-function grantApplies(grant: AuthorizationGrant, request: AuthorizationRequest): boolean {
-  if (grant.permissionKey !== request.permission) return false;
+function matchingGrantScope(
+  grant: AuthorizationGrant,
+  request: AuthorizationRequest,
+): AuthorizationScope | undefined {
+  if (grant.permissionKey !== request.permission) return undefined;
   const definition = request.permissionDefinition;
-  if (!definition) return false;
+  if (!definition) return undefined;
 
-  return grant.scopes.some(
+  return grant.scopes.find(
     (scope) => definition.allowedScopes.includes(scope) && scopeMatches(scope, grant, request),
   );
+}
+
+function grantApplies(grant: AuthorizationGrant, request: AuthorizationRequest): boolean {
+  return matchingGrantScope(grant, request) !== undefined;
 }
 
 function decision(
@@ -111,11 +118,7 @@ export function evaluateAuthorization(request: AuthorizationRequest): Authorizat
   const applicableGrant = subject.grants
     .map((grant) => ({
       grant,
-      scope: grant.scopes.find(
-        (scope) =>
-          permissionDefinition.allowedScopes.includes(scope) &&
-          scopeMatches(scope, grant, request),
-      ),
+      scope: matchingGrantScope(grant, request),
     }))
     .find((candidate) => candidate.scope !== undefined);
 

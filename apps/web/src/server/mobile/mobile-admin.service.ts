@@ -63,18 +63,16 @@ export async function getPlatformMobileOverview(actor: VerifiedPlatformActor) {
         throw new MobileServiceError("Platform mobile access denied.", 403, "FORBIDDEN");
       }
 
-      const [policies, deviceCounts, securityEventsCount] = await Promise.all([
-        tx.mobileAppVersionPolicy.findMany({
-          orderBy: [{ platform: "asc" }, { releaseChannel: "asc" }],
-        }),
-        tx.mobileDeviceRegistration
-          .groupBy({
-            by: ["platform", "isActive"],
-            _count: { _all: true },
-          })
-          .catch(() => []),
-        tx.mobileSecurityEvent.count().catch(() => 0),
-      ]);
+      const policies = await tx.mobileAppVersionPolicy.findMany({
+        orderBy: [{ platform: "asc" }, { releaseChannel: "asc" }],
+      });
+      const deviceCounts = await tx.mobileDeviceRegistration
+        .groupBy({
+          by: ["platform", "isActive"],
+          _count: { _all: true },
+        })
+        .catch(() => []);
+      const securityEventsCount = await tx.mobileSecurityEvent.count().catch(() => 0);
 
       return {
         policies: policies.map((p) => ({

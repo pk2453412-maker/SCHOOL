@@ -51,14 +51,15 @@ export default async function PlatformWebsitesPage({
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {result.items.map((website) => {
-                const primaryDomain = website.school.domains[0]?.normalizedHostname ?? null;
+                const school = website.school as typeof website.school | null;
+                const primaryDomain = school?.domains[0]?.normalizedHostname ?? null;
                 return (
                   <Card key={website.id}>
                     <CardHeader className="flex-row items-start justify-between gap-3">
                       <div>
-                        <CardTitle>{website.school.name}</CardTitle>
+                        <CardTitle>{school?.name ?? website.name}</CardTitle>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {website.name} · {website.school.slug}
+                          {website.name} · {school?.slug ?? "School details unavailable"}
                         </p>
                       </div>
                       <Badge

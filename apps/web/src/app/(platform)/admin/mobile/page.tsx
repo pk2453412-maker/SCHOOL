@@ -15,11 +15,8 @@ export default async function PlatformMobilePage() {
   let canManage = false;
 
   try {
-    const [loadedOverview, grants] = await Promise.all([
-      getPlatformMobileOverview(actor),
-      getEffectivePlatformPermissions(actor),
-    ]);
-    overview = loadedOverview;
+    overview = await getPlatformMobileOverview(actor);
+    const grants = await getEffectivePlatformPermissions(actor);
     canManage = grants.some((g) => g.permissionKey === "platform.mobile.manage");
   } catch (error) {
     if (error instanceof MobileServiceError && error.status === 403) {

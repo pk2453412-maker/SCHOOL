@@ -25,7 +25,7 @@ type DashboardData = {
   };
 };
 
-export function MobileAppsDashboard() {
+export function MobileAppsDashboard({ canCreate }: { canCreate: boolean }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +66,13 @@ export function MobileAppsDashboard() {
           <Button asChild variant="outline"><Link href="/admin/mobile-apps/bulk-updates">Bulk updates</Link></Button>
           <Button asChild variant="outline"><Link href="/admin/mobile-apps/analytics">Distribution analytics</Link></Button>
         </div>
-        <Button asChild><Link href="/admin/mobile-apps/new">Create school application</Link></Button>
+        {canCreate ? (
+          <Button asChild><Link href="/admin/mobile-apps/new">Create school application</Link></Button>
+        ) : (
+          <p className="self-center text-sm text-muted-foreground">
+            Application creation requires the platform application-create permission.
+          </p>
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {metricCards.map(([label, value]) => (

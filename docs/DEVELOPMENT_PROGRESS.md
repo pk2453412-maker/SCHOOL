@@ -1560,3 +1560,27 @@ Detailed status: [release readiness](RELEASE_READINESS.md), [known limitations](
 - Next.js Production Build (`NODE_OPTIONS="--max-old-space-size=8192" pnpm --filter @arclivo/web build`): **Exited `0`** (**326/326** static/SSG pages generated cleanly).
 - Headless Chrome CDP Visual & Responsive QA: **35/35** public routes HTTP `200`, **3/3** hidden draft/unapproved routes HTTP `404`, **0** horizontal overflows across `320px–1920px`, **0** broken images, **0** runtime/console errors, **30** screenshots archived.
 - Details: [`docs/marketing/IMPROVEMENT_PHASE_2_REPORT.md`](marketing/IMPROVEMENT_PHASE_2_REPORT.md), [`docs/marketing/IMPROVEMENT_PHASE_3_REPORT.md`](marketing/IMPROVEMENT_PHASE_3_REPORT.md), [`docs/marketing/COMPANY_INFORMATION_REGISTRY.md`](marketing/COMPANY_INFORMATION_REGISTRY.md), and [`docs/marketing/PLATFORM_STATUS_AND_ACADEMY_MANIFEST.md`](marketing/PLATFORM_STATUS_AND_ACADEMY_MANIFEST.md).
+
+## Six platform-role audit (2026-12-16)
+
+**Status: PARTIAL, NOT_READY.** The local audit covered SUPER_ADMIN, PLATFORM_ADMIN, BILLING_MANAGER, SALES_EXECUTIVE, SUPPORT_EXECUTIVE, and WEBSITE_DESIGNER. Six role-specific sign-ins had been verified during the earlier browser pass. Most routes and all mutation workflows still need browser verification.
+
+### Fixes and checks completed
+
+- Fixed a high-severity authorization flaw where a platform-scoped grant could satisfy a different platform permission. Added a regression test. The focused policy suite passed 16 tests.
+- Added narrow runtime table grants for the local sales CRM, while preserving its row-level security policies. The application runtime database role was verified as neither a superuser nor a BYPASSRLS role.
+- Applied platform directory return-type fixes and confirmed the local database had 51 migrations applied with the schema up to date.
+- Added the mobile application create-permission check, made the mobile overview and permission lookup sequential as a reliability mitigation, added missing-school fallbacks to website listings, and stabilized directory date formatting.
+- `pnpm test` passed 431 tests in 94 files. The separate mobile suite passed 20 tests in 6 files. `pnpm test:security` passed 30 tests. `pnpm test:database` passed 34 runnable tests and skipped 30 database-gated tests.
+- Permissions and web TypeScript checks passed. Scoped web lint passed with zero errors and 108 warnings.
+- Sales lead listing and pipeline analytics service reads succeeded against an empty fictional fixture. Website Designer scope checks confirmed no assigned websites or unapproved permission escalation.
+
+### Open verification and blockers
+
+- The production build is incomplete. The default worker build exceeded its 2 GB heap, the sequential 8 GB retry failed in the Next webpack worker with `write UNKNOWN`, and a separate web build was interrupted after more than 20 minutes without stage progress.
+- A fresh local Next dev server compiled the proxy but failed to serve platform routes. Requests timed out, the app route manifest remained at `/_not-found`, and the process exceeded 800 MiB before it was stopped. The admin route browser retest remains blocked.
+- The browser evidence helper timed out and the Arclivo browser window was no longer available in the refreshed app listing. No new screenshots were captured.
+- Dedicated database-backed role and tenant tests, financial mutation tests, support ticket workflows, school/mobile/website publication mutations, the majority of the 83 platform pages, and responsive viewport checks remain unverified.
+- Temporary build outputs `.next-audit` and `.next-dev-clean` remain in the workspace because the shell safety policy rejected their removal. No source code is stored in those generated directories.
+
+The role matrices, repair log, and exact remaining work are in [`docs/final-audit/platform-roles/FINAL_SIX_ROLE_RELEASE_REPORT.md`](final-audit/platform-roles/FINAL_SIX_ROLE_RELEASE_REPORT.md) and [`docs/final-audit/platform-roles/REMAINING_BLOCKERS.md`](final-audit/platform-roles/REMAINING_BLOCKERS.md). No production deployment, payment, external provider operation, or separate sales-system change was made.
