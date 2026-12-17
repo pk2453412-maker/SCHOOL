@@ -18,6 +18,7 @@ export * from "./inspector/RepeaterField";
 export * from "./inspector/SchemaFieldRenderer";
 export * from "./inspector/ResponsiveInspector";
 export * from "./inspector/PropertiesInspector";
+export * from "./inspector/QualityCheckModal";
 export * from "./sidebar/ComponentLibraryCard";
 export * from "./sidebar/ComponentLibrary";
 export * from "./layers/LayerTreeItem";

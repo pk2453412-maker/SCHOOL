@@ -23,7 +23,6 @@ import {
   certificateTemplateSchema,
   generateStudentCertificatePdf,
   generateStudentIdCardsPdf,
-  idCardGenerateSchema,
   idCardTemplateSchema,
   studentDocumentCategories,
   studentDocumentVerifySchema,
@@ -33,7 +32,6 @@ import {
   type StudentIdCardTemplateConfig,
 } from "@arclivo/students";
 import {
-  assertBranchAuthorized,
   invalidateStudentWorkspaceCaches,
   runStudentTransaction,
   StudentServiceError,
@@ -132,7 +130,7 @@ export async function listOwnStudentPortalDocuments() {
         INNER JOIN "file_assets" f ON f."id" = d."file_asset_id" AND f."school_id" = d."school_id"
         WHERE d."school_id" = ${scope.schoolId}::uuid AND d."student_id" = ${scope.studentId}::uuid
           AND d."is_archived" = false AND f."visibility" = 'PRIVATE'::"FileVisibility"
-          AND f."status" = 'READY'::"FileStatus"
+          AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
         ORDER BY d."created_at" DESC
         LIMIT 100
       `,
@@ -154,7 +152,7 @@ export async function listOwnStudentPortalDocuments() {
         INNER JOIN "file_assets" f ON f."id" = c."pdf_file_asset_id" AND f."school_id" = c."school_id"
         WHERE c."school_id" = ${scope.schoolId}::uuid AND c."student_id" = ${scope.studentId}::uuid
           AND c."status" = 'ACTIVE' AND c."revoked_at" IS NULL
-          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."status" = 'READY'::"FileStatus"
+          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
         ORDER BY c."issued_at" DESC
         LIMIT 25
       `,
@@ -177,7 +175,7 @@ export async function listOwnStudentPortalDocuments() {
         INNER JOIN "file_assets" f ON f."id" = c."pdf_file_asset_id" AND f."school_id" = c."school_id"
         WHERE c."school_id" = ${scope.schoolId}::uuid AND c."student_id" = ${scope.studentId}::uuid
           AND c."status" = 'ISSUED'::"StudentCertificateStatus"
-          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."status" = 'READY'::"FileStatus"
+          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
         ORDER BY c."issued_date" DESC NULLS LAST, c."created_at" DESC
         LIMIT 50
       `,
@@ -213,7 +211,7 @@ export async function readOwnStudentPortalDocument(fileAssetId: string) {
       SELECT f."storage_key", f."original_filename", f."mime_type"
       FROM "file_assets" f
       WHERE f."id" = ${fileAssetId}::uuid AND f."school_id" = ${scope.schoolId}::uuid
-        AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."status" = 'READY'::"FileStatus"
+        AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
         AND (
           EXISTS (
             SELECT 1 FROM "student_documents" d
@@ -400,7 +398,7 @@ export async function listGuardianStudentPortalDocuments(studentId: string) {
         WHERE d."school_id" = ${scope.schoolId}::uuid AND d."student_id" = ${scope.studentId}::uuid
           AND d."is_archived" = false AND d."verification_status"::text = 'VERIFIED'
           AND d."category"::text IN ('REPORT_CARD', 'TRANSFER_CERTIFICATE', 'CERTIFICATE')
-          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."status" = 'READY'::"FileStatus"
+          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
         ORDER BY d."created_at" DESC
         LIMIT 50
       `,
@@ -421,7 +419,7 @@ export async function listGuardianStudentPortalDocuments(studentId: string) {
         INNER JOIN "file_assets" f ON f."id" = c."pdf_file_asset_id" AND f."school_id" = c."school_id"
         WHERE c."school_id" = ${scope.schoolId}::uuid AND c."student_id" = ${scope.studentId}::uuid
           AND c."status" = 'ISSUED'::"StudentCertificateStatus"
-          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."status" = 'READY'::"FileStatus"
+          AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
         ORDER BY c."issued_date" DESC NULLS LAST, c."created_at" DESC
         LIMIT 25
       `,
@@ -497,7 +495,7 @@ export async function readGuardianStudentPortalDocument(fileAssetId: string) {
       SELECT f."storage_key", f."original_filename", f."mime_type"
       FROM "file_assets" f
       WHERE f."id" = ${fileAssetId}::uuid AND f."school_id" = ${scope.schoolId}::uuid
-        AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."status" = 'READY'::"FileStatus"
+        AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
       LIMIT 1
       FOR SHARE
     `;
@@ -646,9 +644,9 @@ export async function uploadStudentDocumentOrPhoto(input: {
     // Check school storage quota against current PRIVATE/PUBLIC file_assets bytes if subscription limit exists
     const [usageRows, subRows] = await Promise.all([
       tx.$queryRaw<Array<{ total_bytes: string | number }>>`
-        SELECT COALESCE(SUM("byte_size"), 0)::bigint AS "total_bytes"
+        SELECT COALESCE(SUM("size_bytes"), 0)::bigint AS "total_bytes"
         FROM "file_assets"
-        WHERE "school_id" = ${scope.schoolId}::uuid AND "status"::text = 'READY'
+        WHERE "school_id" = ${scope.schoolId}::uuid AND "lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
       `.catch(() => [{ total_bytes: 0 }]),
       tx.$queryRaw<Array<{ configuration: unknown }>>`
         SELECT pv."configuration"
@@ -697,13 +695,13 @@ export async function uploadStudentDocumentOrPhoto(input: {
     await tx.$executeRaw`
       INSERT INTO "file_assets" (
         "id", "school_id", "category", "visibility", "original_filename",
-        "mime_type", "byte_size", "sha256", "storage_key", "status", "uploaded_by_user_id"
+        "mime_type", "size_bytes", "checksum_sha256", "storage_key", "lifecycle_status", "updated_at"
       ) VALUES (
         ${fileId}::uuid, ${scope.schoolId}::uuid,
         ${isPhoto ? "STUDENTS" : "DOCUMENTS"}::"FileCategory",
         'PRIVATE'::"FileVisibility",
         ${safeName}, ${input.mimeType}, ${input.bytes.byteLength}, ${sha256},
-        ${storageKey}, 'READY'::"FileStatus", ${scope.actorId}::uuid
+        ${storageKey}, 'ACTIVE'::"FileLifecycleStatus", CURRENT_TIMESTAMP
       )
     `;
 
@@ -907,7 +905,14 @@ export async function saveIdCardTemplate(rawInput: unknown) {
         UPDATE "identity_card_templates" SET "is_default" = false WHERE "school_id" = ${scope.schoolId}::uuid
       `;
     }
-    const id = randomUUID();
+    const existingRows = await tx.$queryRaw<Array<{ id: string; version: number }>>`
+      SELECT "id"::text, "version" FROM "identity_card_templates"
+      WHERE "school_id" = ${scope.schoolId}::uuid AND lower("name") = lower(${input.name})
+      LIMIT 1
+    `;
+    const existing = existingRows[0];
+    const id = existing?.id ?? randomUUID();
+    const version = existing ? Number(existing.version ?? 1) + 1 : 1;
     const configPayload = {
       primaryColorHex: input.primaryColorHex,
       accentColorHex: input.accentColorHex,
@@ -915,12 +920,27 @@ export async function saveIdCardTemplate(rawInput: unknown) {
       footerText: input.footerText,
       visibleFields: input.visibleFields,
       includeQrCode: input.includeQrCode,
+      widthMm: input.design?.widthMm ?? (input.orientation === "LANDSCAPE" ? 85.6 : 53.98),
+      heightMm: input.design?.heightMm ?? (input.orientation === "LANDSCAPE" ? 53.98 : 85.6),
+      design: input.design ?? null,
     };
-    await tx.$executeRaw`
-      INSERT INTO "identity_card_templates" ("id", "school_id", "name", "orientation", "config", "is_default")
-      VALUES (${id}::uuid, ${scope.schoolId}::uuid, ${input.name}, ${input.orientation}, ${JSON.stringify(configPayload)}::jsonb, ${input.isDefault})
-    `;
-    return { id, name: input.name, orientation: input.orientation };
+    if (existing) {
+      await tx.$executeRaw`
+        UPDATE "identity_card_templates"
+        SET "orientation" = ${input.orientation},
+            "config" = ${JSON.stringify(configPayload)}::jsonb,
+            "version" = ${version},
+            "is_default" = ${input.isDefault},
+            "updated_at" = CURRENT_TIMESTAMP
+        WHERE "id" = ${id}::uuid AND "school_id" = ${scope.schoolId}::uuid
+      `;
+    } else {
+      await tx.$executeRaw`
+        INSERT INTO "identity_card_templates" ("id", "school_id", "name", "orientation", "config", "version", "is_default")
+        VALUES (${id}::uuid, ${scope.schoolId}::uuid, ${input.name}, ${input.orientation}, ${JSON.stringify(configPayload)}::jsonb, 1, ${input.isDefault})
+      `;
+    }
+    return { id, name: input.name, orientation: input.orientation, version };
   });
 }
 
@@ -1087,11 +1107,11 @@ export async function generateIdCardsForStudents(rawInput: unknown) {
       await tx.$executeRaw`
         INSERT INTO "file_assets" (
           "id", "school_id", "category", "visibility", "original_filename",
-          "mime_type", "byte_size", "sha256", "storage_key", "status", "uploaded_by_user_id"
+          "mime_type", "size_bytes", "checksum_sha256", "storage_key", "lifecycle_status", "updated_at"
         ) VALUES (
           ${fileId}::uuid, ${scope.schoolId}::uuid, 'STUDENTS'::"FileCategory", 'PRIVATE'::"FileVisibility",
           ${`${numRes}.pdf`}, 'application/pdf', ${singlePdf.byteLength},
-          ${createHash("sha256").update(singlePdf).digest("hex")}, ${storageKey}, 'READY'::"FileStatus", ${scope.actorId}::uuid
+          ${createHash("sha256").update(singlePdf).digest("hex")}, ${storageKey}, 'ACTIVE'::"FileLifecycleStatus", CURRENT_TIMESTAMP
         )
       `;
 
@@ -1135,7 +1155,10 @@ export async function generateIdCardsForStudents(rawInput: unknown) {
     return {
       cards: createdCards,
       combinedPdfBase64: combinedPdfBuffer.toString("base64"),
-      fileName: `student-id-cards-${year}.pdf`,
+      fileName:
+        createdCards.length === 1
+          ? `student-id-card-${createdCards[0]!.cardNumber}.pdf`
+          : `student-id-cards-print-sheet-${year}.pdf`,
     };
   });
 
@@ -1160,6 +1183,15 @@ export async function revokeStudentIdCard(cardId: string, reason: string) {
  * Public, rate-limited QR ID card verification endpoint returning minimum approved fields ONLY
  * (never DOB, residential address, phone numbers, or documents).
  */
+function formatIsoDate(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const s = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const parsed = new Date(s);
+  return Number.isNaN(parsed.getTime()) ? s.slice(0, 10) : parsed.toISOString().slice(0, 10);
+}
+
 export async function verifyPublicStudentIdCardQr(
   ref: string,
   secretToken: string,
@@ -1189,36 +1221,22 @@ export async function verifyPublicStudentIdCardQr(
 
   const tokenHash = createHash("sha256").update(cleanSecret).digest("hex");
   const prisma = getPrismaClient();
-  const rows = await prisma.$queryRaw<
-    Array<{
-      card_number: string;
-      status: string;
-      expires_at: Date | string | null;
-      preferred_display_name: string;
-      school_name: string;
-      branch_name: string | null;
-      class_name: string | null;
-      section_name: string | null;
-    }>
-  >`
-    SELECT
-      ic."card_number", ic."status", ic."expires_at",
-      s."preferred_display_name", sch."name" AS "school_name", b."name" AS "branch_name",
-      enr."class_name", enr."section_name"
-    FROM "student_identity_cards" ic
-    INNER JOIN "students" s ON s."id" = ic."student_id" AND s."school_id" = ic."school_id"
-    INNER JOIN "schools" sch ON sch."id" = ic."school_id"
-    LEFT JOIN "branches" b ON b."id" = s."current_branch_id" AND b."school_id" = s."school_id"
-    LEFT JOIN LATERAL (
-      SELECT e."class_name", e."section_name"
-      FROM "student_enrollments" e
-      WHERE e."student_id" = s."id" AND e."school_id" = s."school_id" AND e."status"::text = 'ACTIVE'
-      ORDER BY e."created_at" DESC LIMIT 1
-    ) enr ON true
-    WHERE ic."qr_reference_code" = ${cleanRef}
-      AND ic."qr_token_hash" = ${tokenHash}
-    LIMIT 1
-  `.catch(() => []);
+  const rows = await Promise.resolve(
+    prisma.$queryRaw<
+      Array<{
+        card_number: string;
+        status: string;
+        expires_at: Date | string | null;
+        preferred_display_name: string;
+        school_name: string;
+        branch_name: string | null;
+        class_name: string | null;
+        section_name: string | null;
+      }>
+    >`
+      SELECT * FROM public.verify_public_student_id_card(${cleanRef}, ${tokenHash}::char(64))
+    `,
+  ).catch(() => []);
 
   const row = rows[0];
   if (!row) {
@@ -1253,6 +1271,79 @@ export async function verifyPublicStudentIdCardQr(
     classSection: row.class_name
       ? `${row.class_name}${row.section_name ? ` - ${row.section_name}` : ""}`
       : null,
+    expiresAt: formatIsoDate(row.expires_at),
+  };
+}
+
+export async function verifyPublicStudentCertificateQr(
+  ref: string,
+  secretToken: string,
+  callerKey: string,
+) {
+  const now = Date.now();
+  const bucket = qrRateLimiter.get(callerKey) ?? { count: 0, resetAt: now + 60_000 };
+  if (now > bucket.resetAt) {
+    bucket.count = 0;
+    bucket.resetAt = now + 60_000;
+  }
+  bucket.count += 1;
+  qrRateLimiter.set(callerKey, bucket);
+  if (bucket.count > 60) {
+    throw new StudentServiceError("Too many verification attempts. Please wait.", 429, "RATE_LIMITED");
+  }
+
+  const cleanRef = ref.trim();
+  const cleanSecret = secretToken.trim();
+  if (!cleanRef || !cleanSecret) {
+    return { status: "NOT_FOUND" as const, verified: false };
+  }
+
+  const tokenHash = createHash("sha256").update(cleanSecret).digest("hex");
+  const rows = await getPrismaClient()
+    .$queryRaw<
+      Array<{
+        certificate_number: string;
+        certificate_type: string;
+        status: string;
+        issued_date: Date | string | null;
+        student_name: string | null;
+        school_name: string;
+        branch_name: string | null;
+        document_title: string | null;
+        academic_session_name: string | null;
+        signatory_title: string;
+      }>
+    >`
+      SELECT * FROM public.verify_public_student_certificate(${cleanRef}, ${tokenHash}::char(64))
+    `
+    .catch(() => []);
+
+  const row = rows[0];
+  if (!row) {
+    return { status: "NOT_FOUND" as const, verified: false };
+  }
+
+  const normalizedStatus =
+    row.status === "ISSUED"
+      ? ("VALID" as const)
+      : row.status === "CANCELLED"
+        ? ("REVOKED" as const)
+        : row.status === "SUPERSEDED"
+          ? ("REPLACED" as const)
+          : ("NOT_FOUND" as const);
+
+  return {
+    status: normalizedStatus,
+    verified: normalizedStatus === "VALID",
+    certificateNumber: row.certificate_number,
+    certificateType: row.certificate_type,
+    documentTitle: row.document_title,
+    studentName: normalizedStatus === "VALID" ? row.student_name : null,
+    schoolName: row.school_name,
+    branchName: row.branch_name,
+    academicSessionName: row.academic_session_name,
+    issuedDate: formatIsoDate(row.issued_date),
+    signatoryTitle: row.signatory_title,
   };
 }
 
@@ -1284,24 +1375,50 @@ export async function saveCertificateTemplate(rawInput: unknown) {
   }
   const input = parsed.data;
   return runStudentTransaction("settings.update", async (tx, scope) => {
+    if (input.isDefault) {
+      await tx.$executeRaw`
+        UPDATE "certificate_templates"
+        SET "is_default" = false
+        WHERE "school_id" = ${scope.schoolId}::uuid
+          AND "certificate_type" = ${input.certificateType}::"StudentCertificateType"
+      `;
+    }
     const id = randomUUID();
-    await tx.$executeRaw`
+    const configPayload = {
+      introText: input.introText ?? null,
+      closingText: input.closingText ?? null,
+      design: input.design ?? null,
+    };
+    const upserted = await tx.$queryRaw<Array<{ id: string; version: number }>>`
       INSERT INTO "certificate_templates" (
         "id", "school_id", "certificate_type", "name", "header_title", "body_template",
-        "signatory_name", "signatory_title", "is_reviewed"
+        "signatory_name", "signatory_title", "config", "version", "is_default", "is_reviewed"
       ) VALUES (
         ${id}::uuid, ${scope.schoolId}::uuid, ${input.certificateType}::"StudentCertificateType",
-        ${input.name}, ${input.title}, ${input.bodyTemplate}, '', ${input.defaultSignatoryTitle}, ${input.isReviewedBySchool}
+        ${input.name}, ${input.title}, ${input.bodyTemplate},
+        ${input.defaultSignatoryName ?? ""}, ${input.defaultSignatoryTitle},
+        ${JSON.stringify(configPayload)}::jsonb, 1, ${Boolean(input.isDefault)}, ${input.isReviewedBySchool}
       )
       ON CONFLICT ("school_id", "certificate_type", "name")
       DO UPDATE SET
         "header_title" = EXCLUDED."header_title",
         "body_template" = EXCLUDED."body_template",
+        "signatory_name" = EXCLUDED."signatory_name",
         "signatory_title" = EXCLUDED."signatory_title",
+        "config" = EXCLUDED."config",
+        "version" = "certificate_templates"."version" + 1,
+        "is_default" = EXCLUDED."is_default",
         "is_reviewed" = EXCLUDED."is_reviewed",
         "updated_at" = CURRENT_TIMESTAMP
+      RETURNING "id"::text, "version"
     `;
-    return { id, certificateType: input.certificateType, name: input.name };
+    const row = upserted[0];
+    return {
+      id: row?.id ?? id,
+      certificateType: input.certificateType,
+      name: input.name,
+      version: row?.version ?? 1,
+    };
   });
 }
 
@@ -1541,11 +1658,11 @@ export async function transitionStudentCertificate(certificateId: string, rawInp
     await tx.$executeRaw`
       INSERT INTO "file_assets" (
         "id", "school_id", "category", "visibility", "original_filename",
-        "mime_type", "byte_size", "sha256", "storage_key", "status", "uploaded_by_user_id"
+        "mime_type", "size_bytes", "checksum_sha256", "storage_key", "lifecycle_status", "updated_at"
       ) VALUES (
         ${fileId}::uuid, ${scope.schoolId}::uuid, 'CERTIFICATES'::"FileCategory", 'PRIVATE'::"FileVisibility",
         ${`${numRes}.pdf`}, 'application/pdf', ${pdfBuffer.byteLength},
-        ${createHash("sha256").update(pdfBuffer).digest("hex")}, ${storageKey}, 'READY'::"FileStatus", ${scope.actorId}::uuid
+        ${createHash("sha256").update(pdfBuffer).digest("hex")}, ${storageKey}, 'ACTIVE'::"FileLifecycleStatus", CURRENT_TIMESTAMP
       )
     `;
 

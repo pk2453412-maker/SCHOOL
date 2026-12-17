@@ -1,19 +1,20 @@
 "use client";
 
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Plus } from "lucide-react";
-import type { ReactNode } from "react";
 import { WebsiteRenderer } from "../../engine/WebsiteRenderer";
+import { ResponsivePreviewViewport } from "../../preview/ResponsivePreviewViewport";
+import {
+  computeFitZoomScale,
+  resolvePreviewDimensions,
+} from "../../preview/preview-presets";
 import { getWebsiteComponentDefinition } from "../../registry/component-registry";
 import type { ReleaseSnapshot } from "../../schemas/page.schema";
 import type { WebsiteSectionConfig } from "../../types";
 import { useWebsiteEditorStore } from "../store/editor-context";
-import {
-  DEVICE_VIEWPORT_WIDTHS,
-  buildPreviewSnapshotFromDocument,
-  getBreakpointForDevice,
-} from "../store/editor-types";
+import { buildPreviewSnapshotFromDocument } from "../store/editor-types";
 import { InlineTextEditor } from "./InlineTextEditor";
 import { SectionActionToolbar } from "./SectionActionToolbar";
 import { SectionDropZone } from "./SectionDropZone";
@@ -144,9 +145,18 @@ function SortableSectionCanvasFrame({
 }
 
 export function EditorCanvas() {
+  const stageRef = useRef<HTMLElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [stageWidthPx, setStageWidthPx] = useState(1440);
+  const [measuredHeightPx, setMeasuredHeightPx] = useState(860);
+
   const document = useWebsiteEditorStore((s) => s.document);
   const activePageId = useWebsiteEditorStore((s) => s.activePageId);
   const activeDevice = useWebsiteEditorStore((s) => s.activeDevice);
+  const orientation = useWebsiteEditorStore((s) => s.previewOrientation);
+  const customWidth = useWebsiteEditorStore((s) => s.customPreviewWidth);
+  const customHeight = useWebsiteEditorStore((s) => s.customPreviewHeight);
+  const previewRenderMode = useWebsiteEditorStore((s) => s.previewRenderMode);
   const zoom = useWebsiteEditorStore((s) => s.zoom);
   const selectedSectionId = useWebsiteEditorStore((s) => s.selectedSectionId);
   const hoveredSectionId = useWebsiteEditorStore((s) => s.hoveredSectionId);
@@ -162,6 +172,35 @@ export function EditorCanvas() {
   const setActiveLeftTab = useWebsiteEditorStore((s) => s.setActiveLeftTab);
   const insertComponent = useWebsiteEditorStore((s) => s.insertComponent);
 
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientWidth > 0) {
+        setStageWidthPx(Math.max(240, el.clientWidth - 40));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measureH = () => {
+      if (el.scrollHeight > 0) {
+        setMeasuredHeightPx(el.scrollHeight);
+      }
+    };
+    measureH();
+    const ro = new ResizeObserver(measureH);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activePageId, activeDevice, orientation, customWidth, customHeight, previewRenderMode]);
+
   const activePage =
     document.pages.find((p) => p.id === activePageId) ?? document.pages[0];
 
@@ -176,40 +215,91 @@ export function EditorCanvas() {
   const orderedSections = [...activePage.content.sections].sort(
     (a, b) => (a.order ?? 0) - (b.order ?? 0),
   );
-  const viewportWidth = DEVICE_VIEWPORT_WIDTHS[activeDevice];
-  const breakpoint = getBreakpointForDevice(activeDevice);
-  const numericScale = zoom === "fit" ? 1 : zoom;
+  const dims = resolvePreviewDimensions({
+    presetKey: activeDevice,
+    orientation,
+    customWidthPx: customWidth,
+    customHeightPx: customHeight,
+  });
+  const viewportWidth = dims.widthPx;
+  const breakpoint = dims.breakpoint;
+  const numericScale =
+    zoom === "fit"
+      ? computeFitZoomScale({ availableStageWidthPx: stageWidthPx, viewportWidthPx: viewportWidth, maxScale: 1 })
+      : zoom;
 
   const snapshot = buildPreviewSnapshotFromDocument(document) as unknown as ReleaseSnapshot;
 
+  if (previewRenderMode === "iframe") {
+    return (
+      <main
+        ref={stageRef}
+        className="wb-canvas-stage"
+        aria-label="Isolated Iframe Website Preview"
+        data-testid="editor-canvas-stage"
+      >
+        <ResponsivePreviewViewport
+          viewportWidthPx={dims.widthPx}
+          viewportHeightPx={dims.heightPx}
+          zoom={zoom}
+          mode="iframe"
+          iframeTitle={`${document.schoolName} isolated canvas preview`}
+          frameTestId="canvas-viewport-frame"
+        >
+          <WebsiteRenderer
+            snapshot={snapshot}
+            schoolName={document.schoolName}
+            pageSlug={activePage.slug}
+            mode="preview"
+            activeBreakpoint={breakpoint}
+          />
+        </ResponsivePreviewViewport>
+      </main>
+    );
+  }
+
+  const scaledOuterWidth = Math.round(viewportWidth * numericScale);
+  const scaledOuterHeight =
+    numericScale === 1 ? undefined : Math.round(Math.max(dims.heightPx, measuredHeightPx) * numericScale);
+
   return (
     <main
+      ref={stageRef}
       className="wb-canvas-stage"
       aria-label="Visual Website Canvas"
       onClick={() => selectSection(null)}
       data-testid="editor-canvas-stage"
     >
       <div
-        className="wb-canvas-viewport-frame"
         style={{
-          width: zoom === "fit" ? "100%" : `${viewportWidth}px`,
-          maxWidth: zoom === "fit" ? `${viewportWidth}px` : undefined,
-          transform: numericScale !== 1 ? `scale(${numericScale})` : undefined,
-        }}
-        data-testid="canvas-viewport-frame"
-        data-device={activeDevice}
-        data-viewport-width={viewportWidth}
-        onClickCapture={(e) => {
-          // Block unintended link navigation & form submits inside design canvas
-          const target = e.target as HTMLElement | null;
-          if (target?.closest("a")) {
-            e.preventDefault();
-          }
-        }}
-        onSubmitCapture={(e) => {
-          e.preventDefault();
+          width: `${scaledOuterWidth}px`,
+          minHeight: scaledOuterHeight ? `${scaledOuterHeight}px` : undefined,
+          flexShrink: 0,
         }}
       >
+        <div
+          ref={frameRef}
+          className="wb-canvas-viewport-frame"
+          style={{
+            width: `${viewportWidth}px`,
+            minHeight: `${dims.heightPx}px`,
+            transform: numericScale !== 1 ? `scale(${numericScale})` : undefined,
+            transformOrigin: "top left",
+          }}
+          data-testid="canvas-viewport-frame"
+          data-device={activeDevice}
+          data-viewport-width={viewportWidth}
+          data-preview-scale={numericScale}
+          onClickCapture={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("a")) {
+              e.preventDefault();
+            }
+          }}
+          onSubmitCapture={(e) => {
+            e.preventDefault();
+          }}
+        >
         <SortableContext
           items={orderedSections.map((s) => s.id)}
           strategy={verticalListSortingStrategy}
@@ -295,6 +385,7 @@ export function EditorCanvas() {
             )}
           />
         </SortableContext>
+        </div>
       </div>
     </main>
   );

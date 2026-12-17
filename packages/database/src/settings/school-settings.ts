@@ -27,5 +27,19 @@ export const schoolSettingsSchema = z
       })
       .strict()
       .optional(),
+    documentStudio: z
+      .object({
+        primaryColorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+        secondaryColorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+        accentColorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+        signatoryName: z.string().trim().max(120).optional(),
+        signatoryTitle: z.string().trim().max(120).optional(),
+        signatureFileAssetId: z.uuid().nullable().optional(),
+        sealFileAssetId: z.uuid().nullable().optional(),
+        defaultIdCardTemplateId: z.string().trim().max(80).optional(),
+        defaultCertificateTemplates: z.record(z.string().max(48), z.string().max(80)).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();

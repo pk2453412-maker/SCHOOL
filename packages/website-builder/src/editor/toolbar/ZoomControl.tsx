@@ -1,14 +1,7 @@
 "use client";
 
+import { PREVIEW_ZOOM_PRESETS } from "../../preview/preview-presets";
 import { useWebsiteEditorStore } from "../store/editor-context";
-
-const ZOOM_CHOICES: ReadonlyArray<{ label: string; value: number | "fit" }> = [
-  { label: "Fit width", value: "fit" },
-  { label: "50%", value: 0.5 },
-  { label: "75%", value: 0.75 },
-  { label: "100%", value: 1 },
-  { label: "125%", value: 1.25 },
-];
 
 export function ZoomControl() {
   const zoom = useWebsiteEditorStore((s) => s.zoom);
@@ -27,9 +20,9 @@ export function ZoomControl() {
         }}
         data-testid="zoom-selector"
       >
-        {ZOOM_CHOICES.map((choice) => (
+        {PREVIEW_ZOOM_PRESETS.map((choice) => (
           <option key={String(choice.value)} value={String(choice.value)}>
-            {choice.label}
+            {choice.value === "fit" ? "Fit width" : choice.label}
           </option>
         ))}
       </select>

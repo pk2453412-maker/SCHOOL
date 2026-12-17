@@ -152,12 +152,12 @@ export default async function SchoolAdmissionsPortalPage() {
 
       return {
         summaryCounts: {
-          enquiriesTotal: Number(enqCountRows[0]?.cnt ?? 0n),
-          submittedCount: Number(statusCountRows[0]?.submitted ?? 0n),
-          underReviewCount: Number(statusCountRows[0]?.under_review ?? 0n),
-          acceptedNextStepCount: Number(statusCountRows[0]?.accepted ?? 0n),
+          enquiriesTotal: Number(enqCountRows?.[0]?.cnt ?? 0n),
+          submittedCount: Number(statusCountRows?.[0]?.submitted ?? 0n),
+          underReviewCount: Number(statusCountRows?.[0]?.under_review ?? 0n),
+          acceptedNextStepCount: Number(statusCountRows?.[0]?.accepted ?? 0n),
         },
-        applications: apps.map((a) => ({
+        applications: (apps ?? []).map((a) => ({
           id: a.id,
           referenceNumber: a.reference_number,
           studentName: a.student_name,
@@ -168,7 +168,7 @@ export default async function SchoolAdmissionsPortalPage() {
           submittedAt: new Date(a.submitted_at).toISOString(),
           enrollmentConverted: a.enrollment_converted,
         })),
-        enquiries: enquiries.map((e) => ({
+        enquiries: (enquiries ?? []).map((e) => ({
           id: e.id,
           referenceCode: e.reference_code,
           guardianName: e.guardian_name,

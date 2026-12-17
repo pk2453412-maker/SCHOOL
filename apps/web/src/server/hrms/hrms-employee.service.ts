@@ -185,6 +185,13 @@ export async function listEmployeesDirectory(params: {
         LIMIT ${pageSize} OFFSET ${page * pageSize}`,
         ...queryArgs,
       );
+      // PostgreSQL numeric columns are returned as Decimal instances. Convert this
+      // optional teacher-profile value before it crosses a Server/Client boundary.
+      const serializableItems = items.map((item) => ({
+        ...item,
+        years_teaching_experience:
+          item.years_teaching_experience == null ? null : String(item.years_teaching_experience),
+      }));
 
       const totalRows = await tx.$queryRawUnsafe<Array<{ total: number }>>(
         `SELECT COUNT(*)::int AS "total" FROM "employees" e WHERE ${whereClause}`,
@@ -192,7 +199,7 @@ export async function listEmployeesDirectory(params: {
       );
 
       return {
-        items,
+        items: serializableItems,
         total: Number(totalRows[0]?.total ?? 0),
         page,
         pageSize,

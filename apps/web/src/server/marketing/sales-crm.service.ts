@@ -7,14 +7,19 @@ import {
   authorizePlatformPermissionInTransaction,
   type VerifiedPlatformActor,
 } from "@arclivo/permissions/server";
+import { z } from "zod";
 import {
   assertValidSalesTransition,
   contactInquiryInputSchema,
   demoRequestInputSchema,
   leadAssignSchema,
+  leadCreateSchema,
   leadUpdateSchema,
   salesLeadStatuses,
+  salesProspectStages,
+  sanitizeSalesText,
   type SalesLeadStatusValue,
+  type SalesProspectStageValue,
 } from "./marketing-schemas";
 
 export class SalesCrmError extends Error {
@@ -33,13 +38,21 @@ export class SalesCrmError extends Error {
   }
 }
 
-function generateLeadReferenceCode(): string {
+export function generateSalesReferenceCode(prefix: "INQ" | "PRS" | "DEM" | "ONB"): string {
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const suffix = randomBytes(3).toString("hex").toUpperCase();
-  return `ARC-INQ-${stamp}-${suffix}`;
+  return `ARC-${prefix}-${stamp}-${suffix}`;
 }
 
-async function withPublicSalesIntakeTransaction<T>(
+export function assertValidUuid(value: string, label = "record"): string {
+  const parsed = z.string().uuid().safeParse(value);
+  if (!parsed.success) {
+    throw new SalesCrmError(`Invalid ${label} identifier.`, 400, "INVALID_INPUT");
+  }
+  return parsed.data;
+}
+
+export async function withPublicSalesIntakeTransaction<T>(
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return getPrismaClient().$transaction(async (tx) => {
@@ -48,7 +61,7 @@ async function withPublicSalesIntakeTransaction<T>(
   });
 }
 
-async function hasPlatformPermission(
+export async function hasPlatformPermission(
   tx: Prisma.TransactionClient,
   actor: VerifiedPlatformActor,
   permission: string,
@@ -57,7 +70,7 @@ async function hasPlatformPermission(
   return res.allowed && res.scope === "PLATFORM";
 }
 
-function platformTx<T>(
+export function platformTx<T>(
   actor: VerifiedPlatformActor,
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
@@ -71,10 +84,74 @@ function platformTx<T>(
   );
 }
 
+export async function resolveSalesPermissions(
+  tx: Prisma.TransactionClient,
+  actor: VerifiedPlatformActor,
+) {
+  const [
+    canViewLeadsLegacy,
+    canViewLeads,
+    canManageLeadsLegacy,
+    canManageLeads,
+    canAssignAll,
+    canViewProspects,
+    canManageProspects,
+    canBookDemos,
+    canManageOnboarding,
+    canViewAnalytics,
+    canCreateSchools,
+  ] = await Promise.all([
+    hasPlatformPermission(tx, actor, "platform.sales.view_leads"),
+    hasPlatformPermission(tx, actor, "platform.sales.leads.view"),
+    hasPlatformPermission(tx, actor, "platform.sales.manage_leads"),
+    hasPlatformPermission(tx, actor, "platform.sales.leads.manage"),
+    hasPlatformPermission(tx, actor, "platform.sales.leads.assign"),
+    hasPlatformPermission(tx, actor, "platform.sales.view_prospects"),
+    hasPlatformPermission(tx, actor, "platform.sales.manage_prospects"),
+    hasPlatformPermission(tx, actor, "platform.sales.book_demos"),
+    hasPlatformPermission(tx, actor, "platform.sales.manage_onboarding"),
+    hasPlatformPermission(tx, actor, "platform.sales.analytics.view"),
+    hasPlatformPermission(tx, actor, "platform.schools.create"),
+  ]);
+
+  return {
+    canViewLeads: canViewLeads || canViewLeadsLegacy,
+    canManageLeads: canManageLeads || canManageLeadsLegacy,
+    canAssignAll,
+    canViewProspects: canViewProspects || canManageProspects,
+    canManageProspects,
+    canBookDemos,
+    canManageOnboarding,
+    canViewAnalytics,
+    canCreateSchools,
+  };
+}
+
+export async function syncLeadNextFollowUpInTx(
+  tx: Prisma.TransactionClient,
+  leadId: string,
+): Promise<Date | null> {
+  const nextPending = await tx.salesFollowUpTask.findFirst({
+    where: { leadId, status: "PENDING" },
+    orderBy: { dueAt: "asc" },
+    select: { dueAt: true },
+  });
+  const nextDue = nextPending?.dueAt ?? null;
+  await tx.salesLead.update({
+    where: { id: leadId },
+    data: { followUpAt: nextDue },
+  });
+  await tx.salesProspect.updateMany({
+    where: { leadId },
+    data: { nextFollowUpAt: nextDue },
+  });
+  return nextDue;
+}
+
 /**
- * Persist a verified demo booking request into `SalesLead` CRM with idempotency,
- * separate consent logging, and outbox/audit trail entries without fabricating confirmed
- * meeting slots or dispatching live emails during unconfigured runtime.
+ * Persist a verified demo booking request into `SalesLead` and `SalesDemoRequest` CRM tables
+ * with idempotency, separate consent logging, and outbox/audit trail entries without fabricating
+ * confirmed meeting slots or dispatching live emails during unconfigured runtime.
  */
 export async function submitPublicDemoRequest(rawInput: unknown) {
   const parsed = demoRequestInputSchema.safeParse(rawInput);
@@ -120,30 +197,38 @@ export async function submitPublicDemoRequest(rawInput: unknown) {
       }
 
       const leadId = randomUUID();
-      const referenceCode = generateLeadReferenceCode();
+      const referenceCode = generateSalesReferenceCode("INQ");
+      const cleanNotes = input.notes ? sanitizeSalesText(input.notes) : null;
       const created = await tx.salesLead.create({
         data: {
           id: leadId,
           referenceCode,
-          inquiryType: input.estimatedBranches > 1 ? "SCHOOL_GROUP" : input.selectedPlanCode ? "PRICING_CONSULTATION" : input.selectedTemplateSlug ? "TEMPLATE_INQUIRY" : "DEMO_REQUEST",
+          inquiryType:
+            input.estimatedBranches > 1
+              ? "SCHOOL_GROUP"
+              : input.selectedPlanCode
+                ? "PRICING_CONSULTATION"
+                : input.selectedTemplateSlug
+                  ? "TEMPLATE_INQUIRY"
+                  : "DEMO_REQUEST",
           status: "DEMO_REQUESTED",
-          contactName: input.contactName,
+          contactName: sanitizeSalesText(input.contactName),
           email: input.email.toLowerCase(),
-          phone: input.phone,
-          contactRole: input.contactRole,
-          schoolName: input.schoolName,
-          city: input.city,
-          stateProvince: input.stateProvince,
-          schoolType: input.schoolType ?? null,
+          phone: input.phone.trim(),
+          contactRole: sanitizeSalesText(input.contactRole),
+          schoolName: sanitizeSalesText(input.schoolName),
+          city: sanitizeSalesText(input.city),
+          stateProvince: sanitizeSalesText(input.stateProvince),
+          schoolType: input.schoolType ? sanitizeSalesText(input.schoolType) : null,
           estimatedStudentCount: input.estimatedStudentCount ?? null,
           estimatedBranches: input.estimatedBranches,
           productInterests: input.productInterests,
           selectedPlanCode: input.selectedPlanCode ?? null,
           selectedTemplateSlug: input.selectedTemplateSlug ?? null,
-          existingSoftware: input.existingSoftware ?? null,
+          existingSoftware: input.existingSoftware ? sanitizeSalesText(input.existingSoftware) : null,
           preferredContactMethod: input.preferredContactMethod,
           preferredConsultationDate: preferredDate,
-          notes: input.notes ?? null,
+          notes: cleanNotes,
           leadSource: input.leadSource,
           sourcePage: input.sourcePage,
           utmSource: input.utmSource ?? null,
@@ -163,6 +248,24 @@ export async function submitPublicDemoRequest(rawInput: unknown) {
           createdAt: true,
         },
       });
+
+      let demoRequestId: string | null = null;
+      if (tx.salesDemoRequest) {
+        demoRequestId = randomUUID();
+        await tx.salesDemoRequest.create({
+          data: {
+            id: demoRequestId,
+            referenceCode: generateSalesReferenceCode("DEM"),
+            leadId: created.id,
+            demoType: input.estimatedBranches > 1 ? "MULTI_BRANCH" : "PLATFORM_WALKTHROUGH",
+            status: "PENDING_CONFIRMATION",
+            requestedDate: preferredDate,
+            timezone: "Asia/Kolkata",
+            requirementsSummary: input.productInterests.join(", "),
+            notes: cleanNotes,
+          },
+        });
+      }
 
       await tx.leadConsentRecord.create({
         data: {
@@ -193,6 +296,7 @@ export async function submitPublicDemoRequest(rawInput: unknown) {
           {
             id: randomUUID(),
             leadId: created.id,
+            demoRequestId,
             activityType: "STATUS_CHANGE",
             newStatus: "DEMO_REQUESTED",
             summary: `Consultation request submitted from ${input.sourcePage} (${input.leadSource}). Pending sales review.`,
@@ -200,8 +304,10 @@ export async function submitPublicDemoRequest(rawInput: unknown) {
           {
             id: randomUUID(),
             leadId: created.id,
+            demoRequestId,
             activityType: "NOTIFICATION_QUEUED",
-            summary: "New demo request recorded for authorized platform sales team review (sandbox notification entry).",
+            summary:
+              "New demo request recorded for authorized platform sales team review (sandbox notification entry).",
           },
         ],
       });
@@ -265,23 +371,23 @@ export async function submitPublicContactInquiry(rawInput: unknown) {
             : "CONTACT_INQUIRY";
 
       const leadId = randomUUID();
-      const referenceCode = generateLeadReferenceCode();
+      const referenceCode = generateSalesReferenceCode("INQ");
       const created = await tx.salesLead.create({
         data: {
           id: leadId,
           referenceCode,
           inquiryType,
           status: "NEW",
-          contactName: input.contactName,
+          contactName: sanitizeSalesText(input.contactName),
           email: input.email.toLowerCase(),
-          phone: input.phone,
-          contactRole: input.contactRole,
-          schoolName: input.schoolName,
-          city: input.city,
-          stateProvince: input.stateProvince,
+          phone: input.phone.trim(),
+          contactRole: sanitizeSalesText(input.contactRole),
+          schoolName: sanitizeSalesText(input.schoolName),
+          city: sanitizeSalesText(input.city),
+          stateProvince: sanitizeSalesText(input.stateProvince),
           estimatedBranches: input.estimatedBranches,
           productInterests: [input.inquiryCategory],
-          notes: input.message,
+          notes: sanitizeSalesText(input.message),
           leadSource: `contact-${input.inquiryCategory}`,
           sourcePage: input.sourcePage,
           privacyNoticeAccepted: input.privacyNoticeAccepted,
@@ -320,34 +426,104 @@ export async function submitPublicContactInquiry(rawInput: unknown) {
   }
 }
 
+export interface ListSalesLeadsFilters {
+  q?: string;
+  status?: string;
+  city?: string;
+  stateProvince?: string;
+  leadSource?: string;
+  followUp?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: string;
+  sortDir?: string;
+  assignedToUserId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export async function listSalesLeads(
   actor: VerifiedPlatformActor,
-  filters: { q?: string; status?: string; assignedToUserId?: string; page?: number; pageSize?: number } = {},
+  filters: ListSalesLeadsFilters = {},
 ) {
   return platformTx(actor, async (tx) => {
-    const canView =
-      (await hasPlatformPermission(tx, actor, "platform.sales.leads.view")) ||
-      (await hasPlatformPermission(tx, actor, "platform.sales.view_leads"));
-    if (!canView) {
+    const perms = await resolveSalesPermissions(tx, actor);
+    if (!perms.canViewLeads) {
       throw new SalesCrmError("Sales lead directory access is forbidden.", 403, "FORBIDDEN");
     }
 
-    const canAssignAll = await hasPlatformPermission(tx, actor, "platform.sales.leads.assign");
-    const page = Math.max(0, filters.page ?? 0);
-    const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? 25));
+    const canAssignAll = perms.canAssignAll;
+    const rawPage = filters.page ?? 0;
+    const rawPageSize = filters.pageSize ?? 25;
+    if (!Number.isFinite(rawPage) || rawPage < 0 || !Number.isFinite(rawPageSize) || rawPageSize < 1) {
+      throw new SalesCrmError("Invalid pagination parameters.", 400, "INVALID_INPUT");
+    }
+    const page = Math.floor(rawPage);
+    const pageSize = Math.min(50, Math.max(1, Math.floor(rawPageSize)));
 
-    const where: Prisma.SalesLeadWhereInput = {};
+    const scopeWhere: Prisma.SalesLeadWhereInput = {};
     if (!canAssignAll) {
       // Sales representatives inspect solely leads assigned directly to them
-      where.assignedToUserId = actor.userId;
+      scopeWhere.assignedToUserId = actor.userId;
     } else if (filters.assignedToUserId === "unassigned") {
-      where.assignedToUserId = null;
+      scopeWhere.assignedToUserId = null;
     } else if (filters.assignedToUserId) {
-      where.assignedToUserId = filters.assignedToUserId;
+      scopeWhere.assignedToUserId = assertValidUuid(filters.assignedToUserId, "assignee");
     }
 
-    if (filters.status && salesLeadStatuses.includes(filters.status as SalesLeadStatusValue)) {
+    const where: Prisma.SalesLeadWhereInput = { ...scopeWhere };
+
+    if (filters.status) {
+      if (!salesLeadStatuses.includes(filters.status as SalesLeadStatusValue)) {
+        throw new SalesCrmError("Invalid lead status filter.", 400, "INVALID_INPUT");
+      }
       where.status = filters.status as SalesLeadStatusValue;
+    }
+
+    if (filters.city?.trim()) {
+      where.city = { contains: filters.city.trim(), mode: "insensitive" };
+    }
+    if (filters.stateProvince?.trim()) {
+      where.stateProvince = { contains: filters.stateProvince.trim(), mode: "insensitive" };
+    }
+    if (filters.leadSource?.trim()) {
+      where.leadSource = filters.leadSource.trim();
+    }
+
+    const now = new Date();
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date(now);
+    endOfToday.setHours(23, 59, 59, 999);
+
+    if (filters.followUp === "overdue") {
+      where.tasks = { some: { status: "PENDING", dueAt: { lt: startOfToday } } };
+    } else if (filters.followUp === "today") {
+      where.tasks = { some: { status: "PENDING", dueAt: { gte: startOfToday, lte: endOfToday } } };
+    } else if (filters.followUp === "upcoming") {
+      where.tasks = { some: { status: "PENDING", dueAt: { gt: endOfToday } } };
+    } else if (filters.followUp === "none") {
+      where.tasks = { none: { status: "PENDING" } };
+    }
+
+    if (filters.dateFrom || filters.dateTo) {
+      const createdAtFilter: Prisma.DateTimeFilter = {};
+      if (filters.dateFrom) {
+        const parsedFrom = new Date(filters.dateFrom);
+        if (Number.isNaN(parsedFrom.getTime())) {
+          throw new SalesCrmError("Invalid dateFrom filter.", 400, "INVALID_INPUT");
+        }
+        createdAtFilter.gte = parsedFrom;
+      }
+      if (filters.dateTo) {
+        const parsedTo = new Date(filters.dateTo);
+        if (Number.isNaN(parsedTo.getTime())) {
+          throw new SalesCrmError("Invalid dateTo filter.", 400, "INVALID_INPUT");
+        }
+        parsedTo.setHours(23, 59, 59, 999);
+        createdAtFilter.lte = parsedTo;
+      }
+      where.createdAt = createdAtFilter;
     }
 
     if (filters.q?.trim()) {
@@ -357,54 +533,254 @@ export async function listSalesLeads(
         { contactName: { contains: q, mode: "insensitive" } },
         { email: { contains: q, mode: "insensitive" } },
         { referenceCode: { contains: q, mode: "insensitive" } },
+        { city: { contains: q, mode: "insensitive" } },
       ];
+    }
+
+    const sortDir: Prisma.SortOrder = filters.sortDir === "asc" ? "asc" : "desc";
+    let orderBy: Prisma.SalesLeadOrderByWithRelationInput = { createdAt: sortDir };
+    switch (filters.sortBy) {
+      case "schoolName":
+        orderBy = { schoolName: sortDir };
+        break;
+      case "status":
+        orderBy = { status: sortDir };
+        break;
+      case "followUpAt":
+        orderBy = { followUpAt: sortDir };
+        break;
+      case "updatedAt":
+        orderBy = { updatedAt: sortDir };
+        break;
+      default:
+        orderBy = { createdAt: sortDir };
+        break;
     }
 
     const [items, total] = await Promise.all([
       tx.salesLead.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy,
         skip: page * pageSize,
         take: pageSize,
+        include: {
+          prospect: { select: { id: true, referenceCode: true, stage: true } },
+          activities: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, summary: true } },
+          tasks: {
+            where: { status: "PENDING" },
+            orderBy: { dueAt: "asc" },
+            take: 1,
+            select: { id: true, title: true, dueAt: true, priority: true },
+          },
+          _count: { select: { demoRequests: true, tasks: true } },
+        },
       }),
       tx.salesLead.count({ where }),
     ]);
 
-    return { items, total, canAssignAll };
+    const scopedFacets =
+      typeof tx.salesLead.groupBy === "function"
+        ? await Promise.all([
+            tx.salesLead.groupBy({
+              by: ["leadSource"],
+              where: scopeWhere,
+              _count: { _all: true },
+            }),
+            tx.salesLead.groupBy({
+              by: ["stateProvince"],
+              where: scopeWhere,
+              _count: { _all: true },
+            }),
+          ])
+        : [[], []];
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      canAssignAll,
+      canManage: perms.canManageLeads,
+      canConvertProspect: perms.canManageLeads && perms.canManageProspects,
+      facets: {
+        sources: scopedFacets[0].map((r) => r.leadSource).sort(),
+        states: scopedFacets[1].map((r) => r.stateProvince).sort(),
+      },
+    };
   });
 }
 
-export async function getSalesLeadDetail(actor: VerifiedPlatformActor, leadId: string) {
+export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: unknown) {
+  const parsed = leadCreateSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new SalesCrmError(
+      parsed.error.issues[0]?.message ?? "Invalid lead details.",
+      400,
+      "INVALID_INPUT",
+    );
+  }
+  const input = parsed.data;
+
   return platformTx(actor, async (tx) => {
-    const canView =
-      (await hasPlatformPermission(tx, actor, "platform.sales.leads.view")) ||
-      (await hasPlatformPermission(tx, actor, "platform.sales.view_leads"));
-    if (!canView) {
+    const perms = await resolveSalesPermissions(tx, actor);
+    if (!perms.canManageLeads) {
+      throw new SalesCrmError("Creating sales leads is forbidden.", 403, "FORBIDDEN");
+    }
+
+    if (input.assignedToUserId && input.assignedToUserId !== actor.userId && !perms.canAssignAll) {
+      throw new SalesCrmError(
+        "Assigning leads to another representative requires platform.sales.leads.assign permission.",
+        403,
+        "FORBIDDEN",
+      );
+    }
+
+    const normalizedEmail = input.email.toLowerCase();
+    const cleanSchool = sanitizeSalesText(input.schoolName);
+    const cleanCity = sanitizeSalesText(input.city);
+
+    const existingDuplicate = await tx.salesLead.findFirst({
+      where: {
+        OR: [
+          { email: normalizedEmail, status: { not: "LOST" } },
+          {
+            schoolName: { equals: cleanSchool, mode: "insensitive" },
+            city: { equals: cleanCity, mode: "insensitive" },
+            status: { not: "LOST" },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (existingDuplicate) {
+      throw new SalesCrmError(
+        "An active lead with this institutional email or school already exists in the CRM.",
+        409,
+        "CONFLICT",
+      );
+    }
+
+    const assignedToUserId =
+      perms.canAssignAll && input.assignedToUserId ? input.assignedToUserId : actor.userId;
+
+    const leadId = randomUUID();
+    const created = await tx.salesLead.create({
+      data: {
+        id: leadId,
+        referenceCode: generateSalesReferenceCode("INQ"),
+        inquiryType: input.inquiryType,
+        status: "ASSIGNED",
+        contactName: sanitizeSalesText(input.contactName),
+        email: normalizedEmail,
+        phone: input.phone.trim(),
+        contactRole: sanitizeSalesText(input.contactRole),
+        schoolName: cleanSchool,
+        city: cleanCity,
+        stateProvince: sanitizeSalesText(input.stateProvince),
+        schoolType: input.schoolType ? sanitizeSalesText(input.schoolType) : null,
+        estimatedStudentCount: input.estimatedStudentCount ?? null,
+        estimatedBranches: input.estimatedBranches,
+        productInterests: input.productInterests,
+        selectedPlanCode: input.selectedPlanCode ?? null,
+        selectedTemplateSlug: input.selectedTemplateSlug ?? null,
+        existingSoftware: input.existingSoftware ? sanitizeSalesText(input.existingSoftware) : null,
+        preferredContactMethod: input.preferredContactMethod,
+        leadSource: sanitizeSalesText(input.leadSource),
+        sourcePage: "/admin/sales/leads",
+        notes: input.notes ? sanitizeSalesText(input.notes) : null,
+        assignedToUserId,
+        privacyNoticeAccepted: true,
+        promotionalConsent: false,
+      },
+    });
+
+    await tx.salesLeadActivity.create({
+      data: {
+        id: randomUUID(),
+        leadId: created.id,
+        actorUserId: actor.userId,
+        activityType: "LEAD_CREATED",
+        newStatus: "ASSIGNED",
+        summary: `Lead created in Sales Executive workspace (${created.leadSource}).`,
+      },
+    });
+
+    await writePlatformAuditEvent(
+      tx,
+      { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! },
+      {
+        action: "sales.lead.created",
+        entityType: "SalesLead",
+        entityId: created.id,
+        metadata: { inquiryType: created.inquiryType, leadSource: created.leadSource },
+      },
+    );
+
+    return created;
+  });
+}
+
+export async function getSalesLeadDetail(actor: VerifiedPlatformActor, leadIdInput: string) {
+  const leadId = assertValidUuid(leadIdInput, "lead");
+  return platformTx(actor, async (tx) => {
+    const perms = await resolveSalesPermissions(tx, actor);
+    if (!perms.canViewLeads) {
       throw new SalesCrmError("Forbidden", 403, "FORBIDDEN");
     }
-    const canAssignAll = await hasPlatformPermission(tx, actor, "platform.sales.leads.assign");
 
     const lead = await tx.salesLead.findUnique({
       where: { id: leadId },
       include: {
         activities: { orderBy: { createdAt: "desc" }, take: 50 },
-        tasks: { orderBy: { dueAt: "asc" }, take: 20 },
+        tasks: { orderBy: { dueAt: "asc" }, take: 30 },
         consents: true,
+        prospect: {
+          select: {
+            id: true,
+            referenceCode: true,
+            stage: true,
+            convertedAt: true,
+            targetTimeline: true,
+          },
+        },
+        demoRequests: {
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        },
+        onboarding: {
+          select: {
+            id: true,
+            referenceCode: true,
+            stage: true,
+            responsibleDepartment: true,
+            updatedAt: true,
+          },
+        },
       },
     });
     if (!lead) throw new SalesCrmError("Lead not found", 404, "NOT_FOUND");
-    if (!canAssignAll && lead.assignedToUserId !== actor.userId) {
+    if (!perms.canAssignAll && lead.assignedToUserId !== actor.userId) {
       throw new SalesCrmError("You can inspect only leads assigned directly to you.", 403, "FORBIDDEN");
     }
-    return { lead, canAssignAll };
+
+    return {
+      lead,
+      canAssignAll: perms.canAssignAll,
+      canManage: perms.canManageLeads,
+      canConvertProspect: perms.canManageLeads && perms.canManageProspects,
+      canBookDemo: perms.canBookDemos,
+      canManageOnboarding: perms.canManageOnboarding,
+    };
   });
 }
 
 export async function assignSalesLead(
   actor: VerifiedPlatformActor,
-  leadId: string,
+  leadIdInput: string,
   rawInput: unknown,
 ) {
+  const leadId = assertValidUuid(leadIdInput, "lead");
   const parsed = leadAssignSchema.safeParse(rawInput);
   if (!parsed.success) {
     throw new SalesCrmError("Invalid assignment request.", 400, "INVALID_INPUT");
@@ -412,7 +788,11 @@ export async function assignSalesLead(
   return platformTx(actor, async (tx) => {
     const canAssign = await hasPlatformPermission(tx, actor, "platform.sales.leads.assign");
     if (!canAssign) {
-      throw new SalesCrmError("Lead assignment requires platform.sales.leads.assign permission.", 403, "FORBIDDEN");
+      throw new SalesCrmError(
+        "Lead assignment requires platform.sales.leads.assign permission.",
+        403,
+        "FORBIDDEN",
+      );
     }
 
     const lead = await tx.salesLead.findUnique({ where: { id: leadId } });
@@ -423,7 +803,11 @@ export async function assignSalesLead(
       select: { id: true, userId: true },
     });
     if (!assignee) {
-      throw new SalesCrmError("Target assignee does not hold an active platform membership.", 400, "INVALID_INPUT");
+      throw new SalesCrmError(
+        "Target assignee does not hold an active platform membership.",
+        400,
+        "INVALID_INPUT",
+      );
     }
 
     const nextStatus: SalesLeadStatusValue =
@@ -434,6 +818,19 @@ export async function assignSalesLead(
       data: { assignedToUserId: assignee.userId, status: nextStatus },
     });
 
+    await tx.salesProspect.updateMany({
+      where: { leadId: lead.id },
+      data: { assignedToUserId: assignee.userId },
+    });
+    await tx.salesDemoRequest.updateMany({
+      where: { leadId: lead.id },
+      data: { assignedToUserId: assignee.userId },
+    });
+    await tx.salesSchoolOnboarding.updateMany({
+      where: { leadId: lead.id },
+      data: { assignedToUserId: assignee.userId },
+    });
+
     await tx.salesLeadActivity.create({
       data: {
         id: randomUUID(),
@@ -442,7 +839,9 @@ export async function assignSalesLead(
         activityType: "ASSIGNMENT",
         previousStatus: lead.status,
         newStatus: nextStatus,
-        summary: parsed.data.note ?? `Lead assigned to representative ${assignee.userId}.`,
+        summary: parsed.data.note
+          ? sanitizeSalesText(parsed.data.note)
+          : `Lead assigned to representative ${assignee.userId}.`,
       },
     });
 
@@ -463,27 +862,29 @@ export async function assignSalesLead(
 
 export async function updateSalesLeadWorkflow(
   actor: VerifiedPlatformActor,
-  leadId: string,
+  leadIdInput: string,
   rawInput: unknown,
 ) {
+  const leadId = assertValidUuid(leadIdInput, "lead");
   const parsed = leadUpdateSchema.safeParse(rawInput);
   if (!parsed.success) {
-    throw new SalesCrmError("Invalid lead workflow payload.", 400, "INVALID_INPUT");
+    throw new SalesCrmError(
+      parsed.error.issues[0]?.message ?? "Invalid lead workflow payload.",
+      400,
+      "INVALID_INPUT",
+    );
   }
   const input = parsed.data;
 
   return platformTx(actor, async (tx) => {
-    const canManage =
-      (await hasPlatformPermission(tx, actor, "platform.sales.leads.manage")) ||
-      (await hasPlatformPermission(tx, actor, "platform.sales.manage_leads"));
-    if (!canManage) {
+    const perms = await resolveSalesPermissions(tx, actor);
+    if (!perms.canManageLeads) {
       throw new SalesCrmError("Updating sales leads is forbidden.", 403, "FORBIDDEN");
     }
-    const canAssignAll = await hasPlatformPermission(tx, actor, "platform.sales.leads.assign");
 
     const lead = await tx.salesLead.findUnique({ where: { id: leadId } });
     if (!lead) throw new SalesCrmError("Lead not found", 404, "NOT_FOUND");
-    if (!canAssignAll && lead.assignedToUserId !== actor.userId) {
+    if (!perms.canAssignAll && lead.assignedToUserId !== actor.userId) {
       throw new SalesCrmError("You can modify only leads assigned to you.", 403, "FORBIDDEN");
     }
 
@@ -494,19 +895,85 @@ export async function updateSalesLeadWorkflow(
       throw new SalesCrmError((err as Error).message, 409, "CONFLICT");
     }
 
-    const followUpDue =
-      input.followUpDueAt && !Number.isNaN(Date.parse(input.followUpDueAt))
-        ? new Date(input.followUpDueAt)
-        : null;
+    if (input.followUpDueAt && Number.isNaN(Date.parse(input.followUpDueAt))) {
+      throw new SalesCrmError("Follow-up date is invalid.", 400, "INVALID_INPUT");
+    }
+    const followUpDue = input.followUpDueAt ? new Date(input.followUpDueAt) : null;
 
     const updated = await tx.salesLead.update({
       where: { id: lead.id },
       data: {
         status: nextStatus,
-        lostReason: nextStatus === "LOST" ? input.lostReason ?? lead.lostReason : lead.lostReason,
+        lostReason:
+          nextStatus === "LOST"
+            ? input.lostReason
+              ? sanitizeSalesText(input.lostReason)
+              : lead.lostReason
+            : lead.lostReason,
         followUpAt: followUpDue ?? lead.followUpAt,
+        ...(input.contactName !== undefined ? { contactName: sanitizeSalesText(input.contactName) } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone.trim() } : {}),
+        ...(input.contactRole !== undefined ? { contactRole: sanitizeSalesText(input.contactRole) } : {}),
+        ...(input.city !== undefined ? { city: sanitizeSalesText(input.city) } : {}),
+        ...(input.stateProvince !== undefined
+          ? { stateProvince: sanitizeSalesText(input.stateProvince) }
+          : {}),
+        ...(input.schoolType !== undefined
+          ? { schoolType: input.schoolType ? sanitizeSalesText(input.schoolType) : null }
+          : {}),
+        ...(input.estimatedStudentCount !== undefined
+          ? { estimatedStudentCount: input.estimatedStudentCount }
+          : {}),
+        ...(input.estimatedBranches !== undefined
+          ? { estimatedBranches: input.estimatedBranches }
+          : {}),
+        ...(input.productInterests !== undefined ? { productInterests: input.productInterests } : {}),
+        ...(input.selectedPlanCode !== undefined ? { selectedPlanCode: input.selectedPlanCode } : {}),
+        ...(input.selectedTemplateSlug !== undefined
+          ? { selectedTemplateSlug: input.selectedTemplateSlug }
+          : {}),
+        ...(input.existingSoftware !== undefined
+          ? {
+              existingSoftware: input.existingSoftware
+                ? sanitizeSalesText(input.existingSoftware)
+                : null,
+            }
+          : {}),
+        ...(input.preferredContactMethod !== undefined
+          ? { preferredContactMethod: input.preferredContactMethod }
+          : {}),
+        ...(input.notes !== undefined
+          ? { notes: input.notes ? sanitizeSalesText(input.notes) : null }
+          : {}),
       },
     });
+
+    if (salesProspectStages.includes(nextStatus as SalesProspectStageValue)) {
+      await tx.salesProspect.updateMany({
+        where: { leadId: lead.id },
+        data: {
+          stage: nextStatus as SalesProspectStageValue,
+          lastInteractionAt: new Date(),
+          ...(input.contactName !== undefined ? { contactName: updated.contactName } : {}),
+          ...(input.phone !== undefined ? { contactPhone: updated.phone } : {}),
+          ...(input.estimatedStudentCount !== undefined
+            ? { estimatedStudentCount: updated.estimatedStudentCount }
+            : {}),
+          ...(input.estimatedBranches !== undefined
+            ? { estimatedBranches: updated.estimatedBranches }
+            : {}),
+          ...(input.productInterests !== undefined
+            ? { productInterests: updated.productInterests }
+            : {}),
+          ...(input.selectedPlanCode !== undefined
+            ? { selectedPlanCode: updated.selectedPlanCode }
+            : {}),
+          ...(input.selectedTemplateSlug !== undefined
+            ? { selectedTemplateSlug: updated.selectedTemplateSlug }
+            : {}),
+        },
+      });
+    }
 
     if (input.status || input.note) {
       await tx.salesLeadActivity.create({
@@ -517,8 +984,20 @@ export async function updateSalesLeadWorkflow(
           activityType: input.status ? "STATUS_CHANGE" : "NOTE",
           previousStatus: lead.status,
           newStatus: nextStatus,
-          summary: input.note ?? `Pipeline status updated to ${nextStatus}.`,
+          summary: input.note
+            ? sanitizeSalesText(input.note)
+            : `Pipeline status updated to ${nextStatus}.`,
           nextFollowUpAt: followUpDue,
+        },
+      });
+    } else {
+      await tx.salesLeadActivity.create({
+        data: {
+          id: randomUUID(),
+          leadId: lead.id,
+          actorUserId: actor.userId,
+          activityType: "LEAD_UPDATED",
+          summary: "Lead qualification and contact information updated.",
         },
       });
     }
@@ -529,11 +1008,14 @@ export async function updateSalesLeadWorkflow(
           id: randomUUID(),
           leadId: lead.id,
           assignedToUserId: lead.assignedToUserId ?? actor.userId,
-          title: input.followUpTitle,
+          title: sanitizeSalesText(input.followUpTitle),
+          followUpType: input.followUpType ?? "CALL",
+          priority: input.followUpPriority ?? "MEDIUM",
           status: "PENDING",
           dueAt: followUpDue,
         },
       });
+      await syncLeadNextFollowUpInTx(tx, lead.id);
     }
 
     await writePlatformAuditEvent(

@@ -1,15 +1,18 @@
 "use client";
 
-import { ArrowLeft, Laptop, Monitor, Smartphone, Tablet } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, Laptop, Monitor, RefreshCw, RotateCw, Smartphone, Tablet } from "lucide-react";
 import { WebsiteRenderer } from "../../engine/WebsiteRenderer";
+import { ResponsivePreviewViewport } from "../../preview/ResponsivePreviewViewport";
+import {
+  PREVIEW_ZOOM_PRESETS,
+  previewViewportPresets,
+  resolvePreviewDimensions,
+} from "../../preview/preview-presets";
 import type { ReleaseSnapshot } from "../../schemas/page.schema";
 import { normalizePageSlug } from "../../utils/safety";
 import { useWebsiteEditorStore } from "../store/editor-context";
-import {
-  DEVICE_VIEWPORT_WIDTHS,
-  buildPreviewSnapshotFromDocument,
-  getBreakpointForDevice,
-} from "../store/editor-types";
+import { buildPreviewSnapshotFromDocument, type WebsiteDevicePreset } from "../store/editor-types";
 
 export function FullscreenPreview() {
   const isOpen = useWebsiteEditorStore((s) => s.isFullscreenPreview);
@@ -19,6 +22,15 @@ export function FullscreenPreview() {
   const setActivePage = useWebsiteEditorStore((s) => s.setActivePage);
   const activeDevice = useWebsiteEditorStore((s) => s.activeDevice);
   const setActiveDevice = useWebsiteEditorStore((s) => s.setActiveDevice);
+  const orientation = useWebsiteEditorStore((s) => s.previewOrientation);
+  const setOrientation = useWebsiteEditorStore((s) => s.setPreviewOrientation);
+  const customWidth = useWebsiteEditorStore((s) => s.customPreviewWidth);
+  const customHeight = useWebsiteEditorStore((s) => s.customPreviewHeight);
+  const zoom = useWebsiteEditorStore((s) => s.zoom);
+  const setZoom = useWebsiteEditorStore((s) => s.setZoom);
+
+  const [renderMode, setRenderMode] = useState<"container" | "iframe">("iframe");
+  const [refreshTick, setRefreshTick] = useState(0);
 
   if (!isOpen) return null;
 
@@ -26,8 +38,12 @@ export function FullscreenPreview() {
     document.pages.find((p) => p.id === activePageId) ?? document.pages[0];
   if (!activePage) return null;
 
-  const viewportWidth = DEVICE_VIEWPORT_WIDTHS[activeDevice];
-  const breakpoint = getBreakpointForDevice(activeDevice);
+  const dims = resolvePreviewDimensions({
+    presetKey: activeDevice,
+    orientation,
+    customWidthPx: customWidth,
+    customHeightPx: customHeight,
+  });
 
   const snapshot = buildPreviewSnapshotFromDocument(document) as unknown as ReleaseSnapshot;
 
@@ -46,7 +62,7 @@ export function FullscreenPreview() {
       aria-label="Fullscreen draft preview"
       data-testid="fullscreen-preview-overlay"
     >
-      <div className="wb-toolbar">
+      <div className="wb-toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
         <div className="wb-toolbar-group">
           <button
             type="button"
@@ -70,11 +86,11 @@ export function FullscreenPreview() {
           </span>
         </div>
 
-        <div className="wb-toolbar-group">
+        <div className="wb-toolbar-group" style={{ flexWrap: "wrap" }}>
           <select
             aria-label="Preview page switcher"
             className="wb-select"
-            style={{ width: 170 }}
+            style={{ width: 165 }}
             value={activePage.id}
             onChange={(e) => setActivePage(e.target.value)}
           >
@@ -117,6 +133,66 @@ export function FullscreenPreview() {
           >
             <Smartphone size={14} aria-hidden="true" />
           </button>
+
+          <select
+            aria-label="Fullscreen device preset"
+            className="wb-select"
+            style={{ width: 140 }}
+            value={activeDevice}
+            onChange={(e) => setActiveDevice(e.target.value as WebsiteDevicePreset)}
+          >
+            {previewViewportPresets.map((preset) => (
+              <option key={preset.key} value={preset.key}>
+                {preset.label} ({preset.widthPx}px)
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className={`wb-btn wb-btn-icon ${orientation === "landscape" ? "wb-btn-active" : ""}`}
+            onClick={() => setOrientation(orientation === "portrait" ? "landscape" : "portrait")}
+            aria-label={`Orientation ${orientation}`}
+            title={`Switch orientation (${orientation})`}
+          >
+            <RotateCw size={13} aria-hidden="true" />
+          </button>
+
+          <select
+            aria-label="Fullscreen zoom"
+            className="wb-select"
+            style={{ width: 88 }}
+            value={zoom === "fit" ? "fit" : String(zoom)}
+            onChange={(e) => setZoom(e.target.value === "fit" ? "fit" : Number(e.target.value))}
+          >
+            {PREVIEW_ZOOM_PRESETS.map((z) => (
+              <option key={String(z.value)} value={String(z.value)}>
+                {z.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className={`wb-btn ${renderMode === "iframe" ? "wb-btn-active" : ""}`}
+            onClick={() => setRenderMode((m) => (m === "iframe" ? "container" : "iframe"))}
+          >
+            {renderMode === "iframe" ? "Isolated Iframe" : "Container Frame"}
+          </button>
+
+          <button
+            type="button"
+            className="wb-btn wb-btn-icon"
+            onClick={() => setRefreshTick((t) => t + 1)}
+            aria-label="Refresh preview"
+            title="Refresh preview"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+          </button>
+
+          <span style={{ fontSize: 11, color: "var(--wb-muted)", fontVariantNumeric: "tabular-nums" }}>
+            {dims.widthPx}×{dims.heightPx}px
+          </span>
         </div>
       </div>
 
@@ -124,13 +200,11 @@ export function FullscreenPreview() {
         style={{
           flex: 1,
           overflow: "auto",
-          padding: 20,
           display: "flex",
           justifyContent: "center",
           background: "var(--wb-canvas-bg)",
         }}
         onClickCapture={(e) => {
-          // Intercept internal nav links to switch draft preview pages safely without leaving modal
           const anchor = (e.target as HTMLElement | null)?.closest("a");
           if (!anchor) return;
           const rawHref = anchor.getAttribute("href") ?? "";
@@ -147,18 +221,23 @@ export function FullscreenPreview() {
         }}
         onSubmitCapture={(e) => e.preventDefault()}
       >
-        <div
-          className="wb-canvas-viewport-frame"
-          style={{ width: viewportWidth, maxWidth: "100%" }}
+        <ResponsivePreviewViewport
+          key={`${renderMode}-${refreshTick}`}
+          viewportWidthPx={dims.widthPx}
+          viewportHeightPx={dims.heightPx}
+          zoom={zoom}
+          mode={renderMode}
+          iframeTitle={`${document.schoolName} fullscreen draft preview`}
+          frameTestId="fullscreen-viewport-frame"
         >
           <WebsiteRenderer
             snapshot={snapshot}
             schoolName={document.schoolName}
             pageSlug={activePage.slug}
             mode="preview"
-            activeBreakpoint={breakpoint}
+            activeBreakpoint={dims.breakpoint}
           />
-        </div>
+        </ResponsivePreviewViewport>
       </div>
     </div>
   );

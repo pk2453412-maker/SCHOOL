@@ -214,12 +214,12 @@ export async function authenticateLogin(input: unknown, request: {
         throw new AuthenticationError();
       }
 
-      const twoFactor = await prisma.twoFactorMethod.findUnique({
-        where: { userId: user.id },
-        select: { isEnabled: true, encryptedSecret: true },
-      });
-      const hasEnabledTwoFactor = Boolean(twoFactor?.isEnabled && twoFactor.encryptedSecret);
-      if (roleRequirements.requiresTwoFactor || twoFactor?.isEnabled) {
+      if (roleRequirements.requiresTwoFactor) {
+        const twoFactor = await prisma.twoFactorMethod.findUnique({
+          where: { userId: user.id },
+          select: { isEnabled: true, encryptedSecret: true },
+        });
+        const hasEnabledTwoFactor = Boolean(twoFactor?.isEnabled && twoFactor.encryptedSecret);
         if (!hasEnabledTwoFactor) {
           throw new AccountSecurityError();
         }

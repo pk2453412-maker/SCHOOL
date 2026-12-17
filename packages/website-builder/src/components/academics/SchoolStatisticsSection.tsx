@@ -27,7 +27,7 @@ export function SchoolStatisticsSection({ config, style }: WebsiteSectionRenderP
         <ResponsiveGrid columns={cols}>
           {items.map((stat, idx) => (
             <div key={`${stat.label}-${idx}`} className="ws-card" style={{ display: "grid", gap: "0.35rem" }}>
-              <strong style={{ fontSize: "clamp(1.75rem, 3vw, 2.5rem)", color: "var(--website-primary, #172554)" }}>
+              <strong style={{ fontSize: "clamp(1.5rem, 3.2cqi, 2.5rem)", color: "var(--website-primary, #172554)" }}>
                 {stat.value}
               </strong>
               <span style={{ fontWeight: 700, fontSize: "1rem", color: "var(--website-heading, #101828)" }}>

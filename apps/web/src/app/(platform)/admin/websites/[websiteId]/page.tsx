@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
+import { auditWebsiteDocumentQuality } from "@arclivo/website-builder";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getPlatformWebsiteConfiguration, PlatformWebsiteError } from "@/server/platform/platform-website.service";
 import { WebsiteReleaseActions } from "@/components/website-builder/WebsiteReleaseActions";
@@ -19,6 +20,12 @@ export default async function PlatformWebsiteOverviewPage({
       const { websiteId } = await params;
       const website = await getPlatformWebsiteConfiguration(actor, websiteId);
       const latestDraft = website.releases.find((r) => r.status === "DRAFT") ?? null;
+      const qualityReport = website.draftSnapshot
+        ? auditWebsiteDocumentQuality({
+            snapshot: website.draftSnapshot,
+            canonicalHostname: website.school.domains.find((d) => d.isPrimary)?.normalizedHostname ?? null,
+          })
+        : null;
 
       return function renderView() { return (
         <PageContainer className="space-y-6">
@@ -117,13 +124,65 @@ export default async function PlatformWebsiteOverviewPage({
                 latestDraftReleaseId={latestDraft?.id ?? null}
               />
               <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
-                <p>Published Release ID: {website.publishedReleaseId ?? "None"}</p>
-                <p>Draft Release ID: {website.currentDraftReleaseId ?? "None"}</p>
+                <p>Published Release ID: {website.publishedReleaseId ?? "None (Isolated draft mode)"}</p>
+                <p>Draft Release ID: {website.currentDraftReleaseId ?? "Working Draft"}</p>
                 <p>Last Updated: {website.updatedAt.toISOString()}</p>
                 <p>Default Locale: {website.defaultLocale}</p>
               </div>
             </CardContent>
           </Card>
+
+          {qualityReport ? (
+            <Card>
+              <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle>Draft Quality, Accessibility &amp; Responsive Audit</CardTitle>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Live inspection across {website.pages.length} pages, links, images, and WCAG contrast pairs.
+                  </p>
+                </div>
+                <Link
+                  href={`/admin/websites/${website.id}/seo`}
+                  className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"
+                >
+                  Open Full SEO &amp; Redirect Center
+                </Link>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">Checks Passed</p>
+                    <p className="text-lg font-bold text-emerald-700">{qualityReport.passedChecks} / {qualityReport.totalChecksExecuted}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">Blocking Findings</p>
+                    <p className="text-lg font-bold">{qualityReport.blockingCount}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">Warnings</p>
+                    <p className="text-lg font-bold">{qualityReport.warningCount}</p>
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <p className="text-muted-foreground">Contrast AA</p>
+                    <p className="text-lg font-bold">{qualityReport.contrastPassed ? "Pass" : "Review"}</p>
+                  </div>
+                </div>
+                {qualityReport.findings.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {qualityReport.findings.slice(0, 6).map((f) => (
+                      <div key={f.id} className="flex items-start justify-between gap-2 rounded border border-border/80 bg-muted/20 px-3 py-2">
+                        <div>
+                          <span className="font-semibold">{f.title}:</span>{" "}
+                          <span className="text-muted-foreground">{f.message}</span>
+                        </div>
+                        <Badge variant={f.severity === "blocking" ? "destructive" : "secondary"}>{f.category}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card>

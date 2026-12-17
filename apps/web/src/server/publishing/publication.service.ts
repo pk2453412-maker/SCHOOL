@@ -669,41 +669,39 @@ export async function unpublishSchoolWebsite(websiteId: string, reason: string) 
 
 export async function listPlatformPublishingControlCenter() {
   return runAuthorizedPlatformPublishingTx("platform.websites.view", async (tx) => {
-    const [websites, queueApprovals, recentEvents, schedules, audits] = await Promise.all([
-      tx.website.findMany({
-        take: 40,
-        orderBy: { updatedAt: "desc" },
-        include: { school: { select: { name: true, slug: true } }, primaryDomain: { select: { hostname: true } } },
-      }),
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+    const websites = await tx.website.findMany({
+      take: 40,
+      orderBy: { updatedAt: "desc" },
+      include: { school: { select: { name: true, slug: true } }, primaryDomain: { select: { hostname: true } } },
+    });
+    const queueApprovals = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT a.*, s."name" AS school_name, r."version" AS release_version
         FROM "website_publication_approvals" a
         JOIN "schools" s ON s."id" = a."school_id"
         JOIN "website_releases" r ON r."id" = a."release_id" AND r."school_id" = a."school_id"
         WHERE a."status" = 'PENDING_APPROVAL'
         ORDER BY a."created_at" DESC LIMIT 30
-      `.catch(() => []),
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+      `.catch(() => []);
+    const recentEvents = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT e.*, s."name" AS school_name
         FROM "website_publication_events" e
         JOIN "schools" s ON s."id" = e."school_id"
         ORDER BY e."created_at" DESC LIMIT 40
-      `.catch(() => []),
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+      `.catch(() => []);
+    const schedules = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT sc.*, s."name" AS school_name, r."version" AS release_version
         FROM "website_publication_schedules" sc
         JOIN "schools" s ON s."id" = sc."school_id"
         JOIN "website_releases" r ON r."id" = sc."release_id" AND r."school_id" = sc."school_id"
         ORDER BY sc."scheduled_for" ASC LIMIT 30
-      `.catch(() => []),
-      tx.$queryRaw<Array<Record<string, unknown>>>`
+      `.catch(() => []);
+    const audits = await tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT au.*, s."name" AS school_name
         FROM "website_seo_audits" au
         JOIN "schools" s ON s."id" = au."school_id"
         WHERE au."blocking_errors" > 0 OR au."warnings_count" > 0
         ORDER BY au."created_at" DESC LIMIT 30
-      `.catch(() => []),
-    ]);
+      `.catch(() => []);
 
     return { websites, queueApprovals, recentEvents, schedules, seoAuditIssues: audits };
   });

@@ -23,8 +23,8 @@ export function PrincipalMessageSection({
   const messageBody = config.body || config.description || "";
   return (
     <WebsiteSection style={style}>
-      <div className="ws-card" style={{ padding: "clamp(1.5rem, 3vw, 2.5rem)" }}>
-        <div className="ws-hero-split-grid" style={{ gridTemplateColumns: "minmax(0, 260px) minmax(0, 1fr)" }}>
+      <div className="ws-card" style={{ padding: "clamp(1.25rem, 3cqi, 2.5rem)" }}>
+        <div className="ws-principal-grid">
           <div style={{ display: "grid", gap: "0.75rem", alignContent: "start" }}>
             <ResponsiveImage
               media={media}

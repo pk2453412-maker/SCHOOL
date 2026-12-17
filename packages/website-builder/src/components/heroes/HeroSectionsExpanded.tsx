@@ -104,7 +104,7 @@ export function HeroInternationalPremium({
           >
             {config.eyebrow || school.schoolName}
           </span>
-          <h1 style={{ color: "#ffffff", fontSize: "clamp(2.1rem, 4.5vw, 3.35rem)", marginBottom: "1rem" }}>
+          <h1 style={{ color: "#ffffff", fontSize: "clamp(1.7rem, 4.5cqi, 3.25rem)", marginBottom: "1rem" }}>
             {config.heading}
           </h1>
           {config.description ? (
@@ -158,7 +158,7 @@ export function HeroClassicAcademic({
       <div className="ws-container" style={{ display: "grid", gap: "2.25rem" }}>
         <div style={{ textAlign: "center", maxWidth: "780px", marginInline: "auto" }}>
           <span className="ws-eyebrow">{config.eyebrow || school.schoolName}</span>
-          <h1 style={{ fontSize: "clamp(2rem, 4.4vw, 3.25rem)", marginBottom: "1rem" }}>{config.heading}</h1>
+          <h1 style={{ fontSize: "clamp(1.65rem, 4.4cqi, 3.15rem)", marginBottom: "1rem" }}>{config.heading}</h1>
           {config.description ? (
             <p style={{ color: "var(--website-muted)", fontSize: "1.0625rem", marginBottom: "1.5rem" }}>
               {config.description}
@@ -263,7 +263,7 @@ export function HeroBentoGrid({
         <div className="ws-hero-split-grid">
           <div className="ws-card" style={{ padding: "2rem" }}>
             {config.eyebrow ? <span className="ws-eyebrow">{config.eyebrow}</span> : null}
-            <h1 style={{ fontSize: "clamp(1.85rem, 3.8vw, 2.85rem)", marginBottom: "0.85rem" }}>{config.heading}</h1>
+            <h1 style={{ fontSize: "clamp(1.55rem, 3.8cqi, 2.8rem)", marginBottom: "0.85rem" }}>{config.heading}</h1>
             {config.description ? (
               <p style={{ color: "var(--website-muted)", marginBottom: "1.25rem" }}>{config.description}</p>
             ) : null}
@@ -302,7 +302,7 @@ export function HeroFullscreenBanner({
   return (
     <section
       className="ws-hero ws-hero-fullwidth"
-      style={{ minHeight: "76vh" }}
+      style={{ minHeight: "clamp(380px, 56cqi, 640px)" }}
       aria-label={config.heading}
     >
       <ResponsiveImage
@@ -386,7 +386,7 @@ export function HeroEditorialMagazine({
       <div style={{ display: "grid", gap: "1.75rem" }}>
         <div style={{ borderBottom: "2px solid var(--website-heading)", paddingBottom: "1.25rem" }}>
           {config.eyebrow ? <span className="ws-eyebrow">{config.eyebrow}</span> : null}
-          <h1 style={{ fontSize: "clamp(2.2rem, 5vw, 3.85rem)" }}>{config.heading}</h1>
+          <h1 style={{ fontSize: "clamp(1.75rem, 5cqi, 3.65rem)" }}>{config.heading}</h1>
         </div>
         <div className="ws-hero-split-grid">
           <div style={{ display: "grid", gap: "1rem", alignContent: "start" }}>
@@ -630,7 +630,7 @@ export function HeroModernAsymmetric({
       <div className="ws-hero-split-grid" style={{ alignItems: "end" }}>
         <div style={{ display: "grid", gap: "1.15rem" }}>
           {config.eyebrow ? <span className="ws-eyebrow">{config.eyebrow}</span> : null}
-          <h1 style={{ fontSize: "clamp(2.25rem, 4.8vw, 3.5rem)" }}>{config.heading}</h1>
+          <h1 style={{ fontSize: "clamp(1.75rem, 4.8cqi, 3.4rem)" }}>{config.heading}</h1>
           {config.description ? <p style={{ fontSize: "1.0625rem", color: "var(--website-muted)", maxWidth: "56ch" }}>{config.description}</p> : null}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
             {config.primaryLabel && config.primaryHref ? (

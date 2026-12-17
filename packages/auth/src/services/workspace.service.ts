@@ -44,7 +44,10 @@ function getAuthPrisma(): PrismaClient | null {
   const pool = new Pool({
     connectionString: env.AUTH_RESOLVER_DATABASE_URL,
     max: 5,
-    connectionTimeoutMillis: 1500,
+    connectionTimeoutMillis: 5000,
+  });
+  pool.on("error", () => {
+    console.error("Auth workspace pool encountered a client error.");
   });
   return new PrismaClient({ adapter: new PrismaPg(pool) });
 }

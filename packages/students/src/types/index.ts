@@ -68,8 +68,84 @@ export const certificateTypes = [
   "ENROLLMENT_CONFIRMATION",
   "CHARACTER",
   "STUDY",
+  "ACHIEVEMENT",
+  "PARTICIPATION",
+  "ACADEMIC_EXCELLENCE",
+  "SPORTS_ACHIEVEMENT",
+  "ATTENDANCE",
+  "COURSE_COMPLETION",
+  "MERIT",
+  "APPRECIATION",
+  "CONDUCT",
+  "CUSTOM",
 ] as const;
 export type CertificateType = (typeof certificateTypes)[number];
+
+export const documentFontPresets = [
+  "inter",
+  "manrope",
+  "dm-sans",
+  "playfair-display",
+  "libre-baskerville",
+  "noto-sans-devanagari",
+] as const;
+export type DocumentFontPresetKey = (typeof documentFontPresets)[number];
+
+export const idCardTemplateKeys = [
+  "classic-academic",
+  "modern-cobalt",
+  "navy-gold",
+  "minimal-white",
+  "heritage-burgundy",
+  "emerald-academy",
+  "primary-creative",
+  "international-school",
+  "executive-horizontal",
+  "modern-geometric",
+] as const;
+export type IdCardTemplateKey = (typeof idCardTemplateKeys)[number];
+
+export const certificateTemplateKeys = [
+  "royal-academic",
+  "classic-institutional",
+  "modern-minimal",
+  "navy-gold",
+  "emerald-heritage",
+  "formal-letterhead",
+  "contemporary-achievement",
+  "sports-excellence",
+  "creative-participation",
+  "elegant-serif",
+  "academic-merit",
+  "traditional-ornamental",
+] as const;
+export type CertificateTemplateKey = (typeof certificateTemplateKeys)[number];
+
+export const idCardVisibleFields = [
+  "photo",
+  "admissionNumber",
+  "rollNumber",
+  "classSection",
+  "academicSession",
+  "branchName",
+  "validity",
+  "schoolContact",
+  "signature",
+  "qrCode",
+] as const;
+export type IdCardVisibleField = (typeof idCardVisibleFields)[number];
+
+export const idCardPhotoShapes = ["circle", "square", "rounded", "rect"] as const;
+export type IdCardPhotoShape = (typeof idCardPhotoShapes)[number];
+
+export const certificatePaperFormats = [
+  "A4_PORTRAIT",
+  "A4_LANDSCAPE",
+  "A5_PORTRAIT",
+  "A5_LANDSCAPE",
+  "CUSTOM",
+] as const;
+export type CertificatePaperFormat = (typeof certificatePaperFormats)[number];
 
 export const certificateStatuses = ["DRAFT", "APPROVED", "ISSUED", "CANCELLED", "SUPERSEDED"] as const;
 export type CertificateStatus = (typeof certificateStatuses)[number];
@@ -171,6 +247,46 @@ export interface StudentCapacitySnapshot {
   overriddenLimit?: number | null;
 }
 
+export interface StudentIdCardPhotoConfig {
+  shape: IdCardPhotoShape;
+  position: "left" | "center" | "right";
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+export interface StudentIdCardDesignConfig {
+  templateKey: IdCardTemplateKey;
+  orientation: "PORTRAIT" | "LANDSCAPE";
+  widthMm: number;
+  heightMm: number;
+  sides: "FRONT_ONLY" | "BACK_ONLY" | "FRONT_AND_BACK";
+  primaryColorHex: string;
+  secondaryColorHex: string;
+  accentColorHex: string;
+  backgroundColorHex: string;
+  textColorHex: string;
+  mutedTextColorHex: string;
+  fontFamily: DocumentFontPresetKey;
+  fontWeight: "400" | "600" | "700";
+  fontScale: number;
+  textAlign: "left" | "center" | "right";
+  borderStyle: "none" | "thin" | "double" | "accent-bar" | "rounded";
+  decorativeShapes: boolean;
+  spacingScale: number;
+  logoPosition: "top-left" | "top-center" | "top-right";
+  photoConfig: StudentIdCardPhotoConfig;
+  signaturePosition: "bottom-left" | "bottom-right" | "back-bottom-left" | "back-bottom-right";
+  qrPosition: "front-bottom-right" | "back-bottom-right" | "back-center" | "back-top-right";
+  headerText: string;
+  footerText: string;
+  backInstructions: string;
+  validityLabel: string;
+  visibleFields: IdCardVisibleField[];
+  includeQrCode: boolean;
+  showDraftWatermark?: boolean;
+}
+
 export interface StudentIdCardTemplateConfig {
   id: string;
   name: string;
@@ -183,16 +299,62 @@ export interface StudentIdCardTemplateConfig {
   footerText: string;
   visibleFields: string[];
   includeQrCode: boolean;
+  design?: Partial<StudentIdCardDesignConfig>;
+}
+
+export interface StudentCertificateDesignConfig {
+  templateKey: CertificateTemplateKey;
+  paperFormat: CertificatePaperFormat;
+  widthMm: number;
+  heightMm: number;
+  marginMm: number;
+  primaryColorHex: string;
+  secondaryColorHex: string;
+  accentColorHex: string;
+  backgroundColorHex: string;
+  textColorHex: string;
+  headingFontFamily: DocumentFontPresetKey;
+  fontFamily: DocumentFontPresetKey;
+  fontScale: number;
+  textAlign: "left" | "center";
+  borderStyle: "ornate" | "double" | "classic" | "minimal" | "none";
+  showWatermark: boolean;
+  showSeal: boolean;
+  showQrCode: boolean;
+  showLogo: boolean;
+  showSignature: boolean;
+  logoPosition: "top-center" | "top-left" | "top-right";
+  signatoryPosition: "bottom-right" | "bottom-center" | "bottom-left";
+  qrPosition: "bottom-left" | "bottom-right";
+}
+
+export interface StudentCertificateContentFields {
+  title: string;
+  introText: string;
+  bodyText: string;
+  achievement: string | null;
+  eventName: string | null;
+  eventDate: string | null;
+  purpose: string | null;
+  closingText: string | null;
+  remarks: string | null;
 }
 
 export interface StudentCertificateSnapshot {
   certificateNumber: string;
   certificateType: CertificateType;
   schoolName: string;
+  schoolLegalName?: string | null;
   schoolCode: string;
+  schoolAddress?: string | null;
+  schoolPhone?: string | null;
+  schoolEmail?: string | null;
+  educationBoard?: string | null;
+  affiliationNumber?: string | null;
   branchName: string | null;
   studentName: string;
   admissionNumber: string;
+  rollNumber?: string | null;
   dateOfBirth: string | null;
   academicSessionName: string | null;
   className: string | null;
@@ -204,6 +366,19 @@ export interface StudentCertificateSnapshot {
   signatoryName: string | null;
   remarks: string | null;
   bodyText: string;
+  title?: string;
+  introText?: string | null;
+  achievement?: string | null;
+  eventName?: string | null;
+  eventDate?: string | null;
+  purpose?: string | null;
+  closingText?: string | null;
+  qrVerifyUrl?: string | null;
+  qrShortCode?: string | null;
+  templateKey?: CertificateTemplateKey;
+  templateVersion?: number;
+  design?: Partial<StudentCertificateDesignConfig>;
+  isDraftWatermark?: boolean;
 }
 
 export const PHASE19_CLASS_PLACEMENT_CONTRACT = {

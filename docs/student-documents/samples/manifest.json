@@ -1,0 +1,210 @@
+{
+  "generatedAt": "2026-12-17T11:32:41.374Z",
+  "schoolCode": "SPS-DEMO-001",
+  "idCards": [
+    {
+      "templateKey": "classic-academic",
+      "orientation": "PORTRAIT",
+      "widthPx": 638,
+      "heightPx": 1011,
+      "pdfPath": "docs/student-documents/samples/id-cards/01-classic-academic.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/01-classic-academic-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/01-classic-academic-back-300dpi.png"
+    },
+    {
+      "templateKey": "modern-cobalt",
+      "orientation": "LANDSCAPE",
+      "widthPx": 1011,
+      "heightPx": 638,
+      "pdfPath": "docs/student-documents/samples/id-cards/02-modern-cobalt.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/02-modern-cobalt-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/02-modern-cobalt-back-300dpi.png"
+    },
+    {
+      "templateKey": "navy-gold",
+      "orientation": "PORTRAIT",
+      "widthPx": 638,
+      "heightPx": 1011,
+      "pdfPath": "docs/student-documents/samples/id-cards/03-navy-gold.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/03-navy-gold-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/03-navy-gold-back-300dpi.png"
+    },
+    {
+      "templateKey": "minimal-white",
+      "orientation": "LANDSCAPE",
+      "widthPx": 1011,
+      "heightPx": 638,
+      "pdfPath": "docs/student-documents/samples/id-cards/04-minimal-white.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/04-minimal-white-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/04-minimal-white-back-300dpi.png"
+    },
+    {
+      "templateKey": "heritage-burgundy",
+      "orientation": "PORTRAIT",
+      "widthPx": 638,
+      "heightPx": 1011,
+      "pdfPath": "docs/student-documents/samples/id-cards/05-heritage-burgundy.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/05-heritage-burgundy-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/05-heritage-burgundy-back-300dpi.png"
+    },
+    {
+      "templateKey": "emerald-academy",
+      "orientation": "LANDSCAPE",
+      "widthPx": 1011,
+      "heightPx": 638,
+      "pdfPath": "docs/student-documents/samples/id-cards/06-emerald-academy.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/06-emerald-academy-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/06-emerald-academy-back-300dpi.png"
+    },
+    {
+      "templateKey": "primary-creative",
+      "orientation": "PORTRAIT",
+      "widthPx": 638,
+      "heightPx": 1011,
+      "pdfPath": "docs/student-documents/samples/id-cards/07-primary-creative.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/07-primary-creative-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/07-primary-creative-back-300dpi.png"
+    },
+    {
+      "templateKey": "international-school",
+      "orientation": "LANDSCAPE",
+      "widthPx": 1011,
+      "heightPx": 638,
+      "pdfPath": "docs/student-documents/samples/id-cards/08-international-school.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/08-international-school-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/08-international-school-back-300dpi.png"
+    },
+    {
+      "templateKey": "executive-horizontal",
+      "orientation": "LANDSCAPE",
+      "widthPx": 1011,
+      "heightPx": 638,
+      "pdfPath": "docs/student-documents/samples/id-cards/09-executive-horizontal.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/09-executive-horizontal-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/09-executive-horizontal-back-300dpi.png"
+    },
+    {
+      "templateKey": "modern-geometric",
+      "orientation": "PORTRAIT",
+      "widthPx": 638,
+      "heightPx": 1011,
+      "pdfPath": "docs/student-documents/samples/id-cards/10-modern-geometric.pdf",
+      "frontPngPath": "docs/student-documents/samples/id-cards/10-modern-geometric-front-300dpi.png",
+      "backPngPath": "docs/student-documents/samples/id-cards/10-modern-geometric-back-300dpi.png"
+    }
+  ],
+  "printSheets": [
+    {
+      "name": "A4 Portrait 9-Card Bulk Duplex Sheet",
+      "pdfPath": "docs/student-documents/samples/print-sheets/a4-portrait-9cards-sheet.pdf",
+      "previewPngPath": "docs/student-documents/samples/print-sheets/a4-portrait-9cards-front.png",
+      "cols": 3,
+      "rows": 3
+    },
+    {
+      "name": "A4 Portrait 8-Card Landscape CR80 Sheet",
+      "pdfPath": "docs/student-documents/samples/print-sheets/a4-landscape-cards-sheet.pdf",
+      "previewPngPath": "docs/student-documents/samples/print-sheets/a4-landscape-cards-front.png",
+      "cols": 2,
+      "rows": 4
+    }
+  ],
+  "certificates": [
+    {
+      "name": "Royal Academic",
+      "templateKey": "royal-academic",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/01-royal-academic.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/01-royal-academic.png"
+    },
+    {
+      "name": "Classic Institutional",
+      "templateKey": "classic-institutional",
+      "widthPx": 1157,
+      "heightPx": 1637,
+      "pdfPath": "docs/student-documents/samples/certificates/02-classic-institutional.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/02-classic-institutional.png"
+    },
+    {
+      "name": "Modern Minimal",
+      "templateKey": "modern-minimal",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/03-modern-minimal.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/03-modern-minimal.png"
+    },
+    {
+      "name": "Navy and Gold",
+      "templateKey": "navy-gold",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/04-navy-gold.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/04-navy-gold.png"
+    },
+    {
+      "name": "Emerald Heritage",
+      "templateKey": "emerald-heritage",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/05-emerald-heritage.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/05-emerald-heritage.png"
+    },
+    {
+      "name": "Formal Letterhead",
+      "templateKey": "formal-letterhead",
+      "widthPx": 1157,
+      "heightPx": 1637,
+      "pdfPath": "docs/student-documents/samples/certificates/06-formal-letterhead.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/06-formal-letterhead.png"
+    },
+    {
+      "name": "Contemporary Achievement",
+      "templateKey": "contemporary-achievement",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/07-contemporary-achievement.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/07-contemporary-achievement.png"
+    },
+    {
+      "name": "Sports Excellence",
+      "templateKey": "sports-excellence",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/08-sports-excellence.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/08-sports-excellence.png"
+    },
+    {
+      "name": "Creative Participation",
+      "templateKey": "creative-participation",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/09-creative-participation.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/09-creative-participation.png"
+    },
+    {
+      "name": "Elegant Serif",
+      "templateKey": "elegant-serif",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/10-elegant-serif.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/10-elegant-serif.png"
+    },
+    {
+      "name": "Academic Merit",
+      "templateKey": "academic-merit",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/11-academic-merit.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/11-academic-merit.png"
+    },
+    {
+      "name": "Traditional Ornamental",
+      "templateKey": "traditional-ornamental",
+      "widthPx": 1637,
+      "heightPx": 1157,
+      "pdfPath": "docs/student-documents/samples/certificates/12-traditional-ornamental.pdf",
+      "pngPath": "docs/student-documents/samples/certificates/12-traditional-ornamental.png"
+    }
+  ]
+}

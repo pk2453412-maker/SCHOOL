@@ -77,7 +77,11 @@ export function StudentIdCardsClient({
       a.download = json.data.fileName;
       a.click();
       URL.revokeObjectURL(url);
-      setMsg(`Generated ${json.data.cards.length} ID card PDF sheet(s).`);
+      setMsg(
+        ids.length === 1
+          ? `Generated card-size PDF for ${json.data.cards[0]?.cardNumber ?? "the student"}.`
+          : `Generated an A4 print sheet with ${json.data.cards.length} ID cards.`,
+      );
       router.refresh();
     } finally {
       setBusy(false);
@@ -88,48 +92,89 @@ export function StudentIdCardsClient({
     <div className="space-y-4">
       {msg ? <InlineAlert variant="info" title="ID Card Generator" message={msg} /> : null}
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-3 p-4 text-xs">
-          <select
-            aria-label="Select student for single ID card"
-            className="h-9 rounded-md border border-border bg-card px-2.5 text-xs"
-            value={selectedId}
-            onChange={(e) => setSelectedId(e.target.value)}
-          >
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>{s.preferred_display_name} ({s.admission_number})</option>
-            ))}
-          </select>
-          <select
-            aria-label="Card orientation"
-            className="h-9 rounded-md border border-border bg-card px-2.5 text-xs"
-            value={orientation}
-            onChange={(e) => setOrientation(e.target.value as "PORTRAIT" | "LANDSCAPE")}
-          >
-            <option value="PORTRAIT">Portrait (54 x 85.6mm)</option>
-            <option value="LANDSCAPE">Landscape (85.6 x 54mm)</option>
-          </select>
-          <Button size="sm" disabled={busy || !selectedId} onClick={() => generateBatch([selectedId])}>
-            Generate Selected ID Card
-          </Button>
-          <Button size="sm" variant="outline" disabled={busy || students.length === 0} onClick={() => generateBatch(students.slice(0, 20).map((s) => s.id))}>
-            Bulk Generate Print Sheet ({Math.min(20, students.length)})
-          </Button>
+        <CardContent className="flex flex-wrap items-end gap-3 p-4 sm:p-5">
+          <label className="grid min-w-[220px] flex-1 gap-1.5 text-xs font-medium text-foreground">
+            Student
+            <select
+              aria-label="Select student for single ID card"
+              className="h-10 rounded-md border border-border bg-card px-3 text-sm"
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+            >
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.preferred_display_name} ({s.admission_number})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid min-w-[175px] gap-1.5 text-xs font-medium text-foreground">
+            Card orientation
+            <select
+              aria-label="Card orientation"
+              className="h-10 rounded-md border border-border bg-card px-3 text-sm"
+              value={orientation}
+              onChange={(e) => setOrientation(e.target.value as "PORTRAIT" | "LANDSCAPE")}
+            >
+              <option value="PORTRAIT">Portrait · 54 × 85.6 mm</option>
+              <option value="LANDSCAPE">Landscape · 85.6 × 54 mm</option>
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy || !selectedId} onClick={() => generateBatch([selectedId])}>
+              {busy ? "Generating…" : "Generate card PDF"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || students.length === 0}
+              onClick={() => generateBatch(students.slice(0, 20).map((s) => s.id))}
+            >
+              Bulk print sheet ({Math.min(20, students.length)})
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
-      <div className="space-y-3">
-        {cards.map((c) => (
-          <StudentIDCardPreview
-            key={c.id}
-            studentId={c.student_id}
-            studentName={c.preferred_display_name}
-            admissionNumber={c.admission_number}
-            classSection="Active Student"
-            schoolName={schoolName}
-            card={c}
-          />
-        ))}
-      </div>
+      <section className="space-y-4" aria-labelledby="issued-id-cards-heading">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 id="issued-id-cards-heading" className="text-base font-semibold text-foreground">
+              Issued ID cards
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Individual PDFs use the card dimensions; only bulk print sheets use A4 paper.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground">
+            {cards.length} {cards.length === 1 ? "card" : "cards"}
+          </span>
+        </div>
+
+        {cards.length > 0 ? (
+          <div className="space-y-5">
+            {cards.map((c) => (
+              <StudentIDCardPreview
+                key={c.id}
+                studentId={c.student_id}
+                studentName={c.preferred_display_name}
+                admissionNumber={c.admission_number}
+                classSection={
+                  students.find((student) => student.id === c.student_id)?.class_name ?? "Pending placement"
+                }
+                schoolName={schoolName}
+                card={c}
+              />
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="p-6 text-sm text-muted-foreground">
+              No ID cards have been issued yet. Choose a student above to preview and create the first card.
+            </CardContent>
+          </Card>
+        )}
+      </section>
     </div>
   );
 }

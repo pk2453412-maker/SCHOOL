@@ -400,7 +400,7 @@ export async function getStudentProfile(studentId: string) {
       tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT sd."id"::text, sd."category"::text, sd."title", sd."file_asset_id"::text,
                sd."verification_status"::text, sd."verified_at", sd."verification_notes", sd."rejection_reason",
-               sd."expires_at", sd."created_at", fa."original_filename", fa."mime_type", fa."byte_size"
+               sd."expires_at", sd."created_at", fa."original_filename", fa."mime_type", fa."size_bytes"
         FROM "student_documents" sd
         LEFT JOIN "file_assets" fa ON fa."id" = sd."file_asset_id" AND fa."school_id" = sd."school_id"
         WHERE sd."student_id" = ${studentId}::uuid AND sd."school_id" = ${scope.schoolId}::uuid AND sd."is_archived" = false

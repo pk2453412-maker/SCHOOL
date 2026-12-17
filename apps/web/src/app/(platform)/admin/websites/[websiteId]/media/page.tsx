@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
+import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
+import { WebsiteMediaFilterGrid } from "@/components/website-builder/WebsiteMediaFilterGrid";
 import { resolveBuilderActor, loadBuilderWorkspaceData, WebsiteBuilderServiceError } from "@/server/website-builder.service";
 
 export const dynamic = "force-dynamic";
@@ -39,36 +40,7 @@ export default async function PlatformWebsiteMediaPage({
             }
           />
 
-          <div className="grid gap-3 md:grid-cols-4">
-            {workspace.mediaLibrary.length === 0 ? (
-              <Card className="md:col-span-4">
-                <CardContent className="py-8 text-sm text-muted-foreground">
-                  No website media assets uploaded for this school yet.
-                </CardContent>
-              </Card>
-            ) : (
-              workspace.mediaLibrary.map((asset) => (
-                <Card key={asset.assetId}>
-                  <CardHeader>
-                    <CardTitle className="truncate text-sm">{asset.filename}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-xs">
-                    <img
-                      src={asset.variants?.thumb ?? asset.url}
-                      alt={asset.alt}
-                      className="h-28 w-full rounded object-cover bg-muted"
-                    />
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">{asset.category}</span>
-                      <Badge variant={asset.approvedForPublic ? "success" : "secondary"}>
-                        {asset.approvedForPublic ? "Approved" : "Draft Only"}
-                      </Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
-            )}
-          </div>
+          <WebsiteMediaFilterGrid assets={workspace.mediaLibrary} />
         </PageContainer>
       ); };
     } catch (err) {

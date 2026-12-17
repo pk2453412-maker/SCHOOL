@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   AccessDeniedState,
   AreaChartWidget,
@@ -11,7 +12,7 @@ import {
   MetricCard,
   PageContainer,
 } from "@arclivo/ui";
-import { authorizePlatformPermission } from "@arclivo/permissions/server";
+import { authorizePlatformPermission, getEffectivePlatformPermissions } from "@arclivo/permissions/server";
 import { NativeSelect } from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getPlatformDashboard, getPlatformSchools } from "@/server/platform/platform-reporting.service";
@@ -41,6 +42,23 @@ export default async function PlatformDashboardPage({
   const params = await searchParams;
   const schoolAccess = await authorizePlatformPermission({ actor, permission: "platform.schools.view" });
   if (!schoolAccess.allowed || schoolAccess.scope !== "PLATFORM") {
+    const grants = await getEffectivePlatformPermissions(actor);
+    const keys = new Set(grants.map((g) => g.permissionKey));
+    if (keys.has("platform.sales.leads.view") || keys.has("platform.sales.view_leads")) {
+      redirect("/admin/sales");
+    }
+    if (keys.has("platform.billing.view")) {
+      redirect("/admin/billing");
+    }
+    if (keys.has("platform.website_projects.view") || keys.has("platform.websites.view")) {
+      redirect("/admin/websites");
+    }
+    if (keys.has("platform.support.view")) {
+      redirect("/admin/support/tickets");
+    }
+    if (keys.has("platform.support.grant_access")) {
+      redirect("/platform/support-access");
+    }
     return <PageContainer><AccessDeniedState /></PageContainer>;
   }
 

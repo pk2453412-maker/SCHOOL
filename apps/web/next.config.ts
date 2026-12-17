@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
     webpackBuildWorker: true,
     cpus: 2,
   },
-  serverExternalPackages: ["pdfkit", "bullmq", "ioredis", "@node-rs/argon2", "@node-rs/argon2-win32-x64-msvc"],
+  serverExternalPackages: ["pdfkit", "sharp", "qrcode", "bullmq", "ioredis", "@node-rs/argon2", "@node-rs/argon2-win32-x64-msvc"],
   transpilePackages: [
     "@arclivo/app-generator",
     "@arclivo/analytics",
@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
     "@arclivo/payroll",
     "@arclivo/reporting",
     "@arclivo/storage",
+    "@arclivo/students",
     "@arclivo/support",
     "@arclivo/auth",
     "@arclivo/config",
@@ -67,6 +68,8 @@ const nextConfig: NextConfig = {
     return config;
   },
   async headers() {
+    const devScriptEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+    const siteCsp = `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${devScriptEval}; font-src 'self' data:; frame-src 'self' https://www.openstreetmap.org https://maps.google.com https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; frame-ancestors 'self';`;
     return [
       {
         source: "/sites/:path*",
@@ -76,8 +79,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           {
             key: "Content-Security-Policy",
-            value:
-              "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https://www.openstreetmap.org https://maps.google.com https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; frame-ancestors 'self';",
+            value: siteCsp,
           },
         ],
       },
@@ -91,8 +93,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           {
             key: "Content-Security-Policy",
-            value:
-              "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https://www.openstreetmap.org https://maps.google.com https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; frame-ancestors 'self';",
+            value: siteCsp,
           },
         ],
       },

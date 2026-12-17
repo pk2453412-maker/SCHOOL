@@ -77,7 +77,7 @@ export function StatisticsAchievementMetrics({ config, style }: WebsiteSectionRe
               textAlign: "center",
             }}
           >
-            <div style={{ fontSize: "clamp(1.85rem, 3.5vw, 2.5rem)", fontWeight: 800 }}>{stat.value}</div>
+            <div style={{ fontSize: "clamp(1.5rem, 3.5cqi, 2.5rem)", fontWeight: 800 }}>{stat.value}</div>
             <div style={{ fontWeight: 700, marginTop: "0.35rem" }}>{stat.label}</div>
             {stat.detail ? <p style={{ margin: "0.35rem 0 0", fontSize: "0.875rem", opacity: 0.88 }}>{stat.detail}</p> : null}
           </div>

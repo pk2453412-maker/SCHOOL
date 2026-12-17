@@ -11,6 +11,7 @@ export function AppSidebar({
   collapsed,
   onToggleCollapsed,
   onNavigate,
+  onAction,
   appName = "Arclivo",
   showCollapseToggle = true,
 }: {
@@ -19,6 +20,7 @@ export function AppSidebar({
   collapsed: boolean;
   onToggleCollapsed(): void;
   onNavigate?: () => void;
+  onAction?: (actionId: string) => void;
   appName?: string;
   showCollapseToggle?: boolean;
 }) {
@@ -39,6 +41,7 @@ export function AppSidebar({
         currentPath={currentPath}
         collapsed={collapsed}
         onNavigate={onNavigate}
+        onAction={onAction}
       />
       {showCollapseToggle && <div className="border-t border-border p-2">
         <Tooltip>

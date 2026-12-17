@@ -348,79 +348,76 @@ async function buildEditorDocumentInTx(
   savedSections: EditorSavedSectionRecord[];
   checkpoints: EditorCheckpointRecord[];
 }> {
-  const [website, school, profile, mediaRefs, brandAssets, savedRows, checkpointRows] =
-    await Promise.all([
-      tx.website.findFirstOrThrow({
-        where: { id: websiteId, schoolId },
-        include: {
-          theme: true,
-          settings: true,
-          pages: {
-            where: { status: { not: "ARCHIVED" } },
-            orderBy: [{ sortOrder: "asc" }, { kind: "asc" }, { slug: "asc" }],
-          },
-          navigation: { orderBy: { menuKey: "asc" } },
-        },
-      }),
-      tx.school.findUniqueOrThrow({
-        where: { id: schoolId },
-        select: { name: true },
-      }),
-      tx.schoolProfile.findUnique({
-        where: { schoolId },
+  const website = await tx.website.findFirstOrThrow({
+    where: { id: websiteId, schoolId },
+    include: {
+      theme: true,
+      settings: true,
+      pages: {
+        where: { status: { not: "ARCHIVED" } },
+        orderBy: [{ sortOrder: "asc" }, { kind: "asc" }, { slug: "asc" }],
+      },
+      navigation: { orderBy: { menuKey: "asc" } },
+    },
+  });
+  const school = await tx.school.findUniqueOrThrow({
+    where: { id: schoolId },
+    select: { name: true },
+  });
+  const profile = await tx.schoolProfile.findUnique({
+    where: { schoolId },
+    select: {
+      legalName: true,
+      educationBoard: true,
+      email: true,
+      phone: true,
+      logoAssetId: true,
+      faviconAssetId: true,
+      addressLine1: true,
+      city: true,
+      stateProvince: true,
+    },
+  });
+  const mediaRefs = await tx.websiteMediaReference.findMany({
+    where: { schoolId, websiteId },
+    include: {
+      fileAsset: {
         select: {
-          legalName: true,
-          educationBoard: true,
-          email: true,
-          phone: true,
-          logoAssetId: true,
-          faviconAssetId: true,
-          addressLine1: true,
-          city: true,
-          stateProvince: true,
+          id: true,
+          originalFilename: true,
+          mimeType: true,
+          sizeBytes: true,
+          category: true,
+          visibility: true,
+          lifecycleStatus: true,
         },
-      }),
-      tx.websiteMediaReference.findMany({
-        where: { schoolId, websiteId },
-        include: {
-          fileAsset: {
-            select: {
-              id: true,
-              originalFilename: true,
-              mimeType: true,
-              sizeBytes: true,
-              category: true,
-              visibility: true,
-              lifecycleStatus: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      }),
-      tx.fileAsset.findMany({
-        where: {
-          schoolId,
-          lifecycleStatus: "ACTIVE",
-          category: { in: ["WEBSITE", "GALLERY", "BANNERS", "BRANDING"] },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      }),
-      tx.savedWebsiteSection.findMany({
-        where: {
-          isArchived: false,
-          OR: [{ scope: "PLATFORM" }, { schoolId, scope: { in: ["SCHOOL", "PERSONAL"] } }],
-        },
-        orderBy: { createdAt: "desc" },
-        take: 80,
-      }),
-      tx.websiteEditorCheckpoint.findMany({
-        where: { schoolId, websiteId },
-        orderBy: { createdAt: "desc" },
-        take: 30,
-      }),
-    ]);
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  const brandAssets = await tx.fileAsset.findMany({
+    where: {
+      schoolId,
+      lifecycleStatus: "ACTIVE",
+      category: { in: ["WEBSITE", "GALLERY", "BANNERS", "BRANDING"] },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  const savedRows = await tx.savedWebsiteSection.findMany({
+    where: {
+      isArchived: false,
+      OR: [{ scope: "PLATFORM" }, { schoolId, scope: { in: ["SCHOOL", "PERSONAL"] } }],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 80,
+  });
+  const checkpointRows = await tx.websiteEditorCheckpoint.findMany({
+    where: { schoolId, websiteId },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+  });
 
   const rawColors = (website.theme?.colors ?? {}) as Record<string, string>;
   const rawFonts = (website.theme?.fonts ?? {}) as Record<string, string>;
@@ -455,7 +452,7 @@ async function buildEditorDocumentInTx(
   const seenAssets = new Set<string>();
 
   for (const ref of mediaRefs) {
-    if (ref.fileAsset.lifecycleStatus !== "ACTIVE") continue;
+    if (!ref.fileAsset || ref.fileAsset.lifecycleStatus !== "ACTIVE") continue;
     seenAssets.add(ref.fileAsset.id);
     const baseUrl = buildPublicWebsiteMediaUrl(schoolId, ref.fileAsset.id, "medium");
     const rec: EditorMediaAssetRecord = {
@@ -611,18 +608,16 @@ export async function loadBuilderWorkspaceData(
       platformPermission: "platform.websites.view",
     },
     async (tx, { schoolId, websiteId }) => {
-      const [{ document, mediaLibrary, savedSections, checkpoints }, permissions, entitlements, prefRow] =
-        await Promise.all([
-          buildEditorDocumentInTx(tx, schoolId, websiteId),
-          resolvePermissionsForActor(tx, actorCtx),
-          getWebsiteEntitlementsInTransaction(tx, schoolId),
-          tx.websiteEditorPreference.findFirst({
-            where: {
-              userId: actorCtx.actor.userId,
-              schoolId: actorCtx.kind === "school" ? schoolId : null,
-            },
-          }),
-        ]);
+      const { document, mediaLibrary, savedSections, checkpoints } =
+        await buildEditorDocumentInTx(tx, schoolId, websiteId);
+      const permissions = await resolvePermissionsForActor(tx, actorCtx);
+      const entitlements = await getWebsiteEntitlementsInTransaction(tx, schoolId);
+      const prefRow = await tx.websiteEditorPreference.findFirst({
+        where: {
+          userId: actorCtx.actor.userId,
+          schoolId: actorCtx.kind === "school" ? schoolId : null,
+        },
+      });
 
       const preferences: Partial<EditorUiPreferences> | undefined = prefRow
         ? {

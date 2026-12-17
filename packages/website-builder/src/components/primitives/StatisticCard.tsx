@@ -64,7 +64,7 @@ export function StatisticCard({
     >
       <div
         style={{
-          fontSize: compact ? "clamp(1.5rem, 3vw, 2.1rem)" : "clamp(1.85rem, 3.5vw, 2.75rem)",
+          fontSize: compact ? "clamp(1.35rem, 3cqi, 2.1rem)" : "clamp(1.5rem, 3.5cqi, 2.75rem)",
           fontWeight: 800,
           color: "var(--website-primary)",
           lineHeight: 1.1,

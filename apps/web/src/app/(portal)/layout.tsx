@@ -3,6 +3,7 @@ import { SchoolPortalLayout } from "@/features/workspace/SchoolPortalLayout";
 import { WorkspaceStateScreen } from "@/features/workspace/WorkspaceErrorStates";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 import { PortalLocaleProvider } from "@/features/self-service/PortalLocaleProvider";
+import { QueryProvider } from "@/providers/query-provider";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +37,12 @@ export default async function PortalGroupLayout({
   }
 
   return (
-    <PortalLocaleProvider>
-      <SchoolPortalLayout workspace={workspace}>
-        {children}
-      </SchoolPortalLayout>
-    </PortalLocaleProvider>
+    <QueryProvider>
+      <PortalLocaleProvider>
+        <SchoolPortalLayout workspace={workspace}>
+          {children}
+        </SchoolPortalLayout>
+      </PortalLocaleProvider>
+    </QueryProvider>
   );
 }

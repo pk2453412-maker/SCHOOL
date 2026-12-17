@@ -4,8 +4,11 @@ import { useMemo, useState } from "react";
 import {
   ExternalLink,
   Laptop,
+  Maximize2,
+  Minimize2,
   Monitor,
   RefreshCw,
+  RotateCw,
   Smartphone,
   Tablet,
 } from "lucide-react";
@@ -16,11 +19,16 @@ import {
   Separator,
 } from "@arclivo/ui";
 import {
+  PREVIEW_ZOOM_PRESETS,
+  ResponsivePreviewViewport,
   WebsiteRenderer,
   getPreviewViewportPreset,
   normalizePageSlug,
   previewViewportPresets,
+  resolvePreviewDimensions,
+  type PreviewOrientation,
   type PreviewViewportKey,
+  type PreviewZoomValue,
   type ReleaseSnapshot,
   type WebsiteRenderMode,
 } from "@arclivo/website-builder";
@@ -37,13 +45,17 @@ export interface WebsitePreviewToolbarProps {
 function viewportIcon(key: PreviewViewportKey) {
   switch (key) {
     case "desktop":
+    case "large-desktop":
       return <Monitor aria-hidden="true" size={15} />;
     case "laptop":
       return <Laptop aria-hidden="true" size={15} />;
     case "tablet":
+    case "tablet-landscape":
       return <Tablet aria-hidden="true" size={15} />;
     case "mobile":
     case "small-mobile":
+    case "xs-mobile":
+    case "large-mobile":
       return <Smartphone aria-hidden="true" size={15} />;
   }
 }
@@ -57,12 +69,33 @@ export function WebsitePreviewToolbar({
   extraControls,
 }: WebsitePreviewToolbarProps) {
   const [viewportKey, setViewportKey] = useState<PreviewViewportKey>("desktop");
+  const [orientation, setOrientation] = useState<PreviewOrientation>("portrait");
+  const [customWidth, setCustomWidth] = useState<number | null>(null);
+  const [customHeight, setCustomHeight] = useState<number | null>(null);
+  const [zoom, setZoom] = useState<PreviewZoomValue>("fit");
+  const [renderMode, setRenderMode] = useState<"container" | "iframe">("container");
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [pageSlug, setPageSlug] = useState<string>(normalizePageSlug(initialPageSlug).slug);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [openingLink, setOpeningLink] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
 
   const preset = useMemo(() => getPreviewViewportPreset(viewportKey), [viewportKey]);
+  const dims = useMemo(
+    () =>
+      resolvePreviewDimensions({
+        presetKey: preset.key,
+        orientation,
+        customWidthPx: customWidth,
+        customHeightPx: customHeight,
+      }),
+    [preset.key, orientation, customWidth, customHeight],
+  );
+
+  const quickPresets = useMemo(
+    () => previewViewportPresets.filter((p) => ["desktop", "laptop", "tablet", "mobile", "xs-mobile"].includes(p.key)),
+    [],
+  );
 
   const pageOptions = useMemo(
     () =>
@@ -105,7 +138,7 @@ export function WebsitePreviewToolbar({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={isFullscreen ? "fixed inset-0 z-50 flex flex-col gap-3 bg-background p-4 overflow-auto" : "space-y-4"}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={mode === "published" ? "success" : "warning"}>
@@ -120,7 +153,7 @@ export function WebsitePreviewToolbar({
             id="ws-preview-page-select"
             value={pageSlug}
             onChange={(event) => setPageSlug(event.target.value)}
-            className="h-9 min-w-44"
+            className="h-9 min-w-40"
           >
             {pageOptions.map((option) => (
               <option key={option.value || "__home__"} value={option.value}>
@@ -132,8 +165,8 @@ export function WebsitePreviewToolbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Viewport size selector">
-          {previewViewportPresets.map((item) => {
-            const active = item.key === preset.key;
+          {quickPresets.map((item) => {
+            const active = item.key === preset.key && !customWidth;
             return (
               <Button
                 key={item.key}
@@ -141,15 +174,75 @@ export function WebsitePreviewToolbar({
                 variant={active ? "primary" : "outline"}
                 size="sm"
                 aria-pressed={active}
-                onClick={() => setViewportKey(item.key)}
+                onClick={() => {
+                  setViewportKey(item.key);
+                  setCustomWidth(null);
+                  setCustomHeight(null);
+                  setOrientation(item.key === "tablet-landscape" ? "landscape" : "portrait");
+                }}
                 title={`${item.label} (${item.widthPx}px)`}
               >
                 {viewportIcon(item.key)}
-                <span className="hidden md:inline">{item.label}</span>
+                <span className="hidden lg:inline">{item.shortLabel}</span>
                 <span className="text-[11px] opacity-80">{item.widthPx}px</span>
               </Button>
             );
           })}
+
+          <label htmlFor="ws-all-device-presets" className="sr-only">All device presets</label>
+          <NativeSelect
+            id="ws-all-device-presets"
+            value={viewportKey}
+            onChange={(e) => {
+              const key = e.target.value as PreviewViewportKey;
+              setViewportKey(key);
+              setCustomWidth(null);
+              setCustomHeight(null);
+              setOrientation(key === "tablet-landscape" ? "landscape" : "portrait");
+            }}
+            className="h-8 w-36 text-xs"
+          >
+            {previewViewportPresets.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label} ({p.widthPx}×{p.heightHintPx})
+              </option>
+            ))}
+          </NativeSelect>
+
+          <Button
+            type="button"
+            variant={orientation === "landscape" ? "primary" : "outline"}
+            size="sm"
+            onClick={() => setOrientation((o) => (o === "portrait" ? "landscape" : "portrait"))}
+            title={`Toggle orientation (${orientation})`}
+            aria-label={`Toggle orientation (${orientation})`}
+          >
+            <RotateCw aria-hidden="true" size={14} />
+          </Button>
+
+          <label htmlFor="ws-preview-zoom-select" className="sr-only">Zoom level</label>
+          <NativeSelect
+            id="ws-preview-zoom-select"
+            value={zoom === "fit" ? "fit" : String(zoom)}
+            onChange={(e) => setZoom(e.target.value === "fit" ? "fit" : Number(e.target.value))}
+            className="h-8 w-20 text-xs"
+          >
+            {PREVIEW_ZOOM_PRESETS.map((z) => (
+              <option key={String(z.value)} value={String(z.value)}>
+                {z.label}
+              </option>
+            ))}
+          </NativeSelect>
+
+          <Button
+            type="button"
+            variant={renderMode === "iframe" ? "primary" : "outline"}
+            size="sm"
+            onClick={() => setRenderMode((m) => (m === "iframe" ? "container" : "iframe"))}
+            title="Toggle isolated iframe viewport"
+          >
+            {renderMode === "iframe" ? "Iframe" : "Container"}
+          </Button>
 
           <Button
             type="button"
@@ -159,6 +252,16 @@ export function WebsitePreviewToolbar({
             aria-label="Refresh preview render"
           >
             <RefreshCw aria-hidden="true" size={14} />
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsFullscreen((f) => !f)}
+            aria-label={isFullscreen ? "Exit fullscreen preview" : "Fullscreen preview"}
+          >
+            {isFullscreen ? <Minimize2 aria-hidden="true" size={14} /> : <Maximize2 aria-hidden="true" size={14} />}
           </Button>
 
           {previewTokenEndpoint ? (
@@ -182,23 +285,54 @@ export function WebsitePreviewToolbar({
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-4">
-        <div
-          key={refreshNonce}
-          className="mx-auto overflow-hidden rounded-lg border border-border bg-background shadow-sm transition-all"
-          style={{
-            width: `${preset.widthPx}px`,
-            maxWidth: preset.widthPx >= 1280 ? "100%" : `${preset.widthPx}px`,
-            minWidth: preset.widthPx <= 768 ? `${preset.widthPx}px` : undefined,
-          }}
+      <div className="rounded-xl border border-border bg-muted/40">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+          <span>
+            Active Viewport: <strong className="text-foreground">{dims.widthPx}×{dims.heightPx}px</strong> ({dims.breakpoint} breakpoint · {orientation})
+          </span>
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-1">
+              <span>W</span>
+              <input
+                type="number"
+                min={280}
+                max={2560}
+                value={dims.widthPx}
+                onChange={(e) => setCustomWidth(Number(e.target.value) || null)}
+                className="h-6 w-16 rounded border border-border bg-background px-1.5 text-xs text-foreground"
+                aria-label="Custom preview width"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1">
+              <span>H</span>
+              <input
+                type="number"
+                min={360}
+                max={2000}
+                value={dims.heightPx}
+                onChange={(e) => setCustomHeight(Number(e.target.value) || null)}
+                className="h-6 w-16 rounded border border-border bg-background px-1.5 text-xs text-foreground"
+                aria-label="Custom preview height"
+              />
+            </label>
+          </div>
+        </div>
+        <ResponsivePreviewViewport
+          key={`${refreshNonce}-${renderMode}`}
+          viewportWidthPx={dims.widthPx}
+          viewportHeightPx={dims.heightPx}
+          zoom={zoom}
+          mode={renderMode}
+          iframeTitle={`${schoolName} preview`}
         >
           <WebsiteRenderer
             snapshot={snapshot}
             schoolName={schoolName}
             pageSlug={pageSlug}
             mode={mode}
+            activeBreakpoint={dims.breakpoint}
           />
-        </div>
+        </ResponsivePreviewViewport>
       </div>
     </div>
   );

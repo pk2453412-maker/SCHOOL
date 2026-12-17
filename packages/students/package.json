@@ -10,6 +10,7 @@
     "./policies": "./src/policies/index.ts",
     "./imports": "./src/imports/csv-xlsx.ts",
     "./documents": "./src/documents/pdf.ts",
+    "./studio": "./src/documents/studio.ts",
     "./jobs": "./src/jobs/index.ts"
   },
   "scripts": {
@@ -21,11 +22,14 @@
     "@arclivo/cms": "workspace:*",
     "@arclivo/storage": "workspace:*",
     "pdfkit": "^0.17.2",
+    "qrcode": "^1.5.4",
+    "sharp": "0.35.6",
     "zod": "^4.1.13"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/pdfkit": "^0.17.0",
+    "@types/qrcode": "^1.5.6",
     "typescript": "^5.9.3",
     "vitest": "^4.1.8"
   }

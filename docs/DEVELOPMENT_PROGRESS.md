@@ -1603,3 +1603,24 @@ The role matrices, repair log, and exact remaining work are in [`docs/final-audi
 - `pnpm db:status` found 49 of 51 migrations applied. The pending `20270409000100_grant_sales_crm_runtime_access` grants the runtime role access to sales CRM tables, which conflicts with the demo brief's sales-system exclusion. Neither pending migration was applied.
 - `http://localhost:3000/login` returns HTTP 200 and the local dev server remains running. No external email, SMS, WhatsApp, payment, domain, publication, or app-build action was triggered. No screenshot was saved.
 - Full checkpoint and the required owner-facing notes are under [`docs/demo-school/`](demo-school/FINAL_DEMO_SCHOOL_REPORT.md). Completion is blocked before school creation; no role portal, website, workflow, APK, or student journey is claimed as verified.
+
+## Student ID Card & Certificate Design Studio Upgrade (2026-12-17)
+
+**Status:** Implemented and verified end-to-end across `packages/students`, `@arclivo/database`, `apps/web`, and headless Chrome CDP; full repo `next build` / `web typecheck` fails solely on 2 pre-existing out-of-scope errors in `apps/web/src/server/marketing/sales-workspace.test.ts` (lines 402–403).
+
+### Implemented Highlights
+
+- Upgraded `/portal/students/id-cards` and `/portal/students/certificates` into collapsible 3-panel millimeter-exact design studios (`apps/web/src/features/students/studio/`) preserving independent print styling across Light and Dark portal themes.
+- Built shared typed scene graph and offline renderer (`packages/students/src/documents/{scene.ts,fonts.ts,id-card-templates.ts,certificate-templates.ts,print-sheet.ts,variables.ts,pdf.ts,zip.ts,studio.ts}`) bundling 18 local OFL TTF weights across `Inter`, `DM Sans`, `Manrope`, `Playfair Display`, `Libre Baskerville`, and `Noto Sans Devanagari`.
+- Implemented **10 distinct ID card templates** (Portrait & Landscape CR80 `53.98 × 85.60 mm` + custom mm, 300-DPI PNG `638×1011` / `1011×638`, duplex A4 print sheets with non-shrinking fitting and crop marks) and **12 distinct certificate templates** across **16 certificate types** with typed `{{...}}` sanitization, Bonafide active-enrollment checks, and Draft -> Approve -> Issue -> Cancel/Revoke -> Reissue lifecycle.
+- Added private branding/signatory storage (`school_settings.documentStudio`), `SECURITY DEFINER` SHA-256 public verification (`/verify/id-card`, `/verify/certificate`, `/api/v1/public/certificates/verify`), and fictional `SPS-DEMO-001` demo fixtures plus archived sample collection under `docs/student-documents/samples/`.
+
+### Verification Results
+
+- `pnpm db:status` (`65` migrations), `@arclivo/database typecheck`, `@arclivo/students lint` (`0` warnings), and `@arclivo/students typecheck`: **Passed (exit `0`)**.
+- Student core & studio rendering Vitest (`students-core.test.ts`, `document-studio.test.ts`): **10/10 tests passed**.
+- Security suite (`pnpm test:security`): **38/38 tests passed** in 6 files (including `student-document-studio-security.test.ts`, **8/8**).
+- Scoped `@arclivo/web` ESLint on all touched studio/route/service files: **0 errors, 0 warnings**.
+- `pnpm --filter @arclivo/web typecheck` and `pnpm --filter @arclivo/web build`: `0` errors in student/studio files (`next build --webpack` compiled cleanly in `120s`), blocked from exit `0` only by pre-existing `src/server/marketing/sales-workspace.test.ts` lines 402–403.
+- Headless Chrome CDP E2E (`tests/e2e/student-documents/document-studio.e2e.ts`): **Passed (exit `0`)**, covering `401` asset protection, Hindi Devanagari live preview, sample PDF/PNG exports, official ID card & certificate issuance, Bonafide withdrawn-student rejection, public `VALID`/`NOT_FOUND` verification with ISO dates, `320px–1920px` responsive checks, and Chrome PDF viewer inspection.
+- Documentation set (12 files) archived under [`docs/student-documents/`](student-documents/FINAL_DOCUMENT_STUDIO_REPORT.md).

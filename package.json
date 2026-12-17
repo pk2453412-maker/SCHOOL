@@ -25,6 +25,7 @@
     "db:status": "pnpm --filter @arclivo/database status",
     "db:studio": "pnpm --filter @arclivo/database studio",
     "db:seed": "pnpm --filter @arclivo/database seed",
+    "db:seed:sales-demo": "pnpm --filter @arclivo/database seed:sales-demo",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down"
   },

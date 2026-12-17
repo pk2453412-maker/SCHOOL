@@ -56,23 +56,26 @@
 
 /* Top Toolbar */
 .wb-toolbar {
-  height: 52px;
   min-height: 52px;
+  height: auto;
+  flex-shrink: 0;
   background: var(--wb-panel);
   border-bottom: 1px solid var(--wb-border);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 8px 12px;
+  padding: 6px 12px;
   z-index: 30;
 }
 
 .wb-toolbar-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-width: 0;
+  max-width: 100%;
 }
 
 .wb-btn {
@@ -90,6 +93,7 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
 }
 
@@ -270,9 +274,8 @@
 
 .wb-canvas-viewport-frame {
   background: #ffffff;
-  border: 1px solid var(--wb-border-strong);
   border-radius: 8px;
-  box-shadow: var(--wb-shadow-md);
+  box-shadow: 0 0 0 1px var(--wb-border-strong), var(--wb-shadow-md);
   overflow: hidden;
   transition: width 180ms ease;
   transform-origin: top center;

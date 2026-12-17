@@ -69,7 +69,7 @@ export function TestimonialsMinimalQuote({ config, style }: WebsiteSectionRender
   return (
     <WebsiteSection style={{ ...style, containerWidth: "narrow", alignment: "center" }} ariaLabel={config.author}>
       {config.eyebrow ? <span className="ws-eyebrow">{config.eyebrow}</span> : null}
-      <blockquote style={{ margin: "0.5rem 0 1rem", fontSize: "clamp(1.35rem, 2.6vw, 1.95rem)", fontWeight: 600, lineHeight: 1.45, color: "var(--website-heading)" }}>
+      <blockquote style={{ margin: "0.5rem 0 1rem", fontSize: "clamp(1.15rem, 2.6cqi, 1.95rem)", fontWeight: 600, lineHeight: 1.45, color: "var(--website-heading)" }}>
         &ldquo;{config.quote}&rdquo;
       </blockquote>
       <div style={{ fontSize: "0.95rem" }}>

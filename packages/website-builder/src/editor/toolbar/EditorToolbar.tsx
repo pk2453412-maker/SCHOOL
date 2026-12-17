@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import {
+  Activity,
   ArrowLeft,
   Bookmark,
   Expand,
   History,
   Keyboard,
+  Maximize2,
+  Minimize2,
   Moon,
   PanelLeft,
   PanelRight,
@@ -14,6 +18,7 @@ import {
   ShieldCheck,
   Sun,
 } from "lucide-react";
+import { QualityCheckModal } from "../inspector/QualityCheckModal";
 import { useWebsiteEditorStore } from "../store/editor-context";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { DeviceSwitcher } from "./DeviceSwitcher";
@@ -56,6 +61,18 @@ export function EditorToolbar({
   const setEditorTheme = useWebsiteEditorStore((s) => s.setEditorTheme);
   const setFullscreenPreview = useWebsiteEditorStore((s) => s.setFullscreenPreview);
   const setShortcutsOpen = useWebsiteEditorStore((s) => s.setShortcutsOpen);
+  const [qualityOpen, setQualityOpen] = useState(false);
+
+  const isFocusCanvas = leftCollapsed && rightCollapsed;
+  const toggleFocusCanvas = () => {
+    if (isFocusCanvas) {
+      if (leftCollapsed) toggleLeftPanel();
+      if (rightCollapsed) toggleRightPanel();
+    } else {
+      if (!leftCollapsed) toggleLeftPanel();
+      if (!rightCollapsed) toggleRightPanel();
+    }
+  };
 
   return (
     <header className="wb-toolbar" aria-label="Visual Website Builder Toolbar">
@@ -91,7 +108,7 @@ export function EditorToolbar({
           <PanelLeft size={14} aria-hidden="true" />
         </button>
 
-        <div style={{ minWidth: 0, lineHeight: 1.2, paddingRight: 6 }}>
+        <div style={{ minWidth: 0, maxWidth: 165, lineHeight: 1.2, paddingRight: 6 }}>
           <div style={{ fontSize: 11, color: "var(--wb-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {schoolName} · <strong style={{ color: "var(--wb-warn)" }}>DRAFT</strong>
           </div>
@@ -136,6 +153,28 @@ export function EditorToolbar({
             <span>Checkpoint</span>
           </button>
         ) : null}
+
+        <button
+          type="button"
+          className={`wb-btn ${isFocusCanvas ? "wb-btn-active" : ""}`}
+          onClick={toggleFocusCanvas}
+          title={isFocusCanvas ? "Restore left and right studio panels" : "Expand center canvas"}
+          data-testid="toggle-focus-mode-btn"
+        >
+          {isFocusCanvas ? <Minimize2 size={13} aria-hidden="true" /> : <Maximize2 size={13} aria-hidden="true" />}
+          <span>{isFocusCanvas ? "Panels" : "Focus"}</span>
+        </button>
+
+        <button
+          type="button"
+          className="wb-btn"
+          onClick={() => setQualityOpen(true)}
+          title="Run responsive, contrast, media, and SEO quality checks"
+          data-testid="open-quality-audit-btn"
+        >
+          <Activity size={13} aria-hidden="true" />
+          <span>Quality Check</span>
+        </button>
 
         <button
           type="button"
@@ -248,6 +287,7 @@ export function EditorToolbar({
           <PanelRight size={14} aria-hidden="true" />
         </button>
       </div>
+      <QualityCheckModal open={qualityOpen} onClose={() => setQualityOpen(false)} />
     </header>
   );
 }

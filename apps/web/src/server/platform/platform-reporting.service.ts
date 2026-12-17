@@ -696,3 +696,54 @@ export async function getPlatformProfile(actor: VerifiedPlatformActor) {
     };
   });
 }
+
+export async function getPlatformAccountDetails(actor: VerifiedPlatformActor) {
+  const platformMembershipId = actor.platformMembershipId;
+  if (!platformMembershipId) {
+    throw new PlatformReportingError("A verified platform context is required.", "FORBIDDEN");
+  }
+  return platformTransaction(actor, async (transaction) => {
+    const now = new Date();
+    const membership = await transaction.platformMembership.findFirst({
+      where: {
+        id: platformMembershipId,
+        userId: actor.userId,
+        status: "ACTIVE",
+        user: { status: "ACTIVE" },
+      },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        user: {
+          select: {
+            id: true,
+            displayName: true,
+            email: true,
+            status: true,
+            lastLoginAt: true,
+          },
+        },
+        roleAssignments: {
+          where: {
+            status: "ACTIVE",
+            revokedAt: null,
+            startsAt: { lte: now },
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+            role: { context: "PLATFORM", isActive: true, archivedAt: null },
+          },
+          select: {
+            id: true,
+            startsAt: true,
+            expiresAt: true,
+            role: { select: { key: true, displayName: true, requiresTwoFactor: true } },
+          },
+        },
+      },
+    });
+    if (!membership) {
+      throw new PlatformReportingError("A verified platform profile is unavailable.", "FORBIDDEN");
+    }
+    return membership;
+  });
+}

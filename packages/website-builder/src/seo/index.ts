@@ -6,3 +6,4 @@ export * from "./redirects";
 export * from "./structured-data";
 export * from "./verification";
 export * from "./auditing";
+export * from "./quality-audit";

@@ -228,7 +228,10 @@ export function ThemeEditor() {
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
           <input
             type="checkbox"
-            checked={Boolean(header.config.sticky)}
+            checked={
+              header.config.sticky ??
+              (header.variant === "modern" || header.variant === "mega-menu")
+            }
             onChange={(e) => updateHeader({ config: { sticky: e.target.checked } })}
           />
           <span>Sticky Header</span>

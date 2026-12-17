@@ -1,6 +1,8 @@
 import "server-only";
 import type { PrismaClient } from "@arclivo/database/client";
 
+const TWO_FACTOR_PLATFORM_ROLE_KEY = "SUPER_ADMIN";
+
 export async function getActivePlatformRoleTwoFactorRequirement(
   prisma: PrismaClient,
   userId: string,
@@ -17,11 +19,13 @@ export async function getActivePlatformRoleTwoFactorRequirement(
         OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         role: { context: "PLATFORM", schoolId: null, isActive: true, archivedAt: null },
       },
-      select: { role: { select: { requiresTwoFactor: true } } },
+      select: { role: { select: { key: true } } },
     });
     return {
       hasActiveRole: assignments.length > 0,
-      requiresTwoFactor: assignments.some((assignment) => assignment.role.requiresTwoFactor),
+      requiresTwoFactor: assignments.some(
+        (assignment) => assignment.role.key === TWO_FACTOR_PLATFORM_ROLE_KEY,
+      ),
     };
   });
 }

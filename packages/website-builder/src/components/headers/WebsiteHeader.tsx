@@ -74,7 +74,7 @@ function SchoolBrand({
         )
       ) : null}
       {showName ? (
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span className="ws-brand-text">
           {school.schoolName}
         </span>
       ) : null}
@@ -114,6 +114,9 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
               ) : null}
               <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
             </div>
+            <div className="ws-header-tablet-cta">
+              <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+            </div>
             <HeaderMobileDrawerControl
               items={navigation}
               cta={cta}
@@ -144,9 +147,13 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
               <WebsiteButton href={secondaryCta.href} label={secondaryCta.label} variant="secondary" />
               <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
             </div>
+            <div className="ws-header-tablet-cta">
+              <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+            </div>
             <HeaderMobileDrawerControl
               items={navigation}
               cta={cta}
+              secondaryCta={secondaryCta}
               loginHref={loginHref}
               loginLabel={loginLabel}
               showLoginLink={showLogin}
@@ -181,6 +188,9 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
             <div className="ws-header-desktop-cta">
               <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
             </div>
+            <div className="ws-header-tablet-cta">
+              <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+            </div>
             <HeaderMobileDrawerControl
               items={navigation}
               cta={cta}
@@ -202,13 +212,16 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
       <header className="ws-header" data-variant="split-nav" data-sticky={String(sticky)}>
         <div className="ws-container ws-header-inner">
           <HeaderDesktopNav items={leftNav} />
-          <div style={{ marginInline: "auto" }}>
+          <div className="ws-header-split-brand">
             <SchoolBrand config={config} school={school} media={media} />
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexShrink: 0 }}>
             <HeaderDesktopNav items={rightNav} />
             <div className="ws-header-actions">
               <div className="ws-header-desktop-cta" style={{ display: "flex", gap: "0.5rem" }}>
+                <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+              </div>
+              <div className="ws-header-tablet-cta">
                 <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
               </div>
               <HeaderMobileDrawerControl
@@ -251,6 +264,9 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
               {showLogin ? <WebsiteButton href={loginHref} label={loginLabel} variant="secondary" /> : null}
               <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
             </div>
+            <div className="ws-header-tablet-cta">
+              <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+            </div>
             <HeaderMobileDrawerControl
               items={navigation}
               cta={cta}
@@ -281,6 +297,9 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
           <div className="ws-header-actions">
             <div className="ws-header-desktop-cta" style={{ display: "flex", gap: "0.65rem" }}>
               {showLogin ? <WebsiteButton href={loginHref} label={loginLabel} variant="secondary" /> : null}
+              <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+            </div>
+            <div className="ws-header-tablet-cta">
               <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
             </div>
             <HeaderMobileDrawerControl
@@ -318,6 +337,9 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
               {showLogin ? <WebsiteButton href={loginHref} label={loginLabel} variant="secondary" /> : null}
               <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
             </div>
+            <div className="ws-header-tablet-cta">
+              <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+            </div>
             <HeaderMobileDrawerControl
               items={navigation}
               cta={cta}
@@ -352,6 +374,9 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
           <div className="ws-header-actions">
             <div className="ws-header-desktop-cta" style={{ display: "flex", gap: "0.65rem" }}>
               {showLogin ? <WebsiteButton href={loginHref} label={loginLabel} variant="secondary" /> : null}
+              <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+            </div>
+            <div className="ws-header-tablet-cta">
               <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
             </div>
             <HeaderMobileDrawerControl
@@ -413,6 +438,9 @@ export function WebsiteHeader({ variant, config, school, navigation, media }: We
                 {loginLabel}
               </WebsiteLink>
             ) : null}
+            <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
+          </div>
+          <div className="ws-header-tablet-cta">
             <WebsiteButton href={cta.href} label={cta.label} variant="primary" />
           </div>
           <HeaderMobileDrawerControl

@@ -1031,6 +1031,7 @@ model School {
   auditLogs          AuditLog[]
   numberSeries       NumberSeries[]
   provisioningRecord ProvisioningRequest?
+  salesOnboarding    SalesSchoolOnboarding?
   schoolMemberships  SchoolMembership[]
   authSessions       AuthSession[]
   authChallenges     AuthChallenge[]
@@ -1593,6 +1594,7 @@ model Branch {
   currentStudents Student[] @relation("StudentCurrentBranch")
   studentAdmissions StudentAdmission[]
   studentEnrollments StudentEnrollment[]
+  studentIdentityCards StudentIdentityCard[]
   studentTransfersOut StudentTransfer[] @relation("StudentTransferFromBranch")
   studentTransfersIn StudentTransfer[] @relation("StudentTransferToBranch")
 
@@ -1722,6 +1724,7 @@ model AcademicSession {
   workspacePreferences UserWorkspacePreference[]
   studentAdmissions StudentAdmission[]
   studentEnrollments StudentEnrollment[]
+  studentIdentityCards StudentIdentityCard[]
   studentPromotionsFrom StudentPromotion[] @relation("StudentPromotionFromSession")
   studentPromotionsTo StudentPromotion[] @relation("StudentPromotionToSession")
 
@@ -2853,8 +2856,10 @@ model FileAsset {
   websiteMediaReferences WebsiteMediaReference[]
   studentPhotos Student[] @relation("StudentPhoto")
   studentDocuments StudentDocument[]
-  studentIdentityCardPdfs StudentIdentityCard[]
-  studentCertificatePdfs StudentCertificate[]
+  studentIdentityCardPdfs StudentIdentityCard[] @relation("StudentIdCardPdf")
+  studentIdentityCardPngs StudentIdentityCard[] @relation("StudentIdCardPng")
+  studentCertificatePdfs StudentCertificate[] @relation("StudentCertificatePdf")
+  studentCertificatePngs StudentCertificate[] @relation("StudentCertificatePng")
 
   employeePhotos    Employee[]         @relation("EmployeePhotoAsset")
   employeeDocuments EmployeeDocument[]
@@ -6106,6 +6111,16 @@ enum StudentCertificateType {
   ENROLLMENT_CONFIRMATION
   CHARACTER
   STUDY
+  ACHIEVEMENT
+  PARTICIPATION
+  ACADEMIC_EXCELLENCE
+  SPORTS_ACHIEVEMENT
+  ATTENDANCE
+  COURSE_COMPLETION
+  MERIT
+  APPRECIATION
+  CONDUCT
+  CUSTOM
 }
 
 enum StudentCertificateStatus {
@@ -6607,6 +6622,7 @@ model IdentityCardTemplate {
   name        String   @db.VarChar(120)
   orientation String   @default("PORTRAIT") @db.VarChar(16)
   config      Json     @default("{}") @db.JsonB
+  version     Int      @default(1)
   isDefault   Boolean  @default(false) @map("is_default")
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -6618,26 +6634,34 @@ model IdentityCardTemplate {
 }
 
 model StudentIdentityCard {
-  id               String    @id @default(uuid()) @db.Uuid
-  schoolId         String    @map("school_id") @db.Uuid
-  studentId        String    @map("student_id") @db.Uuid
-  templateId       String?   @map("template_id") @db.Uuid
-  cardNumber       String    @map("card_number") @db.VarChar(64)
-  qrReferenceCode  String    @map("qr_reference_code") @db.VarChar(64)
-  qrTokenHash      String    @map("qr_token_hash") @db.Char(64)
-  status           String    @default("ACTIVE") @db.VarChar(24)
-  pdfFileAssetId   String?   @map("pdf_file_asset_id") @db.Uuid
-  issuedAt         DateTime  @default(now()) @map("issued_at") @db.Timestamptz(3)
-  expiresAt        DateTime? @map("expires_at") @db.Date
-  issuedByUserId   String?   @map("issued_by_user_id") @db.Uuid
-  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
-  revokedByUserId  String?   @map("revoked_by_user_id") @db.Uuid
-  revocationReason String?   @map("revocation_reason") @db.VarChar(400)
+  id                String    @id @default(uuid()) @db.Uuid
+  schoolId          String    @map("school_id") @db.Uuid
+  studentId         String    @map("student_id") @db.Uuid
+  templateId        String?   @map("template_id") @db.Uuid
+  templateVersion   Int       @default(1) @map("template_version")
+  academicSessionId String?   @map("academic_session_id") @db.Uuid
+  branchId          String?   @map("branch_id") @db.Uuid
+  cardNumber        String    @map("card_number") @db.VarChar(64)
+  qrReferenceCode   String    @map("qr_reference_code") @db.VarChar(64)
+  qrTokenHash       String    @map("qr_token_hash") @db.Char(64)
+  status            String    @default("ACTIVE") @db.VarChar(24)
+  cardSnapshot      Json      @default("{}") @map("card_snapshot") @db.JsonB
+  pdfFileAssetId    String?   @map("pdf_file_asset_id") @db.Uuid
+  pngFileAssetId    String?   @map("png_file_asset_id") @db.Uuid
+  issuedAt          DateTime  @default(now()) @map("issued_at") @db.Timestamptz(3)
+  expiresAt         DateTime? @map("expires_at") @db.Date
+  issuedByUserId    String?   @map("issued_by_user_id") @db.Uuid
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedByUserId   String?   @map("revoked_by_user_id") @db.Uuid
+  revocationReason  String?   @map("revocation_reason") @db.VarChar(400)
 
-  school   School                @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  student  Student               @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
-  template IdentityCardTemplate? @relation(fields: [templateId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
-  pdfAsset FileAsset?            @relation(fields: [pdfFileAssetId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  school          School                @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  student         Student               @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  template        IdentityCardTemplate? @relation(fields: [templateId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  academicSession AcademicSession?      @relation(fields: [academicSessionId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  branch          Branch?               @relation(fields: [branchId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  pdfAsset        FileAsset?            @relation("StudentIdCardPdf", fields: [pdfFileAssetId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  pngAsset        FileAsset?            @relation("StudentIdCardPng", fields: [pngFileAssetId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([schoolId, cardNumber])
   @@unique([schoolId, qrReferenceCode])
@@ -6653,11 +6677,16 @@ model CertificateTemplate {
   bodyTemplate    String                 @map("body_template") @db.Text
   signatoryName   String                 @map("signatory_name") @db.VarChar(160)
   signatoryTitle  String                 @map("signatory_title") @db.VarChar(120)
+  config          Json                   @default("{}") @db.JsonB
+  version         Int                    @default(1)
+  isDefault       Boolean                @default(false) @map("is_default")
   isReviewed      Boolean                @default(false) @map("is_reviewed")
   updatedAt       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  school       School               @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  certificates StudentCertificate[]
 
+  @@unique([id, schoolId])
   @@unique([schoolId, certificateType, name])
   @@map("certificate_templates")
 }
@@ -6666,14 +6695,20 @@ model StudentCertificate {
   id                 String                   @id @default(uuid()) @db.Uuid
   schoolId           String                   @map("school_id") @db.Uuid
   studentId          String                   @map("student_id") @db.Uuid
+  templateId         String?                  @map("template_id") @db.Uuid
+  templateVersion    Int                      @default(1) @map("template_version")
   certificateType    StudentCertificateType   @map("certificate_type")
   certificateNumber  String                   @map("certificate_number") @db.VarChar(64)
+  qrReferenceCode    String?                  @map("qr_reference_code") @db.VarChar(64)
+  qrTokenHash        String?                  @map("qr_token_hash") @db.Char(64)
   status             StudentCertificateStatus @default(DRAFT)
   issuedSnapshot     Json                     @map("issued_snapshot") @db.JsonB
   signatoryName      String                   @map("signatory_name") @db.VarChar(160)
   signatoryTitle     String                   @map("signatory_title") @db.VarChar(120)
   pdfFileAssetId     String?                  @map("pdf_file_asset_id") @db.Uuid
+  pngFileAssetId     String?                  @map("png_file_asset_id") @db.Uuid
   issuedDate         DateTime?                @map("issued_date") @db.Date
+  reviewedByUserId   String?                  @map("reviewed_by_user_id") @db.Uuid
   approvedByUserId   String?                  @map("approved_by_user_id") @db.Uuid
   issuedByUserId     String?                  @map("issued_by_user_id") @db.Uuid
   reissuedFromId     String?                  @map("reissued_from_id") @db.Uuid
@@ -6681,9 +6716,11 @@ model StudentCertificate {
   createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  school   School     @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  student  Student    @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
-  pdfAsset FileAsset? @relation(fields: [pdfFileAssetId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  school   School               @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  student  Student              @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  template CertificateTemplate? @relation(fields: [templateId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  pdfAsset FileAsset?           @relation("StudentCertificatePdf", fields: [pdfFileAssetId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  pngAsset FileAsset?           @relation("StudentCertificatePng", fields: [pngFileAssetId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([schoolId, certificateNumber])
   @@index([schoolId, studentId, certificateType, status])
@@ -17699,6 +17736,37 @@ enum LegalDocumentType {
   REFUND_POLICY
 }
 
+enum SalesProspectStage {
+  QUALIFIED
+  DEMO_SCHEDULED
+  DEMO_COMPLETED
+  PROPOSAL_SENT
+  NEGOTIATION
+  WON
+  LOST
+  ON_HOLD
+}
+
+enum SalesDemoStatus {
+  REQUESTED
+  PENDING_CONFIRMATION
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum SalesOnboardingStage {
+  REQUIREMENTS_RECORDED
+  SCHOOL_INFO_COLLECTED
+  ADMINISTRATIVE_REVIEW
+  PROVISIONING_PENDING
+  SCHOOL_CONFIGURATION
+  WEBSITE_PREPARATION
+  TRAINING
+  IMPLEMENTATION_COMPLETED
+}
+
 model SalesLead {
   id                        String           @id @default(uuid()) @db.Uuid
   referenceCode             String           @unique @map("reference_code") @db.VarChar(40)
@@ -17736,9 +17804,12 @@ model SalesLead {
   createdAt                 DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                 DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  activities SalesLeadActivity[]
-  tasks      SalesFollowUpTask[]
-  consents   LeadConsentRecord[]
+  activities   SalesLeadActivity[]
+  tasks        SalesFollowUpTask[]
+  consents     LeadConsentRecord[]
+  prospect     SalesProspect?
+  demoRequests SalesDemoRequest[]
+  onboarding   SalesSchoolOnboarding?
 
   @@index([status, createdAt])
   @@index([assignedToUserId, status])
@@ -17750,6 +17821,9 @@ model SalesLead {
 model SalesLeadActivity {
   id             String           @id @default(uuid()) @db.Uuid
   leadId         String           @map("lead_id") @db.Uuid
+  prospectId     String?          @map("prospect_id") @db.Uuid
+  demoRequestId  String?          @map("demo_request_id") @db.Uuid
+  onboardingId   String?          @map("onboarding_id") @db.Uuid
   actorUserId    String?          @map("actor_user_id") @db.Uuid
   activityType   String           @map("activity_type") @db.VarChar(48)
   previousStatus SalesLeadStatus? @map("previous_status")
@@ -17758,27 +17832,137 @@ model SalesLeadActivity {
   nextFollowUpAt DateTime?        @map("next_follow_up_at") @db.Timestamptz(3)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  lead SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  lead        SalesLead              @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  prospect    SalesProspect?         @relation(fields: [prospectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  demoRequest SalesDemoRequest?      @relation(fields: [demoRequestId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  onboarding  SalesSchoolOnboarding? @relation(fields: [onboardingId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([leadId, createdAt])
+  @@index([prospectId, createdAt])
+  @@index([demoRequestId, createdAt])
+  @@index([onboardingId, createdAt])
   @@map("sales_lead_activities")
 }
 
 model SalesFollowUpTask {
   id               String    @id @default(uuid()) @db.Uuid
   leadId           String    @map("lead_id") @db.Uuid
+  prospectId       String?   @map("prospect_id") @db.Uuid
   assignedToUserId String?   @map("assigned_to_user_id") @db.Uuid
   title            String    @db.VarChar(240)
+  followUpType     String    @default("CALL") @map("follow_up_type") @db.VarChar(32)
+  priority         String    @default("MEDIUM") @db.VarChar(16)
   status           String    @default("PENDING") @db.VarChar(24)
+  notes            String?   @db.VarChar(1000)
+  outcomeNotes     String?   @map("outcome_notes") @db.VarChar(1000)
   dueAt            DateTime  @map("due_at") @db.Timestamptz(3)
   completedAt      DateTime? @map("completed_at") @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  lead SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  lead     SalesLead      @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  prospect SalesProspect? @relation(fields: [prospectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([assignedToUserId, status, dueAt])
   @@index([leadId, createdAt])
+  @@index([prospectId, createdAt])
   @@map("sales_follow_up_tasks")
+}
+
+model SalesProspect {
+  id                    String             @id @default(uuid()) @db.Uuid
+  referenceCode         String             @unique @map("reference_code") @db.VarChar(40)
+  leadId                String             @unique @map("lead_id") @db.Uuid
+  stage                 SalesProspectStage @default(QUALIFIED)
+  schoolName            String             @map("school_name") @db.VarChar(160)
+  contactName           String             @map("contact_name") @db.VarChar(120)
+  contactEmail          String             @map("contact_email") @db.VarChar(254)
+  contactPhone          String             @map("contact_phone") @db.VarChar(32)
+  requirementsSummary   String?            @map("requirements_summary") @db.VarChar(2000)
+  productInterests      String[]           @map("product_interests")
+  estimatedStudentCount Int?               @map("estimated_student_count")
+  estimatedBranches     Int                @default(1) @map("estimated_branches")
+  selectedPlanCode      String?            @map("selected_plan_code") @db.VarChar(60)
+  selectedTemplateSlug  String?            @map("selected_template_slug") @db.VarChar(80)
+  targetTimeline        String?            @map("target_timeline") @db.VarChar(80)
+  notes                 String?            @db.VarChar(2000)
+  assignedToUserId      String?            @map("assigned_to_user_id") @db.Uuid
+  lastInteractionAt     DateTime?          @map("last_interaction_at") @db.Timestamptz(3)
+  nextFollowUpAt        DateTime?          @map("next_follow_up_at") @db.Timestamptz(3)
+  convertedByUserId     String?            @map("converted_by_user_id") @db.Uuid
+  convertedAt           DateTime           @default(now()) @map("converted_at") @db.Timestamptz(3)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lead         SalesLead              @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  demoRequests SalesDemoRequest[]
+  followUps    SalesFollowUpTask[]
+  activities   SalesLeadActivity[]
+  onboarding   SalesSchoolOnboarding?
+
+  @@index([assignedToUserId, stage])
+  @@index([stage, updatedAt])
+  @@map("sales_prospects")
+}
+
+model SalesDemoRequest {
+  id                  String          @id @default(uuid()) @db.Uuid
+  referenceCode       String          @unique @map("reference_code") @db.VarChar(40)
+  leadId              String          @map("lead_id") @db.Uuid
+  prospectId          String?         @map("prospect_id") @db.Uuid
+  assignedToUserId    String?         @map("assigned_to_user_id") @db.Uuid
+  demoType            String          @default("PLATFORM_WALKTHROUGH") @map("demo_type") @db.VarChar(48)
+  status              SalesDemoStatus @default(PENDING_CONFIRMATION)
+  requestedDate       DateTime?       @map("requested_date") @db.Timestamptz(3)
+  preferredTimeSlot   String?         @map("preferred_time_slot") @db.VarChar(60)
+  timezone            String          @default("Asia/Kolkata") @db.VarChar(64)
+  confirmedAt         DateTime?       @map("confirmed_at") @db.Timestamptz(3)
+  rescheduledFrom     DateTime?       @map("rescheduled_from") @db.Timestamptz(3)
+  completedAt         DateTime?       @map("completed_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  cancellationReason  String?         @map("cancellation_reason") @db.VarChar(500)
+  requirementsSummary String?         @map("requirements_summary") @db.VarChar(1500)
+  notes               String?         @db.VarChar(2000)
+  outcomeSummary      String?         @map("outcome_summary") @db.VarChar(2000)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lead       SalesLead           @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  prospect   SalesProspect?      @relation(fields: [prospectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  activities SalesLeadActivity[]
+
+  @@index([assignedToUserId, status, requestedDate])
+  @@index([leadId, createdAt])
+  @@index([prospectId, createdAt])
+  @@map("sales_demo_requests")
+}
+
+model SalesSchoolOnboarding {
+  id                    String               @id @default(uuid()) @db.Uuid
+  referenceCode         String               @unique @map("reference_code") @db.VarChar(40)
+  leadId                String               @unique @map("lead_id") @db.Uuid
+  prospectId            String?              @unique @map("prospect_id") @db.Uuid
+  schoolId              String?              @unique @map("school_id") @db.Uuid
+  assignedToUserId      String?              @map("assigned_to_user_id") @db.Uuid
+  stage                 SalesOnboardingStage @default(REQUIREMENTS_RECORDED)
+  responsibleDepartment String               @default("SALES") @map("responsible_department") @db.VarChar(48)
+  schoolName            String               @map("school_name") @db.VarChar(160)
+  requirementsJson      Json                 @default("{}") @map("requirements_json") @db.JsonB
+  checklistJson         Json                 @default("{}") @map("checklist_json") @db.JsonB
+  pendingRequirements   String?              @map("pending_requirements") @db.VarChar(1500)
+  notes                 String?              @db.VarChar(2000)
+  submittedForReviewAt  DateTime?            @map("submitted_for_review_at") @db.Timestamptz(3)
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lead       SalesLead           @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  prospect   SalesProspect?      @relation(fields: [prospectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  school     School?             @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  activities SalesLeadActivity[]
+
+  @@index([assignedToUserId, stage])
+  @@index([stage, updatedAt])
+  @@map("sales_school_onboarding")
 }
 
 model LeadConsentRecord {

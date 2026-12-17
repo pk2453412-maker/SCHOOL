@@ -84,6 +84,9 @@ export async function proxy(request: NextRequest) {
       requestHeaders.set("x-forwarded-host", mapping?.hostname ?? hostname);
       requestHeaders.set("x-forwarded-proto", "http");
       const path = request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname;
+      if (/^\/verify(?:\/(?:id-card|certificate))?\/?$/.test(path)) {
+        return NextResponse.next({ request: { headers: requestHeaders } });
+      }
       if (mapping && !mapping.isDemoFixture && /^\/(?:download-app(?:\/(?:android|iphone))?\/?|app\/[^/]+(?:\/.*)?)$/.test(path)) {
         return NextResponse.next({ request: { headers: requestHeaders } });
       }
@@ -126,6 +129,10 @@ export async function proxy(request: NextRequest) {
   }
 
   if (/^\/download-app(?:\/(?:android|iphone))?\/?$/.test(path)) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
+  if (/^\/verify(?:\/(?:id-card|certificate))?\/?$/.test(path)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Menu, Search } from "lucide-react";
+import { Bell, LogOut, Menu, Search, Settings, User } from "lucide-react";
 import { useState } from "react";
 import { ThemeToggle } from "../primitives/theme-toggle";
 import { Badge } from "../primitives/badge";
@@ -99,11 +99,18 @@ export function ProfileMenu({
   name = "Platform administrator",
   role = "Demo workspace",
   isDemoAccount = true,
+  profileHref,
+  settingsHref,
+  onLogout,
 }: {
   name?: string;
   role?: string;
   isDemoAccount?: boolean;
+  profileHref?: string;
+  settingsHref?: string;
+  onLogout?: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -112,7 +119,7 @@ export function ProfileMenu({
     .join("");
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" className="h-9 gap-2 px-2" aria-label={`Open profile menu for ${name}`}>
           <Avatar className="size-7">
@@ -121,7 +128,7 @@ export function ProfileMenu({
           <span className="hidden max-w-36 truncate text-sm font-medium md:inline">{name}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64">
+      <PopoverContent align="end" className="w-64 p-3">
         <div className="flex items-center gap-3">
           <Avatar>
             <AvatarFallback>{initials || "AC"}</AvatarFallback>
@@ -131,6 +138,43 @@ export function ProfileMenu({
             <p className="truncate text-xs text-muted-foreground">{role}</p>
           </div>
         </div>
+        {(profileHref || settingsHref || onLogout) && (
+          <div className="mt-3 space-y-1 border-t border-border pt-2.5 text-sm">
+            {profileHref && (
+              <a
+                href={profileHref}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-foreground hover:bg-muted"
+              >
+                <User aria-hidden="true" size={14} className="text-muted-foreground" />
+                <span>My Profile</span>
+              </a>
+            )}
+            {settingsHref && (
+              <a
+                href={settingsHref}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-foreground hover:bg-muted"
+              >
+                <Settings aria-hidden="true" size={14} className="text-muted-foreground" />
+                <span>Settings</span>
+              </a>
+            )}
+            {onLogout && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onLogout();
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-destructive hover:bg-destructive/10"
+              >
+                <LogOut aria-hidden="true" size={14} />
+                <span>Logout</span>
+              </button>
+            )}
+          </div>
+        )}
         {isDemoAccount && <div className="mt-3 border-t border-border pt-3">
           <Badge variant="outline">UI demonstration account</Badge>
         </div>}
@@ -176,6 +220,9 @@ export function AppHeader({
   commandItems,
   notifications,
   profile,
+  profileHref,
+  settingsHref,
+  onLogout,
   showNotifications = true,
   onOpenMobileNavigation,
 }: {
@@ -186,6 +233,9 @@ export function AppHeader({
   commandItems: CommandPaletteItem[];
   notifications?: DemoNotification[];
   profile?: { name: string; role: string };
+  profileHref?: string;
+  settingsHref?: string;
+  onLogout?: () => void;
   showNotifications?: boolean;
   onOpenMobileNavigation(): void;
 }) {
@@ -208,6 +258,9 @@ export function AppHeader({
           name={profile?.name}
           role={profile?.role}
           isDemoAccount={!profile}
+          profileHref={profileHref}
+          settingsHref={settingsHref}
+          onLogout={onLogout}
         />
       </div>
     </header>

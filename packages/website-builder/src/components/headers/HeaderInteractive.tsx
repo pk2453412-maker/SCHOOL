@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
 import type { ResolvedNavigationItem } from "../../navigation/navigation-engine";
 import { WebsiteButton } from "../common/WebsiteButton";
@@ -52,6 +52,7 @@ export function HeaderDesktopNav({
             <li
               key={`${item.label}-${item.href}`}
               className="ws-nav-item"
+              data-align-end={idx >= Math.max(2, items.length - 2) ? "true" : undefined}
               onMouseLeave={() => {
                 if (isOpen) setOpenDropdownIndex(null);
               }}
@@ -90,9 +91,10 @@ export function HeaderDesktopNav({
                       style={
                         megaMenu
                           ? {
-                              minWidth: "360px",
+                              width: "min(380px, calc(100cqi - 2rem))",
+                              minWidth: 0,
                               display: "grid",
-                              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
                               gap: "0.35rem",
                             }
                           : undefined
@@ -134,30 +136,61 @@ export function HeaderDesktopNav({
 export function HeaderMobileDrawerControl({
   items,
   cta,
+  secondaryCta,
   loginHref,
   loginLabel = "Login",
   showLoginLink = true,
 }: {
   items: readonly ResolvedNavigationItem[];
   cta?: { label: string; href: string };
+  secondaryCta?: { label: string; href: string };
   loginHref?: string;
   loginLabel?: string;
   showLoginLink?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({});
+  const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggleBtnRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+
+    const isInsideEditorCanvas = Boolean(
+      toggleBtnRef.current?.closest(".wb-canvas-viewport-frame"),
+    );
+    const previousOverflow = document.body.style.overflow;
+    if (!isInsideEditorCanvas) {
+      document.body.style.overflow = "hidden";
+    }
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (!isInsideEditorCanvas) {
+        document.body.style.overflow = previousOverflow;
+      }
+    };
   }, [open]);
+
+  const toggleSubmenu = (idx: number) => {
+    setExpandedItems((prev) => ({
+      ...prev,
+      [idx]: !prev[idx],
+    }));
+  };
 
   return (
     <>
       <button
+        ref={toggleBtnRef}
         type="button"
         className="ws-mobile-toggle"
         aria-expanded={open}
@@ -170,7 +203,11 @@ export function HeaderMobileDrawerControl({
 
       {open ? (
         <div
+          ref={drawerRef}
           id="ws-mobile-navigation-drawer"
+          role="dialog"
+          aria-modal="false"
+          aria-label="Mobile navigation menu"
           className="ws-mobile-drawer ws-hide-desktop"
           style={{
             position: "absolute",
@@ -178,45 +215,122 @@ export function HeaderMobileDrawerControl({
             right: 0,
             top: "100%",
             zIndex: 50,
-            boxShadow: "0 16px 32px rgba(15, 23, 42, 0.14)",
+            boxShadow: "0 16px 32px rgba(15, 23, 42, 0.16)",
           }}
         >
           <div className="ws-container" style={{ display: "grid", gap: "0.75rem" }}>
             <nav aria-label="Mobile navigation">
-              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.35rem" }}>
-                {items.map((item) => (
-                  <li key={`${item.label}-${item.href}`}>
-                    <WebsiteLink
-                      href={item.href}
-                      className="ws-nav-link"
-                      ariaCurrent={item.isActive ? "page" : undefined}
-                      openInNewTab={item.isExternal}
+              <ul
+                style={{
+                  listStyle: "none",
+                  margin: 0,
+                  padding: 0,
+                  display: "grid",
+                  gap: "0.25rem",
+                }}
+              >
+                {items.map((item, idx) => {
+                  const hasChildren = item.children.length > 0;
+                  const isExpanded =
+                    expandedItems[idx] ?? item.children.some((child) => child.isActive);
+                  return (
+                    <li
+                      key={`${item.label}-${item.href}`}
+                      style={{
+                        borderBottom: "1px solid var(--website-border, #e2e8f0)",
+                        paddingBottom: "0.25rem",
+                      }}
                     >
-                      {item.label}
-                    </WebsiteLink>
-                    {item.children.length > 0 ? (
-                      <ul style={{ listStyle: "none", margin: "0.2rem 0 0.4rem 1rem", padding: 0, display: "grid", gap: "0.25rem" }}>
-                        {item.children.map((child) => (
-                          <li key={`${child.label}-${child.href}`}>
-                            <WebsiteLink
-                              href={child.href}
-                              className="ws-nav-link"
-                              ariaCurrent={child.isActive ? "page" : undefined}
-                              openInNewTab={child.isExternal}
-                            >
-                              {child.label}
-                            </WebsiteLink>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </li>
-                ))}
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <div style={{ flex: "1 1 auto", minWidth: 0 }} onClick={() => setOpen(false)}>
+                          <WebsiteLink
+                            href={item.href}
+                            className="ws-nav-link"
+                            style={{ width: "100%", justifyContent: "flex-start" }}
+                            ariaCurrent={item.isActive ? "page" : undefined}
+                            openInNewTab={item.isExternal}
+                          >
+                            {item.label}
+                          </WebsiteLink>
+                        </div>
+                        {hasChildren ? (
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-label={`${isExpanded ? "Collapse" : "Expand"} ${item.label} submenu`}
+                            onClick={() => toggleSubmenu(idx)}
+                            style={{
+                              minWidth: 40,
+                              minHeight: 40,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              border: "1px solid var(--website-border, #cbd5e1)",
+                              borderRadius: "var(--website-radius, 0.5rem)",
+                              background: "var(--website-surface, #f8fafc)",
+                              color: "var(--website-heading, #101828)",
+                              cursor: "pointer",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <ChevronDown
+                              aria-hidden="true"
+                              size={16}
+                              style={{
+                                transform: isExpanded ? "rotate(180deg)" : undefined,
+                                transition: "transform 150ms ease",
+                              }}
+                            />
+                          </button>
+                        ) : null}
+                      </div>
+                      {hasChildren && isExpanded ? (
+                        <ul
+                          style={{
+                            listStyle: "none",
+                            margin: "0.2rem 0 0.4rem 0.75rem",
+                            padding: "0 0 0 0.75rem",
+                            borderLeft: "2px solid var(--website-border, #cbd5e1)",
+                            display: "grid",
+                            gap: "0.2rem",
+                          }}
+                        >
+                          {item.children.map((child) => (
+                            <li key={`${child.label}-${child.href}`} onClick={() => setOpen(false)}>
+                              <WebsiteLink
+                                href={child.href}
+                                className="ws-nav-link"
+                                style={{ fontSize: "0.875rem", width: "100%", justifyContent: "flex-start" }}
+                                ariaCurrent={child.isActive ? "page" : undefined}
+                                openInNewTab={child.isExternal}
+                              >
+                                {child.label}
+                              </WebsiteLink>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </nav>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", paddingTop: "0.5rem" }}>
+            <div
+              style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem", paddingTop: "0.35rem" }}
+              onClick={() => setOpen(false)}
+            >
               {showLoginLink && loginHref ? (
                 <WebsiteButton href={loginHref} label={loginLabel} variant="secondary" />
+              ) : null}
+              {secondaryCta ? (
+                <WebsiteButton href={secondaryCta.href} label={secondaryCta.label} variant="secondary" />
               ) : null}
               {cta ? <WebsiteButton href={cta.href} label={cta.label} variant="primary" /> : null}
             </div>

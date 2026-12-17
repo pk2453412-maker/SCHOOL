@@ -20,14 +20,17 @@ import {
   TabsTrigger,
 } from "@arclivo/ui";
 import {
+  ResponsivePreviewViewport,
   WebsiteRenderer,
   auditThemeContrast,
   footerRegistry,
   headerRegistry,
   normalizeWebsiteTheme,
+  resolvePreviewDimensions,
   websiteTemplateRegistry,
   type FooterVariant,
   type HeaderVariant,
+  type PreviewViewportKey,
   type ReleaseSnapshot,
   type WebsiteFontKey,
   type WebsiteNormalizedTheme,
@@ -705,20 +708,56 @@ export function WebsiteAppearanceWorkbench({
       </Tabs>
 
       {livePreviewSnapshot ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Live Theme &amp; Chrome Preview</CardTitle>
-          </CardHeader>
-          <CardContent className="overflow-hidden rounded-b-xl p-0">
-            <WebsiteRenderer
-              snapshot={livePreviewSnapshot}
-              schoolName={schoolName}
-              pageSlug=""
-              mode="preview"
-            />
-          </CardContent>
-        </Card>
+        <AppearanceLivePreviewCard snapshot={livePreviewSnapshot} schoolName={schoolName} />
       ) : null}
     </div>
+  );
+}
+
+function AppearanceLivePreviewCard({
+  snapshot,
+  schoolName,
+}: {
+  snapshot: ReleaseSnapshot;
+  schoolName: string;
+}) {
+  const [viewport, setViewport] = useState<PreviewViewportKey>("desktop");
+  const dims = resolvePreviewDimensions({ presetKey: viewport });
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <CardTitle>Live Theme &amp; Chrome Preview ({dims.widthPx}px)</CardTitle>
+        <div className="flex flex-wrap gap-1.5">
+          {(["desktop", "tablet", "mobile", "xs-mobile"] as const).map((vp) => (
+            <Button
+              key={vp}
+              type="button"
+              size="sm"
+              variant={viewport === vp ? "primary" : "outline"}
+              onClick={() => setViewport(vp)}
+            >
+              {vp === "desktop" ? "Desktop" : vp === "tablet" ? "Tablet" : vp === "mobile" ? "Mobile" : "320px"}
+            </Button>
+          ))}
+        </div>
+      </CardHeader>
+      <CardContent className="overflow-hidden rounded-b-xl bg-muted/30 p-0">
+        <ResponsivePreviewViewport
+          viewportWidthPx={dims.widthPx}
+          viewportHeightPx={680}
+          zoom="fit"
+          mode="container"
+        >
+          <WebsiteRenderer
+            snapshot={snapshot}
+            schoolName={schoolName}
+            pageSlug=""
+            mode="preview"
+            activeBreakpoint={dims.breakpoint}
+          />
+        </ResponsivePreviewViewport>
+      </CardContent>
+    </Card>
   );
 }

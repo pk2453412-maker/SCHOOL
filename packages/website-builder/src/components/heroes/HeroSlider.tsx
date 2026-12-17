@@ -57,7 +57,7 @@ export function HeroSlider({ config, media, school }: WebsiteSectionRenderProps<
     <section
       className="ws-hero ws-hero-slider"
       data-component="hero.slider"
-      style={{ paddingBlock: "clamp(2.75rem, 6vw, 5rem)", background: "var(--website-surface, #f8fafc)" }}
+      style={{ paddingBlock: "clamp(2rem, 5.5cqi, 4.75rem)", background: "var(--website-surface, #f8fafc)" }}
     >
       <WebsiteContainer width="wide">
         <HeroSliderClient

@@ -168,7 +168,16 @@ export type WebsiteComponentCategory =
   | "content"
   | "community";
 
-export type WebsiteDevicePreset = "desktop" | "laptop" | "tablet" | "mobile" | "small-mobile";
+export type WebsiteDevicePreset =
+  | "desktop"
+  | "large-desktop"
+  | "laptop"
+  | "tablet-landscape"
+  | "tablet"
+  | "large-mobile"
+  | "mobile"
+  | "small-mobile"
+  | "xs-mobile";
 export type WebsiteBreakpointMode = "desktop" | "tablet" | "mobile";
 
 export type EditorFieldType =

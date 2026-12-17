@@ -1,7 +1,13 @@
 import { z } from "zod";
 import {
+  certificatePaperFormats,
   certificateStatuses,
+  certificateTemplateKeys,
   certificateTypes,
+  documentFontPresets,
+  idCardPhotoShapes,
+  idCardTemplateKeys,
+  idCardVisibleFields,
   studentAdmissionSources,
   studentCustomFieldTypes,
   studentDocumentCategories,
@@ -284,12 +290,94 @@ export const studentDocumentVerifySchema = z
   })
   .strict();
 
+export const idCardPhotoConfigSchema = z
+  .object({
+    shape: z.enum(idCardPhotoShapes).default("rounded"),
+    position: z.enum(["left", "center", "right"]).default("left"),
+    zoom: z.number().min(1).max(2.2).default(1),
+    offsetX: z.number().min(-0.5).max(0.5).default(0),
+    offsetY: z.number().min(-0.5).max(0.5).default(0),
+  })
+  .strict();
+
+export const idCardDesignConfigSchema = z
+  .object({
+    templateKey: z.enum(idCardTemplateKeys).default("classic-academic"),
+    orientation: z.enum(["PORTRAIT", "LANDSCAPE"]).default("PORTRAIT"),
+    widthMm: z.number().min(45).max(140).default(53.98),
+    heightMm: z.number().min(45).max(140).default(85.6),
+    sides: z.enum(["FRONT_ONLY", "BACK_ONLY", "FRONT_AND_BACK"]).default("FRONT_AND_BACK"),
+    primaryColorHex: z.string().regex(hexColorRegex).default("#172554"),
+    secondaryColorHex: z.string().regex(hexColorRegex).default("#3156D8"),
+    accentColorHex: z.string().regex(hexColorRegex).default("#D4A853"),
+    backgroundColorHex: z.string().regex(hexColorRegex).default("#FFFFFF"),
+    textColorHex: z.string().regex(hexColorRegex).default("#0F172A"),
+    mutedTextColorHex: z.string().regex(hexColorRegex).default("#475569"),
+    fontFamily: z.enum(documentFontPresets).default("inter"),
+    fontWeight: z.enum(["400", "600", "700"]).default("600"),
+    fontScale: z.number().min(0.85).max(1.2).default(1),
+    textAlign: z.enum(["left", "center", "right"]).default("left"),
+    borderStyle: z.enum(["none", "thin", "double", "accent-bar", "rounded"]).default("rounded"),
+    decorativeShapes: z.boolean().default(true),
+    spacingScale: z.number().min(0.85).max(1.15).default(1),
+    logoPosition: z.enum(["top-left", "top-center", "top-right"]).default("top-left"),
+    photoConfig: idCardPhotoConfigSchema.default({
+      shape: "rounded",
+      position: "left",
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+    }),
+    signaturePosition: z
+      .enum(["bottom-left", "bottom-right", "back-bottom-left", "back-bottom-right"])
+      .default("back-bottom-right"),
+    qrPosition: z
+      .enum(["front-bottom-right", "back-bottom-right", "back-center", "back-top-right"])
+      .default("back-bottom-right"),
+    headerText: z.string().trim().min(2).max(120).default("STUDENT IDENTITY CARD"),
+    footerText: z
+      .string()
+      .trim()
+      .max(160)
+      .default("Property of Issuing School. Return to school office if found."),
+    backInstructions: z
+      .string()
+      .trim()
+      .max(260)
+      .default("This card remains the property of the issuing school. If found, please return immediately to the campus administrative office."),
+    validityLabel: z.string().trim().max(80).default("Valid through academic session"),
+    visibleFields: z
+      .array(z.enum(idCardVisibleFields))
+      .min(1)
+      .max(10)
+      .default(["photo", "admissionNumber", "rollNumber", "classSection", "academicSession", "branchName", "validity", "schoolContact", "signature", "qrCode"]),
+    includeQrCode: z.boolean().default(true),
+    showDraftWatermark: z.boolean().optional(),
+  })
+  .strict();
+
+export const printSheetOptionsSchema = z
+  .object({
+    paperSize: z.enum(["A4_PORTRAIT", "A4_LANDSCAPE"]).default("A4_PORTRAIT"),
+    marginTopMm: z.number().min(4).max(30).default(10),
+    marginRightMm: z.number().min(4).max(30).default(10),
+    marginBottomMm: z.number().min(4).max(30).default(10),
+    marginLeftMm: z.number().min(4).max(30).default(10),
+    gapXMm: z.number().min(0).max(20).default(6),
+    gapYMm: z.number().min(0).max(20).default(6),
+    bleedMm: z.number().min(0).max(4).default(0),
+    cropMarks: z.boolean().default(true),
+    sideMode: z.enum(["FRONT", "BACK", "FRONT_AND_BACK"]).default("FRONT"),
+  })
+  .strict();
+
 export const idCardTemplateSchema = z
   .object({
+    id: z.uuid().optional(),
     name: z.string().trim().min(2).max(80),
     orientation: z.enum(["PORTRAIT", "LANDSCAPE"]).default("PORTRAIT"),
-    primaryColorHex: z.string().regex(hexColorRegex).default("#4F46E5"),
-    accentColorHex: z.string().regex(hexColorRegex).default("#101828"),
+    primaryColorHex: z.string().regex(hexColorRegex).default("#172554"),
+    accentColorHex: z.string().regex(hexColorRegex).default("#D4A853"),
     headerText: z.string().trim().min(2).max(120),
     footerText: z
       .string()
@@ -297,21 +385,13 @@ export const idCardTemplateSchema = z
       .max(160)
       .default("Property of Issuing School. If found, please return to the school office."),
     visibleFields: z
-      .array(
-        z.enum([
-          "photo",
-          "admissionNumber",
-          "classSection",
-          "academicSession",
-          "branchName",
-          "emergencyPhone",
-        ]),
-      )
-      .min(2)
-      .max(6)
+      .array(z.enum(idCardVisibleFields))
+      .min(1)
+      .max(10)
       .default(["photo", "admissionNumber", "classSection", "academicSession"]),
     includeQrCode: z.boolean().default(true),
     isDefault: z.boolean().default(false),
+    design: idCardDesignConfigSchema.partial().optional(),
   })
   .strict();
 
@@ -322,6 +402,8 @@ export const idCardGenerateSchema = z
     expiresAt: z.string().regex(isoDateRegex).nullable().optional(),
     orientation: z.enum(["PORTRAIT", "LANDSCAPE"]).optional(),
     emergencyPhoneOverride: z.string().trim().max(24).nullable().optional(),
+    design: idCardDesignConfigSchema.partial().optional(),
+    printSheet: printSheetOptionsSchema.partial().optional(),
   })
   .strict();
 
@@ -331,6 +413,39 @@ export const bulkIdCardGenerateSchema = z
     templateId: z.uuid().optional(),
     academicSessionId: z.uuid().nullable().optional(),
     orientation: z.enum(["PORTRAIT", "LANDSCAPE"]).default("PORTRAIT"),
+    expiresAt: z.string().regex(isoDateRegex).nullable().optional(),
+    design: idCardDesignConfigSchema.partial().optional(),
+    printSheet: printSheetOptionsSchema.partial().optional(),
+    exportFormat: z.enum(["PDF_SHEET", "PDF_COMBINED", "ZIP_PDF", "ZIP_PNG", "PNG"]).default("PDF_SHEET"),
+    idempotencyKey: z.string().trim().max(80).optional(),
+  })
+  .strict();
+
+export const certificateDesignConfigSchema = z
+  .object({
+    templateKey: z.enum(certificateTemplateKeys).default("royal-academic"),
+    paperFormat: z.enum(certificatePaperFormats).default("A4_LANDSCAPE"),
+    widthMm: z.number().min(120).max(360).default(297),
+    heightMm: z.number().min(120).max(360).default(210),
+    marginMm: z.number().min(8).max(28).default(14),
+    primaryColorHex: z.string().regex(hexColorRegex).default("#172554"),
+    secondaryColorHex: z.string().regex(hexColorRegex).default("#3156D8"),
+    accentColorHex: z.string().regex(hexColorRegex).default("#D4A853"),
+    backgroundColorHex: z.string().regex(hexColorRegex).default("#FFFDF8"),
+    textColorHex: z.string().regex(hexColorRegex).default("#0F172A"),
+    headingFontFamily: z.enum(documentFontPresets).default("playfair-display"),
+    fontFamily: z.enum(documentFontPresets).default("libre-baskerville"),
+    fontScale: z.number().min(0.85).max(1.2).default(1),
+    textAlign: z.enum(["left", "center"]).default("center"),
+    borderStyle: z.enum(["ornate", "double", "classic", "minimal", "none"]).default("ornate"),
+    showWatermark: z.boolean().default(true),
+    showSeal: z.boolean().default(true),
+    showQrCode: z.boolean().default(true),
+    showLogo: z.boolean().default(true),
+    showSignature: z.boolean().default(true),
+    logoPosition: z.enum(["top-center", "top-left", "top-right"]).default("top-center"),
+    signatoryPosition: z.enum(["bottom-right", "bottom-center", "bottom-left"]).default("bottom-right"),
+    qrPosition: z.enum(["bottom-left", "bottom-right"]).default("bottom-left"),
   })
   .strict();
 
@@ -339,10 +454,18 @@ export const certificateDraftSchema = z
     certificateType: z.enum(certificateTypes),
     templateId: z.uuid().optional(),
     academicSessionId: z.uuid().nullable().optional(),
-    signatoryTitle: z.string().trim().min(2).max(80).default("Principal / Authorized Signatory"),
+    signatoryTitle: z.string().trim().min(2).max(80).default("Principal"),
     signatoryName: z.string().trim().max(100).nullable().optional(),
+    title: z.string().trim().min(2).max(140).optional(),
+    introText: z.string().trim().max(400).nullable().optional(),
     remarks: z.string().trim().max(400).nullable().optional(),
-    customBodyText: z.string().trim().max(1200).nullable().optional(),
+    customBodyText: z.string().trim().max(2000).nullable().optional(),
+    achievement: z.string().trim().max(240).nullable().optional(),
+    eventName: z.string().trim().max(200).nullable().optional(),
+    eventDate: z.string().regex(isoDateRegex).nullable().optional(),
+    purpose: z.string().trim().max(200).nullable().optional(),
+    closingText: z.string().trim().max(400).nullable().optional(),
+    design: certificateDesignConfigSchema.partial().optional(),
   })
   .strict();
 
@@ -355,12 +478,18 @@ export const certificateActionSchema = z
 
 export const certificateTemplateSchema = z
   .object({
+    id: z.uuid().optional(),
     name: z.string().trim().min(2).max(100),
     certificateType: z.enum(certificateTypes),
-    title: z.string().trim().min(2).max(120),
-    bodyTemplate: z.string().trim().min(20).max(2000),
+    title: z.string().trim().min(2).max(140),
+    introText: z.string().trim().max(500).optional().nullable(),
+    bodyTemplate: z.string().trim().min(10).max(2000),
+    closingText: z.string().trim().max(500).optional().nullable(),
     defaultSignatoryTitle: z.string().trim().min(2).max(80).default("Principal"),
+    defaultSignatoryName: z.string().trim().max(120).optional(),
     isReviewedBySchool: z.boolean().default(false),
+    isDefault: z.boolean().default(false),
+    design: certificateDesignConfigSchema.partial().optional(),
   })
   .strict();
 
@@ -509,3 +638,14 @@ export const certificateStatusList = certificateStatuses;
 export const enrollmentStatusList = studentEnrollmentStatuses;
 export const lifecycleStatusList = studentLifecycleStatuses;
 export const documentVerificationList = studentDocumentVerificationStatuses;
+
+export type IdCardPhotoConfigInput = z.infer<typeof idCardPhotoConfigSchema>;
+export type IdCardDesignConfigInput = z.infer<typeof idCardDesignConfigSchema>;
+export type PrintSheetOptionsInput = z.infer<typeof printSheetOptionsSchema>;
+export type IdCardTemplateInput = z.infer<typeof idCardTemplateSchema>;
+export type IdCardGenerateInput = z.infer<typeof idCardGenerateSchema>;
+export type BulkIdCardGenerateInput = z.infer<typeof bulkIdCardGenerateSchema>;
+export type CertificateDesignConfigInput = z.infer<typeof certificateDesignConfigSchema>;
+export type CertificateDraftInput = z.infer<typeof certificateDraftSchema>;
+export type CertificateActionInput = z.infer<typeof certificateActionSchema>;
+export type CertificateTemplateInput = z.infer<typeof certificateTemplateSchema>;

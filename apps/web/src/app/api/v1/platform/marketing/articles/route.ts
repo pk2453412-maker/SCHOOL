@@ -18,6 +18,7 @@ export async function GET() {
     return successResponse({ items });
   } catch (err) {
     if (err instanceof MarketingCmsError) return errorResponse(err.code, err.message, err.status);
+    console.error("Failed to list platform marketing articles:", err);
     return errorResponse("CMS_LIST_FAILED", "Failed to load marketing content.", 500);
   }
 }

@@ -13,6 +13,7 @@ import {
   Home,
   LayoutDashboard,
   LifeBuoy,
+  LogOut,
   School,
   Settings,
   Users,
@@ -34,6 +35,7 @@ export const navigationIconRegistry = {
   documents: FileText,
   help: LifeBuoy,
   home: Home,
+  logout: LogOut,
   reports: ChartColumnIncreasing,
   school: School,
   settings: Settings,
@@ -48,6 +50,8 @@ export interface NavigationItem {
   id: string;
   label: string;
   href?: string;
+  exactMatch?: boolean;
+  actionId?: string;
   icon?: NavigationIcon;
   permission?: string;
   featureKey?: string;
@@ -62,10 +66,10 @@ export interface NavigationSection {
   items: NavigationItem[];
 }
 
-function isActive(href: string | undefined, currentPath: string) {
-  return Boolean(
-    href && (currentPath === href || (href !== "/" && currentPath.startsWith(`${href}/`))),
-  );
+function isActive(href: string | undefined, currentPath: string, exactMatch = false) {
+  if (!href) return false;
+  if (exactMatch) return currentPath === href;
+  return currentPath === href || (href !== "/" && currentPath.startsWith(`${href}/`));
 }
 
 export function SidebarItem({
@@ -73,18 +77,23 @@ export function SidebarItem({
   currentPath,
   collapsed = false,
   onNavigate,
+  onAction,
 }: {
   item: NavigationItem;
   currentPath: string;
   collapsed?: boolean;
   onNavigate?: () => void;
+  onAction?: (actionId: string) => void;
 }) {
-  const childActive = item.children?.some((child) => isActive(child.href, currentPath)) ?? false;
-  const activeChild = item.children?.find((child) => isActive(child.href, currentPath));
+  const childActive =
+    item.children?.some((child) => isActive(child.href, currentPath, child.exactMatch)) ?? false;
+  const activeChild = item.children?.find((child) =>
+    isActive(child.href, currentPath, child.exactMatch),
+  );
   const [manuallyExpanded, setManuallyExpanded] = useState(false);
   const [collapsedActiveChild, setCollapsedActiveChild] = useState<string | null>(null);
   const expanded = activeChild ? collapsedActiveChild !== activeChild.href : manuallyExpanded;
-  const active = isActive(item.href, currentPath) || childActive;
+  const active = isActive(item.href, currentPath, item.exactMatch) || childActive;
   const Icon = item.icon ? navigationIconRegistry[item.icon] : undefined;
   const icon = Icon ? (
     <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -126,7 +135,7 @@ export function SidebarItem({
             <ul className="space-y-1">
               {item.children.map((child) => (
                 <li key={child.id}>
-                  <SidebarItem item={child} currentPath={currentPath} onNavigate={onNavigate} />
+                  <SidebarItem item={child} currentPath={currentPath} onNavigate={onNavigate} onAction={onAction} />
                 </li>
               ))}
             </ul>
@@ -158,12 +167,38 @@ export function SidebarItem({
           <ul className="border-border mt-1 ml-4 space-y-1 border-l pl-2">
             {item.children.map((child) => (
               <li key={child.id}>
-                <SidebarItem item={child} currentPath={currentPath} onNavigate={onNavigate} />
+                <SidebarItem item={child} currentPath={currentPath} onNavigate={onNavigate} onAction={onAction} />
               </li>
             ))}
           </ul>
         )}
       </div>
+    );
+  }
+
+  if (item.actionId && !item.disabled) {
+    const actionBtn = (
+      <button
+        type="button"
+        className={itemClass}
+        aria-label={collapsed ? item.label : undefined}
+        title={collapsed ? item.label : undefined}
+        onClick={() => {
+          onAction?.(item.actionId!);
+          onNavigate?.();
+        }}
+      >
+        {contents}
+      </button>
+    );
+
+    return collapsed ? (
+      <Tooltip>
+        <TooltipTrigger asChild>{actionBtn}</TooltipTrigger>
+        <TooltipContent side="right">{item.label}</TooltipContent>
+      </Tooltip>
+    ) : (
+      actionBtn
     );
   }
 
@@ -203,11 +238,13 @@ export function SidebarNavigation({
   currentPath,
   collapsed = false,
   onNavigate,
+  onAction,
 }: {
   sections: NavigationSection[];
   currentPath: string;
   collapsed?: boolean;
   onNavigate?: () => void;
+  onAction?: (actionId: string) => void;
 }) {
   return (
     <nav aria-label="Primary navigation" className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
@@ -226,6 +263,7 @@ export function SidebarNavigation({
                   currentPath={currentPath}
                   collapsed={collapsed}
                   onNavigate={onNavigate}
+                  onAction={onAction}
                 />
               </li>
             ))}

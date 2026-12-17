@@ -33,6 +33,51 @@ const sessionInclude = {
   device: { select: { id: true, deviceType: true, deviceKeyId: true } },
 } as const;
 
+const globalForAuthResolver = globalThis as typeof globalThis & {
+  arclivoAuthResolver?: { connectionString: string; prisma: PrismaClient };
+};
+
+function getAuthResolverPrismaClient(): PrismaClient | null {
+  const connectionString = getServerEnv().AUTH_RESOLVER_DATABASE_URL;
+  if (!connectionString) return null;
+
+  const existing = globalForAuthResolver.arclivoAuthResolver;
+  if (existing?.connectionString === connectionString) return existing.prisma;
+
+  const pool = new Pool({
+    connectionString,
+    max: 10,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+    options: "-c timezone=UTC",
+  });
+  pool.on("error", () => {
+    console.error("Auth resolver PostgreSQL pool reported a connection error.");
+  });
+
+  const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+  globalForAuthResolver.arclivoAuthResolver = { connectionString, prisma };
+
+  if (existing) void existing.prisma.$disconnect().catch(() => {});
+  return prisma;
+}
+
+function isTransientDatabaseConnectionError(error: unknown): boolean {
+  if (!error || typeof error !== "object" || !("code" in error)) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === "P1001" || code === "P1002" || code === "P1017";
+}
+
+async function retryTransientDatabaseConnection<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isTransientDatabaseConnectionError(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return operation();
+  }
+}
+
 async function validateAndTouchSession(
   prisma: PrismaClient,
   session: Awaited<ReturnType<typeof prisma.authSession.findUnique<{ where: { id: string }; include: typeof sessionInclude }>>>,
@@ -94,6 +139,9 @@ async function validateAndTouchSession(
     ) {
       return null;
     }
+    if (session.authenticationLevel === "TWO_FACTOR" && !roleSecurity.requiresTwoFactor) {
+      return null;
+    }
     if (
       ["TWO_FACTOR", "REAUTHENTICATED"].includes(session.authenticationLevel) &&
       !session.twoFactorVerifiedAt
@@ -133,25 +181,16 @@ async function validateAndTouchSession(
 }
 
 export async function getAuthSessionFromRawToken(rawToken: string): Promise<CurrentAuthSession | null> {
-  const env = getServerEnv();
-  if (!env.AUTH_RESOLVER_DATABASE_URL) {
-    return null;
-  }
-  const pool = new Pool({
-    connectionString: env.AUTH_RESOLVER_DATABASE_URL,
-    max: 5,
-    connectionTimeoutMillis: 1500,
-  });
-  const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
-  try {
+  const prisma = getAuthResolverPrismaClient();
+  if (!prisma) return null;
+
+  return retryTransientDatabaseConnection(async () => {
     const session = await prisma.authSession.findUnique({
       where: { tokenHash: hashSessionToken(rawToken) },
       include: sessionInclude,
     });
     return await validateAndTouchSession(prisma, session);
-  } finally {
-    await prisma.$disconnect();
-  }
+  });
 }
 
 export async function getAuthSessionFromBearerToken(
@@ -161,17 +200,11 @@ export async function getAuthSessionFromBearerToken(
   if (!claims) {
     return null;
   }
-  const env = getServerEnv();
-  if (!env.AUTH_RESOLVER_DATABASE_URL) {
-    return null;
-  }
-  const pool = new Pool({
-    connectionString: env.AUTH_RESOLVER_DATABASE_URL,
-    max: 5,
-    connectionTimeoutMillis: 1500,
-  });
-  const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
-  try {
+
+  const prisma = getAuthResolverPrismaClient();
+  if (!prisma) return null;
+
+  return retryTransientDatabaseConnection(async () => {
     const session = await prisma.authSession.findUnique({
       where: { id: claims.sessionId },
       include: sessionInclude,
@@ -186,7 +219,5 @@ export async function getAuthSessionFromBearerToken(
       return null;
     }
     return await validateAndTouchSession(prisma, session);
-  } finally {
-    await prisma.$disconnect();
-  }
+  });
 }

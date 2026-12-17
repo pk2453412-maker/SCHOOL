@@ -73,7 +73,7 @@ export function ComponentLibrary({
           type="search"
           className="wb-input"
           style={{ paddingLeft: 28 }}
-          placeholder="Search 25 components (Ctrl/Cmd+K)..."
+          placeholder="Search components (Ctrl/Cmd+K)..."
           aria-label="Search components"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

@@ -24,6 +24,7 @@
     "status": "prisma migrate status --config prisma.config.ts",
     "studio": "prisma studio --config prisma.config.ts",
     "seed": "node --conditions=react-server --import tsx prisma/seed.ts",
+    "seed:sales-demo": "node --conditions=react-server --import tsx prisma/seed-sales-demo.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

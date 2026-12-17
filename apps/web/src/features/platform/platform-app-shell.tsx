@@ -28,6 +28,14 @@ export function PlatformAppShell({
     ),
   );
 
+  async function handleLogout() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    } finally {
+      window.location.assign("/login");
+    }
+  }
+
   return (
     <AppShell
       navigation={navigation}
@@ -35,6 +43,12 @@ export function PlatformAppShell({
       commandItems={commandItems}
       showNotifications={false}
       profile={profile}
+      profileHref="/admin/profile"
+      settingsHref="/admin/settings"
+      onLogout={() => void handleLogout()}
+      onNavigateAction={(actionId) => {
+        if (actionId === "logout") void handleLogout();
+      }}
       appName="Arclivo Platform"
     >
       {children}

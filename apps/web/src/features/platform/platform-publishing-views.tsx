@@ -35,7 +35,7 @@ export async function PlatformWebsitePublishingView({
         baseRoutePrefix: `/admin/websites/${websiteId}`,
       });
 
-      return function renderView() { return (
+      return (
         <PageContainer className="space-y-6">
           <PageHeader
             eyebrow="Platform Website Publishing & SEO"
@@ -63,25 +63,26 @@ export async function PlatformWebsitePublishingView({
           />
           <WebsitePublishingPortalClient {...props} />
         </PageContainer>
-      ); };
+      );
     } catch (error) {
       if (error instanceof WebsitePublishingError && error.status === 403) {
-        return function renderView() { return (
+        return (
           <PageContainer>
             <AccessDeniedState />
           </PageContainer>
-        ); };
+        );
       }
-      return function renderView() { return (
+      console.error("Platform website publishing console failed:", error);
+      return (
         <PageContainer>
           <InlineAlert variant="error" title="Unable to load website publishing console">
             {error instanceof Error ? error.message : "Platform publishing error."}
           </InlineAlert>
         </PageContainer>
-      ); };
+      );
     }
   })();
-  return render();
+  return render;
 }
 
 export async function PlatformGlobalPublishingCenterView({
@@ -108,7 +109,7 @@ export async function PlatformGlobalPublishingCenterView({
         "seo-issues": "Cross-School SEO Audit Findings",
       };
 
-      return function renderView() { return (
+      return (
         <PageContainer className="space-y-6">
           <PageHeader
             eyebrow="Super Admin Publishing Control Center"
@@ -190,23 +191,24 @@ export async function PlatformGlobalPublishingCenterView({
             </Card>
           ) : null}
         </PageContainer>
-      ); };
+      );
     } catch (error) {
       if (error instanceof WebsitePublishingError && error.status === 403) {
-        return function renderView() { return (
+        return (
           <PageContainer>
             <AccessDeniedState />
           </PageContainer>
-        ); };
+        );
       }
-      return function renderView() { return (
+      console.error("Platform publishing control center failed:", error);
+      return (
         <PageContainer>
           <InlineAlert variant="error" title="Control center unavailable">
             {error instanceof Error ? error.message : "Failed to load global publishing view."}
           </InlineAlert>
         </PageContainer>
-      ); };
+      );
     }
   })();
-  return render();
+  return render;
 }

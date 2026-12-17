@@ -181,10 +181,26 @@ export type { WebsiteDevicePreset };
 
 export const DEVICE_VIEWPORT_WIDTHS: Record<WebsiteDevicePreset, number> = {
   desktop: 1440,
+  "large-desktop": 1920,
   laptop: 1280,
+  "tablet-landscape": 1024,
   tablet: 768,
+  "large-mobile": 430,
   mobile: 390,
   "small-mobile": 360,
+  "xs-mobile": 320,
+};
+
+export const DEVICE_VIEWPORT_HEIGHTS: Record<WebsiteDevicePreset, number> = {
+  desktop: 900,
+  "large-desktop": 1080,
+  laptop: 800,
+  "tablet-landscape": 768,
+  tablet: 1024,
+  "large-mobile": 932,
+  mobile: 844,
+  "small-mobile": 780,
+  "xs-mobile": 640,
 };
 
 export function buildPreviewSnapshotFromDocument(doc: WebsiteEditorDocument): ReleaseSnapshot {
@@ -224,7 +240,9 @@ export function buildPreviewSnapshotFromDocument(doc: WebsiteEditorDocument): Re
 }
 
 export function getBreakpointForDevice(device: WebsiteDevicePreset): WebsiteBreakpointMode {
-  if (device === "mobile" || device === "small-mobile") return "mobile";
+  if (device === "xs-mobile" || device === "small-mobile" || device === "mobile" || device === "large-mobile") {
+    return "mobile";
+  }
   if (device === "tablet") return "tablet";
   return "desktop";
 }
@@ -246,6 +264,10 @@ export interface WebsiteEditorStoreState {
   selectedSectionId: string | null;
   hoveredSectionId: string | null;
   activeDevice: WebsiteDevicePreset;
+  previewOrientation: "portrait" | "landscape";
+  customPreviewWidth: number | null;
+  customPreviewHeight: number | null;
+  previewRenderMode: "container" | "iframe";
   zoom: number | "fit";
   activeLeftTab: EditorLeftTab;
   activeInspectorTab: EditorInspectorTab;
@@ -355,6 +377,9 @@ export interface WebsiteEditorStoreState {
   selectSection: (sectionId: string | null) => void;
   setHoveredSection: (sectionId: string | null) => void;
   setActiveDevice: (device: WebsiteDevicePreset) => void;
+  setPreviewOrientation: (orientation: "portrait" | "landscape") => void;
+  setCustomPreviewDimensions: (dims: { widthPx?: number | null; heightPx?: number | null }) => void;
+  setPreviewRenderMode: (mode: "container" | "iframe") => void;
   setZoom: (zoom: number | "fit") => void;
   setActiveLeftTab: (tab: EditorLeftTab) => void;
   setActiveInspectorTab: (tab: EditorInspectorTab) => void;

@@ -20,6 +20,10 @@ export interface AppShellProps {
   academicSession?: WorkspaceSwitcherProps;
   notifications?: DemoNotification[];
   profile?: { name: string; role: string };
+  profileHref?: string;
+  settingsHref?: string;
+  onLogout?: () => void;
+  onNavigateAction?: (actionId: string) => void;
   showNotifications?: boolean;
   appName?: string;
 }
@@ -55,6 +59,10 @@ export function AppShell({
   academicSession,
   notifications,
   profile,
+  profileHref,
+  settingsHref,
+  onLogout,
+  onNavigateAction,
   showNotifications,
   appName,
 }: AppShellProps) {
@@ -82,6 +90,7 @@ export function AppShell({
           currentPath={currentPath}
           collapsed={collapsed}
           onToggleCollapsed={toggleCollapsed}
+          onAction={onNavigateAction}
           appName={appName}
         />
       </aside>
@@ -95,6 +104,9 @@ export function AppShell({
           commandItems={commandItems}
           notifications={notifications}
           profile={profile}
+          profileHref={profileHref}
+          settingsHref={settingsHref}
+          onLogout={onLogout}
           showNotifications={showNotifications}
           onOpenMobileNavigation={() => setMobileOpen(true)}
         />
@@ -111,6 +123,7 @@ export function AppShell({
             collapsed={false}
             onToggleCollapsed={() => setMobileOpen(false)}
             onNavigate={() => setMobileOpen(false)}
+            onAction={onNavigateAction}
             appName={appName}
             showCollapseToggle={false}
           />

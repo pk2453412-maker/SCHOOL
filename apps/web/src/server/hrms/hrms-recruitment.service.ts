@@ -42,6 +42,22 @@ import { assertHrmsFeatureEnabled, commitOrReleaseEmployeeCapacityInTx, reserveE
 import { loadAuthorizedEmployeeRowInTx, provisionEmployeeErpAccountInTx } from "./hrms-employee.service";
 import { ensureHrmsSchoolDefaultsInTx } from "./hrms-org.service";
 
+const RECRUITMENT_CANDIDATE_STAGES: RecruitmentPipelineStage[] = [
+  "APPLIED",
+  "UNDER_REVIEW",
+  "SHORTLISTED",
+  "INTERVIEW_SCHEDULED",
+  "INTERVIEW_COMPLETED",
+  "SELECTED",
+  "OFFER_PENDING",
+  "OFFER_SENT",
+  "OFFER_ACCEPTED",
+  "ONBOARDING",
+  "HIRED",
+  "REJECTED",
+  "WITHDRAWN",
+];
+
 export async function getRecruitmentDashboardOverview() {
   return runHrmsTransaction("hr.recruitment.view", async (tx, scope) => {
     const [reqCount, jobCount, appCount, candBreakdown, interviewsScheduled, offersIssued, onboardings] =
@@ -56,12 +72,14 @@ export async function getRecruitmentDashboardOverview() {
         tx.$queryRaw<Array<{ cnt: number }>>`
           SELECT COUNT(*)::int AS "cnt" FROM "career_applications" WHERE "school_id" = ${scope.schoolId}::uuid
         `.catch(() => [{ cnt: 0 }]),
-        tx.$queryRaw<Array<{ stage: string; cnt: number }>>`
-          SELECT "stage"::text, COUNT(*)::int AS "cnt"
-          FROM "recruitment_candidates"
-          WHERE "school_id" = ${scope.schoolId}::uuid
-          GROUP BY "stage"
-        `,
+        Promise.all(
+          RECRUITMENT_CANDIDATE_STAGES.map(async (stage) => ({
+            stage,
+            cnt: await tx.recruitmentCandidate.count({
+              where: { schoolId: scope.schoolId, stage },
+            }),
+          })),
+        ),
         tx.$queryRaw<Array<{ cnt: number }>>`
           SELECT COUNT(*)::int AS "cnt"
           FROM "recruitment_interviews"
@@ -82,8 +100,8 @@ export async function getRecruitmentDashboardOverview() {
     const stageCounts: Record<string, number> = {};
     let totalCandidates = 0;
     for (const row of candBreakdown) {
-      stageCounts[row.stage] = Number(row.cnt);
-      totalCandidates += Number(row.cnt);
+      stageCounts[row.stage] = row.cnt;
+      totalCandidates += row.cnt;
     }
 
     return {

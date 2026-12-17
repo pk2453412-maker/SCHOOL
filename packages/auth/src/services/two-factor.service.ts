@@ -11,6 +11,7 @@ import { AuthenticationError } from "../errors/auth-errors";
 import { challengeVerificationSchema } from "../validations/auth.validations";
 import { createAuthSession } from "./session.service";
 import { verifyPassword } from "./password.service";
+import { getActivePlatformRoleTwoFactorRequirement } from "./platform-role-security";
 import type { AuthenticatedSession } from "../types/auth-types";
 
 const challengePayloadSchema = z.object({
@@ -336,6 +337,17 @@ export async function verifyTotpChallenge(input: unknown): Promise<Authenticated
     const payloadResult = challengePayloadSchema.safeParse(challenge.payload);
     if (!payloadResult.success) throw new AuthenticationError();
     const payload = payloadResult.data;
+    if (payload.context === "platform") {
+      if (!payload.platformMembershipId) throw new AuthenticationError();
+      const roleSecurity = await getActivePlatformRoleTwoFactorRequirement(
+        prisma,
+        challenge.userId,
+        payload.platformMembershipId,
+      );
+      if (!roleSecurity.hasActiveRole || !roleSecurity.requiresTwoFactor) {
+        throw new AuthenticationError();
+      }
+    }
     let verified = false;
     if (/^[0-9]{6}$/.test(parsed.code)) {
       const secret = await decryptTotpSecret(method.encryptedSecret);

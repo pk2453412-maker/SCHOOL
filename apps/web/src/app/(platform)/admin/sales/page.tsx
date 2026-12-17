@@ -1,20 +1,26 @@
-import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
-import { getVerifiedPlatformActor } from "@/server/authorization-context";
-import { SalesPipelineConsole } from "@/features/marketing/sales-conversion/SalesPipelineConsole";
+import { PageContainer, PageHeader } from "@arclivo/ui";
+import { SalesDashboardWorkspace } from "@/features/sales/SalesDashboardWorkspace";
+import {
+  checkSalesPageAuthorization,
+  renderSalesAccessDenied,
+} from "@/server/marketing/sales-page-guard";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminSalesPage() {
-  const actor = await getVerifiedPlatformActor();
-  if (!actor) return <AccessDeniedState />;
+export default async function AdminSalesDashboardPage() {
+  const access = await checkSalesPageAuthorization([
+    "platform.sales.leads.view",
+    "platform.sales.view_leads",
+  ]);
+  if (!access.allowed) return renderSalesAccessDenied();
 
   return (
     <PageContainer className="space-y-6">
       <PageHeader
-        title="School Sales CRM"
-        description="Qualified school inquiries, demo booking requests, representative assignments, and follow-up tracking."
+        title="Sales Dashboard"
+        description="Assigned leads, qualified prospects, scheduled demos, follow-up queue, and onboarding handoffs."
       />
-      <SalesPipelineConsole />
+      <SalesDashboardWorkspace />
     </PageContainer>
   );
 }

@@ -1,6 +1,9 @@
-import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
-import { getVerifiedPlatformActor } from "@/server/authorization-context";
-import { SalesLeadDetailClient } from "@/features/marketing/sales-conversion/SalesLeadDetailClient";
+import { PageContainer, PageHeader } from "@arclivo/ui";
+import { SalesLeadDetailWorkspace } from "@/features/sales/SalesLeadDetailWorkspace";
+import {
+  checkSalesPageAuthorization,
+  renderSalesAccessDenied,
+} from "@/server/marketing/sales-page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -9,17 +12,21 @@ export default async function AdminSalesLeadDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const actor = await getVerifiedPlatformActor();
-  if (!actor) return <AccessDeniedState />;
+  const access = await checkSalesPageAuthorization([
+    "platform.sales.leads.view",
+    "platform.sales.view_leads",
+  ]);
+  if (!access.allowed) return renderSalesAccessDenied();
+
   const { id } = await params;
 
   return (
     <PageContainer className="space-y-6">
       <PageHeader
-        title="School Lead Detail"
-        description="Manage lifecycle status transitions, call outcomes, assignments, and follow-up history."
+        title="Lead Profile"
+        description="Full school profile, stage workflow, notes, follow-up tasks, demo requests, and conversion handoff."
       />
-      <SalesLeadDetailClient leadId={id} />
+      <SalesLeadDetailWorkspace leadId={id} />
     </PageContainer>
   );
 }

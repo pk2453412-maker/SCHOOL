@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
+import { footerRegistry, headerRegistry, websiteComponentRegistry, websiteTemplateRegistry } from "@arclivo/website-builder";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { PlatformDirectoryFilters } from "@/features/platform/platform-directory-filters";
 import { queryStringValue, type PlatformSearchParams } from "@/features/platform/platform-query";
@@ -25,20 +26,60 @@ export default async function PlatformWebsitesPage({
   const render = await (async () => {
     try {
       const result = await listPlatformWebsiteProjects(actor, { search, page, pageSize });
+      const publishedCount = result.items.filter((w) => w.publicationStatus === "PUBLISHED").length;
+      const draftOnlyCount = result.items.length - publishedCount;
+      const totalConfiguredPages = result.items.reduce((acc, w) => acc + w._count.pages, 0);
+
       return function renderView() { return (
-        <PageContainer className="space-y-5">
+        <PageContainer className="space-y-6">
           <PageHeader
-            title="School websites"
-            description="Centralized multi-tenant website directory. Manage themes, templates, drafts, and designer access."
+            eyebrow="Website Design Studio"
+            title="School Websites Workspace"
+            description="Authorized multi-tenant website studio for templates, responsive layouts, visual page building, and release readiness."
             actions={
-              <Link
-                href="/admin/websites/templates"
-                className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
-              >
-                View Platform Templates
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/admin/websites/components"
+                  className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
+                >
+                  Section Library ({websiteComponentRegistry.length + headerRegistry.length + footerRegistry.length})
+                </Link>
+                <Link
+                  href="/admin/websites/templates"
+                  className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                >
+                  Template Gallery ({websiteTemplateRegistry.length})
+                </Link>
+              </div>
             }
           />
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Authorized Websites</CardTitle></CardHeader>
+              <CardContent><p className="text-2xl font-bold">{result.total}</p></CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Live Published / Draft</CardTitle></CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold">
+                  {publishedCount} <span className="text-sm font-normal text-muted-foreground">/ {draftOnlyCount} draft</span>
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Configured Pages (Page)</CardTitle></CardHeader>
+              <CardContent><p className="text-2xl font-bold">{totalConfiguredPages}</p></CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Design Assets Catalog</CardTitle></CardHeader>
+              <CardContent>
+                <p className="text-sm font-semibold">
+                  {websiteTemplateRegistry.length} templates · {headerRegistry.length} headers · {footerRegistry.length} footers
+                </p>
+              </CardContent>
+            </Card>
+          </div>
 
           <PlatformDirectoryFilters search={search} />
 
@@ -83,8 +124,14 @@ export default async function PlatformWebsitesPage({
                       </div>
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Link
-                          href={`/admin/websites/${website.id}`}
+                          href={`/admin/websites/${website.id}/builder`}
                           className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground"
+                        >
+                          Visual Builder
+                        </Link>
+                        <Link
+                          href={`/admin/websites/${website.id}`}
+                          className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"
                         >
                           Overview
                         </Link>
@@ -92,13 +139,19 @@ export default async function PlatformWebsitesPage({
                           href={`/admin/websites/${website.id}/configuration`}
                           className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"
                         >
-                          Configuration
+                          Theme &amp; Layout
                         </Link>
                         <Link
                           href={`/admin/websites/${website.id}/preview`}
                           className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"
                         >
-                          Preview
+                          Responsive Preview
+                        </Link>
+                        <Link
+                          href={`/admin/websites/${website.id}/seo`}
+                          className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"
+                        >
+                          Quality &amp; SEO
                         </Link>
                       </div>
                     </CardContent>

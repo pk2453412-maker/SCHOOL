@@ -19,6 +19,7 @@ function createPrismaClient() {
     max: 10,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
+    options: "-c timezone=UTC",
   });
   pool.on("error", () => {
     console.error("PostgreSQL connection pool reported an error.");

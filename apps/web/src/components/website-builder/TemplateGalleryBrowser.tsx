@@ -2,14 +2,20 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, InlineAlert } from "@arclivo/ui";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, InlineAlert, NativeSelect } from "@arclivo/ui";
 import {
+  PREVIEW_ZOOM_PRESETS,
+  ResponsivePreviewViewport,
   WebsiteRenderer,
   applyVariationToTheme,
   buildTemplatePagesForWebsite,
   normalizeWebsiteTheme,
+  previewViewportPresets,
   releaseSnapshotSchema,
+  resolvePreviewDimensions,
   websiteTemplateRegistry,
+  type PreviewViewportKey,
+  type PreviewZoomValue,
   type ReleaseSnapshot,
   type WebsiteTemplateDefinition,
   type WebsiteTemplateVariation,
@@ -25,7 +31,6 @@ const CATEGORY_FILTERS = [
 ] as const;
 
 type TierFilter = "all" | "standard" | "premium";
-type PreviewViewport = "desktop" | "mobile";
 
 function buildSyntheticPreviewSnapshot(
   tpl: WebsiteTemplateDefinition,
@@ -100,7 +105,9 @@ export function TemplateGalleryBrowser({
     initialSelectedKey || activeTemplateKey || websiteTemplateRegistry[0]!.key,
   );
   const [selectedVariationByTemplate, setSelectedVariationByTemplate] = useState<Record<string, string>>({});
-  const [viewport, setViewport] = useState<PreviewViewport>("desktop");
+  const [viewport, setViewport] = useState<PreviewViewportKey>("desktop");
+  const [zoom, setZoom] = useState<PreviewZoomValue>("fit");
+  const [renderMode, setRenderMode] = useState<"container" | "iframe">("container");
   const [previewPageSlug, setPreviewPageSlug] = useState<string>("");
   const [pendingApply, setPendingApply] = useState<WebsiteTemplateDefinition | null>(null);
   const [overwritePages, setOverwritePages] = useState(false);
@@ -366,7 +373,7 @@ export function TemplateGalleryBrowser({
       ) : null}
 
       <Card>
-        <CardHeader className="flex-col gap-3 border-b border-border sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex-col gap-3 border-b border-border lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle className="text-base">
               Isolated Preview: {activePreviewTemplate.name}
@@ -375,7 +382,7 @@ export function TemplateGalleryBrowser({
             <p className="mt-0.5 text-xs text-muted-foreground">{activePreviewTemplate.previewSummary}</p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {(["desktop", "mobile"] as const).map((vp) => (
+            {(["desktop", "tablet", "mobile", "xs-mobile"] as const).map((vp) => (
               <Button
                 key={vp}
                 type="button"
@@ -383,9 +390,41 @@ export function TemplateGalleryBrowser({
                 variant={viewport === vp ? "primary" : "outline"}
                 onClick={() => setViewport(vp)}
               >
-                {vp === "desktop" ? "Desktop (100%)" : "Mobile (390px)"}
+                {vp === "desktop" ? "Desktop (1440px)" : vp === "tablet" ? "Tablet (768px)" : vp === "mobile" ? "Mobile (390px)" : "320px"}
               </Button>
             ))}
+            <NativeSelect
+              aria-label="Template preview viewport"
+              value={viewport}
+              onChange={(e) => setViewport(e.target.value as PreviewViewportKey)}
+              className="h-8 w-36 text-xs"
+            >
+              {previewViewportPresets.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label} ({p.widthPx}px)
+                </option>
+              ))}
+            </NativeSelect>
+            <NativeSelect
+              aria-label="Template preview zoom"
+              value={zoom === "fit" ? "fit" : String(zoom)}
+              onChange={(e) => setZoom(e.target.value === "fit" ? "fit" : Number(e.target.value))}
+              className="h-8 w-20 text-xs"
+            >
+              {PREVIEW_ZOOM_PRESETS.map((z) => (
+                <option key={String(z.value)} value={String(z.value)}>
+                  {z.label}
+                </option>
+              ))}
+            </NativeSelect>
+            <Button
+              type="button"
+              size="sm"
+              variant={renderMode === "iframe" ? "primary" : "outline"}
+              onClick={() => setRenderMode((m) => (m === "iframe" ? "container" : "iframe"))}
+            >
+              {renderMode === "iframe" ? "Iframe On" : "Iframe"}
+            </Button>
             {previewSnapshot.pages.map((p) => (
               <Button
                 key={p.id}
@@ -399,19 +438,27 @@ export function TemplateGalleryBrowser({
             ))}
           </div>
         </CardHeader>
-        <CardContent className="bg-muted/30 p-4">
-          <div
-            className="mx-auto overflow-hidden rounded-lg border border-border bg-white shadow-sm transition-all"
-            style={{ width: viewport === "mobile" ? "390px" : "100%", maxWidth: "100%" }}
-          >
-            <WebsiteRenderer
-              snapshot={previewSnapshot}
-              schoolName={`${activePreviewTemplate.name} Preview`}
-              pageSlug={previewPageSlug}
-              mode="preview"
-              activeBreakpoint={viewport}
-            />
-          </div>
+        <CardContent className="bg-muted/30 p-0">
+          {(() => {
+            const dims = resolvePreviewDimensions({ presetKey: viewport });
+            return (
+              <ResponsivePreviewViewport
+                viewportWidthPx={dims.widthPx}
+                viewportHeightPx={dims.heightPx}
+                zoom={zoom}
+                mode={renderMode}
+                iframeTitle={`${activePreviewTemplate.name} template preview`}
+              >
+                <WebsiteRenderer
+                  snapshot={previewSnapshot}
+                  schoolName={`${activePreviewTemplate.name} Preview`}
+                  pageSlug={previewPageSlug}
+                  mode="preview"
+                  activeBreakpoint={dims.breakpoint}
+                />
+              </ResponsivePreviewViewport>
+            );
+          })()}
         </CardContent>
       </Card>
     </div>
