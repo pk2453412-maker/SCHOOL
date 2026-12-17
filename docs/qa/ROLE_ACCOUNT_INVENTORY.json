@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-17T18:55:32.544Z",
+  "source": "packages/permissions/src/registry/role-registry.ts",
+  "totals": {
+    "supportedRoles": 32,
+    "platformRoles": 6,
+    "schoolRoles": 26
+  },
+  "accountStatus": "NOT_PROVISIONED",
+  "roles": [
+    {
+      "key": "SUPER_ADMIN",
+      "displayName": "Super Admin",
+      "context": "PLATFORM",
+      "permissionCount": 110,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "PLATFORM_ADMIN",
+      "displayName": "Platform Admin",
+      "context": "PLATFORM",
+      "permissionCount": 12,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "WEBSITE_DESIGNER",
+      "displayName": "Website Designer",
+      "context": "PLATFORM",
+      "permissionCount": 15,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "SUPPORT_EXECUTIVE",
+      "displayName": "Support Executive",
+      "context": "PLATFORM",
+      "permissionCount": 4,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "SALES_EXECUTIVE",
+      "displayName": "Sales Executive",
+      "context": "PLATFORM",
+      "permissionCount": 9,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "BILLING_MANAGER",
+      "displayName": "Billing Manager",
+      "context": "PLATFORM",
+      "permissionCount": 12,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "SCHOOL_OWNER",
+      "displayName": "School Owner",
+      "context": "SCHOOL",
+      "permissionCount": 480,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "SCHOOL_ADMIN",
+      "displayName": "School Admin",
+      "context": "SCHOOL",
+      "permissionCount": 428,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "BRANCH_ADMIN",
+      "displayName": "Branch Admin",
+      "context": "SCHOOL",
+      "permissionCount": 196,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "PRINCIPAL",
+      "displayName": "Principal",
+      "context": "SCHOOL",
+      "permissionCount": 211,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "VICE_PRINCIPAL",
+      "displayName": "Vice Principal",
+      "context": "SCHOOL",
+      "permissionCount": 56,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "ACADEMIC_COORDINATOR",
+      "displayName": "Academic Coordinator",
+      "context": "SCHOOL",
+      "permissionCount": 117,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "EXAMINATION_CONTROLLER",
+      "displayName": "Examination Controller",
+      "context": "SCHOOL",
+      "permissionCount": 61,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "TEACHER",
+      "displayName": "Teacher",
+      "context": "SCHOOL",
+      "permissionCount": 88,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "CLASS_TEACHER",
+      "displayName": "Class Teacher",
+      "context": "SCHOOL",
+      "permissionCount": 45,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "ACCOUNTANT",
+      "displayName": "Accountant",
+      "context": "SCHOOL",
+      "permissionCount": 67,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "HR_MANAGER",
+      "displayName": "HR Manager",
+      "context": "SCHOOL",
+      "permissionCount": 96,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "RECEPTIONIST",
+      "displayName": "Receptionist",
+      "context": "SCHOOL",
+      "permissionCount": 22,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "ADMISSION_MANAGER",
+      "displayName": "Admission Manager",
+      "context": "SCHOOL",
+      "permissionCount": 35,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "LIBRARIAN",
+      "displayName": "Librarian",
+      "context": "SCHOOL",
+      "permissionCount": 14,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "TRANSPORT_MANAGER",
+      "displayName": "Transport Manager",
+      "context": "SCHOOL",
+      "permissionCount": 19,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "TRANSPORT_DRIVER",
+      "displayName": "Transport Driver",
+      "context": "SCHOOL",
+      "permissionCount": 4,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "BUS_ATTENDANT",
+      "displayName": "Bus Attendant",
+      "context": "SCHOOL",
+      "permissionCount": 4,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "HOSTEL_WARDEN",
+      "displayName": "Hostel Warden",
+      "context": "SCHOOL",
+      "permissionCount": 14,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "INVENTORY_MANAGER",
+      "displayName": "Inventory Manager",
+      "context": "SCHOOL",
+      "permissionCount": 14,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "INVENTORY_CLERK",
+      "displayName": "Inventory Clerk",
+      "context": "SCHOOL",
+      "permissionCount": 5,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "PROCUREMENT_MANAGER",
+      "displayName": "Procurement Manager",
+      "context": "SCHOOL",
+      "permissionCount": 13,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "ASSET_MANAGER",
+      "displayName": "Asset Manager",
+      "context": "SCHOOL",
+      "permissionCount": 9,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "FRONT_OFFICE_STAFF",
+      "displayName": "Front Office Staff",
+      "context": "SCHOOL",
+      "permissionCount": 6,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "WEBSITE_MANAGER",
+      "displayName": "Website Manager",
+      "context": "SCHOOL",
+      "permissionCount": 43,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "STUDENT",
+      "displayName": "Student",
+      "context": "SCHOOL",
+      "permissionCount": 21,
+      "testAccountStatus": "NOT_PROVISIONED"
+    },
+    {
+      "key": "PARENT",
+      "displayName": "Parent",
+      "context": "SCHOOL",
+      "permissionCount": 29,
+      "testAccountStatus": "NOT_PROVISIONED"
+    }
+  ]
+}

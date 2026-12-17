@@ -593,3 +593,23 @@
 519. Resolve marketing canonicals and social metadata from the configured `APP_URL`; do not substitute an unapproved production domain.
 520. Use fictional, isolated datasets in marketing demonstrations; never connect them to or mutate live school tenants.
 521. Preserve operational routing, authentication, authorization, tenant isolation, and individual school sites while changing public marketing routes.
+522. Run every test that can mutate persistent records against the dedicated QA database, with its database marker and restricted runtime login verified before execution; never use production or the ordinary development database.
+523. Treat NODE_ENV and loopback hosts as insufficient proof of test isolation. Validate the explicit QA environment, database name, port, allowed host, server address, database marker, instance ID, and login privileges.
+524. Keep QA PostgreSQL, Redis, file storage, browser artifacts, and queue names isolated; never connect QA tests to production delivery, payment, DNS, publication, or build providers.
+525. Give new features and regression tests stable IDs, add explicit feature mappings, and report unmapped features as untested.
+526. Preserve skipped, blocked, flaky, and failed outcomes in generated QA reports; never count them as passes or disable existing tests to improve a result.
+527. Keep fictional QA schools and role accounts separate from any existing demo school. Create them only through an authorized isolated fixture workflow, and verify role logins with the role's actual permissions.
+528. Keep browser traces, videos, screenshots, and test results under ignored QA artifact storage, and redact credentials and private school information before sharing them.
+529. Do not build the QA Control Center or automated production bug repair before their later phases; keep Phase 1 limited to the reusable test foundation.
+
+## QA Phase 2 functional coverage rules
+
+530. Keep every discovered feature, route, navigation entry, role, and UI control candidate in an explicit machine-readable coverage status; source discovery alone is NOT_TESTED.
+531. Mark a feature PASS only when its reviewed applicable positive, negative, permission, persistence, and connected-workflow assertions pass; unit tests do not establish route or workflow readiness.
+532. Use actual role registry keys and grants. Never substitute Super Admin credentials for another role or broaden permissions to make a test pass.
+533. Test API contracts and persistent mutations only against the marker-verified isolated QA environment; if it is unavailable, continue independent non-database tests and leave database, app-login, and workflow coverage BLOCKED.
+534. Treat dynamic and optional catch-all route patterns distinctly in route matching and keep stable feature identifiers unique across routes.
+535. Discover UI controls for review, but never click unknown destructive, financial, publication, or external-delivery controls without an approved isolated scenario.
+536. For reproducible defects, add a stable regression test, make a focused repair, rerun the affected test, and report whether the defect is in QA tooling or application behavior.
+537. Report route, role, interaction, form, API, persistence, workflow, and permission coverage separately; do not combine them into a misleading coverage percentage.
+538. Do not claim Phase 2 acceptance or begin Phase 3 while required role accounts, authenticated route checks, database operations, or connected workflow assertions remain blocked.

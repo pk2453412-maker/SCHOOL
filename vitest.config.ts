@@ -80,6 +80,7 @@ export default defineConfig({
   },
   test: {
     include: [
+      "tests/qa/**/*.test.{ts,tsx}",
       "packages/**/*.test.{ts,tsx}",
       "apps/web/src/features/self-service/**/*.test.{ts,tsx}",
       "apps/web/src/features/platform/**/*.test.{ts,tsx}",

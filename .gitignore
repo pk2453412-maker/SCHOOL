@@ -12,6 +12,8 @@ dist/
 coverage/
 playwright-report/
 test-results/
+artifacts/qa/
+storage/qa/**
 
 .env
 .env.*
@@ -21,6 +23,7 @@ test-results/
 !.env.staging.web.example
 !.env.staging.worker.example
 !.env.restore.example
+!.env.test.example
 !apps/mobile/.env.example
 
 storage/app-artifacts/**

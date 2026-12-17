@@ -1624,3 +1624,20 @@ The role matrices, repair log, and exact remaining work are in [`docs/final-audi
 - `pnpm --filter @arclivo/web typecheck` and `pnpm --filter @arclivo/web build`: `0` errors in student/studio files (`next build --webpack` compiled cleanly in `120s`), blocked from exit `0` only by pre-existing `src/server/marketing/sales-workspace.test.ts` lines 402–403.
 - Headless Chrome CDP E2E (`tests/e2e/student-documents/document-studio.e2e.ts`): **Passed (exit `0`)**, covering `401` asset protection, Hindi Devanagari live preview, sample PDF/PNG exports, official ID card & certificate issuance, Bonafide withdrawn-student rejection, public `VALID`/`NOT_FOUND` verification with ISO dates, `320px–1920px` responsive checks, and Chrome PDF viewer inspection.
 - Documentation set (12 files) archived under [`docs/student-documents/`](student-documents/FINAL_DOCUMENT_STUDIO_REPORT.md).
+
+## QA Automation Phase 1 foundation (2026-12-17)
+
+- Added isolated QA environment guards, dedicated PostgreSQL/Redis Compose configuration, guarded suite commands, Vitest/Playwright aggregation, source route/role/feature discovery, Playwright browser checks, and QA owner documentation under [`docs/qa/`](qa/PHASE_1_EXECUTION_PROGRESS.md).
+- Baseline tests passed before these changes. The final configured combined suites reported **560 passed, 0 failed, 31 skipped**, with database, app smoke, role login, and regression suites blocked. A focused QA foundation suite passed **12/12**, the website-builder module passed **8/8**, and Chromium's in-memory Playwright check passed **1/1**.
+- Playwright failure evidence was verified with a temporary expected failure: screenshot, trace, and video were retained. The temporary spec was removed.
+- **Phase 1 acceptance remains blocked.** Docker is unavailable and `.env.test.local` is absent, so no isolated QA database, migrations, fictional school fixtures, role accounts, or genuine login tests could be created or verified. No database or app login was attempted. See [`docs/qa/PHASE_1_TEST_REPORT.md`](qa/PHASE_1_TEST_REPORT.md) and [`docs/qa/REMAINING_BLOCKERS.md`](qa/REMAINING_BLOCKERS.md).
+
+## QA Automation Phase 2 partial execution (2026-12-18)
+
+- Regenerated the source inventories: **1,304 route files**, **32 roles**, and **1,329 unique feature records**. Added **27 explicit feature mappings**, including 21 curated module areas and regression coverage.
+- Added `pnpm qa:modules`, which ran **107 mapped Vitest files**: **350 passed, 0 failed, 5 skipped**. The 5 skips are database-gated tenant-isolation assertions. Separate current runs passed **35/35 API/service tests** and **38/38 security tests**.
+- Added machine-readable feature, role, navigation, and UI-control inventories. Source discovery found **152 ERP navigation entries in 16 groups**, **48 platform links**, and **1,124 JSX button/form candidates**. Navigation route-pattern matching resolved all discovered entries; UI candidates remain REVIEW_REQUIRED without behavioral tests.
+- Fixed two QA inventory defects and added `QA-DISCOVERY-003`/`QA-DISCOVERY-004`: route feature ID collisions and false missing-link reports for dynamic/optional catch-all routes.
+- Registered and executed the regression suite: **14 passed, 0 failed**. The final configured combined run reported **576 passed, 0 failed, 31 skipped, 3 blocked**; isolated database setup, app smoke, and role login remain blocked.
+- Targeted ESLint, Prettier, the QA TypeScript check, and `git diff --check` passed. The full web `tsc --noEmit` ran for about four minutes without diagnostics and was interrupted; no result was produced. A production build was not run because the current build command does not enforce the isolated QA environment and may load ordinary ignored environment files.
+- **Phase 2 remains incomplete.** The worktree has no verified QA PostgreSQL/Redis/app environment or role accounts; no role login, direct authenticated route, HTTP handler contract, persistent mutation, or complete connected workflow was executed. See [`docs/qa/phase-2/FINAL_QA_PHASE_2_REPORT.md`](qa/phase-2/FINAL_QA_PHASE_2_REPORT.md).

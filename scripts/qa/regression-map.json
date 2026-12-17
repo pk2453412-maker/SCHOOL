@@ -1,0 +1,14 @@
+[
+  {
+    "bugId": "QA-BUG-DISC-001",
+    "featureId": "QA-QA-DISCOVERY-REGRESSION-COVERAGE",
+    "testIds": ["QA-DISCOVERY-003"],
+    "testFiles": ["tests/qa/qa-foundation.test.ts"]
+  },
+  {
+    "bugId": "QA-BUG-DISC-002",
+    "featureId": "QA-QA-DISCOVERY-REGRESSION-COVERAGE",
+    "testIds": ["QA-DISCOVERY-004"],
+    "testFiles": ["tests/qa/qa-foundation.test.ts"]
+  }
+]

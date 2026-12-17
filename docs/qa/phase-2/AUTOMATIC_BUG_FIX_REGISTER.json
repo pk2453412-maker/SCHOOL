@@ -1,0 +1,43 @@
+[
+  {
+    "bugId": "QA-BUG-DISC-001",
+    "module": "QA route discovery",
+    "featureId": "QA-ROUTE-FEATURE-ID",
+    "testId": "QA-DISCOVERY-003",
+    "affectedRole": "NOT_APPLICABLE",
+    "route": "/portal/attendance-reports and /portal/attendance/reports",
+    "expectedBehavior": "Distinct App Router paths receive distinct stable feature IDs.",
+    "actualBehavior": "Replacing every path separator with the same delimiter produced WEB_PORTAL_ATTENDANCE_REPORTS for both paths.",
+    "failureSummary": "Two unrelated route features collided in the generated feature registry.",
+    "severity": "MEDIUM",
+    "evidenceReferences": ["docs/qa/FEATURE_REGISTRY.json", "tests/qa/qa-foundation.test.ts"],
+    "sourceComponent": "scripts/qa/core.mjs:stableRouteFeatureId",
+    "reproductionStatus": "REPRODUCED_BY_SOURCE_INVENTORY",
+    "fixStatus": "FIXED",
+    "fixSummary": "Normalize each path segment separately and preserve segment boundaries in the stable ID.",
+    "regressionTestIds": ["QA-DISCOVERY-003"],
+    "applicationDefect": false
+  },
+  {
+    "bugId": "QA-BUG-DISC-002",
+    "module": "QA navigation discovery",
+    "featureId": "QA-NAVIGATION-ROUTE-MATCHING",
+    "testId": "QA-DISCOVERY-004",
+    "affectedRole": "NOT_APPLICABLE",
+    "route": "/portal/website/cms/notices and /portal/reports/builder/new",
+    "expectedBehavior": "Navigation links match dynamic or optional catch-all App Router page patterns.",
+    "actualBehavior": "Exact string matching classified 5 valid navigation destinations as having no page source.",
+    "failureSummary": "Inventory falsely reported valid dynamic and catch-all routes as missing.",
+    "severity": "LOW",
+    "evidenceReferences": [
+      "docs/qa/phase-2/NAVIGATION_ROUTE_INVENTORY.json",
+      "tests/qa/qa-foundation.test.ts"
+    ],
+    "sourceComponent": "scripts/qa/phase2-report.mjs",
+    "reproductionStatus": "REPRODUCED_BY_SOURCE_INVENTORY",
+    "fixStatus": "FIXED",
+    "fixSummary": "Add pattern matching for named dynamic segments and optional/required catch-all segments.",
+    "regressionTestIds": ["QA-DISCOVERY-004"],
+    "applicationDefect": false
+  }
+]

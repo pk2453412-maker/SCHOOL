@@ -1,0 +1,2375 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-17T18:58:06.816Z",
+  "runId": "qa-20261217182121-411fee29",
+  "overallResult": {
+    "total": 355,
+    "discovered": 355,
+    "executed": 350,
+    "passed": 350,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 5,
+    "flaky": 0,
+    "notExecuted": 0,
+    "blockedSuites": 0
+  },
+  "additionalRunEvidence": {
+    "all": {
+      "runId": "qa-20261217185001-6706ffe5",
+      "totals": {
+        "total": 610,
+        "discovered": 607,
+        "executed": 576,
+        "passed": 576,
+        "failed": 0,
+        "blocked": 3,
+        "skipped": 31,
+        "flaky": 0,
+        "notExecuted": 0,
+        "blockedSuites": 3
+      }
+    },
+    "api": {
+      "runId": "qa-20261217183143-c9461298",
+      "totals": {
+        "total": 35,
+        "discovered": 35,
+        "executed": 35,
+        "passed": 35,
+        "failed": 0,
+        "blocked": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "notExecuted": 0,
+        "blockedSuites": 0
+      }
+    },
+    "security": {
+      "runId": "qa-20261217183206-8113a38d",
+      "totals": {
+        "total": 38,
+        "discovered": 38,
+        "executed": 38,
+        "passed": 38,
+        "failed": 0,
+        "blocked": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "notExecuted": 0,
+        "blockedSuites": 0
+      }
+    },
+    "regression": {
+      "runId": "qa-20261217185535-9dcc6b1f",
+      "totals": {
+        "total": 14,
+        "discovered": 14,
+        "executed": 14,
+        "passed": 14,
+        "failed": 0,
+        "blocked": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "notExecuted": 0,
+        "blockedSuites": 0
+      }
+    }
+  },
+  "curatedModuleCount": 21,
+  "modules": [
+    {
+      "featureId": "QA-MODULE-STUDENTS",
+      "module": "students",
+      "title": "Student records, admissions, guardians, and documents",
+      "mappedTestFiles": [
+        "packages/students/tests/students-core.test.ts",
+        "packages/students/src/guardian-access.test.ts",
+        "packages/students/tests/document-studio.test.ts",
+        "tests/phase17/admissions-lifecycle.test.ts",
+        "tests/phase17/guardians-docs-cards-certs.test.ts"
+      ],
+      "passedAssertions": 12,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-HR",
+      "module": "hr",
+      "title": "HR, employee records, recruitment, and leave",
+      "mappedTestFiles": [
+        "packages/hrms/tests/hrms-core.test.ts",
+        "tests/phase18/employees-org-and-security.test.ts",
+        "tests/phase18/recruitment-contracts-compensation.test.ts",
+        "tests/phase20/leave-engine-approvals-substitutes.test.ts",
+        "apps/web/src/features/self-service/EmployeeSelfServiceService.test.ts",
+        "apps/web/src/features/self-service/PersonalProfileService.test.ts"
+      ],
+      "passedAssertions": 15,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-ACADEMICS",
+      "module": "academics",
+      "title": "Academic structure, assignments, and timetable",
+      "mappedTestFiles": [
+        "packages/academics/tests/academics-core.test.ts",
+        "tests/phase19/phase19-faculty-workload-and-rbac.test.ts",
+        "tests/phase19/phase19-structure-and-locks.test.ts",
+        "tests/phase19/phase19-timetable-lifecycle.test.ts"
+      ],
+      "passedAssertions": 4,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-ATTENDANCE",
+      "module": "attendance",
+      "title": "Student and employee attendance",
+      "mappedTestFiles": [
+        "packages/attendance/tests/attendance-and-leave-core.test.ts",
+        "tests/phase20/student-attendance-and-percentage.test.ts",
+        "tests/phase20/employee-attendance-devices-qr.test.ts",
+        "tests/phase20/finalization-export-security-isolation.test.ts",
+        "tests/phase20/ui-attendance-accessibility.test.tsx"
+      ],
+      "passedAssertions": 4,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-FINANCE",
+      "module": "finance",
+      "title": "School fees, accounting, and payment allocation",
+      "mappedTestFiles": [
+        "packages/finance/tests/finance.test.ts",
+        "packages/finance/src/gateways/index.test.ts",
+        "tests/phase21/fees-accounting-integration.test.ts",
+        "tests/phase21/gateway-webhooks.test.ts",
+        "apps/web/src/features/self-service/ParentFinanceCenter.test.tsx"
+      ],
+      "passedAssertions": 10,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-BILLING",
+      "module": "billing",
+      "title": "Platform subscription billing calculations and providers",
+      "mappedTestFiles": [
+        "packages/billing/src/billing-core.test.ts",
+        "packages/billing/src/billing-engine.test.ts",
+        "packages/billing/src/providers/razorpay/provider.test.ts",
+        "packages/billing/src/providers/razorpay/signature.test.ts"
+      ],
+      "passedAssertions": 22,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-PAYROLL",
+      "module": "payroll",
+      "title": "Payroll calculations and protected payroll workflows",
+      "mappedTestFiles": [
+        "packages/payroll/tests/payroll.test.ts",
+        "tests/phase21/payroll-security-ui.test.tsx"
+      ],
+      "passedAssertions": 3,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-EXAMINATIONS",
+      "module": "examinations",
+      "title": "Examinations, marks, grading, and report cards",
+      "mappedTestFiles": [
+        "packages/examinations/tests/examinations.test.ts",
+        "packages/examinations/tests/marks-assignment-scope.test.ts",
+        "tests/phase22/exams-scheduling-seating.test.ts",
+        "tests/phase22/marks-grading-calculations.test.ts",
+        "tests/phase22/results-reportcards-security-ui.test.tsx"
+      ],
+      "passedAssertions": 7,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-LMS",
+      "module": "lms",
+      "title": "Lessons, homework, assignments, and quizzes",
+      "mappedTestFiles": [
+        "packages/lms/tests/lms.test.ts",
+        "packages/lms/src/assignments/index.test.ts",
+        "packages/lms/src/lessons/index.test.ts",
+        "packages/lms/src/submissions/index.test.ts",
+        "tests/phase23/assignments-rubrics-exams.test.ts",
+        "tests/phase23/lms-content-classroom.test.ts",
+        "tests/phase23/quizzes-security-ui.test.tsx"
+      ],
+      "passedAssertions": 14,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-LIBRARY",
+      "module": "library",
+      "title": "Library catalogue and circulation rules",
+      "mappedTestFiles": ["packages/library/tests/library-core.test.ts"],
+      "passedAssertions": 6,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-OPERATIONS",
+      "module": "operations",
+      "title": "Inventory, transport, hostel, and school operations",
+      "mappedTestFiles": ["packages/operations/tests/operations-core.test.ts"],
+      "passedAssertions": 14,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-COMMUNICATION",
+      "module": "communication",
+      "title": "School communication, notices, notifications, and consent",
+      "mappedTestFiles": [
+        "packages/communication/tests/communication.test.ts",
+        "packages/notifications/src/index.test.ts",
+        "tests/phase25/inbox-webhooks-outbox-ui.test.tsx",
+        "tests/phase25/providers-consent-campaigns.test.ts"
+      ],
+      "passedAssertions": 19,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-AUTOMATION",
+      "module": "automation",
+      "title": "School automation workflow builder and execution",
+      "mappedTestFiles": [
+        "packages/automation/tests/automation.test.ts",
+        "tests/phase26/execution-security-rls-ui.test.tsx",
+        "tests/phase26/workflow-builder-templates.test.ts"
+      ],
+      "passedAssertions": 8,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-SUPPORT",
+      "module": "support",
+      "title": "Support tickets and support API responses",
+      "mappedTestFiles": [
+        "packages/support/src/support.test.ts",
+        "apps/web/src/server/platform/support-api-response.test.ts",
+        "apps/web/src/features/self-service/ServiceRequestsPanel.test.tsx"
+      ],
+      "passedAssertions": 9,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-ANALYTICS",
+      "module": "analytics",
+      "title": "Analytics, dashboards, and reporting",
+      "mappedTestFiles": [
+        "packages/analytics/tests/analytics.test.ts",
+        "packages/dashboards/tests/dashboards.test.ts",
+        "packages/reporting/tests/reporting.test.ts"
+      ],
+      "passedAssertions": 16,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-AUTHORIZATION",
+      "module": "authorization",
+      "title": "Role registry, permission policies, and school scope",
+      "mappedTestFiles": [
+        "packages/permissions/src/engine/policy-evaluator.test.ts",
+        "packages/permissions/src/registry/school-provisioning-permissions.test.ts",
+        "tests/phase16/phase16-registry-and-rbac.test.ts",
+        "tests/phase17/security-isolation.test.ts",
+        "tests/security/phase30-security-release-gates.test.ts"
+      ],
+      "passedAssertions": 17,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-SCHOOL-PROVISIONING",
+      "module": "school-provisioning",
+      "title": "School provisioning wizard validation and review",
+      "mappedTestFiles": [
+        "apps/web/src/features/platform/school-provisioning-wizard.test.tsx",
+        "packages/permissions/src/registry/school-provisioning-permissions.test.ts"
+      ],
+      "passedAssertions": 3,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-MOBILE-APPS",
+      "module": "mobile-apps",
+      "title": "School mobile configuration and application release policies",
+      "mappedTestFiles": [
+        "packages/app-generator/src/releases/release-policy.test.ts",
+        "packages/app-generator/src/white-label-phase1.test.ts",
+        "packages/app-generator/src/white-label-phase2.test.ts",
+        "apps/web/src/features/mobile-app-management/android-download.test.ts",
+        "apps/web/src/features/mobile-app-management/installation-poster.test.ts",
+        "apps/web/src/features/mobile-app-management/phase2-distribution.test.ts",
+        "apps/web/src/server/white-label/mobile-apps.service.test.ts"
+      ],
+      "passedAssertions": 24,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-PORTALS",
+      "module": "portals",
+      "title": "Teacher, student, parent, and employee portal experiences",
+      "mappedTestFiles": [
+        "packages/portal-core/src/index.test.ts",
+        "tests/phase16/phase16-portal-ui.test.tsx",
+        "tests/phase16/phase16-server-flows.test.ts",
+        "tests/phase16/phase16-widgets-and-metrics.test.ts",
+        "apps/web/src/features/self-service/TeacherClassroomsPanel.test.tsx",
+        "apps/web/src/features/self-service/TeacherHomeworkPanel.test.tsx",
+        "apps/web/src/features/self-service/TeacherLessonPlansPanel.test.tsx",
+        "apps/web/src/features/self-service/TeacherMarksPanel.test.tsx",
+        "apps/web/src/features/self-service/StudentLearningPanel.test.tsx",
+        "apps/web/src/features/self-service/ParentAttendancePanel.test.tsx",
+        "apps/web/src/features/self-service/ParentLearningPanel.test.tsx"
+      ],
+      "passedAssertions": 17,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-WEBSITE-BUILDER-UI",
+      "module": "website-builder",
+      "title": "Website editor, templates, content management, and publication contracts",
+      "mappedTestFiles": [
+        "packages/website-builder/tests/editor-drag-drop-and-limits.test.tsx",
+        "packages/website-builder/tests/editor-store-history.test.ts",
+        "packages/website-builder/tests/editor-ui-inspector-and-security.test.tsx",
+        "packages/website-builder/tests/phase13-library-and-templates.test.tsx",
+        "packages/website-builder/tests/phase14-cms-integration.test.tsx",
+        "packages/website-builder/tests/phase15-publishing-and-seo.test.tsx",
+        "packages/website-builder/tests/renderer-and-a11y.test.tsx",
+        "packages/website-builder/tests/responsive-and-quality.test.tsx",
+        "packages/website-builder/tests/schemas-and-security.test.ts",
+        "apps/web/src/server/school/website-entitlements.test.ts"
+      ],
+      "passedAssertions": 47,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    },
+    {
+      "featureId": "QA-MODULE-PUBLIC-MARKETING",
+      "module": "marketing",
+      "title": "Public marketing pages, product information, and interactive tools",
+      "mappedTestFiles": [
+        "apps/web/src/features/marketing/tests/improvement-phase2-engines.test.ts",
+        "apps/web/src/features/marketing/tests/improvement-phase2-ui.test.tsx",
+        "apps/web/src/features/marketing/tests/improvement-phase3-ui.test.tsx",
+        "apps/web/src/features/marketing/tests/marketing-homepage.test.tsx",
+        "apps/web/src/features/marketing/tests/marketing-phase2-pages.test.tsx",
+        "apps/web/src/features/marketing/tests/marketing-phase3-pages.test.tsx",
+        "apps/web/src/features/marketing/tests/sitemap-paths.test.ts",
+        "apps/web/src/server/marketing/marketing-phase3-server.test.ts",
+        "apps/web/src/server/marketing/website-audit.service.test.ts"
+      ],
+      "passedAssertions": 65,
+      "failedAssertions": 0,
+      "skippedAssertions": 0,
+      "status": "PARTIALLY_TESTED",
+      "scopeLimitation": "Mapped unit/service/component tests do not prove every route, form, role, or database workflow in this module."
+    }
+  ],
+  "navigationInventory": {
+    "erpRegistryModuleCount": 152,
+    "erpGroupCount": 16,
+    "erpModules": [
+      {
+        "key": "workspace.overview",
+        "label": "Overview",
+        "route": "/portal/dashboard",
+        "group": "workspace",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.dashboard.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "workspace.activity",
+        "label": "Activity",
+        "route": "/portal/activity",
+        "group": "workspace",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.activity.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "workspace.calendar",
+        "label": "Calendar",
+        "route": "/portal/calendar",
+        "group": "workspace",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.calendar.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "workspace.notifications",
+        "label": "Notifications",
+        "route": "/portal/notifications",
+        "group": "workspace",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.notifications.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "workspace.tasks",
+        "label": "My tasks",
+        "route": "/portal/tasks",
+        "group": "workspace",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.tasks.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "workspace.setup",
+        "label": "Setup progress",
+        "route": "/portal/setup",
+        "group": "workspace",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "workspace.search",
+        "label": "Global search",
+        "route": "/portal/search",
+        "group": "workspace",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.search.use"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.directory",
+        "label": "Students",
+        "route": "/portal/students",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["students.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.admissions",
+        "label": "Admissions",
+        "route": "/portal/admissions",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [
+          "admissions.view",
+          "school.admission_applications.view",
+          "school.admission_enquiries.view"
+        ],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.guardians",
+        "label": "Guardians",
+        "route": "/portal/guardians",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["guardians.view", "students.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.promotion",
+        "label": "Promotions",
+        "route": "/portal/students/promotions",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["students.promote", "students.manage_enrollment"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.id_cards",
+        "label": "ID cards",
+        "route": "/portal/students/id-cards",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["students.generate_id_card", "students.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.certificates",
+        "label": "Certificates",
+        "route": "/portal/students/certificates",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [
+          "students.issue_certificate",
+          "students.approve_certificate",
+          "students.view"
+        ],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.transfers",
+        "label": "Transfers & withdrawals",
+        "route": "/portal/students/transfers",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["students.transfer", "students.withdraw", "students.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.import",
+        "label": "Bulk import",
+        "route": "/portal/students/import",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["students.import"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.exports",
+        "label": "Student exports",
+        "route": "/portal/students/exports",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["students.export"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.reports",
+        "label": "Student reports",
+        "route": "/portal/students/reports",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["students.reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "students.settings",
+        "label": "Admission & field settings",
+        "route": "/portal/students/settings",
+        "group": "student_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["settings.update", "admissions.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.overview",
+        "label": "HR overview",
+        "route": "/portal/hr",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.view", "employees.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.teachers",
+        "label": "Teachers",
+        "route": "/portal/teachers",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["teachers.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.employees",
+        "label": "Employees",
+        "route": "/portal/employees",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["employees.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.departments",
+        "label": "Departments",
+        "route": "/portal/hr/departments",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.designations",
+        "label": "Designations",
+        "route": "/portal/hr/designations",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.org_chart",
+        "label": "Organization chart",
+        "route": "/portal/hr/organization-chart",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.recruitment",
+        "label": "Recruitment",
+        "route": "/portal/hr/recruitment",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.recruitment.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.onboarding",
+        "label": "Onboarding",
+        "route": "/portal/hr/onboarding",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.onboarding.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.contracts",
+        "label": "Contracts",
+        "route": "/portal/hr/contracts",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.contracts.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.salary_structures",
+        "label": "Salary structures",
+        "route": "/portal/hr/salary-structures",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.compensation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.compensation",
+        "label": "Compensation & banking",
+        "route": "/portal/hr/compensation",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.compensation.view", "hr.bank_details.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.performance",
+        "label": "Performance reviews",
+        "route": "/portal/hr/performance",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.performance.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.training",
+        "label": "Training & development",
+        "route": "/portal/hr/training",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.training.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.promotions",
+        "label": "Promotions",
+        "route": "/portal/hr/promotions",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.promotions.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.transfers",
+        "label": "Transfers",
+        "route": "/portal/hr/transfers",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.transfers.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.separation",
+        "label": "Separations & exit",
+        "route": "/portal/hr/separation",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.separation.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.id_cards",
+        "label": "Employee ID cards",
+        "route": "/portal/hr/id-cards",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.id_cards.generate"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.certificates",
+        "label": "HR letters & certificates",
+        "route": "/portal/hr/certificates",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.certificates.issue"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.import",
+        "label": "Bulk import",
+        "route": "/portal/hr/import",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["employees.import"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.exports",
+        "label": "HR exports",
+        "route": "/portal/hr/exports",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["employees.export"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.reports",
+        "label": "HR reports",
+        "route": "/portal/hr/reports",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.settings",
+        "label": "HR settings",
+        "route": "/portal/hr/settings",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["hr.designations.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.staff_attendance",
+        "label": "Staff attendance",
+        "route": "/portal/staff-attendance",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["attendance.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.leave",
+        "label": "Leave management",
+        "route": "/portal/leave",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["leave.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.payroll",
+        "label": "Payroll & Payslips",
+        "route": "/portal/payroll",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["payroll.view", "school.payroll.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.payroll.process",
+        "label": "Process payroll",
+        "route": "/portal/payroll/process",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.payroll.calculate", "payroll.prepare"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "hr.payroll.payslips",
+        "label": "Employee payslips",
+        "route": "/portal/payroll/payslips",
+        "group": "human_resources",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.payroll.view", "payroll.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.sessions",
+        "label": "Academic sessions",
+        "route": "/portal/settings/academic-sessions",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["academic_sessions.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.overview",
+        "label": "Academic workspace",
+        "route": "/portal/academics",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["academics.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.classes",
+        "label": "Classes",
+        "route": "/portal/classes",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["classes.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.sections",
+        "label": "Sections & allocation",
+        "route": "/portal/sections",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["sections.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.subjects",
+        "label": "Subjects & groups",
+        "route": "/portal/subjects",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["subjects.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.curriculum",
+        "label": "Curriculum",
+        "route": "/portal/academics/curriculum",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["curriculum.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.teachers",
+        "label": "Teacher assignments",
+        "route": "/portal/academics/teachers",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["academics.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.classrooms",
+        "label": "Classrooms & labs",
+        "route": "/portal/academics/classrooms",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["academics.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.timetable",
+        "label": "Timetables & solver",
+        "route": "/portal/timetable",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["timetable.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.daily_timetable",
+        "label": "Daily & substitutes",
+        "route": "/portal/academics/timetables/daily",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["timetable.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.calendar_internal",
+        "label": "Academic calendar",
+        "route": "/portal/academics/calendar",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["academics.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.reports",
+        "label": "Academic reports",
+        "route": "/portal/academics/reports",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["academics.reports"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.homework",
+        "label": "Homework",
+        "route": "/portal/lms/homework",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["homework.view", "school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "academics.materials",
+        "label": "Learning materials",
+        "route": "/portal/lms/materials",
+        "group": "academic_management",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["study_materials.view", "school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "attendance.students",
+        "label": "Student attendance",
+        "route": "/portal/attendance",
+        "group": "attendance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["attendance.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "attendance.teachers",
+        "label": "Teacher attendance",
+        "route": "/portal/teacher-attendance",
+        "group": "attendance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["attendance.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "attendance.employees",
+        "label": "Employee attendance",
+        "route": "/portal/employee-attendance",
+        "group": "attendance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["attendance.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "attendance.reports",
+        "label": "Attendance reports",
+        "route": "/portal/attendance-reports",
+        "group": "attendance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["attendance.view", "reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "attendance.corrections",
+        "label": "Corrections & finalization",
+        "route": "/portal/attendance/corrections",
+        "group": "attendance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["attendance.approve", "attendance.finalize"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "attendance.policies",
+        "label": "Shifts & attendance policies",
+        "route": "/portal/attendance/policies",
+        "group": "attendance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["attendance.manage_policies", "attendance.manage_shifts"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.overview",
+        "label": "Finance Overview",
+        "route": "/portal/finance",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.finance.dashboard.view", "fees.view", "accounts.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.fee_structure",
+        "label": "Fee categories & structures",
+        "route": "/portal/finance/fees/structures",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["fees.view", "school.fees.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.fee_collection",
+        "label": "Fee collection & receipts",
+        "route": "/portal/finance/fees/collect",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["fees.collect", "school.fees.collect"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.outstanding",
+        "label": "Outstanding fees & aging",
+        "route": "/portal/finance/fees/outstanding",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["fees.view", "school.fees.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.discounts",
+        "label": "Discounts, scholarships & refunds",
+        "route": "/portal/finance/fees/discounts",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["fees.discount", "school.fees.manage_discounts", "fees.refund"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.expenses",
+        "label": "Expenses & vendors",
+        "route": "/portal/finance/expenses",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["accounts.view", "school.finance.expenses.create"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.income",
+        "label": "Non-fee income",
+        "route": "/portal/finance/income",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["accounts.view", "accounts.manage_income"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.accounts",
+        "label": "Double-entry accounting",
+        "route": "/portal/finance/accounting/chart-of-accounts",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["accounts.view", "school.accounting.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.reconciliation",
+        "label": "Cash, bankbook & reconciliation",
+        "route": "/portal/finance/reconciliation",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["accounts.view", "school.finance.reconcile"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "finance.reports",
+        "label": "Financial statements & reports",
+        "route": "/portal/finance/reports",
+        "group": "finance",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["accounts.view", "reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.schedules",
+        "label": "Examinations & schedules",
+        "route": "/portal/examinations",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["examinations.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.marks",
+        "label": "Marks entry & import",
+        "route": "/portal/examinations/marks-entry",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["marks.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.grading",
+        "label": "Grading scales",
+        "route": "/portal/examinations/grading-scales",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["examinations.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.results",
+        "label": "Results & publication",
+        "route": "/portal/examinations/results",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["results.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.report_cards",
+        "label": "Report cards",
+        "route": "/portal/examinations/report-cards",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["report_cards.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.seating_admit",
+        "label": "Halls, seating & admit cards",
+        "route": "/portal/examinations/seating",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["examinations.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.promotions",
+        "label": "Supplementary & promotions",
+        "route": "/portal/examinations/promotions",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["results.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "exams.reports",
+        "label": "Analytics & reports",
+        "route": "/portal/examinations/analytics",
+        "group": "examinations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["results.view", "reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.overview",
+        "label": "LMS overview",
+        "route": "/portal/lms",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.lms.view", "homework.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.classrooms",
+        "label": "Digital classrooms",
+        "route": "/portal/lms/classrooms",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.courses",
+        "label": "Courses & syllabus",
+        "route": "/portal/lms/courses",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.lessons",
+        "label": "Digital lessons",
+        "route": "/portal/lms/lessons",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.lesson_plans",
+        "label": "Lesson planning",
+        "route": "/portal/lms/lesson-plans",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [
+          "school.lms.lesson_plans.manage",
+          "school.lms.lesson_plans.approve"
+        ],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.homework",
+        "label": "Homework & assignments",
+        "route": "/portal/lms/assignments",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["homework.view", "school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.question_bank",
+        "label": "Question bank & quizzes",
+        "route": "/portal/lms/quizzes",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.discussions",
+        "label": "Classroom discussions",
+        "route": "/portal/lms/discussions",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.lms.discussions.participate", "school.lms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "lms.analytics",
+        "label": "Progress & analytics",
+        "route": "/portal/lms/analytics",
+        "group": "lms",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.lms.progress.view", "school.lms.reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.dashboard",
+        "label": "Operations overview",
+        "route": "/portal/operations",
+        "group": "school_operations",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [
+          "library.view",
+          "transport.view",
+          "hostel.view",
+          "inventory.view",
+          "procurement.view",
+          "assets.view",
+          "visitors.view"
+        ],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.library",
+        "label": "Library",
+        "route": "/portal/library",
+        "group": "school_operations",
+        "implementationStatus": "PARTIAL",
+        "requiredPermissions": ["library.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.transport",
+        "label": "Transport",
+        "route": "/portal/transport",
+        "group": "school_operations",
+        "implementationStatus": "PARTIAL",
+        "requiredPermissions": ["transport.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.hostel",
+        "label": "Hostel",
+        "route": "/portal/hostel",
+        "group": "school_operations",
+        "implementationStatus": "PARTIAL",
+        "requiredPermissions": ["hostel.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.inventory",
+        "label": "Inventory",
+        "route": "/portal/inventory",
+        "group": "school_operations",
+        "implementationStatus": "PARTIAL",
+        "requiredPermissions": ["inventory.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.assets",
+        "label": "Assets",
+        "route": "/portal/assets",
+        "group": "school_operations",
+        "implementationStatus": "PARTIAL",
+        "requiredPermissions": ["assets.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.visitors",
+        "label": "Front office",
+        "route": "/portal/front-office",
+        "group": "school_operations",
+        "implementationStatus": "PARTIAL",
+        "requiredPermissions": ["visitors.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "operations.procurement",
+        "label": "Procurement",
+        "route": "/portal/procurement",
+        "group": "school_operations",
+        "implementationStatus": "PARTIAL",
+        "requiredPermissions": ["procurement.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.hub",
+        "label": "Communication hub",
+        "route": "/portal/communication",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.view", "communication.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.inbox",
+        "label": "Unified inbox",
+        "route": "/portal/communication/inbox",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.inbox.view", "communication.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.campaigns",
+        "label": "Campaigns & broadcasts",
+        "route": "/portal/communication/campaigns",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.send", "communication.send"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.templates",
+        "label": "Templates library",
+        "route": "/portal/communication/templates",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [
+          "school.communication.templates.manage",
+          "school.communication.view"
+        ],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.consent",
+        "label": "Consent & suppressions",
+        "route": "/portal/communication/consent",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.consent.manage", "school.communication.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.logs",
+        "label": "Delivery logs & audit",
+        "route": "/portal/communication/logs",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.reports.view", "school.communication.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.budgets",
+        "label": "Budgets & usage",
+        "route": "/portal/communication/budgets",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.budgets.manage", "school.communication.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.settings",
+        "label": "Channel & provider settings",
+        "route": "/portal/communication/settings",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.providers.manage", "communication.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.notices",
+        "label": "Public notices",
+        "route": "/portal/website/cms/notices",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.cms.notices.manage", "school.cms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.announcements",
+        "label": "Internal announcements",
+        "route": "/portal/announcements",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [
+          "school.announcements.create",
+          "school.communication.view",
+          "communication.view"
+        ],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.messages",
+        "label": "Messages",
+        "route": "/portal/messages",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.communication.inbox.view", "communication.send"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "communication.notification_prefs",
+        "label": "Notification preferences",
+        "route": "/portal/settings/notifications",
+        "group": "communication",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [
+          "school.notifications.manage_preferences",
+          "school.communication.preferences.manage"
+        ],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.hub",
+        "label": "Automation overview",
+        "route": "/portal/automation",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.view", "automation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.workflows",
+        "label": "Workflows",
+        "route": "/portal/automation/workflows",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.view", "automation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.templates",
+        "label": "Template library",
+        "route": "/portal/automation/templates",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.view", "school.automation.templates.use"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.approvals",
+        "label": "Workflow approvals",
+        "route": "/portal/automation/approvals",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.approve", "school.automation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.executions",
+        "label": "Executions & logs",
+        "route": "/portal/automation/executions",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.executions.view", "school.automation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.schedules",
+        "label": "Schedules & triggers",
+        "route": "/portal/automation/schedules",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.manage_schedules", "school.automation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.failed",
+        "label": "Failed & dead letters",
+        "route": "/portal/automation/failed",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.retry_execution", "school.automation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.analytics",
+        "label": "Automation analytics",
+        "route": "/portal/automation/analytics",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.reports.view", "school.automation.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "automation.settings",
+        "label": "Automation governance",
+        "route": "/portal/automation/settings",
+        "group": "automation",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.automation.view", "school.automation.manage_limits"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "analytics.hub",
+        "label": "Analytics hub",
+        "route": "/portal/analytics",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.analytics.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "analytics.dashboards",
+        "label": "Custom dashboards",
+        "route": "/portal/analytics/dashboards",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.dashboards.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "analytics.insights",
+        "label": "Operational insights",
+        "route": "/portal/analytics/insights",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.analytics.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "analytics.targets",
+        "label": "KPI targets",
+        "route": "/portal/analytics/targets",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.analytics.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "reports.center",
+        "label": "Reports center",
+        "route": "/portal/reports",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "reports.templates",
+        "label": "Report templates (100)",
+        "route": "/portal/reports/templates",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "reports.builder",
+        "label": "Report builder",
+        "route": "/portal/reports/builder/new",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.reports.create"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "reports.exports",
+        "label": "Export & schedules",
+        "route": "/portal/reports/exports",
+        "group": "analytics_bi",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.reports.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.overview",
+        "label": "Website overview",
+        "route": "/portal/website",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.website.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.builder",
+        "label": "Visual builder",
+        "route": "/portal/website/builder",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.website.edit_design", "school.website.edit_content"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.cms",
+        "label": "CMS",
+        "route": "/portal/website/cms",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.cms.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.pages",
+        "label": "Pages",
+        "route": "/portal/website/pages",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.website.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.media",
+        "label": "Media",
+        "route": "/portal/website/media",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.website.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.domains",
+        "label": "Domains",
+        "route": "/portal/settings/domains",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.domains.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.seo",
+        "label": "SEO",
+        "route": "/portal/website/seo",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.website.manage_seo"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.versions",
+        "label": "Publication & versions",
+        "route": "/portal/website/versions",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.website.view_versions", "school.website.publish"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "website.analytics",
+        "label": "Analytics",
+        "route": "/portal/website/analytics",
+        "group": "website",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.website.view_analytics"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "admin.users",
+        "label": "Users",
+        "route": "/portal/settings/users",
+        "group": "administration",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["users.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "admin.roles",
+        "label": "Roles",
+        "route": "/portal/settings/roles",
+        "group": "administration",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["roles.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "admin.permissions",
+        "label": "Permissions",
+        "route": "/portal/settings/permissions",
+        "group": "administration",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["permissions.view", "roles.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "admin.branches",
+        "label": "Branches",
+        "route": "/portal/settings/branches",
+        "group": "administration",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["branches.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "admin.audit_logs",
+        "label": "Audit logs",
+        "route": "/portal/activity",
+        "group": "administration",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["audit_logs.view", "school.activity.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "services.subscription",
+        "label": "Subscription & billing",
+        "route": "/portal/billing",
+        "group": "business_services",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.billing.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "services.support",
+        "label": "Support tickets",
+        "route": "/portal/support",
+        "group": "business_services",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.support.view_own", "school.support.view_school"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "services.help_center",
+        "label": "Help center",
+        "route": "/help",
+        "group": "business_services",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "settings.school",
+        "label": "School profile",
+        "route": "/portal/settings/school",
+        "group": "settings",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.view", "settings.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "settings.branding",
+        "label": "Branding",
+        "route": "/portal/settings/branding",
+        "group": "settings",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.view", "settings.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "settings.general",
+        "label": "Regional settings",
+        "route": "/portal/settings/general",
+        "group": "settings",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["settings.view"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "settings.preferences",
+        "label": "Account & workspace",
+        "route": "/portal/settings/preferences",
+        "group": "settings",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "settings.security",
+        "label": "Security",
+        "route": "/portal/settings/security",
+        "group": "settings",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": [],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      },
+      {
+        "key": "settings.mobile",
+        "label": "Mobile app settings",
+        "route": "/portal/settings/mobile",
+        "group": "settings",
+        "implementationStatus": "AVAILABLE",
+        "requiredPermissions": ["school.mobile.view", "school.mobile.manage"],
+        "routeSourceFound": true,
+        "routeVerificationStatus": "NOT_TESTED"
+      }
+    ],
+    "platformNavigationLinkCount": 48,
+    "platformLinks": [
+      {
+        "navigationId": "dashboard",
+        "label": "Dashboard",
+        "route": "/admin",
+        "permission": "platform.schools.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "schools",
+        "label": "All schools",
+        "route": "/admin/schools",
+        "permission": "platform.schools.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "branches",
+        "label": "Branches",
+        "route": "/admin/branches",
+        "permission": "platform.branches.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "websites",
+        "label": "Assigned websites",
+        "route": "/admin/websites",
+        "permission": "platform.website_projects.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "domains",
+        "label": "Domains",
+        "route": "/admin/domains",
+        "permission": "platform.domains.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-communication",
+        "label": "Communication health",
+        "route": "/admin/communication",
+        "permission": "platform.operations.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "website-templates",
+        "label": "Template gallery",
+        "route": "/admin/websites/templates",
+        "permission": "platform.websites.templates.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "website-components",
+        "label": "Section library",
+        "route": "/admin/websites/components",
+        "permission": "platform.websites.templates.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "website-component-categories",
+        "label": "Section categories",
+        "route": "/admin/websites/components/categories",
+        "permission": "platform.websites.templates.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "websites-seo-issues",
+        "label": "SEO & quality audit",
+        "route": "/admin/websites/seo-issues",
+        "permission": "platform.websites.manage_seo",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "websites-pub-queue",
+        "label": "Publication queue",
+        "route": "/admin/websites/publication-queue",
+        "permission": "platform.websites.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "websites-pub-history",
+        "label": "Publication history",
+        "route": "/admin/websites/publication-history",
+        "permission": "platform.websites.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "websites-pub-scheduled",
+        "label": "Scheduled releases",
+        "route": "/admin/websites/scheduled-publications",
+        "permission": "platform.websites.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "support-inbox",
+        "label": "Support inbox",
+        "route": "/admin/support/tickets",
+        "permission": "platform.support.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "support-workspace",
+        "label": "My workspace",
+        "route": "/admin/support/my-workspace",
+        "permission": "platform.support.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "support-kb",
+        "label": "Knowledge base",
+        "route": "/admin/support/knowledge-base",
+        "permission": "platform.knowledge_base.update",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "support-incidents",
+        "label": "Incidents",
+        "route": "/admin/support/incidents",
+        "permission": "platform.incidents.manage",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "system-health",
+        "label": "System health",
+        "route": "/admin/system",
+        "permission": "platform.system.health",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "production-readiness",
+        "label": "Production readiness",
+        "route": "/admin/readiness",
+        "permission": "platform.system.health",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-roles",
+        "label": "Roles and assignments",
+        "route": "/platform/roles",
+        "permission": "platform.roles.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "support-access",
+        "label": "Support access",
+        "route": "/platform/support-access",
+        "permission": "platform.support.grant_access",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "operations-center",
+        "label": "Operations center",
+        "route": "/admin/operations",
+        "permission": "platform.operations.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-mobile",
+        "label": "Mobile app & releases",
+        "route": "/admin/mobile",
+        "permission": "platform.mobile.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "white-label-mobile-apps",
+        "label": "White-label school apps",
+        "route": "/admin/mobile-apps",
+        "permission": "platform.mobile_apps.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "automation-overview",
+        "label": "Automation engine",
+        "route": "/admin/automation",
+        "permission": "automation.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "automation-workers",
+        "label": "Automation workers",
+        "route": "/admin/automation/workers",
+        "permission": "automation.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "automation-monitoring",
+        "label": "Automation health",
+        "route": "/admin/automation/monitoring",
+        "permission": "automation.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-analytics-overview",
+        "label": "Analytics overview",
+        "route": "/admin/analytics",
+        "permission": "platform.analytics.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-analytics-subscriptions",
+        "label": "Subscription funnels",
+        "route": "/admin/analytics/subscriptions",
+        "permission": "platform.analytics.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-analytics-revenue",
+        "label": "SaaS revenue (isolated)",
+        "route": "/admin/analytics/revenue",
+        "permission": "platform.analytics.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-analytics-usage",
+        "label": "School BI adoption",
+        "route": "/admin/analytics/school-usage",
+        "permission": "platform.analytics.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "platform-analytics-infra",
+        "label": "Query & worker infra",
+        "route": "/admin/analytics/infrastructure",
+        "permission": "platform.analytics.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "billing-overview",
+        "label": "Billing overview",
+        "route": "/admin/billing",
+        "permission": "platform.billing.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "billing-plans",
+        "label": "Subscription plans",
+        "route": "/admin/billing/plans",
+        "permission": "platform.billing.plans.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "billing-subscriptions",
+        "label": "Subscriptions",
+        "route": "/admin/subscriptions",
+        "permission": "platform.subscriptions.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "billing-invoices",
+        "label": "Invoices",
+        "route": "/admin/billing/invoices",
+        "permission": "platform.billing.invoices.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "billing-payments",
+        "label": "Payments",
+        "route": "/admin/billing/payments",
+        "permission": "platform.billing.payments.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "billing-refunds",
+        "label": "Refunds",
+        "route": "/admin/billing/refunds",
+        "permission": "platform.billing.refunds.request",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "sales-dashboard",
+        "label": "Dashboard",
+        "route": "/admin/sales",
+        "permission": "platform.sales.leads.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "sales-leads",
+        "label": "Leads",
+        "route": "/admin/sales/leads",
+        "permission": "platform.sales.leads.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "sales-prospects",
+        "label": "Prospects",
+        "route": "/admin/sales/prospects",
+        "permission": "platform.sales.view_prospects",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "sales-demos",
+        "label": "Demo Requests",
+        "route": "/admin/sales/demos",
+        "permission": "platform.sales.book_demos",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "sales-follow-ups",
+        "label": "Follow-ups",
+        "route": "/admin/sales/follow-ups",
+        "permission": "platform.sales.leads.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "sales-onboarding",
+        "label": "School Onboarding",
+        "route": "/admin/sales/onboarding",
+        "permission": "platform.sales.manage_onboarding",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "sales-analytics",
+        "label": "Analytics",
+        "route": "/admin/sales/analytics",
+        "permission": "platform.sales.analytics.view",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "marketing-cms",
+        "label": "Marketing content & legal",
+        "route": "/admin/marketing/content",
+        "permission": "platform.marketing.content.create",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "account-profile",
+        "label": "My Profile",
+        "route": "/admin/profile",
+        "permission": "REVIEW_REQUIRED",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      },
+      {
+        "navigationId": "account-settings",
+        "label": "Settings",
+        "route": "/admin/settings",
+        "permission": "REVIEW_REQUIRED",
+        "routeSourceFound": true,
+        "verificationStatus": "NOT_TESTED"
+      }
+    ],
+    "allNavigationBehaviorStatus": "NOT_TESTED"
+  }
+}

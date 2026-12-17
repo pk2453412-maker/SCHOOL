@@ -1,0 +1,62 @@
+name: arclivo-qa
+
+services:
+  qa-postgres:
+    image: postgres:17-alpine
+    restart: "no"
+    environment:
+      POSTGRES_DB: arclivo_qa
+      POSTGRES_USER: arclivo_qa_bootstrap
+      POSTGRES_PASSWORD: ${QA_POSTGRES_BOOTSTRAP_PASSWORD:?Set QA_POSTGRES_BOOTSTRAP_PASSWORD in .env.test.local}
+      QA_DATABASE_RUNTIME_PASSWORD: ${QA_DATABASE_RUNTIME_PASSWORD:?Set QA_DATABASE_RUNTIME_PASSWORD in .env.test.local}
+      QA_DATABASE_MIGRATION_PASSWORD: ${QA_DATABASE_MIGRATION_PASSWORD:?Set QA_DATABASE_MIGRATION_PASSWORD in .env.test.local}
+      QA_PLATFORM_DATABASE_PASSWORD: ${QA_PLATFORM_DATABASE_PASSWORD:?Set QA_PLATFORM_DATABASE_PASSWORD in .env.test.local}
+      QA_AUTH_DATABASE_PASSWORD: ${QA_AUTH_DATABASE_PASSWORD:?Set QA_AUTH_DATABASE_PASSWORD in .env.test.local}
+      QA_DATABASE_INSTANCE_ID: ${QA_DATABASE_INSTANCE_ID:?Set QA_DATABASE_INSTANCE_ID in .env.test.local}
+    ports:
+      - "127.0.0.1:${QA_DATABASE_PORT:-55433}:5432"
+    volumes:
+      - arclivo_qa_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/database/bootstrap-roles.sql:/docker-entrypoint-initdb.d/01-qa-roles.sql:ro
+      - ./scripts/qa/bootstrap-logins.sh:/docker-entrypoint-initdb.d/02-qa-logins.sh:ro
+    networks:
+      qa-private:
+        ipv4_address: 172.30.250.2
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  qa-redis:
+    image: redis:7-alpine
+    restart: "no"
+    environment:
+      QA_REDIS_PASSWORD: ${QA_REDIS_PASSWORD:?Set QA_REDIS_PASSWORD in .env.test.local}
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${QA_REDIS_PASSWORD:?Set QA_REDIS_PASSWORD in .env.test.local}"]
+    ports:
+      - "127.0.0.1:${QA_REDIS_PORT:-56380}:6379"
+    volumes:
+      - arclivo_qa_redis_data:/data
+    networks:
+      qa-private:
+        ipv4_address: 172.30.250.3
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "$$QA_REDIS_PASSWORD", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  arclivo_qa_postgres_data:
+    name: arclivo_qa_postgres_data
+  arclivo_qa_redis_data:
+    name: arclivo_qa_redis_data
+
+networks:
+  qa-private:
+    name: arclivo_qa_private
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.250.0/24
