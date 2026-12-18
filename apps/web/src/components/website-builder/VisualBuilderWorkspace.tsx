@@ -6,6 +6,7 @@ import "@arclivo/website-builder/editor-styles.css";
 import { useState } from "react";
 import {
   WebsiteBuilderShell,
+  WebsiteEditorExternalContext,
   type DraftSaveResult,
   type EditorCheckpointRecord,
   type EditorEntitlementContext,
@@ -22,6 +23,7 @@ import {
   getWebsiteTemplate,
   websiteTemplateRegistry,
   type PageLayoutKey,
+  type WebsiteCmsCollectionsData,
   type WebsitePageType,
   type WebsiteTemplateKey,
 } from "@arclivo/website-builder";
@@ -47,6 +49,10 @@ export function VisualBuilderWorkspace({
   backHref,
   isDevPlayground = false,
   playgroundStorageKey,
+  cmsCollections,
+  cmsPortalBasePath,
+  initialSectionId = null,
+  previewHref,
 }: {
   initialDocument: WebsiteEditorDocument;
   initialPageId?: string;
@@ -60,6 +66,10 @@ export function VisualBuilderWorkspace({
   backHref: string;
   isDevPlayground?: boolean;
   playgroundStorageKey?: string;
+  cmsCollections?: WebsiteCmsCollectionsData;
+  cmsPortalBasePath?: string;
+  initialSectionId?: string | null;
+  previewHref?: string;
 }) {
   const [hydratedDoc] = useState<WebsiteEditorDocument>(() => {
     if (isDevPlayground && playgroundStorageKey && typeof window !== "undefined") {
@@ -251,20 +261,48 @@ export function VisualBuilderWorkspace({
           );
         },
         onUploadMedia: async (file, category, altText) => {
+          const categoryMap: Record<string, string> = {
+            HERO: "banners",
+            CAMPUS: "gallery",
+            LOGO: "branding",
+            STAFF: "gallery",
+            GENERAL: "website",
+          };
+          const mappedCategory = categoryMap[category.toUpperCase()] ?? "website";
           const form = new FormData();
           form.set("file", file);
-          form.set("category", category.toLowerCase());
-          form.set("altText", altText);
-          form.set("approvedForPublic", "false");
+          form.set("category", mappedCategory);
+          form.set("altText", altText || file.name);
+          form.set("approvedForPublic", "true");
+          form.set("consentStatus", "NOT_REQUIRED");
           const res = await fetch("/api/v1/school/website/media", {
             method: "POST",
             body: form,
           });
-          const payload = await readApiResponse<EditorMediaAssetRecord>(res);
+          const payload = await readApiResponse<{
+            assetId: string;
+            filename: string;
+            mimeType: string;
+            sizeBytes: string | number;
+            approvedForPublic: boolean;
+            altText: string;
+            publicUrl: string;
+          }>(res);
           if (!payload.ok || !payload.data) {
             throw new Error(payload.error?.message ?? "Upload failed.");
           }
-          return payload.data;
+          const d = payload.data;
+          return {
+            assetId: d.assetId,
+            url: d.publicUrl,
+            filename: d.filename,
+            category: mappedCategory,
+            mimeType: d.mimeType,
+            sizeBytes: Number(d.sizeBytes || 0),
+            alt: d.altText || altText || d.filename,
+            isPublic: true,
+            approvedForPublic: d.approvedForPublic,
+          };
         },
         onSaveSavedSection: async (body) => {
           const res = await fetch("/api/v1/website-builder/saved-sections", {
@@ -324,18 +362,32 @@ export function VisualBuilderWorkspace({
       };
 
   return (
-    <WebsiteBuilderShell
-      initialDocument={hydratedDoc}
-      initialPageId={initialPageId}
-      permissions={permissions}
-      entitlements={entitlements}
-      preferences={preferences}
-      savedSections={savedSections}
-      checkpoints={checkpoints}
-      mediaLibrary={mediaLibrary}
-      allowPlatformSavedSections={allowPlatformSavedSections}
-      backHref={backHref}
-      callbacks={callbacks}
-    />
+    <WebsiteEditorExternalContext.Provider
+      value={{
+        cmsCollections,
+        cmsPortalBasePath,
+        initialSectionId,
+        previewHref,
+        siteDisplayName: hydratedDoc.websiteName || hydratedDoc.schoolName,
+      }}
+    >
+      <WebsiteBuilderShell
+        initialDocument={hydratedDoc}
+        initialPageId={initialPageId}
+        permissions={permissions}
+        entitlements={entitlements}
+        preferences={{
+          theme: "light",
+          ...preferences,
+          editorMode: preferences?.editorMode ?? "easy",
+        }}
+        savedSections={savedSections}
+        checkpoints={checkpoints}
+        mediaLibrary={mediaLibrary}
+        allowPlatformSavedSections={allowPlatformSavedSections}
+        backHref={backHref}
+        callbacks={callbacks}
+      />
+    </WebsiteEditorExternalContext.Provider>
   );
 }

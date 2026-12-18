@@ -1,16 +1,27 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Settings } from "lucide-react-native";
+import { CheckCheck, Settings } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { NotificationList } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppButton,
+  AppHeader,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  IconButton,
+  NotificationRow,
+  NotificationSkeleton,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { parseAndValidateDeepLink } from "@/security/deep-link";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface NotificationsPayload {
   items: Array<{
@@ -27,7 +38,8 @@ interface NotificationsPayload {
 export default function NotificationsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAppLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const query = useQuery({
@@ -51,59 +63,64 @@ export default function NotificationsScreen() {
       onRefresh={() => void query.refetch()}
       header={
         <AppHeader
-          title="Notifications"
-          subtitle={query.data ? `${query.data.unreadCount} unread` : undefined}
+          title={t("Notifications")}
+          subtitle={query.data && query.data.unreadCount > 0 ? `${query.data.unreadCount} unread` : undefined}
           showBack
           rightAction={
-            <AppButton
-              label="Prefs"
-              variant="secondary"
+            <IconButton
+              accessibilityLabel="Notification preferences"
+              icon={<Settings size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
               onPress={() => router.push("/(shared)/notification-preferences")}
-              icon={<Settings size={14} color={colors.text} />}
             />
           }
         />
       }
     >
       {query.data && query.data.unreadCount > 0 ? (
-        <AppButton
-          label={markAllRead.isPending ? "Updating..." : "Mark all notifications read"}
-          variant="outline"
-          onPress={() => markAllRead.mutate()}
-          loading={markAllRead.isPending}
-        />
+        <View style={{ alignItems: "flex-end" }}>
+          <AppButton
+            label={markAllRead.isPending ? t("Loading") : "Mark all read"}
+            variant="secondary"
+            compact
+            onPress={() => markAllRead.mutate()}
+            loading={markAllRead.isPending}
+            icon={<CheckCheck size={15} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+          />
+        </View>
       ) : null}
 
       {query.isLoading ? (
-        <AppSkeleton lines={5} height={54} />
+        <NotificationSkeleton />
       ) : query.isError ? (
-        <AppErrorState
-          message={query.error instanceof Error ? query.error.message : "Failed to load notifications."}
+        <ApiQueryErrorState
+          error={query.error}
           onRetry={() => void query.refetch()}
+          onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
         />
       ) : !query.data?.items?.length ? (
-        <AppEmptyState
-          title="No notifications"
-          description="School alerts, homework reminders, and approval updates will appear here."
-        />
+        <EmptyState title={t("No new notifications")} />
       ) : (
-        <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-            Push notifications intentionally hide sensitive marks, salary, and fee balances on lock screens. Access is revalidated when opened.
-          </Text>
-          <NotificationList
-            items={query.data.items}
-            onPressItem={(item) => {
-              markRead.mutate(item.id);
-              if (item.actionPath) {
-                const parsed = parseAndValidateDeepLink(`arclivoschool://${item.actionPath.replace(/^\//, "")}`);
-                if (parsed.accepted && parsed.targetPath) {
-                  router.push(parsed.targetPath as never);
+        <SurfaceGroup>
+          {query.data.items.map((item, idx, arr) => (
+            <NotificationRow
+              key={item.id}
+              title={item.title}
+              body={item.body}
+              timestamp={new Date(item.createdAt).toLocaleDateString()}
+              unread={!item.readAt}
+              showDivider={idx < arr.length - 1}
+              onPress={() => {
+                markRead.mutate(item.id);
+                if (item.actionPath) {
+                  const parsed = parseAndValidateDeepLink(`arclivoschool://${item.actionPath.replace(/^\//, "")}`);
+                  if (parsed.accepted && parsed.targetPath) {
+                    router.push(parsed.targetPath as never);
+                  }
                 }
-              }
-            }}
-          />
-        </View>
+              }}
+            />
+          ))}
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

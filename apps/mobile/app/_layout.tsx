@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
@@ -8,18 +8,30 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { Lock } from "lucide-react-native";
 import { mobileQueryClient } from "@/api/query-client";
-import { mobileApi } from "@/api/session-client";
+import {
+  mobileApi,
+  refreshMobileSessionSingleFlight,
+  subscribeSessionInvalidated,
+} from "@/api/session-client";
 import { NetworkStatusBanner } from "@/components/feedback/states";
 import { AndroidSchoolAppUpdate } from "@/components/AndroidSchoolAppUpdate";
-import { AppButton, AppCard, AppScreen } from "@/components/ui/primitives";
+import {
+  AppScreen,
+  AppText,
+  AppThemeProvider,
+  PrimaryButton,
+  SurfaceGroup,
+  TextButton,
+  useAppTheme,
+} from "@/design-system";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { AppLocalizationProvider } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated, isRouteAuthorizedForSession } from "@/navigation/guards";
 import { runOfflineSynchronization } from "@/offline/sync-engine";
 import { promptBiometricUnlock } from "@/security/biometric-lock";
 import { parseAndValidateDeepLink } from "@/security/deep-link";
 import { useAuthStore } from "@/stores/auth.store";
 import { usePreferencesStore } from "@/stores/preferences.store";
-import { AppThemeProvider, useAppTheme } from "@/theme/ThemeProvider";
 
 try {
   void SplashScreen.preventAutoHideAsync();
@@ -61,6 +73,34 @@ function RootShell() {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = subscribeSessionInvalidated(() => {
+      router.replace(getFallbackRouteForUnauthenticated());
+    });
+    return unsubscribe;
+  }, [router]);
+
+  useEffect(() => {
+    if (typeof AppState?.addEventListener !== "function") return;
+    let lastState = AppState.currentState;
+    const sub = AppState.addEventListener("change", (nextState) => {
+      const resumedFromBackground =
+        (lastState === "background" || lastState === "inactive") && nextState === "active";
+      lastState = nextState;
+      if (!resumedFromBackground) return;
+
+      const state = useAuthStore.getState();
+      if (!state.accessToken || !state.bootstrap) return;
+
+      const expiresAtMs = state.expiresAt ? Date.parse(state.expiresAt) : NaN;
+      const expiringSoon = Number.isFinite(expiresAtMs) && expiresAtMs - Date.now() < 45_000;
+      if (expiringSoon) {
+        void refreshMobileSessionSingleFlight().catch(() => undefined);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
     const { portalBaseUrl } = getMobilePublicEnvironment();
     const handleIncomingUrl = (url: string | null) => {
       if (!url) return;
@@ -70,7 +110,11 @@ function RootShell() {
           router.push(validated.targetPath as never);
           return;
         }
-        if (useAuthStore.getState().accessToken) {
+        const auth = useAuthStore.getState();
+        if (
+          auth.accessToken &&
+          isRouteAuthorizedForSession(validated.targetPath, auth.bootstrap, auth.activeRole)
+        ) {
           router.push(validated.targetPath as never);
         }
       }
@@ -91,15 +135,18 @@ function RootShell() {
     return (
       <AppScreen>
         <View style={{ marginTop: 48 }}>
-          <AppCard
-            title="App Lock Active"
-            subtitle="Biometric unlock protects local screen access on this device."
-          >
-            <View style={{ alignItems: "center", paddingVertical: 14 }}>
+          <SurfaceGroup style={{ padding: 24, gap: 16 }}>
+            <View style={{ alignItems: "center", gap: 10 }}>
               <Lock size={34} color={colors.accent} />
+              <AppText variant="sectionTitle" align="center">
+                App lock active
+              </AppText>
+              <AppText variant="meta" tone="secondary" align="center">
+                Verify your device biometrics to open your workspace.
+              </AppText>
             </View>
-            <AppButton
-              label="Unlock Workspace"
+            <PrimaryButton
+              label="Unlock workspace"
               onPress={async () => {
                 const res = await promptBiometricUnlock("Unlock Arclivo School Cloud");
                 if (res.success) {
@@ -111,16 +158,15 @@ function RootShell() {
               }}
             />
             {biometricError ? (
-              <AppButton
-                label="Continue After Verification Retry"
-                variant="ghost"
+              <TextButton
+                label="Verify device passcode"
                 onPress={async () => {
                   const res = await promptBiometricUnlock("Verify device passcode");
                   if (res.success) setBiometricUnlocked(true);
                 }}
               />
             ) : null}
-          </AppCard>
+          </SurfaceGroup>
         </View>
       </AppScreen>
     );
@@ -131,7 +177,12 @@ function RootShell() {
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <NetworkStatusBanner isConnected={isConnected} />
       <AndroidSchoolAppUpdate online={isConnected} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(workspace)" />
@@ -140,6 +191,8 @@ function RootShell() {
         <Stack.Screen name="(teacher)" />
         <Stack.Screen name="(employee)" />
         <Stack.Screen name="(admin)" />
+        <Stack.Screen name="(principal)" />
+        <Stack.Screen name="(leadership)" />
         <Stack.Screen name="(shared)" />
       </Stack>
     </View>

@@ -18057,3 +18057,309 @@ model LegalDocumentVersion {
   @@index([documentId, status, publishedAt])
   @@map("legal_document_versions")
 }
+
+model QaTestRun {
+  id                  String    @id @default(uuid()) @db.Uuid
+  runKey              String    @unique @map("run_key") @db.VarChar(48)
+  idempotencyKey      String?   @unique @map("idempotency_key") @db.VarChar(128)
+  executionLockKey    String?   @unique @map("execution_lock_key") @db.VarChar(80)
+  profileId           String    @map("profile_id") @db.VarChar(80)
+  profileName         String    @map("profile_name") @db.VarChar(160)
+  executionType       String    @map("execution_type") @db.VarChar(48)
+  status              String    @db.VarChar(40)
+  triggeredByUserId   String    @map("triggered_by_user_id") @db.Uuid
+  triggeredByPlatformMembershipId String @map("triggered_by_platform_membership_id") @db.Uuid
+  environmentId       String    @map("environment_id") @db.VarChar(80)
+  sourceRevision      String?   @map("source_revision") @db.VarChar(80)
+  buildIdentifier     String?   @map("build_identifier") @db.VarChar(120)
+  parentRunId         String?   @map("parent_run_id") @db.Uuid
+  scheduleId          String?   @map("schedule_id") @db.Uuid
+  retryCount          Int       @default(0) @map("retry_count")
+  selectedRoles       String[]  @default([]) @map("selected_roles")
+  selectedModules     String[]  @default([]) @map("selected_modules")
+  browserProfiles     String[]  @default([]) @map("browser_profiles")
+  expectedTests       Int?      @map("expected_tests")
+  completedTests      Int       @default(0) @map("completed_tests")
+  passedTests         Int       @default(0) @map("passed_tests")
+  failedTests         Int       @default(0) @map("failed_tests")
+  skippedTests        Int       @default(0) @map("skipped_tests")
+  blockedTests        Int       @default(0) @map("blocked_tests")
+  flakyTests          Int       @default(0) @map("flaky_tests")
+  pendingTests        Int       @default(0) @map("pending_tests")
+  currentSuite        String?   @map("current_suite") @db.VarChar(180)
+  currentTest         String?   @map("current_test") @db.VarChar(500)
+  currentModule       String?   @map("current_module") @db.VarChar(120)
+  currentRole         String?   @map("current_role") @db.VarChar(80)
+  stage               String    @default("QUEUED") @db.VarChar(48)
+  workerHeartbeatAt   DateTime? @map("worker_heartbeat_at") @db.Timestamptz(3)
+  cancelRequestedAt   DateTime? @map("cancel_requested_at") @db.Timestamptz(3)
+  startedAt           DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt          DateTime? @map("finished_at") @db.Timestamptz(3)
+  durationMs          Int?      @map("duration_ms")
+  resourceProfile     String    @default("standard") @map("resource_profile") @db.VarChar(40)
+  metadata            Json      @default("{}") @db.JsonB
+  lastEventSequence   Int       @default(0) @map("last_event_sequence")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent             QaTestRun?           @relation("QaRunRetry", fields: [parentRunId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  retries            QaTestRun[]          @relation("QaRunRetry")
+  results            QaTestResult[]
+  events             QaExecutionEvent[]
+  artifacts          QaArtifact[]
+  coverageSnapshots  QaCoverageSnapshot[]
+  bugOccurrences     QaBugOccurrence[]
+  bugVerifications   QaBugVerification[]
+  releaseReports     QaReleaseReport[]
+  schedule            QaSchedule?         @relation(fields: [scheduleId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  notifications        QaNotification[]
+
+  @@index([status, createdAt])
+  @@index([profileId, createdAt])
+  @@index([sourceRevision, createdAt])
+  @@index([parentRunId, createdAt])
+  @@map("qa_test_runs")
+}
+
+model QaTestResult {
+  id               String    @id @default(uuid()) @db.Uuid
+  runId            String    @map("run_id") @db.Uuid
+  testKey          String    @map("test_key") @db.VarChar(180)
+  testName         String    @map("test_name") @db.VarChar(500)
+  testType         String    @map("test_type") @db.VarChar(48)
+  status           String    @db.VarChar(24)
+  roleKey          String?   @map("role_key") @db.VarChar(80)
+  moduleKey        String?   @map("module_key") @db.VarChar(120)
+  featureKey       String?   @map("feature_key") @db.VarChar(120)
+  route            String?   @db.VarChar(500)
+  browser          String?   @db.VarChar(48)
+  deviceProfile    String?   @map("device_profile") @db.VarChar(80)
+  durationMs       Int       @default(0) @map("duration_ms")
+  attempt          Int       @default(1)
+  flaky            Boolean   @default(false)
+  failureType      String?   @map("failure_type") @db.VarChar(40)
+  expected         String?   @db.VarChar(2000)
+  actual           String?   @db.VarChar(2000)
+  failureMessage   String?   @map("failure_message") @db.VarChar(2000)
+  assertion        String?   @db.VarChar(1000)
+  sanitizedStack   String?   @map("sanitized_stack") @db.VarChar(8000)
+  sourceFile       String?   @map("source_file") @db.VarChar(500)
+  sourceLine       Int?      @map("source_line")
+  startedAt        DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt       DateTime? @map("finished_at") @db.Timestamptz(3)
+  metadata         Json      @default("{}") @db.JsonB
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run           QaTestRun          @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  bugOccurrences QaBugOccurrence[]
+
+  @@unique([runId, testKey, attempt])
+  @@index([runId, status])
+  @@index([testType, moduleKey, roleKey])
+  @@index([testKey, createdAt])
+  @@map("qa_test_results")
+}
+
+model QaExecutionEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  runId     String   @map("run_id") @db.Uuid
+  sequence  Int
+  stage     String   @db.VarChar(48)
+  eventType String   @map("event_type") @db.VarChar(48)
+  message   String   @db.VarChar(500)
+  metadata  Json     @default("{}") @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run QaTestRun @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([runId, sequence])
+  @@index([runId, createdAt])
+  @@map("qa_execution_events")
+}
+
+model QaArtifact {
+  id          String   @id @default(uuid()) @db.Uuid
+  runId       String   @map("run_id") @db.Uuid
+  artifactKey String   @map("artifact_key") @db.VarChar(180)
+  artifactType String  @map("artifact_type") @db.VarChar(40)
+  contentType String   @map("content_type") @db.VarChar(120)
+  storageKey  String   @map("storage_key") @db.VarChar(500)
+  sizeBytes   BigInt   @map("size_bytes")
+  sha256      String   @db.Char(64)
+  metadata    Json     @default("{}") @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run QaTestRun @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([runId, artifactKey])
+  @@index([runId, artifactType, createdAt])
+  @@map("qa_artifacts")
+}
+
+model QaCoverageSnapshot {
+  id             String   @id @default(uuid()) @db.Uuid
+  runId          String?  @map("run_id") @db.Uuid
+  category       String   @db.VarChar(40)
+  sourceRevision String?  @map("source_revision") @db.VarChar(80)
+  totalCount     Int      @map("total_count")
+  coveredCount   Int      @map("covered_count")
+  passedCount    Int      @map("passed_count")
+  failedCount    Int      @map("failed_count")
+  blockedCount   Int      @map("blocked_count")
+  untestedCount  Int      @map("untested_count")
+  coverageRatio  Float    @map("coverage_ratio")
+  inventory      Json     @default("{}") @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run QaTestRun? @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([category, createdAt])
+  @@index([runId, category])
+  @@map("qa_coverage_snapshots")
+}
+
+model QaBug {
+  id                  String   @id @default(uuid()) @db.Uuid
+  bugKey              String   @unique @map("bug_key") @db.VarChar(100)
+  title               String   @db.VarChar(240)
+  description         String   @db.VarChar(8000)
+  severity            String   @db.VarChar(4)
+  priority            String   @db.VarChar(4)
+  status              String   @default("NEW") @db.VarChar(32)
+  classification      String   @default("UNKNOWN") @db.VarChar(32)
+  failureType         String   @default("UNCLASSIFIED") @map("failure_type") @db.VarChar(40)
+  stableFailureKey    String?  @unique @map("stable_failure_key") @db.Char(64)
+  moduleKey           String?  @map("module_key") @db.VarChar(120)
+  roleKey             String?  @map("role_key") @db.VarChar(80)
+  featureKey          String?  @map("feature_key") @db.VarChar(120)
+  expected            String?  @db.VarChar(2000)
+  actual              String?  @db.VarChar(2000)
+  proposedRepairScope String?  @map("proposed_repair_scope") @db.VarChar(2000)
+  resolutionNotes     String?  @map("resolution_notes") @db.VarChar(2000)
+  relatedTestKeys     String[] @default([]) @map("related_test_keys")
+  occurrenceCount     Int      @default(1) @map("occurrence_count")
+  firstDetectedAt     DateTime @default(now()) @map("first_detected_at") @db.Timestamptz(3)
+  lastDetectedAt      DateTime @default(now()) @map("last_detected_at") @db.Timestamptz(3)
+  firstDetectedBuild  String?  @map("first_detected_build") @db.VarChar(120)
+  lastDetectedBuild   String?  @map("last_detected_build") @db.VarChar(120)
+  createdByUserId     String   @map("created_by_user_id") @db.Uuid
+  updatedByUserId     String   @map("updated_by_user_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  occurrences  QaBugOccurrence[]
+  verifications QaBugVerification[]
+
+  @@index([status, severity, updatedAt])
+  @@index([moduleKey, status])
+  @@index([roleKey, status])
+  @@map("qa_bugs")
+}
+
+model QaBugOccurrence {
+  id         String   @id @default(uuid()) @db.Uuid
+  bugId      String   @map("bug_id") @db.Uuid
+  runId      String?  @map("run_id") @db.Uuid
+  resultId   String?  @map("result_id") @db.Uuid
+  evidence   Json     @default("{}") @db.JsonB
+  detectedAt DateTime @default(now()) @map("detected_at") @db.Timestamptz(3)
+
+  bug    QaBug         @relation(fields: [bugId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  run    QaTestRun?    @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  result QaTestResult? @relation(fields: [resultId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([bugId, detectedAt])
+  @@index([runId, detectedAt])
+  @@map("qa_bug_occurrences")
+}
+
+model QaBugVerification {
+  id             String   @id @default(uuid()) @db.Uuid
+  bugId          String   @map("bug_id") @db.Uuid
+  runId          String   @map("run_id") @db.Uuid
+  status         String   @db.VarChar(24)
+  evidence       Json     @default("{}") @db.JsonB
+  verifiedByUserId String @map("verified_by_user_id") @db.Uuid
+  verifiedAt     DateTime @default(now()) @map("verified_at") @db.Timestamptz(3)
+
+  bug QaBug     @relation(fields: [bugId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  run QaTestRun @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([bugId, verifiedAt])
+  @@map("qa_bug_verifications")
+}
+
+model QaReleaseReport {
+  id               String   @id @default(uuid()) @db.Uuid
+  runId            String?  @map("run_id") @db.Uuid
+  sourceRevision   String?  @map("source_revision") @db.VarChar(80)
+  buildIdentifier  String?  @map("build_identifier") @db.VarChar(120)
+  readinessStatus  String   @map("readiness_status") @db.VarChar(24)
+  gateResults      Json     @default("{}") @map("gate_results") @db.JsonB
+  summary          String   @db.VarChar(2000)
+  environmentId    String   @map("environment_id") @db.VarChar(80)
+  generatedByUserId String  @map("generated_by_user_id") @db.Uuid
+  reviewDecision   String?  @map("review_decision") @db.VarChar(24)
+  reviewNotes      String?  @map("review_notes") @db.VarChar(2000)
+  reviewedByUserId String?  @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run QaTestRun? @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([readinessStatus, createdAt])
+  @@index([sourceRevision, createdAt])
+  @@map("qa_release_reports")
+}
+
+model QaSchedule {
+  id                        String   @id @default(uuid()) @db.Uuid
+  name                      String   @db.VarChar(160)
+  profileId                 String   @map("profile_id") @db.VarChar(80)
+  cronExpression            String   @map("cron_expression") @db.VarChar(100)
+  timezone                  String   @default("UTC") @db.VarChar(80)
+  enabled                   Boolean  @default(false)
+  notifyOnFailure           Boolean  @default(true) @map("notify_on_failure")
+  ownerUserId               String   @map("owner_user_id") @db.Uuid
+  ownerPlatformMembershipId String   @map("owner_platform_membership_id") @db.Uuid
+  lastTriggeredAt           DateTime? @map("last_triggered_at") @db.Timestamptz(3)
+  lastResult                String?  @map("last_result") @db.VarChar(32)
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  runs QaTestRun[]
+
+  @@index([enabled, updatedAt])
+  @@index([ownerUserId, createdAt])
+  @@map("qa_schedules")
+}
+
+model QaNotification {
+  id           String   @id @default(uuid()) @db.Uuid
+  eventKey     String   @unique @map("event_key") @db.VarChar(180)
+  targetUserId String   @map("target_user_id") @db.Uuid
+  runId        String?  @map("run_id") @db.Uuid
+  category     String   @db.VarChar(40)
+  severity     String   @db.VarChar(16)
+  title        String   @db.VarChar(200)
+  message      String   @db.VarChar(1000)
+  readAt       DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run QaTestRun? @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([targetUserId, readAt, createdAt])
+  @@index([category, createdAt])
+  @@map("qa_notifications")
+}
+
+model QaControlConfig {
+  key         String   @id @db.VarChar(100)
+  value       Json     @default("{}") @db.JsonB
+  description String   @db.VarChar(500)
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("qa_control_config")
+}

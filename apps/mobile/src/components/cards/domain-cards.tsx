@@ -1,66 +1,18 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Bell, BookOpen, CheckCircle2, Clock, CreditCard, FileText } from "lucide-react-native";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { AppButton, AppCard } from "@/components/ui/primitives";
+import { Pressable, StyleSheet, View } from "react-native";
+import { BookOpen, CheckCircle2, ChevronRight } from "lucide-react-native";
+import {
+  useAppTheme,
+  AppButton,
+  AppText,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  MetricTile,
+  StatusIndicator,
+  SurfaceGroup,
+} from "@/design-system";
 
-export function DashboardMetricCard({
-  label,
-  value,
-  hint,
-  tone = "default",
-  onPress,
-}: {
-  label: string;
-  value: string | number;
-  hint?: string;
-  tone?: "default" | "accent" | "success" | "warning" | "danger";
-  onPress?: () => void;
-}) {
-  const { colors, radius, spacing } = useAppTheme();
-  const accentColor = {
-    default: colors.text,
-    accent: colors.accent,
-    success: colors.success,
-    warning: colors.warning,
-    danger: colors.danger,
-  }[tone];
-
-  const inner = (
-    <View
-      style={[
-        styles.metricBox,
-        {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          borderRadius: radius.lg,
-          padding: spacing.md,
-        },
-      ]}
-    >
-      <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSecondary, fontWeight: "600" }}>
-        {label}
-      </Text>
-      <Text style={{ fontSize: 22, fontWeight: "700", color: accentColor, marginTop: 4 }}>
-        {value}
-      </Text>
-      {hint ? (
-        <Text numberOfLines={1} style={{ fontSize: 11, color: colors.textSecondary, marginTop: 4 }}>
-          {hint}
-        </Text>
-      ) : null}
-    </View>
-  );
-
-  if (onPress) {
-    return (
-      <Pressable onPress={onPress} style={{ flex: 1, minWidth: "46%" }}>
-        {inner}
-      </Pressable>
-    );
-  }
-  return <View style={{ flex: 1, minWidth: "46%" }}>{inner}</View>;
-}
+export { MetricTile as DashboardMetricCard };
 
 export function QuickActionGrid({
   actions,
@@ -70,35 +22,33 @@ export function QuickActionGrid({
     label: string;
     icon: React.ReactNode;
     onPress: () => void;
+    subtitle?: string;
   }>;
 }) {
-  const { colors, radius, spacing } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   return (
-    <View style={styles.grid}>
-      {actions.map((action) => (
-        <Pressable
+    <SurfaceGroup>
+      {actions.map((action, idx) => (
+        <ListRow
           key={action.key}
+          title={action.label}
+          subtitle={action.subtitle}
+          leading={
+            <View
+              style={[
+                styles.rowIcon,
+                { backgroundColor: colors.accentSoft, marginRight: spacing.xs },
+              ]}
+            >
+              {action.icon}
+            </View>
+          }
+          showChevron
+          showDivider={idx < actions.length - 1}
           onPress={action.onPress}
-          style={({ pressed }) => [
-            styles.actionTile,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: radius.md,
-              padding: spacing.md,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <View style={[styles.actionIcon, { backgroundColor: colors.accentSoft }]}>
-            {action.icon}
-          </View>
-          <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: "600", color: colors.text }}>
-            {action.label}
-          </Text>
-        </Pressable>
+        />
       ))}
-    </View>
+    </SurfaceGroup>
   );
 }
 
@@ -117,36 +67,42 @@ export function TimetableCard({
   roomCode?: string | null;
   isSubstitute?: boolean;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, spacing, radius } = useAppTheme();
   return (
     <View
       style={[
-        styles.rowCard,
+        styles.rowItem,
         {
-          backgroundColor: colors.card,
+          backgroundColor: colors.surface,
           borderColor: isSubstitute ? colors.warning : colors.border,
           borderRadius: radius.md,
+          padding: spacing.md,
         },
       ]}
     >
-      <View style={[styles.timeBadge, { backgroundColor: colors.accentSoft, borderRadius: radius.sm }]}>
-        <Clock size={12} color={colors.accent} />
-        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.accent }}>
+      <View style={styles.timeStrip}>
+        <AppText variant="bodyMedium" color={colors.accent} tabular>
           {startTime}
-        </Text>
-        <Text style={{ fontSize: 10, color: colors.textSecondary }}>{endTime}</Text>
+        </AppText>
+        <AppText variant="micro" tone="secondary" tabular>
+          {endTime}
+        </AppText>
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>{subjectName}</Text>
-        <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-          {[teacherName, roomCode ? `Room ${roomCode}` : null].filter(Boolean).join(" • ") ||
-            "Scheduled session"}
-        </Text>
-        {isSubstitute ? (
-          <Text style={{ fontSize: 11, fontWeight: "600", color: colors.warning }}>
-            Substitution published
-          </Text>
-        ) : null}
+      <View
+        style={{
+          width: 3,
+          alignSelf: "stretch",
+          borderRadius: radius.pill,
+          backgroundColor: isSubstitute ? colors.warning : colors.accent,
+        }}
+      />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <AppText variant="rowTitle" numberOfLines={1}>
+          {subjectName}
+        </AppText>
+        <AppText variant="micro" tone="secondary" numberOfLines={1}>
+          {[teacherName, roomCode ? `Room ${roomCode}` : null].filter(Boolean).join(" • ") || "Scheduled"}
+        </AppText>
       </View>
     </View>
   );
@@ -167,49 +123,36 @@ export function HomeworkCard({
   marksLabel?: string | null;
   onPress?: () => void;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, spacing, touchTargets } = useAppTheme();
   const isDone = status === "SUBMITTED" || status === "GRADED";
   return (
     <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
       onPress={onPress}
       style={[
-        styles.rowCard,
-        { backgroundColor: colors.card, borderColor: colors.border, borderRadius: radius.md },
+        styles.rowItem,
+        {
+          minHeight: touchTargets.listRowMinHeight,
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: radius.md,
+          padding: spacing.md,
+        },
       ]}
     >
       <View style={[styles.circleIcon, { backgroundColor: isDone ? colors.successSoft : colors.accentSoft }]}>
-        <BookOpen size={16} color={isDone ? colors.success : colors.accent} />
+        <BookOpen size={16} color={isDone ? colors.success : colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
       </View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text numberOfLines={2} style={{ fontSize: 14, fontWeight: "700", color: colors.text }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <AppText variant="rowTitle" numberOfLines={2}>
           {title}
-        </Text>
-        <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-          {[subjectName, dueDate ? `Due ${dueDate}` : null].filter(Boolean).join(" • ")}
-        </Text>
-        {marksLabel ? (
-          <Text style={{ fontSize: 12, fontWeight: "600", color: colors.success }}>{marksLabel}</Text>
-        ) : null}
+        </AppText>
+        <AppText variant="micro" tone="secondary" numberOfLines={1}>
+          {[subjectName, dueDate ? `Due ${dueDate}` : null, marksLabel].filter(Boolean).join(" • ")}
+        </AppText>
       </View>
-      <View
-        style={[
-          styles.pill,
-          {
-            backgroundColor: isDone ? colors.successSoft : colors.warningSoft,
-            borderRadius: radius.pill,
-          },
-        ]}
-      >
-        <Text
-          style={{
-            fontSize: 11,
-            fontWeight: "700",
-            color: isDone ? colors.success : colors.warning,
-          }}
-        >
-          {status}
-        </Text>
-      </View>
+      <StatusIndicator label={status} tone={isDone ? "success" : "warning"} showIcon={false} />
+      {onPress ? <ChevronRight size={16} color={colors.textMuted} strokeWidth={ICON_STROKE_WIDTH} /> : null}
     </Pressable>
   );
 }
@@ -227,27 +170,37 @@ export function ResultCard({
   publishedAt?: string | null;
   onDownloadReport?: () => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   return (
-    <AppCard
-      title={examTitle}
-      subtitle={publishedAt ? `Published ${publishedAt}` : "Published result"}
-      right={
-        <Text style={{ fontSize: 16, fontWeight: "700", color: colors.accent }}>
-          {gradeOrScore}
-        </Text>
-      }
+    <View
+      style={[
+        styles.sectionCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          gap: spacing.sm,
+        },
+      ]}
     >
-      <Text style={{ fontSize: 13, color: colors.textSecondary }}>{subjectSummary}</Text>
+      <View style={styles.between}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="rowTitle" numberOfLines={1}>
+            {examTitle}
+          </AppText>
+          <AppText variant="micro" tone="secondary" numberOfLines={1}>
+            {publishedAt ?? subjectSummary}
+          </AppText>
+        </View>
+        <AppText variant="sectionTitle" color={colors.accent} tabular>
+          {gradeOrScore}
+        </AppText>
+      </View>
       {onDownloadReport ? (
-        <AppButton
-          label="Open Report Card"
-          variant="outline"
-          onPress={onDownloadReport}
-          icon={<FileText size={16} color={colors.accent} />}
-        />
+        <AppButton label="Open Report Card" variant="outline" compact onPress={onDownloadReport} />
       ) : null}
-    </AppCard>
+    </View>
   );
 }
 
@@ -266,28 +219,38 @@ export function FeeBalanceCard({
   status: string;
   onPayPress?: () => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   return (
-    <AppCard
-      title={title}
-      subtitle={`Invoice ${invoiceNumber} • Due ${dueDate}`}
-      right={
-        <Text style={{ fontSize: 16, fontWeight: "700", color: colors.text }}>
-          {balanceLabel}
-        </Text>
-      }
+    <View
+      style={[
+        styles.sectionCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          gap: spacing.sm,
+        },
+      ]}
     >
       <View style={styles.between}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.warning }}>{status}</Text>
-        {onPayPress ? (
-          <AppButton
-            label="Pay Online"
-            onPress={onPayPress}
-            icon={<CreditCard size={15} color={colors.accentForeground} />}
-          />
-        ) : null}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="rowTitle" numberOfLines={1}>
+            {title}
+          </AppText>
+          <AppText variant="micro" tone="secondary" tabular numberOfLines={1}>
+            {invoiceNumber} • Due {dueDate}
+          </AppText>
+        </View>
+        <AppText variant="sectionTitle" tabular>
+          {balanceLabel}
+        </AppText>
       </View>
-    </AppCard>
+      <View style={styles.between}>
+        <StatusIndicator label={status} tone={status === "PAID" ? "success" : "warning"} />
+        {onPayPress ? <AppButton label="Pay Online" compact onPress={onPayPress} /> : null}
+      </View>
+    </View>
   );
 }
 
@@ -306,30 +269,50 @@ export function PaymentStatusCard({
   paidAt: string;
   onOpenReceipt?: () => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   const isVerified = status === "VERIFIED" || status === "CAPTURED" || status === "PAID";
   return (
-    <AppCard
-      title={`Receipt ${receiptNumber}`}
-      subtitle={`${provider} • ${paidAt}`}
-      right={
-        <Text style={{ fontSize: 15, fontWeight: "700", color: isVerified ? colors.success : colors.warning }}>
-          {amountLabel}
-        </Text>
-      }
+    <View
+      style={[
+        styles.sectionCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          gap: spacing.sm,
+        },
+      ]}
     >
       <View style={styles.between}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="rowTitle" numberOfLines={1}>
+            Receipt {receiptNumber}
+          </AppText>
+          <AppText variant="micro" tone="secondary" numberOfLines={1}>
+            {provider} • {paidAt}
+          </AppText>
+        </View>
+        <AppText variant="sectionTitle" color={isVerified ? colors.success : colors.warningText} tabular>
+          {amountLabel}
+        </AppText>
+      </View>
+      <View style={styles.between}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <CheckCircle2 size={14} color={isVerified ? colors.success : colors.warning} />
-          <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textSecondary }}>
+          <CheckCircle2
+            size={14}
+            color={isVerified ? colors.success : colors.warningText}
+            strokeWidth={ICON_STROKE_WIDTH}
+          />
+          <AppText variant="micro" tone="secondary">
             {status}
-          </Text>
+          </AppText>
         </View>
         {onOpenReceipt && isVerified ? (
-          <AppButton label="View Receipt PDF" variant="secondary" onPress={onOpenReceipt} />
+          <AppButton label="View Receipt PDF" variant="secondary" compact onPress={onOpenReceipt} />
         ) : null}
       </View>
-    </AppCard>
+    </View>
   );
 }
 
@@ -348,18 +331,42 @@ export function TaskCard({
   description?: string | null;
   onUpdateStatus?: () => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   return (
-    <AppCard
-      title={title}
-      subtitle={[`Priority: ${priority}`, dueDate ? `Due ${dueDate}` : null].filter(Boolean).join(" • ")}
-      right={<Text style={{ fontSize: 12, fontWeight: "700", color: colors.accent }}>{status}</Text>}
+    <View
+      style={[
+        styles.sectionCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          gap: spacing.sm,
+        },
+      ]}
     >
-      {description ? <Text style={{ fontSize: 13, color: colors.textSecondary }}>{description}</Text> : null}
-      {onUpdateStatus ? (
-        <AppButton label="Update Progress" variant="secondary" onPress={onUpdateStatus} />
+      <View style={styles.between}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="rowTitle">{title}</AppText>
+          <AppText variant="micro" tone="secondary" tabular>
+            {[priority, dueDate ? `Due ${dueDate}` : null].filter(Boolean).join(" • ")}
+          </AppText>
+        </View>
+        <StatusIndicator
+          label={status}
+          tone={status === "COMPLETED" ? "success" : "accent"}
+          showIcon={false}
+        />
+      </View>
+      {description ? (
+        <AppText variant="meta" tone="secondary">
+          {description}
+        </AppText>
       ) : null}
-    </AppCard>
+      {onUpdateStatus ? (
+        <AppButton label="Update Progress" variant="secondary" compact onPress={onUpdateStatus} />
+      ) : null}
+    </View>
   );
 }
 
@@ -371,6 +378,7 @@ export function ApprovalCard({
   summary,
   onApprove,
   onReject,
+  onPress,
   busy = false,
 }: {
   category: string;
@@ -378,26 +386,63 @@ export function ApprovalCard({
   requesterName: string;
   submittedAt: string;
   summary: string;
-  onApprove: () => void;
-  onReject: () => void;
+  onApprove?: () => void;
+  onReject?: () => void;
+  onPress?: () => void;
   busy?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   return (
-    <AppCard
-      title={title}
-      subtitle={`${category} • ${requesterName} • ${submittedAt}`}
+    <View
+      style={[
+        styles.sectionCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          gap: spacing.sm,
+        },
+      ]}
     >
-      <Text style={{ fontSize: 13, color: colors.textSecondary }}>{summary}</Text>
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
-        <View style={{ flex: 1 }}>
-          <AppButton label="Reject" variant="outline" onPress={onReject} disabled={busy} />
+      <Pressable
+        disabled={!onPress}
+        onPress={onPress}
+        accessibilityRole={onPress ? "button" : undefined}
+        style={{ gap: spacing.xs }}
+      >
+        <View style={styles.between}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AppText variant="rowTitle" numberOfLines={1}>
+              {title}
+            </AppText>
+            <AppText variant="micro" tone="secondary" tabular numberOfLines={1}>
+              {category} • {requesterName}
+            </AppText>
+          </View>
+          <StatusIndicator label={submittedAt.replace(/_/g, " ")} tone="warning" showIcon={false} />
         </View>
-        <View style={{ flex: 1 }}>
-          <AppButton label="Approve" onPress={onApprove} loading={busy} />
+        {summary ? (
+          <AppText variant="meta" tone="secondary" numberOfLines={2}>
+            {summary}
+          </AppText>
+        ) : null}
+      </Pressable>
+      {onApprove || onReject ? (
+        <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.xs }}>
+          {onReject ? (
+            <View style={{ flex: 1 }}>
+              <AppButton label="Reject" variant="outline" compact onPress={onReject} disabled={busy} />
+            </View>
+          ) : null}
+          {onApprove ? (
+            <View style={{ flex: 1 }}>
+              <AppButton label="Approve" compact onPress={onApprove} loading={busy} />
+            </View>
+          ) : null}
         </View>
-      </View>
-    </AppCard>
+      ) : null}
+    </View>
   );
 }
 
@@ -415,82 +460,74 @@ export function NotificationList({
   }>;
   onPressItem: (item: { id: string; actionPath?: string | null }) => void;
 }) {
-  const { colors, radius, spacing } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   return (
-    <View style={{ gap: spacing.sm }}>
-      {items.map((item) => {
+    <SurfaceGroup>
+      {items.map((item, idx) => {
         const unread = !item.readAt;
         return (
-          <Pressable
+          <ListRow
             key={item.id}
+            title={item.title}
+            subtitle={`${item.body}\n${new Date(item.createdAt).toLocaleString()}`}
+            leading={
+              <View
+                style={[
+                  styles.unreadDot,
+                  {
+                    backgroundColor: unread ? colors.accent : colors.border,
+                    marginRight: spacing.xs,
+                  },
+                ]}
+              />
+            }
+            showChevron={Boolean(item.actionPath)}
+            showDivider={idx < items.length - 1}
             onPress={() => onPressItem(item)}
-            style={[
-              styles.rowCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: unread ? colors.accent : colors.border,
-                borderRadius: radius.md,
-              },
-            ]}
-          >
-            <View style={[styles.circleIcon, { backgroundColor: unread ? colors.accentSoft : colors.surfaceMuted }]}>
-              <Bell size={16} color={unread ? colors.accent : colors.textSecondary} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 14, fontWeight: unread ? "700" : "600", color: colors.text }}>
-                {item.title}
-              </Text>
-              <Text numberOfLines={2} style={{ fontSize: 12, color: colors.textSecondary }}>
-                {item.body}
-              </Text>
-              <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                {new Date(item.createdAt).toLocaleString()}
-              </Text>
-            </View>
-          </Pressable>
+          />
         );
       })}
-    </View>
+    </SurfaceGroup>
   );
 }
 
 const styles = StyleSheet.create({
-  metricBox: { borderWidth: 1 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  actionTile: {
-    width: "48%",
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  actionIcon: {
+  rowIcon: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
   },
-  rowCard: {
+  rowItem: {
     borderWidth: 1,
-    padding: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  timeBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    alignItems: "center",
-    minWidth: 68,
+  sectionCard: {
+    borderWidth: 1,
+  },
+  timeStrip: {
+    width: 52,
+    alignItems: "flex-start",
   },
   circleIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
   },
-  pill: { paddingHorizontal: 10, paddingVertical: 4 },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  between: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
 });

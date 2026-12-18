@@ -1,18 +1,29 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
+import {
+  AppScreen,
+  AppText,
+  DatePickerField,
+  FilterChip,
+  PrimaryButton,
+  ScreenHeader,
+  SecondaryButton,
+  SectionHeader,
+  SurfaceGroup,
+  TextInputField,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 import type { TeacherDashboardPayload } from "./index";
 
 export default function TeacherHomeworkCreateScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, radius } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
@@ -35,11 +46,11 @@ export default function TeacherHomeworkCreateScreen() {
   const handleSave = async (publishNow: boolean) => {
     setError(null);
     if (!selected) {
-      setError("Select one of your assigned classes.");
+      setError("Select an assigned class.");
       return;
     }
     if (title.trim().length < 3 || instructions.trim().length < 5) {
-      setError("Enter a clear homework title and instructions.");
+      setError("Enter a title and instructions.");
       return;
     }
     const parsedMarks = Number.parseFloat(maxMarks);
@@ -77,74 +88,68 @@ export default function TeacherHomeworkCreateScreen() {
   };
 
   return (
-    <AppScreen header={<AppHeader title="Create Class Homework" showBack />}>
-      <AppCard title="Target Assigned Class & Subject">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {classes.map((cls, idx) => {
-            const active = idx === selectedIdx;
-            return (
-              <Pressable
-                key={cls.id}
-                onPress={() => setSelectedIdx(idx)}
-                style={{
-                  borderWidth: 1,
-                  borderColor: active ? colors.accent : colors.border,
-                  backgroundColor: active ? colors.accentSoft : colors.surfaceMuted,
-                  borderRadius: radius.pill,
-                  paddingHorizontal: 12,
-                  paddingVertical: 7,
-                }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: "600", color: active ? colors.accent : colors.text }}>
-                  {cls.className} {cls.sectionName ?? ""} • {cls.subjectName}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </AppCard>
+    <AppScreen header={<ScreenHeader title="Create homework" showBack />}>
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Class & subject" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+          {classes.map((cls, idx) => (
+            <FilterChip
+              key={cls.id}
+              label={`${cls.className}${cls.sectionName ? ` ${cls.sectionName}` : ""} · ${cls.subjectName}`}
+              selected={idx === selectedIdx}
+              onPress={() => setSelectedIdx(idx)}
+            />
+          ))}
+        </ScrollView>
+      </View>
 
-      <AppCard title="Homework Details">
-        <AppInput label="Title" value={title} onChangeText={setTitle} placeholder="e.g., Algebra Worksheet 4" />
-        <AppInput
+      <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+        <TextInputField
+          label="Title"
+          required
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Algebra Worksheet 4"
+        />
+        <TextInputField
           label="Instructions"
+          required
           value={instructions}
           onChangeText={setInstructions}
-          placeholder="Step-by-step instructions for students"
+          placeholder="Clear instructions for students"
           multiline
           numberOfLines={4}
         />
-        <AppInput
-          label="Due Date (YYYY-MM-DD)"
-          value={dueDate}
-          onChangeText={setDueDate}
-          placeholder="2026-12-22"
-        />
-        <AppInput
-          label="Maximum Marks"
+        <DatePickerField label="Due date" value={dueDate} onChange={setDueDate} />
+        <TextInputField
+          label="Max marks"
+          required
           value={maxMarks}
           onChangeText={setMaxMarks}
           keyboardType="numeric"
         />
-        {error ? <Text style={{ color: colors.danger, fontSize: 12 }}>{error}</Text> : null}
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        {error ? (
+          <AppText variant="micro" color={colors.error} accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
           <View style={{ flex: 1 }}>
-            <AppButton
-              label="Save Draft"
-              variant="secondary"
+            <SecondaryButton
+              label="Save draft"
               disabled={busy}
               onPress={() => void handleSave(false)}
             />
           </View>
           <View style={{ flex: 1 }}>
-            <AppButton
-              label="Publish Homework"
+            <PrimaryButton
+              label="Publish"
               loading={busy}
               onPress={() => void handleSave(true)}
             />
           </View>
         </View>
-      </AppCard>
+      </SurfaceGroup>
     </AppScreen>
   );
 }

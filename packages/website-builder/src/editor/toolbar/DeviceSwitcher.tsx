@@ -168,6 +168,20 @@ export function DeviceSwitcher() {
           >
             Reset
           </button>
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap", paddingLeft: 4 }}>
+            {[1440, 1280, 1024, 768, 430, 390, 375, 320].map((presetW) => (
+              <button
+                key={presetW}
+                type="button"
+                className={`wb-btn ${dims.widthPx === presetW ? "wb-btn-active" : ""}`}
+                style={{ height: 24, padding: "0 6px", fontSize: 10.5 }}
+                onClick={() => setCustomDimensions({ widthPx: presetW })}
+                data-testid={`quick-width-${presetW}`}
+              >
+                {presetW}px
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
     </div>

@@ -3,10 +3,15 @@ import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import { z } from "zod";
 import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
+import { listEmployeeAttendanceRegister } from "@/server/attendance/attendance-employee.service";
+import { getAttendanceAndLeaveReportSummary } from "@/server/attendance/leave.service";
+import { getDailyTimetableSchedule } from "@/server/academics/academics-timetable.service";
+import { getTeacherWorkloadSummary, listAcademicCalendar } from "@/server/academics/academics-faculty-calendar.service";
 import { listSchoolAnnouncements } from "@/server/communication/inbox-announcements.service";
 import { getAuthorizedDashboardPayload } from "@/server/dashboard/dashboard.service";
+import { listExaminations } from "@/server/examinations/exams-setup-schedule.service";
+import { getFinanceDashboardSummary, getStudentFinancialLedger } from "@/server/finance/fees.service";
 import { listVerifiedOwnStudentResults, listVerifiedGuardianStudentResults } from "@/server/examinations/marks-results.service";
-import { getStudentFinancialLedger } from "@/server/finance/fees.service";
 import {
   listAssignments,
   listOwnStudentAssignments,
@@ -16,6 +21,7 @@ import {
 } from "@/server/lms/lms-assignments-quizzes.service";
 import {
   listDigitalClassrooms,
+  listLessonPlans,
   listTeacherLessonPlans,
 } from "@/server/lms/lms-content.service";
 import { saveLmsPrivateFile } from "@/server/lms/lms-auth";
@@ -733,17 +739,190 @@ export async function getMobileAdminDashboard() {
   const verified = await getVerifiedSchoolActorWithSession();
   if (!verified) throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
 
-  const [dashboard, pendingTasks, announcements] = await Promise.all([
-    getAuthorizedDashboardPayload({ actor: verified.actor }).catch(() => null),
-    getSchoolPendingTasks({ actor: verified.actor }).catch(() => ({ items: [] })),
-    listSchoolAnnouncements().catch(() => []),
-  ]);
+  const workspace = await resolveSchoolWorkspaceContext({
+    actor: verified.actor,
+    rawSessionToken: verified.rawSessionToken,
+  });
+  if (workspace.status !== "READY") {
+    throw new MobileServiceError(workspace.message, 403, workspace.status);
+  }
+  const perms = new Set(workspace.context.permissions);
+  if (
+    !perms.has("school.dashboard.view") &&
+    !perms.has("school.mobile.view") &&
+    !perms.has("school.tasks.view")
+  ) {
+    throw new MobileServiceError("School leadership dashboard access denied.", 403, "FORBIDDEN");
+  }
+  const canViewFinance =
+    perms.has("school.finance.dashboard.view") ||
+    perms.has("school.fees.view") ||
+    perms.has("fees.view");
+  const canViewAttendance = perms.has("attendance.view") || perms.has("attendance.reports");
+  const canViewAdmissions =
+    perms.has("admissions.view") || perms.has("school.admission_applications.view");
+
+  const [dashboard, pendingTasks, announcements, attendanceSummary, financeSummary] =
+    await Promise.all([
+      getAuthorizedDashboardPayload({ actor: verified.actor, workspace }).catch(() => null),
+      getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
+      listSchoolAnnouncements().catch(() => []),
+      canViewAttendance
+        ? getAttendanceAndLeaveReportSummary({
+            branchId:
+              workspace.context.branchScopeMode === "SINGLE_BRANCH"
+                ? workspace.context.branchId ?? undefined
+                : undefined,
+          }).catch(() => null)
+        : Promise.resolve(null),
+      canViewFinance
+        ? getFinanceDashboardSummary({
+            branchId:
+              workspace.context.branchScopeMode === "SINGLE_BRANCH"
+                ? workspace.context.branchId ?? undefined
+                : undefined,
+          }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
 
   return {
     dashboard,
+    attendanceSummary,
+    financeSummary,
+    canViewAdmissions,
     pendingApprovalsCount: pendingTasks.items.length,
     pendingApprovals: pendingTasks.items.slice(0, 20),
     announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
     webPortalOrigin: (process.env.APP_URL ?? "https://portal.school.arclivolabs.com").replace(/\/$/, ""),
+  };
+}
+
+export async function getMobilePrincipalDashboard() {
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+
+  const workspace = await resolveSchoolWorkspaceContext({
+    actor: verified.actor,
+    rawSessionToken: verified.rawSessionToken,
+  });
+  if (workspace.status !== "READY") {
+    throw new MobileServiceError(workspace.message, 403, workspace.status);
+  }
+  const perms = new Set(workspace.context.permissions);
+  if (
+    !perms.has("school.dashboard.view") &&
+    !perms.has("school.mobile.view") &&
+    !perms.has("academics.view")
+  ) {
+    throw new MobileServiceError("Principal workspace access denied.", 403, "FORBIDDEN");
+  }
+  const branchId =
+    workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const [
+    dashboard,
+    attendanceSummary,
+    employeeRegister,
+    dailyTimetable,
+    exams,
+    pendingTasks,
+    lessonPlans,
+    assignments,
+    workloads,
+    calendarItems,
+    announcements,
+  ] = await Promise.all([
+    getAuthorizedDashboardPayload({ actor: verified.actor, presetOverride: "PRINCIPAL" }).catch(() => null),
+    perms.has("attendance.view") || perms.has("attendance.reports")
+      ? getAttendanceAndLeaveReportSummary({ branchId: branchId ?? undefined, targetDate: todayIso }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("attendance.view")
+      ? listEmployeeAttendanceRegister({ branchId: branchId ?? undefined, attendanceDate: todayIso }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("timetable.view")
+      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("examinations.view") || perms.has("school.exams.view")
+      ? listExaminations({
+          branchId: branchId ?? undefined,
+          academicSessionId: workspace.context.academicSessionId ?? undefined,
+        }).catch(() => [])
+      : Promise.resolve([]),
+    getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
+    perms.has("school.lms.view") || perms.has("school.lms.lesson_plans.approve")
+      ? listLessonPlans().catch(() => [])
+      : Promise.resolve([]),
+    perms.has("homework.view") || perms.has("school.lms.view")
+      ? listAssignments({ isDailyHomework: true }).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("academics.view_workload") || perms.has("academics.view")
+      ? getTeacherWorkloadSummary({
+          branchId: branchId ?? undefined,
+          academicSessionId: workspace.context.academicSessionId ?? undefined,
+        }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("academics.view") || perms.has("school.calendar.view")
+      ? listAcademicCalendar({
+          branchId: branchId ?? undefined,
+          academicSessionId: workspace.context.academicSessionId ?? undefined,
+        }).catch(() => [])
+      : Promise.resolve([]),
+    listSchoolAnnouncements().catch(() => []),
+  ]);
+
+  const registerRows =
+    employeeRegister && typeof employeeRegister === "object" && "rows" in employeeRegister && Array.isArray((employeeRegister as { rows?: unknown[] }).rows)
+      ? ((employeeRegister as { rows: Array<Record<string, unknown>> }).rows)
+      : [];
+  const absentTeachers = registerRows.filter(
+    (r) => r.isTeacher !== false && (r.status === "ABSENT" || r.status === "ON_LEAVE" || r.status === "LEAVE"),
+  );
+  const absentTeacherNames = new Set(
+    absentTeachers.map((t) => String(t.displayName ?? t.employeeName ?? "")).filter(Boolean),
+  );
+  const scheduledSlots = dailyTimetable?.slots ?? [];
+  const uncoveredSlotsCount = scheduledSlots.filter(
+    (slot) => absentTeacherNames.has(slot.teacher_name) && !slot.activeOverride,
+  ).length;
+
+  const examList = Array.isArray(exams) ? exams : [];
+  const upcomingExams = examList
+    .filter((e) => e.status !== "ARCHIVED" && e.status !== "CANCELLED")
+    .slice(0, 6);
+
+  const planRows = Array.isArray(lessonPlans) ? lessonPlans : [];
+  const pendingLessonPlansCount = planRows.filter(
+    (p: { status?: string }) => p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
+  ).length;
+
+  const academicTasks = pendingTasks.items.filter(
+    (t) => t.category !== "SUBSCRIPTION_RENEWAL",
+  );
+
+  return {
+    dashboard,
+    attendanceSummary,
+    scheduledClassesToday: scheduledSlots.length,
+    absentTeachersCount: absentTeachers.length,
+    uncoveredSlotsCount,
+    absentTeachers: absentTeachers.slice(0, 10),
+    dailySlots: scheduledSlots.slice(0, 12),
+    upcomingExams,
+    upcomingEventsCount: Array.isArray(calendarItems) ? calendarItems.length : 0,
+    upcomingEvents: Array.isArray(calendarItems) ? calendarItems.slice(0, 6) : [],
+    homeworkCount: Array.isArray(assignments) ? assignments.length : 0,
+    pendingLessonPlansCount,
+    workloadSummary: Array.isArray(workloads)
+      ? {
+          teacherCount: workloads.length,
+          overloadedTeachers: workloads.filter(
+            (w) => w.exceedsPreferredLimit || w.exceedsContractualLimit || w.exceedsDailyLimit,
+          ).length,
+        }
+      : { teacherCount: 0, overloadedTeachers: 0 },
+    pendingApprovalsCount: academicTasks.length,
+    pendingApprovals: academicTasks.slice(0, 20),
+    announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
   };
 }

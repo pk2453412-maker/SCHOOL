@@ -69,10 +69,24 @@ describe("website-builder registry, templates & demo schools", () => {
     expect(headerRegistry).toHaveLength(10);
     expect(footerRegistry).toHaveLength(10);
     expect(headerRegistry.map((h) => h.key)).toEqual(
-      expect.arrayContaining(["classic", "modern", "academic", "minimal", "transparent", "mega-menu"]),
+      expect.arrayContaining([
+        "classic",
+        "modern",
+        "academic",
+        "minimal",
+        "transparent",
+        "mega-menu",
+      ]),
     );
     expect(footerRegistry.map((f) => f.key)).toEqual(
-      expect.arrayContaining(["classic", "modern", "academic", "contact", "large-premium", "newsletter-ready"]),
+      expect.arrayContaining([
+        "classic",
+        "modern",
+        "academic",
+        "contact",
+        "large-premium",
+        "newsletter-ready",
+      ]),
     );
     expect(Object.keys(pageLayoutDefinitions)).toEqual([
       "standard",
@@ -109,5 +123,13 @@ describe("website-builder registry, templates & demo schools", () => {
       }
     }
     expect(renderedThemes.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it("includes the documented Sunrise school code used by mobile discovery", () => {
+    expect(demoSchoolConfigs.find((school) => school.schoolCode === "SPS-DEMO-001")).toMatchObject({
+      name: "Sunrise Public School",
+      slug: "sunrise-demo",
+      isDemoFixture: true,
+    });
   });
 });

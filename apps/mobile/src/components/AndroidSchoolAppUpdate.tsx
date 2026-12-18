@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
-import { Modal, Platform, Text, View } from "react-native";
+import { Modal, Platform, View } from "react-native";
 import * as Linking from "expo-linking";
 import Constants from "expo-constants";
+import { DownloadCloud } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { AppButton, AppCard, AppScreen } from "@/components/ui/primitives";
+import {
+  AppScreen,
+  AppText,
+  ICON_STROKE_WIDTH,
+  ModalHeader,
+  PrimaryButton,
+  SecondaryButton,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 
 type AvailableUpdate = {
   latestVersion: string;
@@ -18,6 +28,7 @@ type AvailableUpdate = {
 };
 
 export function AndroidSchoolAppUpdate({ online }: { online: boolean }) {
+  const { colors, spacing } = useAppTheme();
   const [update, setUpdate] = useState<AvailableUpdate | null>(null);
   const [message, setMessage] = useState("");
   const { language } = useAppLocale();
@@ -74,10 +85,10 @@ export function AndroidSchoolAppUpdate({ online }: { online: boolean }) {
   const title = update.updateRequired
     ? isHindi
       ? "स्कूल ऐप अपडेट आवश्यक है"
-      : "School app update required"
+      : "Update required"
     : isHindi
-      ? "स्कूल ऐप अपडेट उपलब्ध है"
-      : "School app update available";
+      ? "नया स्कूल ऐप अपडेट उपलब्ध है"
+      : "App update available";
 
   return (
     <Modal
@@ -87,35 +98,44 @@ export function AndroidSchoolAppUpdate({ online }: { online: boolean }) {
         if (!update.updateRequired) setUpdate(null);
       }}
     >
-      <AppScreen>
-        <View style={{ marginTop: 40 }}>
-          <AppCard
+      <AppScreen
+        header={
+          <ModalHeader
             title={title}
-            subtitle={`${isHindi ? "वर्तमान" : "Current"}: ${Constants.expoConfig?.version ?? "Unknown"} · ${isHindi ? "नवीनतम" : "Latest"}: ${update.latestVersion}`}
-          >
-            <Text>{(update.sizeBytes / 1048576).toFixed(1)} MB</Text>
-            {update.releaseNotes.map((note, index) => (
-              <Text key={index}>• {note}</Text>
-            ))}
-            <Text>
-              {isHindi
-                ? "स्कूल डाउनलोड पृष्ठ खोलें और Android स्थापना निर्देशों का पालन करें।"
-                : "Open the school download page and follow Android’s installation prompts. Contact your school if you need help."}
-            </Text>
-            {message ? <Text accessibilityRole="alert">{message}</Text> : null}
-            <AppButton
-              label={isHindi ? "अभी अपडेट करें" : "Update now"}
-              onPress={() =>
-                void Linking.openURL(update.downloadUrl).catch(() =>
-                  setMessage(isHindi ? "डाउनलोड पृष्ठ नहीं खुल सका।" : "Could not open the download page."),
-                )
-              }
-            />
-            {!update.updateRequired ? (
-              <AppButton label={isHindi ? "बाद में" : "Later"} variant="ghost" onPress={() => setUpdate(null)} />
-            ) : null}
-          </AppCard>
-        </View>
+            subtitle={`${isHindi ? "वर्तमान" : "Current"} v${Constants.expoConfig?.version ?? "?"} · ${isHindi ? "नवीनतम" : "Latest"} v${update.latestVersion} · ${(update.sizeBytes / 1048576).toFixed(1)} MB`}
+            onClose={update.updateRequired ? undefined : () => setUpdate(null)}
+          />
+        }
+      >
+        <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+            <DownloadCloud size={20} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+            <AppText variant="rowTitle">
+              {isHindi ? "रिलीज़ विवरण" : "Release notes"}
+            </AppText>
+          </View>
+          {update.releaseNotes.map((note, index) => (
+            <AppText key={index} variant="body" tone="secondary">
+              • {note}
+            </AppText>
+          ))}
+          {message ? (
+            <AppText variant="meta" color={colors.error} accessibilityRole="alert">
+              {message}
+            </AppText>
+          ) : null}
+          <PrimaryButton
+            label={isHindi ? "अभी अपडेट करें" : "Update now"}
+            onPress={() =>
+              void Linking.openURL(update.downloadUrl).catch(() =>
+                setMessage(isHindi ? "डाउनलोड पृष्ठ नहीं खुल सका।" : "Could not open download page."),
+              )
+            }
+          />
+          {!update.updateRequired ? (
+            <SecondaryButton label={isHindi ? "बाद में" : "Later"} onPress={() => setUpdate(null)} />
+          ) : null}
+        </SurfaceGroup>
       </AppScreen>
     </Modal>
   );

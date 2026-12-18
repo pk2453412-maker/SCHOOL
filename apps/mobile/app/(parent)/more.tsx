@@ -1,93 +1,131 @@
 import React from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { Bell, Bus, Calendar, FileText, HelpCircle, LogOut, Settings, Shield } from "lucide-react-native";
-import { QuickActionGrid } from "@/components/cards/domain-cards";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  Bell,
+  Building2,
+  Bus,
+  Calendar,
+  FileText,
+  HelpCircle,
+  LogOut,
+  MessageSquare,
+  Settings,
+  Shield,
+  Users,
+} from "lucide-react-native";
+import { getMobilePublicEnvironment } from "@/config/public-env";
+import {
+  AppHeader,
+  AppScreen,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  SectionHeader,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function ParentMoreScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
+  const brandedApp = getMobilePublicEnvironment().brandedApp;
 
   return (
     <AppScreen header={<AppHeader title={t("More")} subtitle={bootstrap?.school.name} />}>
-      <AppCard title="Family Services">
-        <QuickActionGrid
-          actions={[
-            {
-              key: "leave",
-              label: t("Leave"),
-              icon: <Calendar size={18} color={colors.accent} />,
-              onPress: () => router.push("/(parent)/leave"),
-            },
-            {
-              key: "meetings",
-              label: "PTM Meetings",
-              icon: <Calendar size={18} color={colors.accent} />,
-              onPress: () => router.push("/(parent)/meetings"),
-            },
-            {
-              key: "transport",
-              label: "Transport & Hostel",
-              icon: <Bus size={18} color={colors.accent} />,
-              onPress: () => router.push("/(parent)/transport-hostel"),
-            },
-            {
-              key: "docs",
-              label: t("Documents"),
-              icon: <FileText size={18} color={colors.accent} />,
-              onPress: () => router.push("/(parent)/documents"),
-            },
-            {
-              key: "reqs",
-              label: "Support Requests",
-              icon: <HelpCircle size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/requests"),
-            },
-            {
-              key: "notif",
-              label: t("Notifications"),
-              icon: <Bell size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/notifications"),
-            },
-            {
-              key: "sec",
-              label: "Security",
-              icon: <Shield size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/security"),
-            },
-            {
-              key: "settings",
-              label: "Settings",
-              icon: <Settings size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/settings"),
-            },
-          ]}
-        />
-      </AppCard>
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Family Services" />
+        <SurfaceGroup>
+          <ListRow
+            title={t("Messages")}
+            leading={<MessageSquare size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(parent)/messages")}
+          />
+          <ListRow
+            title={t("Leave")}
+            leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(parent)/leave")}
+          />
+          <ListRow
+            title="PTM Meetings"
+            leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(parent)/meetings")}
+          />
+          <ListRow
+            title="Transport & Hostel"
+            leading={<Bus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(parent)/transport-hostel")}
+          />
+          <ListRow
+            title={t("Documents")}
+            leading={<FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            showDivider={false}
+            onPress={() => router.push("/(parent)/documents")}
+          />
+        </SurfaceGroup>
+      </View>
 
-      <View style={{ gap: 10 }}>
-        <AppButton
-          label={t("Switch school")}
-          variant="secondary"
-          onPress={() => router.push("/(workspace)/select")}
-        />
-        <AppButton
-          label={t("Sign out")}
-          variant="danger"
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title={t("Account")} />
+        <SurfaceGroup>
+          {!brandedApp || (bootstrap?.workspaces.availableRoles.length ?? 0) > 1 ? (
+            <ListRow
+              title={t("Workspaces & Context")}
+              leading={<Building2 size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(workspace)/select")}
+            />
+          ) : null}
+          <ListRow
+            title={t("Notifications")}
+            leading={<Bell size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/notifications")}
+          />
+          <ListRow
+            title={t("Requests")}
+            leading={<HelpCircle size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/requests")}
+          />
+          <ListRow
+            title={t("Security")}
+            leading={<Shield size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/security")}
+          />
+          <ListRow
+            title={t("Settings")}
+            leading={<Settings size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            showDivider={false}
+            onPress={() => router.push("/(shared)/settings")}
+          />
+        </SurfaceGroup>
+      </View>
+
+      <SurfaceGroup>
+        <ListRow
+          title={t("Sign out")}
+          destructive
+          leading={<LogOut size={17} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />}
+          showDivider={false}
           onPress={async () => {
             await performSecureLogout();
-            router.replace("/(auth)/school-select");
+            router.replace(getFallbackRouteForUnauthenticated());
           }}
-          icon={<LogOut size={16} color="#FFFFFF" />}
         />
-      </View>
+      </SurfaceGroup>
     </AppScreen>
   );
 }

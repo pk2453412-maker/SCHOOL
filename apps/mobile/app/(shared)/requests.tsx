@@ -1,11 +1,26 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  AppText,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  PrimaryButton,
+  ScreenHeader,
+  SectionHeader,
+  SelectInput,
+  StatusIndicator,
+  SurfaceGroup,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface ServiceRequestItem {
   id: string;
@@ -18,24 +33,26 @@ interface ServiceRequestItem {
 }
 
 const CATEGORIES = [
-  "GENERAL_SUPPORT",
-  "ACADEMIC_ENQUIRY",
-  "FEE_ENQUIRY",
-  "DOCUMENT_REQUEST",
-  "ATTENDANCE_CORRECTION",
-  "PROFILE_CORRECTION",
-  "TECHNICAL_ISSUE",
+  { label: "General support", value: "GENERAL_SUPPORT" },
+  { label: "Academic enquiry", value: "ACADEMIC_ENQUIRY" },
+  { label: "Fee enquiry", value: "FEE_ENQUIRY" },
+  { label: "Document request", value: "DOCUMENT_REQUEST" },
+  { label: "Attendance correction", value: "ATTENDANCE_CORRECTION" },
+  { label: "Profile correction", value: "PROFILE_CORRECTION" },
+  { label: "Technical issue", value: "TECHNICAL_ISSUE" },
 ] as const;
 
 export default function ServiceRequestsScreen() {
   const queryClient = useQueryClient();
-  const { colors, radius } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAppLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("GENERAL_SUPPORT");
+  const [category, setCategory] = useState<string>("GENERAL_SUPPORT");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const requestsQuery = useQuery({
     queryKey: ["service-requests", epoch],
@@ -58,6 +75,7 @@ export default function ServiceRequestsScreen() {
       setSubject("");
       setDescription("");
       setFormError(null);
+      setToast("Request submitted.");
       void queryClient.invalidateQueries({ queryKey: ["service-requests"] });
     },
     onError: (err) => setFormError(err instanceof Error ? err.message : "Could not submit request."),
@@ -69,72 +87,82 @@ export default function ServiceRequestsScreen() {
     <AppScreen
       refreshing={requestsQuery.isRefetching}
       onRefresh={() => void requestsQuery.refetch()}
-      header={<AppHeader title="Support & Service Requests" showBack />}
+      header={<ScreenHeader title="Requests" showBack />}
     >
-      <AppCard title="New Request">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {CATEGORIES.map((cat) => {
-            const active = cat === category;
-            return (
-              <Pressable
-                key={cat}
-                onPress={() => setCategory(cat)}
-                style={{
-                  borderWidth: 1,
-                  borderColor: active ? colors.accent : colors.border,
-                  backgroundColor: active ? colors.accentSoft : colors.surfaceMuted,
-                  borderRadius: radius.pill,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: "600", color: active ? colors.accent : colors.text }}>
-                  {cat.replace(/_/g, " ")}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <AppInput label="Subject" value={subject} onChangeText={setSubject} placeholder="Brief summary" />
-        <AppInput
-          label="Description"
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Describe your request clearly"
-          multiline
-          numberOfLines={3}
-        />
-        {formError ? <Text style={{ fontSize: 12, color: colors.danger }}>{formError}</Text> : null}
-        <AppButton
-          label="Submit Request"
-          loading={submitReq.isPending}
-          onPress={() => {
-            if (!subject.trim() || !description.trim()) {
-              setFormError("Enter both a subject and description.");
-              return;
-            }
-            submitReq.mutate();
-          }}
-        />
-      </AppCard>
+      <Toast message={toast} tone="success" onDismiss={() => setToast(null)} />
 
-      {requestsQuery.isLoading ? (
-        <AppSkeleton lines={4} height={48} />
-      ) : requestsQuery.isError ? (
-        <AppErrorState message="Failed to load submitted requests." onRetry={() => void requestsQuery.refetch()} />
-      ) : list.length === 0 ? (
-        <AppEmptyState title="No requests yet" description="Your submitted support enquiries and correction requests will show here." />
-      ) : (
-        list.map((req) => (
-          <AppCard
-            key={req.id}
-            title={req.subject}
-            subtitle={`${req.category.replace(/_/g, " ")} • ${req.status}`}
-          >
-            <Text style={{ fontSize: 13, color: colors.textSecondary }}>{req.description}</Text>
-          </AppCard>
-        ))
-      )}
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title={t("New Request")} />
+        <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+          <SelectInput
+            label="Category"
+            value={category}
+            options={CATEGORIES.map((c) => ({ label: c.label, value: c.value }))}
+            onSelect={setCategory}
+          />
+          <TextInputField
+            label="Subject"
+            required
+            value={subject}
+            onChangeText={setSubject}
+            placeholder="Short summary"
+          />
+          <TextInputField
+            label="Details"
+            required
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Describe what needs attention"
+            multiline
+            numberOfLines={3}
+          />
+          {formError ? (
+            <AppText variant="micro" color={colors.error} accessibilityLiveRegion="polite">
+              {formError}
+            </AppText>
+          ) : null}
+          <PrimaryButton
+            label={t("Submit")}
+            loading={submitReq.isPending}
+            onPress={() => {
+              if (!subject.trim() || !description.trim()) {
+                setFormError("Enter subject and details.");
+                return;
+              }
+              submitReq.mutate();
+            }}
+          />
+        </SurfaceGroup>
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Submitted" />
+        {requestsQuery.isLoading ? (
+          <ListSkeleton rows={3} />
+        ) : requestsQuery.isError ? (
+          <ApiQueryErrorState error={requestsQuery.error} onRetry={() => void requestsQuery.refetch()} />
+        ) : list.length === 0 ? (
+          <EmptyState title="No requests yet" />
+        ) : (
+          <SurfaceGroup>
+            {list.map((req, idx) => (
+              <ListRow
+                key={req.id}
+                title={req.subject}
+                subtitle={`${req.category.replace(/_/g, " ")} · ${new Date(req.createdAt).toLocaleDateString()}`}
+                trailing={
+                  <StatusIndicator
+                    label={req.status}
+                    tone={req.status === "RESOLVED" || req.status === "CLOSED" ? "success" : "info"}
+                    showIcon={false}
+                  />
+                }
+                showDivider={idx < list.length - 1}
+              />
+            ))}
+          </SurfaceGroup>
+        )}
+      </View>
     </AppScreen>
   );
 }

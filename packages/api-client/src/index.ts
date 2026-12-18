@@ -225,6 +225,7 @@ export interface MobileBootstrapPayload {
       }>;
     };
     roleNames: string[];
+    roleKeys?: string[];
   };
   capabilities: {
     permissions: string[];
@@ -311,7 +312,7 @@ export const MOBILE_ENDPOINTS = {
   verifyQr: "/api/v1/mobile/qr/verify",
   notificationsMe: "/api/v1/me/notifications",
   documentsMe: "/api/v1/me/documents",
-  dashboard: (role: "student" | "parent" | "teacher" | "employee" | "admin") =>
+  dashboard: (role: "student" | "parent" | "teacher" | "employee" | "admin" | "principal") =>
     `/api/v1/mobile/dashboards/${role}` as const,
   studentCampus: "/api/v1/mobile/student/campus",
   studentHomeworkUpload: (assignmentId: string) =>

@@ -6,7 +6,28 @@ export const config = {
   matcher: ["/((?!_next/static|_next/image|marketing/images/|favicon.ico|robots.txt|sitemap.xml).*)"],
 };
 
+function isPrivateIpv4Hostname(hostname: string): boolean {
+  const parts = hostname.split(".").map(Number);
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
+    return false;
+  }
+  return (
+    parts[0] === 10 ||
+    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    (parts[0] === 192 && parts[1] === 168)
+  );
+}
+
 export async function proxy(request: NextRequest) {
+  // The login form does not consume query parameters. Strip them before rendering so
+  // credentials pasted into a login URL cannot linger in the address bar or referrer.
+  if (request.nextUrl.pathname === "/login" && request.nextUrl.search) {
+    return NextResponse.redirect(new URL("/login", request.url), 307);
+  }
+
   const rawHost = request.headers.get("host") ?? "";
   const hostname = rawHost
     .replace(/^\[([^\]]+)\](:\d+)?$/, "$1")
@@ -26,9 +47,21 @@ export async function proxy(request: NextRequest) {
   };
 
   const platformCategory = classifyPlatformHostname(hostname, platform);
-  if (platformCategory !== "UNKNOWN_HOST") {
+  const isDevLocalIpOrLoopback =
+    process.env.NODE_ENV === "development" &&
+    (hostname === "127.0.0.1" || hostname === "::1" || isPrivateIpv4Hostname(hostname));
+  const resolvedPlatformCategory =
+    platformCategory !== "UNKNOWN_HOST"
+      ? platformCategory
+      : isDevLocalIpOrLoopback
+        ? request.nextUrl.pathname.startsWith("/api/")
+          ? "API"
+          : "MARKETING"
+        : "UNKNOWN_HOST";
+
+  if (resolvedPlatformCategory !== "UNKNOWN_HOST") {
     const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-arclivo-host-category", platformCategory);
+    requestHeaders.set("x-arclivo-host-category", resolvedPlatformCategory);
     requestHeaders.delete("x-arclivo-public-hostname");
     requestHeaders.delete("x-arclivo-public-school-id");
     requestHeaders.delete("x-arclivo-public-school-slug");

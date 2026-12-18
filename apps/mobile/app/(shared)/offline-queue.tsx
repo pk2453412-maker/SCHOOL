@@ -1,16 +1,28 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { RefreshCw, Trash2 } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
 import { runOfflineSynchronization } from "@/offline/sync-engine";
-import { AppEmptyState, OfflineSyncIndicator } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  OfflineSyncIndicator,
+  PrimaryButton,
+  ScreenHeader,
+  SecondaryButton,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function OfflineQueueScreen() {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const operations = useOfflineQueueStore((s) => s.operations);
   const lastSyncedAt = useOfflineQueueStore((s) => s.lastSuccessfulSyncAt);
@@ -36,12 +48,14 @@ export default function OfflineQueueScreen() {
     setSummary(
       res.error
         ? res.error
-        : `Attempted ${res.attempted} • Synced ${res.synced} • Conflicts ${res.conflicts} • Rejected ${res.rejected}`,
+        : `Attempted ${res.attempted} · Synced ${res.synced} · Conflicts ${res.conflicts}`,
     );
   };
 
   return (
-    <AppScreen header={<AppHeader title="Offline Drafts & Sync Queue" showBack />}>
+    <AppScreen header={<ScreenHeader title="Offline Queue" showBack />}>
+      <Toast message={summary} tone="info" onDismiss={() => setSummary(null)} />
+
       <OfflineSyncIndicator
         pendingCount={pendingCount}
         conflictCount={conflictCount}
@@ -50,75 +64,88 @@ export default function OfflineQueueScreen() {
         onSyncNow={handleSync}
       />
 
-      {summary ? (
-        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accent }}>{summary}</Text>
-      ) : null}
-
-      <View style={{ flexDirection: "row", gap: 10 }}>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
-          <AppButton
-            label="Synchronize Now"
-            onPress={handleSync}
+          <PrimaryButton
+            label="Sync now"
+            compact
+            onPress={() => void handleSync()}
             loading={isSyncing}
-            icon={<RefreshCw size={15} color={colors.accentForeground} />}
+            icon={<RefreshCw size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
           />
         </View>
         {bootstrap ? (
           <View style={{ flex: 1 }}>
-            <AppButton
-              label="Clear Synced"
-              variant="secondary"
+            <SecondaryButton
+              label="Clear synced"
+              compact
               onPress={() => clearSynced(bootstrap.user.id, bootstrap.school.id)}
-              icon={<Trash2 size={15} color={colors.text} />}
+              icon={<Trash2 size={15} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           </View>
         ) : null}
       </View>
 
-      {scopedOps.length === 0 ? (
-        <AppEmptyState
-          title="No queued offline drafts"
-          description="Only low-risk drafts (homework drafts and attendance drafts) are queued offline. Payments, approvals, and final submissions require a live connection."
-        />
-      ) : (
-        scopedOps.map((op) => (
-          <AppCard
-            key={op.localOperationId}
-            title={op.operationType === "HOMEWORK_DRAFT" ? "Homework Draft" : "Class Attendance Draft"}
-            subtitle={`Status: ${op.status} • Expected v${op.expectedVersion}`}
-          >
-            <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-              Idempotency: {op.idempotencyKey}
-            </Text>
-            {op.lastError ? (
-              <Text style={{ fontSize: 12, color: colors.danger }}>{op.lastError}</Text>
-            ) : null}
-            {op.status === "CONFLICT" ? (
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    label="Discard Local Draft"
-                    variant="outline"
-                    onPress={() => cancelOperation(op.localOperationId)}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    label={`Retry v${op.serverVersion ?? op.expectedVersion}`}
-                    onPress={() => requeueOperation(op.localOperationId, op.serverVersion)}
-                  />
-                </View>
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Draft operations" />
+        {scopedOps.length === 0 ? (
+          <EmptyState
+            title="No queued offline drafts"
+            description="Drafts stay local until connectivity returns."
+          />
+        ) : (
+          <SurfaceGroup>
+            {scopedOps.map((op, idx) => (
+              <View key={op.localOperationId}>
+                <ListRow
+                  title={op.operationType === "HOMEWORK_DRAFT" ? "Homework Draft" : "Attendance Draft"}
+                  subtitle={`v${op.expectedVersion}${op.lastError ? ` · ${op.lastError}` : ""}`}
+                  trailing={
+                    <StatusIndicator
+                      label={op.status}
+                      tone={
+                        op.status === "CONFLICT"
+                          ? "warning"
+                          : op.status === "REJECTED"
+                            ? "error"
+                            : "info"
+                      }
+                      showIcon={false}
+                    />
+                  }
+                  showDivider={idx < scopedOps.length - 1}
+                />
+                {op.status === "CONFLICT" ? (
+                  <View style={{ flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                    <View style={{ flex: 1 }}>
+                      <SecondaryButton
+                        label="Discard"
+                        compact
+                        onPress={() => cancelOperation(op.localOperationId)}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <PrimaryButton
+                        label={`Retry v${op.serverVersion ?? op.expectedVersion}`}
+                        compact
+                        onPress={() => requeueOperation(op.localOperationId, op.serverVersion)}
+                      />
+                    </View>
+                  </View>
+                ) : op.status === "LOCAL_DRAFT" || op.status === "REJECTED" ? (
+                  <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                    <SecondaryButton
+                      label="Remove draft"
+                      compact
+                      onPress={() => cancelOperation(op.localOperationId)}
+                    />
+                  </View>
+                ) : null}
               </View>
-            ) : op.status === "LOCAL_DRAFT" || op.status === "REJECTED" ? (
-              <AppButton
-                label="Remove Draft"
-                variant="secondary"
-                onPress={() => cancelOperation(op.localOperationId)}
-              />
-            ) : null}
-          </AppCard>
-        ))
-      )}
+            ))}
+          </SurfaceGroup>
+        )}
+      </View>
     </AppScreen>
   );
 }

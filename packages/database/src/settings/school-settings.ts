@@ -41,5 +41,18 @@ export const schoolSettingsSchema = z
       })
       .strict()
       .optional(),
+    websitePortal: z
+      .object({
+        mobileReviewedAt: z.string().max(64).nullable().optional(),
+        wizardState: z
+          .record(
+            z.string().max(64),
+            z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]),
+          )
+          .nullable()
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();

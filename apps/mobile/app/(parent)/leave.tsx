@@ -1,18 +1,28 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { LeaveRequestForm } from "@/components/forms/learning-attendance-widgets";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function ParentLeaveScreen() {
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
   const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
@@ -26,6 +36,7 @@ export default function ParentLeaveScreen() {
   const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
   const [reason, setReason] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ["parent-child-leave", selectedChildId, epoch],
@@ -57,6 +68,7 @@ export default function ParentLeaveScreen() {
     onSuccess: () => {
       setReason("");
       setFormError(null);
+      setToast("Leave request submitted.");
       void queryClient.invalidateQueries({ queryKey: ["parent-child-leave"] });
     },
     onError: (err) => {
@@ -72,11 +84,13 @@ export default function ParentLeaveScreen() {
         { id: "OTHER", name: "Other" },
       ];
 
+  const apps = query.data?.applications ?? [];
+
   return (
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Student Leave Requests" subtitle={activeChild?.fullName} showBack />}
+      header={<ScreenHeader title="Leave requests" subtitle={activeChild?.fullName} showBack />}
     >
       <ChildSwitcher
         childrenList={childrenList}
@@ -84,13 +98,12 @@ export default function ParentLeaveScreen() {
         onSelectChild={setSelectedChildId}
       />
 
+      <Toast message={toast} tone="success" onDismiss={() => setToast(null)} />
+
       {!activeChild ? (
-        <AppEmptyState
-          title="No verified child selected"
-          description="Select a verified child above to view or submit school leave applications."
-        />
+        <EmptyState title="Select a student above" />
       ) : (
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: spacing.lg }}>
           <LeaveRequestForm
             categories={categories}
             selectedCategoryId={categoryId}
@@ -103,7 +116,7 @@ export default function ParentLeaveScreen() {
             onChangeReason={setReason}
             onSubmit={() => {
               if (!reason.trim()) {
-                setFormError("Provide a reason for review.");
+                setFormError("Enter a reason for review.");
                 return;
               }
               submitLeave.mutate();
@@ -112,29 +125,34 @@ export default function ParentLeaveScreen() {
             error={formError}
           />
 
-          <AppCard title="Leave Request History" subtitle="Decisions require teacher/admin approval">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="History" />
             {query.isLoading ? (
-              <AppSkeleton lines={3} height={36} />
+              <ListSkeleton rows={3} />
             ) : query.isError ? (
-              <AppErrorState message="Could not load leave applications." />
-            ) : !(query.data?.applications?.length ?? 0) ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                No leave requests submitted for this student yet.
-              </Text>
+              <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
+            ) : apps.length === 0 ? (
+              <EmptyState title="No leave requests submitted" />
             ) : (
-              <View style={{ gap: 8 }}>
-                {query.data!.applications!.map((app) => (
-                  <AppCard
+              <SurfaceGroup>
+                {apps.map((app, idx) => (
+                  <ListRow
                     key={app.id}
-                    title={`${app.startDate.slice(0, 10)} to ${app.endDate.slice(0, 10)}`}
-                    subtitle={`Status: ${app.status}`}
-                  >
-                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>{app.reason}</Text>
-                  </AppCard>
+                    title={`${app.startDate.slice(0, 10)} – ${app.endDate.slice(0, 10)}`}
+                    subtitle={app.reason}
+                    trailing={
+                      <StatusIndicator
+                        label={app.status}
+                        tone={app.status === "APPROVED" ? "success" : app.status === "REJECTED" ? "error" : "warning"}
+                        showIcon={false}
+                      />
+                    }
+                    showDivider={idx < apps.length - 1}
+                  />
                 ))}
-              </View>
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
         </View>
       )}
     </AppScreen>

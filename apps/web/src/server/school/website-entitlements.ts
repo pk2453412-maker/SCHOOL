@@ -51,32 +51,32 @@ export async function getWebsiteEntitlementsInTransaction(
   tx: Prisma.TransactionClient,
   schoolId: string,
 ): Promise<WebsiteEntitlementSummary> {
-  const [subscription, featureDefs, overrides, websiteCount, pageCount, storageAggregate] =
-    await Promise.all([
-      tx.schoolSubscription.findFirst({
-        where: { schoolId },
-        orderBy: { createdAt: "desc" },
-        include: {
-          planVersion: {
-            include: { plan: { select: { code: true } } },
-          },
-        },
-      }),
-      tx.featureDefinition.findMany({
-        where: { key: { in: ["website-builder", "custom-domains", "premium-website-components"] } },
-        select: { id: true, key: true, defaultEnabled: true },
-      }),
-      tx.schoolFeatureOverride.findMany({
-        where: { schoolId },
-        select: { featureId: true, enabled: true },
-      }),
-      tx.website.count({ where: { schoolId } }),
-      tx.websitePage.count({ where: { schoolId, status: { not: "ARCHIVED" } } }),
-      tx.fileAsset.aggregate({
-        where: { schoolId, lifecycleStatus: { in: ["UPLOADING", "ACTIVE"] } },
-        _sum: { sizeBytes: true },
-      }),
-    ]);
+  // Run transaction queries sequentially to avoid single-client `pg` query interleaving inside $transaction.
+  const subscription = await tx.schoolSubscription.findFirst({
+    where: { schoolId },
+    orderBy: { createdAt: "desc" },
+    include: {
+      planVersion: {
+        include: { plan: { select: { code: true } } },
+      },
+    },
+  });
+  const featureDefs =
+    (await tx.featureDefinition.findMany({
+      where: { key: { in: ["website-builder", "custom-domains", "premium-website-components"] } },
+      select: { id: true, key: true, defaultEnabled: true },
+    })) ?? [];
+  const overrides =
+    (await tx.schoolFeatureOverride.findMany({
+      where: { schoolId },
+      select: { featureId: true, enabled: true },
+    })) ?? [];
+  const websiteCount = await tx.website.count({ where: { schoolId } });
+  const pageCount = await tx.websitePage.count({ where: { schoolId, status: { not: "ARCHIVED" } } });
+  const storageAggregate = await tx.fileAsset.aggregate({
+    where: { schoolId, lifecycleStatus: { in: ["UPLOADING", "ACTIVE"] } },
+    _sum: { sizeBytes: true },
+  });
 
   const overrideById = new Map(overrides.map((item) => [item.featureId, item.enabled]));
   const featureOverride = (key: string): boolean | undefined => {

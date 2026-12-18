@@ -27,6 +27,7 @@ import {
   listContactEnquiries,
 } from "@/server/cms/admissions-intake.service";
 import { SchoolWebsiteShell } from "@/components/website-builder/SchoolWebsiteShell";
+import { SchoolCmsCollectionBanner } from "@/components/cms/SchoolCmsCollectionBanner";
 import {
   SchoolCmsPortalClient,
   type CmsPortalSectionMode,
@@ -267,6 +268,7 @@ export async function SchoolCmsPortalView({
                 </div>
               }
             />
+            <SchoolCmsCollectionBanner mode={mode} basePath={basePath} />
             <SchoolCmsPortalClient
               mode={mode}
               basePath={basePath}

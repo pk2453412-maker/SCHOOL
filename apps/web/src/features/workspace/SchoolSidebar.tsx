@@ -18,6 +18,7 @@ export function SchoolSidebar({
   recentPaths,
   onToggleFavorite,
   onNavigate,
+  websiteSummary,
 }: {
   branding: ClientSchoolWorkspaceData["branding"];
   branchName: string | null;
@@ -30,6 +31,7 @@ export function SchoolSidebar({
   recentPaths: string[];
   onToggleFavorite?: (moduleKey: string) => void;
   onNavigate?: () => void;
+  websiteSummary?: ClientSchoolWorkspaceData["websiteSummary"];
 }) {
   return (
     <div className="flex h-full flex-col bg-card">
@@ -67,6 +69,7 @@ export function SchoolSidebar({
         recentPaths={recentPaths}
         onToggleFavorite={onToggleFavorite}
         onNavigate={onNavigate}
+        websiteSummary={websiteSummary}
       />
 
       {!collapsed && (

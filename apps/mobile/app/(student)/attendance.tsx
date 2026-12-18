@@ -1,14 +1,21 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
-import { DashboardMetricCard } from "@/components/cards/domain-cards";
-import { AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { AttendanceCalendar, type AttendanceDayStatus } from "@/components/forms/learning-attendance-widgets";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  MetricTile,
+  ScreenHeader,
+  ScreenSkeleton,
+  SecondaryButton,
+  SectionHeader,
+  useAppTheme,
+} from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface StudentAttendancePayload {
   recordedDays: number;
@@ -24,7 +31,8 @@ interface StudentAttendancePayload {
 
 export default function StudentAttendanceScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
+  const { t } = useAppLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const query = useQuery({
@@ -42,47 +50,33 @@ export default function StudentAttendanceScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="My Attendance" subtitle="Read-only verified register" showBack />}
+      header={<ScreenHeader title={t("Attendance")} showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={5} height={38} />
+        <ScreenSkeleton />
       ) : query.isError ? (
-        <AppErrorState
-          message={query.error instanceof Error ? query.error.message : "Could not load attendance."}
-          onRetry={() => void query.refetch()}
-        />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : data ? (
-        <View style={{ gap: 14 }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <DashboardMetricCard
-              label="Attendance %"
-              value={pct !== null ? `${pct}%` : "-"}
+        <View style={{ gap: spacing.lg }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            <MetricTile
+              label="Attendance"
+              value={pct !== null ? `${pct}%` : "–"}
               tone="success"
             />
-            <DashboardMetricCard label="Present Days" value={present} tone="success" />
-            <DashboardMetricCard
-              label="Confirmed Absent"
-              value={data.counts?.ABSENT ?? 0}
-              tone="danger"
-            />
-            <DashboardMetricCard
-              label="Unmarked Days"
-              value={data.unmarkedDays}
-              hint="Not counted absent"
-            />
+            <MetricTile label="Present" value={present} tone="success" />
+            <MetricTile label="Absent" value={data.counts?.ABSENT ?? 0} tone="error" />
+            <MetricTile label="Unmarked" value={data.unmarkedDays} />
           </View>
 
-          <AppCard title="Monthly Register">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Register" />
             <AttendanceCalendar days={data.days ?? []} />
-            <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-              Official attendance records cannot be modified directly on mobile. Submit a correction request for staff review if needed.
-            </Text>
-            <AppButton
-              label="Request Attendance Correction"
-              variant="secondary"
+            <SecondaryButton
+              label="Request correction"
               onPress={() => router.push("/(shared)/requests")}
             />
-          </AppCard>
+          </View>
         </View>
       ) : null}
     </AppScreen>

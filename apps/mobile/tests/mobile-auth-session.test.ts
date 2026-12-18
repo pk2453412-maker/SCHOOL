@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { createMobileApiClient } from "@/api/session-client";
 import { mobileQueryClient } from "@/api/query-client";
-import { clearRefreshTokenSecurely, readRefreshTokenSecurely, saveRefreshTokenSecurely } from "@/security/secure-storage";
+import {
+  clearRefreshTokenSecurely,
+  readRefreshTokenSecurely,
+  readSelectedSchoolCode,
+  saveRefreshTokenSecurely,
+  saveSelectedSchoolCode,
+} from "@/security/secure-storage";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
 import { THREE_DEMO_SCHOOLS } from "@/features/demo/three-school-fixtures";
@@ -110,5 +116,72 @@ describe("mobile authentication and refresh token lifecycle", () => {
     // Attempt to select another school's or unrelated student's ID must be rejected
     useAuthStore.getState().setSelectedChildId("stu-aarav-unauthorized");
     expect(useAuthStore.getState().selectedChildId).toBe("stu-ananya");
+  });
+
+  it("parses the public discovery response and preserves a no-match result", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      new Response(
+        JSON.stringify({
+          school: {
+            name: "Sunrise Public School",
+            schoolCode: "SUNRISE",
+            logoUrl: null,
+            supportedLoginMethods: ["school-code", "email"],
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    const client = createMobileApiClient(fetcher);
+
+    await expect(client.discoverSchool("SUNRISE")).resolves.toMatchObject({
+      schoolCode: "SUNRISE",
+      name: "Sunrise Public School",
+    });
+
+    fetcher.mockResolvedValueOnce(
+      new Response(JSON.stringify({ school: null }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await expect(client.discoverSchool("UNKNOWN")).resolves.toBeNull();
+  });
+
+  it("returns actionable discovery errors for backend and network failures", async () => {
+    const unavailable = createMobileApiClient(
+      vi.fn<typeof fetch>(async () =>
+        new Response(JSON.stringify({ error: "School discovery is unavailable" }), {
+          status: 503,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
+    await expect(unavailable.discoverSchool("SUNRISE")).rejects.toMatchObject({
+      status: 503,
+      message: "School discovery is unavailable",
+    });
+
+    const network = createMobileApiClient(
+      vi.fn<typeof fetch>(async () => {
+        throw new TypeError("network down");
+      }),
+    );
+    await expect(network.discoverSchool("SUNRISE")).rejects.toMatchObject({
+      status: 0,
+      code: "NETWORK_UNREACHABLE",
+    });
+  });
+
+  it("preserves the selected school code across an auth reset", async () => {
+    await saveSelectedSchoolCode("sunrise");
+    useAuthStore.getState().setAccessToken("access-token");
+    useAuthStore.getState().setBootstrap(THREE_DEMO_SCHOOLS.SUNRISE.bootstrap);
+
+    useAuthStore.getState().resetAll();
+
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(useAuthStore.getState().bootstrap).toBeNull();
+    await expect(readSelectedSchoolCode()).resolves.toBe("SUNRISE");
   });
 });

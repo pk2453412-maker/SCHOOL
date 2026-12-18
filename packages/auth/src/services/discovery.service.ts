@@ -15,6 +15,7 @@ function getAuthPrisma(): PrismaClient {
     connectionString: env.AUTH_RESOLVER_DATABASE_URL,
     max: 5,
     connectionTimeoutMillis: 1500,
+    options: "-c timezone=UTC",
   });
   return new PrismaClient({ adapter: new PrismaPg(pool) });
 }
@@ -48,8 +49,9 @@ export async function discoverPublicSchool(input: unknown): Promise<PublicSchool
       | null = null;
 
     if (parsed.schoolCode) {
+      const normalizedSchoolCode = parsed.schoolCode.trim().toUpperCase();
       const found = await prisma.school.findFirst({
-        where: { schoolCode: parsed.schoolCode, status: { in: ["TRIAL", "ACTIVE", "PENDING"] } },
+        where: { schoolCode: normalizedSchoolCode, status: { in: ["TRIAL", "ACTIVE", "PENDING"] } },
         select: {
           id: true,
           name: true,

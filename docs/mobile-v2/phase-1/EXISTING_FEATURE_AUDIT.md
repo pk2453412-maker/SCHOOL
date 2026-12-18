@@ -1,0 +1,31 @@
+# Existing Mobile Feature Audit (Phase 1)
+
+## Audit Classification Legend
+- **Implemented and verified**: Connected to real ERP backend routes and verified via live E2E or automated tests.
+- **Implemented and repaired (was broken)**: Existing feature had runtime/contract/auth defects diagnosed and fixed in Phase 1.
+- **Partially implemented**: Working on existing backend endpoints; scheduled for expanded role workflows in Phases 3–8.
+- **Requires external configuration**: Code complete; depends on external service keys/builds (FCM/APNs credentials, Razorpay/Cashfree keys, native EAS build, or attached physical device).
+
+## Feature Inventory & Status
+| Feature / Area | Route / Module | Classification | Pre-Phase 1 Issue / Current Verified State |
+| --- | --- | --- | --- |
+| Environment & URL config | `src/config/public-env.ts`, `environment.ts` | Implemented and verified | Validates HTTP (dev-only) vs HTTPS (staging/prod), rejects loopback/LAN IPs in prod, validates white-label lock config. |
+| School discovery (`SPS-DEMO-001`) | `app/(auth)/school-select.tsx`, `POST /api/auth/discover` | Implemented and repaired | Backend `discoverPublicSchool()` did not trim/uppercase lowercase school codes (`sps-demo-001` failed `404`). Fixed in `packages/auth/src/services/discovery.service.ts`. Live HTTP `200` verified. |
+| Login & token issuance | `app/(auth)/login.tsx`, `POST /api/v1/mobile/auth/login` | Implemented and repaired | `arclivo_auth` role threw PostgreSQL `42501: permission denied for table audit_logs` on `prisma.auditLog.create` (`RETURNING *` without `SELECT` grant). Replaced with SQL `INSERT` without `RETURNING` (`recordAuthAuditLog`). All 9 seeded roles verified `200`. |
+| Session refresh & revocation | `src/api/session-client.ts`, `POST /api/v1/mobile/auth/refresh` | Implemented and repaired | Refresh token replay & workspace switches also hit `audit_logs` `SELECT` `42501`. Fixed in `session.service.ts` and `workspace.service.ts`; stale refresh replay now cleanly returns `401 SESSION_EXPIRED`. Single-flight refresh lock verified. |
+| Two-factor auth & recovery | `app/(auth)/{two-factor,forgot-password,activate}.tsx` | Implemented and verified | Connected to `/api/v1/mobile/auth/two-factor`, `/recovery/request`, `/recovery/confirm`, `/accept-invitation`. |
+| Multi-role & workspace switcher | `app/(workspace)/select.tsx`, `role-routes.ts` | Implemented and verified | Tested live with multi-role accounts (`PRINCIPAL`, `TEACHER`, `HR_MANAGER`, `ACCOUNTANT`); switches active role, increments `workspaceEpoch`, clears stale React Query cache. |
+| Admin Overview Dashboard | `app/(admin)/index.tsx`, `/api/v1/mobile/dashboards/admin` | Implemented and verified | Loads real student/employee headcounts, attendance metrics, pending approvals, alerts, and announcements. |
+| Admin People Directory | `app/(admin)/people.tsx`, `/api/v1/school/students`, `/api/v1/school/employees` | Implemented and repaired | Handles `items` payload contract, debounced search, pagination, student/employee toggle, detail bottom sheet, and RBAC permission checks. |
+| Admin Approvals / Tasks | `app/(admin)/approvals.tsx`, `/api/v1/school/leave/applications`, `/attendance/corrections` | Implemented and verified | Real leave & attendance correction items approve/reject with confirmation dialog and optimistic-free cache invalidation. |
+| Admin Reports & Analytics | `app/(admin)/reports.tsx`, `/api/v1/school/reports` | Implemented and verified | Executes saved school reports (`/api/v1/school/reports/[id]/execute`, e.g., `Faculty & Staff Distribution Report` verified `200`) and visualizes tabular bar charts. |
+| Campus Operations Desk | `app/(admin)/operations.tsx`, `/(shared)/scanner.tsx` | Implemented and verified | Scoped to `operationalRoles` (`librarian`, `transport`, `hostel`, `inventory`, `reception`); barcode return & QR server verification integrated. |
+| Student Home, Courses, Homework, Quizzes, Results, Calendar, Campus | `app/(student)/*` | Implemented and verified | Real `/api/v1/mobile/dashboards/student`, `/api/v1/school/self-service/student/*`, `/api/v1/school/lms/*` contracts wired; Phase 4 expands interactive LMS & offline study packs. |
+| Parent Child Switcher, Academics, Fees, PTM, Transport, Docs | `app/(parent)/*` | Implemented and verified | Real `/api/v1/mobile/dashboards/parent` returned `2` verified children (`SPS-DEMO-001`), ledger, meetings, leave, and permission-scoped guardian links; Phase 5 expands fee checkout & communication. |
+| Teacher Classes, Attendance Register, Homework, Grading, Marks | `app/(teacher)/*` | Implemented and verified | Real `/api/v1/mobile/dashboards/teacher`, `/api/v1/school/attendance/students*`, `/lms/submissions`, `/teacher/marks/*` wired; Phase 6 expands rapid attendance & rubrics. |
+| Employee Self-Service, Attendance Punch, Leave, Payslips, Assets | `app/(employee)/*` | Implemented and verified | Live employee dashboard, punch, leave, tasks, payslips PDF viewer, and assets wired; Phase 7 expands staff workflows. |
+| Notifications & Preferences | `app/(shared)/notifications.tsx`, `notification-preferences.tsx` | Implemented and verified (in-app) / Requires external config (push) | In-app `/api/v1/me/notifications` & preference toggles wired; FCM/APNs push token delivery requires EAS Dev Build + vendor credentials (Phase 8). |
+| Online Fee Checkout | `app/(parent)/fees.tsx`, `/api/v1/school/payments/checkout` | Requires external configuration | Flow implemented with WebBrowser + server verify; live PSP gateway checkout requires Razorpay/Cashfree sandbox keys. |
+| Private Document Viewer | `app/(shared)/document-viewer.tsx`, `file-manager.ts` | Implemented and verified | Authenticated download into app-private cache, purged on logout, export confirmation dialog for sensitive files. |
+| Biometric App Lock & Device Security | `app/(shared)/security.tsx`, `biometric-lock.ts` | Implemented and verified | Active device sessions list, per-device revoke, sign out all devices, OS biometric prompt when enrolled. |
+| Physical Android Device Run | Expo Go / Dev Build / APK | Requires external execution | No USB/ADB Android handset attached in workspace environment; local `:3000` & `:8081` prepared for owner verification. |

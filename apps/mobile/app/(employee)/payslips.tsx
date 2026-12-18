@@ -1,14 +1,22 @@
 import React from "react";
-import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Receipt } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface PayslipItem {
   id: string;
@@ -40,54 +48,49 @@ export default function EmployeePayslipsScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={
-        <AppHeader
-          title={t("Payslips")}
-          subtitle="Private personal salary records only"
-          showBack
-        />
-      }
+      header={<ScreenHeader title={t("Payslips")} showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={46} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load published payslips." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : payslips.length === 0 ? (
-        <AppEmptyState
-          title="No published payslips"
-          description="Your monthly salary statements appear here once finalized and published by payroll."
-        />
+        <EmptyState title="No published payslips" />
       ) : (
-        <View style={{ gap: 10 }}>
-          {payslips.map((slip) => (
-            <AppCard
+        <SurfaceGroup>
+          {payslips.map((slip, idx) => (
+            <ListRow
               key={slip.id}
-              title={slip.payPeriodLabel ?? slip.monthLabel ?? "Salary Statement"}
-              subtitle={`Net Pay: ${
+              title={slip.payPeriodLabel ?? slip.monthLabel ?? "Salary statement"}
+              subtitle={
                 slip.netPayDecimal
                   ? formatCurrency(Number(slip.netPayDecimal), bootstrap?.school.currency)
                   : "Confidential"
-              } • ${slip.paymentStatus ?? "PUBLISHED"}`}
-            >
-              <AppButton
-                label="View Private Payslip"
-                variant="secondary"
-                onPress={() =>
-                  router.push({
-                    pathname: "/(shared)/document-viewer",
-                    params: {
-                      title: `Payslip ${slip.payPeriodLabel ?? slip.monthLabel ?? ""}`.trim(),
-                      path: `/api/v1/school/self-service/employee/payslips/${slip.id}`,
-                      mimeType: "application/pdf",
-                      sensitive: "1",
-                    },
-                  })
-                }
-                icon={<Receipt size={15} color={colors.accent} />}
-              />
-            </AppCard>
+              }
+              leading={<Receipt size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              trailing={
+                <StatusIndicator
+                  label={slip.paymentStatus ?? "PUBLISHED"}
+                  tone="success"
+                  showIcon={false}
+                />
+              }
+              showChevron
+              showDivider={idx < payslips.length - 1}
+              onPress={() =>
+                router.push({
+                  pathname: "/(shared)/document-viewer",
+                  params: {
+                    title: `Payslip ${slip.payPeriodLabel ?? slip.monthLabel ?? ""}`.trim(),
+                    path: `/api/v1/school/self-service/employee/payslips/${slip.id}`,
+                    mimeType: "application/pdf",
+                    sensitive: "1",
+                  },
+                })
+              }
+            />
           ))}
-        </View>
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

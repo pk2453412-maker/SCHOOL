@@ -1,12 +1,21 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { QuizQuestion, QuizTimer } from "@/components/forms/learning-attendance-widgets";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
-import { useAppTheme } from "@/theme/ThemeProvider";
+import {
+  AppScreen,
+  AppText,
+  DetailHeader,
+  ErrorState,
+  ListSkeleton,
+  PrimaryButton,
+  ProgressIndicator,
+  SecondaryButton,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 
 interface QuizAttemptSession {
   attemptId: string;
@@ -24,7 +33,7 @@ interface QuizAttemptSession {
 
 export default function StudentQuizRunnerScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [session, setSession] = useState<QuizAttemptSession | null>(null);
@@ -34,7 +43,6 @@ export default function StudentQuizRunnerScreen() {
     score?: number | null;
     maxScore?: number | null;
     released: boolean;
-    message?: string;
   } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -56,9 +64,7 @@ export default function StudentQuizRunnerScreen() {
       setActionError(null);
     },
     onError: (err) => {
-      setActionError(
-        err instanceof MobileApiError ? err.message : "Could not initialize quiz session.",
-      );
+      setActionError(err instanceof MobileApiError ? err.message : "Could not start quiz.");
     },
   });
 
@@ -80,7 +86,7 @@ export default function StudentQuizRunnerScreen() {
         selectedOptionId: optionId,
       });
     } catch (err) {
-      setActionError(err instanceof MobileApiError ? err.message : "Answer autosave failed.");
+      setActionError(err instanceof MobileApiError ? err.message : "Autosave failed.");
     }
   };
 
@@ -95,11 +101,10 @@ export default function StudentQuizRunnerScreen() {
         score: res.result.score ?? null,
         maxScore: res.result.maxScore ?? null,
         released: Boolean(res.result.released),
-        message: "Quiz submitted to server.",
       });
     },
     onError: (err) => {
-      setActionError(err instanceof MobileApiError ? err.message : "Quiz submission rejected.");
+      setActionError(err instanceof MobileApiError ? err.message : "Submission rejected.");
     },
   });
 
@@ -108,10 +113,8 @@ export default function StudentQuizRunnerScreen() {
   return (
     <AppScreen
       header={
-        <AppHeader
-          title={session?.quizTitle ?? "Online Quiz"}
-          subtitle="Server-authoritative deadline"
-          showBack
+        <DetailHeader
+          title={session?.quizTitle ?? "Quiz"}
           rightAction={
             session && !submittedResult ? (
               <QuizTimer
@@ -127,39 +130,40 @@ export default function StudentQuizRunnerScreen() {
         />
       }
     >
-      {actionError ? <AppErrorState message={actionError} /> : null}
+      {actionError ? <ErrorState title={actionError} /> : null}
 
       {!session ? (
-        <AppCard
-          title="Ready to Start or Resume?"
-          subtitle="Closing or backgrounding the app never resets the authoritative server quiz deadline."
-        >
-          <AppButton
-            label={startOrResume.isPending ? "Connecting to quiz engine..." : "Start / Resume Quiz Attempt"}
+        <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+          <AppText variant="rowTitle">Timed assessment</AppText>
+          <AppText variant="meta" tone="secondary">
+            Deadline is enforced by the school server once started.
+          </AppText>
+          <PrimaryButton
+            label={startOrResume.isPending ? "Starting..." : "Start / Resume"}
             onPress={() => startOrResume.mutate()}
             loading={startOrResume.isPending}
           />
-        </AppCard>
+        </SurfaceGroup>
       ) : submittedResult ? (
-        <AppCard title="Quiz Submitted">
+        <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+          <AppText variant="sectionTitle">Submitted</AppText>
           {resultQuery.isLoading ? (
-            <AppSkeleton lines={2} height={24} />
+            <ListSkeleton rows={2} />
           ) : (
-            <View style={{ gap: 8 }}>
-              <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>
-                {resultQuery.data?.released || submittedResult.released
-                  ? `Score: ${resultQuery.data?.score ?? submittedResult.score ?? 0} / ${resultQuery.data?.maxScore ?? submittedResult.maxScore ?? "-"}`
-                  : "Submitted successfully. Official scores and explanations remain locked until release conditions are met."}
-              </Text>
-              <AppButton label="Back to Quizzes" variant="secondary" onPress={() => router.back()} />
-            </View>
+            <AppText variant="body" tabular>
+              {resultQuery.data?.released || submittedResult.released
+                ? `Score: ${resultQuery.data?.score ?? submittedResult.score ?? 0} / ${resultQuery.data?.maxScore ?? submittedResult.maxScore ?? "–"}`
+                : "Submitted. Scores appear once released by your teacher."}
+            </AppText>
           )}
-        </AppCard>
+          <SecondaryButton label="Back to quizzes" onPress={() => router.back()} />
+        </SurfaceGroup>
       ) : currentQuestion ? (
-        <View style={{ gap: 12 }}>
-          <Text style={{ fontSize: 12, color: colors.textSecondary, fontWeight: "600" }}>
-            Question {currentIdx + 1} of {session.questions.length}
-          </Text>
+        <View style={{ gap: spacing.lg }}>
+          <ProgressIndicator
+            label={`Question ${currentIdx + 1} of ${session.questions.length}`}
+            value={Math.round(((currentIdx + 1) / session.questions.length) * 100)}
+          />
           <QuizQuestion
             index={currentIdx}
             prompt={currentQuestion.prompt}
@@ -167,18 +171,17 @@ export default function StudentQuizRunnerScreen() {
             selectedOptionId={answers[currentQuestion.id] ?? null}
             onSelectOption={(optId) => void handleSelectAnswer(currentQuestion.id, optId)}
           />
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
-              <AppButton
+              <SecondaryButton
                 label="Previous"
-                variant="secondary"
                 disabled={currentIdx === 0}
                 onPress={() => setCurrentIdx((i) => Math.max(0, i - 1))}
               />
             </View>
             {currentIdx < session.questions.length - 1 ? (
               <View style={{ flex: 1 }}>
-                <AppButton
+                <PrimaryButton
                   label="Next"
                   onPress={() =>
                     setCurrentIdx((i) => Math.min(session.questions.length - 1, i + 1))
@@ -187,8 +190,8 @@ export default function StudentQuizRunnerScreen() {
               </View>
             ) : (
               <View style={{ flex: 1 }}>
-                <AppButton
-                  label={submitAttempt.isPending ? "Submitting..." : "Submit Quiz"}
+                <PrimaryButton
+                  label={submitAttempt.isPending ? "Submitting..." : "Submit quiz"}
                   onPress={() => submitAttempt.mutate()}
                   loading={submitAttempt.isPending}
                 />

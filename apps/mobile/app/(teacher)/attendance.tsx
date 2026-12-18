@@ -1,16 +1,28 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { AttendanceRegister } from "@/components/forms/learning-attendance-widgets";
-import { AppButton, AppCard, AppHeader, AppInput, AppModal, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  ConfirmationDialog,
+  EmptyState,
+  FilterChip,
+  ListSkeleton,
+  MetricTile,
+  PrimaryButton,
+  ScreenHeader,
+  SearchInput,
+  SecondaryButton,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 import type { TeacherDashboardPayload } from "./index";
 
 type AttendanceStatus =
@@ -40,7 +52,7 @@ interface StudentRegisterPayload {
 
 export default function TeacherAttendanceScreen() {
   const queryClient = useQueryClient();
-  const { colors, radius } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -158,7 +170,7 @@ export default function TeacherAttendanceScreen() {
         submitImmediately: false,
         records,
       });
-      setStatusMessage("Attendance draft saved on server.");
+      setStatusMessage("Draft saved.");
       await queryClient.invalidateQueries({ queryKey: ["teacher-student-register"] });
     } catch (err) {
       if (
@@ -182,7 +194,7 @@ export default function TeacherAttendanceScreen() {
             records,
           },
         });
-        setStatusMessage("Saved locally to offline sync queue (not finalized until synced & submitted online).");
+        setStatusMessage("Saved to offline queue.");
       } else {
         setStatusMessage(err instanceof Error ? err.message : "Could not save draft.");
       }
@@ -193,7 +205,7 @@ export default function TeacherAttendanceScreen() {
 
   const handleConfirmSubmit = async () => {
     if (!registerQuery.data?.session?.id) {
-      setStatusMessage("Save the register draft first so a server session exists.");
+      setStatusMessage("Save a draft first before submitting.");
       setConfirmSubmitVisible(false);
       return;
     }
@@ -204,11 +216,11 @@ export default function TeacherAttendanceScreen() {
         sessionId: registerQuery.data.session.id,
         action: "SUBMIT",
       });
-      setStatusMessage("Attendance session submitted for school review.");
+      setStatusMessage("Attendance submitted.");
       setConfirmSubmitVisible(false);
       await queryClient.invalidateQueries({ queryKey: ["teacher-student-register"] });
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Attendance submission failed.");
+      setStatusMessage(err instanceof Error ? err.message : "Submission failed.");
     } finally {
       setBusy(false);
     }
@@ -219,76 +231,53 @@ export default function TeacherAttendanceScreen() {
       refreshing={registerQuery.isRefetching}
       onRefresh={() => void registerQuery.refetch()}
       header={
-        <AppHeader
+        <ScreenHeader
           title={t("Attendance")}
-          subtitle={`${todayDate}${finalized ? " • FINALIZED" : ""}`}
+          subtitle={`${todayDate}${finalized ? " · Finalized" : ""}`}
         />
       }
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {assignedClasses.map((cls, idx) => {
-          const active = idx === selectedIndex;
-          return (
-            <Pressable
-              key={cls.id}
-              onPress={() => setSelectedIndex(idx)}
-              style={{
-                borderWidth: 1,
-                borderColor: active ? colors.accent : colors.border,
-                backgroundColor: active ? colors.accent : colors.card,
-                borderRadius: radius.pill,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: "700", color: active ? colors.accentForeground : colors.text }}>
-                {cls.className}
-                {cls.sectionName ? `-${cls.sectionName}` : ""}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+        {assignedClasses.map((cls, idx) => (
+          <FilterChip
+            key={cls.id}
+            label={`${cls.className}${cls.sectionName ? `–${cls.sectionName}` : ""}`}
+            selected={idx === selectedIndex}
+            onPress={() => setSelectedIndex(idx)}
+          />
+        ))}
       </ScrollView>
 
-      {statusMessage ? (
-        <Text style={{ fontSize: 13, fontWeight: "600", color: colors.accent }}>{statusMessage}</Text>
-      ) : null}
+      <Toast message={statusMessage} tone="info" onDismiss={() => setStatusMessage(null)} />
 
       {!currentClass ? (
-        <AppEmptyState
-          title="No assigned classes"
-          description="Only classes mapped to your teaching profile can be marked."
-        />
+        <EmptyState title="No assigned classes" />
       ) : registerQuery.isLoading ? (
-        <AppSkeleton lines={6} height={46} />
+        <ListSkeleton rows={6} />
       ) : registerQuery.isError ? (
-        <AppErrorState
-          message="Could not load student roster for attendance."
-          onRetry={() => void registerQuery.refetch()}
-        />
+        <ApiQueryErrorState error={registerQuery.error} onRetry={() => void registerQuery.refetch()} />
       ) : (
-        <View style={{ gap: 12 }}>
-          <AppCard
-            title="Review Totals"
-            subtitle={`Present: ${presentCount} • Absent: ${absentCount} • Late: ${lateCount} • Unmarked: ${unmarkedCount}`}
-          >
-            <AppInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Filter student name or admission #"
+        <View style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            <MetricTile label="Present" value={presentCount} tone="success" />
+            <MetricTile label="Absent" value={absentCount} tone="error" />
+            <MetricTile label="Late" value={lateCount} tone="warning" />
+            <MetricTile label="Unmarked" value={unmarkedCount} />
+          </View>
+
+          <SearchInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Filter student or admission #"
+          />
+
+          {!finalized ? (
+            <SecondaryButton
+              label="Mark remaining present"
+              compact
+              onPress={markRemainingPresent}
             />
-            {!finalized ? (
-              <AppButton
-                label="Bulk Mark Remaining Present"
-                variant="secondary"
-                onPress={markRemainingPresent}
-              />
-            ) : (
-              <Text style={{ fontSize: 12, color: colors.danger, fontWeight: "600" }}>
-                This session is finalized and protected from mobile modifications.
-              </Text>
-            )}
-          </AppCard>
+          ) : null}
 
           <AttendanceRegister
             rows={rows}
@@ -299,13 +288,13 @@ export default function TeacherAttendanceScreen() {
           />
 
           {!finalized ? (
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
-                <AppButton label="Save Draft" variant="secondary" onPress={handleSaveDraft} loading={busy} />
+                <SecondaryButton label="Save draft" onPress={() => void handleSaveDraft()} loading={busy} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Submit Register"
+                <PrimaryButton
+                  label="Submit"
                   onPress={() => setConfirmSubmitVisible(true)}
                   disabled={busy}
                 />
@@ -315,30 +304,15 @@ export default function TeacherAttendanceScreen() {
         </View>
       )}
 
-      <AppModal
+      <ConfirmationDialog
         visible={confirmSubmitVisible}
-        title="Confirm Attendance Submission"
-        onClose={() => setConfirmSubmitVisible(false)}
-      >
-        <Text style={{ fontSize: 14, color: colors.text }}>
-          Present: {presentCount} | Absent: {absentCount} | Late: {lateCount} | Unmarked: {unmarkedCount}
-        </Text>
-        <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-          Verify counts carefully before submitting to school records.
-        </Text>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <AppButton
-              label="Review Again"
-              variant="outline"
-              onPress={() => setConfirmSubmitVisible(false)}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppButton label="Confirm Submit" onPress={handleConfirmSubmit} loading={busy} />
-          </View>
-        </View>
-      </AppModal>
+        title="Submit attendance register?"
+        message={`Present: ${presentCount} · Absent: ${absentCount} · Late: ${lateCount} · Unmarked: ${unmarkedCount}`}
+        confirmLabel="Submit"
+        busy={busy}
+        onCancel={() => setConfirmSubmitVisible(false)}
+        onConfirm={() => void handleConfirmSubmit()}
+      />
     </AppScreen>
   );
 }

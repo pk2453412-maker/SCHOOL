@@ -1,16 +1,28 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldAlert, Smartphone, Trash2 } from "lucide-react-native";
+import { ShieldAlert, ShieldCheck, Smartphone, Trash2 } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import { clearTemporaryPrivateDocuments } from "@/storage/file-manager";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
-import { AppErrorState, AppSkeleton } from "@/components/feedback/states";
+import {
+  ApiQueryErrorState,
+  AppButton,
+  AppScreen,
+  ConfirmationDialog,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SecondaryButton,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface ActiveSessionRow {
   id: string;
@@ -24,9 +36,11 @@ interface ActiveSessionRow {
 export default function AccountSecurityScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const [busyAll, setBusyAll] = useState(false);
+  const [revokeTarget, setRevokeTarget] = useState<ActiveSessionRow | null>(null);
+  const [confirmAllOpen, setConfirmAllOpen] = useState(false);
 
   const sessionsQuery = useQuery({
     queryKey: ["security-sessions", bootstrap?.user.id],
@@ -34,9 +48,11 @@ export default function AccountSecurityScreen() {
   });
 
   const revokeOne = useMutation({
-    mutationFn: (sessionId: string) =>
-      mobileApi.del(MOBILE_ENDPOINTS.sessions, { sessionId }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["security-sessions"] }),
+    mutationFn: (sessionId: string) => mobileApi.del(MOBILE_ENDPOINTS.sessions, { sessionId }),
+    onSuccess: () => {
+      setRevokeTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ["security-sessions"] });
+    },
   });
 
   const handleLogoutAllDevices = async () => {
@@ -46,78 +62,108 @@ export default function AccountSecurityScreen() {
         allDevices: true,
         clearTemporaryFiles: clearTemporaryPrivateDocuments,
       });
+      setConfirmAllOpen(false);
       router.replace("/(auth)/school-select");
     } finally {
       setBusyAll(false);
     }
   };
 
-  return (
-    <AppScreen header={<AppHeader title="Account Security & Devices" showBack />}>
-      <AppCard
-        title="Protection Summary"
-        subtitle={`Account: ${bootstrap?.user.fullName ?? "Active user"}`}
-      >
-        <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-          Two-Factor Auth: {bootstrap?.user.twoFactorVerified ? "Verified for session" : "Standard session"}
-        </Text>
-        <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-          Access tokens stay in memory only; rotated refresh credentials are locked in OS SecureStore.
-        </Text>
-      </AppCard>
+  const sessions = sessionsQuery.data?.sessions ?? [];
 
-      <AppCard title="Active Device Sessions" subtitle="Revoke unrecognized mobile or web sessions immediately.">
+  return (
+    <AppScreen
+      refreshing={sessionsQuery.isRefetching}
+      onRefresh={() => void sessionsQuery.refetch()}
+      header={<ScreenHeader title="Security" showBack />}
+    >
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Protection" />
+        <SurfaceGroup>
+          <ListRow
+            title={bootstrap?.user.fullName ?? "Active user"}
+            subtitle={bootstrap?.school.name}
+            trailing={
+              <StatusIndicator
+                label={bootstrap?.user.twoFactorVerified ? "2FA Verified" : "Standard"}
+                tone={bootstrap?.user.twoFactorVerified ? "success" : "info"}
+              />
+            }
+            leading={<ShieldCheck size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
+            showDivider={false}
+          />
+        </SurfaceGroup>
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Active devices" />
         {sessionsQuery.isLoading ? (
-          <AppSkeleton lines={4} height={40} />
+          <ListSkeleton rows={3} />
         ) : sessionsQuery.isError ? (
-          <AppErrorState message="Could not load active device sessions." onRetry={() => void sessionsQuery.refetch()} />
+          <ApiQueryErrorState error={sessionsQuery.error} onRetry={() => void sessionsQuery.refetch()} />
         ) : (
-          <View style={{ gap: 10 }}>
-            {(sessionsQuery.data?.sessions ?? []).map((sess) => (
-              <View
+          <SurfaceGroup>
+            {sessions.map((sess, idx) => (
+              <ListRow
                 key={sess.id}
-                style={{
-                  borderWidth: 1,
-                  borderColor: sess.isCurrent ? colors.accent : colors.border,
-                  borderRadius: 10,
-                  padding: 12,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-                  <Smartphone size={18} color={sess.isCurrent ? colors.accent : colors.textSecondary} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 14, fontWeight: "700", color: colors.text }}>
-                      {sess.deviceName || sess.deviceType} {sess.isCurrent ? "(Current)" : ""}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                      Expires: {new Date(sess.expiresAt).toLocaleString()}
-                    </Text>
-                  </View>
-                </View>
-                {!sess.isCurrent ? (
-                  <AppButton
-                    label="Revoke"
-                    variant="outline"
-                    onPress={() => revokeOne.mutate(sess.id)}
-                    icon={<Trash2 size={14} color={colors.accent} />}
+                title={sess.deviceName || sess.deviceType}
+                subtitle={`Expires ${new Date(sess.expiresAt).toLocaleDateString()}`}
+                leading={
+                  <Smartphone
+                    size={18}
+                    color={sess.isCurrent ? colors.accent : colors.textSecondary}
+                    strokeWidth={ICON_STROKE_WIDTH}
                   />
-                ) : null}
-              </View>
+                }
+                trailing={
+                  sess.isCurrent ? (
+                    <StatusIndicator label="Current" tone="accent" showIcon={false} />
+                  ) : (
+                    <SecondaryButton
+                      label="Revoke"
+                      compact
+                      onPress={() => setRevokeTarget(sess)}
+                      icon={<Trash2 size={14} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+                    />
+                  )
+                }
+                showDivider={idx < sessions.length - 1}
+              />
             ))}
-          </View>
+          </SurfaceGroup>
         )}
-      </AppCard>
+      </View>
 
       <AppButton
-        label={busyAll ? "Revoking all devices..." : "Sign Out From All Devices"}
+        label="Sign out all devices"
         variant="danger"
         loading={busyAll}
-        onPress={handleLogoutAllDevices}
-        icon={<ShieldAlert size={16} color="#FFFFFF" />}
+        onPress={() => setConfirmAllOpen(true)}
+        icon={<ShieldAlert size={16} color={colors.errorForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+      />
+
+      <ConfirmationDialog
+        visible={Boolean(revokeTarget)}
+        title="Revoke device session?"
+        message={revokeTarget ? `Sign out ${revokeTarget.deviceName || revokeTarget.deviceType}.` : ""}
+        confirmLabel="Revoke"
+        destructive
+        busy={revokeOne.isPending}
+        onCancel={() => setRevokeTarget(null)}
+        onConfirm={() => {
+          if (revokeTarget) revokeOne.mutate(revokeTarget.id);
+        }}
+      />
+
+      <ConfirmationDialog
+        visible={confirmAllOpen}
+        title="Sign out from all devices?"
+        message="This revokes your active session everywhere and returns this device to sign-in."
+        confirmLabel="Sign out all"
+        destructive
+        busy={busyAll}
+        onCancel={() => setConfirmAllOpen(false)}
+        onConfirm={() => void handleLogoutAllDevices()}
       />
     </AppScreen>
   );

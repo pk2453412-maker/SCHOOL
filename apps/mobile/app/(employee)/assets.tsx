@@ -1,13 +1,23 @@
 import React from "react";
-import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import { Package } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SecondaryButton,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function EmployeeAssetsScreen() {
   const router = useRouter();
@@ -35,40 +45,42 @@ export default function EmployeeAssetsScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title={t("My assets")} showBack />}
+      header={<ScreenHeader title={t("Assets")} showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={42} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load assigned school assets." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : assets.length === 0 ? (
-        <AppEmptyState
-          title="No assets assigned"
-          description="School laptops, equipment, and issued inventory assigned to you will appear here."
-        />
+        <EmptyState title="No assets assigned" />
       ) : (
-        <View style={{ gap: 10 }}>
-          {assets.map((asset) => (
-            <AppCard
-              key={asset.id}
-              title={asset.itemName}
-              subtitle={[asset.assetTag ? `Tag ${asset.assetTag}` : null, asset.condition]
-                .filter(Boolean)
-                .join(" • ")}
-            >
-              {asset.assignedAt ? (
-                <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                  Assigned {asset.assignedAt.slice(0, 10)}
-                </Text>
-              ) : null}
-              <AppButton
-                label="Report Maintenance Issue"
-                variant="secondary"
-                onPress={() => router.push("/(shared)/requests")}
+        <>
+          <SurfaceGroup>
+            {assets.map((asset, idx) => (
+              <ListRow
+                key={asset.id}
+                title={asset.itemName}
+                subtitle={[
+                  asset.assetTag ? `Tag ${asset.assetTag}` : null,
+                  asset.assignedAt ? `Assigned ${asset.assignedAt.slice(0, 10)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                leading={<Package size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                trailing={
+                  asset.condition ? (
+                    <StatusIndicator label={asset.condition} tone="info" showIcon={false} />
+                  ) : undefined
+                }
+                showDivider={idx < assets.length - 1}
               />
-            </AppCard>
-          ))}
-        </View>
+            ))}
+          </SurfaceGroup>
+          <SecondaryButton
+            label="Report issue"
+            onPress={() => router.push("/(shared)/requests")}
+          />
+        </>
       )}
     </AppScreen>
   );

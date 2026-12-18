@@ -1,60 +1,77 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 
 const KEYS = {
   REFRESH_TOKEN: "arclivo.mobile.refresh_token",
   DEVICE_KEY_ID: "arclivo.mobile.device_key_id",
   SCHOOL_CODE: "arclivo.mobile.school_code",
+  SCHOOL_SUMMARY: "arclivo.mobile.selected_school_summary.v1",
   PUSH_TOKEN: "arclivo.mobile.push_token",
 } as const;
 
-// In-memory store strictly scoped to non-native Vitest/SSR execution when SecureStore is unavailable.
+export interface PersistedSchoolSummary {
+  schoolCode: string;
+  schoolName: string;
+  logoUrl: string | null;
+  supportedLoginMethods: string[];
+}
+
+// In-memory store strictly scoped to non-native Vitest/SSR execution when SecureStore/AsyncStorage is unavailable.
 const memoryFallback = new Map<string, string>();
 let warnedAboutMemoryFallback = false;
 
-function isNativeSecureStoreAvailable(): boolean {
+export function isNativeSecureStoreAvailable(): boolean {
+  const isWeb = typeof Platform !== "undefined" && Platform.OS === "web";
   return (
+    !isWeb &&
     typeof SecureStore?.setItemAsync === "function" &&
     typeof SecureStore?.getItemAsync === "function" &&
-    typeof SecureStore?.deleteItemAsync === "function" &&
-    typeof process === "undefined"
+    typeof SecureStore?.deleteItemAsync === "function"
   );
 }
 
 async function safeSet(key: string, value: string): Promise<void> {
-  try {
-    await SecureStore.setItemAsync(key, value, {
-      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    });
-  } catch {
-    if (!isNativeSecureStoreAvailable()) {
-      if (!warnedAboutMemoryFallback && typeof process !== "undefined" && process.env.NODE_ENV !== "test") {
-        warnedAboutMemoryFallback = true;
-      }
-      memoryFallback.set(key, value);
+  if (isNativeSecureStoreAvailable()) {
+    try {
+      await SecureStore.setItemAsync(key, value, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
       return;
+    } catch {
+      if (typeof process !== "undefined" && process.env.NODE_ENV === "test") {
+        memoryFallback.set(key, value);
+        return;
+      }
+      throw new Error("OS secure storage failed to persist session credential.");
     }
-    throw new Error("OS secure storage failed to persist session credential.");
   }
+  if (!warnedAboutMemoryFallback && typeof process !== "undefined" && process.env.NODE_ENV !== "test") {
+    warnedAboutMemoryFallback = true;
+  }
+  memoryFallback.set(key, value);
 }
 
 async function safeGet(key: string): Promise<string | null> {
-  try {
-    const val = await SecureStore.getItemAsync(key);
-    return val ?? memoryFallback.get(key) ?? null;
-  } catch {
-    if (!isNativeSecureStoreAvailable()) {
+  if (isNativeSecureStoreAvailable()) {
+    try {
+      const val = await SecureStore.getItemAsync(key);
+      return val ?? memoryFallback.get(key) ?? null;
+    } catch {
       return memoryFallback.get(key) ?? null;
     }
-    return null;
   }
+  return memoryFallback.get(key) ?? null;
 }
 
 async function safeDelete(key: string): Promise<void> {
   memoryFallback.delete(key);
-  try {
-    await SecureStore.deleteItemAsync(key);
-  } catch {
-    // Ignore delete failures on already cleared slots.
+  if (isNativeSecureStoreAvailable()) {
+    try {
+      await SecureStore.deleteItemAsync(key);
+    } catch {
+      // Ignore delete failures on already cleared slots.
+    }
   }
 }
 
@@ -114,6 +131,52 @@ export async function saveSelectedSchoolCode(schoolCode: string): Promise<void> 
 
 export async function readSelectedSchoolCode(): Promise<string | null> {
   return safeGet(KEYS.SCHOOL_CODE);
+}
+
+export async function saveSelectedSchoolSummary(summary: PersistedSchoolSummary): Promise<void> {
+  const serialized = JSON.stringify({
+    schoolCode: summary.schoolCode.trim().toUpperCase(),
+    schoolName: summary.schoolName.trim(),
+    logoUrl: summary.logoUrl ?? null,
+    supportedLoginMethods: Array.isArray(summary.supportedLoginMethods)
+      ? summary.supportedLoginMethods
+      : ["school-code", "email"],
+  });
+  await saveSelectedSchoolCode(summary.schoolCode);
+  try {
+    await AsyncStorage.setItem(KEYS.SCHOOL_SUMMARY, serialized);
+  } catch {
+    memoryFallback.set(KEYS.SCHOOL_SUMMARY, serialized);
+  }
+}
+
+export async function readSelectedSchoolSummary(): Promise<PersistedSchoolSummary | null> {
+  try {
+    const raw = (await AsyncStorage.getItem(KEYS.SCHOOL_SUMMARY)) ?? memoryFallback.get(KEYS.SCHOOL_SUMMARY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedSchoolSummary>;
+    if (!parsed.schoolCode || !parsed.schoolName) return null;
+    return {
+      schoolCode: parsed.schoolCode,
+      schoolName: parsed.schoolName,
+      logoUrl: parsed.logoUrl ?? null,
+      supportedLoginMethods: Array.isArray(parsed.supportedLoginMethods)
+        ? parsed.supportedLoginMethods
+        : ["school-code", "email"],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearSelectedSchoolSummary(): Promise<void> {
+  memoryFallback.delete(KEYS.SCHOOL_SUMMARY);
+  await safeDelete(KEYS.SCHOOL_CODE);
+  try {
+    await AsyncStorage.removeItem(KEYS.SCHOOL_SUMMARY);
+  } catch {
+    // Ignore cleanup errors.
+  }
 }
 
 export async function purgeAllSecureSessionSecrets(): Promise<void> {

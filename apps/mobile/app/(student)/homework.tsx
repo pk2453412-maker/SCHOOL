@@ -1,13 +1,19 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
-import { HomeworkCard } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SegmentedControl,
+  StatusIndicator,
+  SurfaceGroup,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface StudentAssignmentRow {
   id: string;
@@ -23,7 +29,6 @@ interface StudentAssignmentRow {
 
 export default function StudentHomeworkListScreen() {
   const router = useRouter();
-  const { colors, radius } = useAppTheme();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const [filter, setFilter] = useState<"ALL" | "PENDING" | "COMPLETED">("ALL");
 
@@ -48,60 +53,58 @@ export default function StudentHomeworkListScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Homework & Assignments" showBack />}
+      header={<ScreenHeader title="Tasks & Homework" showBack />}
     >
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {(["ALL", "PENDING", "COMPLETED"] as const).map((tab) => {
-          const active = tab === filter;
-          return (
-            <Pressable
-              key={tab}
-              onPress={() => setFilter(tab)}
-              style={{
-                borderWidth: 1,
-                borderColor: active ? colors.accent : colors.border,
-                backgroundColor: active ? colors.accentSoft : colors.card,
-                borderRadius: radius.pill,
-                paddingHorizontal: 14,
-                paddingVertical: 7,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: "700", color: active ? colors.accent : colors.text }}>
-                {tab}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <SegmentedControl
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "ALL", label: "All" },
+          { value: "PENDING", label: "Pending" },
+          { value: "COMPLETED", label: "Completed" },
+        ]}
+      />
 
       {query.isLoading ? (
-        <AppSkeleton lines={5} height={52} />
+        <ListSkeleton rows={5} />
       ) : query.isError ? (
-        <AppErrorState message="Failed to load homework list." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : filtered.length === 0 ? (
-        <AppEmptyState
-          title="No homework in this view"
-          description="Published classwork and pending homework submissions will show here."
-        />
+        <EmptyState title="No homework in this view" />
       ) : (
-        filtered.map((item) => {
-          const sub = item.submissions?.[0];
-          const marksLabel =
-            typeof sub?.score === "number" && item.maxMarks
-              ? `Published Grade: ${sub.score}/${item.maxMarks}`
-              : null;
-          return (
-            <HomeworkCard
-              key={item.id}
-              title={item.title}
-              subjectName={item.subjectName}
-              dueDate={item.dueAt ? item.dueAt.slice(0, 10) : null}
-              status={sub?.status ?? "PENDING"}
-              marksLabel={marksLabel}
-              onPress={() => router.push(`/(student)/homework/${item.id}` as never)}
-            />
-          );
-        })
+        <SurfaceGroup>
+          {filtered.map((item, idx) => {
+            const sub = item.submissions?.[0];
+            const status = sub?.status ?? "PENDING";
+            const marksLabel =
+              typeof sub?.score === "number" && item.maxMarks
+                ? `${sub.score}/${item.maxMarks}`
+                : null;
+            return (
+              <ListRow
+                key={item.id}
+                title={item.title}
+                subtitle={[
+                  item.subjectName,
+                  item.dueAt ? `Due ${item.dueAt.slice(0, 10)}` : null,
+                  marksLabel,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={
+                  <StatusIndicator
+                    label={status}
+                    tone={status === "SUBMITTED" || status === "GRADED" ? "success" : "warning"}
+                    showIcon={false}
+                  />
+                }
+                showChevron
+                showDivider={idx < filtered.length - 1}
+                onPress={() => router.push(`/(student)/homework/${item.id}` as never)}
+              />
+            );
+          })}
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

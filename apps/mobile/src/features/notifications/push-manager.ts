@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import * as Notifications from "expo-notifications";
+import type * as NotificationsTypes from "expo-notifications";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { mobileApi } from "@/api/session-client";
@@ -11,15 +11,30 @@ import {
 } from "@/security/secure-storage";
 import { useAuthStore } from "@/stores/auth.store";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: true,
-  }),
-});
+let handlerConfigured = false;
+
+async function loadNotificationsModule(): Promise<typeof NotificationsTypes | null> {
+  try {
+    // Lazy dynamic import avoids crashing Expo Router startup if native ExpoApplication/Notifications
+    // modules are absent in Expo Go or web/non-native runtimes.
+    const mod = await import("expo-notifications");
+    if (!handlerConfigured && typeof mod?.setNotificationHandler === "function") {
+      handlerConfigured = true;
+      mod.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: false,
+          shouldSetBadge: true,
+        }),
+      });
+    }
+    return mod;
+  } catch {
+    return null;
+  }
+}
 
 export async function registerDeviceForPushNotifications(): Promise<{
   registered: boolean;
@@ -40,6 +55,15 @@ export async function registerDeviceForPushNotifications(): Promise<{
   }
 
   try {
+    const Notifications = await loadNotificationsModule();
+    if (!Notifications) {
+      return {
+        registered: false,
+        message:
+          "Native push notifications require an Expo development/release build (unavailable in this runtime).",
+      };
+    }
+
     const existing = await Notifications.getPermissionsAsync();
     let finalStatus = existing.status;
     if (finalStatus !== "granted") {

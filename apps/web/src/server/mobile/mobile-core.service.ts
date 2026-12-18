@@ -273,14 +273,57 @@ export async function getAuthenticatedMobileBootstrap() {
     perms.has("users.view") ||
     perms.has("roles.view") ||
     perms.has("leave.approve") ||
+    perms.has("attendance.approve") ||
     perms.has("admissions.review") ||
+    perms.has("admissions.view") ||
+    perms.has("school.admission_enquiries.view") ||
     perms.has("school.fees.collect") ||
+    perms.has("fees.collect") ||
+    perms.has("accounts.approve") ||
+    perms.has("examinations.approve_results") ||
+    perms.has("academics.assign_teachers") ||
+    perms.has("school.reports.view") ||
+    perms.has("school.cms.pages.manage") ||
     perms.has("school.mobile.manage");
 
   const availableRoles: Array<"STUDENT" | "PARENT" | "TEACHER" | "EMPLOYEE" | "ADMIN"> = [
     ...selfService.availableWorkspaces,
     ...(hasAdminDashboardAccess ? (["ADMIN"] as const) : []),
   ];
+
+  const primaryStudent = Array.isArray(selfService.identities.student)
+    ? selfService.identities.student[0] ?? null
+    : null;
+  const rawEmployee = selfService.identities.employee;
+  const normalizedIdentities = {
+    student: primaryStudent
+      ? {
+          id: primaryStudent.id,
+          admissionNumber: primaryStudent.admission_number,
+          className: primaryStudent.class_name ?? null,
+          sectionName: primaryStudent.section_name ?? null,
+        }
+      : null,
+    employee: rawEmployee
+      ? {
+          id: rawEmployee.id,
+          employeeCode: rawEmployee.employee_number,
+          designation: rawEmployee.designation ?? null,
+          department: null,
+        }
+      : null,
+    children: (selfService.identities.children ?? []).map((child, index) => ({
+      id: child.id,
+      fullName: child.name,
+      admissionNumber: child.admission_number,
+      className: null,
+      sectionName: null,
+      can_access_academics: Boolean(child.can_access_academics),
+      can_access_fees: Boolean(child.can_access_fees),
+      can_receive_notices: true,
+      is_primary: index === 0,
+    })),
+  };
 
   return {
     user: {
@@ -328,8 +371,9 @@ export async function getAuthenticatedMobileBootstrap() {
       schools: workspace.availableWorkspaces,
       availableRoles,
       operationalRoles,
-      identities: selfService.identities,
+      identities: normalizedIdentities,
       roleNames: workspace.context.roleNames,
+      roleKeys: workspace.context.roleKeys,
     },
     capabilities: {
       permissions: workspace.context.permissions,

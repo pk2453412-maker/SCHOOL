@@ -4,11 +4,16 @@ import { AccessDeniedState, InlineAlert, PageContainer, PageHeader } from "@arcl
 import { getEffectivePermissions } from "@arclivo/permissions/server";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
-import type {
-  ReleaseComparisonDiff,
-  SeoAuditReport,
-  WebsiteRedirectRule,
+import {
+  auditWebsiteDocumentQuality,
+  compareWebsiteReleases,
+  generateSchoolRobotsTxt,
+  type ReleaseComparisonDiff,
+  type ReleaseSnapshot,
+  type SeoAuditReport,
+  type WebsiteRedirectRule,
 } from "@arclivo/website-builder";
+import { assembleReleaseSnapshotFromDatabase } from "@/server/website-snapshot";
 import type { ReleaseHistoryRow } from "@arclivo/website-builder/publishing-ui";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
 import { WebsitePublishingError } from "@/server/publishing/publishing-auth";
@@ -40,8 +45,9 @@ export async function loadPublishingClientProps(params: {
   currentUserId: string;
   baseRoutePrefix: string;
   releaseId?: string;
+  schoolId?: string;
 }): Promise<PublishingPortalClientProps> {
-  const { mode, websiteId, schoolName, currentUserId, baseRoutePrefix, releaseId } = params;
+  const { mode, websiteId, schoolName, currentUserId, baseRoutePrefix, releaseId, schoolId } = params;
   const props: PublishingPortalClientProps = {
     mode,
     websiteId,
@@ -103,6 +109,27 @@ export async function loadPublishingClientProps(params: {
           primaryHostname: props.primaryHostname,
         }
       : null;
+
+    if (schoolId) {
+      const draftAssembled = await withTenantTransaction(
+        getPrismaClient(),
+        { schoolId, actorId: currentUserId },
+        async (tx) => assembleReleaseSnapshotFromDatabase(tx, { schoolId, includeDraftPages: true }),
+      ).catch(() => null);
+      if (draftAssembled?.snapshot) {
+        props.qualityReport = auditWebsiteDocumentQuality({
+          snapshot: draftAssembled.snapshot,
+          canonicalHostname: props.primaryHostname,
+          websitePublished: props.publicationStatus === "PUBLISHED",
+          allowSearchIndexing: true,
+        });
+        const activeRaw = statusData.releases.find((r) => String(r.id) === activeId);
+        const activeSnapshot = activeRaw?.snapshot as ReleaseSnapshot | undefined;
+        if (activeSnapshot) {
+          props.draftDiff = compareWebsiteReleases(activeSnapshot, draftAssembled.snapshot);
+        }
+      }
+    }
   } else if (mode === "version-detail" && releaseId) {
     const detail = await getWebsiteReleaseDetail(websiteId, releaseId);
     const snap = detail.release.snapshot as { pages?: unknown[] } | undefined;
@@ -125,10 +152,31 @@ export async function loadPublishingClientProps(params: {
       ? {
           display_title: seo.seoSettings.display_title ? String(seo.seoSettings.display_title) : "",
           default_description: seo.seoSettings.default_description ? String(seo.seoSettings.default_description) : "",
+          allow_search_indexing: seo.seoSettings.allow_search_indexing !== false,
         }
       : null;
     props.seoPages = seo.pages;
     props.sitemapXmlPreview = seo.sitemapXmlPreview;
+    props.robotsTxtPreview = generateSchoolRobotsTxt({
+      canonicalHostname: props.primaryHostname,
+      websitePublished: seo.website?.publicationStatus === "PUBLISHED",
+      allowSearchIndexing: seo.seoSettings?.allow_search_indexing !== false,
+    });
+    if (schoolId) {
+      const draftAssembled = await withTenantTransaction(
+        getPrismaClient(),
+        { schoolId, actorId: currentUserId },
+        async (tx) => assembleReleaseSnapshotFromDatabase(tx, { schoolId, includeDraftPages: true }),
+      ).catch(() => null);
+      if (draftAssembled?.snapshot) {
+        props.qualityReport = auditWebsiteDocumentQuality({
+          snapshot: draftAssembled.snapshot,
+          canonicalHostname: props.primaryHostname,
+          websitePublished: seo.website?.publicationStatus === "PUBLISHED",
+          allowSearchIndexing: seo.seoSettings?.allow_search_indexing !== false,
+        });
+      }
+    }
     props.redirects = seo.redirects.map((r) => ({
       id: String(r.id),
       sourcePath: String(r.source_path),
@@ -165,6 +213,7 @@ export async function loadPublishingClientProps(params: {
     const analytics = await getWebsiteAnalyticsDashboardData(websiteId, 30);
     props.analyticsSummary = analytics.summary;
     props.analyticsEnabled = analytics.analyticsEnabled;
+    props.enrichedAnalytics = analytics;
   }
 
   return props;
@@ -221,6 +270,7 @@ export async function SchoolPublishingView({
         currentUserId: actor.userId,
         baseRoutePrefix: basePath,
         releaseId,
+        schoolId: actor.schoolId,
       });
 
       return function renderView() { return (

@@ -1,10 +1,9 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient } from "../../../database/generated/client/client";
 import { getServerEnv } from "@arclivo/config/server-env";
-import { createAuthSession, hashSessionToken } from "./session.service";
+import { createAuthSession, hashSessionToken, recordAuthAuditLog } from "./session.service";
 import type { AuthenticatedSession } from "../types/auth-types";
 
 export interface AvailableSchoolWorkspace {
@@ -45,6 +44,7 @@ function getAuthPrisma(): PrismaClient | null {
     connectionString: env.AUTH_RESOLVER_DATABASE_URL,
     max: 5,
     connectionTimeoutMillis: 5000,
+    options: "-c timezone=UTC",
   });
   pool.on("error", () => {
     console.error("Auth workspace pool encountered a client error.");
@@ -191,16 +191,13 @@ async function performSchoolWorkspaceSwitch(
   });
 
   if (!targetMembership) {
-    await prisma.auditLog.create({
-      data: {
-        id: randomUUID(),
-        schoolId: previous.schoolId,
-        actorId: previous.userId,
-        action: "workspace.school.switch_rejected",
-        entityType: "school_membership",
-        entityId: targetSchoolId,
-        metadata: { reason: "unauthorized_or_inactive_target" },
-      },
+    await recordAuthAuditLog(prisma, {
+      schoolId: previous.schoolId,
+      actorId: previous.userId,
+      action: "workspace.school.switch_rejected",
+      entityType: "school_membership",
+      entityId: targetSchoolId,
+      metadata: { reason: "unauthorized_or_inactive_target" },
     });
     return null;
   }
@@ -231,16 +228,13 @@ async function performSchoolWorkspaceSwitch(
     withRefreshToken: Boolean(previous.refreshTokenHash),
   });
 
-  await prisma.auditLog.create({
-    data: {
-      id: randomUUID(),
-      schoolId: targetMembership.schoolId,
-      actorId: previous.userId,
-      action: "workspace.school.switched",
-      entityType: "auth_session",
-      entityId: nextSession.sessionId,
-      metadata: { previousSchoolId: previous.schoolId, targetSchoolId: targetMembership.schoolId },
-    },
+  await recordAuthAuditLog(prisma, {
+    schoolId: targetMembership.schoolId,
+    actorId: previous.userId,
+    action: "workspace.school.switched",
+    entityType: "auth_session",
+    entityId: nextSession.sessionId,
+    metadata: { previousSchoolId: previous.schoolId, targetSchoolId: targetMembership.schoolId },
   });
 
   return nextSession;
@@ -317,16 +311,13 @@ async function performSchoolBranchSwitch(
       select: { id: true, branchId: true },
     });
     if (!branchMembership) {
-      await prisma.auditLog.create({
-        data: {
-          id: randomUUID(),
-          schoolId: previous.schoolId,
-          actorId: previous.userId,
-          action: "workspace.branch.switch_rejected",
-          entityType: "branch",
-          entityId: branchId,
-          metadata: { reason: "unauthorized_or_inactive_branch" },
-        },
+      await recordAuthAuditLog(prisma, {
+        schoolId: previous.schoolId,
+        actorId: previous.userId,
+        action: "workspace.branch.switch_rejected",
+        entityType: "branch",
+        entityId: branchId,
+        metadata: { reason: "unauthorized_or_inactive_branch" },
       });
       return null;
     }
@@ -357,17 +348,14 @@ async function performSchoolBranchSwitch(
     withRefreshToken: Boolean(previous.refreshTokenHash),
   });
 
-  await prisma.auditLog.create({
-    data: {
-      id: randomUUID(),
-      schoolId: previous.schoolId,
-      branchId: resolvedBranchId ?? undefined,
-      actorId: previous.userId,
-      action: "workspace.branch.switched",
-      entityType: "auth_session",
-      entityId: nextSession.sessionId,
-      metadata: { mode: resolvedBranchId ? "SINGLE_BRANCH" : "ALL_AUTHORIZED" },
-    },
+  await recordAuthAuditLog(prisma, {
+    schoolId: previous.schoolId,
+    branchId: resolvedBranchId ?? undefined,
+    actorId: previous.userId,
+    action: "workspace.branch.switched",
+    entityType: "auth_session",
+    entityId: nextSession.sessionId,
+    metadata: { mode: resolvedBranchId ? "SINGLE_BRANCH" : "ALL_AUTHORIZED" },
   });
 
   return { session: nextSession, branchId: resolvedBranchId };

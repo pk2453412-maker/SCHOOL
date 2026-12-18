@@ -1,18 +1,30 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
+import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createIdempotencyKey } from "@arclivo/api-client";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { FeeBalanceCard, PaymentStatusCard } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  DocumentRow,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  MetricTile,
+  PrimaryButton,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { useRouter } from "expo-router";
 
 interface FeeLedgerPayload {
   totals?: {
@@ -37,14 +49,6 @@ interface FeeLedgerPayload {
     status: string;
     paidAt: string;
   }>;
-  checkoutOrders?: Array<{
-    id: string;
-    provider: "RAZORPAY" | "CASHFREE";
-    providerOrderId?: string | null;
-    amountDecimal: string;
-    status: string;
-    createdAt: string;
-  }>;
   onlineCheckout?: {
     enabled: boolean;
     provider?: "RAZORPAY" | "CASHFREE" | null;
@@ -54,7 +58,7 @@ interface FeeLedgerPayload {
 export default function ParentFeesScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { t, formatCurrency } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
@@ -66,6 +70,7 @@ export default function ParentFeesScreen() {
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
   const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? null;
   const canAccessFees = Boolean(activeChild?.can_access_fees);
+  const currency = bootstrap?.school.currency;
 
   const query = useQuery({
     queryKey: ["parent-fee-ledger", selectedChildId, epoch],
@@ -76,7 +81,7 @@ export default function ParentFeesScreen() {
 
   const handlePayOnline = async (invoiceId: string) => {
     if (!selectedChildId || !query.data?.onlineCheckout?.provider) {
-      setPayNotice("Online payment gateway is not enabled by your school yet.");
+      setPayNotice("Online payment is not enabled by this school.");
       return;
     }
     setPayingInvoiceId(invoiceId);
@@ -98,7 +103,7 @@ export default function ParentFeesScreen() {
         `${portalBaseUrl}/portal/parent/fees?orderId=${encodeURIComponent(res.order.id)}`;
       await WebBrowser.openAuthSessionAsync(targetUrl, "arclivoschool://payments");
 
-      // Never trust browser dismissal — always ask backend for verified payment status
+      // Authoritative server verification after checkout dismissal
       const verify = await mobileApi.post<{ status: string }>(
         "/api/v1/school/payments/verify",
         {
@@ -107,11 +112,11 @@ export default function ParentFeesScreen() {
           provider,
         },
       );
-      setPayNotice(`Payment status confirmed by server: ${verify.status}`);
+      setPayNotice(`Payment status: ${verify.status}`);
       await queryClient.invalidateQueries({ queryKey: ["parent-fee-ledger"] });
     } catch (err) {
       setPayNotice(
-        err instanceof MobileApiError ? err.message : "Could not complete fee checkout verification.",
+        err instanceof MobileApiError ? err.message : "Could not verify fee payment.",
       );
     } finally {
       setPayingInvoiceId(null);
@@ -122,7 +127,7 @@ export default function ParentFeesScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title={t("Fees")} subtitle={activeChild?.fullName ?? "Fee ledger & receipts"} />}
+      header={<ScreenHeader title={t("Fees")} subtitle={activeChild?.fullName} />}
     >
       <ChildSwitcher
         childrenList={childrenList}
@@ -130,84 +135,91 @@ export default function ParentFeesScreen() {
         onSelectChild={setSelectedChildId}
       />
 
-      {payNotice ? (
-        <AppCard title="Payment Status">
-          <Text style={{ fontSize: 13, color: colors.text }}>{payNotice}</Text>
-          <AppButton
-            label="Refresh Verified Ledger"
-            variant="secondary"
-            onPress={() => void query.refetch()}
-          />
-        </AppCard>
-      ) : null}
+      <Toast
+        message={payNotice}
+        tone="info"
+        actionLabel="Refresh"
+        onAction={() => void query.refetch()}
+        onDismiss={() => setPayNotice(null)}
+      />
 
       {!activeChild || !canAccessFees ? (
-        <AppEmptyState
-          title="Fee access restricted"
-          description="Only verified guardian relationships with fee permission may view invoices and receipts."
+        <EmptyState
+          title="Fee access unavailable"
+          description="Guardian fee visibility must be enabled for this student."
         />
       ) : query.isLoading ? (
-        <AppSkeleton lines={5} height={46} />
+        <ListSkeleton rows={5} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load student fee ledger." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : query.data ? (
-        <View style={{ gap: 14 }}>
-          <AppCard
-            title="Account Summary"
-            subtitle={`Paid: ${formatCurrency(Number(query.data.totals?.paidDecimal ?? "0"), bootstrap?.school.currency)} • Credits: ${formatCurrency(Number(query.data.totals?.creditDecimal ?? "0"), bootstrap?.school.currency)}`}
-          >
-            <Text style={{ fontSize: 22, fontWeight: "800", color: colors.text }}>
-              Outstanding:{" "}
-              {formatCurrency(
-                Number(query.data.totals?.outstandingDecimal ?? "0"),
-                bootstrap?.school.currency,
-              )}
-            </Text>
-          </AppCard>
+        <View style={{ gap: spacing.lg }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            <MetricTile
+              label="Outstanding"
+              value={formatCurrency(Number(query.data.totals?.outstandingDecimal ?? "0"), currency)}
+              tone={Number(query.data.totals?.outstandingDecimal ?? "0") > 0 ? "warning" : "success"}
+            />
+            <MetricTile
+              label="Paid"
+              value={formatCurrency(Number(query.data.totals?.paidDecimal ?? "0"), currency)}
+              tone="success"
+            />
+          </View>
 
-          <AppCard title="Invoices">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Invoices" />
             {(query.data.invoices ?? []).length === 0 ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>No open invoices found.</Text>
+              <EmptyState title="No open invoices" />
             ) : (
-              <View style={{ gap: 10 }}>
-                {query.data.invoices!.map((inv) => (
-                  <FeeBalanceCard
-                    key={inv.id}
-                    invoiceNumber={inv.invoiceNumber}
-                    title={inv.title ?? "School Fee Invoice"}
-                    dueDate={inv.dueDate.slice(0, 10)}
-                    balanceLabel={formatCurrency(
-                      Number(inv.balanceDecimal),
-                      bootstrap?.school.currency,
-                    )}
-                    status={inv.status}
-                    onPayPress={
-                      Number(inv.balanceDecimal) > 0 && payingInvoiceId !== inv.id
-                        ? () => void handlePayOnline(inv.id)
-                        : undefined
-                    }
-                  />
-                ))}
-              </View>
+              <SurfaceGroup>
+                {query.data.invoices!.map((inv, idx, arr) => {
+                  const balance = Number(inv.balanceDecimal);
+                  return (
+                    <View key={inv.id}>
+                      <ListRow
+                        title={inv.title ?? inv.invoiceNumber}
+                        subtitle={`${inv.invoiceNumber} · Due ${inv.dueDate.slice(0, 10)}`}
+                        trailing={
+                          <StatusIndicator
+                            label={formatCurrency(balance, currency)}
+                            tone={balance > 0 ? "warning" : "success"}
+                            showIcon={false}
+                          />
+                        }
+                        showDivider={idx < arr.length - 1 || balance > 0}
+                      />
+                      {balance > 0 ? (
+                        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                          <PrimaryButton
+                            label={payingInvoiceId === inv.id ? "Processing..." : "Pay online"}
+                            compact
+                            loading={payingInvoiceId === inv.id}
+                            onPress={() => void handlePayOnline(inv.id)}
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
 
-          <AppCard title="Verified Payments & Receipts">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Receipts" />
             {(query.data.payments ?? []).length === 0 ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                No verified fee receipts recorded yet.
-              </Text>
+              <EmptyState title="No receipts recorded" />
             ) : (
-              <View style={{ gap: 10 }}>
-                {query.data.payments!.map((p) => (
-                  <PaymentStatusCard
+              <SurfaceGroup>
+                {query.data.payments!.map((p, idx, arr) => (
+                  <DocumentRow
                     key={p.id}
-                    receiptNumber={p.receiptNumber ?? p.id.slice(0, 8)}
-                    amountLabel={formatCurrency(Number(p.amountDecimal), bootstrap?.school.currency)}
-                    provider={p.method ?? "ONLINE"}
-                    status={p.status}
-                    paidAt={p.paidAt.slice(0, 10)}
-                    onOpenReceipt={() =>
+                    title={`Receipt ${p.receiptNumber ?? p.id.slice(0, 8)}`}
+                    subtitle={`${formatCurrency(Number(p.amountDecimal), currency)} · ${p.method ?? "ONLINE"} · ${p.paidAt.slice(0, 10)}`}
+                    actionLabel="PDF"
+                    showDivider={idx < arr.length - 1}
+                    onPress={() =>
                       router.push({
                         pathname: "/(shared)/document-viewer",
                         params: {
@@ -220,9 +232,9 @@ export default function ParentFeesScreen() {
                     }
                   />
                 ))}
-              </View>
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
         </View>
       ) : null}
     </AppScreen>

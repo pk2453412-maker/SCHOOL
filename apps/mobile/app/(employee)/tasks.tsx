@@ -2,9 +2,18 @@ import React from "react";
 import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
-import { TaskCard } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SecondaryButton,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -19,6 +28,7 @@ interface EmployeeTaskItem {
 
 export default function EmployeeTasksScreen() {
   const queryClient = useQueryClient();
+  const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
@@ -45,39 +55,53 @@ export default function EmployeeTasksScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title={t("My tasks")} subtitle="Assigned workflow responsibilities" />}
+      header={<ScreenHeader title={t("Tasks")} showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={48} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load assigned tasks." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : tasks.length === 0 ? (
-        <AppEmptyState
-          title="No assigned tasks"
-          description="Tasks routed to your employee account appear here."
-        />
+        <EmptyState title="No assigned tasks" />
       ) : (
-        <View style={{ gap: 10 }}>
-          {tasks.map((task) => (
-            <TaskCard
-              key={task.id}
-              title={task.title}
-              priority={task.priority}
-              dueDate={task.dueAt ? task.dueAt.slice(0, 10) : null}
-              status={task.status}
-              description={task.description}
-              onUpdateStatus={
-                task.status !== "COMPLETED"
-                  ? () =>
+        <SurfaceGroup>
+          {tasks.map((task, idx) => (
+            <View key={task.id}>
+              <ListRow
+                title={task.title}
+                subtitle={[
+                  task.priority,
+                  task.dueAt ? `Due ${task.dueAt.slice(0, 10)}` : null,
+                  task.description,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={
+                  <StatusIndicator
+                    label={task.status}
+                    tone={task.status === "COMPLETED" ? "success" : "info"}
+                    showIcon={false}
+                  />
+                }
+                showDivider={idx < tasks.length - 1 || task.status !== "COMPLETED"}
+              />
+              {task.status !== "COMPLETED" ? (
+                <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                  <SecondaryButton
+                    label={task.status === "OPEN" ? "Start task" : "Mark completed"}
+                    compact
+                    onPress={() =>
                       updateStatus.mutate({
                         taskId: task.id,
                         status: task.status === "OPEN" ? "IN_PROGRESS" : "COMPLETED",
                       })
-                  : undefined
-              }
-            />
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
           ))}
-        </View>
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

@@ -197,6 +197,23 @@ export function SchoolCmsPortalClient({
               onSelect={(entry) => {
                 void loadEntryRevisions(entry.id);
               }}
+              onBulkStatusChange={async (ids, nextStatus) => {
+                if (nextStatus === "APPROVED") {
+                  await runAction(`Approved ${ids.length} item(s).`, async () => {
+                    for (const id of ids) {
+                      await postCmsJson(`/api/v1/school/cms/content/${id}/approve`, "POST", {});
+                    }
+                  });
+                } else {
+                  await runAction(`Updated ${ids.length} item(s) status.`, async () => {
+                    for (const id of ids) {
+                      await postCmsJson(`/api/v1/school/cms/content/${id}/request-changes`, "POST", {
+                        reason: `Moved to ${nextStatus} via bulk action`,
+                      });
+                    }
+                  });
+                }
+              }}
             />
           ) : null}
         </div>
@@ -551,6 +568,23 @@ export function SchoolCmsPortalClient({
               entries={data.entries}
               onSelect={(entry) => {
                 void loadEntryRevisions(entry.id);
+              }}
+              onBulkStatusChange={async (ids, nextStatus) => {
+                if (nextStatus === "APPROVED") {
+                  await runAction(`Approved ${ids.length} item(s).`, async () => {
+                    for (const id of ids) {
+                      await postCmsJson(`/api/v1/school/cms/content/${id}/approve`, "POST", {});
+                    }
+                  });
+                } else {
+                  await runAction(`Updated ${ids.length} item(s).`, async () => {
+                    for (const id of ids) {
+                      await postCmsJson(`/api/v1/school/cms/content/${id}/request-changes`, "POST", {
+                        reason: `Moved to ${nextStatus} via bulk action`,
+                      });
+                    }
+                  });
+                }
               }}
             />
           </div>

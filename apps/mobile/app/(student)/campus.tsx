@@ -1,12 +1,23 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
+import { BookMarked, Bus, Home } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface StudentCampusPayload {
   library: {
@@ -38,7 +49,7 @@ interface StudentCampusPayload {
 }
 
 export default function StudentCampusServicesScreen() {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const query = useQuery({
@@ -50,81 +61,97 @@ export default function StudentCampusServicesScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Library, Transport & Hostel" showBack />}
+      header={<ScreenHeader title="Campus Services" showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={6} height={42} />
+        <ListSkeleton rows={6} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load student campus services." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : query.data ? (
-        <View style={{ gap: 14 }}>
-          <AppCard
-            title="Issued Library Books"
-            subtitle={query.data.library.memberId ? "Active library member" : "Library account inactive"}
-          >
+        <View style={{ gap: spacing.lg }}>
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Issued books" />
             {query.data.library.loans.length === 0 ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>No books currently issued.</Text>
+              <EmptyState title="No issued library books" />
             ) : (
-              query.data.library.loans.map((loan) => (
-                <View key={loan.id} style={{ paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 14, fontWeight: "700", color: colors.text }}>{loan.title}</Text>
-                  <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                    Barcode {loan.barcode} • Due {loan.dueAt} • {loan.status}
-                  </Text>
-                </View>
-              ))
+              <SurfaceGroup>
+                {query.data.library.loans.map((loan, idx) => (
+                  <ListRow
+                    key={loan.id}
+                    title={loan.title}
+                    subtitle={`Due ${loan.dueAt} · ${loan.barcode}`}
+                    leading={<BookMarked size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    trailing={<StatusIndicator label={loan.status} tone="info" showIcon={false} />}
+                    showDivider={idx < query.data.library.loans.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
 
-          <AppCard title="School Catalog Sample">
-            {query.data.library.catalog.slice(0, 8).map((c) => (
-              <Text key={c.id} style={{ fontSize: 13, color: colors.text }}>
-                • {c.title} ({c.editionCount} editions)
-              </Text>
-            ))}
-          </AppCard>
+          {query.data.library.catalog.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Catalog" />
+              <SurfaceGroup>
+                {query.data.library.catalog.slice(0, 6).map((c, idx, arr) => (
+                  <ListRow
+                    key={c.id}
+                    title={c.title}
+                    subtitle={`${c.editionCount} editions`}
+                    showDivider={idx < arr.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
 
-          <AppCard title="Assigned Transport Route">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Transport" />
             {query.data.transport ? (
-              <View style={{ gap: 6 }}>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: colors.text }}>
-                  {query.data.transport.routeName} ({query.data.transport.routeCode})
-                </Text>
-                <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                  Pickup: {query.data.transport.pickupTime ?? "Check school office"} • Drop:{" "}
-                  {query.data.transport.dropTime ?? "Check school office"}
-                </Text>
-                {query.data.transport.recentTrips.map((tr) => (
-                  <Text key={tr.id} style={{ fontSize: 12, color: colors.textSecondary }}>
-                    {tr.tripDate} ({tr.direction}): {tr.status}
-                  </Text>
+              <SurfaceGroup>
+                <ListRow
+                  title={`${query.data.transport.routeName} (${query.data.transport.routeCode})`}
+                  subtitle={`Pickup ${query.data.transport.pickupTime ?? "–"} · Drop ${query.data.transport.dropTime ?? "–"}`}
+                  leading={<Bus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showDivider={query.data.transport.recentTrips.length > 0}
+                />
+                {query.data.transport.recentTrips.map((tr, idx, arr) => (
+                  <ListRow
+                    key={tr.id}
+                    title={`${tr.tripDate} · ${tr.direction}`}
+                    trailing={<StatusIndicator label={tr.status} tone="neutral" showIcon={false} />}
+                    showDivider={idx < arr.length - 1}
+                  />
                 ))}
-              </View>
+              </SurfaceGroup>
             ) : (
-              <AppEmptyState
-                title="No transport allocation"
-                description="Your verified student record does not have an active bus route allocation."
-              />
+              <EmptyState title="No transport allocation" />
             )}
-          </AppCard>
+          </View>
 
-          <AppCard title="Hostel Allocation">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Hostel" />
             {query.data.hostel ? (
-              <View style={{ gap: 4 }}>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: colors.text }}>
-                  {query.data.hostel.hostelName} — Room {query.data.hostel.roomNumber}, Bed{" "}
-                  {query.data.hostel.bedCode}
-                </Text>
-                {query.data.hostel.leaveRequests.map((l) => (
-                  <Text key={l.id} style={{ fontSize: 12, color: colors.textSecondary }}>
-                    Leave ({l.status}): {l.reason}
-                  </Text>
+              <SurfaceGroup>
+                <ListRow
+                  title={query.data.hostel.hostelName}
+                  subtitle={`Room ${query.data.hostel.roomNumber} · Bed ${query.data.hostel.bedCode}`}
+                  leading={<Home size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showDivider={query.data.hostel.leaveRequests.length > 0}
+                />
+                {query.data.hostel.leaveRequests.map((l, idx, arr) => (
+                  <ListRow
+                    key={l.id}
+                    title={l.reason}
+                    trailing={<StatusIndicator label={l.status} tone="info" showIcon={false} />}
+                    showDivider={idx < arr.length - 1}
+                  />
                 ))}
-              </View>
+              </SurfaceGroup>
             ) : (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>No active hostel allocation.</Text>
+              <EmptyState title="No hostel allocation" />
             )}
-          </AppCard>
+          </View>
         </View>
       ) : null}
     </AppScreen>

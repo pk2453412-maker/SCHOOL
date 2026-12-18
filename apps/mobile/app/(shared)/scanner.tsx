@@ -1,11 +1,20 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { ShieldAlert } from "lucide-react-native";
 import { MOBILE_ENDPOINTS, type MobileQrKind, type MobileQrVerificationResult } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
+import { mobileApi } from "@/api/session-client";
 import { BarcodeScanner } from "@/components/forms/media-security-widgets";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
-import { useAppTheme } from "@/theme/ThemeProvider";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  AppText,
+  FilterChip,
+  ICON_STROKE_WIDTH,
+  ScreenHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 
 const QR_KINDS: MobileQrKind[] = [
   "AUTO",
@@ -18,11 +27,11 @@ const QR_KINDS: MobileQrKind[] = [
 ];
 
 export default function QrBarcodeScannerScreen() {
-  const { colors, radius } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const [expectedKind, setExpectedKind] = useState<MobileQrKind>("AUTO");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<MobileQrVerificationResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const handleVerify = async (rawContent: string) => {
     setBusy(true);
@@ -35,63 +44,59 @@ export default function QrBarcodeScannerScreen() {
       });
       setResult(res);
     } catch (err) {
-      setError(err instanceof MobileApiError ? err.message : "Could not verify scanned identifier.");
+      setError(err);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <AppScreen header={<AppHeader title="QR & Barcode Verification" showBack />}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {QR_KINDS.map((kind) => {
-          const active = kind === expectedKind;
-          return (
-            <Pressable
-              key={kind}
-              onPress={() => setExpectedKind(kind)}
-              style={{
-                borderWidth: 1,
-                borderColor: active ? colors.accent : colors.border,
-                backgroundColor: active ? colors.accentSoft : colors.card,
-                borderRadius: radius.pill,
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-              }}
-            >
-              <Text style={{ fontSize: 11, fontWeight: "700", color: active ? colors.accent : colors.text }}>
-                {kind.replace(/_/g, " ")}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+    <AppScreen header={<ScreenHeader title="QR Verification" showBack />}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+        {QR_KINDS.map((kind) => (
+          <FilterChip
+            key={kind}
+            label={kind.replace(/_/g, " ")}
+            selected={kind === expectedKind}
+            onPress={() => setExpectedKind(kind)}
+          />
+        ))}
+      </ScrollView>
 
       <BarcodeScanner onCodeScanned={(code) => void handleVerify(code)} busy={busy} />
 
-      {error ? (
-        <AppCard title="Verification Blocked">
-          <Text style={{ fontSize: 13, color: colors.danger }}>{error}</Text>
-        </AppCard>
-      ) : null}
+      {error ? <ApiQueryErrorState error={error} /> : null}
 
       {result ? (
-        <AppCard
-          title={result.verified ? `Verified: ${result.kind}` : "Not Recognized"}
-          subtitle={result.notice ?? `Verification type: ${result.kind}`}
-        >
-          <Text style={{ fontSize: 13, color: colors.text, fontWeight: "600" }}>
-            {result.record ? JSON.stringify(result.record, null, 2) : "No matching school record found."}
-          </Text>
+        <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+            <AppText variant="rowTitle">
+              {result.verified ? result.kind.replace(/_/g, " ") : "Unrecognized code"}
+            </AppText>
+            <StatusIndicator
+              label={result.verified ? "Verified" : "Not matched"}
+              tone={result.verified ? "success" : "warning"}
+            />
+          </View>
+          {result.notice ? (
+            <AppText variant="meta" tone="secondary">
+              {result.notice}
+            </AppText>
+          ) : null}
+          {result.record ? (
+            <AppText variant="micro" tone="secondary">
+              {JSON.stringify(result.record, null, 2)}
+            </AppText>
+          ) : null}
           {result.requiresStaffIdentityCheck ? (
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 4 }}>
-              <ShieldAlert size={18} color={colors.danger} />
-              <Text style={{ flex: 1, fontSize: 12, color: colors.danger, lineHeight: 18 }}>
-                Child Safeguarding Notice: QR possession alone NEVER authorizes child release or confidential record disclosure. Staff must complete authorized identity verification.
-              </Text>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, marginTop: spacing.xs }}>
+              <ShieldAlert size={18} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />
+              <AppText variant="micro" color={colors.error} style={{ flex: 1, lineHeight: 18 }}>
+                Staff identity verification required before releasing a student or record.
+              </AppText>
             </View>
           ) : null}
-        </AppCard>
+        </SurfaceGroup>
       ) : null}
     </AppScreen>
   );

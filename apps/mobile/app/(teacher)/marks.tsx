@@ -1,11 +1,23 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  AppText,
+  EmptyState,
+  FilterChip,
+  ListSkeleton,
+  PrimaryButton,
+  ScreenHeader,
+  SecondaryButton,
+  SurfaceGroup,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface TeacherExamRow {
   id: string;
@@ -27,7 +39,7 @@ interface MarksWorkspacePayload {
 
 export default function TeacherMarksEntryScreen() {
   const queryClient = useQueryClient();
-  const { colors, radius } = useAppTheme();
+  const { spacing } = useAppTheme();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
@@ -70,11 +82,11 @@ export default function TeacherMarksEntryScreen() {
       );
     },
     onSuccess: (_data, submitForReview) => {
-      setNotice(submitForReview ? "Marks submitted for moderation/review." : "Marks draft saved.");
+      setNotice(submitForReview ? "Submitted for review." : "Draft saved.");
       void queryClient.invalidateQueries({ queryKey: ["teacher-marks-workspace"] });
     },
     onError: (err) => {
-      setNotice(err instanceof MobileApiError ? err.message : "Could not save examination marks.");
+      setNotice(err instanceof MobileApiError ? err.message : "Could not save marks.");
     },
   });
 
@@ -86,87 +98,69 @@ export default function TeacherMarksEntryScreen() {
     <AppScreen
       refreshing={workspaceQuery.isRefetching}
       onRefresh={() => void workspaceQuery.refetch()}
-      header={<AppHeader title="Examination Marks Entry" showBack />}
+      header={<ScreenHeader title="Marks entry" showBack />}
     >
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {exams.map((ex) => {
-          const active = ex.id === activeExamId;
-          return (
-            <Pressable
+      {exams.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+          {exams.map((ex) => (
+            <FilterChip
               key={ex.id}
+              label={ex.title}
+              selected={ex.id === activeExamId}
               onPress={() => setSelectedExamId(ex.id)}
-              style={{
-                borderWidth: 1,
-                borderColor: active ? colors.accent : colors.border,
-                backgroundColor: active ? colors.accentSoft : colors.card,
-                borderRadius: radius.pill,
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: "700", color: active ? colors.accent : colors.text }}>
-                {ex.title}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+            />
+          ))}
+        </ScrollView>
+      ) : null}
 
-      {notice ? <Text style={{ fontSize: 13, fontWeight: "600", color: colors.accent }}>{notice}</Text> : null}
+      <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
 
       {examsQuery.isLoading || workspaceQuery.isLoading ? (
-        <AppSkeleton lines={5} height={46} />
-      ) : examsQuery.isError || workspaceQuery.isError ? (
-        <AppErrorState message="Could not load marks entry sheet." />
+        <ListSkeleton rows={5} />
+      ) : examsQuery.isError ? (
+        <ApiQueryErrorState error={examsQuery.error} onRetry={() => void examsQuery.refetch()} />
+      ) : workspaceQuery.isError ? (
+        <ApiQueryErrorState error={workspaceQuery.error} onRetry={() => void workspaceQuery.refetch()} />
       ) : !activeExamId || entries.length === 0 ? (
-        <AppEmptyState
-          title="No assigned marks sheets"
-          description="Only examinations and subjects directly assigned to you appear here. Locked or published marks cannot be edited on mobile."
-        />
+        <EmptyState title="No assigned mark sheets" />
       ) : (
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: spacing.md }}>
           {locked ? (
-            <AppCard title="Marks Sheet Locked">
-              <Text style={{ fontSize: 12, color: colors.danger }}>
-                This mark sheet is locked/published and cannot be edited directly.
-              </Text>
-            </AppCard>
+            <Toast message="Mark sheet is locked after submission." tone="warning" />
           ) : null}
 
-          {entries.map((entry) => (
-            <AppCard
-              key={entry.candidateId}
-              title={entry.studentName}
-              subtitle={entry.admissionNumber ?? entry.attendanceState ?? "PRESENT"}
-            >
-              <AppInput
-                label={`Marks (Max ${workspaceQuery.data?.maxMarks ?? 100})`}
-                editable={!locked}
-                keyboardType="numeric"
-                value={
-                  scores[entry.candidateId] ??
-                  (typeof entry.marksObtained === "number" ? String(entry.marksObtained) : "")
-                }
-                onChangeText={(txt) =>
-                  setScores((prev) => ({ ...prev, [entry.candidateId]: txt }))
-                }
-              />
-            </AppCard>
-          ))}
+          <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+            {entries.map((entry) => (
+              <View key={entry.candidateId} style={{ gap: spacing.xs }}>
+                <AppText variant="rowTitle">{entry.studentName}</AppText>
+                <TextInputField
+                  label={`Marks (${entry.admissionNumber ?? entry.attendanceState ?? "PRESENT"} · Max ${workspaceQuery.data?.maxMarks ?? 100})`}
+                  editable={!locked}
+                  keyboardType="numeric"
+                  value={
+                    scores[entry.candidateId] ??
+                    (typeof entry.marksObtained === "number" ? String(entry.marksObtained) : "")
+                  }
+                  onChangeText={(txt) =>
+                    setScores((prev) => ({ ...prev, [entry.candidateId]: txt }))
+                  }
+                />
+              </View>
+            ))}
+          </SurfaceGroup>
 
           {!locked ? (
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Save Draft"
-                  variant="secondary"
+                <SecondaryButton
+                  label="Save draft"
                   loading={saveMarks.isPending}
                   onPress={() => saveMarks.mutate(false)}
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Submit for Review"
+                <PrimaryButton
+                  label="Submit"
                   loading={saveMarks.isPending}
                   onPress={() => saveMarks.mutate(true)}
                 />

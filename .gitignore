@@ -2,7 +2,9 @@ node_modules/
 .pnpm-store/
 .turbo/
 .next/
+.expo/
 apps/web/.next-dev-clean/
+apps/web/.next-qa-build/
 apps/web/.next-dev-reset/
 apps/web/.next-dev-turbo/
 apps/web/.next-dev-turbo-fresh/
@@ -27,6 +29,12 @@ storage/qa/**
 !apps/mobile/.env.example
 
 storage/app-artifacts/**
+artifacts/qa/runs/**
+artifacts/qa/visual-baselines/**
+artifacts/qa/visual-runs/**
+artifacts/qa/document-runs/**
+artifacts/qa/accessibility-runs/**
+artifacts/qa/environment-isolation.json
 storage/public/**
 storage/private/**
 storage/temp/**

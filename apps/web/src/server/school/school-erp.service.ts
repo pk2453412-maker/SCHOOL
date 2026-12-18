@@ -733,7 +733,7 @@ export async function getSchoolPendingTasks(options?: {
         const pubApprovals = await tx.$queryRaw<
           Array<{ id: string; release_number: number | null; created_at: Date }>
         >`
-          SELECT a."id", r."release_number", a."created_at"
+          SELECT a."id", r."version" AS "release_number", a."created_at"
           FROM "website_publication_approvals" a
           LEFT JOIN "website_releases" r ON r."id" = a."release_id" AND r."school_id" = a."school_id"
           WHERE a."school_id" = ${ws.context.schoolId}::uuid AND a."status" = 'PENDING'

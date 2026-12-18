@@ -35,4 +35,15 @@ describe("multi-school mobile journeys (Sunrise, Green Valley, National Demo)", 
     expect(homeRouteForRole("ADMIN")).toBe("/(admin)");
     expect(homeRouteForRole(null)).toBe("/(workspace)/select");
   });
+
+  it("provides complete Hindi school-selection copy", () => {
+    expect(translatePortalText("hi", "Enter school code")).toBe("विद्यालय कोड दर्ज करें");
+    expect(translatePortalText("hi", "Continue with School Code")).toBe(
+      "विद्यालय कोड से आगे बढ़ें",
+    );
+    expect(translatePortalText("hi", "Retry verification")).toBe("सत्यापन फिर से करें");
+    expect(translatePortalText("hi", "Proceed to Sign In")).toBe(
+      "साइन इन करने के लिए आगे बढ़ें",
+    );
+  });
 });

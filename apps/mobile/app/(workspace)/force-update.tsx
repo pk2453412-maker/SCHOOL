@@ -1,12 +1,17 @@
 import React from "react";
-import { Linking, Platform, Text, View } from "react-native";
+import { Linking, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { ArrowUpCircle } from "lucide-react-native";
-import { AppButton, AppCard, AppScreen } from "@/components/ui/primitives";
-import { useAppTheme } from "@/theme/ThemeProvider";
+import {
+  AppButton,
+  AppScreen,
+  AppText,
+  ICON_STROKE_WIDTH,
+  useAppTheme,
+} from "@/design-system";
 
 export default function ForceUpdateScreen() {
-  const { colors } = useAppTheme();
+  const { colors, spacing, radius } = useAppTheme();
   const { minVersion, recommendedVersion, portalUrl } = useLocalSearchParams<{
     minVersion?: string;
     recommendedVersion?: string;
@@ -14,28 +19,42 @@ export default function ForceUpdateScreen() {
   }>();
 
   const openUpdateHelp = () => {
-    const fallback =
-      Platform.OS === "ios"
-        ? portalUrl ?? "https://portal.school.arclivolabs.com/help"
-        : portalUrl ?? "https://portal.school.arclivolabs.com/help";
+    const fallback = portalUrl ?? "https://portal.school.arclivolabs.com/help";
     void Linking.openURL(fallback);
   };
 
   return (
-    <AppScreen>
-      <View style={{ marginTop: 40 }}>
-        <AppCard title="Application Update Required">
-          <View style={{ alignItems: "center", paddingVertical: 12, gap: 10 }}>
-            <ArrowUpCircle size={36} color={colors.accent} />
-            <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text, textAlign: "center" }}>
-              A newer version of Arclivo School Cloud is required to connect safely.
-            </Text>
-            <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: "center" }}>
-              Minimum supported version: {minVersion ?? "1.0.0"} • Latest: {recommendedVersion ?? "1.0.0"}
-            </Text>
-          </View>
-          <AppButton label="Open Store / Release Instructions" onPress={openUpdateHelp} />
-        </AppCard>
+    <AppScreen scrollable={false} maxWidth={440}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: spacing.md,
+          paddingHorizontal: spacing.lg,
+        }}
+      >
+        <View
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: radius.pill,
+            backgroundColor: colors.accentSoft,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <ArrowUpCircle size={24} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+        </View>
+        <AppText variant="sectionTitle" align="center">
+          Update Required
+        </AppText>
+        <AppText variant="body" tone="secondary" align="center" tabular>
+          Minimum supported version: {minVersion ?? "1.0.0"} • Latest: {recommendedVersion ?? "1.0.0"}
+        </AppText>
+        <View style={{ width: "100%", maxWidth: 280, marginTop: spacing.xs }}>
+          <AppButton label="Update Application" onPress={openUpdateHelp} />
+        </View>
       </View>
     </AppScreen>
   );

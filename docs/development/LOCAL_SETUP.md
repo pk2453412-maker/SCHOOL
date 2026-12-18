@@ -54,7 +54,7 @@ pnpm --filter @arclivo/auth demo:school-admin
 ```
 
 The command prints the generated password once. Use school code
-`DEMO-SUNRISE` and the displayed email or username on the school login screen.
+`SPS-DEMO-001` and the displayed email or username on the school login screen.
 Running the command again resets that demo account's password. This command
 refuses to run unless development seeding is explicitly enabled.
 

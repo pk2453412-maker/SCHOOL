@@ -1,93 +1,124 @@
 import React from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { Bell, FileText, Layers, LogOut, QrCode, Settings, Shield, User } from "lucide-react-native";
-import { QuickActionGrid } from "@/components/cards/domain-cards";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  Bell,
+  Building2,
+  FileText,
+  HelpCircle,
+  Layers,
+  LogOut,
+  QrCode,
+  Settings,
+  Shield,
+  User,
+} from "lucide-react-native";
+import { getMobilePublicEnvironment } from "@/config/public-env";
+import {
+  AppHeader,
+  AppScreen,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  SectionHeader,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function StudentMoreScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
+  const brandedApp = getMobilePublicEnvironment().brandedApp;
 
   return (
     <AppScreen header={<AppHeader title={t("More")} subtitle={bootstrap?.school.name} />}>
-      <AppCard title="Student Services & Tools">
-        <QuickActionGrid
-          actions={[
-            {
-              key: "profile",
-              label: t("My profile"),
-              icon: <User size={18} color={colors.accent} />,
-              onPress: () => router.push("/(student)/profile"),
-            },
-            {
-              key: "docs",
-              label: t("My documents"),
-              icon: <FileText size={18} color={colors.accent} />,
-              onPress: () => router.push("/(student)/documents"),
-            },
-            {
-              key: "notif",
-              label: t("Notifications"),
-              icon: <Bell size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/notifications"),
-            },
-            {
-              key: "qr",
-              label: t("Scan QR / Barcode"),
-              icon: <QrCode size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/scanner"),
-            },
-            {
-              key: "offline",
-              label: t("Offline queue"),
-              icon: <Layers size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/offline-queue"),
-            },
-            {
-              key: "reqs",
-              label: "Service Requests",
-              icon: <FileText size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/requests"),
-            },
-            {
-              key: "sec",
-              label: "Account Security",
-              icon: <Shield size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/security"),
-            },
-            {
-              key: "settings",
-              label: "Preferences",
-              icon: <Settings size={18} color={colors.accent} />,
-              onPress: () => router.push("/(shared)/settings"),
-            },
-          ]}
-        />
-      </AppCard>
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title={t("Academics")} />
+        <SurfaceGroup>
+          <ListRow
+            title={t("My profile")}
+            leading={<User size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(student)/profile")}
+          />
+          <ListRow
+            title={t("My documents")}
+            leading={<FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(student)/documents")}
+          />
+          <ListRow
+            title={t("Scan QR / Barcode")}
+            leading={<QrCode size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/scanner")}
+          />
+          <ListRow
+            title={t("Requests")}
+            leading={<HelpCircle size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            showDivider={false}
+            onPress={() => router.push("/(shared)/requests")}
+          />
+        </SurfaceGroup>
+      </View>
 
-      <View style={{ gap: 10 }}>
-        <AppButton
-          label={t("Switch school")}
-          variant="secondary"
-          onPress={() => router.push("/(workspace)/select")}
-        />
-        <AppButton
-          label={t("Sign out")}
-          variant="danger"
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title={t("Account")} />
+        <SurfaceGroup>
+          {!brandedApp || (bootstrap?.workspaces.availableRoles.length ?? 0) > 1 ? (
+            <ListRow
+              title={t("Workspaces & Context")}
+              leading={<Building2 size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(workspace)/select")}
+            />
+          ) : null}
+          <ListRow
+            title={t("Notifications")}
+            leading={<Bell size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/notifications")}
+          />
+          <ListRow
+            title={t("Offline queue")}
+            leading={<Layers size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/offline-queue")}
+          />
+          <ListRow
+            title={t("Security")}
+            leading={<Shield size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/security")}
+          />
+          <ListRow
+            title={t("Settings")}
+            leading={<Settings size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            showDivider={false}
+            onPress={() => router.push("/(shared)/settings")}
+          />
+        </SurfaceGroup>
+      </View>
+
+      <SurfaceGroup>
+        <ListRow
+          title={t("Sign out")}
+          destructive
+          leading={<LogOut size={17} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />}
+          showDivider={false}
           onPress={async () => {
             await performSecureLogout();
-            router.replace("/(auth)/school-select");
+            router.replace(getFallbackRouteForUnauthenticated());
           }}
-          icon={<LogOut size={16} color="#FFFFFF" />}
         />
-      </View>
+      </SurfaceGroup>
     </AppScreen>
   );
 }

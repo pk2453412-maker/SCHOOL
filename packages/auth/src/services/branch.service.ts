@@ -18,6 +18,7 @@ export async function switchActiveBranch(
     connectionString: env.AUTH_RESOLVER_DATABASE_URL,
     max: 5,
     connectionTimeoutMillis: 1500,
+    options: "-c timezone=UTC",
   });
   const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
   try {

@@ -1,0 +1,571 @@
+import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
+import { useAuthStore } from "@/stores/auth.store";
+
+export type SchoolRoleKey =
+  | "SCHOOL_OWNER"
+  | "SCHOOL_ADMIN"
+  | "BRANCH_ADMIN"
+  | "PRINCIPAL"
+  | "VICE_PRINCIPAL"
+  | "ACADEMIC_COORDINATOR"
+  | "EXAMINATION_CONTROLLER"
+  | "TEACHER"
+  | "CLASS_TEACHER"
+  | "ACCOUNTANT"
+  | "HR_MANAGER"
+  | "RECEPTIONIST"
+  | "ADMISSION_MANAGER"
+  | "LIBRARIAN"
+  | "TRANSPORT_MANAGER"
+  | "TRANSPORT_DRIVER"
+  | "BUS_ATTENDANT"
+  | "HOSTEL_WARDEN"
+  | "INVENTORY_MANAGER"
+  | "INVENTORY_CLERK"
+  | "PROCUREMENT_MANAGER"
+  | "ASSET_MANAGER"
+  | "FRONT_OFFICE_STAFF"
+  | "WEBSITE_MANAGER"
+  | "STUDENT"
+  | "PARENT";
+
+export interface RoleCapabilityDefinition {
+  roleKey: SchoolRoleKey;
+  workspaceFamily: MobileWorkspaceRole;
+  authorizedDashboard: string;
+  authorizedModules: readonly string[];
+  authorizedNavigation: readonly string[];
+  authorizedActions: readonly string[];
+  scopeLevel: "SCHOOL" | "BRANCH" | "CLASS_OR_SUBJECT" | "SELF" | "LINKED_CHILD";
+  recordRestrictions: string;
+}
+
+export const SCHOOL_ROLE_CAPABILITY_MATRIX: Record<SchoolRoleKey, RoleCapabilityDefinition> = {
+  SCHOOL_OWNER: {
+    roleKey: "SCHOOL_OWNER",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "people", "approvals", "reports", "operations", "settings", "security", "notifications"],
+    authorizedNavigation: ["/(admin)", "/(admin)/people", "/(admin)/approvals", "/(admin)/reports", "/(admin)/more", "/(admin)/operations"],
+    authorizedActions: ["approve_leave", "approve_attendance", "execute_reports", "switch_branch", "switch_session"],
+    scopeLevel: "SCHOOL",
+    recordRestrictions: "Strict tenant isolation via schoolId RLS; cross-tenant & platform-only routes denied.",
+  },
+  SCHOOL_ADMIN: {
+    roleKey: "SCHOOL_ADMIN",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "people", "approvals", "reports", "operations", "settings", "security", "notifications"],
+    authorizedNavigation: ["/(admin)", "/(admin)/people", "/(admin)/approvals", "/(admin)/reports", "/(admin)/more", "/(admin)/operations"],
+    authorizedActions: ["approve_leave", "approve_attendance", "execute_reports", "switch_branch", "switch_session"],
+    scopeLevel: "SCHOOL",
+    recordRestrictions: "Strict schoolId tenant scope; cannot alter protected billing or platform governance.",
+  },
+  BRANCH_ADMIN: {
+    roleKey: "BRANCH_ADMIN",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "people", "approvals", "reports", "operations", "settings", "security", "notifications"],
+    authorizedNavigation: ["/(admin)", "/(admin)/people", "/(admin)/approvals", "/(admin)/reports", "/(admin)/more"],
+    authorizedActions: ["approve_leave", "approve_attendance", "view_reports"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Scoped to assigned branchIds; cannot mutate school-wide owner roles.",
+  },
+  PRINCIPAL: {
+    roleKey: "PRINCIPAL",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(principal)",
+    authorizedModules: ["overview", "academics", "approvals", "reports", "settings", "notifications"],
+    authorizedNavigation: ["/(principal)", "/(principal)/academics", "/(principal)/approvals", "/(principal)/reports", "/(principal)/more"],
+    authorizedActions: ["approve_leave", "approve_attendance", "view_reports", "approve_results", "manage_substitutions"],
+    scopeLevel: "SCHOOL",
+    recordRestrictions: "Academic & administrative leadership across authorized branches; payroll & financial administration restricted.",
+  },
+  VICE_PRINCIPAL: {
+    roleKey: "VICE_PRINCIPAL",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(principal)",
+    authorizedModules: ["overview", "academics", "approvals", "notifications"],
+    authorizedNavigation: ["/(principal)", "/(principal)/academics", "/(principal)/approvals", "/(principal)/more"],
+    authorizedActions: ["approve_attendance", "assign_teachers", "manage_substitutions"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Scoped to assigned branch academics & discipline; payroll & fee overrides denied.",
+  },
+  ACADEMIC_COORDINATOR: {
+    roleKey: "ACADEMIC_COORDINATOR",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(principal)",
+    authorizedModules: ["overview", "academics", "reports", "notifications"],
+    authorizedNavigation: ["/(principal)", "/(principal)/academics", "/(principal)/reports", "/(principal)/more"],
+    authorizedActions: ["assign_teachers", "view_academic_reports"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Curriculum, timetable, and class oversight only; HR payroll & finance denied.",
+  },
+  EXAMINATION_CONTROLLER: {
+    roleKey: "EXAMINATION_CONTROLLER",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(principal)",
+    authorizedModules: ["overview", "academics", "reports", "notifications"],
+    authorizedNavigation: ["/(principal)", "/(principal)/academics", "/(principal)/reports", "/(principal)/more"],
+    authorizedActions: ["approve_results", "publish_results", "view_reports"],
+    scopeLevel: "SCHOOL",
+    recordRestrictions: "Exam schedules, marks moderation, and result publication only.",
+  },
+  TEACHER: {
+    roleKey: "TEACHER",
+    workspaceFamily: "TEACHER",
+    authorizedDashboard: "/(teacher)",
+    authorizedModules: ["home", "classes", "attendance", "homework", "marks", "lesson_plans", "meetings", "more"],
+    authorizedNavigation: ["/(teacher)", "/(teacher)/classes", "/(teacher)/attendance", "/(teacher)/homework", "/(teacher)/more"],
+    authorizedActions: ["mark_student_attendance", "create_homework", "grade_submissions", "enter_marks"],
+    scopeLevel: "CLASS_OR_SUBJECT",
+    recordRestrictions: "Strictly assigned classes/subjects in current session; no access to unassigned classes or payroll admin.",
+  },
+  CLASS_TEACHER: {
+    roleKey: "CLASS_TEACHER",
+    workspaceFamily: "TEACHER",
+    authorizedDashboard: "/(teacher)",
+    authorizedModules: ["home", "classes", "attendance", "homework", "marks", "meetings", "more"],
+    authorizedNavigation: ["/(teacher)", "/(teacher)/classes", "/(teacher)/attendance", "/(teacher)/homework", "/(teacher)/more"],
+    authorizedActions: ["mark_student_attendance", "submit_attendance", "create_homework", "grade_submissions"],
+    scopeLevel: "CLASS_OR_SUBJECT",
+    recordRestrictions: "Scoped to assigned homeroom section & subjects.",
+  },
+  ACCOUNTANT: {
+    roleKey: "ACCOUNTANT",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "people", "reports", "notifications"],
+    authorizedNavigation: ["/(admin)", "/(admin)/people", "/(admin)/reports", "/(admin)/more"],
+    authorizedActions: ["collect_fees", "view_financial_reports"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Finance, fee collection & ledger exports only; academic marks mutation denied.",
+  },
+  HR_MANAGER: {
+    roleKey: "HR_MANAGER",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "people", "approvals", "reports", "notifications"],
+    authorizedNavigation: ["/(admin)", "/(admin)/people", "/(admin)/approvals", "/(admin)/reports", "/(admin)/more"],
+    authorizedActions: ["approve_leave", "approve_attendance", "view_employees"],
+    scopeLevel: "SCHOOL",
+    recordRestrictions: "Employee directory, attendance, leave & payroll oversight; LMS grading denied.",
+  },
+  RECEPTIONIST: {
+    roleKey: "RECEPTIONIST",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "operations", "notifications"],
+    authorizedNavigation: ["/(admin)", "/(admin)/operations", "/(admin)/more"],
+    authorizedActions: ["create_enquiry", "visitor_desk"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Front desk enquiries and visitor logs only; financial ledger & student marks denied.",
+  },
+  ADMISSION_MANAGER: {
+    roleKey: "ADMISSION_MANAGER",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "people", "approvals", "notifications"],
+    authorizedNavigation: ["/(admin)", "/(admin)/people", "/(admin)/more"],
+    authorizedActions: ["review_admissions", "verify_documents"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Admissions pipeline & applicant documents only.",
+  },
+  LIBRARIAN: {
+    roleKey: "LIBRARIAN",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "operations_library", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/leave", "/(admin)/operations", "/(employee)/more"],
+    authorizedActions: ["issue_book", "return_book_barcode", "punch_attendance", "apply_leave"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Own employee HR self-service + branch library desk where granted.",
+  },
+  TRANSPORT_MANAGER: {
+    roleKey: "TRANSPORT_MANAGER",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "operations_transport", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/leave", "/(admin)/operations", "/(employee)/more"],
+    authorizedActions: ["manage_trips", "record_boarding", "punch_attendance", "apply_leave"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Own employee HR self-service + assigned branch routes/trips.",
+  },
+  TRANSPORT_DRIVER: {
+    roleKey: "TRANSPORT_DRIVER",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/tasks", "/(employee)/leave", "/(employee)/more"],
+    authorizedActions: ["punch_attendance", "apply_leave", "view_own_payslips"],
+    scopeLevel: "SELF",
+    recordRestrictions: "Strictly own employee self-service records.",
+  },
+  BUS_ATTENDANT: {
+    roleKey: "BUS_ATTENDANT",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/tasks", "/(employee)/leave", "/(employee)/more"],
+    authorizedActions: ["punch_attendance", "apply_leave"],
+    scopeLevel: "SELF",
+    recordRestrictions: "Strictly own employee self-service records.",
+  },
+  HOSTEL_WARDEN: {
+    roleKey: "HOSTEL_WARDEN",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "operations_hostel", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/leave", "/(admin)/operations", "/(employee)/more"],
+    authorizedActions: ["mark_hostel_attendance", "punch_attendance", "apply_leave"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Own employee HR self-service + branch hostel supervision.",
+  },
+  INVENTORY_MANAGER: {
+    roleKey: "INVENTORY_MANAGER",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "operations_inventory", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/leave", "/(admin)/operations", "/(employee)/more"],
+    authorizedActions: ["issue_stock", "stocktake", "punch_attendance", "apply_leave"],
+    scopeLevel: "BRANCH",
+    recordRestrictions: "Own employee HR self-service + branch inventory balances.",
+  },
+  INVENTORY_CLERK: {
+    roleKey: "INVENTORY_CLERK",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/tasks", "/(employee)/leave", "/(employee)/more"],
+    authorizedActions: ["punch_attendance", "apply_leave"],
+    scopeLevel: "SELF",
+    recordRestrictions: "Strictly own employee self-service records.",
+  },
+  PROCUREMENT_MANAGER: {
+    roleKey: "PROCUREMENT_MANAGER",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/tasks", "/(employee)/leave", "/(employee)/more"],
+    authorizedActions: ["punch_attendance", "apply_leave"],
+    scopeLevel: "SELF",
+    recordRestrictions: "Own employee self-service; admin procurement desk requires explicit grant.",
+  },
+  ASSET_MANAGER: {
+    roleKey: "ASSET_MANAGER",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "assets", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/tasks", "/(employee)/assets", "/(employee)/more"],
+    authorizedActions: ["view_assets", "punch_attendance", "apply_leave"],
+    scopeLevel: "SELF",
+    recordRestrictions: "Own employee self-service & assigned assets.",
+  },
+  FRONT_OFFICE_STAFF: {
+    roleKey: "FRONT_OFFICE_STAFF",
+    workspaceFamily: "EMPLOYEE",
+    authorizedDashboard: "/(employee)",
+    authorizedModules: ["home", "attendance", "tasks", "leave", "payslips", "documents", "assets", "more"],
+    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/tasks", "/(employee)/leave", "/(employee)/more"],
+    authorizedActions: ["punch_attendance", "apply_leave", "view_own_payslips", "view_own_documents"],
+    scopeLevel: "SELF",
+    recordRestrictions: "Strictly own employee account link records only.",
+  },
+  WEBSITE_MANAGER: {
+    roleKey: "WEBSITE_MANAGER",
+    workspaceFamily: "ADMIN",
+    authorizedDashboard: "/(admin)",
+    authorizedModules: ["overview", "notifications", "settings"],
+    authorizedNavigation: ["/(admin)", "/(admin)/more"],
+    authorizedActions: ["manage_cms_notices"],
+    scopeLevel: "SCHOOL",
+    recordRestrictions: "School CMS & announcements only; student records, attendance & finance denied.",
+  },
+  STUDENT: {
+    roleKey: "STUDENT",
+    workspaceFamily: "STUDENT",
+    authorizedDashboard: "/(student)",
+    authorizedModules: ["home", "learning", "calendar", "results", "homework", "attendance", "campus", "documents", "more"],
+    authorizedNavigation: ["/(student)", "/(student)/learning", "/(student)/calendar", "/(student)/results", "/(student)/more"],
+    authorizedActions: ["submit_homework", "attempt_quiz", "view_own_attendance", "view_published_results"],
+    scopeLevel: "SELF",
+    recordRestrictions: "Strictly active student_account_link; unpublished marks & staff/financial tools denied.",
+  },
+  PARENT: {
+    roleKey: "PARENT",
+    workspaceFamily: "PARENT",
+    authorizedDashboard: "/(parent)",
+    authorizedModules: ["home", "academics", "fees", "messages", "leave", "meetings", "documents", "transport_hostel", "more"],
+    authorizedNavigation: ["/(parent)", "/(parent)/academics", "/(parent)/fees", "/(parent)/messages", "/(parent)/more"],
+    authorizedActions: ["view_child_academics", "pay_child_fees", "apply_child_leave", "book_ptm"],
+    scopeLevel: "LINKED_CHILD",
+    recordRestrictions: "Strictly verified student_guardian_relationships with per-child academics/fees/documents flags.",
+  },
+};
+
+export interface EvaluatedMobileCapabilities {
+  permissions: Set<string>;
+  enabledFeatures: Set<string>;
+  availableWorkspaces: Set<MobileWorkspaceRole>;
+  isPrincipalProfile: boolean;
+  canViewStudents: boolean;
+  canCreateStudents: boolean;
+  canEditStudents: boolean;
+  canViewAdmissions: boolean;
+  canReviewAdmissions: boolean;
+  canViewGuardians: boolean;
+  canViewEmployees: boolean;
+  canViewEmployeeSensitive: boolean;
+  canViewPeople: boolean;
+  canViewAttendance: boolean;
+  canMarkAttendance: boolean;
+  canViewLeaveApprovals: boolean;
+  canDecideLeave: boolean;
+  canViewAttendanceCorrections: boolean;
+  canDecideAttendanceCorrections: boolean;
+  canViewApprovals: boolean;
+  canViewAcademics: boolean;
+  canManageAcademics: boolean;
+  canViewTimetable: boolean;
+  canManageSubstitutes: boolean;
+  canViewHomeworkPlans: boolean;
+  canReviewLessonPlans: boolean;
+  canViewExams: boolean;
+  canApproveResults: boolean;
+  canViewFinanceDashboard: boolean;
+  canCollectFees: boolean;
+  canManageExpenses: boolean;
+  canApproveExpenses: boolean;
+  canViewPayroll: boolean;
+  canViewReports: boolean;
+  canExecuteReports: boolean;
+  canExportReports: boolean;
+  canViewFinanceReports: boolean;
+  canViewPayrollReports: boolean;
+  canUseOperationsDesk: boolean;
+  canViewSchoolNotices: boolean;
+  canViewNotices: boolean;
+  canManageNotices: boolean;
+  canViewCommInbox: boolean;
+  canViewCalendar: boolean;
+  canGenerateDocuments: boolean;
+  canUseUniversalSearch: boolean;
+  canViewSupport: boolean;
+  canCreateSupport: boolean;
+  canSwitchBranch: boolean;
+}
+
+export function evaluateMobileCapabilities(
+  bootstrap: MobileBootstrapPayload | null,
+): EvaluatedMobileCapabilities {
+  const perms = new Set(bootstrap?.capabilities.permissions ?? []);
+  const features = new Set(bootstrap?.capabilities.enabledFeatures ?? []);
+  const availableWorkspaces = new Set(bootstrap?.workspaces.availableRoles ?? []);
+  const ops = bootstrap?.workspaces.operationalRoles;
+
+  const hasFeature = (key: string) => features.size === 0 || features.has(key);
+
+  const roleKeys = new Set((bootstrap?.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
+  const roleNames = new Set((bootstrap?.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
+  const isExecutiveOrDeptAdmin =
+    roleKeys.has("SCHOOL_OWNER") ||
+    roleKeys.has("SCHOOL_ADMIN") ||
+    roleKeys.has("BRANCH_ADMIN") ||
+    roleKeys.has("ACCOUNTANT") ||
+    roleKeys.has("HR_MANAGER") ||
+    roleNames.has("SCHOOL OWNER") ||
+    roleNames.has("SCHOOL ADMIN") ||
+    roleNames.has("BRANCH ADMIN") ||
+    roleNames.has("ACCOUNTANT") ||
+    roleNames.has("HR MANAGER");
+  const isPrincipalProfile =
+    !isExecutiveOrDeptAdmin &&
+    (roleKeys.has("PRINCIPAL") ||
+      roleKeys.has("VICE_PRINCIPAL") ||
+      roleKeys.has("ACADEMIC_COORDINATOR") ||
+      roleKeys.has("EXAMINATION_CONTROLLER") ||
+      roleNames.has("PRINCIPAL") ||
+      roleNames.has("VICE PRINCIPAL") ||
+      roleNames.has("ACADEMIC COORDINATOR") ||
+      roleNames.has("EXAMINATION CONTROLLER"));
+
+  const canViewStudents =
+    (perms.has("students.view") || perms.has("school.students.view")) &&
+    hasFeature("student-management");
+  const canCreateStudents = perms.has("students.create") && hasFeature("student-management");
+  const canEditStudents = perms.has("students.update") && hasFeature("student-management");
+  const canViewAdmissions =
+    perms.has("admissions.view") || perms.has("school.admission_applications.view");
+  const canReviewAdmissions =
+    perms.has("admissions.review") ||
+    perms.has("admissions.approve") ||
+    perms.has("admissions.convert") ||
+    perms.has("school.admission_applications.review");
+  const canViewGuardians = perms.has("guardians.view") || perms.has("guardians.manage");
+
+  const canViewEmployees =
+    perms.has("hr.employees.view") ||
+    perms.has("employees.view") ||
+    perms.has("hrms.employees.view") ||
+    perms.has("staff.view");
+  const canViewEmployeeSensitive =
+    perms.has("employees.view_sensitive") ||
+    perms.has("hr.compensation.view") ||
+    perms.has("hr.bank_details.view");
+
+  const canViewAttendance =
+    (perms.has("attendance.view") || perms.has("attendance.reports") || perms.has("attendance.approve")) &&
+    hasFeature("attendance");
+  const canMarkAttendance =
+    (perms.has("attendance.mark") || perms.has("attendance.submit") || perms.has("attendance.correct")) &&
+    hasFeature("attendance");
+
+  const canViewLeaveApprovals =
+    perms.has("leave.view") || perms.has("leave.approve") || perms.has("hr.leave.view");
+  const canDecideLeave = perms.has("leave.approve");
+  const canViewAttendanceCorrections = canViewAttendance && (perms.has("attendance.view") || perms.has("attendance.approve") || perms.has("attendance.correct"));
+  const canDecideAttendanceCorrections = perms.has("attendance.approve");
+
+  const canViewAcademics =
+    perms.has("academics.view") ||
+    perms.has("classes.view") ||
+    perms.has("subjects.view") ||
+    perms.has("timetable.view") ||
+    perms.has("examinations.view");
+  const canManageAcademics =
+    perms.has("classes.create") ||
+    perms.has("subjects.create") ||
+    perms.has("academics.assign_teachers") ||
+    perms.has("academics.assign_class_teachers");
+  const canViewTimetable = perms.has("timetable.view") && hasFeature("timetable");
+  const canManageSubstitutes =
+    perms.has("timetable.manage_substitutions") || perms.has("timetable.manage_overrides");
+  const canViewHomeworkPlans =
+    perms.has("homework.view") ||
+    perms.has("school.lms.view") ||
+    perms.has("school.lms.lesson_plans.approve");
+  const canReviewLessonPlans = perms.has("school.lms.lesson_plans.approve");
+  const canViewExams =
+    (perms.has("examinations.view") || perms.has("school.exams.view") || perms.has("results.view")) &&
+    hasFeature("examinations");
+  const canApproveResults =
+    perms.has("school.exams.results.approve") ||
+    perms.has("school.exams.results.publish") ||
+    perms.has("results.approve") ||
+    perms.has("results.publish");
+
+  const canViewFinanceDashboard =
+    (perms.has("school.finance.dashboard.view") || perms.has("school.fees.view") || perms.has("fees.view")) &&
+    hasFeature("fees");
+  const canCollectFees =
+    (perms.has("school.fees.collect") || perms.has("fees.collect")) && hasFeature("fees");
+  const canManageExpenses =
+    perms.has("school.finance.expenses.create") ||
+    perms.has("accounts.manage_expenses") ||
+    perms.has("school.finance.expenses.approve") ||
+    perms.has("accounts.view");
+  const canApproveExpenses =
+    perms.has("school.finance.expenses.approve") || perms.has("accounts.approve");
+  const canViewPayroll = perms.has("payroll.view") || perms.has("school.payroll.view");
+
+  const canViewReports =
+    (perms.has("school.reports.view") || perms.has("reports.view") || perms.has("analytics.view")) &&
+    hasFeature("advanced-reports");
+  const canExecuteReports =
+    canViewReports &&
+    (perms.has("school.reports.execute") || perms.has("school.reports.run") || perms.has("school.reports.view"));
+  const canExportReports = canViewReports && perms.has("school.reports.export");
+  const canViewFinanceReports =
+    canViewReports &&
+    (perms.has("school.analytics.finance.view") || perms.has("school.finance.reports.view"));
+  const canViewPayrollReports = canViewReports && perms.has("school.analytics.payroll.view");
+
+  const canUseOperationsDesk = Boolean(
+    (ops && (ops.librarian || ops.transport || ops.hostel || ops.inventory || ops.reception)) ||
+      perms.has("library.view") ||
+      perms.has("transport.view") ||
+      perms.has("hostel.view") ||
+      perms.has("inventory.view"),
+  );
+
+  const canViewNotices =
+    perms.has("school.cms.view") ||
+    perms.has("school.communication.view") ||
+    perms.has("communication.view");
+  const canManageNotices =
+    perms.has("school.cms.notices.manage") ||
+    perms.has("school.announcements.create") ||
+    perms.has("school.announcements.publish");
+  const canViewCalendar = perms.has("school.calendar.view") || perms.has("school.cms.view");
+  const canGenerateDocuments =
+    perms.has("students.generate_id_card") ||
+    perms.has("students.issue_certificate") ||
+    perms.has("students.approve_certificate") ||
+    perms.has("hr.id_cards.generate") ||
+    perms.has("hr.certificates.issue");
+  const canUseUniversalSearch = perms.has("school.search.use") || canViewStudents || canViewEmployees;
+  const canViewSupport = perms.has("school.support.view_own") || perms.has("school.support.view_school");
+  const canCreateSupport = perms.has("school.support.create");
+
+  return {
+    permissions: perms,
+    enabledFeatures: features,
+    availableWorkspaces,
+    isPrincipalProfile,
+    canViewStudents,
+    canCreateStudents,
+    canEditStudents,
+    canViewAdmissions,
+    canReviewAdmissions,
+    canViewGuardians,
+    canViewEmployees,
+    canViewEmployeeSensitive,
+    canViewPeople: canViewStudents || canViewEmployees || canViewGuardians,
+    canViewAttendance,
+    canMarkAttendance,
+    canViewLeaveApprovals,
+    canDecideLeave,
+    canViewAttendanceCorrections,
+    canDecideAttendanceCorrections,
+    canViewApprovals:
+      canViewLeaveApprovals ||
+      canViewAttendanceCorrections ||
+      canReviewAdmissions ||
+      canReviewLessonPlans ||
+      canApproveExpenses,
+    canViewAcademics,
+    canManageAcademics,
+    canViewTimetable,
+    canManageSubstitutes,
+    canViewHomeworkPlans,
+    canReviewLessonPlans,
+    canViewExams,
+    canApproveResults,
+    canViewFinanceDashboard,
+    canCollectFees,
+    canManageExpenses,
+    canApproveExpenses,
+    canViewPayroll,
+    canViewReports,
+    canExecuteReports,
+    canExportReports,
+    canViewFinanceReports,
+    canViewPayrollReports,
+    canUseOperationsDesk,
+    canViewSchoolNotices: canViewNotices,
+    canViewNotices,
+    canManageNotices,
+    canViewCommInbox: perms.has("school.communication.inbox.view") || perms.has("communication.view"),
+    canViewCalendar,
+    canGenerateDocuments,
+    canUseUniversalSearch,
+    canViewSupport,
+    canCreateSupport,
+    canSwitchBranch: Boolean(bootstrap?.branch.canSwitchBranch),
+  };
+}
+
+export function useMobileCapabilities(): EvaluatedMobileCapabilities {
+  const bootstrap = useAuthStore((s) => s.bootstrap);
+  return evaluateMobileCapabilities(bootstrap);
+}

@@ -1,15 +1,29 @@
 import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CloudOff, Send } from "lucide-react-native";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { AssignmentUpload } from "@/components/forms/media-security-widgets";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  AppText,
+  DetailHeader,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListSkeleton,
+  PrimaryButton,
+  SecondaryButton,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface HomeworkItemDetail {
   id: string;
@@ -31,7 +45,7 @@ interface HomeworkItemDetail {
 export default function StudentHomeworkDetailScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -67,11 +81,7 @@ export default function StudentHomeworkDetailScreen() {
         submitNow,
       }),
     onSuccess: (_res, submitNow) => {
-      setNotice(
-        submitNow
-          ? "Confirmed submitted on server."
-          : "Draft saved on server.",
-      );
+      setNotice(submitNow ? "Submitted." : "Draft saved.");
       void queryClient.invalidateQueries({ queryKey: ["student-homework-detail"] });
       void queryClient.invalidateQueries({ queryKey: ["student-homework-list"] });
       void queryClient.invalidateQueries({ queryKey: ["student-dashboard"] });
@@ -95,97 +105,108 @@ export default function StudentHomeworkDetailScreen() {
             attachmentAssetIds: attachmentIds,
           },
         });
-        setNotice("Saved locally as offline draft (not marked submitted until confirmed online).");
+        setNotice("Saved offline. Will sync once online.");
       } else {
-        setNotice(err instanceof Error ? err.message : "Homework action failed.");
+        setNotice(err instanceof Error ? err.message : "Could not save homework.");
       }
     },
   });
 
   return (
-    <AppScreen header={<AppHeader title={assignment?.title ?? "Homework"} showBack />}>
+    <AppScreen header={<DetailHeader title={assignment?.title ?? "Homework"} />}>
+      <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
+
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={42} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load homework details." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : !assignment ? (
-        <AppErrorState message="Assignment was not found in your active courses." onRetry={() => router.back()} />
+        <EmptyState
+          title="Assignment not found"
+          actionLabel="Go back"
+          onAction={() => router.back()}
+        />
       ) : (
-        <View style={{ gap: 14 }}>
-          <AppCard
-            title={assignment.title}
-            subtitle={[
-              assignment.subjectName,
-              assignment.dueAt ? `Due ${assignment.dueAt.slice(0, 10)}` : null,
-              `Status: ${existingSub?.status ?? "NOT_SUBMITTED"}`,
-            ]
-              .filter(Boolean)
-              .join(" • ")}
-          >
-            <Text style={{ fontSize: 13, color: colors.text, lineHeight: 20 }}>
-              {assignment.instructions || "Follow teacher instructions and attach your completed work."}
-            </Text>
+        <View style={{ gap: spacing.lg }}>
+          <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.sm }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+              <AppText variant="meta" tone="secondary">
+                {[assignment.subjectName, assignment.dueAt ? `Due ${assignment.dueAt.slice(0, 10)}` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </AppText>
+              <StatusIndicator
+                label={existingSub?.status ?? "PENDING"}
+                tone={
+                  existingSub?.status === "SUBMITTED" || existingSub?.status === "GRADED"
+                    ? "success"
+                    : "warning"
+                }
+                showIcon={false}
+              />
+            </View>
+            <AppText variant="body">
+              {assignment.instructions || "Follow classroom instructions and upload your completed work."}
+            </AppText>
             {typeof existingSub?.score === "number" ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
-                <CheckCircle2 size={16} color={colors.success} />
-                <Text style={{ fontSize: 13, fontWeight: "700", color: colors.success }}>
-                  Published Score: {existingSub.score}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs }}>
+                <CheckCircle2 size={16} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />
+                <AppText variant="bodyMedium" color={colors.success} tabular>
+                  Score: {existingSub.score}
                   {assignment.maxMarks ? ` / ${assignment.maxMarks}` : ""}
-                </Text>
+                </AppText>
               </View>
             ) : null}
             {existingSub?.feedback ? (
-              <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                Teacher feedback: {existingSub.feedback}
-              </Text>
+              <AppText variant="meta" tone="secondary">
+                Feedback: {existingSub.feedback}
+              </AppText>
             ) : null}
-          </AppCard>
+          </SurfaceGroup>
 
-          <AppCard title="Your Answer & Draft">
-            <AppInput
-              label="Written Response"
-              value={responseText}
-              onChangeText={setResponseText}
-              multiline
-              numberOfLines={4}
-              placeholder="Write your homework response here..."
-            />
-            {attachmentNames.length > 0 ? (
-              <Text style={{ fontSize: 12, color: colors.success, fontWeight: "600" }}>
-                Uploaded attachments: {attachmentNames.join(", ")}
-              </Text>
-            ) : null}
-          </AppCard>
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Your submission" />
+            <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.sm }}>
+              <TextInputField
+                label="Written answer"
+                value={responseText}
+                onChangeText={setResponseText}
+                multiline
+                numberOfLines={4}
+                placeholder="Write your response..."
+              />
+              {attachmentNames.length > 0 ? (
+                <AppText variant="micro" color={colors.success}>
+                  Attached: {attachmentNames.join(", ")}
+                </AppText>
+              ) : null}
+            </SurfaceGroup>
+          </View>
 
           <AssignmentUpload
             uploadPath={`/api/v1/mobile/student/homework/${id}/upload`}
             onUploaded={(file) => {
               setAttachmentIds((prev) => [...prev, file.fileAssetId]);
               setAttachmentNames((prev) => [...prev, file.originalName]);
-              setNotice(`Uploaded ${file.originalName} safely.`);
+              setNotice(`Uploaded ${file.originalName}`);
             }}
           />
 
-          {notice ? (
-            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.accent }}>{notice}</Text>
-          ) : null}
-
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
-              <AppButton
-                label="Save Draft"
-                variant="secondary"
+              <SecondaryButton
+                label="Save draft"
                 disabled={submitMutation.isPending}
                 onPress={() => submitMutation.mutate(false)}
-                icon={<CloudOff size={15} color={colors.text} />}
+                icon={<CloudOff size={15} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
               />
             </View>
             <View style={{ flex: 1 }}>
-              <AppButton
-                label="Submit Final"
+              <PrimaryButton
+                label="Submit"
                 loading={submitMutation.isPending}
                 onPress={() => submitMutation.mutate(true)}
-                icon={<Send size={15} color={colors.accentForeground} />}
+                icon={<Send size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
               />
             </View>
           </View>

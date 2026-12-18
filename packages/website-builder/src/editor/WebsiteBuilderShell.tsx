@@ -27,6 +27,7 @@ import { getWebsiteComponentDefinition } from "../registry/component-registry";
 import type { PageLayoutKey, WebsitePageType, WebsiteSectionConfig, WebsiteTemplateKey } from "../types";
 import { DraftConflictDialog } from "./autosave/DraftConflictDialog";
 import { useAutosave, type DraftSaveResult } from "./autosave/useAutosave";
+import { CanvasSectionScrollSync } from "./canvas/CanvasSectionScrollSync";
 import { EditorCanvas } from "./canvas/EditorCanvas";
 import { FullscreenPreview } from "./canvas/FullscreenPreview";
 import {
@@ -35,16 +36,16 @@ import {
   validateComponentDrop,
   type DragItemPayload,
 } from "./drag-drop/dnd-helpers";
-import { PropertiesInspector } from "./inspector/PropertiesInspector";
+import { StudioPropertiesInspector } from "./inspector/StudioPropertiesInspector";
 import { LayersPanel } from "./layers/LayersPanel";
 import { MediaPickerPanel } from "./media/MediaPicker";
 import { SavedSectionManager } from "./media/SavedSectionManager";
 import { useEditorShortcuts } from "./shortcuts/useEditorShortcuts";
-import { ComponentLibrary } from "./sidebar/ComponentLibrary";
+import { GlobalStylesPanel } from "./sidebar/GlobalStylesPanel";
 import { NavigationEditor } from "./sidebar/NavigationEditor";
 import { PageManager } from "./sidebar/PageManager";
+import { SectionLibraryBrowser } from "./sidebar/SectionLibraryBrowser";
 import { TemplatePicker } from "./sidebar/TemplatePicker";
-import { ThemeEditor } from "./sidebar/ThemeEditor";
 import { WebsiteEditorStoreContext, useWebsiteEditorStore, useWebsiteEditorStoreApi } from "./store/editor-context";
 import { createWebsiteEditorStore } from "./store/editor-store";
 import type {
@@ -58,6 +59,7 @@ import type {
   WebsiteEditorDocument,
   WebsiteEditorPageDocument,
 } from "./store/editor-types";
+import { BuilderQuickHeaderBar } from "./toolbar/BuilderQuickHeaderBar";
 import { EditorToolbar } from "./toolbar/EditorToolbar";
 import { KeyboardShortcutsDialog } from "./toolbar/KeyboardShortcutsDialog";
 
@@ -100,14 +102,14 @@ export interface WebsiteBuilderAdapterCallbacks {
 }
 
 const LEFT_TABS: ReadonlyArray<{ id: EditorLeftTab; label: string; icon: typeof Shapes }> = [
-  { id: "components", label: "Add", icon: Shapes },
+  { id: "components", label: "Sections", icon: Shapes },
   { id: "layers", label: "Layers", icon: Layers },
   { id: "pages", label: "Pages", icon: FileText },
+  { id: "saved", label: "Components", icon: Bookmark },
   { id: "templates", label: "Templates", icon: LayoutTemplate },
-  { id: "theme", label: "Theme", icon: Palette },
-  { id: "navigation", label: "Nav", icon: Compass },
+  { id: "theme", label: "Global Styles", icon: Palette },
+  { id: "navigation", label: "Header & Nav", icon: Compass },
   { id: "media", label: "Media", icon: ImageIcon },
-  { id: "saved", label: "Saved", icon: Bookmark },
 ];
 
 export function WebsiteBuilderShell({
@@ -365,6 +367,15 @@ function WebsiteBuilderInner({
         releaseStatusBadge={callbacks.releaseStatusBadge}
       />
 
+      <BuilderQuickHeaderBar
+        onOpenMobileLeft={toggleLeftPanel}
+        onOpenMobileRight={toggleRightPanel}
+        leftCollapsed={leftCollapsed}
+        rightCollapsed={rightCollapsed}
+      />
+
+      <CanvasSectionScrollSync />
+
       <div className="wb-mobile-bar" aria-label="Mobile panel switcher">
         <button type="button" className="wb-btn" onClick={toggleLeftPanel}>
           {leftCollapsed ? "Open Elements & Pages" : "Close Elements"}
@@ -417,7 +428,7 @@ function WebsiteBuilderInner({
 
               <div className="wb-panel-scroll">
                 {activeLeftTab === "components" ? (
-                  <ComponentLibrary searchInputRef={searchInputRef} />
+                  <SectionLibraryBrowser searchInputRef={searchInputRef} />
                 ) : null}
                 {activeLeftTab === "layers" ? <LayersPanel /> : null}
                 {activeLeftTab === "pages" ? (
@@ -430,7 +441,7 @@ function WebsiteBuilderInner({
                 {activeLeftTab === "templates" ? (
                   <TemplatePicker onApplyTemplate={callbacks.onApplyTemplate} />
                 ) : null}
-                {activeLeftTab === "theme" ? <ThemeEditor /> : null}
+                {activeLeftTab === "theme" ? <GlobalStylesPanel /> : null}
                 {activeLeftTab === "navigation" ? <NavigationEditor /> : null}
                 {activeLeftTab === "media" ? (
                   <MediaPickerPanel onUploadFile={callbacks.onUploadMedia} />
@@ -472,7 +483,7 @@ function WebsiteBuilderInner({
               style={{ width: rightPanelWidth }}
               aria-label="Properties inspector"
             >
-              <PropertiesInspector onOpenMediaPicker={openMediaPicker} />
+              <StudioPropertiesInspector onOpenMediaPicker={openMediaPicker} />
             </aside>
           ) : null}
         </div>

@@ -1,15 +1,24 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SecondaryButton,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function TeacherLessonPlansScreen() {
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const query = useQuery({
@@ -42,39 +51,45 @@ export default function TeacherLessonPlansScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Lesson Plans & Syllabus" showBack />}
+      header={<ScreenHeader title="Lesson plans" showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={46} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load lesson plans." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : plans.length === 0 ? (
-        <AppEmptyState
-          title="No lesson plans found"
-          description="Weekly syllabus targets and teaching notes appear here."
-        />
+        <EmptyState title="No lesson plans found" />
       ) : (
-        <View style={{ gap: 10 }}>
-          {plans.map((plan) => (
-            <AppCard
-              key={plan.id}
-              title={plan.title}
-              subtitle={`${plan.subjectName ?? "Subject"} • ${plan.plannedDate?.slice(0, 10) ?? ""} • ${plan.status}`}
-            >
-              {plan.notes ? (
-                <Text style={{ fontSize: 13, color: colors.textSecondary }}>{plan.notes}</Text>
-              ) : null}
+        <SurfaceGroup>
+          {plans.map((plan, idx) => (
+            <View key={plan.id}>
+              <ListRow
+                title={plan.title}
+                subtitle={[plan.subjectName, plan.plannedDate?.slice(0, 10), plan.notes]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={
+                  <StatusIndicator
+                    label={plan.status}
+                    tone={plan.status === "COMPLETED" ? "success" : "info"}
+                    showIcon={false}
+                  />
+                }
+                showDivider={idx < plans.length - 1 || plan.status !== "COMPLETED"}
+              />
               {plan.status !== "COMPLETED" ? (
-                <AppButton
-                  label="Record Completion"
-                  variant="secondary"
-                  loading={markComplete.isPending}
-                  onPress={() => markComplete.mutate(plan.id)}
-                />
+                <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                  <SecondaryButton
+                    label="Mark completed"
+                    compact
+                    loading={markComplete.isPending}
+                    onPress={() => markComplete.mutate(plan.id)}
+                  />
+                </View>
               ) : null}
-            </AppCard>
+            </View>
           ))}
-        </View>
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

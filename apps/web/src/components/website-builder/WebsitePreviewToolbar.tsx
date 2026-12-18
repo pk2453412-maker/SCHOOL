@@ -30,6 +30,7 @@ import {
   type PreviewViewportKey,
   type PreviewZoomValue,
   type ReleaseSnapshot,
+  type WebsiteCmsCollectionsData,
   type WebsiteRenderMode,
 } from "@arclivo/website-builder";
 
@@ -39,6 +40,7 @@ export interface WebsitePreviewToolbarProps {
   initialPageSlug?: string;
   mode?: WebsiteRenderMode;
   previewTokenEndpoint?: string;
+  cmsCollections?: WebsiteCmsCollectionsData;
   extraControls?: React.ReactNode;
 }
 
@@ -66,6 +68,7 @@ export function WebsitePreviewToolbar({
   initialPageSlug = "",
   mode = "preview",
   previewTokenEndpoint,
+  cmsCollections,
   extraControls,
 }: WebsitePreviewToolbarProps) {
   const [viewportKey, setViewportKey] = useState<PreviewViewportKey>("desktop");
@@ -73,7 +76,7 @@ export function WebsitePreviewToolbar({
   const [customWidth, setCustomWidth] = useState<number | null>(null);
   const [customHeight, setCustomHeight] = useState<number | null>(null);
   const [zoom, setZoom] = useState<PreviewZoomValue>("fit");
-  const [renderMode, setRenderMode] = useState<"container" | "iframe">("container");
+  const [renderMode, setRenderMode] = useState<"container" | "iframe">("iframe");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pageSlug, setPageSlug] = useState<string>(normalizePageSlug(initialPageSlug).slug);
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -93,7 +96,10 @@ export function WebsitePreviewToolbar({
   );
 
   const quickPresets = useMemo(
-    () => previewViewportPresets.filter((p) => ["desktop", "laptop", "tablet", "mobile", "xs-mobile"].includes(p.key)),
+    () =>
+      previewViewportPresets.filter((p) =>
+        ["desktop", "laptop", "tablet-landscape", "tablet", "large-mobile", "mobile", "xs-mobile"].includes(p.key),
+      ),
     [],
   );
 
@@ -208,6 +214,21 @@ export function WebsitePreviewToolbar({
               </option>
             ))}
           </NativeSelect>
+
+          <Button
+            type="button"
+            variant={customWidth === 375 ? "primary" : "outline"}
+            size="sm"
+            onClick={() => {
+              setViewportKey("mobile");
+              setCustomWidth(375);
+              setCustomHeight(667);
+              setOrientation("portrait");
+            }}
+            title="Switch to 375px standard mobile viewport"
+          >
+            375px
+          </Button>
 
           <Button
             type="button"
@@ -331,6 +352,7 @@ export function WebsitePreviewToolbar({
             pageSlug={pageSlug}
             mode={mode}
             activeBreakpoint={dims.breakpoint}
+            cmsCollections={cmsCollections}
           />
         </ResponsivePreviewViewport>
       </div>

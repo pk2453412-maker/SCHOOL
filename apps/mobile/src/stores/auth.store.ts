@@ -2,11 +2,36 @@ import { create } from "zustand";
 import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 
+export type MobileAuthState =
+  | "initializing"
+  | "school_selection_required"
+  | "unauthenticated"
+  | "verification_required"
+  | "authenticating"
+  | "authenticated"
+  | "session_renewing"
+  | "session_expired"
+  | "session_revoked"
+  | "temporarily_unavailable";
+
 export interface SelectedSchoolSummary {
   schoolCode: string;
   schoolName: string;
   logoUrl: string | null;
   supportedLoginMethods: string[];
+}
+
+function getLockedBrandedSchoolSummary(): SelectedSchoolSummary | null {
+  const env = getMobilePublicEnvironment();
+  if (env.brandedApp && env.schoolCode && env.schoolName) {
+    return {
+      schoolCode: env.schoolCode,
+      schoolName: env.schoolName,
+      logoUrl: null,
+      supportedLoginMethods: ["school-code", "email"],
+    };
+  }
+  return null;
 }
 
 export interface AuthSessionState {
@@ -20,7 +45,11 @@ export interface AuthSessionState {
   selectedSchool: SelectedSchoolSummary | null;
   biometricUnlocked: boolean;
   workspaceEpoch: number;
+  authState: MobileAuthState;
+  authNotice: string | null;
 
+  setAuthState: (authState: MobileAuthState, notice?: string | null) => void;
+  setAuthNotice: (notice: string | null) => void;
   setSelectedSchool: (school: SelectedSchoolSummary | null) => void;
   setAccessToken: (accessToken: string | null, expiresAt?: string | null, absoluteExpiresAt?: string | null) => void;
   setBootstrap: (payload: MobileBootstrapPayload | null) => void;
@@ -28,7 +57,8 @@ export interface AuthSessionState {
   setSelectedChildId: (studentId: string | null) => void;
   setBiometricUnlocked: (unlocked: boolean) => void;
   bumpWorkspaceEpoch: () => void;
-  resetAll: () => void;
+  expireSession: (reason?: "expired" | "revoked", notice?: string | null) => void;
+  resetAll: (options?: { preserveSelectedSchool?: boolean }) => void;
 }
 
 export const useAuthStore = create<AuthSessionState>((set) => ({
@@ -38,9 +68,19 @@ export const useAuthStore = create<AuthSessionState>((set) => ({
   bootstrap: null,
   activeRole: null,
   selectedChildId: null,
-  selectedSchool: null,
+  selectedSchool: getLockedBrandedSchoolSummary(),
   biometricUnlocked: true,
   workspaceEpoch: 1,
+  authState: "initializing",
+  authNotice: null,
+
+  setAuthState: (authState, authNotice) =>
+    set((state) => ({
+      authState,
+      ...(authNotice !== undefined ? { authNotice } : {}),
+    })),
+
+  setAuthNotice: (authNotice) => set({ authNotice }),
 
   setSelectedSchool: (selectedSchool) =>
     set((state) => {
@@ -50,11 +90,34 @@ export const useAuthStore = create<AuthSessionState>((set) => ({
           return state;
         }
       }
-      return { selectedSchool };
+      const nextAuthState: MobileAuthState =
+        state.accessToken && state.bootstrap
+          ? "authenticated"
+          : selectedSchool
+            ? state.authState === "session_expired" || state.authState === "session_revoked"
+              ? state.authState
+              : "unauthenticated"
+            : "school_selection_required";
+      return {
+        selectedSchool,
+        authState: nextAuthState,
+        ...(selectedSchool?.schoolCode !== state.selectedSchool?.schoolCode ? { authNotice: null } : {}),
+      };
     }),
 
   setAccessToken: (accessToken, expiresAt = null, absoluteExpiresAt = null) =>
-    set({ accessToken, expiresAt, absoluteExpiresAt }),
+    set((state) => ({
+      accessToken,
+      expiresAt,
+      absoluteExpiresAt,
+      authState: accessToken
+        ? state.bootstrap
+          ? "authenticated"
+          : "authenticating"
+        : state.selectedSchool
+          ? "unauthenticated"
+          : "school_selection_required",
+    })),
 
   setBootstrap: (bootstrap) =>
     set((state) => {
@@ -78,10 +141,26 @@ export const useAuthStore = create<AuthSessionState>((set) => ({
         ? state.selectedChildId
         : children[0]?.id ?? null;
 
+      const syncedSchool: SelectedSchoolSummary | null = bootstrap
+        ? {
+            schoolCode: bootstrap.school.code,
+            schoolName: bootstrap.school.name,
+            logoUrl: state.selectedSchool?.logoUrl ?? null,
+            supportedLoginMethods: state.selectedSchool?.supportedLoginMethods ?? ["school-code", "email"],
+          }
+        : state.selectedSchool;
+
       return {
         bootstrap,
         activeRole: nextRole,
         selectedChildId: nextChildId,
+        selectedSchool: syncedSchool,
+        authState: bootstrap
+          ? "authenticated"
+          : syncedSchool
+            ? "unauthenticated"
+            : "school_selection_required",
+        ...(bootstrap ? { authNotice: null } : {}),
       };
     }),
 
@@ -114,18 +193,9 @@ export const useAuthStore = create<AuthSessionState>((set) => ({
   bumpWorkspaceEpoch: () =>
     set((state) => ({ workspaceEpoch: state.workspaceEpoch + 1 })),
 
-  resetAll: () =>
+  expireSession: (reason = "expired", notice) =>
     set((state) => {
-      const env = getMobilePublicEnvironment();
-      const lockedSchool =
-        env.brandedApp && env.schoolCode && env.schoolName
-          ? {
-              schoolCode: env.schoolCode,
-              schoolName: env.schoolName,
-              logoUrl: null,
-              supportedLoginMethods: ["school-code", "email"],
-            }
-          : null;
+      const preservedSchool = getLockedBrandedSchoolSummary() ?? state.selectedSchool;
       return {
         accessToken: null,
         expiresAt: null,
@@ -133,9 +203,35 @@ export const useAuthStore = create<AuthSessionState>((set) => ({
         bootstrap: null,
         activeRole: null,
         selectedChildId: null,
-        selectedSchool: lockedSchool,
+        selectedSchool: preservedSchool,
         biometricUnlocked: false,
         workspaceEpoch: state.workspaceEpoch + 1,
+        authState: reason === "revoked" ? "session_revoked" : "session_expired",
+        authNotice:
+          notice ??
+          (reason === "revoked"
+            ? "This session was signed out or revoked. Sign in again."
+            : "Session expired. Sign in again."),
+      };
+    }),
+
+  resetAll: (options) =>
+    set((state) => {
+      const lockedSchool = getLockedBrandedSchoolSummary();
+      const preservedSchool =
+        options?.preserveSelectedSchool ? (lockedSchool ?? state.selectedSchool) : lockedSchool;
+      return {
+        accessToken: null,
+        expiresAt: null,
+        absoluteExpiresAt: null,
+        bootstrap: null,
+        activeRole: null,
+        selectedChildId: null,
+        selectedSchool: preservedSchool,
+        biometricUnlocked: false,
+        workspaceEpoch: state.workspaceEpoch + 1,
+        authState: preservedSchool ? "unauthenticated" : "school_selection_required",
+        authNotice: null,
       };
     }),
 }));

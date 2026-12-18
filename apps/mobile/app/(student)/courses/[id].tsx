@@ -1,15 +1,26 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Play } from "lucide-react-native";
+import { CheckCircle2, FileText, Play } from "lucide-react-native";
 import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  DetailHeader,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
 import { usePreferencesStore } from "@/stores/preferences.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface LessonRow {
   id: string;
@@ -29,7 +40,7 @@ interface MaterialRow {
 
 export default function StudentCourseDetailScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const lowBandwidth = usePreferencesStore((s) => s.lowBandwidthMode);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -60,92 +71,99 @@ export default function StudentCourseDetailScreen() {
         void lessonsQ.refetch();
         void materialsQ.refetch();
       }}
-      header={<AppHeader title="Course Lessons & Materials" showBack />}
+      header={<DetailHeader title="Course & Materials" />}
     >
       {lowBandwidth ? (
-        <AppCard title="Low-Bandwidth Mode Active">
-          <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-            Automatic video preloading is disabled to conserve mobile data. Tap any material explicitly to open it.
-          </Text>
-        </AppCard>
+        <Toast
+          message="Low-bandwidth mode active: media loads only on tap."
+          tone="info"
+        />
       ) : null}
 
-      <AppCard title="Lessons & Chapters">
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Lessons" />
         {lessonsQ.isLoading ? (
-          <AppSkeleton lines={4} height={36} />
+          <ListSkeleton rows={4} />
         ) : lessonsQ.isError ? (
-          <AppErrorState message="Could not load course lessons." />
+          <ApiQueryErrorState error={lessonsQ.error} onRetry={() => void lessonsQ.refetch()} />
         ) : lessons.length === 0 ? (
-          <AppEmptyState
-            title="No lessons published"
-            description="Published digital lessons for this course will appear here."
-          />
+          <EmptyState title="No lessons published" />
         ) : (
-          <View style={{ gap: 10 }}>
-            {lessons.map((lesson) => (
-              <AppCard
+          <SurfaceGroup>
+            {lessons.map((lesson, idx) => (
+              <ListRow
                 key={lesson.id}
                 title={lesson.title}
-                subtitle={lesson.chapterTitle ?? (lesson.completed ? "Completed" : "Lesson")}
-              >
-                {lesson.summary ? (
-                  <Text style={{ fontSize: 13, color: colors.textSecondary }}>{lesson.summary}</Text>
-                ) : null}
-              </AppCard>
+                subtitle={[lesson.chapterTitle, lesson.summary].filter(Boolean).join(" · ") || undefined}
+                leading={
+                  lesson.completed ? (
+                    <CheckCircle2 size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />
+                  ) : undefined
+                }
+                trailing={
+                  <StatusIndicator
+                    label={lesson.completed ? "Done" : "Lesson"}
+                    tone={lesson.completed ? "success" : "neutral"}
+                    showIcon={false}
+                  />
+                }
+                showDivider={idx < lessons.length - 1}
+              />
             ))}
-          </View>
+          </SurfaceGroup>
         )}
-      </AppCard>
+      </View>
 
-      <AppCard title="Study Materials & Recorded Media" subtitle="Served exclusively via authorized private streams">
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Materials" />
         {materialsQ.isLoading ? (
-          <AppSkeleton lines={3} height={40} />
+          <ListSkeleton rows={3} />
+        ) : materialsQ.isError ? (
+          <ApiQueryErrorState error={materialsQ.error} onRetry={() => void materialsQ.refetch()} />
         ) : materials.length === 0 ? (
-          <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-            No attached notes or videos found.
-          </Text>
+          <EmptyState title="No materials uploaded" />
         ) : (
-          <View style={{ gap: 10 }}>
-            {materials.map((mat) => {
+          <SurfaceGroup>
+            {materials.map((mat, idx) => {
               const isVideo =
                 mat.materialType === "VIDEO" || Boolean(mat.mimeType?.startsWith("video/"));
               return (
-                <AppCard
+                <ListRow
                   key={mat.id}
                   title={mat.title}
-                  subtitle={`${mat.materialType}${mat.sizeBytes ? ` • ${Math.round(mat.sizeBytes / 1024)} KB` : ""}`}
-                >
-                  <AppButton
-                    label={
-                      isVideo
-                        ? manualVideoId === mat.id
-                          ? "Loading Authorized Stream..."
-                          : "Stream Private Video"
-                        : "Open Study Document"
-                    }
-                    variant="secondary"
-                    onPress={() => {
-                      if (isVideo) {
-                        setManualVideoId(mat.id);
-                      }
-                      router.push({
-                        pathname: "/(shared)/document-viewer",
-                        params: {
-                          title: mat.title,
-                          path: `/api/v1/school/lms/materials/${mat.id}/stream`,
-                          mimeType: mat.mimeType ?? (isVideo ? "video/mp4" : "application/pdf"),
-                          sensitive: "0",
-                        },
-                      });
-                    }}
-                    icon={isVideo ? <Play size={15} color={colors.accent} /> : <FileText size={15} color={colors.accent} />}
-                  />
-                </AppCard>
+                  subtitle={`${mat.materialType}${mat.sizeBytes ? ` · ${Math.round(mat.sizeBytes / 1024)} KB` : ""}`}
+                  leading={
+                    isVideo ? (
+                      <Play size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    ) : (
+                      <FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    )
+                  }
+                  trailing={
+                    manualVideoId === mat.id ? (
+                      <StatusIndicator label="Opening" tone="accent" showIcon={false} />
+                    ) : undefined
+                  }
+                  showChevron
+                  showDivider={idx < materials.length - 1}
+                  onPress={() => {
+                    if (isVideo) setManualVideoId(mat.id);
+                    router.push({
+                      pathname: "/(shared)/document-viewer",
+                      params: {
+                        title: mat.title,
+                        path: `/api/v1/school/lms/materials/${mat.id}/stream`,
+                        mimeType: mat.mimeType ?? (isVideo ? "video/mp4" : "application/pdf"),
+                        sensitive: "0",
+                      },
+                    });
+                  }}
+                />
               );
             })}
-          </View>
+          </SurfaceGroup>
         )}
-      </AppCard>
+      </View>
     </AppScreen>
   );
 }

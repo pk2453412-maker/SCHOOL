@@ -1,4 +1,9 @@
+import React from "react";
 import { vi } from "vitest";
+
+if (typeof (globalThis as { __DEV__?: boolean }).__DEV__ === "undefined") {
+  (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+}
 
 const secureMem = new Map<string, string>();
 const asyncMem = new Map<string, string>();
@@ -43,11 +48,48 @@ vi.mock("expo-localization", () => ({
   getLocales: vi.fn(() => [{ languageCode: "en" }]),
 }));
 
-vi.mock("react-native", () => ({
-  Platform: { OS: "android", Version: "15" },
-  useColorScheme: () => "light",
-  StyleSheet: {
-    create: <T,>(styles: T): T => styles,
-    hairlineWidth: 1,
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: ({ children, style }: { children?: React.ReactNode; style?: unknown }) =>
+    React.createElement("div", { style: style as React.CSSProperties }, children),
+}));
+
+vi.mock("expo-local-authentication", () => ({
+  hasHardwareAsync: vi.fn(async () => false),
+  isEnrolledAsync: vi.fn(async () => false),
+  authenticateAsync: vi.fn(async () => ({ success: false })),
+}));
+
+vi.mock("expo-linking", () => ({
+  createURL: vi.fn((p: string) => p),
+  openURL: vi.fn(async () => undefined),
+  getInitialURL: vi.fn(async () => null),
+  addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+}));
+
+vi.mock("expo-file-system", () => ({
+  Paths: { cache: "file:///tmp/cache", document: "file:///tmp/doc" },
+  Directory: class Directory {
+    exists = false;
+    uri = "file:///tmp/cache";
+    create() {}
+    delete() {}
+    list() {
+      return [];
+    }
+  },
+  File: class File {
+    exists = false;
+    uri = "file:///tmp/file";
+    delete() {}
   },
 }));
+
+vi.mock("expo-sharing", () => ({
+  isAvailableAsync: vi.fn(async () => false),
+  shareAsync: vi.fn(async () => undefined),
+}));
+
+vi.mock("expo-modules-core", () => ({}));
+
+vi.mock("react-native", async () => await import("./mocks/react-native"));
+vi.mock("react-native-svg", async () => await import("./mocks/react-native-svg"));

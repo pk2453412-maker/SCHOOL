@@ -1,11 +1,11 @@
 import React, { useRef, useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { Camera, FileUp, FolderOpen, QrCode, Share2, ShieldCheck, XCircle } from "lucide-react-native";
+import { Camera, FileUp, FolderOpen, Image as ImageIcon, QrCode, Share2, ShieldCheck, XCircle } from "lucide-react-native";
 import { MOBILE_API_VERSION } from "@arclivo/api-client";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { sanitizeScannedCodeInput } from "@/security/qr-validator";
@@ -20,8 +20,20 @@ import {
   type UploadTaskHandle,
 } from "@/storage/upload-queue";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { AppButton, AppCard, AppInput } from "@/components/ui/primitives";
+import {
+  AppButton,
+  AppText,
+  ConfirmationDialog,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  PrimaryButton,
+  ProgressIndicator,
+  SecondaryButton,
+  SectionHeader,
+  SurfaceGroup,
+  TextInputField,
+  useAppTheme,
+} from "@/design-system";
 
 export function AssignmentUpload({
   uploadPath,
@@ -35,7 +47,7 @@ export function AssignmentUpload({
     sizeBytes: number;
   }) => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const [selected, setSelected] = useState<SelectedUploadAsset | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [uploading, setUploading] = useState(false);
@@ -46,7 +58,7 @@ export function AssignmentUpload({
     setError(null);
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      setError("Camera permission is needed to photograph homework pages.");
+      setError("Camera permission required.");
       return;
     }
     const res = await ImagePicker.launchCameraAsync({
@@ -117,7 +129,7 @@ export function AssignmentUpload({
       setProgress(100);
       onUploaded(uploaded);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload could not be completed.");
+      setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       activeTaskRef.current = null;
       setUploading(false);
@@ -125,63 +137,66 @@ export function AssignmentUpload({
   };
 
   return (
-    <AppCard
-      title="Attach Photo or Document"
-      subtitle="JPEG, PNG, WebP, or PDF up to 20 MB"
-    >
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <AppButton
-          label="Camera"
-          variant="secondary"
-          onPress={pickCameraPhoto}
-          disabled={uploading}
-          icon={<Camera size={15} color={colors.text} />}
-        />
-        <AppButton
-          label="Gallery"
-          variant="secondary"
-          onPress={pickGalleryImage}
-          disabled={uploading}
-        />
-        <AppButton
-          label="PDF / File"
-          variant="secondary"
-          onPress={pickPdfOrDocument}
-          disabled={uploading}
-          icon={<FolderOpen size={15} color={colors.text} />}
-        />
-      </View>
-
-      {selected ? (
-        <View style={{ gap: 8, marginTop: 4 }}>
-          <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
-            Ready: {selected.name}{" "}
-            {selected.sizeBytes ? `(${Math.max(1, Math.round(selected.sizeBytes / 1024))} KB)` : ""}
-          </Text>
-          {uploading ? (
-            <View style={{ gap: 8 }}>
-              <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>
-                Uploading: {progress}%
-              </Text>
-              <AppButton
-                label="Cancel Upload"
-                variant="danger"
-                onPress={() => activeTaskRef.current?.cancel()}
-                icon={<XCircle size={15} color="#FFF" />}
-              />
-            </View>
-          ) : (
-            <AppButton
-              label="Upload Attachment"
-              onPress={handleUpload}
-              icon={<FileUp size={15} color={colors.accentForeground} />}
-            />
-          )}
+    <View style={{ gap: spacing.sm }}>
+      <SectionHeader title="Attachment (Max 20 MB)" />
+      <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          <SecondaryButton
+            label="Camera"
+            compact
+            onPress={() => void pickCameraPhoto()}
+            disabled={uploading}
+            icon={<Camera size={15} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+          />
+          <SecondaryButton
+            label="Gallery"
+            compact
+            onPress={() => void pickGalleryImage()}
+            disabled={uploading}
+            icon={<ImageIcon size={15} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+          />
+          <SecondaryButton
+            label="PDF / File"
+            compact
+            onPress={() => void pickPdfOrDocument()}
+            disabled={uploading}
+            icon={<FolderOpen size={15} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+          />
         </View>
-      ) : null}
 
-      {error ? <Text style={{ fontSize: 12, color: colors.danger }}>{error}</Text> : null}
-    </AppCard>
+        {selected ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppText variant="bodyMedium" numberOfLines={1}>
+              {selected.name}{" "}
+              {selected.sizeBytes ? `(${Math.max(1, Math.round(selected.sizeBytes / 1024))} KB)` : ""}
+            </AppText>
+            {uploading ? (
+              <View style={{ gap: spacing.sm }}>
+                <ProgressIndicator label="Uploading" value={progress} />
+                <AppButton
+                  label="Cancel upload"
+                  variant="danger"
+                  onPress={() => activeTaskRef.current?.cancel()}
+                  icon={<XCircle size={15} color="#FFF" strokeWidth={ICON_STROKE_WIDTH} />}
+                />
+              </View>
+            ) : (
+              <PrimaryButton
+                label="Upload attachment"
+                onPress={() => void handleUpload()}
+                icon={<FileUp size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              />
+            )}
+          </View>
+        ) : null}
+
+        {error ? (
+          <AppText variant="micro" color={colors.error} accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+      </SurfaceGroup>
+    </View>
   );
 }
 
@@ -222,10 +237,11 @@ export function DocumentViewer({
   mimeType?: string;
   sensitive?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [downloadedFile, setDownloadedFile] = useState<{ file: File; localUri: string } | null>(null);
+  const [confirmExportOpen, setConfirmExportOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isVideo = mimeType.startsWith("video/");
@@ -244,64 +260,73 @@ export function DocumentViewer({
       setDownloadedFile(result);
       await openPrivateDocumentPreview(result.file, title, mimeType);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not fetch private document.");
+      setError(err instanceof Error ? err.message : "Could not load document.");
     } finally {
       setDownloading(false);
     }
   };
 
-  const handleExportConfirm = () => {
-    if (!downloadedFile) return;
-    if (!sensitive) {
-      void shareDownloadedPrivateFile(downloadedFile.localUri, mimeType, title);
-      return;
-    }
-    Alert.alert(
-      "Sensitive Document Export Warning",
-      "This file contains confidential academic, financial, or payroll records. Exporting places a copy outside protected app storage. Continue?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Export Copy",
-          style: "destructive",
-          onPress: () => void shareDownloadedPrivateFile(downloadedFile.localUri, mimeType, title),
-        },
-      ],
-    );
-  };
-
   return (
-    <AppCard
-      title={title}
-      subtitle={`Authorized private file (${mimeType}) • App-private cache`}
-    >
-      {isVideo ? <AuthorizedPrivateVideoPlayer path={path} /> : null}
+    <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+      <View style={{ gap: 2 }}>
+        <AppText variant="rowTitle">{title}</AppText>
+        <AppText variant="micro" tone="secondary">
+          {mimeType}
+        </AppText>
+      </View>
 
-      <AppButton
+      {isVideo ? <AuthorizedPrivateVideoPlayer path={path} /> : null}
+      {downloading ? <ProgressIndicator label="Downloading" value={progress} /> : null}
+
+      <PrimaryButton
         label={
           downloading
-            ? `Downloading (${progress}%)...`
+            ? `Downloading (${progress}%)`
             : downloadedFile
-              ? "Open Native Viewer"
+              ? "Open file"
               : isVideo
-                ? "Download Offline Temp Copy"
-                : "Download & View Securely"
+                ? "Download offline copy"
+                : "Download & open"
         }
-        onPress={handleDownloadAndOpen}
+        onPress={() => void handleDownloadAndOpen()}
         loading={downloading}
       />
 
       {downloadedFile ? (
-        <AppButton
-          label={sensitive ? "Export Copy (Confirmation Required)" : "Share / Save Copy"}
-          variant="outline"
-          onPress={handleExportConfirm}
-          icon={<Share2 size={15} color={colors.accent} />}
+        <SecondaryButton
+          label="Export copy"
+          onPress={() => {
+            if (!sensitive) {
+              void shareDownloadedPrivateFile(downloadedFile.localUri, mimeType, title);
+            } else {
+              setConfirmExportOpen(true);
+            }
+          }}
+          icon={<Share2 size={15} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
         />
       ) : null}
 
-      {error ? <Text style={{ fontSize: 12, color: colors.danger }}>{error}</Text> : null}
-    </AppCard>
+      {error ? (
+        <AppText variant="micro" color={colors.error}>
+          {error}
+        </AppText>
+      ) : null}
+
+      <ConfirmationDialog
+        visible={confirmExportOpen}
+        title="Export confidential document?"
+        message="Exporting saves a copy outside encrypted app storage."
+        confirmLabel="Export"
+        destructive
+        onCancel={() => setConfirmExportOpen(false)}
+        onConfirm={() => {
+          setConfirmExportOpen(false);
+          if (downloadedFile) {
+            void shareDownloadedPrivateFile(downloadedFile.localUri, mimeType, title);
+          }
+        }}
+      />
+    </SurfaceGroup>
   );
 }
 
@@ -312,7 +337,7 @@ export function BarcodeScanner({
   onCodeScanned: (code: string) => void;
   busy?: boolean;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraOpen, setCameraOpen] = useState(false);
   const [manualInput, setManualInput] = useState("");
@@ -322,7 +347,7 @@ export function BarcodeScanner({
   const handleCandidate = (raw: string) => {
     const clean = sanitizeScannedCodeInput(raw);
     if (!clean.valid) {
-      setValidationError(clean.reason ?? "Rejected invalid QR or barcode payload.");
+      setValidationError(clean.reason ?? "Invalid code.");
       return;
     }
     setValidationError(null);
@@ -330,13 +355,11 @@ export function BarcodeScanner({
   };
 
   return (
-    <View style={{ gap: 14 }}>
-      <AppCard
-        title="Camera QR / Barcode Scanner"
-        subtitle="Treats all scanned codes as untrusted input verified by your school server."
-      >
+    <View style={{ gap: spacing.lg }}>
+      <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+        <AppText variant="rowTitle">Camera scanner</AppText>
         {cameraOpen && permission?.granted ? (
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: spacing.sm }}>
             <CameraView
               style={{ width: "100%", height: 240, borderRadius: radius.md, overflow: "hidden" }}
               barcodeScannerSettings={{
@@ -352,46 +375,41 @@ export function BarcodeScanner({
                 }, 1200);
               }}
             />
-            <AppButton
-              label="Close Camera"
-              variant="secondary"
-              onPress={() => setCameraOpen(false)}
-            />
+            <SecondaryButton label="Close camera" onPress={() => setCameraOpen(false)} />
           </View>
         ) : (
-          <AppButton
-            label="Activate Camera Scanner"
-            variant="secondary"
+          <SecondaryButton
+            label="Scan with camera"
             onPress={async () => {
               const res = permission?.granted ? permission : await requestPermission();
               if (!res?.granted) {
-                setValidationError("Camera permission denied. Use manual ID entry below.");
+                setValidationError("Camera permission denied. Enter code below.");
                 return;
               }
               lockScanRef.current = false;
               setCameraOpen(true);
             }}
-            icon={<QrCode size={16} color={colors.accent} />}
+            icon={<QrCode size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
           />
         )}
-      </AppCard>
+      </SurfaceGroup>
 
-      <AppCard title="Manual Identifier Entry" subtitle="Works anytime without camera access">
-        <AppInput
-          label="Code / Barcode / Pass ID"
+      <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+        <TextInputField
+          label="Manual code"
           value={manualInput}
           onChangeText={setManualInput}
           autoCapitalize="characters"
           autoCorrect={false}
-          placeholder="e.g., LIB-10042 or VISITOR-PASS-12"
+          placeholder="LIB-10042"
           error={validationError ?? undefined}
         />
-        <AppButton
-          label={busy ? "Verifying with Server..." : "Verify Identifier"}
+        <PrimaryButton
+          label={busy ? "Verifying..." : "Verify"}
           loading={busy}
           onPress={() => handleCandidate(manualInput)}
         />
-      </AppCard>
+      </SurfaceGroup>
     </View>
   );
 }
@@ -403,14 +421,15 @@ export function SecureAccountSettings({
 }) {
   const { colors } = useAppTheme();
   return (
-    <AppCard title="Session & Token Protection">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <ShieldCheck size={18} color={colors.success} />
-        <Text style={{ flex: 1, fontSize: 12, color: colors.textSecondary }}>
-          Short-lived memory access tokens, OS SecureStore refresh rotation, and full cross-tenant cache isolation are active.
-        </Text>
-      </View>
-      <AppButton label="Manage Active Device Sessions" variant="secondary" onPress={onOpenSecurity} />
-    </AppCard>
+    <SurfaceGroup>
+      <ListRow
+        title="Active device sessions"
+        subtitle="Token rotation & session revocation"
+        leading={<ShieldCheck size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
+        showChevron
+        showDivider={false}
+        onPress={onOpenSecurity}
+      />
+    </SurfaceGroup>
   );
 }

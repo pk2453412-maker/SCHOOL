@@ -122,6 +122,7 @@ export const registeredComponentKeys = [
   "additional.student-clubs",
   "additional.extracurriculars",
   "additional.partner-logos",
+  "school-app-download",
 ] as const;
 
 export const legacyComponentAliases = [

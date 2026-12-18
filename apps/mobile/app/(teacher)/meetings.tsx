@@ -1,15 +1,25 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  PrimaryButton,
+  ScreenHeader,
+  SecondaryButton,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function TeacherMeetingsScreen() {
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const query = useQuery({
@@ -39,52 +49,71 @@ export default function TeacherMeetingsScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Parent Meeting Inbox" showBack />}
+      header={<ScreenHeader title="Parent meetings" showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={46} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load parent meeting inbox." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : bookings.length === 0 ? (
-        <AppEmptyState
-          title="No meeting bookings"
-          description="Parent-teacher meeting requests from verified guardians will appear here."
-        />
+        <EmptyState title="No meeting requests" />
       ) : (
-        bookings.map((b) => (
-          <AppCard
-            key={b.id}
-            title={b.studentName ?? "Guardian Request"}
-            subtitle={`${b.parentName ?? "Parent"} • ${new Date(b.startsAt).toLocaleString()} • ${b.status}`}
-          >
-            {b.parentNote ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>Note: {b.parentNote}</Text>
-            ) : null}
-            {b.status === "PENDING" ? (
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    label="Decline"
-                    variant="outline"
-                    onPress={() => decide.mutate({ bookingId: b.id, status: "DECLINED" })}
+        <SurfaceGroup>
+          {bookings.map((b, idx) => (
+            <View key={b.id}>
+              <ListRow
+                title={b.studentName ?? "Guardian request"}
+                subtitle={[
+                  b.parentName,
+                  new Date(b.startsAt).toLocaleString(),
+                  b.parentNote,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={
+                  <StatusIndicator
+                    label={b.status}
+                    tone={
+                      b.status === "CONFIRMED" || b.status === "COMPLETED"
+                        ? "success"
+                        : b.status === "DECLINED"
+                          ? "error"
+                          : "warning"
+                    }
+                    showIcon={false}
                   />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    label="Confirm"
-                    onPress={() => decide.mutate({ bookingId: b.id, status: "CONFIRMED" })}
-                  />
-                </View>
-              </View>
-            ) : b.status === "CONFIRMED" ? (
-              <AppButton
-                label="Mark Completed"
-                variant="secondary"
-                onPress={() => decide.mutate({ bookingId: b.id, status: "COMPLETED" })}
+                }
+                showDivider={idx < bookings.length - 1 || b.status === "PENDING" || b.status === "CONFIRMED"}
               />
-            ) : null}
-          </AppCard>
-        ))
+              {b.status === "PENDING" ? (
+                <View style={{ flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                  <View style={{ flex: 1 }}>
+                    <SecondaryButton
+                      label="Decline"
+                      compact
+                      onPress={() => decide.mutate({ bookingId: b.id, status: "DECLINED" })}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      label="Confirm"
+                      compact
+                      onPress={() => decide.mutate({ bookingId: b.id, status: "CONFIRMED" })}
+                    />
+                  </View>
+                </View>
+              ) : b.status === "CONFIRMED" ? (
+                <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                  <SecondaryButton
+                    label="Mark completed"
+                    compact
+                    onPress={() => decide.mutate({ bookingId: b.id, status: "COMPLETED" })}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ))}
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

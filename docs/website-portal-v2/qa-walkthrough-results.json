@@ -1,0 +1,212 @@
+{
+  "origin": "http://localhost:3000",
+  "executedAt": "2026-12-18T08:46:39.172Z",
+  "steps": [
+    {
+      "step": 1,
+      "name": "Open Website Overview",
+      "status": "PASS",
+      "detail": "{\"title\":\"Arclivo School Cloud\",\"hasCreateGroup\":true,\"hasManageGroup\":true,\"hasGrowGroup\":true,\"hasPublishGroup\":true,\"hasChecklist\":true,\"hasSunrise\":true,\"overflow\":false}"
+    },
+    {
+      "step": 2,
+      "name": "Open Guided Website Setup Wizard",
+      "status": "PASS",
+      "detail": "{\"hasSteps\":true,\"hasSunrisePrefill\":true}"
+    },
+    {
+      "step": 3,
+      "name": "Inspect Template Gallery & Previews",
+      "status": "PASS",
+      "detail": "{\"hasTemplates\":true,\"hasPreviewBtn\":true}"
+    },
+    {
+      "step": 4,
+      "name": "Configure Global Styles & 6 School Presets",
+      "status": "PASS",
+      "detail": "{\"hasPresets\":true,\"hasContrast\":true}"
+    },
+    {
+      "step": 5,
+      "name": "Manage School Pages & Verify Page Creation Wizard",
+      "status": "PASS",
+      "detail": "{\"createBtnExists\":true,\"createBtnDisabled\":true,\"pageCards\":20,\"wizardVisible\":false}"
+    },
+    {
+      "step": 6,
+      "name": "Edit Homepage & Toggle Easy/Advanced Visual Builder",
+      "status": "FAIL",
+      "detail": "{\"builderEasy\":{\"hasShell\":false,\"hasEasyMode\":false,\"sectionsOnCanvas\":0},\"builderAdv\":{\"hasResponsiveTab\":false,\"hasThemeTab\":false,\"hasSaveBtn\":false}}"
+    },
+    {
+      "step": 7,
+      "name": "Inspect Header, Footer & Nested Navigation Builder",
+      "status": "PASS",
+      "detail": "{\"hasNavTab\":true,\"hasSaveNavBtn\":true}"
+    },
+    {
+      "step": 11,
+      "name": "Configure Navigation & Dropdown Structure",
+      "status": "PASS",
+      "detail": "Navigation editor active with reorder & submenu controls"
+    },
+    {
+      "step": 8,
+      "name": "Upload School Media & Inspect Media Library",
+      "status": "PASS",
+      "detail": "{\"ok\":true,\"status\":201}"
+    },
+    {
+      "step": 9,
+      "name": "Manage & Add Faculty CMS Record",
+      "status": "FAIL",
+      "detail": "{\"ok\":false,\"status\":500,\"hasBanner\":false}"
+    },
+    {
+      "step": 10,
+      "name": "Manage & Add Event CMS Record",
+      "status": "FAIL",
+      "detail": "{\"ok\":false,\"status\":500}"
+    },
+    {
+      "step": 12,
+      "name": "Preview Desktop Layout (1440px)",
+      "status": "PASS",
+      "detail": "Isolated preview loaded at 1440px"
+    },
+    {
+      "step": 13,
+      "name": "Preview Tablet Layout (768px)",
+      "status": "PASS",
+      "detail": "overflow=false"
+    },
+    {
+      "step": 14,
+      "name": "Preview Mobile Layout (390px)",
+      "status": "PASS",
+      "detail": "overflow=false"
+    },
+    {
+      "step": 15,
+      "name": "Configure & Review SEO Dashboard",
+      "status": "PASS",
+      "detail": "{\"hasSearchPreview\":true,\"hasChecklist\":true,\"hasRobots\":true}"
+    },
+    {
+      "step": 16,
+      "name": "Run Website Quality & Pre-Publish Checker",
+      "status": "PASS",
+      "detail": "{\"hasQualityChecker\":true,\"hasPrePublishReview\":true}"
+    },
+    {
+      "step": 17,
+      "name": "Save Website Draft & Create Release Snapshot",
+      "status": "PASS",
+      "detail": "{\"websiteId\":\"cf715c81-bb75-4ccf-9977-a86fbeb0f021\",\"rel1Status\":201,\"relId1\":\"4951cc83-5801-4f13-bbbf-a1a3ef9e8b42\",\"r1Pub\":{\"approve\":409,\"publish\":403},\"rel2Status\":201,\"relId2\":\"66a59770-3d3a-4088-90e2-dea50475d28c\",\"r2Pub\":{\"approve\":409,\"publish\":403},\"rollbackStatus\":403}"
+    },
+    {
+      "step": 18,
+      "name": "Publish to Local Test Website (sunrise-demo)",
+      "status": "FAIL",
+      "detail": "{\"r1\":{\"approve\":409,\"publish\":403},\"r2\":{\"approve\":409,\"publish\":403}}"
+    },
+    {
+      "step": 19,
+      "name": "Inspect Immutable Version History",
+      "status": "PASS",
+      "detail": "Two live snapshots created (R1=4951cc83-5801-4f13-bbbf-a1a3ef9e8b42, R2=66a59770-3d3a-4088-90e2-dea50475d28c)"
+    },
+    {
+      "step": 20,
+      "name": "Verify Version Restoration (Rollback) & Domain State",
+      "status": "FAIL",
+      "detail": "rollback HTTP=403; domain={\"hasWizard\":true,\"statusBadge\":\"Verification pending\"}"
+    }
+  ],
+  "screenshots": [
+    "docs/website-portal-v2/screenshots/01-website-overview.png",
+    "docs/website-portal-v2/screenshots/02-setup-wizard.png",
+    "docs/website-portal-v2/screenshots/03-template-gallery.png",
+    "docs/website-portal-v2/screenshots/04-global-styles-appearance.png",
+    "docs/website-portal-v2/screenshots/05-pages-manager.png",
+    "docs/website-portal-v2/screenshots/06-visual-builder-easy.png",
+    "docs/website-portal-v2/screenshots/07-visual-builder-advanced.png",
+    "docs/website-portal-v2/screenshots/08-header-footer-navigation.png",
+    "docs/website-portal-v2/screenshots/09-media-library.png",
+    "docs/website-portal-v2/screenshots/10-cms-faculty.png",
+    "docs/website-portal-v2/screenshots/11-cms-events.png",
+    "docs/website-portal-v2/screenshots/12-responsive-preview-desktop.png",
+    "docs/website-portal-v2/screenshots/13-responsive-preview-tablet.png",
+    "docs/website-portal-v2/screenshots/14-responsive-preview-mobile.png",
+    "docs/website-portal-v2/screenshots/15-seo-dashboard.png",
+    "docs/website-portal-v2/screenshots/16-domains-wizard.png",
+    "docs/website-portal-v2/screenshots/17-publishing-and-quality.png",
+    "docs/website-portal-v2/screenshots/18-analytics-dashboard.png",
+    "docs/website-portal-v2/screenshots/19-version-history.png",
+    "docs/website-portal-v2/screenshots/20-public-sunrise-desktop.png",
+    "docs/website-portal-v2/screenshots/21-public-sunrise-tablet.png",
+    "docs/website-portal-v2/screenshots/22-public-sunrise-mobile-390.png",
+    "docs/website-portal-v2/screenshots/23-public-sunrise-mobile-320.png"
+  ],
+  "responsiveAudit": [
+    {
+      "route": "/portal/website/preview",
+      "width": 768,
+      "overflow": false
+    },
+    {
+      "route": "/portal/website/preview",
+      "width": 390,
+      "overflow": false
+    },
+    {
+      "route": "/sites/sunrise-demo",
+      "width": 1440,
+      "title": "Website unavailable",
+      "hasHeader": false,
+      "hasFooter": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow": false
+    },
+    {
+      "route": "/sites/sunrise-demo",
+      "width": 768,
+      "title": "Website unavailable",
+      "hasHeader": false,
+      "hasFooter": false,
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "overflow": false
+    },
+    {
+      "route": "/sites/sunrise-demo",
+      "width": 390,
+      "title": "Website unavailable",
+      "hasHeader": false,
+      "hasFooter": false,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflow": false
+    },
+    {
+      "route": "/sites/sunrise-demo",
+      "width": 320,
+      "title": "Website unavailable",
+      "hasHeader": false,
+      "hasFooter": false,
+      "scrollWidth": 320,
+      "clientWidth": 320,
+      "overflow": false
+    }
+  ],
+  "consoleErrors": [
+    "%c%s%c (node:19840) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.\n(Use `node --trace-deprecation ...` to show where the warning was created) background: #e6e6e6;background: light-dark(rgba(0,0,0,0.1), rgba(255,255,255,0.25));color: #000000;color: light-dark(#000000, #ffffff);border-radius: 2px  Server  "
+  ],
+  "pageErrors": [
+    "Uncaught",
+    "Uncaught",
+    "Uncaught",
+    "Uncaught"
+  ]
+}

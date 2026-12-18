@@ -138,6 +138,9 @@ export function createWebsiteEditorStore(options: {
 
     selectedSectionId: null,
     hoveredSectionId: null,
+    editorMode: prefs.editorMode ?? "advanced",
+    copiedSectionStyle: null,
+    pendingInsertIndex: null,
     activeDevice: "desktop",
     previewOrientation: "portrait",
     customPreviewWidth: null,
@@ -954,6 +957,90 @@ export function createWebsiteEditorStore(options: {
 
     selectSection: (sectionId) => set({ selectedSectionId: sectionId }),
     setHoveredSection: (sectionId) => set({ hoveredSectionId: sectionId }),
+    setEditorMode: (editorMode) => set({ editorMode }),
+    setPendingInsertIndex: (pendingInsertIndex) => set({ pendingInsertIndex }),
+    copySectionStyle: (sectionId) => {
+      const state = get();
+      const activePage = getActivePage(state);
+      const target = activePage?.content.sections.find((s) => s.id === sectionId);
+      if (!target) return;
+      const clonedStyle = cloneValue(target.style ?? {});
+      delete clonedStyle.layerName;
+      delete clonedStyle.anchorId;
+      delete clonedStyle.locked;
+      set({
+        copiedSectionStyle: clonedStyle,
+        lastActionNotice: "Copied section style settings",
+      });
+    },
+    pasteSectionStyle: (sectionId) => {
+      const state = get();
+      if (!state.permissions.canEditDesign || !state.copiedSectionStyle) {
+        return false;
+      }
+      const activePage = getActivePage(state);
+      if (!activePage) return false;
+      const target = activePage.content.sections.find((s) => s.id === sectionId);
+      if (!target || target.style?.locked) return false;
+      const snapshotBefore = makeHistorySnapshot(state, "Paste section style");
+      const nextDoc = updateActivePageSections(state.document, activePage.id, (list) =>
+        list.map((s) =>
+          s.id === sectionId
+            ? {
+                ...s,
+                style: {
+                  ...cloneValue(state.copiedSectionStyle!),
+                  layerName: s.style?.layerName,
+                  anchorId: s.style?.anchorId,
+                  locked: s.style?.locked,
+                },
+              }
+            : s,
+        ),
+      );
+      set({
+        document: nextDoc,
+        history: pushHistoryBeforeMutation(state.history, snapshotBefore),
+        changeSequence: state.changeSequence + 1,
+        isDirty: true,
+        saveStatus: "UNSAVED",
+        saveError: null,
+        lastActionNotice: "Applied copied section style",
+      });
+      return true;
+    },
+    updateSectionDataSource: (sectionId, dataSource) => {
+      const state = get();
+      if (!state.permissions.canEditContent && !state.permissions.canEditDesign) {
+        return;
+      }
+      const activePage = getActivePage(state);
+      if (!activePage) return;
+      const target = activePage.content.sections.find((s) => s.id === sectionId);
+      if (!target || target.style?.locked) return;
+      const snapshotBefore = makeHistorySnapshot(state, "Update CMS connection");
+      const nextDoc = updateActivePageSections(state.document, activePage.id, (list) =>
+        list.map((s) =>
+          s.id === sectionId
+            ? {
+                ...s,
+                dataSource: dataSource ? cloneValue(dataSource) : undefined,
+              }
+            : s,
+        ),
+      );
+      set({
+        document: nextDoc,
+        history: pushHistoryBeforeMutation(state.history, snapshotBefore),
+        changeSequence: state.changeSequence + 1,
+        isDirty: true,
+        saveStatus: "UNSAVED",
+        saveError: null,
+        lastActionNotice: dataSource
+          ? `Connected to ${dataSource.collection} CMS collection`
+          : "Disconnected CMS collection (using static content)",
+      });
+    },
     setActiveDevice: (device) =>
       set({
         activeDevice: device,

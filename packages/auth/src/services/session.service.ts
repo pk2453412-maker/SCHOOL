@@ -97,6 +97,52 @@ export async function verifyMobileAccessToken(
   }
 }
 
+export async function recordAuthAuditLog(
+  prisma: GeneratedPrismaClient,
+  input: {
+    schoolId?: string | null;
+    branchId?: string | null;
+    actorId?: string | null;
+    action: string;
+    entityType: string;
+    entityId?: string | null;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<void> {
+  // arclivo_auth holds INSERT-only permission on audit_logs (no SELECT), so Prisma .create() with RETURNING * throws 42501.
+  if (typeof (prisma as unknown as { $executeRaw?: unknown }).$executeRaw === "function") {
+    await prisma.$executeRaw`
+      INSERT INTO "audit_logs" (
+        "id", "school_id", "branch_id", "actor_id", "action", "entity_type", "entity_id", "metadata", "created_at"
+      ) VALUES (
+        ${randomUUID()}::uuid,
+        ${input.schoolId ?? null}::uuid,
+        ${input.branchId ?? null}::uuid,
+        ${input.actorId ?? null}::uuid,
+        ${input.action},
+        ${input.entityType},
+        ${input.entityId ?? null},
+        ${JSON.stringify(input.metadata ?? {})}::jsonb,
+        CURRENT_TIMESTAMP
+      )
+    `;
+    return;
+  }
+
+  await prisma.auditLog.create({
+    data: {
+      id: randomUUID(),
+      schoolId: input.schoolId ?? undefined,
+      branchId: input.branchId ?? undefined,
+      actorId: input.actorId ?? undefined,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId ?? undefined,
+      metadata: (input.metadata ?? {}) as object,
+    },
+  });
+}
+
 export async function recordMobileSecurityEvent(
   prisma: GeneratedPrismaClient,
   input: {
@@ -119,6 +165,35 @@ export async function recordMobileSecurityEvent(
   },
 ): Promise<void> {
   try {
+    // arclivo_auth intentionally holds INSERT-only permission on mobile_security_events
+    // without SELECT, so Prisma .create() (which emits RETURNING *) fails with 42501.
+    if (typeof (prisma as unknown as { $executeRaw?: unknown }).$executeRaw === "function") {
+      await prisma.$executeRaw`
+        INSERT INTO "mobile_security_events" (
+          "id",
+          "school_id",
+          "user_id",
+          "session_id",
+          "device_key_id",
+          "event_type",
+          "severity",
+          "metadata",
+          "ip_address"
+        ) VALUES (
+          ${randomUUID()}::uuid,
+          ${input.schoolId ?? null}::uuid,
+          ${input.userId ?? null}::uuid,
+          ${input.sessionId ?? null}::uuid,
+          ${input.deviceKeyId ?? null},
+          ${input.eventType}::"MobileSecurityEventType",
+          ${input.severity ?? "INFO"},
+          ${JSON.stringify(input.metadata ?? {})}::jsonb,
+          ${input.ipAddress ?? null}
+        )
+      `;
+      return;
+    }
+
     await prisma.mobileSecurityEvent.create({
       data: {
         id: randomUUID(),
@@ -282,6 +357,7 @@ function getAuthPrisma(): GeneratedPrismaClient {
     connectionString: env.AUTH_RESOLVER_DATABASE_URL,
     max: 5,
     connectionTimeoutMillis: 1500,
+    options: "-c timezone=UTC",
   });
   return new GeneratedPrismaClient({ adapter: new PrismaPg(pool) });
 }
@@ -406,16 +482,13 @@ export async function refreshAuthSession(
           },
         });
         if (previous.schoolId) {
-          await prisma.auditLog.create({
-            data: {
-              id: randomUUID(),
-              schoolId: previous.schoolId,
-              actorId: previous.userId,
-              action: "authentication.refresh_reuse_detected",
-              entityType: "auth_session",
-              entityId: previous.id,
-              metadata: { revokedSessionCount: revokedChain.count },
-            },
+          await recordAuthAuditLog(prisma, {
+            schoolId: previous.schoolId,
+            actorId: previous.userId,
+            action: "authentication.refresh_reuse_detected",
+            entityType: "auth_session",
+            entityId: previous.id,
+            metadata: { revokedSessionCount: revokedChain.count },
           });
         }
       }

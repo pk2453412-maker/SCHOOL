@@ -341,15 +341,55 @@ export function TemplateGalleryBrowser({
         <Card className="border-primary/60 bg-primary/5">
           <CardHeader>
             <CardTitle className="text-base">
-              Confirm Template Application: {pendingApply.name}
+              Review Template Switch: {activeTemplateKey ?? "Current"} → {pendingApply.name}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <p className="text-muted-foreground">
-              Applying this template creates an automatic recoverable checkpoint of your current draft theme, header,
-              and footer configuration, then updates only your school&apos;s <strong>draft</strong>. Your live
-              published release remains untouched.
-            </p>
+          <CardContent className="space-y-4 text-sm">
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-lg border border-border bg-background p-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Before (Current Active Template)
+                </div>
+                <div className="mt-1 font-semibold">
+                  {websiteTemplateRegistry.find((t) => t.key === activeTemplateKey)?.name ??
+                    activeTemplateKey ??
+                    "Starter Draft"}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Header:{" "}
+                  {websiteTemplateRegistry.find((t) => t.key === activeTemplateKey)?.headerVariant ??
+                    "current"}{" "}
+                  · Footer:{" "}
+                  {websiteTemplateRegistry.find((t) => t.key === activeTemplateKey)?.footerVariant ??
+                    "current"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-primary/40 bg-background p-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-primary">
+                  After ({pendingApply.name})
+                </div>
+                <div className="mt-1 font-semibold">{pendingApply.name}</div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Header: {pendingApply.headerVariant} · Footer: {pendingApply.footerVariant} ·{" "}
+                  {pendingApply.pages.length} supported page blueprints
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-border bg-background/80 p-3 text-xs space-y-1">
+              <div className="font-semibold text-foreground">Content Compatibility &amp; Safety Check</div>
+              <p className="text-muted-foreground">
+                Your uploaded school media, CMS collections (News, Events, Faculty, Facilities, Gallery), domain
+                settings, and published live release are preserved safely. An automatic recoverable draft checkpoint is
+                created before switching.
+              </p>
+              <p className="text-muted-foreground">
+                {overwritePages
+                  ? "Warning: Overwrite mode is checked — current draft page sections will be replaced with this template's starter pages (recoverable via Checkpoints)."
+                  : "Non-destructive mode: Existing draft page content stays intact; only theme tokens, header, and footer chrome update to match this template."}
+              </p>
+            </div>
+
             {mode === "school" ? (
               <label className="flex items-center gap-2 text-xs">
                 <input
@@ -361,7 +401,13 @@ export function TemplateGalleryBrowser({
               </label>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" onClick={handleConfirmApply} disabled={applying}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleConfirmApply}
+                disabled={applying}
+                data-testid="confirm-apply-template-btn"
+              >
                 {applying ? "Applying Template..." : "Confirm & Apply to Draft"}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setPendingApply(null)} disabled={applying}>

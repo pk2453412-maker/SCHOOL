@@ -1,13 +1,29 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Switch, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
-import { registerDeviceForPushNotifications, unregisterDevicePushNotifications } from "@/features/notifications/push-manager";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
-import { AppErrorState, AppSkeleton } from "@/components/feedback/states";
+import {
+  registerDeviceForPushNotifications,
+  unregisterDevicePushNotifications,
+} from "@/features/notifications/push-manager";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  PrimaryButton,
+  ScreenHeader,
+  SecondaryButton,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface NotificationPrefItem {
   channel: string;
@@ -16,7 +32,7 @@ interface NotificationPrefItem {
 
 export default function NotificationPreferencesScreen() {
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
@@ -51,65 +67,85 @@ export default function NotificationPreferencesScreen() {
     setPushMessage(null);
     try {
       await unregisterDevicePushNotifications();
-      setPushMessage("Device push token unregistered from this account.");
+      setPushMessage("Push notifications turned off for this device.");
     } finally {
       setPushBusy(false);
     }
   };
 
+  const prefs = prefsQuery.data?.preferences ?? [];
+  const schoolPushEnabled = Boolean(bootstrap?.capabilities.mobilePolicy.pushNotificationsEnabled);
+
   return (
-    <AppScreen header={<AppHeader title="Notification Preferences" showBack />}>
-      <AppCard
-        title="Mobile Push Registration"
-        subtitle="Expo Push / FCM / APNs token bound strictly to your verified device session."
-      >
-        <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 19 }}>
-          School policy push support:{" "}
-          {bootstrap?.capabilities.mobilePolicy.pushNotificationsEnabled ? "Enabled" : "Disabled by school"}
-        </Text>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <AppButton
-              label="Register This Device"
-              onPress={handleEnablePush}
-              loading={pushBusy}
-              icon={<BellRing size={15} color={colors.accentForeground} />}
+    <AppScreen
+      refreshing={prefsQuery.isRefetching}
+      onRefresh={() => void prefsQuery.refetch()}
+      header={<ScreenHeader title="Notification preferences" showBack />}
+    >
+      <Toast message={pushMessage} tone="info" onDismiss={() => setPushMessage(null)} />
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Device push" />
+        <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <StatusIndicator
+              label={schoolPushEnabled ? "Supported by school" : "Disabled by school"}
+              tone={schoolPushEnabled ? "success" : "neutral"}
             />
           </View>
-          <View style={{ flex: 1 }}>
-            <AppButton label="Unregister" variant="outline" onPress={handleDisablePush} disabled={pushBusy} />
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton
+                label="Enable device"
+                compact
+                onPress={() => void handleEnablePush()}
+                loading={pushBusy}
+                icon={<BellRing size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <SecondaryButton
+                label="Disable"
+                compact
+                onPress={() => void handleDisablePush()}
+                disabled={pushBusy}
+              />
+            </View>
           </View>
-        </View>
-        {pushMessage ? (
-          <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accent }}>{pushMessage}</Text>
-        ) : null}
-      </AppCard>
+        </SurfaceGroup>
+      </View>
 
-      <AppCard title="Channel Preferences">
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Channels" />
         {prefsQuery.isLoading ? (
-          <AppSkeleton lines={3} height={24} />
+          <ListSkeleton rows={3} />
         ) : prefsQuery.isError ? (
-          <AppErrorState message="Could not load channel settings." onRetry={() => void prefsQuery.refetch()} />
+          <ApiQueryErrorState error={prefsQuery.error} onRetry={() => void prefsQuery.refetch()} />
+        ) : prefs.length === 0 ? (
+          <EmptyState title="No configurable channels" />
         ) : (
-          <View style={{ gap: 10 }}>
-            {(prefsQuery.data?.preferences ?? []).map((pref) => (
-              <View
+          <SurfaceGroup>
+            {prefs.map((pref, idx) => (
+              <ListRow
                 key={pref.channel}
-                style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-              >
-                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-                  {pref.channel}
-                </Text>
-                <AppButton
-                  label={pref.enabled ? "Enabled" : "Disabled"}
-                  variant={pref.enabled ? "primary" : "secondary"}
-                  onPress={() => togglePref.mutate({ channel: pref.channel, enabled: !pref.enabled })}
-                />
-              </View>
+                title={pref.channel}
+                trailing={
+                  <Switch
+                    value={pref.enabled}
+                    onValueChange={(next) =>
+                      togglePref.mutate({ channel: pref.channel, enabled: next })
+                    }
+                    accessibilityLabel={pref.channel}
+                    trackColor={{ false: colors.borderStrong, true: colors.accent }}
+                    thumbColor="#FFFFFF"
+                  />
+                }
+                showDivider={idx < prefs.length - 1}
+              />
             ))}
-          </View>
+          </SurfaceGroup>
         )}
-      </AppCard>
+      </View>
     </AppScreen>
   );
 }

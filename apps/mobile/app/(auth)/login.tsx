@@ -1,21 +1,31 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { LockKeyhole, RefreshCw } from "lucide-react-native";
+import { LockKeyhole } from "lucide-react-native";
 import { MOBILE_ENDPOINTS, type MobileAuthResponse } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { SchoolBranding } from "@/components/navigation/workspace-bars";
+import { getMobilePublicEnvironment } from "@/config/public-env";
+import {
+  AppButton,
+  AppScreen,
+  AppText,
+  ICON_STROKE_WIDTH,
+  PasswordInput,
+  ScreenHeader,
+  TextButton,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { finalizeAuthenticatedSession } from "@/features/workspace/session-lifecycle";
 import { useAppLocale } from "@/localization/i18n";
-import { getOrCreateDeviceKeyId } from "@/security/secure-storage";
+import { clearSelectedSchoolSummary, getOrCreateDeviceKeyId } from "@/security/secure-storage";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { getMobilePublicEnvironment } from "@/config/public-env";
 
 const loginFormSchema = z.object({
   identifier: z.string().trim().min(2, "Enter your email, username, or approved login ID."),
@@ -26,9 +36,11 @@ type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing, layout } = useAppTheme();
   const { t } = useAppLocale();
   const selectedSchool = useAuthStore((s) => s.selectedSchool);
+  const authState = useAuthStore((s) => s.authState);
+  const authNotice = useAuthStore((s) => s.authNotice);
   const brandedApp = getMobilePublicEnvironment().brandedApp;
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -50,20 +62,27 @@ export default function LoginScreen() {
   }
 
   const onSubmit = async (values: LoginFormValues) => {
+    if (isSubmitting) return;
     setServerError(null);
+    useAuthStore.getState().setAuthState("authenticating", null);
     try {
       const deviceKeyId = await getOrCreateDeviceKeyId();
-      const result = await mobileApi.post<MobileAuthResponse>(MOBILE_ENDPOINTS.login, {
-        context: "school",
-        schoolCode: selectedSchool.schoolCode,
-        identifier: values.identifier,
-        password: values.password,
-        deviceType: Platform.OS === "ios" ? "IOS" : "ANDROID",
-        deviceName: `${Platform.OS} Mobile`,
-        deviceKeyId,
-      });
+      const result = await mobileApi.post<MobileAuthResponse>(
+        MOBILE_ENDPOINTS.login,
+        {
+          context: "school",
+          schoolCode: selectedSchool.schoolCode,
+          identifier: values.identifier,
+          password: values.password,
+          deviceType: Platform.OS === "ios" ? "IOS" : "ANDROID",
+          deviceName: `${Platform.OS} Mobile`,
+          deviceKeyId,
+        },
+        { skipAuth: true },
+      );
 
       if (result.requiresTwoFactor && result.challengeToken) {
+        useAuthStore.getState().setAuthState("verification_required");
         router.push({
           pathname: "/(auth)/two-factor",
           params: { challengeToken: result.challengeToken },
@@ -75,60 +94,81 @@ export default function LoginScreen() {
       if (bootstrap.workspaces.availableRoles.length > 1) {
         router.replace("/(workspace)/select");
       } else {
-        router.replace(homeRouteForRole(useAuthStore.getState().activeRole) as never);
+        router.replace(homeRouteForRole(useAuthStore.getState().activeRole, bootstrap) as never);
       }
     } catch (err) {
+      useAuthStore.getState().setAuthState("unauthenticated");
       setServerError(
-        err instanceof MobileApiError
-          ? err.message
-          : "Sign-in failed. Verify your credentials and try again.",
+        t(toConciseErrorMessage(err, "Sign-in failed. Verify your credentials and try again.")),
       );
     }
   };
 
   return (
     <AppScreen
+      maxWidth={layout.authMaxContentWidth}
       header={
-        <AppHeader
-          title={t("Sign in")}
-          subtitle={selectedSchool.schoolName}
-          showBack={!brandedApp}
-          onBack={brandedApp ? undefined : () => router.replace("/(auth)/school-select")}
-        />
+        !brandedApp ? (
+          <ScreenHeader
+            title=""
+            bordered={false}
+            showBack
+            onBack={() => router.replace("/(auth)/school-select")}
+          />
+        ) : undefined
       }
     >
-      <AppCard>
-        <SchoolBranding
-          schoolName={selectedSchool.schoolName}
-          schoolCode={selectedSchool.schoolCode}
-          logoUrl={selectedSchool.logoUrl}
-        />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <SchoolBranding
+            schoolName={selectedSchool.schoolName}
+            schoolCode={selectedSchool.schoolCode}
+            logoUrl={selectedSchool.logoUrl}
+          />
+        </View>
         {!brandedApp ? (
-          <Pressable
-            onPress={() => router.replace("/(auth)/school-select")}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}
-          >
-            <RefreshCw size={13} color={colors.accent} />
-            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accent }}>
-              Change school
-            </Text>
-          </Pressable>
+          <TextButton
+            label={t("Change")}
+            onPress={() => {
+              useAuthStore.getState().resetAll({ preserveSelectedSchool: false });
+              void clearSelectedSchoolSummary();
+              router.replace("/(auth)/school-select");
+            }}
+          />
         ) : null}
-      </AppCard>
+      </View>
 
-      <AppCard title="Authorized Credentials" subtitle="Verified email, username, or school login ID">
+      {authNotice && (authState === "session_expired" || authState === "session_revoked") ? (
+        <Toast message={t(authNotice)} tone="warning" />
+      ) : null}
+
+      <View style={{ gap: spacing.lg, marginTop: spacing.xs }}>
+        <AppText variant="screenTitle" accessibilityRole="header">
+          {t("Sign in")}
+        </AppText>
+
         <Controller
           control={control}
           name="identifier"
           render={({ field: { value, onChange, onBlur } }) => (
-            <AppInput
-              label="Email / Username / Login ID"
+            <TextInputField
+              label={t("Email or login ID")}
               value={value}
               onChangeText={onChange}
               onBlur={onBlur}
               autoCapitalize="none"
               autoCorrect={false}
+              autoComplete="username"
+              textContentType="username"
               keyboardType="email-address"
+              returnKeyType="next"
               error={errors.identifier?.message}
               placeholder="name@school.edu"
             />
@@ -139,45 +179,39 @@ export default function LoginScreen() {
           control={control}
           name="password"
           render={({ field: { value, onChange, onBlur } }) => (
-            <AppInput
-              label="Password"
+            <PasswordInput
+              label={t("Password")}
               value={value}
               onChangeText={onChange}
               onBlur={onBlur}
-              secureTextEntry
-              autoCapitalize="none"
+              returnKeyType="done"
+              onSubmitEditing={() => void handleSubmit(onSubmit)()}
               error={errors.password?.message}
-              placeholder="Enter password"
+              placeholder="••••••••"
             />
           )}
         />
 
-        {serverError ? (
-          <Text style={{ fontSize: 13, color: colors.danger, fontWeight: "500" }}>
-            {serverError}
-          </Text>
-        ) : null}
+        {serverError ? <Toast message={serverError} tone="error" /> : null}
 
         <AppButton
-          label={isSubmitting ? "Signing in..." : t("Sign in")}
+          label={isSubmitting ? t("Loading") : t("Sign in")}
           onPress={handleSubmit(onSubmit)}
           loading={isSubmitting}
-          icon={<LockKeyhole size={16} color={colors.accentForeground} />}
+          icon={<LockKeyhole size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
         />
 
-        <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
-          <Pressable onPress={() => router.push("/(auth)/forgot-password")}>
-            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.accent }}>
-              Forgot password?
-            </Text>
-          </Pressable>
-          <Pressable onPress={() => router.push("/(auth)/activate")}>
-            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.accent }}>
-              Accept invitation
-            </Text>
-          </Pressable>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <TextButton
+            label={t("Forgot password?")}
+            onPress={() => router.push("/(auth)/forgot-password")}
+          />
+          <TextButton
+            label={t("Activate account")}
+            onPress={() => router.push("/(auth)/activate")}
+          />
         </View>
-      </AppCard>
+      </View>
     </AppScreen>
   );
 }

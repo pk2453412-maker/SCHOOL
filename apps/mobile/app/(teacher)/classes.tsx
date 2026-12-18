@@ -1,19 +1,29 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import { BookOpen } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SecondaryButton,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 import type { TeacherDashboardPayload } from "./index";
 
 export default function TeacherClassesScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -29,33 +39,38 @@ export default function TeacherClassesScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title={t("Classes")} subtitle="Actual teaching assignments" />}
+      header={<ScreenHeader title={t("Classes")} />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={48} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load assigned classes." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : classes.length === 0 ? (
-        <AppEmptyState
-          title="No assigned teaching classes"
-          description="You only see classes and subjects actively assigned to your teacher profile in the current session."
-        />
+        <EmptyState title="No assigned classes" />
       ) : (
-        <View style={{ gap: 10 }}>
-          {classes.map((cls) => (
-            <AppCard
-              key={cls.id}
-              title={`${cls.className}${cls.sectionName ? ` - ${cls.sectionName}` : ""}`}
-              subtitle={cls.subjectName}
-            >
-              <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                Scope-verified class & subject allocation
-              </Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
+        <SurfaceGroup>
+          {classes.map((cls, idx) => (
+            <View key={cls.id}>
+              <ListRow
+                title={`${cls.className}${cls.sectionName ? ` – ${cls.sectionName}` : ""}`}
+                subtitle={cls.subjectName}
+                leading={<BookOpen size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                showDivider={false}
+              />
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: spacing.sm,
+                  paddingHorizontal: spacing.lg,
+                  paddingBottom: spacing.md,
+                  borderBottomWidth: idx < classes.length - 1 ? 1 : 0,
+                  borderBottomColor: colors.divider,
+                }}
+              >
                 <View style={{ flex: 1 }}>
-                  <AppButton
+                  <SecondaryButton
                     label="Attendance"
-                    variant="secondary"
+                    compact
                     onPress={() =>
                       router.push({
                         pathname: "/(teacher)/attendance",
@@ -69,9 +84,9 @@ export default function TeacherClassesScreen() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppButton
+                  <SecondaryButton
                     label="Homework"
-                    variant="outline"
+                    compact
                     onPress={() =>
                       router.push({
                         pathname: "/(teacher)/homework-create",
@@ -86,9 +101,9 @@ export default function TeacherClassesScreen() {
                   />
                 </View>
               </View>
-            </AppCard>
+            </View>
           ))}
-        </View>
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

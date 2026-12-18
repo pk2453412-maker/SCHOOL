@@ -68,24 +68,25 @@ try {
         where: { key: template.key, context: template.context, schoolId: null },
         select: { id: true },
       });
-      if (existing) continue;
 
-      const roleId = randomUUID();
-      await transaction.role.create({
-        data: {
-          id: roleId,
-          key: template.key,
-          displayName: template.displayName,
-          description: template.description,
-          context: template.context,
-          isSystem: true,
-          isCustom: false,
-          isProtected: template.protected,
-          isActive: true,
-          requiresTwoFactor: template.requiresTwoFactor,
-          templateVersion: 1,
-        },
-      });
+      const roleId = existing?.id ?? randomUUID();
+      if (!existing) {
+        await transaction.role.create({
+          data: {
+            id: roleId,
+            key: template.key,
+            displayName: template.displayName,
+            description: template.description,
+            context: template.context,
+            isSystem: true,
+            isCustom: false,
+            isProtected: template.protected,
+            isActive: true,
+            requiresTwoFactor: template.requiresTwoFactor,
+            templateVersion: 1,
+          },
+        });
+      }
 
       const grants = template.permissions
         .map((grant) => {
@@ -101,7 +102,14 @@ try {
         })
         .filter((grant) => grant !== undefined);
       if (grants.length > 0) {
-        await transaction.rolePermission.createMany({ data: grants });
+        const validPermIds = grants.map((g) => g.permissionId);
+        await transaction.rolePermission.deleteMany({
+          where: { roleId, permissionId: { notIn: validPermIds } },
+        });
+        await transaction.rolePermission.createMany({
+          data: grants,
+          skipDuplicates: true,
+        });
       }
     }
 
@@ -113,8 +121,23 @@ try {
         scopeKey: "PLATFORM",
         version: 1,
       },
-      update: {},
+      update: { version: { increment: 1 } },
     });
+
+    const schools = await transaction.school.findMany({ select: { id: true } });
+    for (const s of schools) {
+      await transaction.authorizationVersion.upsert({
+        where: { schoolId: s.id },
+        create: {
+          id: randomUUID(),
+          context: "SCHOOL",
+          scopeKey: s.id,
+          schoolId: s.id,
+          version: 2,
+        },
+        update: { version: { increment: 1 } },
+      });
+    }
   });
   console.info("Authorization permissions and default role templates seeded.");
 } finally {

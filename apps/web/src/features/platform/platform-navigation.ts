@@ -211,6 +211,20 @@ export const platformNavigation: NavigationSection[] = [
     ],
   },
   {
+    id: "quality-assurance",
+    label: "Quality Assurance",
+    items: [
+      {
+        id: "qa-control-center",
+        label: "QA Control Center",
+        href: "/admin/qa",
+        exactMatch: true,
+        icon: "reports",
+        permission: "platform.qa.view",
+      },
+    ],
+  },
+  {
     id: "analytics",
     label: "SaaS Analytics & BI",
     items: [

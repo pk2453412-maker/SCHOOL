@@ -168,6 +168,7 @@ export function SchoolPortalLayout({
           favoriteModuleKeys={favoriteModuleKeys}
           recentPaths={workspace.recentPaths}
           onToggleFavorite={handleToggleFavorite}
+          websiteSummary={workspace.websiteSummary}
         />
       </aside>
 

@@ -1,9 +1,16 @@
 import React from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Building2, Check, ChevronDown, ShieldCheck, Users } from "lucide-react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Building2, Check, ChevronDown } from "lucide-react-native";
 import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { AppButton, AppInput } from "@/components/ui/primitives";
+import {
+  useAppTheme,
+  AppButton,
+  AppText,
+  Avatar,
+  FilterChip,
+  ICON_STROKE_WIDTH,
+  TextInputField,
+} from "@/design-system";
 
 export function SchoolBranding({
   schoolName,
@@ -22,15 +29,17 @@ export function SchoolBranding({
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
+  const boxSize = compact ? 32 : 40;
 
   return (
     <View style={[styles.brandRow, compact ? { gap: 8 } : { gap: 12 }]}>
       {logoUrl ? (
         <Image
           source={{ uri: logoUrl }}
+          accessibilityLabel={schoolName}
           style={{
-            width: compact ? 34 : 44,
-            height: compact ? 34 : 44,
+            width: boxSize,
+            height: boxSize,
             borderRadius: radius.md,
             backgroundColor: colors.surfaceMuted,
           }}
@@ -38,26 +47,32 @@ export function SchoolBranding({
       ) : (
         <View
           style={{
-            width: compact ? 34 : 44,
-            height: compact ? 34 : 44,
+            width: boxSize,
+            height: boxSize,
             borderRadius: radius.md,
             backgroundColor: colors.accentSoft,
+            borderWidth: 1,
+            borderColor: colors.accentBorder,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Text style={{ fontWeight: "700", color: colors.accent, fontSize: compact ? 13 : 16 }}>
+          <AppText
+            variant={compact ? "micro" : "bodyMedium"}
+            color={colors.accent}
+            style={{ fontWeight: "600" }}
+          >
             {initials || "AR"}
-          </Text>
+          </AppText>
         </View>
       )}
-      <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={{ color: colors.text, fontWeight: "700", fontSize: compact ? 14 : 16 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText variant={compact ? "bodyMedium" : "rowTitle"} numberOfLines={1}>
           {schoolName}
-        </Text>
-        <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>
-          Code: {schoolCode}
-        </Text>
+        </AppText>
+        <AppText variant="micro" tone="secondary" tabular numberOfLines={1}>
+          {schoolCode}
+        </AppText>
       </View>
     </View>
   );
@@ -69,27 +84,41 @@ export function SchoolSelector({
   onVerify,
   loading,
   error,
+  label,
+  placeholder,
+  helperText,
+  verifyLabel,
+  loadingLabel,
+  retryLabel,
 }: {
   schoolCode: string;
   onChangeCode: (value: string) => void;
   onVerify: () => void;
   loading: boolean;
   error?: string | null;
+  label: string;
+  placeholder: string;
+  helperText?: string;
+  verifyLabel: string;
+  loadingLabel: string;
+  retryLabel: string;
 }) {
   return (
     <View style={{ gap: 12 }}>
-      <AppInput
-        label="School Code"
+      <TextInputField
+        label={label}
         value={schoolCode}
         onChangeText={(txt) => onChangeCode(txt.toUpperCase())}
-        placeholder="e.g. SUNRISE"
+        placeholder={placeholder}
         autoCapitalize="characters"
         autoCorrect={false}
+        returnKeyType="go"
+        onSubmitEditing={onVerify}
         error={error ?? undefined}
-        helperText="School codes identify your institution before sign-in."
+        helperText={helperText}
       />
       <AppButton
-        label={loading ? "Verifying school..." : "Continue with School Code"}
+        label={loading ? loadingLabel : error ? retryLabel : verifyLabel}
         onPress={onVerify}
         loading={loading}
       />
@@ -108,64 +137,75 @@ export function WorkspaceSwitcher({
   onSelectRole: (role: MobileWorkspaceRole) => void;
   onOpenWorkspaceModal?: () => void;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, touchTargets, spacing } = useAppTheme();
   const roles = bootstrap.workspaces.availableRoles;
+  const hasMultipleRoles = roles.length > 1;
+  const canSwitchBranchOrSchool =
+    bootstrap.workspaces.schools.length > 1 || Boolean(bootstrap.branch.canSwitchBranch);
+
+  if (!hasMultipleRoles && !canSwitchBranchOrSchool && !onOpenWorkspaceModal) {
+    return null;
+  }
 
   return (
-    <View style={{ gap: 10 }}>
-      <View style={styles.switchHeader}>
-        <SchoolBranding
-          compact
-          schoolName={bootstrap.school.name}
-          schoolCode={bootstrap.school.code}
-          logoUrl={bootstrap.school.logoUrl}
-        />
-        {onOpenWorkspaceModal ? (
-          <Pressable
-            onPress={onOpenWorkspaceModal}
-            style={[
-              styles.switchTrigger,
-              { borderColor: colors.border, backgroundColor: colors.surfaceMuted, borderRadius: radius.pill },
-            ]}
-          >
-            <Building2 size={14} color={colors.text} />
-            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.text }}>Switch</Text>
-            <ChevronDown size={14} color={colors.textSecondary} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      {roles.length > 1 ? (
+    <View style={{ gap: spacing.sm }}>
+      {hasMultipleRoles ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {roles.map((role) => {
-            const active = role === activeRole;
-            return (
-              <Pressable
-                key={role}
-                onPress={() => onSelectRole(role)}
-                style={[
-                  styles.chip,
-                  {
-                    borderColor: active ? colors.accent : colors.border,
-                    backgroundColor: active ? colors.accent : colors.card,
-                    borderRadius: radius.pill,
-                  },
-                ]}
-              >
-                <ShieldCheck size={14} color={active ? colors.accentForeground : colors.textSecondary} />
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: active ? colors.accentForeground : colors.text,
-                  }}
-                >
-                  {role}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {roles.map((role) => (
+            <FilterChip
+              key={role}
+              label={role.charAt(0) + role.slice(1).toLowerCase()}
+              selected={role === activeRole}
+              onPress={() => onSelectRole(role)}
+            />
+          ))}
+          {canSwitchBranchOrSchool && onOpenWorkspaceModal ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Switch workspace"
+              onPress={onOpenWorkspaceModal}
+              style={[
+                styles.compactSwitch,
+                {
+                  minHeight: touchTargets.compactControlHeight,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surface,
+                  borderRadius: radius.pill,
+                  paddingHorizontal: spacing.md,
+                },
+              ]}
+            >
+              <Building2 size={14} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />
+              <AppText variant="micro" numberOfLines={1}>
+                {bootstrap.branch.currentBranch?.name ?? bootstrap.school.shortName ?? bootstrap.school.code}
+              </AppText>
+              <ChevronDown size={14} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />
+            </Pressable>
+          ) : null}
         </ScrollView>
+      ) : canSwitchBranchOrSchool && onOpenWorkspaceModal ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onOpenWorkspaceModal}
+          style={[
+            styles.branchBanner,
+            {
+              minHeight: touchTargets.compactControlHeight,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              borderRadius: radius.md,
+              paddingHorizontal: spacing.md,
+            },
+          ]}
+        >
+          <Building2 size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+          <AppText variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>
+            {bootstrap.branch.currentBranch?.name ?? bootstrap.school.name}
+          </AppText>
+          <AppText variant="micro" color={colors.accent}>
+            Switch
+          </AppText>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -180,47 +220,52 @@ export function ChildSwitcher({
   selectedChildId: string | null;
   onSelectChild: (studentId: string) => void;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, spacing, touchTargets } = useAppTheme();
   if (childrenList.length === 0) return null;
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {childrenList.map((child) => {
         const selected = child.id === selectedChildId;
         return (
           <Pressable
             key={child.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
             onPress={() => onSelectChild(child.id)}
             style={[
               styles.childChip,
               {
+                minHeight: touchTargets.controlHeight + 4,
                 borderColor: selected ? colors.accent : colors.border,
-                backgroundColor: selected ? colors.accentSoft : colors.card,
-                borderRadius: radius.md,
+                backgroundColor: selected ? colors.accentSoft : colors.surface,
+                borderRadius: radius.lg,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
               },
             ]}
           >
-            <Users size={14} color={selected ? colors.accent : colors.textSecondary} />
+            <Avatar name={child.fullName} size={30} />
             <View>
-              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.text }}>
+              <AppText variant="bodyMedium" color={colors.textPrimary} numberOfLines={1}>
                 {child.fullName}
-              </Text>
-              <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+              </AppText>
+              <AppText variant="micro" tone="secondary" numberOfLines={1}>
                 {[child.className, child.sectionName].filter(Boolean).join(" • ") || child.admissionNumber}
-              </Text>
+              </AppText>
             </View>
-            {selected ? <Check size={14} color={colors.accent} /> : null}
+            {selected ? <Check size={15} color={colors.accent} strokeWidth={2} /> : null}
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 export function RoleGuard({
   allowed,
   fallbackTitle = "Access restricted",
-  fallbackMessage = "Your current school role does not authorize access to this view.",
+  fallbackMessage = "You don't have access.",
   children,
 }: {
   allowed: boolean;
@@ -237,43 +282,40 @@ export function RoleGuard({
       style={{
         borderWidth: 1,
         borderColor: colors.border,
-        backgroundColor: colors.card,
+        backgroundColor: colors.surface,
         borderRadius: radius.lg,
         padding: spacing.lg,
         gap: 6,
       }}
     >
-      <Text style={{ color: colors.text, fontWeight: "700", fontSize: 15 }}>{fallbackTitle}</Text>
-      <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{fallbackMessage}</Text>
+      <AppText variant="rowTitle" color={colors.textPrimary}>
+        {fallbackTitle}
+      </AppText>
+      <AppText variant="meta" tone="secondary">
+        {fallbackMessage}
+      </AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  brandRow: { flexDirection: "row", alignItems: "center", flex: 1 },
-  switchHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  switchTrigger: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
+  brandRow: { flexDirection: "row", alignItems: "center" },
+  compactSwitch: {
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  chip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
   },
-  childChip: {
+  branchBanner: {
+    borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  childChip: {
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
 });

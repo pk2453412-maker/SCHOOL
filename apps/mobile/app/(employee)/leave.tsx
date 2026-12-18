@@ -1,17 +1,27 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { LeaveRequestForm } from "@/components/forms/learning-attendance-widgets";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function EmployeeLeaveScreen() {
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -21,6 +31,7 @@ export default function EmployeeLeaveScreen() {
   const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
   const [reason, setReason] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ["employee-leave", epoch],
@@ -61,6 +72,7 @@ export default function EmployeeLeaveScreen() {
     onSuccess: () => {
       setReason("");
       setFormError(null);
+      setToast("Leave request submitted.");
       void queryClient.invalidateQueries({ queryKey: ["employee-leave"] });
       void queryClient.invalidateQueries({ queryKey: ["employee-dashboard"] });
     },
@@ -69,18 +81,22 @@ export default function EmployeeLeaveScreen() {
     },
   });
 
+  const applications = query.data?.applications ?? [];
+
   return (
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title={t("Leave")} subtitle="Leave balances & applications" />}
+      header={<ScreenHeader title={t("Requests")} />}
     >
+      <Toast message={toast} tone="success" onDismiss={() => setToast(null)} />
+
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={42} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load employee leave overview." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: spacing.lg }}>
           <LeaveRequestForm
             categories={types}
             selectedCategoryId={effectiveTypeId}
@@ -93,7 +109,7 @@ export default function EmployeeLeaveScreen() {
             onChangeReason={setReason}
             onSubmit={() => {
               if (!reason.trim()) {
-                setFormError("Provide a reason before submitting.");
+                setFormError("Enter a reason before submitting.");
                 return;
               }
               submitLeave.mutate();
@@ -102,25 +118,30 @@ export default function EmployeeLeaveScreen() {
             error={formError}
           />
 
-          <AppCard title="Submitted Leave Applications">
-            {(query.data?.applications ?? []).length === 0 ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>No leave requests found.</Text>
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="History" />
+            {applications.length === 0 ? (
+              <EmptyState title="No leave requests" />
             ) : (
-              <View style={{ gap: 8 }}>
-                {query.data!.applications.map((app) => (
-                  <AppCard
+              <SurfaceGroup>
+                {applications.map((app, idx) => (
+                  <ListRow
                     key={app.id}
-                    title={`${app.startDate.slice(0, 10)} to ${app.endDate.slice(0, 10)}`}
-                    subtitle={`Status: ${app.status}`}
-                  >
-                    {app.generalReason ? (
-                      <Text style={{ fontSize: 12, color: colors.textSecondary }}>{app.generalReason}</Text>
-                    ) : null}
-                  </AppCard>
+                    title={`${app.startDate.slice(0, 10)} – ${app.endDate.slice(0, 10)}`}
+                    subtitle={app.generalReason}
+                    trailing={
+                      <StatusIndicator
+                        label={app.status}
+                        tone={app.status === "APPROVED" ? "success" : app.status === "REJECTED" ? "error" : "warning"}
+                        showIcon={false}
+                      />
+                    }
+                    showDivider={idx < applications.length - 1}
+                  />
                 ))}
-              </View>
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
         </View>
       )}
     </AppScreen>

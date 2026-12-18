@@ -4,6 +4,18 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      regression_scope:
+        description: "Choose source checks or the existing full workspace regression"
+        type: choice
+        required: true
+        default: full-source
+        options:
+          - focused-qa
+          - full-source
 
 permissions:
   contents: read
@@ -21,6 +33,8 @@ jobs:
       DATABASE_MIGRATION_URL: postgresql://postgres:postgres@127.0.0.1:5432/arclivo_ci
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 10.28.0
@@ -38,21 +52,48 @@ jobs:
       - name: Generate Prisma client
         run: pnpm db:generate
 
+      - name: Inspect reviewed changed-module selection
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: pnpm qa:changed -- --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
+
+      - name: Run QA Control Center self-tests
+        run: pnpm qa:control:test
+
+      - name: Run visual and responsive registry checks
+        run: pnpm qa:visual:check
+
+      - name: Run fictional student document validation
+        run: pnpm qa:documents
+
+      - name: Run website builder source regression
+        run: pnpm qa:templates
+
+      - name: Run source accessibility checks
+        run: pnpm qa:accessibility:source
+
       - name: Lint the workspace
+        if: github.event_name != 'workflow_dispatch' || inputs.regression_scope == 'full-source'
         run: pnpm lint
 
       - name: Typecheck the workspace
+        if: github.event_name != 'workflow_dispatch' || inputs.regression_scope == 'full-source'
         run: |
           pnpm typecheck
 
       - name: Run all unit and security tests
+        if: github.event_name != 'workflow_dispatch' || inputs.regression_scope == 'full-source'
         run: |
           pnpm test
           pnpm test:mobile
           pnpm test:security
 
       - name: Build Next.js production bundle
+        if: github.event_name != 'workflow_dispatch' || inputs.regression_scope == 'full-source'
         run: pnpm build
 
       - name: Export Android JS verification bundle
+        if: github.event_name != 'workflow_dispatch' || inputs.regression_scope == 'full-source'
         run: pnpm --filter @arclivo/mobile export:android

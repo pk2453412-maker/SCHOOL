@@ -19,6 +19,10 @@ import type {
   WebsiteTemplateKey,
 } from "../../types";
 
+import type { WebsiteCmsDataSourceConfig } from "../../types";
+
+export type EditorMode = "easy" | "advanced";
+
 export type SaveStatus = "SAVED" | "UNSAVED" | "SAVING" | "OFFLINE" | "CONFLICT" | "ERROR";
 
 export type EditorLeftTab =
@@ -160,6 +164,7 @@ export interface EditorInlineEditingTarget {
 
 export interface EditorUiPreferences {
   theme: EditorThemeAppearance;
+  editorMode?: EditorMode;
   leftWidth: number;
   rightWidth: number;
   leftCollapsed: boolean;
@@ -263,6 +268,9 @@ export interface WebsiteEditorStoreState {
   // Transient UI state (isolated from persisted config & dirty tracking)
   selectedSectionId: string | null;
   hoveredSectionId: string | null;
+  editorMode: EditorMode;
+  copiedSectionStyle: WebsiteSectionStyle | null;
+  pendingInsertIndex: number | null;
   activeDevice: WebsiteDevicePreset;
   previewOrientation: "portrait" | "landscape";
   customPreviewWidth: number | null;
@@ -376,6 +384,14 @@ export interface WebsiteEditorStoreState {
   // Transient UI actions (never mark dirty)
   selectSection: (sectionId: string | null) => void;
   setHoveredSection: (sectionId: string | null) => void;
+  setEditorMode: (mode: EditorMode) => void;
+  setPendingInsertIndex: (index: number | null) => void;
+  copySectionStyle: (sectionId: string) => void;
+  pasteSectionStyle: (sectionId: string) => boolean;
+  updateSectionDataSource: (
+    sectionId: string,
+    dataSource: WebsiteCmsDataSourceConfig | undefined,
+  ) => void;
   setActiveDevice: (device: WebsiteDevicePreset) => void;
   setPreviewOrientation: (orientation: "portrait" | "landscape") => void;
   setCustomPreviewDimensions: (dims: { widthPx?: number | null; heightPx?: number | null }) => void;

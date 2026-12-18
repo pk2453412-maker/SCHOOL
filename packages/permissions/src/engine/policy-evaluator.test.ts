@@ -323,6 +323,10 @@ describe("authorization policy evaluator", () => {
     expect(parent?.permissions.some((g) => g.permissionKey === "school.dashboards.publish")).toBe(false);
     expect(accountant?.permissions.some((g) => g.permissionKey === "school.analytics.finance.view")).toBe(true);
     expect(principal?.permissions.some((g) => g.permissionKey === "school.analytics.payroll.view")).toBe(false);
+    expect(principal?.permissions.some((g) => g.permissionKey === "school.analytics.finance.view")).toBe(false);
+    expect(principal?.permissions.some((g) => g.permissionKey === "payroll.approve")).toBe(false);
+    expect(principal?.permissions.some((g) => g.permissionKey === "fees.approve_refund")).toBe(false);
+    expect(principal?.permissions.some((g) => g.permissionKey === "accounts.approve")).toBe(false);
     expect(superAdmin?.permissions.some((g) => g.permissionKey === "platform.analytics.subscriptions.view")).toBe(true);
     expect(getPermissionDefinition("school.analytics.payroll.view")?.risk).toBe("HIGH");
     expect(getPermissionDefinition("school.reports.export")?.risk).toBe("HIGH");

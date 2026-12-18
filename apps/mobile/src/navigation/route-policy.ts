@@ -1,0 +1,97 @@
+import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
+import { isPrincipalNavigationProfile } from "@/features/workspace/role-routes";
+import { evaluateMobileCapabilities } from "@/permissions/role-capabilities";
+import { useAuthStore } from "@/stores/auth.store";
+
+export type ProtectedRouteGroup =
+  | "ADMIN"
+  | "PRINCIPAL"
+  | "LEADERSHIP"
+  | "STUDENT"
+  | "PARENT"
+  | "TEACHER"
+  | "EMPLOYEE"
+  | "SHARED"
+  | "WORKSPACE";
+
+export function isRouteAuthorizedForSession(
+  pathname: string,
+  bootstrap: MobileBootstrapPayload | null,
+  activeRole: MobileWorkspaceRole | null,
+): boolean {
+  const normalized = pathname.trim();
+  if (!bootstrap) {
+    return normalized.startsWith("/(auth)/activate");
+  }
+
+  const caps = evaluateMobileCapabilities(bootstrap);
+  const roles = new Set(bootstrap.workspaces.availableRoles);
+  const isPrincipal = isPrincipalNavigationProfile(bootstrap);
+
+  if (normalized.startsWith("/(platform)")) {
+    return false;
+  }
+
+  if (normalized.startsWith("/(shared)") || normalized.startsWith("/(workspace)")) {
+    return true;
+  }
+
+  if (normalized.startsWith("/(admin)")) {
+    if (normalized.startsWith("/(admin)/operations") && caps.canUseOperationsDesk) {
+      return true;
+    }
+    if (!roles.has("ADMIN") || isPrincipal) return false;
+    if (normalized.startsWith("/(admin)/people")) return caps.canViewPeople;
+    if (normalized.startsWith("/(admin)/approvals")) return caps.canViewApprovals;
+    if (normalized.startsWith("/(admin)/reports")) return caps.canViewReports;
+    return true;
+  }
+
+  if (normalized.startsWith("/(principal)")) {
+    if (!roles.has("ADMIN") || !isPrincipal) return false;
+    if (normalized.startsWith("/(principal)/academics")) return caps.canViewAcademics;
+    if (normalized.startsWith("/(principal)/approvals")) return caps.canViewApprovals;
+    if (normalized.startsWith("/(principal)/reports")) return caps.canViewReports;
+    return true;
+  }
+
+  if (normalized.startsWith("/(leadership)")) {
+    if (!roles.has("ADMIN")) return false;
+    if (normalized.startsWith("/(leadership)/operations") && caps.canUseOperationsDesk) {
+      return true;
+    }
+    if (normalized.startsWith("/(leadership)/finance/collect")) return caps.canCollectFees;
+    if (normalized.startsWith("/(leadership)/finance/expenses")) return caps.canManageExpenses;
+    if (normalized.startsWith("/(leadership)/finance")) {
+      return caps.canViewFinanceDashboard || caps.canCollectFees || caps.canManageExpenses;
+    }
+    if (normalized.startsWith("/(leadership)/admissions")) return caps.canViewAdmissions;
+    if (normalized.startsWith("/(leadership)/guardians")) return caps.canViewGuardians;
+    if (normalized.startsWith("/(leadership)/students/create")) return caps.canCreateStudents;
+    if (normalized.startsWith("/(leadership)/students")) return caps.canViewStudents;
+    if (normalized.startsWith("/(leadership)/employees")) return caps.canViewEmployees;
+    if (normalized.startsWith("/(leadership)/attendance")) return caps.canViewAttendance;
+    if (normalized.startsWith("/(leadership)/academics")) return caps.canViewAcademics;
+    if (normalized.startsWith("/(leadership)/examinations")) return caps.canViewExams;
+    if (normalized.startsWith("/(leadership)/notices")) return caps.canViewNotices;
+    if (normalized.startsWith("/(leadership)/calendar")) return caps.canViewCalendar;
+    if (normalized.startsWith("/(leadership)/documents")) return caps.canGenerateDocuments;
+    if (normalized.startsWith("/(leadership)/search")) return caps.canUseUniversalSearch;
+    if (normalized.startsWith("/(leadership)/support")) return caps.canViewSupport;
+    if (normalized.startsWith("/(leadership)/approvals")) return caps.canViewApprovals;
+    if (normalized.startsWith("/(leadership)/operations")) return caps.canUseOperationsDesk;
+    return true;
+  }
+
+  if (normalized.startsWith("/(student)")) return roles.has("STUDENT");
+  if (normalized.startsWith("/(parent)")) return roles.has("PARENT");
+  if (normalized.startsWith("/(teacher)")) return roles.has("TEACHER");
+  if (normalized.startsWith("/(employee)")) return roles.has("EMPLOYEE");
+
+  return Boolean(activeRole && roles.has(activeRole));
+}
+
+export function getFallbackRouteForUnauthenticated(): "/(auth)/login" | "/(auth)/school-select" {
+  const selectedSchool = useAuthStore.getState().selectedSchool;
+  return selectedSchool ? "/(auth)/login" : "/(auth)/school-select";
+}

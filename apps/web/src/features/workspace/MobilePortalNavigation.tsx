@@ -105,6 +105,7 @@ export function MobilePortalNavigation({
           recentPaths={workspace.recentPaths}
           onToggleFavorite={onToggleFavorite}
           onNavigate={() => onOpenChange(false)}
+          websiteSummary={workspace.websiteSummary}
         />
       </SheetContent>
     </Sheet>

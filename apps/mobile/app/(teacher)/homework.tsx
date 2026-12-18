@@ -4,12 +4,22 @@ import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Send } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
-import { HomeworkCard } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  PrimaryButton,
+  ScreenHeader,
+  SecondaryButton,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface TeacherAssignmentRow {
   id: string;
@@ -22,7 +32,7 @@ interface TeacherAssignmentRow {
 export default function TeacherHomeworkScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
@@ -45,59 +55,71 @@ export default function TeacherHomeworkScreen() {
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
       header={
-        <AppHeader
+        <ScreenHeader
           title={t("Homework")}
-          subtitle="Manage class assignments & submissions"
           rightAction={
-            <AppButton
+            <PrimaryButton
               label="New"
+              compact
               onPress={() => router.push("/(teacher)/homework-create")}
-              icon={<Plus size={14} color={colors.accentForeground} />}
+              icon={<Plus size={14} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           }
         />
       }
     >
-      <AppButton
-        label="Open Student Submission Review Queue"
-        variant="secondary"
+      <SecondaryButton
+        label="Submission review queue"
+        compact
         onPress={() => router.push("/(teacher)/submission-review")}
       />
 
       {query.isLoading ? (
-        <AppSkeleton lines={5} height={50} />
+        <ListSkeleton rows={5} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load assignments." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : list.length === 0 ? (
-        <AppEmptyState
+        <EmptyState
           title="No homework created"
-          description="Create class homework using centralized LMS storage."
-          actionLabel="Create Homework"
+          actionLabel="Create homework"
           onAction={() => router.push("/(teacher)/homework-create")}
         />
       ) : (
-        <View style={{ gap: 10 }}>
-          {list.map((a) => (
-            <AppCard key={a.id} title={a.title} subtitle={`${a.subjectName ?? "Subject"} • ${a.status}`}>
-              <HomeworkCard
+        <SurfaceGroup>
+          {list.map((a, idx) => (
+            <View key={a.id}>
+              <ListRow
                 title={a.title}
-                subjectName={a.subjectName}
-                dueDate={a.dueAt ? a.dueAt.slice(0, 10) : null}
-                status={a.status}
-                onPress={() => router.push({ pathname: "/(teacher)/submission-review", params: { assignmentId: a.id } })}
+                subtitle={[a.subjectName, a.dueAt ? `Due ${a.dueAt.slice(0, 10)}` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={
+                  <StatusIndicator
+                    label={a.status}
+                    tone={a.status === "PUBLISHED" ? "success" : "warning"}
+                    showIcon={false}
+                  />
+                }
+                showChevron
+                showDivider={idx < list.length - 1 || a.status === "DRAFT"}
+                onPress={() =>
+                  router.push({ pathname: "/(teacher)/submission-review", params: { assignmentId: a.id } })
+                }
               />
               {a.status === "DRAFT" ? (
-                <AppButton
-                  label="Publish to Class"
-                  variant="outline"
-                  loading={publishDraft.isPending}
-                  onPress={() => publishDraft.mutate(a.id)}
-                  icon={<Send size={14} color={colors.accent} />}
-                />
+                <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
+                  <SecondaryButton
+                    label="Publish"
+                    compact
+                    loading={publishDraft.isPending}
+                    onPress={() => publishDraft.mutate(a.id)}
+                    icon={<Send size={14} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  />
+                </View>
               ) : null}
-            </AppCard>
+            </View>
           ))}
-        </View>
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

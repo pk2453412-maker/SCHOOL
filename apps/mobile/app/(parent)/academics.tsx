@@ -1,21 +1,29 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { HomeworkCard, ResultCard } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { AttendanceCalendar, type AttendanceDayStatus } from "@/components/forms/learning-attendance-widgets";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function ParentAcademicsScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
@@ -68,7 +76,7 @@ export default function ParentAcademicsScreen() {
         void homeworkQ.refetch();
         void resultsQ.refetch();
       }}
-      header={<AppHeader title={t("Academics")} subtitle={activeChild?.fullName ?? "Child progress"} />}
+      header={<ScreenHeader title={t("Academics")} subtitle={activeChild?.fullName} />}
     >
       <ChildSwitcher
         childrenList={childrenList}
@@ -77,66 +85,68 @@ export default function ParentAcademicsScreen() {
       />
 
       {!activeChild || !canAccess ? (
-        <AppEmptyState
+        <EmptyState
           title="Academic access unavailable"
-          description="Your verified guardian link must enable academic visibility to view attendance, homework, and published grades. Guardians cannot impersonate students in timed quizzes."
+          description="Guardian academic visibility must be enabled for this student."
         />
       ) : (
-        <View style={{ gap: 14 }}>
-          <AppCard title="Attendance History">
+        <View style={{ gap: spacing.lg }}>
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("Attendance")} />
             {attendanceQ.isLoading ? (
-              <AppSkeleton lines={3} height={36} />
+              <ListSkeleton rows={3} />
             ) : attendanceQ.isError ? (
-              <AppErrorState message="Could not load attendance history." />
+              <ApiQueryErrorState error={attendanceQ.error} onRetry={() => void attendanceQ.refetch()} />
             ) : (
               <AttendanceCalendar days={attendanceQ.data?.days ?? []} />
             )}
-          </AppCard>
+          </View>
 
-          <AppCard title="Assigned Homework">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("Homework")} />
             {homeworkQ.isLoading ? (
-              <AppSkeleton lines={3} height={42} />
+              <ListSkeleton rows={3} />
             ) : hwRows.length === 0 ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                No active homework assigned for {activeChild.fullName}.
-              </Text>
+              <EmptyState title="No active homework" />
             ) : (
-              <View style={{ gap: 8 }}>
-                {hwRows.slice(0, 8).map((hw) => (
-                  <HomeworkCard
+              <SurfaceGroup>
+                {hwRows.slice(0, 8).map((hw, idx, arr) => (
+                  <ListRow
                     key={hw.id}
                     title={hw.title}
-                    subjectName={hw.subjectName}
-                    dueDate={hw.dueAt ? hw.dueAt.slice(0, 10) : null}
-                    status="ASSIGNED"
+                    subtitle={[hw.subjectName, hw.dueAt ? `Due ${hw.dueAt.slice(0, 10)}` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    trailing={<StatusIndicator label="Assigned" tone="info" showIcon={false} />}
+                    showDivider={idx < arr.length - 1}
                   />
                 ))}
-              </View>
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
 
-          <AppCard title="Published Examination Results">
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("Results")} />
             {resultsQ.isLoading ? (
-              <AppSkeleton lines={2} height={40} />
+              <ListSkeleton rows={2} />
             ) : resultRows.length === 0 ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                No published examination grades available yet.
-              </Text>
+              <EmptyState title="No published results yet" />
             ) : (
-              <View style={{ gap: 8 }}>
-                {resultRows.map((res) => (
-                  <ResultCard
+              <SurfaceGroup>
+                {resultRows.map((res, idx) => (
+                  <ListRow
                     key={res.id}
-                    examTitle={res.examinationTitle}
-                    subjectSummary={res.subjectName ?? "Published grade"}
-                    gradeOrScore={res.grade ?? "Published"}
-                    publishedAt={res.publishedAt?.slice(0, 10) ?? null}
-                    onDownloadReport={() => router.push("/(parent)/documents")}
+                    title={res.examinationTitle}
+                    subtitle={[res.subjectName, res.publishedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
+                    trailing={<StatusIndicator label={res.grade ?? "Published"} tone="accent" showIcon={false} />}
+                    showChevron
+                    showDivider={idx < resultRows.length - 1}
+                    onPress={() => router.push("/(parent)/documents")}
                   />
                 ))}
-              </View>
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
         </View>
       )}
     </AppScreen>

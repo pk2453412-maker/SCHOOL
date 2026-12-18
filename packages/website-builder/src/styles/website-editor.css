@@ -326,13 +326,44 @@
 }
 
 .wb-drop-slot {
-  height: 14px;
+  min-height: 18px;
   margin: 2px 12px;
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all 120ms ease;
+  position: relative;
+}
+
+.wb-insert-slot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  border: 1px dashed var(--wb-border-strong);
+  background: var(--wb-panel);
+  color: var(--wb-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.wb-drop-slot:hover .wb-insert-slot-btn,
+.wb-drop-slot-target .wb-insert-slot-btn,
+.wb-insert-slot-btn:focus-visible {
+  opacity: 1;
+  color: var(--wb-accent);
+  border-color: var(--wb-accent);
+}
+
+.wb-drop-slot-target {
+  min-height: 30px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1.5px dashed var(--wb-accent);
 }
 
 .wb-drop-slot[data-over="true"] {

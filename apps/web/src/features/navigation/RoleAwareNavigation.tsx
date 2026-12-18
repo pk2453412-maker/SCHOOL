@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Clock3, Search, Star } from "lucide-react";
 import { Input } from "@arclivo/ui";
+import type { SchoolWebsiteSidebarSummary } from "@/features/workspace/workspace-types";
 import { ModuleNavigationGroup } from "./ModuleNavigationGroup";
 import { getERPIconComponent } from "./erp-icon-registry";
 import type { NavigationResolutionSection } from "./erp-module-registry";
@@ -16,6 +17,7 @@ export function RoleAwareNavigation({
   recentPaths,
   onToggleFavorite,
   onNavigate,
+  websiteSummary,
 }: {
   sections: NavigationResolutionSection[];
   currentPath: string;
@@ -24,6 +26,7 @@ export function RoleAwareNavigation({
   recentPaths: string[];
   onToggleFavorite?: (moduleKey: string) => void;
   onNavigate?: () => void;
+  websiteSummary?: SchoolWebsiteSidebarSummary;
 }) {
   const [filterText, setFilterText] = useState("");
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
@@ -137,6 +140,7 @@ export function RoleAwareNavigation({
             favoriteKeys={favoriteSet}
             onToggleFavorite={onToggleFavorite}
             onNavigate={onNavigate}
+            websiteSummary={section.id === "website" ? websiteSummary : undefined}
           />
         ))}
       </nav>

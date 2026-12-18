@@ -1,5 +1,17 @@
 # Development progress
 
+## Phase 3 — Visual, responsive, and document QA
+
+**Status:** QA tooling and isolated fictional student-document output are implemented; Phase 3 acceptance is blocked pending isolated app/browser verification and route/role/document coverage.
+
+- Added a versioned visual scenario/result model, registry-derived role/feature matrix, filesystem route discovery, browser readiness/capture adapter, pixel comparison/diff output, DOM layout findings, and explicit screenshot baseline candidate/approval tools.
+- Added a fail-closed isolation verifier. It requires an explicit local QA database URL, checks the actual PostgreSQL runtime role for superuser/BYPASSRLS/privileged memberships, checks isolated `storage/qa`, verifies the selected live Redis DB with read-only PING/CLIENT INFO, and writes a short-lived attestation. The visual runner requires that attestation.
+- Current discovery: 580 page routes (146 linked to ERP features, 434 unlinked), 6 platform roles, 26 school roles, 20 website templates, 113 sections, 10 headers, and 10 footers. The generated 48,708 feature-role-theme-language-viewport combinations are blocked, not passed.
+- A safe document test generated 24 PDFs and 33 PNGs from fictional static fixtures into ignored `artifacts/qa/runs/`; it does not load `.env` or connect to a database. HR, academic, and financial output validation and QR decoding remain unverified.
+- Website-builder tests passed 54 cases; after the preview cleanup, its focused responsive/quality suite passed 5 cases. Student document tests passed 10 cases; the new visual harness passed 10 checks and the fictional artifact generator passed after its manifest update (24 PDFs, 33 PNGs, 37 pages). Targeted TypeScript and ESLint checks passed for changed QA code. Full workspace lint failed with 3,621 errors and 6,830 warnings, including generated `.next-dev-clean` output; the full web typecheck ran out of heap before diagnostics. See `docs/qa/phase-3/FINAL_QA_PHASE_3_REPORT.md` and `docs/qa/phase-3/PHASE_3_EXECUTION_PROGRESS.md` for exact evidence and blockers.
+
+The QA environment is not verified in this checkout. No authenticated application browser test or state-changing E2E workflow was started. Phase 4 has not started.
+
 ## White-label production verification
 
 On 14 December 2026, the restricted Prisma migration login applied all 47 migrations to an empty isolated PostgreSQL 17 database. The development seed, white-label distribution RLS probe, and targeted concurrent numbering probe passed. Public reads could no longer reach draft website content after the restrictive policy was installed. The website test still failed during checkpoint cleanup. An isolated physical restore recovered three fictional school app identities and 47 migration records.

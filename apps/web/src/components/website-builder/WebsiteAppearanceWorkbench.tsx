@@ -21,7 +21,9 @@ import {
 } from "@arclivo/ui";
 import {
   ResponsivePreviewViewport,
+  WEBSITE_GLOBAL_STYLE_PRESETS,
   WebsiteRenderer,
+  applyGlobalStylePreset,
   auditThemeContrast,
   footerRegistry,
   headerRegistry,
@@ -404,6 +406,46 @@ export function WebsiteAppearanceWorkbench({
         </TabsContent>
 
         <TabsContent value="theme" className="space-y-4 pt-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">School Global Style Presets</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {WEBSITE_GLOBAL_STYLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  disabled={saving !== null}
+                  onClick={() => {
+                    setTheme(normalizeWebsiteTheme(applyGlobalStylePreset(theme, preset.key)));
+                    setStatusMessage({
+                      variant: "info",
+                      title: `Loaded "${preset.name}" style preset`,
+                      description: "Click Save changes to apply globally to your draft.",
+                    });
+                  }}
+                  className="rounded-lg border p-3 text-left transition-colors hover:border-primary/60 hover:bg-muted/30"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold">{preset.name}</span>
+                    <span className="flex items-center gap-1">
+                      {[preset.swatches.primary, preset.swatches.secondary, preset.swatches.accent].map(
+                        (hex, i) => (
+                          <span
+                            key={i}
+                            className="h-3 w-3 rounded-full border border-black/15"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ),
+                      )}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{preset.tagline}</p>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardHeader className="flex-row items-center justify-between">

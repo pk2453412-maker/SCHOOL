@@ -3,14 +3,24 @@
 import { useMemo, useState } from "react";
 import { Badge, Button, NativeSelect } from "@arclivo/ui";
 import { defaultRoleTemplates } from "@arclivo/permissions";
-import { resolvePermittedDashboardLayout, type DashboardPresetKey } from "@/features/dashboard-widgets/dashboard-presets";
+import {
+  resolvePermittedDashboardLayout,
+  type DashboardPresetKey,
+} from "@/features/dashboard-widgets/dashboard-presets";
 import { resolveAvailableQuickActions } from "@/features/dashboard-widgets/quick-actions";
-import { dashboardWidgetRegistry, type DashboardWidgetDefinition } from "@/features/dashboard-widgets/widget-registry";
+import {
+  dashboardWidgetRegistry,
+  type DashboardWidgetDefinition,
+} from "@/features/dashboard-widgets/widget-registry";
 import { resolveAuthorizedERPNavigation } from "@/features/navigation/erp-module-registry";
 import { SchoolDashboardWorkspace } from "@/features/school-dashboard/SchoolDashboardWorkspace";
 import { SchoolPortalLayout } from "@/features/workspace/SchoolPortalLayout";
 import type { ClientSchoolWorkspaceData } from "@/features/workspace/workspace-types";
-import type { DashboardPayload, MetricResult, RenderedDashboardWidget } from "@/server/dashboard/dashboard.service";
+import type {
+  DashboardPayload,
+  MetricResult,
+  RenderedDashboardWidget,
+} from "@/server/dashboard/dashboard.service";
 
 interface DemoSchoolSpec {
   id: string;
@@ -45,8 +55,20 @@ const DEMO_SCHOOLS: readonly DemoSchoolSpec[] = [
     applications: 28,
     accepted: 9,
     branches: [
-      { id: "b101-main", code: "SUN-MAIN", name: "Sunrise Main Campus", isPrimary: true, city: "Sampleton" },
-      { id: "b101-north", code: "SUN-NTH", name: "Sunrise North Wing", isPrimary: false, city: "Sampleton" },
+      {
+        id: "b101-main",
+        code: "SUN-MAIN",
+        name: "Sunrise Main Campus",
+        isPrimary: true,
+        city: "Sampleton",
+      },
+      {
+        id: "b101-north",
+        code: "SUN-NTH",
+        name: "Sunrise North Wing",
+        isPrimary: false,
+        city: "Sampleton",
+      },
     ],
   },
   {
@@ -64,8 +86,20 @@ const DEMO_SCHOOLS: readonly DemoSchoolSpec[] = [
     applications: 11,
     accepted: 4,
     branches: [
-      { id: "b104-cedar", code: "GVA-MAIN", name: "Cedar Grove Campus", isPrimary: true, city: "Exampleville" },
-      { id: "b104-south", code: "GVA-STH", name: "South Meadow Campus", isPrimary: false, city: "Exampleville" },
+      {
+        id: "b104-cedar",
+        code: "GVA-MAIN",
+        name: "Cedar Grove Campus",
+        isPrimary: true,
+        city: "Exampleville",
+      },
+      {
+        id: "b104-south",
+        code: "GVA-STH",
+        name: "South Meadow Campus",
+        isPrimary: false,
+        city: "Exampleville",
+      },
     ],
   },
   {
@@ -83,7 +117,13 @@ const DEMO_SCHOOLS: readonly DemoSchoolSpec[] = [
     applications: 47,
     accepted: 16,
     branches: [
-      { id: "b103-hq", code: "NDS-HQ", name: "Heritage Square Campus", isPrimary: true, city: "Metroville" },
+      {
+        id: "b103-hq",
+        code: "NDS-HQ",
+        name: "Heritage Square Campus",
+        isPrimary: true,
+        city: "Metroville",
+      },
     ],
   },
 ];
@@ -133,30 +173,93 @@ const DEMO_ROLE_PRESETS: Array<{
   {
     key: "CUSTOM_ROLE",
     label: "Custom Role (Limited Coordinator)",
-    permissions: ["school.dashboard.view", "school.calendar.view", "school.tasks.view", "school.notifications.view", "school.search.use"],
+    permissions: [
+      "school.dashboard.view",
+      "school.calendar.view",
+      "school.tasks.view",
+      "school.notifications.view",
+      "school.search.use",
+    ],
     schoolWide: false,
   },
 ];
 
-function buildDemoMetric(school: DemoSchoolSpec, def: DashboardWidgetDefinition, branchId: string | null): MetricResult {
+function buildDemoMetric(
+  school: DemoSchoolSpec,
+  def: DashboardWidgetDefinition,
+  branchId: string | null,
+): MetricResult {
   const nowIso = new Date().toISOString();
   if (def.implementationStatus === "PLANNED") {
-    return { status: "UNAVAILABLE", reason: def.emptyLabel, calculatedAt: nowIso, definition: def.description };
+    return {
+      status: "UNAVAILABLE",
+      reason: def.emptyLabel,
+      calculatedAt: nowIso,
+      definition: def.description,
+    };
   }
   const branchFactor = branchId ? 0.55 : 1;
   switch (def.key) {
     case "school.profile_overview":
-      return { status: "AVAILABLE", value: 83, displayValue: "83%", subtitle: "5 of 6 demo steps complete", calculatedAt: nowIso, dateFilterApplied: false, definition: def.description };
+      return {
+        status: "AVAILABLE",
+        value: 83,
+        displayValue: "83%",
+        subtitle: "5 of 6 demo steps complete",
+        calculatedAt: nowIso,
+        dateFilterApplied: false,
+        definition: def.description,
+      };
     case "school.branch_count":
-      return { status: "AVAILABLE", value: branchId ? 1 : school.branches.length, displayValue: String(branchId ? 1 : school.branches.length), subtitle: branchId ? "Single branch view" : "All authorized demo branches", calculatedAt: nowIso, dateFilterApplied: false, definition: def.description };
+      return {
+        status: "AVAILABLE",
+        value: branchId ? 1 : school.branches.length,
+        displayValue: String(branchId ? 1 : school.branches.length),
+        subtitle: branchId ? "Single branch view" : "All authorized demo branches",
+        calculatedAt: nowIso,
+        dateFilterApplied: false,
+        definition: def.description,
+      };
     case "school.academic_session_status":
-      return { status: "AVAILABLE", value: 2, displayValue: "2026-27", subtitle: "Demo session active", calculatedAt: nowIso, dateFilterApplied: false, definition: def.description };
+      return {
+        status: "AVAILABLE",
+        value: 2,
+        displayValue: "2026-27",
+        subtitle: "Demo session active",
+        calculatedAt: nowIso,
+        dateFilterApplied: false,
+        definition: def.description,
+      };
     case "school.user_memberships":
-      return { status: "AVAILABLE", value: 14, displayValue: "14", subtitle: "2 demo invitations pending", calculatedAt: nowIso, dateFilterApplied: false, definition: def.description };
+      return {
+        status: "AVAILABLE",
+        value: 14,
+        displayValue: "14",
+        subtitle: "2 demo invitations pending",
+        calculatedAt: nowIso,
+        dateFilterApplied: false,
+        definition: def.description,
+      };
     case "admissions.enquiry_count":
-      return { status: "AVAILABLE", value: Math.round(school.enquiries * branchFactor), displayValue: String(Math.round(school.enquiries * branchFactor)), subtitle: "This month (Demo data)", calculatedAt: nowIso, dateFilterApplied: true, definition: def.description };
+      return {
+        status: "AVAILABLE",
+        value: Math.round(school.enquiries * branchFactor),
+        displayValue: String(Math.round(school.enquiries * branchFactor)),
+        subtitle: "This month (Demo data)",
+        calculatedAt: nowIso,
+        dateFilterApplied: true,
+        definition: def.description,
+      };
     case "admissions.application_count":
-      return { status: "AVAILABLE", value: Math.round(school.applications * branchFactor), displayValue: String(Math.round(school.applications * branchFactor)), subtitle: `${Math.round(school.accepted * branchFactor)} accepted (Demo)`, calculatedAt: nowIso, dateFilterApplied: true, definition: def.description };
+      return {
+        status: "AVAILABLE",
+        value: Math.round(school.applications * branchFactor),
+        displayValue: String(Math.round(school.applications * branchFactor)),
+        subtitle: `${Math.round(school.accepted * branchFactor)} accepted (Demo)`,
+        calculatedAt: nowIso,
+        dateFilterApplied: true,
+        definition: def.description,
+      };
     case "admissions.application_status_breakdown":
       return {
         status: "AVAILABLE",
@@ -206,9 +309,31 @@ function buildDemoMetric(school: DemoSchoolSpec, def: DashboardWidgetDefinition,
         },
       };
     case "website.page_count":
-      return { status: "AVAILABLE", value: school.pagesCount, displayValue: String(school.pagesCount), subtitle: "Demo configured pages", calculatedAt: nowIso, dateFilterApplied: false, definition: def.description };
+      return {
+        status: "AVAILABLE",
+        value: school.pagesCount,
+        displayValue: String(school.pagesCount),
+        subtitle: "Demo configured pages",
+        calculatedAt: nowIso,
+        dateFilterApplied: false,
+        definition: def.description,
+      };
     case "subscription.plan_overview":
-      return { status: "AVAILABLE", value: 24, displayValue: school.planName, subtitle: `${school.planStatus} · 24d left`, calculatedAt: nowIso, dateFilterApplied: false, definition: def.description, meta: { planKey: school.code, status: school.planStatus, billingCycle: "ANNUAL", renewsAt: "2027-01-01" } };
+      return {
+        status: "AVAILABLE",
+        value: 24,
+        displayValue: school.planName,
+        subtitle: `${school.planStatus} · 24d left`,
+        calculatedAt: nowIso,
+        dateFilterApplied: false,
+        definition: def.description,
+        meta: {
+          planKey: school.code,
+          status: school.planStatus,
+          billingCycle: "ANNUAL",
+          renewsAt: "2027-01-01",
+        },
+      };
     case "subscription.storage_usage":
       return {
         status: "AVAILABLE",
@@ -233,7 +358,15 @@ function buildDemoMetric(school: DemoSchoolSpec, def: DashboardWidgetDefinition,
         calculatedAt: nowIso,
         dateFilterApplied: false,
         definition: def.description,
-        items: [{ id: "t-demo", ticketNumber: "TKT-DEMO-01", subject: `Custom domain verification for ${school.name}`, status: "OPEN", lastActivityAt: nowIso }],
+        items: [
+          {
+            id: "t-demo",
+            ticketNumber: "TKT-DEMO-01",
+            subject: `Custom domain verification for ${school.name}`,
+            status: "OPEN",
+            lastActivityAt: nowIso,
+          },
+        ],
       };
     case "setup.school_checklist":
       return {
@@ -246,7 +379,12 @@ function buildDemoMetric(school: DemoSchoolSpec, def: DashboardWidgetDefinition,
         definition: def.description,
         items: [
           { key: "profile", label: "School profile", done: true, href: "/dev/school-dashboard" },
-          { key: "branding", label: "School logo branding", done: true, href: "/dev/school-dashboard" },
+          {
+            key: "branding",
+            label: "School logo branding",
+            done: true,
+            href: "/dev/school-dashboard",
+          },
           { key: "branch", label: "Primary branch", done: true, href: "/dev/school-dashboard" },
           { key: "session", label: "Academic session", done: true, href: "/dev/school-dashboard" },
         ],
@@ -260,8 +398,20 @@ function buildDemoMetric(school: DemoSchoolSpec, def: DashboardWidgetDefinition,
         dateFilterApplied: false,
         definition: def.description,
         items: [
-          { id: "act-1", action: "website.published", entityType: "website_release", actorName: `${school.shortName} Owner`, createdAt: nowIso },
-          { id: "act-2", action: "admission.reviewed", entityType: "admission_application", actorName: "Admissions Desk", createdAt: nowIso },
+          {
+            id: "act-1",
+            action: "website.published",
+            entityType: "website_release",
+            actorName: `${school.shortName} Owner`,
+            createdAt: nowIso,
+          },
+          {
+            id: "act-2",
+            action: "admission.reviewed",
+            entityType: "admission_application",
+            actorName: "Admissions Desk",
+            createdAt: nowIso,
+          },
         ],
       };
     default:
@@ -303,19 +453,40 @@ export function DevSchoolDashboardPlayground() {
       "attendance",
       "examinations",
     ]);
-    const resolvedBranchId = branchId && school.branches.some((b) => b.id === branchId)
-      ? branchId
-      : roleSpec.schoolWide
-        ? null
-        : (school.branches[0]?.id ?? null);
+    const resolvedBranchId =
+      branchId && school.branches.some((b) => b.id === branchId)
+        ? branchId
+        : roleSpec.schoolWide
+          ? null
+          : (school.branches[0]?.id ?? null);
 
     const sessions = [
-      { id: "sess-2026", code: "2026-27", name: "Academic Session 2026-27", startDate: "2026-04-01T00:00:00.000Z", endDate: "2027-03-31T00:00:00.000Z", status: "ACTIVE", isCurrent: true, isLocked: false, isArchived: false },
-      { id: "sess-2025", code: "2025-26", name: "Academic Session 2025-26", startDate: "2025-04-01T00:00:00.000Z", endDate: "2026-03-31T00:00:00.000Z", status: "COMPLETED", isCurrent: false, isLocked: true, isArchived: false },
+      {
+        id: "sess-2026",
+        code: "2026-27",
+        name: "Academic Session 2026-27",
+        startDate: "2026-04-01T00:00:00.000Z",
+        endDate: "2027-03-31T00:00:00.000Z",
+        status: "ACTIVE",
+        isCurrent: true,
+        isLocked: false,
+        isArchived: false,
+      },
+      {
+        id: "sess-2025",
+        code: "2025-26",
+        name: "Academic Session 2025-26",
+        startDate: "2025-04-01T00:00:00.000Z",
+        endDate: "2026-03-31T00:00:00.000Z",
+        status: "COMPLETED",
+        isCurrent: false,
+        isLocked: true,
+        isArchived: false,
+      },
     ];
     const currentSession = sessions.find((s) => s.id === sessionId) ?? sessions[0]!;
     const currentBranch = resolvedBranchId
-      ? school.branches.find((b) => b.id === resolvedBranchId) ?? null
+      ? (school.branches.find((b) => b.id === resolvedBranchId) ?? null)
       : null;
 
     const { sections } = resolveAuthorizedERPNavigation({
@@ -373,8 +544,15 @@ export function DevSchoolDashboardPlayground() {
         mediumOfInstruction: "EN",
         websiteUrl: null,
       },
-      currentBranch: currentBranch ? { ...currentBranch, stateProvince: null, countryCode: "IN", timezone: "Asia/Kolkata" } : null,
-      authorizedBranches: school.branches.map((b) => ({ ...b, stateProvince: null, countryCode: "IN", timezone: "Asia/Kolkata" })),
+      currentBranch: currentBranch
+        ? { ...currentBranch, stateProvince: null, countryCode: "IN", timezone: "Asia/Kolkata" }
+        : null,
+      authorizedBranches: school.branches.map((b) => ({
+        ...b,
+        stateProvince: null,
+        countryCode: "IN",
+        timezone: "Asia/Kolkata",
+      })),
       canSwitchBranch: roleSpec.schoolWide || school.branches.length > 1,
       canViewAllBranches: roleSpec.schoolWide,
       currentSession,
@@ -400,7 +578,12 @@ export function DevSchoolDashboardPlayground() {
       recentPaths: ["/portal/dashboard"],
       sidebarCollapsed: false,
       unreadNotificationCount: 1,
-      subscriptionSummary: { planName: school.planName, planKey: school.code, status: school.planStatus, renewsAt: "2027-01-01" },
+      subscriptionSummary: {
+        planName: school.planName,
+        planKey: school.code,
+        status: school.planStatus,
+        renewsAt: "2027-01-01",
+      },
       noAuthorizedBranch: false,
     };
 
@@ -446,7 +629,11 @@ export function DevSchoolDashboardPlayground() {
         endIso: "2026-12-31T23:59:59.000Z",
         cacheKey: "this_month",
       },
-      availablePresets: DEMO_ROLE_PRESETS.map((p) => ({ key: p.key, label: p.label, description: p.label })),
+      availablePresets: DEMO_ROLE_PRESETS.map((p) => ({
+        key: p.key,
+        label: p.label,
+        description: p.label,
+      })),
       widgets: renderedWidgets,
       availableCatalog: dashboardWidgetRegistry
         .filter((w) => w.implementationStatus === "AVAILABLE")
@@ -477,10 +664,13 @@ export function DevSchoolDashboardPlayground() {
         : "w-full";
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <div className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-2 text-xs">
+    <div className="bg-muted/30 min-h-screen">
+      <div className="border-border bg-card sticky top-0 z-50 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="border-amber-500 bg-amber-500/10 font-semibold text-amber-700 dark:text-amber-300">
+          <Badge
+            variant="outline"
+            className="border-amber-500 bg-amber-500/10 font-semibold text-amber-700 dark:text-amber-300"
+          >
             DEV PLAYGROUND · FICTIONAL DEMO DATA
           </Badge>
           <NativeSelect
@@ -494,7 +684,9 @@ export function DevSchoolDashboardPlayground() {
             className="h-7 w-48 text-xs"
           >
             {DEMO_SCHOOLS.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </NativeSelect>
           <NativeSelect
@@ -507,7 +699,9 @@ export function DevSchoolDashboardPlayground() {
             className="h-7 w-48 text-xs"
           >
             {DEMO_ROLE_PRESETS.map((r) => (
-              <option key={r.key} value={r.key}>Role: {r.label}</option>
+              <option key={r.key} value={r.key}>
+                Role: {r.label}
+              </option>
             ))}
           </NativeSelect>
         </div>

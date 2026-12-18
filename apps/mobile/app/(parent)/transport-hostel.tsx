@@ -1,16 +1,27 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
+import { Bus, Home } from "lucide-react-native";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function ParentTransportHostelScreen() {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
   const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
@@ -46,7 +57,7 @@ export default function ParentTransportHostelScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Transport & Hostel" showBack />}
+      header={<ScreenHeader title="Transport & Hostel" showBack />}
     >
       <ChildSwitcher
         childrenList={childrenList}
@@ -55,39 +66,59 @@ export default function ParentTransportHostelScreen() {
       />
 
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={42} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load transport and hostel allocation." />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : !th?.transport && !th?.hostel ? (
-        <AppEmptyState
-          title="No transport or hostel enrollment"
-          description="No active school bus route or residential hostel allocation was found for this child."
-        />
+        <EmptyState title="No transport or hostel allocation" />
       ) : (
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: spacing.lg }}>
           {th.transport ? (
-            <AppCard title={`Route: ${th.transport.routeName}`} subtitle={th.transport.serviceMode}>
-              <Text style={{ fontSize: 13, color: colors.text }}>
-                Trip Status: {th.transport.latestTripStatus ?? "Scheduled"}
-              </Text>
-              <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                Latest Event: {th.transport.latestTripEvent ?? "No boarding or drop scan yet"}
-              </Text>
-              <Text style={{ fontSize: 12, color: th.transport.liveLocation.available ? colors.success : colors.textSecondary }}>
-                {th.transport.liveLocation.available
-                  ? `Active vehicle telemetry updated ${th.transport.liveLocation.freshnessSeconds ?? 0}s ago`
-                  : th.transport.liveLocation.reason ??
-                    "Live bus GPS requires an active approved vehicle tracking feed. Student phones are never tracked."}
-              </Text>
-            </AppCard>
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Transport" />
+              <SurfaceGroup>
+                <ListRow
+                  title={th.transport.routeName}
+                  subtitle={`${th.transport.serviceMode} · ${th.transport.latestTripEvent ?? "No boarding scan yet"}`}
+                  leading={<Bus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  trailing={
+                    <StatusIndicator
+                      label={th.transport.latestTripStatus ?? "Scheduled"}
+                      tone={th.transport.liveLocation.available ? "success" : "info"}
+                      showIcon={false}
+                    />
+                  }
+                  showDivider={Boolean(th.transport.liveLocation.reason || th.transport.liveLocation.available)}
+                />
+                {th.transport.liveLocation.available ? (
+                  <ListRow
+                    title="Vehicle location"
+                    subtitle={`Updated ${th.transport.liveLocation.freshnessSeconds ?? 0}s ago`}
+                    showDivider={false}
+                  />
+                ) : th.transport.liveLocation.reason ? (
+                  <ListRow
+                    title="Vehicle telemetry"
+                    subtitle={th.transport.liveLocation.reason}
+                    showDivider={false}
+                  />
+                ) : null}
+              </SurfaceGroup>
+            </View>
           ) : null}
 
           {th.hostel ? (
-            <AppCard title={`Hostel: ${th.hostel.hostelName}`}>
-              <Text style={{ fontSize: 14, color: colors.text, fontWeight: "600" }}>
-                Room {th.hostel.roomNumber} • Bed {th.hostel.bedCode}
-              </Text>
-            </AppCard>
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Hostel" />
+              <SurfaceGroup>
+                <ListRow
+                  title={th.hostel.hostelName}
+                  subtitle={`Room ${th.hostel.roomNumber} · Bed ${th.hostel.bedCode}`}
+                  leading={<Home size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showDivider={false}
+                />
+              </SurfaceGroup>
+            </View>
           ) : null}
         </View>
       )}

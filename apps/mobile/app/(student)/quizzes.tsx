@@ -1,13 +1,21 @@
 import React from "react";
-import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface QuizListItem {
   id: string;
@@ -37,55 +45,47 @@ export default function StudentQuizzesScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Online Quizzes" subtitle="Server-enforced timing & answers" showBack />}
+      header={<ScreenHeader title="Quizzes" showBack />}
     >
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={46} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load quizzes." onRetry={() => void query.refetch()} />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : quizzes.length === 0 ? (
-        <AppEmptyState
-          title="No quizzes published"
-          description="Active classroom quizzes for your enrolled batch will appear here."
-        />
+        <EmptyState title="No quizzes published" />
       ) : (
-        quizzes.map((quiz) => {
-          const latestAttempt = quiz.attempts?.[0];
-          const isSubmitted = latestAttempt?.status === "SUBMITTED" || latestAttempt?.status === "GRADED";
-          return (
-            <AppCard
-              key={quiz.id}
-              title={quiz.title}
-              subtitle={[
-                quiz.subjectName,
-                quiz.durationMinutes ? `${quiz.durationMinutes} min` : null,
-                quiz.dueAt ? `Closes ${quiz.dueAt.slice(0, 10)}` : null,
-              ]
-                .filter(Boolean)
-                .join(" • ")}
-            >
-              <View style={{ gap: 8 }}>
-                {latestAttempt ? (
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textSecondary }}>
-                    Attempt status: {latestAttempt.status}
-                    {typeof latestAttempt.score === "number" ? ` • Score: ${latestAttempt.score}` : ""}
-                  </Text>
-                ) : null}
-                <AppButton
-                  label={isSubmitted ? "View Published Result" : latestAttempt ? "Resume Timed Attempt" : "Start Quiz"}
-                  variant={isSubmitted ? "secondary" : "primary"}
-                  onPress={() => router.push(`/(student)/quiz/${quiz.id}` as never)}
-                  icon={
-                    <ClipboardCheck
-                      size={16}
-                      color={isSubmitted ? colors.text : colors.accentForeground}
-                    />
-                  }
-                />
-              </View>
-            </AppCard>
-          );
-        })
+        <SurfaceGroup>
+          {quizzes.map((quiz, idx) => {
+            const latestAttempt = quiz.attempts?.[0];
+            const isSubmitted =
+              latestAttempt?.status === "SUBMITTED" || latestAttempt?.status === "GRADED";
+            return (
+              <ListRow
+                key={quiz.id}
+                title={quiz.title}
+                subtitle={[
+                  quiz.subjectName,
+                  quiz.durationMinutes ? `${quiz.durationMinutes} min` : null,
+                  quiz.dueAt ? `Due ${quiz.dueAt.slice(0, 10)}` : null,
+                  typeof latestAttempt?.score === "number" ? `Score ${latestAttempt.score}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                leading={<ClipboardCheck size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                trailing={
+                  <StatusIndicator
+                    label={isSubmitted ? "Done" : latestAttempt ? "Resume" : "Start"}
+                    tone={isSubmitted ? "success" : latestAttempt ? "warning" : "accent"}
+                    showIcon={false}
+                  />
+                }
+                showChevron
+                showDivider={idx < quizzes.length - 1}
+                onPress={() => router.push(`/(student)/quiz/${quiz.id}` as never)}
+              />
+            );
+          })}
+        </SurfaceGroup>
       )}
     </AppScreen>
   );

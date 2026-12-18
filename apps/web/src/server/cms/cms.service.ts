@@ -49,33 +49,48 @@ export async function getSchoolCmsDashboardMetrics(): Promise<{
       }
     };
 
-    const [
-      configuredPages,
-      approvedContentCount,
-      draftContentCount,
-      inReviewCount,
-      publishedNoticesCount,
-      upcomingEventsCount,
-      galleryAlbumsCount,
-      mediaSum,
-      newAdmissionApplicationsCount,
-      pendingContactEnquiriesCount,
-      newCareerApplicationsCount,
-      auditLogs,
-    ] = await Promise.all([
-      tx.websitePage.count({ where: { schoolId, status: { not: "ARCHIVED" } } }),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "cms_content_entries" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'APPROVED' AND "archived_at" IS NULL`),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "cms_content_entries" WHERE "school_id" = ${schoolId}::uuid AND "status" IN ('DRAFT', 'CHANGES_REQUESTED') AND "archived_at" IS NULL`),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "cms_content_entries" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'IN_REVIEW' AND "archived_at" IS NULL`),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "school_notices" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'APPROVED' AND "archived_at" IS NULL`),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "school_events" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'APPROVED' AND "start_at" >= CURRENT_TIMESTAMP AND "archived_at" IS NULL`),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "gallery_albums" WHERE "school_id" = ${schoolId}::uuid AND "archived_at" IS NULL`),
-      tx.fileAsset.aggregate({ where: { schoolId, lifecycleStatus: { in: ["UPLOADING", "ACTIVE"] } }, _sum: { sizeBytes: true } }),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "admission_applications" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'SUBMITTED'`),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "contact_enquiries" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'NEW'`),
-      safeCount(tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "career_applications" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'SUBMITTED'`),
-      tx.auditLog.findMany({ where: { schoolId }, orderBy: { createdAt: "desc" }, take: 8, select: { id: true, action: true, entityType: true, createdAt: true } }),
-    ]);
+    const configuredPages = await tx.websitePage.count({
+      where: { schoolId, status: { not: "ARCHIVED" } },
+    });
+    const approvedContentCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "cms_content_entries" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'APPROVED' AND "archived_at" IS NULL`,
+    );
+    const draftContentCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "cms_content_entries" WHERE "school_id" = ${schoolId}::uuid AND "status" IN ('DRAFT', 'CHANGES_REQUESTED') AND "archived_at" IS NULL`,
+    );
+    const inReviewCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "cms_content_entries" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'IN_REVIEW' AND "archived_at" IS NULL`,
+    );
+    const publishedNoticesCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "school_notices" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'APPROVED' AND "archived_at" IS NULL`,
+    );
+    const upcomingEventsCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "school_events" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'APPROVED' AND "start_at" >= CURRENT_TIMESTAMP AND "archived_at" IS NULL`,
+    );
+    const galleryAlbumsCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "gallery_albums" WHERE "school_id" = ${schoolId}::uuid AND "archived_at" IS NULL`,
+    );
+    const mediaSum = await tx.fileAsset.aggregate({
+      where: { schoolId, lifecycleStatus: { in: ["UPLOADING", "ACTIVE"] } },
+      _sum: { sizeBytes: true },
+    });
+    const newAdmissionApplicationsCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "admission_applications" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'SUBMITTED'`,
+    );
+    const pendingContactEnquiriesCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "contact_enquiries" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'NEW'`,
+    );
+    const newCareerApplicationsCount = await safeCount(
+      tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "career_applications" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'SUBMITTED'`,
+    );
+    const recentCmsEntries = await tx.cmsContentEntry
+      .findMany({
+        where: { schoolId, archivedAt: null },
+        orderBy: { updatedAt: "desc" },
+        take: 8,
+        select: { id: true, moduleKey: true, title: true, status: true, updatedAt: true },
+      })
+      .catch(() => []);
 
     return {
       metrics: {
@@ -91,10 +106,10 @@ export async function getSchoolCmsDashboardMetrics(): Promise<{
         pendingContactEnquiriesCount,
         newCareerApplicationsCount,
       },
-      recentActivity: auditLogs.map((a) => ({
-        id: a.id,
-        summary: `${a.action} (${a.entityType})`,
-        createdAt: a.createdAt.toISOString(),
+      recentActivity: recentCmsEntries.map((e) => ({
+        id: e.id,
+        summary: `${e.status} ${e.title} (${e.moduleKey})`,
+        createdAt: e.updatedAt.toISOString(),
       })),
     };
   });

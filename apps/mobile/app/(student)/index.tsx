@@ -1,23 +1,41 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BookCheck, CalendarCheck, FileSpreadsheet, Library, QrCode } from "lucide-react-native";
+import {
+  Award,
+  Bell,
+  BookCheck,
+  Calendar,
+  FileSpreadsheet,
+  Library,
+  Megaphone,
+  QrCode,
+} from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import {
-  DashboardMetricCard,
-  HomeworkCard,
-  QuickActionGrid,
-  TimetableCard,
-} from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
+  AgendaList,
+  ApiQueryErrorState,
+  AppScreen,
+  Avatar,
+  DashboardHeader,
+  DashboardSkeleton,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  IconButton,
+  ListRow,
+  MetricTile,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { RoleGuard, WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface StudentDashboardPayload {
   profile: {
@@ -57,7 +75,7 @@ interface StudentDashboardPayload {
 
 export default function StudentHomeScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const activeRole = useAuthStore((s) => s.activeRole);
@@ -74,28 +92,34 @@ export default function StudentHomeScreen() {
 
   if (!bootstrap) return null;
 
+  const studentName = query.data?.profile?.fullName ?? bootstrap.user.fullName;
+  const classSubtitle =
+    [query.data?.profile?.className, query.data?.profile?.sectionName].filter(Boolean).join(" • ") ||
+    bootstrap.school.shortName ||
+    bootstrap.school.name;
+
   return (
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
       header={
-        <AppHeader
-          title={query.data?.profile?.fullName ?? bootstrap.user.fullName}
-          subtitle={
-            [
-              bootstrap.school.shortName ?? bootstrap.school.name,
-              query.data?.profile?.className,
-              query.data?.profile?.sectionName,
-            ]
-              .filter(Boolean)
-              .join(" • ") || "Student Portal"
-          }
+        <DashboardHeader
+          title={studentName}
+          contextLabel={classSubtitle}
           rightAction={
-            <Bell
-              size={22}
-              color={colors.text}
-              onPress={() => router.push("/(shared)/notifications")}
-            />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <IconButton
+                accessibilityLabel={t("Notifications")}
+                badgeCount={bootstrap.unreadNotificationCount}
+                icon={<Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+                onPress={() => router.push("/(shared)/notifications")}
+              />
+              <IconButton
+                accessibilityLabel={t("Profile")}
+                icon={<Avatar name={studentName} size={30} />}
+                onPress={() => router.push("/(student)/profile")}
+              />
+            </View>
           }
         />
       }
@@ -105,167 +129,163 @@ export default function StudentHomeScreen() {
         activeRole={activeRole}
         onSelectRole={(role) => {
           setActiveRole(role);
-          router.replace(homeRouteForRole(role) as never);
+          router.replace(homeRouteForRole(role, bootstrap) as never);
         }}
-        onOpenWorkspaceModal={() => router.push("/(workspace)/select")}
       />
 
       <RoleGuard allowed={allowed}>
         {query.isLoading ? (
-          <AppSkeleton lines={6} height={36} />
+          <DashboardSkeleton />
         ) : query.isError ? (
-          <AppErrorState
-            message={query.error instanceof Error ? query.error.message : "Could not load student home."}
+          <ApiQueryErrorState
+            error={query.error}
             onRetry={() => void query.refetch()}
+            onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
           />
         ) : query.data ? (
-          <View style={{ gap: 14 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              <DashboardMetricCard
+          <View style={{ gap: spacing.xl }}>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <MetricTile
                 label={t("Attendance")}
                 value={
                   query.data.attendanceSummary.percentage !== null
                     ? `${query.data.attendanceSummary.percentage}%`
-                    : "-"
+                    : "—"
                 }
                 hint={`${query.data.attendanceSummary.presentDays}/${query.data.attendanceSummary.recordedDays} days`}
                 tone="success"
                 onPress={() => router.push("/(student)/attendance")}
               />
-              <DashboardMetricCard
-                label={t("Homework")}
+              <MetricTile
+                label={t("Pending Homework")}
                 value={query.data.pendingHomeworkCount}
-                hint="Pending tasks"
-                tone={query.data.pendingHomeworkCount > 0 ? "warning" : "default"}
+                hint={query.data.pendingHomeworkCount > 0 ? t("Pending") : t("All caught up")}
+                tone={query.data.pendingHomeworkCount > 0 ? "warning" : "primary"}
                 onPress={() => router.push("/(student)/homework")}
-              />
-              <DashboardMetricCard
-                label={t("Results")}
-                value={query.data.publishedResultsCount}
-                hint="Published exams"
-                tone="accent"
-                onPress={() => router.push("/(student)/results")}
-              />
-              <DashboardMetricCard
-                label="Library Due"
-                value={query.data.libraryReminders.length}
-                hint="Issued books"
-                onPress={() => router.push("/(student)/campus")}
               />
             </View>
 
-            <QuickActionGrid
-              actions={[
-                {
-                  key: "hw",
-                  label: t("Homework"),
-                  icon: <BookCheck size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(student)/homework"),
-                },
-                {
-                  key: "att",
-                  label: t("Attendance"),
-                  icon: <CalendarCheck size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(student)/attendance"),
-                },
-                {
-                  key: "quiz",
-                  label: "Quizzes",
-                  icon: <FileSpreadsheet size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(student)/quizzes"),
-                },
-                {
-                  key: "campus",
-                  label: "Library & Bus",
-                  icon: <Library size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(student)/campus"),
-                },
-              ]}
-            />
-
-            <AppCard title="Today's Classes" subtitle="Verified school timetable">
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title={t("Today's Classes")}
+                actionLabel={t("Calendar")}
+                onActionPress={() => router.push("/(student)/calendar")}
+              />
               {query.data.todayClasses.length === 0 ? (
-                <AppEmptyState
-                  title="No classes scheduled today"
-                  description="Check the full weekly calendar or holiday schedule."
-                />
+                <EmptyState title={t("No classes today")} />
               ) : (
-                <View style={{ gap: 8 }}>
-                  {query.data.todayClasses.map((slot) => (
-                    <TimetableCard
-                      key={slot.id}
-                      subjectName={slot.subjectName}
-                      startTime={slot.startTime}
-                      endTime={slot.endTime}
-                      teacherName={slot.teacherName}
-                      roomCode={slot.classroomCode}
-                    />
-                  ))}
-                </View>
+                <AgendaList
+                  items={query.data.todayClasses.map((slot, idx) => ({
+                    id: slot.id,
+                    startTime: slot.startTime,
+                    endTime: slot.endTime,
+                    title: slot.subjectName,
+                    subtitle: slot.teacherName,
+                    location: slot.classroomCode ? `Room ${slot.classroomCode}` : null,
+                    isHighlight: idx === 0,
+                    badgeText: idx === 0 ? t("Next class") : undefined,
+                  }))}
+                />
               )}
-            </AppCard>
+            </View>
 
             {query.data.pendingHomework.length > 0 ? (
-              <AppCard title="Pending Homework">
-                <View style={{ gap: 8 }}>
-                  {query.data.pendingHomework.map((hw) => (
-                    <HomeworkCard
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader
+                  title={t("Pending Homework")}
+                  actionLabel={t("Tasks")}
+                  onActionPress={() => router.push("/(student)/homework")}
+                />
+                <SurfaceGroup>
+                  {query.data.pendingHomework.slice(0, 4).map((hw, idx, arr) => (
+                    <ListRow
                       key={hw.id}
                       title={hw.title}
-                      subjectName={hw.subjectName}
-                      dueDate={hw.dueAt ? hw.dueAt.slice(0, 10) : null}
-                      status="PENDING"
+                      subtitle={[hw.subjectName, hw.dueAt ? `Due ${hw.dueAt.slice(0, 10)}` : null]
+                        .filter(Boolean)
+                        .join(" • ")}
+                      leading={<BookCheck size={17} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />}
+                      trailing={<StatusIndicator label={t("Pending")} tone="warning" showIcon={false} />}
+                      showChevron
+                      showDivider={idx < arr.length - 1}
                       onPress={() => router.push(`/(student)/homework/${hw.id}` as never)}
                     />
                   ))}
-                </View>
-              </AppCard>
+                </SurfaceGroup>
+              </View>
             ) : null}
 
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Quick Actions")} />
+              <SurfaceGroup>
+                <ListRow
+                  title={t("Timetable")}
+                  leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(student)/calendar")}
+                />
+                <ListRow
+                  title={t("Results")}
+                  trailing={
+                    <StatusIndicator label={String(query.data.publishedResultsCount)} tone="accent" showIcon={false} />
+                  }
+                  leading={<Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(student)/results")}
+                />
+                <ListRow
+                  title="Quizzes"
+                  leading={<FileSpreadsheet size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(student)/quizzes")}
+                />
+                <ListRow
+                  title="Library & Transport"
+                  leading={<Library size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(student)/campus")}
+                />
+                <ListRow
+                  title={t("Scan QR / Barcode")}
+                  leading={<QrCode size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  showDivider={false}
+                  onPress={() => router.push("/(shared)/scanner")}
+                />
+              </SurfaceGroup>
+            </View>
+
             {query.data.upcomingExaminations.length > 0 ? (
-              <AppCard title="Upcoming Examinations">
-                {query.data.upcomingExaminations.map((ex) => (
-                  <View key={ex.id} style={{ paddingVertical: 4 }}>
-                    <Text style={{ fontSize: 14, fontWeight: "700", color: colors.text }}>{ex.title}</Text>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                      {ex.startDate} to {ex.endDate}
-                    </Text>
-                  </View>
-                ))}
-              </AppCard>
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title={t("Upcoming Examinations")} />
+                <SurfaceGroup>
+                  {query.data.upcomingExaminations.map((ex, idx, arr) => (
+                    <ListRow
+                      key={ex.id}
+                      title={ex.title}
+                      subtitle={`${ex.startDate} – ${ex.endDate}`}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
+              </View>
             ) : null}
 
             {query.data.announcements.length > 0 ? (
-              <AppCard title="School Announcements">
-                {query.data.announcements.map((a) => (
-                  <Text key={a.id} style={{ fontSize: 13, color: colors.text }}>
-                    • {a.title}
-                  </Text>
-                ))}
-              </AppCard>
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title={t("Announcements")} />
+                <SurfaceGroup>
+                  {query.data.announcements.slice(0, 3).map((a, idx, arr) => (
+                    <ListRow
+                      key={a.id}
+                      title={a.title}
+                      leading={<Megaphone size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
+              </View>
             ) : null}
-
-            <AppCard
-              title="Student Utilities"
-              subtitle="Verify library barcode or switch workspaces"
-            >
-              <QuickActionGrid
-                actions={[
-                  {
-                    key: "scan",
-                    label: t("Scan QR / Barcode"),
-                    icon: <QrCode size={18} color={colors.accent} />,
-                    onPress: () => router.push("/(shared)/scanner"),
-                  },
-                  {
-                    key: "docs",
-                    label: t("My documents"),
-                    icon: <FileSpreadsheet size={18} color={colors.accent} />,
-                    onPress: () => router.push("/(student)/documents"),
-                  },
-                ]}
-              />
-            </AppCard>
           </View>
         ) : null}
       </RoleGuard>

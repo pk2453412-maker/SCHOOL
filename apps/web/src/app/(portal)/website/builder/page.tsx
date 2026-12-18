@@ -2,6 +2,17 @@ import { SchoolPortalBuilderView } from "@/features/website-builder/BuilderRoute
 
 export const dynamic = "force-dynamic";
 
-export default function WebsiteBuilderPage() {
-  return <SchoolPortalBuilderView basePath="/website" />;
+export default async function WebsiteBuilderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ section?: string; page?: string }>;
+}) {
+  const resolved = await searchParams;
+  return (
+    <SchoolPortalBuilderView
+      basePath="/website"
+      pageId={resolved.page}
+      initialSectionId={resolved.section ?? null}
+    />
+  );
 }

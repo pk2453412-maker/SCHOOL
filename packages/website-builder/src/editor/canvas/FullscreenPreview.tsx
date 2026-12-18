@@ -11,7 +11,7 @@ import {
 } from "../../preview/preview-presets";
 import type { ReleaseSnapshot } from "../../schemas/page.schema";
 import { normalizePageSlug } from "../../utils/safety";
-import { useWebsiteEditorStore } from "../store/editor-context";
+import { useWebsiteEditorExternalData, useWebsiteEditorStore } from "../store/editor-context";
 import { buildPreviewSnapshotFromDocument, type WebsiteDevicePreset } from "../store/editor-types";
 
 export function FullscreenPreview() {
@@ -28,6 +28,7 @@ export function FullscreenPreview() {
   const customHeight = useWebsiteEditorStore((s) => s.customPreviewHeight);
   const zoom = useWebsiteEditorStore((s) => s.zoom);
   const setZoom = useWebsiteEditorStore((s) => s.setZoom);
+  const externalData = useWebsiteEditorExternalData();
 
   const [renderMode, setRenderMode] = useState<"container" | "iframe">("iframe");
   const [refreshTick, setRefreshTick] = useState(0);
@@ -236,6 +237,7 @@ export function FullscreenPreview() {
             pageSlug={activePage.slug}
             mode="preview"
             activeBreakpoint={dims.breakpoint}
+            cmsCollections={externalData.cmsCollections}
           />
         </ResponsivePreviewViewport>
       </div>

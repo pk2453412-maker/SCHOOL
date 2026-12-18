@@ -119,5 +119,25 @@ export interface ClientSchoolWorkspaceData {
     status: string | null;
     renewsAt: string | null;
   };
+  websiteSummary?: SchoolWebsiteSidebarSummary;
   noAuthorizedBranch: boolean;
+}
+
+export type SchoolWebsiteStatusCode =
+  | "NOT_CREATED"
+  | "DRAFT"
+  | "PUBLISHED"
+  | "UNPUBLISHED_CHANGES"
+  | "DOMAIN_PENDING";
+
+export interface SchoolWebsiteSidebarSummary {
+  hasWebsite: boolean;
+  websiteId: string | null;
+  websiteName: string | null;
+  status: SchoolWebsiteStatusCode;
+  statusLabel: string;
+  domainPending: boolean;
+  liveUrl: string | null;
+  primaryHostname: string | null;
+  pagesCount: number;
 }

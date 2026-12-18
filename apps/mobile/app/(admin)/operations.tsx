@@ -1,21 +1,35 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { QrCode, ShieldAlert } from "lucide-react-native";
+import { BookOpen, Bus, Home, Package, QrCode } from "lucide-react-native";
 import { OPERATIONAL_ROLE_DESCRIPTORS, type OperationalCapabilitiesInput } from "@arclivo/portal-core";
 import { mobileApi } from "@/api/session-client";
-import { AppEmptyState, AppSkeleton } from "@/components/feedback/states";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
-import { useAppLocale } from "@/localization/i18n";
+import {
+  AppButton,
+  AppScreen,
+  AppText,
+  EmptyState,
+  FilterChip,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function OperationalStaffWorkspacesScreen() {
   const router = useRouter();
-  const { colors, radius } = useAppTheme();
-  const { t } = useAppLocale();
+  const { colors, spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const schoolId = bootstrap?.school.id;
   const { desk } = useLocalSearchParams<{ desk?: keyof OperationalCapabilitiesInput }>();
 
   const enabledDesks = OPERATIONAL_ROLE_DESCRIPTORS.filter(
@@ -28,18 +42,17 @@ export default function OperationalStaffWorkspacesScreen() {
       : enabledDesks[0]?.key ?? "librarian",
   );
 
-  const [searchInput, setSearchInput] = useState("");
   const [returnBarcode, setReturnBarcode] = useState("");
   const [actionResult, setActionResult] = useState<string | null>(null);
 
   const booksQ = useQuery({
-    queryKey: ["ops-library-books", searchInput],
+    queryKey: ["ops-library-books", schoolId, epoch],
     queryFn: () => mobileApi.get<{ books: Array<{ id: string; title: string }> }>("/api/v1/school/library/books"),
     enabled: activeDesk === "librarian",
   });
 
   const tripsQ = useQuery({
-    queryKey: ["ops-transport-trips"],
+    queryKey: ["ops-transport-trips", schoolId, epoch],
     queryFn: () =>
       mobileApi.get<{ trips: Array<{ id: string; direction: string; status: string; tripDate: string }> }>(
         "/api/v1/school/transport/trips",
@@ -48,14 +61,14 @@ export default function OperationalStaffWorkspacesScreen() {
   });
 
   const hostelQ = useQuery({
-    queryKey: ["ops-hostels"],
+    queryKey: ["ops-hostels", schoolId, epoch],
     queryFn: () =>
       mobileApi.get<{ hostels: Array<{ id: string; name: string }> }>("/api/v1/school/hostel/hostels"),
     enabled: activeDesk === "hostel",
   });
 
   const inventoryQ = useQuery({
-    queryKey: ["ops-inventory-balances"],
+    queryKey: ["ops-inventory-balances", schoolId, epoch],
     queryFn: () =>
       mobileApi.get<{ balances: Array<{ id?: string; itemName?: string; quantityOnHand?: number }> }>(
         "/api/v1/school/inventory/balances",
@@ -78,142 +91,143 @@ export default function OperationalStaffWorkspacesScreen() {
   };
 
   return (
-    <AppScreen header={<AppHeader title="Operational Workspaces" subtitle="Role-gated campus desks" showBack />}>
+    <AppScreen header={<ScreenHeader title="Campus Operations" showBack />}>
       {enabledDesks.length === 0 ? (
-        <AppEmptyState
+        <EmptyState
           title="No campus operations desk enabled"
-          description="Librarian, Transport, Hostel, Inventory, or Reception roles are required to operate campus desks."
+          description="Operational roles are required to access campus desks."
         />
       ) : (
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: spacing.lg }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {enabledDesks.map((d) => {
-              const active = d.key === activeDesk;
-              return (
-                <Pressable
-                  key={d.key}
-                  onPress={() => setActiveDesk(d.key)}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: active ? colors.accent : colors.border,
-                    backgroundColor: active ? colors.accent : colors.card,
-                    borderRadius: radius.pill,
-                    paddingHorizontal: 14,
-                    paddingVertical: 8,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "700",
-                      color: active ? colors.accentForeground : colors.text,
-                    }}
-                  >
-                    {t(d.title)}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {enabledDesks.map((d) => (
+              <FilterChip
+                key={d.key}
+                label={d.title}
+                selected={d.key === activeDesk}
+                onPress={() => setActiveDesk(d.key)}
+              />
+            ))}
           </ScrollView>
 
           <AppButton
-            label={t("Scan QR / Barcode")}
+            label="Open QR / Barcode Scanner"
             variant="secondary"
             onPress={() => router.push("/(shared)/scanner")}
-            icon={<QrCode size={16} color={colors.accent} />}
+            icon={<QrCode size={16} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
           />
 
           {actionResult ? (
-            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.accent }}>{actionResult}</Text>
+            <Toast message={actionResult} tone="info" onDismiss={() => setActionResult(null)} />
           ) : null}
 
           {activeDesk === "librarian" ? (
-            <AppCard title="Library Issue & Return Desk">
-              <AppInput
-                label="Return by Copy Barcode"
+            <View style={{ gap: spacing.md }}>
+              <SectionHeader title="Quick Book Return" />
+              <TextInputField
+                label="Barcode / Accession Number"
                 value={returnBarcode}
                 onChangeText={setReturnBarcode}
-                placeholder="Scan or type book copy barcode"
+                placeholder="Scan or enter barcode"
               />
-              <AppButton label="Process Book Return" onPress={handleReturnBook} />
-              <AppInput
-                label="Filter Catalog"
-                value={searchInput}
-                onChangeText={setSearchInput}
-                placeholder="Search title..."
-              />
+              <AppButton label="Return Copy" onPress={handleReturnBook} />
+
+              <SectionHeader title="Catalog" />
               {booksQ.isLoading ? (
-                <AppSkeleton lines={3} height={26} />
+                <ListSkeleton rows={4} />
+              ) : (booksQ.data?.books ?? []).length === 0 ? (
+                <EmptyState title="No library books found" />
               ) : (
-                (booksQ.data?.books ?? [])
-                  .filter((b) => !searchInput || b.title.toLowerCase().includes(searchInput.toLowerCase()))
-                  .slice(0, 10)
-                  .map((b) => (
-                    <Text key={b.id} style={{ fontSize: 13, color: colors.text }}>
-                      • {b.title}
-                    </Text>
-                  ))
+                <SurfaceGroup>
+                  {(booksQ.data?.books ?? []).slice(0, 8).map((b, idx, arr) => (
+                    <ListRow
+                      key={b.id}
+                      title={b.title}
+                      leading={<BookOpen size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
               )}
-            </AppCard>
+            </View>
           ) : null}
 
           {activeDesk === "transport" ? (
-            <AppCard title="Transport Crew Trip Roster">
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Assigned Bus Trips" />
               {tripsQ.isLoading ? (
-                <AppSkeleton lines={3} height={26} />
+                <ListSkeleton rows={4} />
               ) : (tripsQ.data?.trips ?? []).length === 0 ? (
-                <Text style={{ fontSize: 13, color: colors.textSecondary }}>No scheduled trips loaded.</Text>
+                <EmptyState title="No scheduled trips" />
               ) : (
-                tripsQ.data!.trips.map((tr) => (
-                  <Text key={tr.id} style={{ fontSize: 13, color: colors.text }}>
-                    • {tr.tripDate.slice(0, 10)} ({tr.direction}) — {tr.status}
-                  </Text>
-                ))
+                <SurfaceGroup>
+                  {(tripsQ.data?.trips ?? []).slice(0, 10).map((trip, idx, arr) => (
+                    <ListRow
+                      key={trip.id}
+                      title={`${trip.direction} (${trip.tripDate.slice(0, 10)})`}
+                      leading={<Bus size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      trailing={<StatusIndicator label={trip.status} tone="info" showIcon={false} />}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
               )}
-            </AppCard>
+            </View>
           ) : null}
 
           {activeDesk === "hostel" ? (
-            <AppCard title="Hostel Warden Desk">
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Hostel Blocks" />
               {hostelQ.isLoading ? (
-                <AppSkeleton lines={3} height={26} />
+                <ListSkeleton rows={3} />
+              ) : (hostelQ.data?.hostels ?? []).length === 0 ? (
+                <EmptyState title="No hostel blocks" />
               ) : (
-                (hostelQ.data?.hostels ?? []).map((h) => (
-                  <Text key={h.id} style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-                    • {h.name}
-                  </Text>
-                ))
+                <SurfaceGroup>
+                  {(hostelQ.data?.hostels ?? []).map((h, idx, arr) => (
+                    <ListRow
+                      key={h.id}
+                      title={h.name}
+                      leading={<Home size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
               )}
-            </AppCard>
+            </View>
           ) : null}
 
           {activeDesk === "inventory" ? (
-            <AppCard title="Inventory Store & Stock Verification">
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Stock Balances" />
               {inventoryQ.isLoading ? (
-                <AppSkeleton lines={3} height={26} />
+                <ListSkeleton rows={4} />
+              ) : (inventoryQ.data?.balances ?? []).length === 0 ? (
+                <EmptyState title="No inventory items" />
               ) : (
-                (inventoryQ.data?.balances ?? []).slice(0, 12).map((b, i) => (
-                  <Text key={b.id ?? i} style={{ fontSize: 13, color: colors.text }}>
-                    • {b.itemName ?? "Stock Item"}: {b.quantityOnHand ?? 0}
-                  </Text>
-                ))
+                <SurfaceGroup>
+                  {(inventoryQ.data?.balances ?? []).slice(0, 10).map((b, idx, arr) => (
+                    <ListRow
+                      key={b.id ?? idx}
+                      title={b.itemName ?? "Inventory Item"}
+                      leading={<Package size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      trailing={<AppText variant="bodyMedium" tabular>{String(b.quantityOnHand ?? 0)} qty</AppText>}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
               )}
-            </AppCard>
+            </View>
           ) : null}
 
           {activeDesk === "reception" ? (
-            <AppCard title="Reception & Gate Security" subtitle="Visitor & Child Pickup Safeguarding">
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                <ShieldAlert size={18} color={colors.danger} />
-                <Text style={{ flex: 1, fontSize: 12, color: colors.danger, lineHeight: 18 }}>
-                  A barcode or QR scan alone NEVER authorizes release of a child. Staff must verify authorized guardian identity and gate pass approval before release.
-                </Text>
-              </View>
-              <AppButton
-                label="Verify Visitor / Gate Pass QR"
-                onPress={() => router.push("/(shared)/scanner")}
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Gate & Reception Verification" />
+              <EmptyState
+                title="Use QR / Barcode Verification"
+                description="Verify visitor passes or gate passes with staff confirmation before releasing students."
               />
-            </AppCard>
+            </View>
           ) : null}
         </View>
       )}

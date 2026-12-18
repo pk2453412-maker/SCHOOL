@@ -1,20 +1,30 @@
+import {
+  DARK_BASELINE_PALETTE,
+  LIGHT_BASELINE_PALETTE,
+  spacingScale,
+  typographyScale,
+} from "@/design-system";
+
 export const mobileTheme = {
   light: {
-    background: "#F8FAFC",
-    card: "#FFFFFF",
-    text: "#101828",
-    secondaryText: "#64748B",
-    border: "#E4E7EC",
-    accent: "#4F46E5",
-    danger: "#B42318",
+    background: LIGHT_BASELINE_PALETTE.background,
+    card: LIGHT_BASELINE_PALETTE.surface,
+    text: LIGHT_BASELINE_PALETTE.textPrimary,
+    secondaryText: LIGHT_BASELINE_PALETTE.textSecondary,
+    border: LIGHT_BASELINE_PALETTE.border,
+    accent: LIGHT_BASELINE_PALETTE.accent,
+    danger: LIGHT_BASELINE_PALETTE.error,
   },
   dark: {
-    background: "#09090B",
-    card: "#18181B",
-    text: "#FAFAFA",
-    secondaryText: "#A1A1AA",
-    border: "#27272A",
-    accent: "#818CF8",
-    danger: "#FDA29B",
+    background: DARK_BASELINE_PALETTE.background,
+    card: DARK_BASELINE_PALETTE.surface,
+    text: DARK_BASELINE_PALETTE.textPrimary,
+    secondaryText: DARK_BASELINE_PALETTE.textSecondary,
+    border: DARK_BASELINE_PALETTE.border,
+    accent: DARK_BASELINE_PALETTE.accent,
+    danger: DARK_BASELINE_PALETTE.error,
   },
 } as const;
+
+export const spacingTokens = spacingScale;
+export const typographyTokens = typographyScale;

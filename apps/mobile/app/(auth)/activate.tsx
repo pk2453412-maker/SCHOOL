@@ -1,15 +1,26 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CheckSquare, Square, UserCheck } from "lucide-react-native";
+import { CheckSquare, Square } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
-import { useAppTheme } from "@/theme/ThemeProvider";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
+import {
+  AppButton,
+  AppHeader,
+  AppScreen,
+  AppText,
+  ICON_STROKE_WIDTH,
+  PasswordInput,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
 
 export default function ActivateAccountScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing, touchTargets, layout } = useAppTheme();
+  const { t } = useAppLocale();
   const params = useLocalSearchParams<{ code?: string }>();
 
   const [token, setToken] = useState(params.code ?? "");
@@ -24,114 +35,112 @@ export default function ActivateAccountScreen() {
   const handleActivate = async () => {
     setError(null);
     if (token.trim().length < 8) {
-      setError("Enter the verified invitation token provided by your school.");
+      setError("Enter the invitation code provided by your school.");
       return;
     }
     if (password.length < 12) {
-      setError("Password must be at least 12 characters and must not reuse your ID or date of birth.");
+      setError("Use at least 12 characters.");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Password confirmation does not match.");
+      setError("Passwords do not match.");
       return;
     }
     if (!acceptedPrivacy) {
-      setError("Review and accept the school privacy notice and acceptable-use policy.");
+      setError("Accept the school acceptable-use policy to continue.");
       return;
     }
 
     setLoading(true);
     try {
-      await mobileApi.post(MOBILE_ENDPOINTS.acceptInvitation, {
-        token: token.trim(),
-        password,
-        ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
-      });
+      await mobileApi.post(
+        MOBILE_ENDPOINTS.acceptInvitation,
+        {
+          token: token.trim(),
+          password,
+          ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
+        },
+        { skipAuth: true },
+      );
       setActivated(true);
     } catch (err) {
-      setError(
-        err instanceof MobileApiError
-          ? err.message
-          : "Invitation activation failed. Check whether the link expired.",
-      );
+      setError(toConciseErrorMessage(err, "Invitation activation failed."));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AppScreen header={<AppHeader title="Account Activation" showBack />}>
+    <AppScreen
+      maxWidth={layout.authMaxContentWidth}
+      header={<AppHeader title={t("Activate account")} showBack />}
+    >
       {activated ? (
-        <AppCard
-          title="Account Activated"
-          subtitle="Your password has been configured for your verified school account."
-        >
-          <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 20 }}>
-            Continue by entering your school code and signing in with your email/username and new password.
-          </Text>
-          <AppButton
-            label="Go to School Selection"
-            onPress={() => router.replace("/(auth)/school-select")}
-          />
-        </AppCard>
+        <View style={{ gap: spacing.lg, marginTop: spacing.xs }}>
+          <AppText variant="sectionTitle">Account Activated</AppText>
+          <AppText variant="body" tone="secondary">
+            Your password is saved. Enter your school code to sign in.
+          </AppText>
+          <AppButton label={t("Continue")} onPress={() => router.replace("/(auth)/school-select")} />
+        </View>
       ) : (
-        <AppCard
-          title="Accept School Invitation"
-          subtitle="Accounts for minors, teachers, and staff are strictly provisioned by authorized school administrators."
-        >
-          <AppInput
-            label="Invitation Token / Code"
+        <View style={{ gap: spacing.md, marginTop: spacing.xs }}>
+          <TextInputField
+            label="Invitation Code"
+            required
             value={token}
             onChangeText={setToken}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="Paste school-issued invitation token"
+            placeholder="Paste invitation token"
           />
-          <AppInput
-            label="Confirm Display Name (Optional)"
+          <TextInputField
+            label="Display Name"
             value={displayName}
             onChangeText={setDisplayName}
-            placeholder="Full name as registered"
+            placeholder="Full name (optional)"
           />
-          <AppInput
-            label="Create Strong Password"
+          <PasswordInput
+            label="Create Password"
+            required
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
             placeholder="Minimum 12 characters"
-            helperText="Do not use date of birth, admission number, or employee code."
+            helperText="Avoid date of birth, admission number, or employee code."
           />
-          <AppInput
+          <PasswordInput
             label="Confirm Password"
+            required
             value={confirmPassword}
             onChangeText={setConfirmPassword}
-            secureTextEntry
             placeholder="Re-enter password"
           />
 
           <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: acceptedPrivacy }}
             onPress={() => setAcceptedPrivacy((v) => !v)}
-            style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 6 }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              minHeight: touchTargets.compactControlHeight,
+            }}
           >
             {acceptedPrivacy ? (
-              <CheckSquare size={20} color={colors.accent} />
+              <CheckSquare size={20} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
             ) : (
-              <Square size={20} color={colors.textSecondary} />
+              <Square size={20} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />
             )}
-            <Text style={{ flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>
-              I acknowledge the school privacy policy, child safeguarding terms, and authorized portal access rules.
-            </Text>
+            <AppText variant="meta" tone="secondary" style={{ flex: 1 }}>
+              I accept the school privacy notice and acceptable-use policy.
+            </AppText>
           </Pressable>
 
-          {error ? <Text style={{ color: colors.danger, fontSize: 12 }}>{error}</Text> : null}
+          {error ? <Toast message={error} tone="error" /> : null}
 
-          <AppButton
-            label={loading ? "Activating..." : "Activate Account"}
-            onPress={handleActivate}
-            loading={loading}
-            icon={<UserCheck size={16} color={colors.accentForeground} />}
-          />
-        </AppCard>
+          <AppButton label={t("Activate account")} onPress={handleActivate} loading={loading} />
+        </View>
       )}
     </AppScreen>
   );

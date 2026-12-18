@@ -1,18 +1,41 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Bus, CalendarClock, CreditCard, FileText, Users } from "lucide-react-native";
+import {
+  Bell,
+  BookOpen,
+  Bus,
+  CalendarClock,
+  CreditCard,
+  FileText,
+  Megaphone,
+  MessageSquare,
+  Users,
+} from "lucide-react-native";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { DashboardMetricCard, QuickActionGrid } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  Avatar,
+  DashboardHeader,
+  DashboardSkeleton,
+  EmptyState,
+  ICON_STROKE_WIDTH,
+  IconButton,
+  ListRow,
+  MetricTile,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { ChildSwitcher, RoleGuard, WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface ParentDashboardPayload {
   children: Array<{ id: string; fullName: string; can_access_academics: boolean; can_access_fees: boolean }>;
@@ -36,7 +59,7 @@ interface ParentDashboardPayload {
 
 export default function ParentHomeScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t, formatCurrency } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const activeRole = useAuthStore((s) => s.activeRole);
@@ -65,15 +88,23 @@ export default function ParentHomeScreen() {
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
       header={
-        <AppHeader
-          title={`Welcome, ${bootstrap.user.fullName}`}
-          subtitle={bootstrap.school.name}
+        <DashboardHeader
+          title={bootstrap.school.shortName ?? bootstrap.school.name}
+          contextLabel={bootstrap.user.fullName}
           rightAction={
-            <Bell
-              size={22}
-              color={colors.text}
-              onPress={() => router.push("/(shared)/notifications")}
-            />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <IconButton
+                accessibilityLabel={t("Notifications")}
+                badgeCount={bootstrap.unreadNotificationCount}
+                icon={<Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+                onPress={() => router.push("/(shared)/notifications")}
+              />
+              <IconButton
+                accessibilityLabel={t("Settings")}
+                icon={<Avatar name={bootstrap.user.fullName} size={30} />}
+                onPress={() => router.push("/(shared)/settings")}
+              />
+            </View>
           }
         />
       }
@@ -83,9 +114,8 @@ export default function ParentHomeScreen() {
         activeRole={activeRole}
         onSelectRole={(role) => {
           setActiveRole(role);
-          router.replace(homeRouteForRole(role) as never);
+          router.replace(homeRouteForRole(role, bootstrap) as never);
         }}
-        onOpenWorkspaceModal={() => router.push("/(workspace)/select")}
       />
 
       <RoleGuard allowed={allowed}>
@@ -96,24 +126,25 @@ export default function ParentHomeScreen() {
         />
 
         {childrenList.length === 0 ? (
-          <AppEmptyState
-            title="No verified children linked"
-            description="Guardian access only displays children verified by your school registrar. Submit a support enquiry if a sibling link is missing."
+          <EmptyState
+            title="No linked students"
+            description="Submit a request to link verified children."
             actionLabel="Contact School Office"
             onAction={() => router.push("/(shared)/requests")}
           />
         ) : query.isLoading ? (
-          <AppSkeleton lines={6} height={40} />
+          <DashboardSkeleton />
         ) : query.isError ? (
-          <AppErrorState
-            message={query.error instanceof Error ? query.error.message : "Could not load parent dashboard."}
+          <ApiQueryErrorState
+            error={query.error}
             onRetry={() => void query.refetch()}
+            onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
           />
         ) : query.data ? (
-          <View style={{ gap: 14 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              <DashboardMetricCard
-                label="Fee Balance"
+          <View style={{ gap: spacing.xl }}>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <MetricTile
+                label={t("Fee Balance")}
                 value={
                   query.data.selectedChild?.can_access_fees
                     ? formatCurrency(outstandingAmount, bootstrap.school.currency)
@@ -122,80 +153,99 @@ export default function ParentHomeScreen() {
                 tone={outstandingAmount > 0 ? "warning" : "success"}
                 onPress={() => router.push("/(parent)/fees")}
               />
-              <DashboardMetricCard
+              <MetricTile
                 label={t("Homework")}
                 value={query.data.homeworkCount}
-                hint="Assigned items"
-                onPress={() => router.push("/(parent)/academics")}
-              />
-              <DashboardMetricCard
-                label={t("Results")}
-                value={query.data.resultsCount}
-                hint="Published records"
+                hint={`${query.data.resultsCount} ${t("Results")}`}
                 tone="accent"
                 onPress={() => router.push("/(parent)/academics")}
               />
             </View>
 
-            <QuickActionGrid
-              actions={[
-                {
-                  key: "fees",
-                  label: t("Fees"),
-                  icon: <CreditCard size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(parent)/fees"),
-                },
-                {
-                  key: "leave",
-                  label: t("Leave"),
-                  icon: <CalendarClock size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(parent)/leave"),
-                },
-                {
-                  key: "ptm",
-                  label: "PTM Meetings",
-                  icon: <Users size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(parent)/meetings"),
-                },
-                {
-                  key: "bus",
-                  label: "Transport & Hostel",
-                  icon: <Bus size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(parent)/transport-hostel"),
-                },
-                {
-                  key: "docs",
-                  label: t("Documents"),
-                  icon: <FileText size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(parent)/documents"),
-                },
-              ]}
-            />
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Quick Actions")} />
+              <SurfaceGroup>
+                <ListRow
+                  title={t("Academics")}
+                  leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(parent)/academics")}
+                />
+                <ListRow
+                  title={t("Fees")}
+                  leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(parent)/fees")}
+                />
+                <ListRow
+                  title={t("Leave")}
+                  leading={<CalendarClock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(parent)/leave")}
+                />
+                <ListRow
+                  title="PTM Meetings"
+                  leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(parent)/meetings")}
+                />
+                <ListRow
+                  title={t("Messages")}
+                  leading={<MessageSquare size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(parent)/messages")}
+                />
+                <ListRow
+                  title={t("Documents")}
+                  leading={<FileText size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  showDivider={false}
+                  onPress={() => router.push("/(parent)/documents")}
+                />
+              </SurfaceGroup>
+            </View>
 
             {query.data.transportHostel?.transport ? (
-              <AppCard
-                title="Transport Status"
-                subtitle={query.data.transportHostel.transport.routeName}
-              >
-                <Text style={{ fontSize: 13, color: colors.text }}>
-                  Trip: {query.data.transportHostel.transport.latestTripStatus ?? "No recent trip"}
-                </Text>
-                <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                  {query.data.transportHostel.transport.latestTripEvent ??
-                    query.data.transportHostel.transport.liveLocation.reason ??
-                    "Boarding and drop verification events appear here."}
-                </Text>
-              </AppCard>
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title="Transport" />
+                <SurfaceGroup>
+                  <ListRow
+                    title={query.data.transportHostel.transport.routeName}
+                    subtitle={
+                      query.data.transportHostel.transport.latestTripEvent ??
+                      query.data.transportHostel.transport.liveLocation.reason ??
+                      "Boarding and drop verification"
+                    }
+                    leading={<Bus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    trailing={
+                      <StatusIndicator
+                        label={query.data.transportHostel.transport.latestTripStatus ?? "Scheduled"}
+                        tone="info"
+                        showIcon={false}
+                      />
+                    }
+                    showChevron
+                    showDivider={false}
+                    onPress={() => router.push("/(parent)/transport-hostel")}
+                  />
+                </SurfaceGroup>
+              </View>
             ) : null}
 
             {query.data.announcements.length > 0 ? (
-              <AppCard title="School Notices">
-                {query.data.announcements.map((a) => (
-                  <Text key={a.id} style={{ fontSize: 13, color: colors.text }}>
-                    • {a.title}
-                  </Text>
-                ))}
-              </AppCard>
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title={t("Announcements")} />
+                <SurfaceGroup>
+                  {query.data.announcements.map((a, idx, arr) => (
+                    <ListRow
+                      key={a.id}
+                      title={a.title}
+                      leading={<Megaphone size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
+              </View>
             ) : null}
           </View>
         ) : null}

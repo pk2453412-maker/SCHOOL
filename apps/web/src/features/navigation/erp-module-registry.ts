@@ -57,6 +57,8 @@ export type ERPIconKey =
   | "security"
   | "reports";
 
+export type ERPWebsiteSubGroupKey = "Create" | "Manage" | "Grow" | "Publish";
+
 export interface ERPModuleDefinition {
   key: string;
   label: string;
@@ -64,6 +66,7 @@ export interface ERPModuleDefinition {
   icon: ERPIconKey;
   group: ERPNavigationGroupKey;
   groupLabel: string;
+  subGroup?: ERPWebsiteSubGroupKey;
   description: string;
   requiredPermissions: readonly string[];
   permissionMode?: "ANY" | "ALL";
@@ -1888,6 +1891,7 @@ export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
   },
 
   // 10. Website
+  // Create
   {
     key: "website.overview",
     label: "Website overview",
@@ -1895,13 +1899,15 @@ export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
     icon: "website",
     group: "website",
     groupLabel: "Website",
-    description: "Overview of school website design, domain, and publication status.",
+    subGroup: "Create",
+    description: "Overview of school website setup, status, quality health, and quick actions.",
     requiredPermissions: ["school.website.view"],
     featureKey: "website-builder",
     implementationStatus: "AVAILABLE",
     order: 1,
     relatedWidgets: ["website.status_overview", "website.page_count"],
     quickActionKeys: ["manage_website", "preview_website"],
+    keywords: ["website", "overview", "setup", "wizard", "status"],
   },
   {
     key: "website.builder",
@@ -1910,26 +1916,14 @@ export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
     icon: "website",
     group: "website",
     groupLabel: "Website",
-    description: "Drag-and-drop visual school website editor.",
+    subGroup: "Create",
+    description: "No-code visual school website editor with Easy & Advanced modes.",
     requiredPermissions: ["school.website.edit_design", "school.website.edit_content"],
     permissionMode: "ANY",
     featureKey: "website-builder",
     implementationStatus: "AVAILABLE",
     order: 2,
-  },
-  {
-    key: "website.cms",
-    label: "CMS",
-    route: "/portal/website/cms",
-    icon: "communication",
-    group: "website",
-    groupLabel: "Website",
-    description: "Manage website notices, events, gallery, admissions, and disclosures.",
-    requiredPermissions: ["school.cms.view"],
-    implementationStatus: "AVAILABLE",
-    order: 3,
-    relatedWidgets: ["website.cms_content_status", "website.pending_content_approvals"],
-    quickActionKeys: ["create_public_notice", "add_public_event"],
+    keywords: ["builder", "editor", "sections", "design", "templates"],
   },
   {
     key: "website.pages",
@@ -1938,11 +1932,30 @@ export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
     icon: "website",
     group: "website",
     groupLabel: "Website",
-    description: "Configure website pages and navigation structure.",
+    subGroup: "Create",
+    description: "Configure website pages, slugs, page templates, and navigation visibility.",
     requiredPermissions: ["school.website.view"],
     featureKey: "website-builder",
     implementationStatus: "AVAILABLE",
+    order: 3,
+    keywords: ["pages", "navigation", "slugs", "header", "footer"],
+  },
+  // Manage
+  {
+    key: "website.cms",
+    label: "CMS",
+    route: "/portal/website/cms",
+    icon: "communication",
+    group: "website",
+    groupLabel: "Website",
+    subGroup: "Manage",
+    description: "Manage school news, events, notices, faculty, facilities, admissions, and disclosures.",
+    requiredPermissions: ["school.cms.view"],
+    implementationStatus: "AVAILABLE",
     order: 4,
+    relatedWidgets: ["website.cms_content_status", "website.pending_content_approvals"],
+    quickActionKeys: ["create_public_notice", "add_public_event"],
+    keywords: ["cms", "news", "events", "notices", "faculty", "admissions"],
   },
   {
     key: "website.media",
@@ -1951,26 +1964,16 @@ export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
     icon: "website",
     group: "website",
     groupLabel: "Website",
-    description: "Public website media library and consent governance.",
+    subGroup: "Manage",
+    description: "Public website media library, cropping, consent governance, and usage tracking.",
     requiredPermissions: ["school.website.view"],
     featureKey: "website-builder",
     implementationStatus: "AVAILABLE",
     order: 5,
     quickActionKeys: ["upload_gallery_image"],
+    keywords: ["media", "images", "photos", "uploads", "storage"],
   },
-  {
-    key: "website.domains",
-    label: "Domains",
-    route: "/portal/settings/domains",
-    icon: "domains",
-    group: "website",
-    groupLabel: "Website",
-    description: "Verify custom domains, DNS health, and primary hostname routing.",
-    requiredPermissions: ["school.domains.view"],
-    featureKey: "custom-domains",
-    implementationStatus: "AVAILABLE",
-    order: 6,
-  },
+  // Grow
   {
     key: "website.seo",
     label: "SEO",
@@ -1978,25 +1981,13 @@ export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
     icon: "seo",
     group: "website",
     groupLabel: "Website",
-    description: "Technical SEO audit, metadata, redirects, and search verification.",
+    subGroup: "Grow",
+    description: "Page SEO metadata, search & social previews, redirects, sitemaps, and audits.",
     requiredPermissions: ["school.website.manage_seo"],
     featureKey: "website-builder",
     implementationStatus: "AVAILABLE",
-    order: 7,
-  },
-  {
-    key: "website.versions",
-    label: "Publication & versions",
-    route: "/portal/website/versions",
-    icon: "website",
-    group: "website",
-    groupLabel: "Website",
-    description: "Release history, approvals, and immutable rollbacks.",
-    requiredPermissions: ["school.website.view_versions", "school.website.publish"],
-    permissionMode: "ANY",
-    featureKey: "website-builder",
-    implementationStatus: "AVAILABLE",
-    order: 8,
+    order: 6,
+    keywords: ["seo", "sitemap", "redirects", "metadata", "google"],
   },
   {
     key: "website.analytics",
@@ -2005,12 +1996,46 @@ export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
     icon: "reports",
     group: "website",
     groupLabel: "Website",
-    description: "First-party aggregate website traffic and enquiry analytics.",
+    subGroup: "Grow",
+    description: "Privacy-conscious website traffic, popular pages, and enquiry analytics.",
     requiredPermissions: ["school.website.view_analytics"],
     featureKey: "website-builder",
     implementationStatus: "AVAILABLE",
-    order: 9,
+    order: 7,
     relatedWidgets: ["website.traffic_summary"],
+    keywords: ["analytics", "visitors", "traffic", "enquiries"],
+  },
+  // Publish
+  {
+    key: "website.domains",
+    label: "Domains",
+    route: "/portal/settings/domains",
+    icon: "domains",
+    group: "website",
+    groupLabel: "Website",
+    subGroup: "Publish",
+    description: "Connect custom domains, verify DNS records, check SSL, and set primary hostname.",
+    requiredPermissions: ["school.domains.view"],
+    featureKey: "custom-domains",
+    implementationStatus: "AVAILABLE",
+    order: 8,
+    keywords: ["domains", "dns", "ssl", "custom domain"],
+  },
+  {
+    key: "website.versions",
+    label: "Publication & versions",
+    route: "/portal/website/versions",
+    icon: "website",
+    group: "website",
+    groupLabel: "Website",
+    subGroup: "Publish",
+    description: "Pre-publish review, release history, version comparisons, and rollbacks.",
+    requiredPermissions: ["school.website.view_versions", "school.website.publish"],
+    permissionMode: "ANY",
+    featureKey: "website-builder",
+    implementationStatus: "AVAILABLE",
+    order: 9,
+    keywords: ["publish", "versions", "releases", "rollback", "history"],
   },
 
   // 11. Administration
@@ -2303,6 +2328,7 @@ export interface NavigationResolutionSection {
     href: string;
     icon: NavigationIcon;
     erpIcon: ERPIconKey;
+    subGroup?: ERPWebsiteSubGroupKey;
     badge?: string;
     availability: ModuleAvailabilityStatus;
     implementationStatus: ERPImplementationStatus;
@@ -2397,6 +2423,7 @@ export function resolveAuthorizedERPNavigation(ctx: {
           href: mod.route,
           icon: mapERPIconToUiNavigationIcon(mod.icon),
           erpIcon: mod.icon,
+          subGroup: mod.subGroup,
           badge:
             mod.availability === "SUBSCRIPTION_RESTRICTED"
               ? "Upgrade"

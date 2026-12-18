@@ -5,6 +5,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { Plus } from "lucide-react";
 import { WebsiteRenderer } from "../../engine/WebsiteRenderer";
+import { useWebsiteEditorExternalData } from "../store/editor-context";
 import { ResponsivePreviewViewport } from "../../preview/ResponsivePreviewViewport";
 import {
   computeFitZoomScale,
@@ -157,6 +158,7 @@ export function EditorCanvas() {
   const customWidth = useWebsiteEditorStore((s) => s.customPreviewWidth);
   const customHeight = useWebsiteEditorStore((s) => s.customPreviewHeight);
   const previewRenderMode = useWebsiteEditorStore((s) => s.previewRenderMode);
+  const externalData = useWebsiteEditorExternalData();
   const zoom = useWebsiteEditorStore((s) => s.zoom);
   const selectedSectionId = useWebsiteEditorStore((s) => s.selectedSectionId);
   const hoveredSectionId = useWebsiteEditorStore((s) => s.hoveredSectionId);
@@ -252,6 +254,7 @@ export function EditorCanvas() {
             pageSlug={activePage.slug}
             mode="preview"
             activeBreakpoint={breakpoint}
+            cmsCollections={externalData.cmsCollections}
           />
         </ResponsivePreviewViewport>
       </main>
@@ -312,6 +315,7 @@ export function EditorCanvas() {
             mode="preview"
             activeBreakpoint={breakpoint}
             includeDisabledSections={true}
+            cmsCollections={externalData.cmsCollections}
             emptyState={
               <div
                 style={{

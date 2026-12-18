@@ -76,10 +76,10 @@ export async function getSelfServiceHome() {
         tx.$queryRaw<
           Array<{ id: string; name: string; employee_number: string; designation: string | null }>
         >`
-        SELECT e.id::text, e.full_name AS name, e.employee_number, d.name AS designation
+        SELECT e.id::text, e.display_name AS name, e.employee_code AS employee_number, d.name AS designation
         FROM employee_account_links l
         JOIN employees e ON e.id = l.employee_id AND e.school_id = l.school_id
-        LEFT JOIN designations d ON d.id = e.designation_id AND d.school_id = e.school_id
+        LEFT JOIN hr_designations d ON d.id = e.current_designation_id AND d.school_id = e.school_id
         WHERE l.school_id = ${actor.schoolId}::uuid AND l.user_id = ${actor.userId}::uuid
           AND l.membership_id = ${actor.membershipId}::uuid AND l.status = 'ACTIVE'
         LIMIT 1

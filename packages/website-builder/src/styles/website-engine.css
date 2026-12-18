@@ -869,9 +869,31 @@
     font-size: 0.75rem;
     text-align: left;
   }
+  .school-public-site .ws-hero-fullwidth h1,
+  .school-public-site .ws-hero-split h1,
+  .school-public-site .ws-hero-slider h1,
+  .school-public-site .ws-hero-creative h1,
+  .school-public-site .ws-hero-minimal h1,
+  .school-public-site h1 {
+    font-size: clamp(1.5rem, 6.2cqi, 2.25rem);
+    overflow-wrap: anywhere;
+  }
+  .school-public-site .ws-brand-text {
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+  .school-public-site table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
   .school-public-site .ws-btn {
     padding: 0.65rem 1rem;
     font-size: 0.875rem;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
   }
 }
 

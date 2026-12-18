@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AccessDeniedState, InlineAlert, PageContainer } from "@arclivo/ui";
 import { VisualBuilderWorkspace } from "@/components/website-builder/VisualBuilderWorkspace";
+import { loadPublicCmsContextForSchool } from "@/server/cms/public-cms.service";
 import {
   resolveBuilderActor,
   loadBuilderWorkspaceData,
@@ -67,9 +68,11 @@ export async function PlatformWebsiteBuilderView({
 export async function SchoolPortalBuilderView({
   basePath = "/portal/website",
   pageId,
+  initialSectionId = null,
 }: {
   basePath?: "/portal/website" | "/website";
   pageId?: string;
+  initialSectionId?: string | null;
 }) {
   const actorCtx = await resolveBuilderActor();
   if (!actorCtx || actorCtx.kind !== "school") {
@@ -82,7 +85,10 @@ export async function SchoolPortalBuilderView({
 
   const render = await (async () => {
     try {
-      const workspace = await loadBuilderWorkspaceData(actorCtx);
+      const [workspace, cmsCtx] = await Promise.all([
+        loadBuilderWorkspaceData(actorCtx),
+        loadPublicCmsContextForSchool(actorCtx.actor.schoolId!).catch(() => ({ collections: {} })),
+      ]);
       return function renderView() { return (
         <VisualBuilderWorkspace
           initialDocument={workspace.document}
@@ -95,6 +101,10 @@ export async function SchoolPortalBuilderView({
           mediaLibrary={workspace.mediaLibrary}
           allowPlatformSavedSections={false}
           backHref={basePath}
+          cmsCollections={cmsCtx.collections}
+          cmsPortalBasePath={basePath}
+          previewHref={`${basePath}/preview`}
+          initialSectionId={initialSectionId}
         />
       ); };
     } catch (err) {

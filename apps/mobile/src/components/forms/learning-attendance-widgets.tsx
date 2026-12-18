@@ -1,8 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Clock, Send } from "lucide-react-native";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { AppButton, AppCard, AppInput } from "@/components/ui/primitives";
+import {
+  AppText,
+  DatePickerField,
+  ICON_STROKE_WIDTH,
+  PrimaryButton,
+  SectionHeader,
+  SelectInput,
+  SurfaceGroup,
+  TextInputField,
+  triggerSubtleFeedback,
+  useAppTheme,
+} from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
 
 export type AttendanceDayStatus =
   | "PRESENT"
@@ -18,27 +29,27 @@ export function AttendanceCalendar({
 }: {
   days: Array<{ date: string; status: AttendanceDayStatus }>;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
 
   const statusTone = (status: AttendanceDayStatus) => {
     switch (status) {
       case "PRESENT":
         return { bg: colors.successSoft, fg: colors.success, code: "P" };
       case "ABSENT":
-        return { bg: colors.dangerSoft, fg: colors.danger, code: "A" };
+        return { bg: colors.errorSoft, fg: colors.error, code: "A" };
       case "LATE":
       case "HALF_DAY":
-        return { bg: colors.warningSoft, fg: colors.warning, code: "L" };
+        return { bg: colors.warningSoft, fg: colors.warningText, code: "L" };
       case "LEAVE":
       case "ON_DUTY":
         return { bg: colors.infoSoft, fg: colors.info, code: "LV" };
       default:
-        return { bg: colors.surfaceMuted, fg: colors.textSecondary, code: "-" };
+        return { bg: colors.surfaceMuted, fg: colors.textSecondary, code: "–" };
     }
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
       <View style={styles.calendarGrid}>
         {days.map((day) => {
           const tone = statusTone(day.status);
@@ -46,21 +57,26 @@ export function AttendanceCalendar({
           return (
             <View
               key={day.date}
+              accessibilityLabel={`${day.date}: ${day.status}`}
               style={[
                 styles.dayCell,
                 { backgroundColor: tone.bg, borderRadius: radius.sm },
               ]}
             >
-              <Text style={{ fontSize: 11, fontWeight: "700", color: tone.fg }}>{dayNum}</Text>
-              <Text style={{ fontSize: 10, color: tone.fg }}>{tone.code}</Text>
+              <AppText variant="micro" color={tone.fg} tabular style={{ fontWeight: "600" }}>
+                {dayNum}
+              </AppText>
+              <AppText variant="micro" color={tone.fg} style={{ fontSize: 10 }}>
+                {tone.code}
+              </AppText>
             </View>
           );
         })}
       </View>
-      <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-        Legend: P Present • A Absent • L Late/Half-day • LV Leave • - Unmarked (never counted absent)
-      </Text>
-    </View>
+      <AppText variant="micro" tone="secondary">
+        P Present · A Absent · L Late · LV Leave · – Unmarked
+      </AppText>
+    </SurfaceGroup>
   );
 }
 
@@ -91,52 +107,74 @@ export function AttendanceRegister({
     next: TeacherRegisterRowStatus,
   ) => void;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, spacing, touchTargets } = useAppTheme();
   const options: Array<"PRESENT" | "ABSENT" | "LATE"> = ["PRESENT", "ABSENT", "LATE"];
 
   return (
-    <View style={{ gap: 8 }}>
-      {rows.map((row) => (
+    <SurfaceGroup>
+      {rows.map((row, idx) => (
         <View
           key={row.studentId}
           style={[
             styles.rosterRow,
-            { backgroundColor: colors.card, borderColor: colors.border, borderRadius: radius.md },
+            {
+              minHeight: touchTargets.listRowMinHeight + 8,
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.sm + 2,
+              borderBottomWidth: idx < rows.length - 1 ? StyleSheet.hairlineWidth : 0,
+              borderBottomColor: colors.divider,
+            },
           ]}
         >
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.text }}>{row.studentName}</Text>
-            <Text style={{ fontSize: 11, color: colors.textSecondary }}>{row.admissionNumber}</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AppText variant="rowTitle" numberOfLines={1}>
+              {row.studentName}
+            </AppText>
+            <AppText variant="micro" tone="secondary" tabular numberOfLines={1}>
+              {row.admissionNumber}
+            </AppText>
           </View>
-          <View style={{ flexDirection: "row", gap: 6 }}>
+          <View style={{ flexDirection: "row", gap: spacing.xs }}>
             {options.map((opt) => {
               const selected = row.status === opt;
               const activeBg =
-                opt === "PRESENT" ? colors.success : opt === "ABSENT" ? colors.danger : colors.warning;
+                opt === "PRESENT" ? colors.success : opt === "ABSENT" ? colors.error : colors.warning;
               return (
                 <Pressable
                   key={opt}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.studentName} ${opt}`}
+                  accessibilityState={{ selected, disabled: finalized }}
                   disabled={finalized}
-                  onPress={() => onChangeStatus(row.studentId, opt)}
+                  onPress={() => {
+                    triggerSubtleFeedback();
+                    onChangeStatus(row.studentId, opt);
+                  }}
                   style={[
                     styles.statusPill,
                     {
+                      minWidth: touchTargets.compactControlHeight,
+                      minHeight: touchTargets.compactControlHeight,
                       borderColor: selected ? activeBg : colors.border,
                       backgroundColor: selected ? activeBg : colors.surfaceMuted,
                       borderRadius: radius.sm,
                     },
                   ]}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: selected ? "#FFF" : colors.textSecondary }}>
+                  <AppText
+                    variant="micro"
+                    color={selected ? "#FFFFFF" : colors.textPrimary}
+                    style={{ fontWeight: "700" }}
+                  >
                     {opt[0]}
-                  </Text>
+                  </AppText>
                 </Pressable>
               );
             })}
           </View>
         </View>
       ))}
-    </View>
+    </SurfaceGroup>
   );
 }
 
@@ -177,15 +215,15 @@ export function QuizTimer({
       style={[
         styles.timerPill,
         {
-          backgroundColor: urgent ? colors.dangerSoft : colors.accentSoft,
+          backgroundColor: urgent ? colors.errorSoft : colors.accentSoft,
           borderRadius: radius.pill,
         },
       ]}
     >
-      <Clock size={14} color={urgent ? colors.danger : colors.accent} />
-      <Text style={{ fontSize: 13, fontWeight: "700", color: urgent ? colors.danger : colors.accent }}>
+      <Clock size={14} color={urgent ? colors.error : colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+      <AppText variant="micro" color={urgent ? colors.error : colors.accent} tabular style={{ fontWeight: "700" }}>
         {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
-      </Text>
+      </AppText>
     </View>
   );
 }
@@ -203,36 +241,47 @@ export function QuizQuestion({
   selectedOptionId: string | null;
   onSelectOption: (optionId: string) => void;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, spacing, touchTargets } = useAppTheme();
   return (
-    <AppCard title={`Question ${index + 1}`}>
-      <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text, lineHeight: 22 }}>
+    <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+      <AppText variant="micro" tone="secondary" style={{ letterSpacing: 0.4, textTransform: "uppercase" }}>
+        Question {index + 1}
+      </AppText>
+      <AppText variant="rowTitle" style={{ lineHeight: 22 }}>
         {prompt}
-      </Text>
-      <View style={{ gap: 8, marginTop: 6 }}>
+      </AppText>
+      <View style={{ gap: spacing.sm }}>
         {options.map((opt) => {
           const selected = selectedOptionId === opt.id;
           return (
             <Pressable
               key={opt.id}
-              onPress={() => onSelectOption(opt.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => {
+                triggerSubtleFeedback();
+                onSelectOption(opt.id);
+              }}
               style={[
                 styles.optionBox,
                 {
+                  minHeight: touchTargets.controlHeight,
                   borderColor: selected ? colors.accent : colors.border,
-                  backgroundColor: selected ? colors.accentSoft : colors.card,
+                  backgroundColor: selected ? colors.accentSoft : colors.surfaceMuted,
                   borderRadius: radius.md,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.sm + 2,
                 },
               ]}
             >
-              <Text style={{ fontSize: 14, color: colors.text, fontWeight: selected ? "700" : "400" }}>
+              <AppText variant="body" color={selected ? colors.accent : colors.textPrimary}>
                 {opt.label}
-              </Text>
+              </AppText>
             </Pressable>
           );
         })}
       </View>
-    </AppCard>
+    </SurfaceGroup>
   );
 }
 
@@ -263,56 +312,37 @@ export function LeaveRequestForm({
   submitting: boolean;
   error?: string | null;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAppLocale();
   return (
-    <AppCard title="New Leave Application">
-      <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>Leave Category</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {categories.map((cat) => {
-          const active = cat.id === selectedCategoryId;
-          return (
-            <Pressable
-              key={cat.id}
-              onPress={() => onSelectCategory(cat.id)}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: radius.pill,
-                borderWidth: 1,
-                borderColor: active ? colors.accent : colors.border,
-                backgroundColor: active ? colors.accentSoft : colors.surfaceMuted,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: "600", color: active ? colors.accent : colors.text }}>
-                {cat.name}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <AppInput
-        label="Start Date (YYYY-MM-DD)"
-        value={startDate}
-        onChangeText={onChangeStartDate}
-        placeholder="2026-12-20"
-      />
-      <AppInput
-        label="End Date (YYYY-MM-DD)"
-        value={endDate}
-        onChangeText={onChangeEndDate}
-        placeholder="2026-12-21"
-      />
-      <AppInput
-        label="Reason"
-        value={reason}
-        onChangeText={onChangeReason}
-        placeholder="Enter brief reason for leave review"
-        multiline
-        numberOfLines={3}
-      />
-      {error ? <Text style={{ color: colors.danger, fontSize: 12 }}>{error}</Text> : null}
-      <AppButton label="Submit Leave Request" onPress={onSubmit} loading={submitting} />
-    </AppCard>
+    <View style={{ gap: spacing.md }}>
+      <SectionHeader title={t("New Request")} />
+      <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
+        <SelectInput
+          label="Category"
+          value={selectedCategoryId}
+          options={categories.map((cat) => ({ label: cat.name, value: cat.id }))}
+          onSelect={onSelectCategory}
+        />
+        <DatePickerField label="Start date" value={startDate} onChange={onChangeStartDate} />
+        <DatePickerField label="End date" value={endDate} onChange={onChangeEndDate} />
+        <TextInputField
+          label="Reason"
+          required
+          value={reason}
+          onChangeText={onChangeReason}
+          placeholder="Brief reason for review"
+          multiline
+          numberOfLines={3}
+        />
+        {error ? (
+          <AppText variant="micro" color={colors.error} accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+        <PrimaryButton label={t("Submit")} onPress={onSubmit} loading={submitting} />
+      </SurfaceGroup>
+    </View>
   );
 }
 
@@ -321,44 +351,40 @@ export function MessageThread({
 }: {
   messages: Array<{ id: string; senderLabel: string; body: string; sentAt: string; isOwn: boolean }>;
 }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: spacing.sm }}>
       {messages.map((m) => (
         <View
           key={m.id}
           style={{
             alignSelf: m.isOwn ? "flex-end" : "flex-start",
             maxWidth: "84%",
-            backgroundColor: m.isOwn ? colors.accent : colors.card,
+            backgroundColor: m.isOwn ? colors.accent : colors.surface,
             borderColor: m.isOwn ? colors.accent : colors.border,
             borderWidth: 1,
             borderRadius: radius.lg,
-            padding: 12,
+            padding: spacing.md,
             gap: 4,
           }}
         >
-          <Text
-            style={{
-              fontSize: 11,
-              fontWeight: "700",
-              color: m.isOwn ? colors.accentForeground : colors.textSecondary,
-            }}
+          <AppText
+            variant="micro"
+            color={m.isOwn ? colors.accentForeground : colors.textSecondary}
+            style={{ fontWeight: "600" }}
           >
             {m.senderLabel}
-          </Text>
-          <Text style={{ fontSize: 14, color: m.isOwn ? colors.accentForeground : colors.text }}>
+          </AppText>
+          <AppText variant="body" color={m.isOwn ? colors.accentForeground : colors.textPrimary}>
             {m.body}
-          </Text>
-          <Text
-            style={{
-              fontSize: 10,
-              color: m.isOwn ? colors.accentForeground : colors.textSecondary,
-              opacity: 0.8,
-            }}
+          </AppText>
+          <AppText
+            variant="micro"
+            color={m.isOwn ? colors.accentForeground : colors.textSecondary}
+            style={{ opacity: 0.85, fontSize: 11 }}
           >
             {new Date(m.sentAt).toLocaleString()}
-          </Text>
+          </AppText>
         </View>
       ))}
     </View>
@@ -370,7 +396,7 @@ export function MessageComposer({
   onChangeText,
   onSend,
   sending = false,
-  placeholder = "Write an authorized school inquiry...",
+  placeholder = "Write message...",
 }: {
   value: string;
   onChangeText: (text: string) => void;
@@ -378,17 +404,17 @@ export function MessageComposer({
   sending?: boolean;
   placeholder?: string;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}>
       <View style={{ flex: 1 }}>
-        <AppInput value={value} onChangeText={onChangeText} placeholder={placeholder} />
+        <TextInputField value={value} onChangeText={onChangeText} placeholder={placeholder} />
       </View>
-      <AppButton
+      <PrimaryButton
         label="Send"
         onPress={onSend}
         loading={sending}
-        icon={<Send size={15} color={colors.accentForeground} />}
+        icon={<Send size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
       />
     </View>
   );
@@ -397,21 +423,17 @@ export function MessageComposer({
 const styles = StyleSheet.create({
   calendarGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   dayCell: {
-    width: 40,
+    width: 44,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
   rosterRow: {
-    borderWidth: 1,
-    padding: 10,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
   statusPill: {
-    width: 34,
-    height: 34,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -421,7 +443,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
-  optionBox: { borderWidth: 1, padding: 12 },
+  optionBox: { borderWidth: 1, justifyContent: "center" },
 });

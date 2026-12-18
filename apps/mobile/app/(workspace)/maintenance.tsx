@@ -1,16 +1,21 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Wrench } from "lucide-react-native";
 import { MOBILE_ENDPOINTS, type MobilePublicConfig } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { AppButton, AppCard, AppScreen } from "@/components/ui/primitives";
+import {
+  AppButton,
+  AppScreen,
+  AppText,
+  ICON_STROKE_WIDTH,
+  useAppTheme,
+} from "@/design-system";
 import { useOfflineQueueStore } from "@/stores/offline.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function MaintenanceScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing, radius } = useAppTheme();
   const { message } = useLocalSearchParams<{ message?: string }>();
   const pendingCount = useOfflineQueueStore(
     (s) => s.operations.filter((op) => op.status === "LOCAL_DRAFT" || op.status === "PENDING_SYNC").length,
@@ -30,25 +35,46 @@ export default function MaintenanceScreen() {
   };
 
   return (
-    <AppScreen>
-      <View style={{ marginTop: 40, gap: 16 }}>
-        <AppCard title="Scheduled Maintenance">
-          <View style={{ alignItems: "center", paddingVertical: 12, gap: 10 }}>
-            <Wrench size={36} color={colors.warning} />
-            <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text, textAlign: "center" }}>
-              Arclivo School Cloud is temporarily undergoing maintenance
-            </Text>
-            <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: "center", lineHeight: 20 }}>
-              {message ?? "Please retry shortly. Your local unsent drafts are preserved safely on this device."}
-            </Text>
-          </View>
-          {pendingCount > 0 ? (
-            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accent }}>
-              Preserved offline drafts on device: {pendingCount}
-            </Text>
-          ) : null}
-          <AppButton label={checking ? "Checking status..." : "Check Availability"} onPress={handleRetry} loading={checking} />
-        </AppCard>
+    <AppScreen scrollable={false} maxWidth={440}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: spacing.md,
+          paddingHorizontal: spacing.lg,
+        }}
+      >
+        <View
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: radius.pill,
+            backgroundColor: colors.warningSoft,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Wrench size={24} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />
+        </View>
+        <AppText variant="sectionTitle" align="center">
+          Scheduled Maintenance
+        </AppText>
+        <AppText variant="body" tone="secondary" align="center">
+          {message ?? "Arclivo School Cloud is temporarily undergoing maintenance."}
+        </AppText>
+        {pendingCount > 0 ? (
+          <AppText variant="micro" color={colors.accent} tabular align="center">
+            Preserved local drafts: {pendingCount}
+          </AppText>
+        ) : null}
+        <View style={{ width: "100%", maxWidth: 280, marginTop: spacing.xs }}>
+          <AppButton
+            label={checking ? "Checking..." : "Retry"}
+            onPress={handleRetry}
+            loading={checking}
+          />
+        </View>
       </View>
     </AppScreen>
   );

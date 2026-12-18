@@ -76,7 +76,10 @@ export function ResponsivePreviewViewport({
 
   const [stageWidth, setStageWidth] = useState<number>(viewportWidthPx);
   const [contentHeight, setContentHeight] = useState<number>(viewportHeightPx ?? 800);
-  const [iframeMountNode, setIframeMountNode] = useState<HTMLElement | null>(null);
+  const [iframeMount, setIframeMount] = useState<{
+    frame: HTMLIFrameElement;
+    node: HTMLElement;
+  } | null>(null);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -113,10 +116,7 @@ export function ResponsivePreviewViewport({
   }, [mode, viewportWidthPx, viewportHeightPx]);
 
   useEffect(() => {
-    if (mode !== "iframe" || iframeSrc) {
-      setIframeMountNode(null);
-      return;
-    }
+    if (mode !== "iframe" || iframeSrc) return;
     const iframe = iframeRef.current;
     if (!iframe) return;
 
@@ -132,7 +132,7 @@ export function ResponsivePreviewViewport({
         mount.id = "ws-isolated-preview-root";
         doc.body.appendChild(mount);
       }
-      setIframeMountNode(mount);
+      setIframeMount({ frame: iframe, node: mount });
     };
 
     if (iframe.contentDocument?.readyState === "complete") {
@@ -141,6 +141,8 @@ export function ResponsivePreviewViewport({
     iframe.addEventListener("load", attach);
     return () => iframe.removeEventListener("load", attach);
   }, [mode, iframeSrc, viewportWidthPx, viewportHeightPx]);
+
+  const iframeMountNode = iframeMount?.frame.isConnected ? iframeMount.node : null;
 
   const effectiveHeight = viewportHeightPx ?? contentHeight;
   const scaledOuterWidth = Math.round(viewportWidthPx * scale);
@@ -186,7 +188,8 @@ export function ResponsivePreviewViewport({
             backgroundColor: "#ffffff",
             borderRadius: "10px",
             boxShadow: "0 0 0 1px #cbd5e1, 0 18px 42px rgba(15, 23, 42, 0.14)",
-            overflow: "hidden",
+            overflowX: "auto",
+            overflowY: "visible",
           }}
         >
           {mode === "iframe" && iframeSrc ? (

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node --conditions=react-server --import tsx src/index.ts",
+    "qa:worker": "node --conditions=react-server --import tsx src/qa/qa-control-worker.ts",
     "build": "tsc --noEmit",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"

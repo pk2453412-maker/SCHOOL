@@ -4,6 +4,7 @@ import {
   getMobileAdminDashboard,
   getMobileEmployeeDashboard,
   getMobileParentDashboard,
+  getMobilePrincipalDashboard,
   getMobileStudentDashboard,
   getMobileTeacherDashboard,
 } from "@/server/mobile/mobile-dashboards.service";
@@ -33,6 +34,8 @@ export async function GET(
         return successResponse(await getMobileEmployeeDashboard());
       case "admin":
         return successResponse(await getMobileAdminDashboard());
+      case "principal":
+        return successResponse(await getMobilePrincipalDashboard());
       default:
         return errorResponse("NOT_FOUND", "Unknown mobile dashboard workspace.", 404);
     }

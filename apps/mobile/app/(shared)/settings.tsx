@@ -1,9 +1,35 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Bell, Check, Fingerprint, Globe, Layers, Moon, Shield, Smartphone, Trash2, Wifi } from "lucide-react-native";
+import {
+  Bell,
+  Building2,
+  Fingerprint,
+  HelpCircle,
+  Layers,
+  LogOut,
+  Shield,
+  Smartphone,
+  Trash2,
+  Wifi,
+} from "lucide-react-native";
 import { getMobilePublicEnvironment } from "@/config/public-env";
+import {
+  AppHeader,
+  AppScreen,
+  AppText,
+  Avatar,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  SectionHeader,
+  SegmentedControl,
+  SurfaceGroup,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
+import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import {
   checkBiometricAvailability,
   promptBiometricUnlock,
@@ -12,12 +38,10 @@ import {
 import { clearTemporaryPrivateDocuments } from "@/storage/file-manager";
 import { useAuthStore } from "@/stores/auth.store";
 import { usePreferencesStore, type ThemePreference } from "@/stores/preferences.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { AppButton, AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
 
 export default function MobileSettingsScreen() {
   const router = useRouter();
-  const { colors, radius } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
 
@@ -30,9 +54,14 @@ export default function MobileSettingsScreen() {
   const biometricEnabled = usePreferencesStore((s) => s.biometricLockEnabled);
   const setBiometricEnabled = usePreferencesStore((s) => s.setBiometricLockEnabled);
 
-  const [bioInfo, setBioInfo] = useState<BiometricAvailability>({ supported: false, enrolled: false, types: [] });
+  const [bioInfo, setBioInfo] = useState<BiometricAvailability>({
+    supported: false,
+    enrolled: false,
+    types: [],
+  });
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const env = getMobilePublicEnvironment();
+  const isDevMode = __DEV__ || env.appEnv === "development" || env.appEnv === "test";
 
   useEffect(() => {
     void checkBiometricAvailability().then(setBioInfo);
@@ -41,166 +70,173 @@ export default function MobileSettingsScreen() {
   const handleToggleBiometric = async () => {
     if (biometricEnabled) {
       setBiometricEnabled(false);
-      setStatusMessage("Local biometric app lock disabled.");
+      setStatusMessage("Biometric lock disabled.");
       return;
     }
     if (!bootstrap?.capabilities.mobilePolicy.biometricLockAllowed) {
-      setStatusMessage("Biometric app lock is disabled by school mobile policy.");
+      setStatusMessage("Disabled by school policy.");
       return;
     }
-    const res = await promptBiometricUnlock("Enable Arclivo biometric app lock");
+    const res = await promptBiometricUnlock("Enable biometric app lock");
     if (res.success) {
       setBiometricEnabled(true);
-      setStatusMessage("Local biometric lock enabled. No biometric data leaves your device.");
+      setStatusMessage("Biometric lock enabled.");
     } else {
-      setStatusMessage(res.error ?? "Biometric enrollment is required on this device.");
+      setStatusMessage(res.error ?? "Device biometric enrollment required.");
     }
   };
 
   return (
-    <AppScreen header={<AppHeader title="App Preferences & Privacy" showBack />}>
+    <AppScreen header={<AppHeader title={t("Settings")} showBack />}>
       {statusMessage ? (
-        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accent }}>{statusMessage}</Text>
+        <Toast message={statusMessage} tone="info" onDismiss={() => setStatusMessage(null)} />
       ) : null}
 
-      <AppCard
-        title={bootstrap?.user.fullName ?? "Account"}
-        subtitle={`${bootstrap?.school.name ?? "Arclivo"} • App v${env.appVersion} (${env.appEnv})`}
-      >
-        <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-          Session credentials use OS SecureStore only. Analytics/ad trackers remain disabled.
-        </Text>
-      </AppCard>
-
-      <AppCard title={t("Language")} subtitle="English, Hindi, or school default">
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {[
-            { label: "School Default", val: null as "en" | "hi" | null },
-            { label: "English", val: "en" as const },
-            { label: "हिंदी (Hindi)", val: "hi" as const },
-          ].map((opt) => {
-            const active = language === opt.val;
-            return (
-              <Pressable
-                key={String(opt.val)}
-                onPress={() => setLanguage(opt.val)}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  borderWidth: 1,
-                  borderColor: active ? colors.accent : colors.border,
-                  backgroundColor: active ? colors.accentSoft : colors.card,
-                  borderRadius: radius.pill,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                }}
-              >
-                <Globe size={14} color={active ? colors.accent : colors.textSecondary} />
-                <Text style={{ fontSize: 12, fontWeight: "700", color: colors.text }}>{opt.label}</Text>
-                {active ? <Check size={14} color={colors.accent} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      </AppCard>
-
-      <AppCard title="Theme Mode">
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {(["system", "light", "dark"] as ThemePreference[]).map((mode) => {
-            const active = themeMode === mode;
-            return (
-              <Pressable
-                key={mode}
-                onPress={() => setThemeMode(mode)}
-                style={{
-                  flex: 1,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                  borderWidth: 1,
-                  borderColor: active ? colors.accent : colors.border,
-                  backgroundColor: active ? colors.accentSoft : colors.card,
-                  borderRadius: radius.md,
-                  paddingVertical: 10,
-                }}
-              >
-                <Moon size={14} color={active ? colors.accent : colors.textSecondary} />
-                <Text style={{ fontSize: 12, fontWeight: "700", color: colors.text, textTransform: "capitalize" }}>
-                  {mode}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </AppCard>
-
-      <AppCard
-        title={t("Low bandwidth mode")}
-        subtitle="Disables auto-video preload and optimizes transfers on slower networks."
-      >
-        <AppButton
-          label={lowBandwidth ? "Low-Bandwidth Mode: ON" : "Low-Bandwidth Mode: OFF"}
-          variant={lowBandwidth ? "primary" : "secondary"}
-          onPress={() => setLowBandwidth(!lowBandwidth)}
-          icon={<Wifi size={15} color={lowBandwidth ? colors.accentForeground : colors.text} />}
-        />
-      </AppCard>
-
-      <AppCard
-        title={t("Biometric lock")}
-        subtitle={
-          bioInfo.supported && bioInfo.enrolled
-            ? `Available: ${bioInfo.types.join(", ") || "Device Biometric"}`
-            : "Requires OS biometric/passcode setup on a physical device."
-        }
-      >
-        <AppButton
-          label={biometricEnabled ? "Biometric Lock: ENABLED" : "Enable Biometric App Lock"}
-          variant={biometricEnabled ? "primary" : "secondary"}
-          onPress={handleToggleBiometric}
-          icon={<Fingerprint size={15} color={biometricEnabled ? colors.accentForeground : colors.text} />}
-        />
-      </AppCard>
-
-      <AppCard title="Storage, Sync & Account Tools">
-        <View style={{ gap: 8 }}>
-          <AppButton
-            label="Notification Preferences & Push"
-            variant="secondary"
-            onPress={() => router.push("/(shared)/notification-preferences")}
-            icon={<Bell size={15} color={colors.text} />}
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title={t("Account")} />
+        <SurfaceGroup>
+          <ListRow
+            title={bootstrap?.user.fullName ?? t("Account")}
+            subtitle={bootstrap?.school.name ?? env.appName}
+            leading={<Avatar name={bootstrap?.user.fullName ?? "AR"} size={36} />}
           />
-          <AppButton
-            label="Active Device Sessions & Security"
-            variant="secondary"
+          <ListRow
+            title={t("Security")}
+            leading={<Shield size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
             onPress={() => router.push("/(shared)/security")}
-            icon={<Shield size={15} color={colors.text} />}
           />
-          <AppButton
-            label="Offline Draft Queue"
-            variant="secondary"
+          <ListRow
+            title={t("Workspaces & Context")}
+            leading={<Building2 size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            showDivider={false}
+            onPress={() => router.push("/(workspace)/select")}
+          />
+        </SurfaceGroup>
+      </View>
+
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title={t("Preferences")} />
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="micro" tone="secondary">
+            {t("Language")}
+          </AppText>
+          <SegmentedControl<"auto" | "en" | "hi">
+            value={language ?? "auto"}
+            onChange={(next) => setLanguage(next === "auto" ? null : next)}
+            options={[
+              { value: "auto", label: t("Default") },
+              { value: "en", label: "English" },
+              { value: "hi", label: "हिंदी" },
+            ]}
+          />
+        </View>
+
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="micro" tone="secondary">
+            {t("Appearance")}
+          </AppText>
+          <SegmentedControl<ThemePreference>
+            value={themeMode}
+            onChange={setThemeMode}
+            options={[
+              { value: "system", label: t("System") },
+              { value: "light", label: t("Light") },
+              { value: "dark", label: t("Dark") },
+            ]}
+          />
+        </View>
+
+        <SurfaceGroup>
+          <ListRow
+            title={t("Notifications")}
+            leading={<Bell size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(shared)/notification-preferences")}
+          />
+          <ListRow
+            title={t("Low bandwidth mode")}
+            leading={<Wifi size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            trailing={
+              <Switch
+                accessibilityLabel={t("Low bandwidth mode")}
+                value={lowBandwidth}
+                onValueChange={setLowBandwidth}
+              />
+            }
+          />
+          <ListRow
+            title={t("Biometric lock")}
+            subtitle={bioInfo.supported && bioInfo.enrolled ? bioInfo.types.join(", ") : undefined}
+            leading={<Fingerprint size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            trailing={
+              <Switch
+                accessibilityLabel={t("Biometric lock")}
+                value={biometricEnabled}
+                onValueChange={() => void handleToggleBiometric()}
+              />
+            }
+          />
+          <ListRow
+            title={t("Offline queue")}
+            leading={<Layers size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            showDivider={false}
             onPress={() => router.push("/(shared)/offline-queue")}
-            icon={<Layers size={15} color={colors.text} />}
           />
-          <AppButton
-            label="Clear Temporary Downloaded Files"
-            variant="outline"
+        </SurfaceGroup>
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title={t("Support")} />
+        <SurfaceGroup>
+          <ListRow
+            title={t("Clear Downloaded Cache")}
+            leading={<Trash2 size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
             onPress={async () => {
               await clearTemporaryPrivateDocuments();
-              setStatusMessage("Temporary downloaded documents removed from device cache.");
+              setStatusMessage("Temporary downloaded files cleared.");
             }}
-            icon={<Trash2 size={15} color={colors.accent} />}
           />
-          <AppButton
-            label="Privacy Policy & Support"
-            variant="ghost"
+          <ListRow
+            title="Privacy & Help"
+            leading={<HelpCircle size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
             onPress={() => void Linking.openURL(`${env.portalBaseUrl}/privacy-policy`)}
-            icon={<Smartphone size={15} color={colors.textSecondary} />}
           />
-        </View>
-      </AppCard>
+          <ListRow
+            title="Version"
+            showDivider={isDevMode}
+            trailing={<AppText variant="micro" tone="secondary" tabular>v{env.appVersion}</AppText>}
+          />
+          {isDevMode ? (
+            <ListRow
+              title={t("Developer Diagnostics")}
+              leading={<Smartphone size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              showDivider={false}
+              onPress={() => router.push("/(shared)/dev-diagnostics")}
+            />
+          ) : null}
+        </SurfaceGroup>
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title={t("Session")} />
+        <SurfaceGroup>
+          <ListRow
+            title={t("Sign out")}
+            destructive
+            leading={<LogOut size={17} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />}
+            showDivider={false}
+            onPress={async () => {
+              await performSecureLogout();
+              router.replace(getFallbackRouteForUnauthenticated());
+            }}
+          />
+        </SurfaceGroup>
+      </View>
     </AppScreen>
   );
 }

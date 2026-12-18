@@ -1,13 +1,17 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { DocumentViewer } from "@/components/forms/media-security-widgets";
-import { AppErrorState } from "@/components/feedback/states";
-import { AppHeader, AppScreen } from "@/components/ui/primitives";
-import { useAppTheme } from "@/theme/ThemeProvider";
+import {
+  AppScreen,
+  AppText,
+  ErrorState,
+  ScreenHeader,
+  useAppTheme,
+} from "@/design-system";
 
 export default function DocumentViewerScreen() {
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { title, path, mimeType, sensitive } = useLocalSearchParams<{
     title?: string;
     path?: string;
@@ -16,20 +20,20 @@ export default function DocumentViewerScreen() {
   }>();
 
   return (
-    <AppScreen header={<AppHeader title={title ?? "Secure Document"} showBack />}>
+    <AppScreen header={<ScreenHeader title={title ?? "Document"} showBack />}>
       {!path || !path.startsWith("/api/v1/") ? (
-        <AppErrorState message="Document path is invalid or outside authorized ERP storage routes." />
+        <ErrorState title="Document unavailable" message="Invalid storage path." />
       ) : (
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: spacing.md }}>
           <DocumentViewer
             title={title ?? "Document"}
             path={path}
             mimeType={mimeType ?? "application/pdf"}
             sensitive={sensitive !== "0"}
           />
-          <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>
-            Private files are streamed only after server-side permission and tenant checks, saved into temporary app-private storage, and purged automatically on sign-out.
-          </Text>
+          <AppText variant="micro" tone="secondary">
+            Files are streamed with permission checks and purged from temporary cache on sign-out.
+          </AppText>
         </View>
       )}
     </AppScreen>

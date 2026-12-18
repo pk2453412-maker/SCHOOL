@@ -1,17 +1,29 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  EmptyState,
+  ListRow,
+  ListSkeleton,
+  ScreenHeader,
+  SecondaryButton,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 export default function ParentMeetingsScreen() {
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
+  const { spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
   const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
@@ -50,7 +62,7 @@ export default function ParentMeetingsScreen() {
       }),
     onSuccess: () => {
       setNote("");
-      setNotice("Meeting request submitted to teacher.");
+      setNotice("Meeting requested.");
       void queryClient.invalidateQueries({ queryKey: ["parent-meetings"] });
     },
     onError: (err) => setNotice(err instanceof MobileApiError ? err.message : "Booking failed."),
@@ -60,16 +72,19 @@ export default function ParentMeetingsScreen() {
     mutationFn: (bookingId: string) =>
       mobileApi.del(`/api/v1/school/self-service/parent/meetings/${bookingId}`, {}),
     onSuccess: () => {
-      setNotice("Meeting booking cancelled.");
+      setNotice("Booking cancelled.");
       void queryClient.invalidateQueries({ queryKey: ["parent-meetings"] });
     },
   });
+
+  const slots = query.data?.availableSlots ?? [];
+  const bookings = query.data?.bookings ?? [];
 
   return (
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<AppHeader title="Parent-Teacher Meetings" showBack />}
+      header={<ScreenHeader title="Parent-Teacher Meetings" showBack />}
     >
       <ChildSwitcher
         childrenList={childrenList}
@@ -77,70 +92,75 @@ export default function ParentMeetingsScreen() {
         onSelectChild={setSelectedChildId}
       />
 
-      {notice ? (
-        <Text style={{ fontSize: 13, fontWeight: "600", color: colors.accent }}>{notice}</Text>
-      ) : null}
+      <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
 
-      <AppInput
-        label="Discussion Note for Teacher (Optional)"
+      <TextInputField
+        label="Discussion note (optional)"
         value={note}
         onChangeText={setNote}
-        placeholder="e.g., Mathematics progress check"
+        placeholder="Topic to discuss"
       />
 
       {query.isLoading ? (
-        <AppSkeleton lines={4} height={44} />
+        <ListSkeleton rows={4} />
       ) : query.isError ? (
-        <AppErrorState message="Could not load parent-teacher meeting schedule." />
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
-        <View style={{ gap: 14 }}>
-          <AppCard title="Available Teacher Slots">
-            {!(query.data?.availableSlots?.length ?? 0) ? (
-              <AppEmptyState
-                title="No open slots right now"
-                description="Teachers publish available parent conference windows here when open for booking."
-              />
+        <View style={{ gap: spacing.lg }}>
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Available slots" />
+            {slots.length === 0 ? (
+              <EmptyState title="No open PTM slots right now" />
             ) : (
-              query.data!.availableSlots!.map((slot) => (
-                <AppCard
-                  key={slot.id}
-                  title={slot.teacherName}
-                  subtitle={`${slot.subjectName ?? "Class Advisor"} • ${new Date(slot.startsAt).toLocaleString()}`}
-                >
-                  <AppButton
-                    label="Request This Time"
-                    variant="secondary"
-                    loading={bookSlot.isPending}
-                    onPress={() => bookSlot.mutate(slot.id)}
+              <SurfaceGroup>
+                {slots.map((slot, idx) => (
+                  <ListRow
+                    key={slot.id}
+                    title={slot.teacherName}
+                    subtitle={`${slot.subjectName ?? "Advisor"} · ${new Date(slot.startsAt).toLocaleString()}`}
+                    trailing={
+                      <SecondaryButton
+                        label="Book"
+                        compact
+                        loading={bookSlot.isPending}
+                        onPress={() => bookSlot.mutate(slot.id)}
+                      />
+                    }
+                    showDivider={idx < slots.length - 1}
                   />
-                </AppCard>
-              ))
+                ))}
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
 
-          <AppCard title="Your Scheduled Meetings">
-            {!(query.data?.bookings?.length ?? 0) ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                No parent-teacher meeting bookings recorded.
-              </Text>
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Scheduled" />
+            {bookings.length === 0 ? (
+              <EmptyState title="No bookings yet" />
             ) : (
-              query.data!.bookings!.map((b) => (
-                <AppCard
-                  key={b.id}
-                  title={b.teacherName}
-                  subtitle={`${new Date(b.startsAt).toLocaleString()} • ${b.status}`}
-                >
-                  {b.status === "PENDING" || b.status === "CONFIRMED" ? (
-                    <AppButton
-                      label="Cancel Booking"
-                      variant="outline"
-                      onPress={() => cancelBooking.mutate(b.id)}
-                    />
-                  ) : null}
-                </AppCard>
-              ))
+              <SurfaceGroup>
+                {bookings.map((b, idx) => (
+                  <ListRow
+                    key={b.id}
+                    title={b.teacherName}
+                    subtitle={new Date(b.startsAt).toLocaleString()}
+                    trailing={
+                      b.status === "PENDING" || b.status === "CONFIRMED" ? (
+                        <SecondaryButton
+                          label="Cancel"
+                          compact
+                          onPress={() => cancelBooking.mutate(b.id)}
+                        />
+                      ) : (
+                        <StatusIndicator label={b.status} tone="neutral" showIcon={false} />
+                      )
+                    }
+                    showDivider={idx < bookings.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
             )}
-          </AppCard>
+          </View>
         </View>
       )}
     </AppScreen>

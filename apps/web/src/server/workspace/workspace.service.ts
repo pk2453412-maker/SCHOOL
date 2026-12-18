@@ -21,6 +21,10 @@ import {
   resolveAuthorizedERPNavigation,
   type NavigationResolutionSection,
 } from "@/features/navigation/erp-module-registry";
+import type {
+  SchoolWebsiteSidebarSummary,
+  SchoolWebsiteStatusCode,
+} from "@/features/workspace/workspace-types";
 import type { AuthorizationGrant } from "@arclivo/permissions";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
 
@@ -133,6 +137,7 @@ export interface ResolvedSchoolWorkspaceReady {
     status: string | null;
     renewsAt: string | null;
   };
+  websiteSummary?: SchoolWebsiteSidebarSummary;
   noAuthorizedBranch: boolean;
 }
 
@@ -395,6 +400,39 @@ export async function resolveSchoolWorkspaceContext(options?: {
           },
         });
 
+        const [websiteRow, domainRows] = await Promise.all([
+          tx.website
+            .findUnique({
+              where: { schoolId: school.id },
+              select: {
+                id: true,
+                name: true,
+                draftVersion: true,
+                publicationStatus: true,
+                publishedReleaseId: true,
+                publishedAt: true,
+                updatedAt: true,
+                _count: { select: { pages: true, releases: true } },
+              },
+            })
+            .catch(() => null),
+          tx.domain
+            .findMany({
+              where: { schoolId: school.id, archivedAt: null },
+              select: {
+                normalizedHostname: true,
+                isPrimary: true,
+                routingStatus: true,
+                lifecycleStatus: true,
+                verificationStatus: true,
+                dnsStatus: true,
+                certificateStatus: true,
+              },
+              orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+            })
+            .catch(() => []),
+        ]);
+
         // Determine authorized branches strictly from RBAC + BranchMembership
         const preliminaryPerms = buildEffectivePermissionSets(
           authSummary.grants,
@@ -531,6 +569,74 @@ export async function resolveSchoolWorkspaceContext(options?: {
           .map((row) => row.module_key)
           .filter((key) => validModuleKeys.has(key));
 
+        const pagesCount = websiteRow?._count.pages ?? 0;
+        const releasesCount = websiteRow?._count.releases ?? 0;
+        const hasWebsite = Boolean(websiteRow && (pagesCount > 0 || releasesCount > 0 || websiteRow.publishedReleaseId));
+        const activeDomain =
+          domainRows.find((d) => d.isPrimary && d.routingStatus === "ACTIVE") ??
+          domainRows.find((d) => d.routingStatus === "ACTIVE") ??
+          null;
+        const primaryDomain =
+          domainRows.find((d) => d.isPrimary) ?? domainRows[0] ?? null;
+        const domainPending =
+          domainRows.length === 0 ||
+          !activeDomain ||
+          Boolean(primaryDomain && primaryDomain.routingStatus !== "ACTIVE");
+        const isPublished =
+          websiteRow?.publicationStatus === "PUBLISHED" && Boolean(websiteRow.publishedReleaseId);
+
+        let latestDraftVersionMatchesPublished = true;
+        if (isPublished && websiteRow?.publishedReleaseId) {
+          const pubRel = await tx.websiteRelease
+            .findUnique({
+              where: { id: websiteRow.publishedReleaseId },
+              select: { publishedAt: true, createdAt: true },
+            })
+            .catch(() => null);
+          const compareAnchor = pubRel?.publishedAt ?? websiteRow.publishedAt ?? pubRel?.createdAt;
+          if (compareAnchor && websiteRow.updatedAt.getTime() > compareAnchor.getTime() + 2000) {
+            latestDraftVersionMatchesPublished = false;
+          }
+        }
+
+        let websiteStatusCode: SchoolWebsiteStatusCode = "NOT_CREATED";
+        let websiteStatusLabel = "Not created";
+        if (!hasWebsite) {
+          websiteStatusCode = "NOT_CREATED";
+          websiteStatusLabel = "Not created";
+        } else if (isPublished && !activeDomain) {
+          websiteStatusCode = "DOMAIN_PENDING";
+          websiteStatusLabel = "Domain configuration pending";
+        } else if (isPublished && !latestDraftVersionMatchesPublished) {
+          websiteStatusCode = "UNPUBLISHED_CHANGES";
+          websiteStatusLabel = "Unpublished changes";
+        } else if (isPublished) {
+          websiteStatusCode = "PUBLISHED";
+          websiteStatusLabel = "Published";
+        } else {
+          websiteStatusCode = "DRAFT";
+          websiteStatusLabel = "Draft";
+        }
+
+        const liveUrl =
+          isPublished && activeDomain
+            ? process.env.NODE_ENV === "development"
+              ? `http://${activeDomain.normalizedHostname}:3000`
+              : `https://${activeDomain.normalizedHostname}`
+            : null;
+
+        const websiteSummary: SchoolWebsiteSidebarSummary = {
+          hasWebsite,
+          websiteId: websiteRow?.id ?? null,
+          websiteName: websiteRow?.name ?? null,
+          status: websiteStatusCode,
+          statusLabel: websiteStatusLabel,
+          domainPending,
+          liveUrl,
+          primaryHostname: primaryDomain?.normalizedHostname ?? null,
+          pagesCount,
+        };
+
         const shortName =
           school.name.length <= 24 ? school.name : `${school.name.slice(0, 22).trim()}...`;
 
@@ -582,7 +688,7 @@ export async function resolveSchoolWorkspaceContext(options?: {
             tagline: school.profile?.legalName ?? null,
             boardAffiliation: school.profile?.educationBoard ?? null,
             mediumOfInstruction: regional.locale.toUpperCase(),
-            websiteUrl: null,
+            websiteUrl: liveUrl,
           },
           currentBranch,
           authorizedBranches,
@@ -612,6 +718,7 @@ export async function resolveSchoolWorkspaceContext(options?: {
               ? activeSubscription.currentPeriodEnd.toISOString()
               : null,
           },
+          websiteSummary,
           noAuthorizedBranch,
         };
       },

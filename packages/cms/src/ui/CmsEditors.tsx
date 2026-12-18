@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, FileText, ImagePlus, Search, Users } from "lucide-react";
+import { CalendarDays, Eye, FileText, Grid, ImagePlus, List, Search, Users } from "lucide-react";
 import type { WebsiteCmsCollectionKey, WebsiteCmsDataSourceConfig } from "@arclivo/website-builder";
 import { plainTextToRichTextDocument } from "../rich-text";
 import type { CmsApprovalStatus, CmsContentEntryRecord, RichTextDocument } from "../types";
@@ -12,22 +12,45 @@ export function CMSContentTable({
   entries,
   onSelect,
   onFilterStatus,
+  onBulkStatusChange,
 }: {
   entries: readonly CmsContentEntryRecord[];
   onSelect?: (entry: CmsContentEntryRecord) => void;
   onFilterStatus?: (status: CmsApprovalStatus | "ALL") => void;
+  onBulkStatusChange?: (ids: string[], status: CmsApprovalStatus) => Promise<void> | void;
 }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<CmsApprovalStatus | "ALL">("ALL");
+  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [previewEntry, setPreviewEntry] = useState<CmsContentEntryRecord | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter((e) => {
       if (status !== "ALL" && e.status !== status) return false;
       if (!q) return true;
-      return `${e.title} ${e.slug ?? ""} ${e.moduleKey} ${e.locale}`.toLowerCase().includes(q);
+      return `${e.title} ${e.slug ?? ""} ${e.moduleKey} ${e.locale} ${e.summary ?? ""}`.toLowerCase().includes(q);
     });
   }, [entries, search, status]);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleBulk = async (targetStatus: CmsApprovalStatus) => {
+    if (!onBulkStatusChange || selectedIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await onBulkStatusChange(selectedIds, targetStatus);
+      setSelectedIds([]);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
@@ -43,69 +66,247 @@ export function CMSContentTable({
             className="h-9 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs"
           />
         </div>
-        <select
-          value={status}
-          onChange={(e) => {
-            const val = e.target.value as CmsApprovalStatus | "ALL";
-            setStatus(val);
-            onFilterStatus?.(val);
-          }}
-          aria-label="Filter by approval status"
-          className="h-9 rounded-md border border-border bg-background px-2.5 text-xs"
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="DRAFT">DRAFT</option>
-          <option value="IN_REVIEW">IN_REVIEW</option>
-          <option value="CHANGES_REQUESTED">CHANGES_REQUESTED</option>
-          <option value="APPROVED">APPROVED</option>
-          <option value="ARCHIVED">ARCHIVED</option>
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={status}
+            onChange={(e) => {
+              const val = e.target.value as CmsApprovalStatus | "ALL";
+              setStatus(val);
+              onFilterStatus?.(val);
+            }}
+            aria-label="Filter by approval status"
+            className="h-9 rounded-md border border-border bg-background px-2.5 text-xs"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="IN_REVIEW">IN_REVIEW</option>
+            <option value="CHANGES_REQUESTED">CHANGES_REQUESTED</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="ARCHIVED">ARCHIVED</option>
+          </select>
+          <div className="inline-flex rounded-md border border-border bg-background p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              aria-label="Table view"
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 ${viewMode === "table" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+            >
+              <List className="h-3.5 w-3.5" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              aria-label="Grid view"
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 ${viewMode === "grid" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+            >
+              <Grid className="h-3.5 w-3.5" />
+              Grid
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead>
-            <tr className="border-b border-border text-muted-foreground">
-              <th className="py-2 pr-3 font-medium">Title</th>
-              <th className="py-2 pr-3 font-medium">Module</th>
-              <th className="py-2 pr-3 font-medium">Locale</th>
-              <th className="py-2 pr-3 font-medium">Version</th>
-              <th className="py-2 pr-3 font-medium">Status</th>
-              <th className="py-2 font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="py-6 text-center text-muted-foreground">
-                  No CMS records match current filters.
-                </td>
-              </tr>
-            ) : (
-              filtered.map((entry) => (
-                <tr key={entry.id} className="border-b border-border/50">
-                  <td className="py-2 pr-3 font-medium">{entry.title}</td>
-                  <td className="py-2 pr-3 text-muted-foreground">{entry.moduleKey}</td>
-                  <td className="py-2 pr-3 uppercase text-muted-foreground">{entry.locale}</td>
-                  <td className="py-2 pr-3">v{entry.currentVersion}</td>
-                  <td className="py-2 pr-3"><ContentStatus status={entry.status} /></td>
-                  <td className="py-2">
-                    {onSelect ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelect(entry)}
-                        className="rounded border border-border px-2 py-1 hover:bg-muted"
-                      >
-                        Manage
-                      </button>
+      {onBulkStatusChange && selectedIds.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
+          <span className="font-medium">{selectedIds.length} entry item(s) selected</span>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulk("APPROVED")}
+              className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700"
+            >
+              Approve &amp; Publish
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulk("DRAFT")}
+              className="rounded border border-border bg-background px-2.5 py-1 hover:bg-muted"
+            >
+              Move to Draft
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulk("ARCHIVED")}
+              className="rounded border border-border bg-background px-2.5 py-1 hover:bg-muted"
+            >
+              Archive
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {viewMode === "grid" ? (
+        filtered.length === 0 ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">No CMS records match current filters.</div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((entry) => (
+              <div key={entry.id} className="rounded-lg border border-border p-3 space-y-2 bg-background">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    {onBulkStatusChange ? (
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(entry.id)}
+                        onChange={() => toggleSelect(entry.id)}
+                        aria-label={`Select ${entry.title}`}
+                        className="mt-1"
+                      />
                     ) : null}
+                    <div className="min-w-0">
+                      <div className="font-semibold text-xs truncate">{entry.title}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {entry.moduleKey} · {entry.locale.toUpperCase()} · v{entry.currentVersion}
+                      </div>
+                    </div>
+                  </div>
+                  <ContentStatus status={entry.status} />
+                </div>
+                {entry.summary ? (
+                  <p className="text-[11.5px] text-muted-foreground line-clamp-2">{entry.summary}</p>
+                ) : null}
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewEntry(entry)}
+                    className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] hover:bg-muted"
+                  >
+                    <Eye className="h-3 w-3" />
+                    Preview
+                  </button>
+                  {onSelect ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelect(entry)}
+                      className="rounded bg-primary px-2 py-1 text-[11px] text-primary-foreground hover:opacity-95"
+                    >
+                      Manage
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-border text-muted-foreground">
+                {onBulkStatusChange ? <th className="py-2 pr-2 font-medium w-8"></th> : null}
+                <th className="py-2 pr-3 font-medium">Title</th>
+                <th className="py-2 pr-3 font-medium">Module</th>
+                <th className="py-2 pr-3 font-medium">Locale</th>
+                <th className="py-2 pr-3 font-medium">Version</th>
+                <th className="py-2 pr-3 font-medium">Status</th>
+                <th className="py-2 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={onBulkStatusChange ? 7 : 6} className="py-6 text-center text-muted-foreground">
+                    No CMS records match current filters.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                filtered.map((entry) => (
+                  <tr key={entry.id} className="border-b border-border/50">
+                    {onBulkStatusChange ? (
+                      <td className="py-2 pr-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(entry.id)}
+                          onChange={() => toggleSelect(entry.id)}
+                          aria-label={`Select ${entry.title}`}
+                        />
+                      </td>
+                    ) : null}
+                    <td className="py-2 pr-3 font-medium">{entry.title}</td>
+                    <td className="py-2 pr-3 text-muted-foreground">{entry.moduleKey}</td>
+                    <td className="py-2 pr-3 uppercase text-muted-foreground">{entry.locale}</td>
+                    <td className="py-2 pr-3">v{entry.currentVersion}</td>
+                    <td className="py-2 pr-3"><ContentStatus status={entry.status} /></td>
+                    <td className="py-2 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEntry(entry)}
+                        className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 hover:bg-muted"
+                      >
+                        <Eye className="h-3 w-3" />
+                        Preview
+                      </button>
+                      {onSelect ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelect(entry)}
+                          className="rounded border border-border px-2 py-1 hover:bg-muted"
+                        >
+                          Manage
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {previewEntry ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Preview ${previewEntry.title}`}
+        >
+          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5 space-y-3 shadow-lg">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-xs font-medium text-muted-foreground">
+                  {previewEntry.moduleKey} · {previewEntry.locale.toUpperCase()}
+                </div>
+                <h3 className="text-base font-bold">{previewEntry.title}</h3>
+              </div>
+              <ContentStatus status={previewEntry.status} />
+            </div>
+            {previewEntry.summary ? (
+              <p className="text-sm text-muted-foreground">{previewEntry.summary}</p>
+            ) : null}
+            <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs space-y-1">
+              <div><strong>Slug:</strong> /{previewEntry.slug || "n/a"}</div>
+              <div><strong>Version:</strong> v{previewEntry.currentVersion}</div>
+              <div><strong>Live website sync:</strong> Approved entries automatically appear in sections bound to this CMS collection.</div>
+            </div>
+            <div className="flex justify-end gap-2">
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(previewEntry);
+                    setPreviewEntry(null);
+                  }}
+                  className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+                >
+                  Open in Editor
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setPreviewEntry(null)}
+                className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,100 @@
+import { z } from "zod";
+
+export const QA_PROFILE_IDS = [
+  "visual-primitives",
+  "student-documents",
+  "website-builder",
+  "accessibility-source",
+  "mobile-foundation",
+] as const;
+
+export type QaProfileId = (typeof QA_PROFILE_IDS)[number];
+
+export interface QaExecutionProfile {
+  id: QaProfileId;
+  name: string;
+  description: string;
+  testType: "VISUAL_FOUNDATION" | "DOCUMENT" | "WEBSITE_SOURCE" | "ACCESSIBILITY_SOURCE" | "MOBILE_SOURCE";
+  configPath: string;
+  expectedArtifactTypes: readonly string[];
+  resourceProfile: "standard" | "document-rendering";
+  expectedDurationMinutes: number;
+  requiresIsolatedEnvironment: true;
+}
+
+const profiles: readonly QaExecutionProfile[] = [
+  {
+    id: "visual-primitives",
+    name: "Visual QA foundations",
+    description: "Layout inspection, viewport registry, screenshot comparison, and baseline policy checks.",
+    testType: "VISUAL_FOUNDATION",
+    configPath: "vitest.visual.config.ts",
+    expectedArtifactTypes: ["JSON"],
+    resourceProfile: "standard",
+    expectedDurationMinutes: 2,
+    requiresIsolatedEnvironment: true,
+  },
+  {
+    id: "student-documents",
+    name: "Fictional student documents",
+    description: "Generate and structurally validate the registered student ID and certificate PDFs and PNG previews.",
+    testType: "DOCUMENT",
+    configPath: "vitest.documents.config.ts",
+    expectedArtifactTypes: ["PDF", "PNG", "JSON"],
+    resourceProfile: "document-rendering",
+    expectedDurationMinutes: 3,
+    requiresIsolatedEnvironment: true,
+  },
+  {
+    id: "website-builder",
+    name: "Website builder source suite",
+    description: "Run the existing website builder registry, renderer, responsive, and accessibility source tests.",
+    testType: "WEBSITE_SOURCE",
+    configPath: "packages/website-builder/vitest.config.ts",
+    expectedArtifactTypes: ["JSON"],
+    resourceProfile: "standard",
+    expectedDurationMinutes: 4,
+    requiresIsolatedEnvironment: true,
+  },
+  {
+    id: "accessibility-source",
+    name: "Accessibility source checks",
+    description: "Run the existing automated renderer and accessibility source test file.",
+    testType: "ACCESSIBILITY_SOURCE",
+    configPath: "vitest.accessibility.config.ts",
+    expectedArtifactTypes: ["JSON"],
+    resourceProfile: "standard",
+    expectedDurationMinutes: 2,
+    requiresIsolatedEnvironment: true,
+  },
+  {
+    id: "mobile-foundation",
+    name: "Mobile app architecture and security suite",
+    description: "Run the Expo mobile environment, API client, session state machine, RBAC navigation, cache isolation, and localization tests.",
+    testType: "MOBILE_SOURCE",
+    configPath: "apps/mobile/vitest.config.ts",
+    expectedArtifactTypes: ["JSON"],
+    resourceProfile: "standard",
+    expectedDurationMinutes: 2,
+    requiresIsolatedEnvironment: true,
+  },
+];
+
+const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+
+export const qaProfileRequestSchema = z.object({
+  profileId: z.enum(QA_PROFILE_IDS),
+  idempotencyKey: z.string().uuid(),
+}).strict();
+
+export function listQaExecutionProfiles() {
+  return profiles.map((profile) => ({ ...profile, knownTestCount: null as number | null }));
+}
+
+export function getQaExecutionProfile(value: string): QaExecutionProfile | null {
+  return byId.get(value as QaProfileId) ?? null;
+}
+
+export function isQaProfileId(value: string): value is QaProfileId {
+  return byId.has(value as QaProfileId);
+}

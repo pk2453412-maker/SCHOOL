@@ -52,17 +52,25 @@ export async function recordPublicWebsitePageView(input: {
 export async function getWebsiteAnalyticsDashboardData(websiteId: string, days = 30) {
   const safeDays = Math.min(365, Math.max(1, Math.floor(days)));
   const since = new Date(Date.now() - safeDays * 86400_000).toISOString().slice(0, 10);
+  const prevSince = new Date(Date.now() - safeDays * 2 * 86400_000).toISOString().slice(0, 10);
 
   return runAuthorizedWebsiteTx(
     websiteId,
     { schoolPermission: "school.website.view_analytics", platformPermission: "platform.websites.view_analytics" },
     async (tx, ctx) => {
-      const [rows, enquiryCounts, appCounts, contactCounts, perfRows] = await Promise.all([
-        tx.$queryRaw<Array<{ page_path: string; device_category: string; page_views: number; enquiry_submissions: number; contact_submissions: number }>>`
-          SELECT "page_path", "device_category", "page_views", "enquiry_submissions", "contact_submissions"
+      const [rows, prevRows, enquiryCounts, appCounts, contactCounts, perfRows] = await Promise.all([
+        tx.$queryRaw<Array<{ metric_date: Date | string; page_path: string; device_category: string; referrer_domain: string | null; page_views: number; enquiry_submissions: number; contact_submissions: number }>>`
+          SELECT "metric_date", "page_path", "device_category", "referrer_domain", "page_views", "enquiry_submissions", "contact_submissions"
           FROM "website_analytics_daily"
           WHERE "school_id" = ${ctx.schoolId}::uuid AND "website_id" = ${ctx.websiteId}::uuid AND "metric_date" >= ${since}::date
+          ORDER BY "metric_date" ASC
         `.catch(() => []),
+        tx.$queryRaw<Array<{ cnt: bigint }>>`
+          SELECT COALESCE(SUM("page_views"), 0)::bigint AS cnt
+          FROM "website_analytics_daily"
+          WHERE "school_id" = ${ctx.schoolId}::uuid AND "website_id" = ${ctx.websiteId}::uuid
+            AND "metric_date" >= ${prevSince}::date AND "metric_date" < ${since}::date
+        `.catch(() => [{ cnt: 0n }]),
         tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS cnt FROM "admission_enquiries" WHERE "school_id" = ${ctx.schoolId}::uuid AND "created_at" >= ${since}::date`.catch(() => [{ cnt: 0n }]),
         tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS cnt FROM "admission_applications" WHERE "school_id" = ${ctx.schoolId}::uuid AND "submitted_at" >= ${since}::date`.catch(() => [{ cnt: 0n }]),
         tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS cnt FROM "contact_enquiries" WHERE "school_id" = ${ctx.schoolId}::uuid AND "created_at" >= ${since}::date`.catch(() => [{ cnt: 0n }]),
@@ -73,25 +81,76 @@ export async function getWebsiteAnalyticsDashboardData(websiteId: string, days =
         `.catch(() => []),
       ]);
 
-      const summary = summarizeDailyAnalyticsRows(
-        rows.map((r) => ({
-          pagePath: r.page_path,
-          deviceCategory: r.device_category,
-          pageViews: Number(r.page_views ?? 0),
-          enquirySubmissions: Number(r.enquiry_submissions ?? 0),
-          contactSubmissions: Number(r.contact_submissions ?? 0),
-        })),
-      );
+      const normalizedRows = rows.map((r) => ({
+        date:
+          r.metric_date instanceof Date
+            ? r.metric_date.toISOString().slice(0, 10)
+            : String(r.metric_date ?? "").slice(0, 10),
+        pagePath: r.page_path,
+        deviceCategory: r.device_category,
+        referrerDomain: r.referrer_domain,
+        pageViews: Number(r.page_views ?? 0),
+        enquirySubmissions: Number(r.enquiry_submissions ?? 0),
+        contactSubmissions: Number(r.contact_submissions ?? 0),
+      }));
+
+      const summary = summarizeDailyAnalyticsRows(normalizedRows);
 
       // Fill genuine aggregate form intake totals without fabricating non-collected pageviews
       summary.totalEnquirySubmissions = Number(enquiryCounts[0]?.cnt ?? 0);
       summary.totalContactSubmissions = Number(contactCounts[0]?.cnt ?? 0);
+
+      let admissionPageViews = 0;
+      let contactPageViews = 0;
+      let schoolAppViews = 0;
+      const referrerTotals = new Map<string, number>();
+      const dailyTotals = new Map<string, { pageViews: number; formSubmissions: number }>();
+
+      for (const row of normalizedRows) {
+        if (row.pagePath.includes("admission") || row.pagePath.includes("application")) {
+          admissionPageViews += row.pageViews;
+        }
+        if (row.pagePath.includes("contact")) {
+          contactPageViews += row.pageViews;
+        }
+        if (row.pagePath.includes("school-app") || row.pagePath.includes("download")) {
+          schoolAppViews += row.pageViews;
+        }
+        if (row.referrerDomain) {
+          referrerTotals.set(
+            row.referrerDomain,
+            (referrerTotals.get(row.referrerDomain) ?? 0) + row.pageViews,
+          );
+        }
+        if (row.date) {
+          const prev = dailyTotals.get(row.date) ?? { pageViews: 0, formSubmissions: 0 };
+          dailyTotals.set(row.date, {
+            pageViews: prev.pageViews + row.pageViews,
+            formSubmissions: prev.formSubmissions + row.enquirySubmissions + row.contactSubmissions,
+          });
+        }
+      }
+
+      const referrerSources = [...referrerTotals.entries()]
+        .map(([host, views]) => ({ host, views }))
+        .sort((a, b) => b.views - a.views)
+        .slice(0, 10);
+
+      const dailySeries = [...dailyTotals.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, vals]) => ({ date, ...vals }));
 
       return {
         analyticsEnabled: process.env.WEBSITE_ANALYTICS_ENABLED === "true",
         days: safeDays,
         summary,
         submittedApplicationsCount: Number(appCounts[0]?.cnt ?? 0),
+        admissionPageViews,
+        contactPageViews,
+        schoolAppViews,
+        previousPeriodViews: Number(prevRows[0]?.cnt ?? 0),
+        referrerSources,
+        dailySeries,
         performanceSnapshots: perfRows,
       };
     },

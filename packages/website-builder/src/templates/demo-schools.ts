@@ -140,6 +140,23 @@ export const demoSchoolConfigs: readonly DemoSchoolFixtureConfig[] = [
     officeHours: "Mon – Fri, 8:30 AM – 4:30 PM",
     isDemoFixture: true,
   },
+  {
+    schoolId: "11111111-1111-4111-8111-111111111108",
+    websiteId: "22222222-2222-4222-8222-222222222208",
+    releaseId: "33333333-3333-4333-8333-333333333308",
+    schoolCode: "SPS-DEMO-001",
+    slug: "sunrise-demo",
+    name: "Sunrise Public School",
+    hostname: "sunrise-demo.example.com",
+    reservedTestHostname: "sunrise-demo.arclivo.test",
+    tagline: "Inspiring Modern Academic Excellence",
+    templateKey: "modern-premium",
+    email: "office@sunrise-demo.example.com",
+    phone: "+1-555-0108",
+    address: "14 Institutional Campus, Sampleton",
+    officeHours: "Mon – Fri, 8:30 AM – 4:00 PM",
+    isDemoFixture: true,
+  },
 ];
 
 function deterministicPageId(schoolSlug: string, pageSlug: string): string {
@@ -158,8 +175,7 @@ export function buildDemoSchoolSnapshot(slug: string): {
   config: DemoSchoolFixtureConfig;
   snapshot: ReleaseSnapshot;
 } {
-  const config =
-    demoSchoolConfigs.find((item) => item.slug === slug) ?? demoSchoolConfigs[0]!;
+  const config = demoSchoolConfigs.find((item) => item.slug === slug) ?? demoSchoolConfigs[0]!;
   const template = getWebsiteTemplate(config.templateKey)!;
   const pages = buildTemplatePagesForWebsite(config.templateKey, config.name);
 

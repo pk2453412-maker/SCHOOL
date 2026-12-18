@@ -20,6 +20,7 @@ function getAuthPrisma(): PrismaClient {
     connectionString: env.AUTH_RESOLVER_DATABASE_URL,
     max: 5,
     connectionTimeoutMillis: 10_000,
+    options: "-c timezone=UTC",
   });
   return new PrismaClient({ adapter: new PrismaPg(pool) });
 }

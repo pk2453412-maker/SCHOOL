@@ -1,18 +1,39 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarOff, CheckCircle2, ClipboardList, FileText, Package, Receipt } from "lucide-react-native";
+import {
+  Bell,
+  CalendarOff,
+  CheckCircle2,
+  ClipboardList,
+  FileText,
+  Megaphone,
+  Package,
+  Receipt,
+} from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
-import { DashboardMetricCard, QuickActionGrid } from "@/components/cards/domain-cards";
-import { AppErrorState, AppSkeleton } from "@/components/feedback/states";
+import {
+  ApiQueryErrorState,
+  AppScreen,
+  Avatar,
+  DashboardHeader,
+  DashboardSkeleton,
+  ICON_STROKE_WIDTH,
+  IconButton,
+  ListRow,
+  MetricTile,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
+  useAppTheme,
+} from "@/design-system";
 import { RoleGuard, WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface EmployeeDashboardPayload {
   profile: {
@@ -36,7 +57,7 @@ interface EmployeeDashboardPayload {
 
 export default function EmployeeHomeScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const activeRole = useAuthStore((s) => s.activeRole);
@@ -56,29 +77,34 @@ export default function EmployeeHomeScreen() {
 
   if (!bootstrap) return null;
   const totalLeaveDays = (query.data?.leaveBalances ?? []).reduce((s, r) => s + r.availableDays, 0);
+  const fullName = query.data?.profile?.fullName ?? bootstrap.user.fullName;
 
   return (
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
       header={
-        <AppHeader
-          title={query.data?.profile?.fullName ?? bootstrap.user.fullName}
-          subtitle={
-            [
-              query.data?.profile?.designationName,
-              query.data?.profile?.departmentName,
-              bootstrap.school.shortName ?? bootstrap.school.name,
-            ]
+        <DashboardHeader
+          title={fullName}
+          contextLabel={
+            [query.data?.profile?.designationName, query.data?.profile?.departmentName]
               .filter(Boolean)
-              .join(" • ") || "Employee Self-Service"
+              .join(" • ") || bootstrap.school.name
           }
           rightAction={
-            <Bell
-              size={22}
-              color={colors.text}
-              onPress={() => router.push("/(shared)/notifications")}
-            />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <IconButton
+                accessibilityLabel={t("Notifications")}
+                badgeCount={bootstrap.unreadNotificationCount}
+                icon={<Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+                onPress={() => router.push("/(shared)/notifications")}
+              />
+              <IconButton
+                accessibilityLabel={t("Profile")}
+                icon={<Avatar name={fullName} size={30} />}
+                onPress={() => router.push("/(employee)/profile")}
+              />
+            </View>
           }
         />
       }
@@ -88,99 +114,101 @@ export default function EmployeeHomeScreen() {
         activeRole={activeRole}
         onSelectRole={(role) => {
           setActiveRole(role);
-          router.replace(homeRouteForRole(role) as never);
+          router.replace(homeRouteForRole(role, bootstrap) as never);
         }}
-        onOpenWorkspaceModal={() => router.push("/(workspace)/select")}
       />
 
       <RoleGuard allowed={allowed}>
         {query.isLoading ? (
-          <AppSkeleton lines={6} height={38} />
+          <DashboardSkeleton />
         ) : query.isError ? (
-          <AppErrorState
-            message="Could not load employee dashboard."
+          <ApiQueryErrorState
+            error={query.error}
             onRetry={() => void query.refetch()}
+            onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
           />
         ) : query.data ? (
-          <View style={{ gap: 14 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              <DashboardMetricCard
-                label="Today's Status"
-                value={query.data.todayAttendance?.status ?? "NOT_MARKED"}
+          <View style={{ gap: spacing.xl }}>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <MetricTile
+                label="Today"
+                value={query.data.todayAttendance?.status ?? "NOT MARKED"}
                 hint={query.data.profile?.shiftName ?? "Scheduled shift"}
-                tone="accent"
+                tone={query.data.todayAttendance?.status === "PRESENT" ? "success" : "accent"}
                 onPress={() => router.push("/(employee)/attendance")}
               />
-              <DashboardMetricCard
+              <MetricTile
                 label="Leave Balance"
-                value={totalLeaveDays.toFixed(1)}
-                hint="Available days"
-                tone="success"
+                value={`${totalLeaveDays.toFixed(1)}d`}
+                hint={`${query.data.pendingTasksCount} ${t("Tasks")}`}
+                tone="primary"
                 onPress={() => router.push("/(employee)/leave")}
-              />
-              <DashboardMetricCard
-                label="Pending Tasks"
-                value={query.data.pendingTasksCount}
-                tone={query.data.pendingTasksCount > 0 ? "warning" : "default"}
-                onPress={() => router.push("/(employee)/tasks")}
-              />
-              <DashboardMetricCard
-                label={t("Payslips")}
-                value={query.data.publishedPayslipsCount}
-                hint="Published statements"
-                onPress={() => router.push("/(employee)/payslips")}
               />
             </View>
 
-            <QuickActionGrid
-              actions={[
-                {
-                  key: "punch",
-                  label: "Check-In / Out",
-                  icon: <CheckCircle2 size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(employee)/attendance"),
-                },
-                {
-                  key: "leave",
-                  label: "Apply Leave",
-                  icon: <CalendarOff size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(employee)/leave"),
-                },
-                {
-                  key: "payslips",
-                  label: t("Payslips"),
-                  icon: <Receipt size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(employee)/payslips"),
-                },
-                {
-                  key: "tasks",
-                  label: t("Tasks"),
-                  icon: <ClipboardList size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(employee)/tasks"),
-                },
-                {
-                  key: "assets",
-                  label: t("My assets"),
-                  icon: <Package size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(employee)/assets"),
-                },
-                {
-                  key: "docs",
-                  label: "HR Documents",
-                  icon: <FileText size={18} color={colors.accent} />,
-                  onPress: () => router.push("/(employee)/documents"),
-                },
-              ]}
-            />
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Quick Actions")} />
+              <SurfaceGroup>
+                <ListRow
+                  title="Check-In / Out"
+                  subtitle={query.data.profile?.shiftName ?? undefined}
+                  leading={<CheckCircle2 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(employee)/attendance")}
+                />
+                <ListRow
+                  title="Leave Requests"
+                  leading={<CalendarOff size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(employee)/leave")}
+                />
+                <ListRow
+                  title={t("Tasks")}
+                  trailing={
+                    query.data.pendingTasksCount > 0 ? (
+                      <StatusIndicator label={String(query.data.pendingTasksCount)} tone="warning" showIcon={false} />
+                    ) : undefined
+                  }
+                  leading={<ClipboardList size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(employee)/tasks")}
+                />
+                <ListRow
+                  title={t("Payslips")}
+                  leading={<Receipt size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(employee)/payslips")}
+                />
+                <ListRow
+                  title="HR Documents"
+                  leading={<FileText size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  onPress={() => router.push("/(employee)/documents")}
+                />
+                <ListRow
+                  title={t("My assets")}
+                  leading={<Package size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  showDivider={false}
+                  onPress={() => router.push("/(employee)/assets")}
+                />
+              </SurfaceGroup>
+            </View>
 
             {query.data.announcements.length > 0 ? (
-              <AppCard title="Internal Announcements">
-                {query.data.announcements.map((a) => (
-                  <Text key={a.id} style={{ fontSize: 13, color: colors.text }}>
-                    • {a.title}
-                  </Text>
-                ))}
-              </AppCard>
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title={t("Announcements")} />
+                <SurfaceGroup>
+                  {query.data.announcements.map((a, idx, arr) => (
+                    <ListRow
+                      key={a.id}
+                      title={a.title}
+                      leading={<Megaphone size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
+              </View>
             ) : null}
           </View>
         ) : null}

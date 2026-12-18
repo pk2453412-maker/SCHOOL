@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import { mobileApi } from "@/api/session-client";
-import { TimetableCard } from "@/components/cards/domain-cards";
-import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components/feedback/states";
-import { AppCard, AppHeader, AppScreen } from "@/components/ui/primitives";
-import { readSafeOfflineCache, writeSafeOfflineCache } from "@/offline/safe-cache";
+import {
+  ApiQueryErrorState,
+  AppHeader,
+  AppScreen,
+  EmptyState,
+  ScheduleCalendar,
+  TimetableSkeleton,
+  Toast,
+} from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
+import { readSafeOfflineCache, writeSafeOfflineCache } from "@/offline/safe-cache";
 import { useAuthStore } from "@/stores/auth.store";
-import { useAppTheme } from "@/theme/ThemeProvider";
 
 interface TimetablePayload {
   date?: string;
@@ -36,10 +42,8 @@ interface TimetablePayload {
   }>;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 export default function StudentCalendarScreen() {
-  const { colors } = useAppTheme();
+  const router = useRouter();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -79,6 +83,21 @@ export default function StudentCalendarScreen() {
 
   const effectiveData = query.data ?? offlineFallback?.data ?? null;
 
+  const toAgenda = (
+    items: TimetablePayload["slots"] | undefined,
+  ) =>
+    (items ?? []).map((slot) => ({
+      id: slot.id,
+      weekday: slot.weekday,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      title: slot.subjectName,
+      subtitle: slot.teacherName,
+      location: slot.classroomCode ? `Room ${slot.classroomCode}` : null,
+      isHighlight: Boolean(slot.isSubstitute),
+      badgeText: slot.isSubstitute ? "Substitute" : undefined,
+    }));
+
   return (
     <AppScreen
       refreshing={query.isRefetching}
@@ -86,73 +105,34 @@ export default function StudentCalendarScreen() {
       header={
         <AppHeader
           title={t("Timetable")}
-          subtitle={
-            [effectiveData?.className, effectiveData?.sectionName].filter(Boolean).join(" • ") ||
-            "Published academic schedule"
-          }
+          subtitle={[effectiveData?.className, effectiveData?.sectionName].filter(Boolean).join(" • ") || undefined}
+          showBack
         />
       }
     >
       {offlineFallback && !query.data ? (
-        <Text style={{ fontSize: 12, color: colors.warning, fontWeight: "600" }}>
-          Showing cached timetable from {new Date(offlineFallback.storedAt).toLocaleString()} (offline).
-        </Text>
+        <Toast
+          message={`Cached schedule (${new Date(offlineFallback.storedAt).toLocaleTimeString()})`}
+          tone="warning"
+        />
       ) : null}
 
       {query.isLoading && !effectiveData ? (
-        <AppSkeleton lines={5} height={52} />
+        <TimetableSkeleton />
       ) : !effectiveData ? (
-        <AppErrorState
-          message={query.error instanceof Error ? query.error.message : "Could not load timetable."}
+        <ApiQueryErrorState
+          error={query.error}
           onRetry={() => void query.refetch()}
+          onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
         />
       ) : effectiveData.slots.length === 0 && !effectiveData.weeklySlots?.length ? (
-        <AppEmptyState
-          title="No published timetable periods"
-          description="Published class schedules and substitutions appear here once activated by your school."
-        />
+        <EmptyState title={t("No classes today")} />
       ) : (
-        <View style={{ gap: 12 }}>
-          <AppCard title="Today's Schedule">
-            {effectiveData.slots.length === 0 ? (
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                No periods scheduled for today.
-              </Text>
-            ) : (
-              <View style={{ gap: 8 }}>
-                {effectiveData.slots.map((slot) => (
-                  <TimetableCard
-                    key={slot.id}
-                    subjectName={slot.subjectName}
-                    startTime={slot.startTime}
-                    endTime={slot.endTime}
-                    teacherName={slot.teacherName}
-                    roomCode={slot.classroomCode}
-                    isSubstitute={slot.isSubstitute}
-                  />
-                ))}
-              </View>
-            )}
-          </AppCard>
-
-          {effectiveData.weeklySlots && effectiveData.weeklySlots.length > 0 ? (
-            <AppCard title="Weekly Overview">
-              <View style={{ gap: 8 }}>
-                {effectiveData.weeklySlots.map((slot) => (
-                  <TimetableCard
-                    key={slot.id}
-                    subjectName={`${WEEKDAYS[slot.weekday] ?? "Day"} • ${slot.subjectName}`}
-                    startTime={slot.startTime}
-                    endTime={slot.endTime}
-                    teacherName={slot.teacherName}
-                    roomCode={slot.classroomCode}
-                    isSubstitute={slot.isSubstitute}
-                  />
-                ))}
-              </View>
-            </AppCard>
-          ) : null}
-        </View>
+        <ScheduleCalendar
+          todayItems={toAgenda(effectiveData.slots)}
+          weeklyItems={toAgenda(effectiveData.weeklySlots)}
+          emptyDayLabel={t("No classes today")}
+        />
       )}
     </AppScreen>
   );

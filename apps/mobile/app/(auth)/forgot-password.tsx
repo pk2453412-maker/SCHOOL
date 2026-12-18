@@ -1,14 +1,27 @@
 import React, { useState } from "react";
-import { Text } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AppButton, AppCard, AppHeader, AppInput, AppScreen } from "@/components/ui/primitives";
-import { useAppTheme } from "@/theme/ThemeProvider";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
+import {
+  AppButton,
+  AppHeader,
+  AppScreen,
+  AppText,
+  PasswordInput,
+  TextInputField,
+  Toast,
+  useAppTheme,
+} from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
+import { useAuthStore } from "@/stores/auth.store";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { spacing, layout } = useAppTheme();
+  const { t } = useAppLocale();
+  const authState = useAuthStore((s) => s.authState);
+  const authNotice = useAuthStore((s) => s.authNotice);
 
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -20,15 +33,15 @@ export default function ForgotPasswordScreen() {
   const handleRequest = async () => {
     setError(null);
     if (!email.includes("@")) {
-      setError("Enter the verified email address registered on your account.");
+      setError("Enter your verified school email address.");
       return;
     }
     setLoading(true);
     try {
-      await mobileApi.post(MOBILE_ENDPOINTS.requestRecovery, { email: email.trim() });
+      await mobileApi.post(MOBILE_ENDPOINTS.requestRecovery, { email: email.trim() }, { skipAuth: true });
       setStep("confirm");
     } catch (err) {
-      setError(err instanceof MobileApiError ? err.message : "Could not send recovery instructions.");
+      setError(toConciseErrorMessage(err, "Could not send recovery instructions."));
     } finally {
       setLoading(false);
     }
@@ -37,70 +50,84 @@ export default function ForgotPasswordScreen() {
   const handleConfirm = async () => {
     setError(null);
     if (token.trim().length < 8 || newPassword.length < 12) {
-      setError("Enter the recovery token and a new password of at least 12 characters.");
+      setError("Enter the reset code and a new password of at least 12 characters.");
       return;
     }
     setLoading(true);
     try {
-      await mobileApi.post(MOBILE_ENDPOINTS.confirmRecovery, {
-        token: token.trim(),
-        newPassword,
-      });
+      await mobileApi.post(
+        MOBILE_ENDPOINTS.confirmRecovery,
+        { token: token.trim(), newPassword },
+        { skipAuth: true },
+      );
       setStep("done");
     } catch (err) {
-      setError(err instanceof MobileApiError ? err.message : "Password reset failed.");
+      setError(toConciseErrorMessage(err, "Password reset failed."));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AppScreen header={<AppHeader title="Password Recovery" showBack />}>
+    <AppScreen
+      maxWidth={layout.authMaxContentWidth}
+      header={<AppHeader title={t("Reset password")} showBack />}
+    >
+      {authNotice && (authState === "session_expired" || authState === "session_revoked") ? (
+        <Toast
+          message={t(authNotice)}
+          tone="warning"
+          actionLabel={t("Sign in")}
+          onAction={() => router.replace("/(auth)/login")}
+        />
+      ) : null}
+
       {step === "request" ? (
-        <AppCard
-          title="Request Reset Link"
-          subtitle="We only send reset instructions to verified school account addresses."
-        >
-          <AppInput
-            label="Registered Email"
+        <View style={{ gap: spacing.lg, marginTop: spacing.xs }}>
+          <AppText variant="body" tone="secondary">
+            Enter your verified email address to receive a recovery code.
+          </AppText>
+          <TextInputField
+            label="Email"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
-            placeholder="user@school.edu"
+            autoComplete="email"
+            placeholder="name@school.edu"
             error={error ?? undefined}
           />
           <AppButton label="Send Recovery Code" onPress={handleRequest} loading={loading} />
-        </AppCard>
+        </View>
       ) : step === "confirm" ? (
-        <AppCard
-          title="Confirm Password Reset"
-          subtitle="Paste the reset token received at your email and choose a new password."
-        >
-          <AppInput
-            label="Recovery Token"
+        <View style={{ gap: spacing.lg, marginTop: spacing.xs }}>
+          <AppText variant="body" tone="secondary">
+            Enter the code sent to your email and set a new password.
+          </AppText>
+          <TextInputField
+            label="Recovery Code"
             value={token}
             onChangeText={setToken}
             autoCapitalize="none"
-            placeholder="Recovery token"
+            placeholder="Paste recovery token"
           />
-          <AppInput
+          <PasswordInput
             label="New Password"
             value={newPassword}
             onChangeText={setNewPassword}
-            secureTextEntry
             placeholder="Minimum 12 characters"
             error={error ?? undefined}
           />
-          <AppButton label="Reset Password" onPress={handleConfirm} loading={loading} />
-        </AppCard>
+          <AppButton label="Update Password" onPress={handleConfirm} loading={loading} />
+        </View>
       ) : (
-        <AppCard title="Password Updated">
-          <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-            Your password has been updated. All older active sessions were invalidated for security.
-          </Text>
-          <AppButton label="Return to Sign In" onPress={() => router.replace("/(auth)/login")} />
-        </AppCard>
+        <View style={{ gap: spacing.lg, marginTop: spacing.xs }}>
+          <AppText variant="sectionTitle">Password Updated</AppText>
+          <AppText variant="body" tone="secondary">
+            Previous active sessions were revoked. Sign in with your new password.
+          </AppText>
+          <AppButton label={t("Sign in")} onPress={() => router.replace("/(auth)/login")} />
+        </View>
       )}
     </AppScreen>
   );

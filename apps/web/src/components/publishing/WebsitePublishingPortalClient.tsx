@@ -9,6 +9,7 @@ import {
   type ReleaseComparisonDiff,
   type ReleaseValidationReport,
   type SeoAuditReport,
+  type WebsiteQualityReport,
   type WebsiteRedirectRule,
 } from "@arclivo/website-builder";
 import {
@@ -23,10 +24,12 @@ import {
   SEOEditor,
   SitemapPreview,
   VerificationSettings,
-  WebsiteAnalyticsDashboard,
   type PublicationTimelineEvent,
   type ReleaseHistoryRow,
 } from "@arclivo/website-builder/publishing-ui";
+import { WebsiteQualityCheckerPanel } from "@/components/website-builder/WebsiteQualityCheckerPanel";
+import { WebsiteAnalyticsStudio, type EnrichedWebsiteAnalyticsData } from "@/components/publishing/WebsiteAnalyticsStudio";
+import { WebsiteSeoToolsPanel } from "@/components/publishing/WebsiteSeoToolsPanel";
 
 export type PublishingPortalMode =
   | "publishing"
@@ -67,11 +70,15 @@ export interface PublishingPortalClientProps {
   seoSettings?: Record<string, unknown> | null;
   seoPages?: Array<{ id: string; title: string; slug: string; seoTitle: string | null; seoDescription: string | null }>;
   sitemapXmlPreview?: string;
+  robotsTxtPreview?: string;
+  qualityReport?: WebsiteQualityReport | null;
+  draftDiff?: ReleaseComparisonDiff | null;
   redirects?: WebsiteRedirectRule[];
   verifications?: Array<{ id: string; provider: string; method: string; verificationToken: string; status: string }>;
   latestAuditReport?: SeoAuditReport | null;
   analyticsSummary?: AggregatedAnalyticsSummary;
   analyticsEnabled?: boolean;
+  enrichedAnalytics?: EnrichedWebsiteAnalyticsData;
 }
 
 async function callPublishingApi(url: string, method: "POST" | "PATCH", payload?: unknown) {
@@ -130,6 +137,68 @@ export function WebsitePublishingPortalClient(props: PublishingPortalClientProps
 
       {props.mode === "publishing" ? (
         <div className="space-y-6">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold">Pre-Publish Review &amp; Draft Changes</h3>
+                <p className="text-muted-foreground">
+                  Draft edits stay isolated from visitors until you create and publish an immutable release snapshot.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded border px-2 py-0.5 font-medium">
+                  Domain: {props.primaryHostname ? `${props.primaryHostname} (Configured)` : "Domain configuration pending"}
+                </span>
+                <Link
+                  href={`${props.baseRoutePrefix}/domains`}
+                  className="rounded border border-border px-2.5 py-1 font-medium hover:bg-muted"
+                >
+                  Manage Domains
+                </Link>
+              </div>
+            </div>
+
+            {props.draftDiff ? (
+              <div className="grid gap-2 sm:grid-cols-4 rounded-lg border border-border bg-muted/20 p-3">
+                <div>
+                  <span className="font-semibold text-emerald-700">Added pages:</span>{" "}
+                  {props.draftDiff.addedPages.length > 0 ? props.draftDiff.addedPages.join(", ") : "None"}
+                </div>
+                <div>
+                  <span className="font-semibold text-blue-700">Changed pages:</span>{" "}
+                  {props.draftDiff.changedPages.length > 0 ? props.draftDiff.changedPages.join(", ") : "None"}
+                </div>
+                <div>
+                  <span className="font-semibold text-amber-700">Removed pages:</span>{" "}
+                  {props.draftDiff.removedPages.length > 0 ? props.draftDiff.removedPages.join(", ") : "None"}
+                </div>
+                <div>
+                  <span className="font-semibold">Global settings changed:</span>{" "}
+                  {[
+                    props.draftDiff.themeChanged ? "Theme" : null,
+                    props.draftDiff.headerChanged ? "Header" : null,
+                    props.draftDiff.footerChanged ? "Footer" : null,
+                    props.draftDiff.navigationChanged ? "Menu" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "None"}
+                </div>
+              </div>
+            ) : (
+              <p className="text-muted-foreground">
+                Initial publication: all draft pages and settings will become Live Version 1 once published.
+              </p>
+            )}
+          </div>
+
+          {props.qualityReport ? (
+            <WebsiteQualityCheckerPanel
+              report={props.qualityReport}
+              basePath={props.baseRoutePrefix as "/website" | "/portal/website"}
+              title="Pre-Publish Quality & Blockers Check"
+            />
+          ) : null}
+
           <PublicationDashboard
             websiteName={props.websiteName}
             publicationStatus={props.publicationStatus}
@@ -255,6 +324,20 @@ export function WebsitePublishingPortalClient(props: PublishingPortalClientProps
         </div>
       ) : null}
 
+      {props.mode.startsWith("seo") ? (
+        <WebsiteSeoToolsPanel
+          mode={props.mode}
+          baseRoutePrefix={props.baseRoutePrefix}
+          primaryHostname={props.primaryHostname}
+          websiteName={props.websiteName}
+          defaultDescription={props.seoSettings?.default_description ? String(props.seoSettings.default_description) : ""}
+          seoPages={props.seoPages ?? []}
+          qualityReport={props.qualityReport}
+          robotsTxtPreview={props.robotsTxtPreview}
+          allowIndexing={props.seoSettings?.allow_search_indexing !== false}
+        />
+      ) : null}
+
       {props.mode === "seo" ? (
         <div className="space-y-6">
           <SEOEditor
@@ -361,10 +444,10 @@ export function WebsitePublishingPortalClient(props: PublishingPortalClientProps
         />
       ) : null}
 
-      {props.mode === "analytics" && props.analyticsSummary ? (
-        <WebsiteAnalyticsDashboard
-          summary={props.analyticsSummary}
-          analyticsEnabled={Boolean(props.analyticsEnabled)}
+      {props.mode === "analytics" && props.enrichedAnalytics ? (
+        <WebsiteAnalyticsStudio
+          websiteId={props.websiteId}
+          initialData={props.enrichedAnalytics}
         />
       ) : null}
     </div>

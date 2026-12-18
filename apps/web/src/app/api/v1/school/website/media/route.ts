@@ -6,10 +6,11 @@ import {
   uploadSchoolWebsiteMedia,
   WebsiteMediaError,
 } from "@/server/school/website-media.service";
+import { listSchoolWebsiteMediaLibraryData } from "@/server/school/website-media-v2.service";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const actor = await getVerifiedSchoolActor();
   if (!actor) {
     return NextResponse.json(
@@ -18,6 +19,10 @@ export async function GET() {
     );
   }
   try {
+    const url = new URL(request.url);
+    if (url.searchParams.get("enriched") === "1") {
+      return NextResponse.json({ data: await listSchoolWebsiteMediaLibraryData(actor) });
+    }
     return NextResponse.json({ data: { items: await listSchoolWebsiteMedia(actor) } });
   } catch (error) {
     if (error instanceof WebsiteMediaError) {
