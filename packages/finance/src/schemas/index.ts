@@ -182,4 +182,5 @@ export const onlineCheckoutSchema = z.object({
   invoiceId: uuidSchema,
   provider: z.enum(["RAZORPAY", "CASHFREE"]),
   idempotencyKey: z.string().trim().min(6).max(120),
+  amountMinor: z.string().regex(/^\d{1,12}$/).optional(),
 });

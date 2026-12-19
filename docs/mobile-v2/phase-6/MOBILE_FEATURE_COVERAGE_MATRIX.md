@@ -1,25 +1,25 @@
 # Phase 6 mobile feature coverage
 
-The [route inventory](MOBILE_ROUTE_INVENTORY.json) enumerates screen routes and direct API references found in their source. A source entry records wiring. The authenticated API runner writes execution evidence to `artifacts/qa/mobile-v2-phase5-6`.
+The [route inventory](MOBILE_ROUTE_INVENTORY.json) enumerates **147 screen routes** (17 dynamic) and direct API references found in source. A source entry records wiring, not runtime execution. See `BUSINESS_WORKFLOW_TEST_REPORT.md` for what was actually executed.
 
-| Work area | Implemented routes and behavior | Work still required |
+| Work area | Implemented mobile behavior | Remaining gap |
 | --- | --- | --- |
-| Employee | Employee home, attendance, leave, pay slips, assigned tasks, assets, documents and profile. Attendance reads the server's nested monthly response. | Complete self-service mutation and download scenarios on QA records. |
-| HR | Admin People and employee profiles, leave and correction approvals, new Workforce reports by department, branch, employment type and status. | Complete mobile onboarding, recruitment, payroll, employee registration and document administration. |
-| Accountant | Existing Finance overview, fee collection, student ledger and expenses. | Test isolated collection, duplicate payments, refunds, receipts and reporting. |
-| Reception | Shared Campus Operations route, verified visitor list, permission-gated check-in and confirmed check-out. | Verify appointment, enquiry and visitor pass workflows. |
-| Admissions | Existing intake list and application detail through leadership routes. | Verify review and enrollment on linked QA applications. |
-| Library | Catalogue search and condition-aware barcode return on Campus Operations. | Complete issue, renewals, reservations and native scanner integration tests. |
-| Transport | Existing scoped bus trip list now exposes API errors and retry. | Vehicle and route management, allocations, boarding and authorized trip changes. |
-| Hostel | Existing hostel list with API error and retry states. | Room and bed assignment, roll call, leave approval and gate return workflows. |
-| Inventory | Stock balances use the API's decimal quantity and names resolved within the same branch scope. | Stock receipts, issues, transfers and stocktake workflows. |
-| Other school roles | Shared Admin, Principal and Employee families. The [role inventory](ROLE_WORKSPACE_INVENTORY.md) identifies known profiles. | Role-specific workflows, website management and custom permissions. |
-| Advanced mobile | Existing notifications, QR and barcode scanner, permissions, secure document viewer, biometric app lock, offline queue and synchronization. | Provider, physical device, conflict recovery, file lifecycle and cross-role verification. |
+| Employee | Home, attendance punch, leave request/withdraw, payslips, tasks, assets, HR documents, profile, service/profile-correction requests | Connected mutation evidence and full offline draft checks |
+| HR | People directory, employee profile, workforce reports, onboarding summary, recruitment dashboard/requisitions/candidates, payroll periods/runs/review/approve/payslip generation | Employee create/edit, onboarding task updates, requisition creation, document administration |
+| Accountant | Finance dashboard, fee collection with idempotency, student ledger, expenses, financial reports and receivables | Refund requests, invoice/receipt management screens, connected sandbox collection evidence |
+| Reception | Visitor check-in/check-out with idempotency, appointment scheduling/cancellation | Visitor pass, enquiry creation, full front-office queue in connected QA |
+| Admissions | Application directory, filters, detail, approve/reject, enrollment conversion, admission enquiry follow-up | Document verification checklist and connected enrollment evidence |
+| Library | Overview, catalogue search, issue, barcode return, active loans, renewal, reservations | Reservation creation UI, scanner-to-return auto-fill, connected circulation evidence |
+| Transport | Overview, vehicle/route/stop view, trips and status progression, passenger event recording, student allocation/cancel | Vehicle/route creation, driver directory, connected assignment evidence, authorized live tracking only when a service exists |
+| Hostel | Overview, rooms/beds, residents/checkout, roll-call attendance, leave decisions | Room creation, gate pass release/return UI, connected occupancy evidence |
+| Inventory | Stock balances, item directory, stock receipt, issue request submit/approve/reject, movements | Transfers, stocktakes, asset assignment UI, QR lookup integration |
+| Remaining roles | Admin, Principal, Vice Principal, Academic Coordinator, Examination Controller share leadership screens; Website Manager has website status/pages; custom roles use capability-driven visibility | Dedicated examination-lock controls, custom-role runtime proof with a real custom role |
+| Advanced mobile | Existing scanner, notifications center/preferences, document viewer, biometric lock, upload queue, offline cache/queue, universal search | Physical device verification, provider configuration, push delivery proof |
 
 ## QA startup
 
-1. Start Docker Desktop and prepare the ignored `.env.test.local` from `.env.test.example` with fresh local credentials.
-2. Run `pnpm qa:setup`. Verify the reported QA marker, restricted runtime login, migrations, Redis and storage. The generic command reports its fixture prerequisite separately.
-3. Run `pnpm qa:mobile:seed`. It verifies the QA database, reuses the fictional mobile seed and writes credentials to the ignored `.env.test.mobile-accounts`.
-4. In its own terminal, run `pnpm qa:mobile:web`. The localhost API listens on port 3001.
-5. Run `pnpm qa:mobile:integration`. The runner verifies the QA web process before sending credentials or test mutations. Persona names can be passed to focus a rerun, for example `pnpm qa:mobile:integration PARENT TEACHER`.
+1. Start Docker Desktop and create the ignored `.env.test.local` from `.env.test.example` with fresh local credentials.
+2. Run `pnpm qa:setup`.
+3. Run `pnpm qa:mobile:seed`; credentials are written to the ignored `.env.test.mobile-accounts`.
+4. In another terminal run `pnpm qa:mobile:web` (localhost API on port 3001).
+5. Run `pnpm qa:mobile:integration`. Focus a persona with e.g. `pnpm qa:mobile:integration LIBRARIAN TRANSPORT_MANAGER`.

@@ -13,11 +13,11 @@ describe("reviewed QA changed-file selection", () => {
   it("broadens unknown and database changes to all approved source suites", () => {
     const unknown = planQaChanges(["apps/web/src/server/new-area/index.ts"]);
     expect(unknown.broadenedToAllRegisteredProfiles).toBe(true);
-    expect(unknown.selectedProfileIds).toHaveLength(6);
+    expect(unknown.selectedProfileIds).toHaveLength(8);
     expect(unknown.unavailableSuites).toContain("changed-file-module-map");
 
     const database = planQaChanges(["packages/database/prisma/schema.prisma"]);
-    expect(database.selectedProfileIds).toHaveLength(6);
+    expect(database.selectedProfileIds).toHaveLength(8);
     expect(database.unavailableSuites).toContain("isolated-migration-chain");
   });
 
@@ -29,6 +29,12 @@ describe("reviewed QA changed-file selection", () => {
     const studentPlan = planQaChanges(["apps/mobile/app/(student)/index.tsx"]);
     expect(studentPlan.selectedProfileIds).toEqual(["mobile-student", "mobile-foundation"]);
     expect(studentPlan.confidence).toBe("REVIEWED_RULES");
+
+    const parentPlan = planQaChanges(["apps/mobile/app/(parent)/fees.tsx"]);
+    expect(parentPlan.selectedProfileIds).toEqual(["mobile-parent", "mobile-foundation"]);
+
+    const teacherPlan = planQaChanges(["apps/mobile/app/(teacher)/attendance.tsx"]);
+    expect(teacherPlan.selectedProfileIds).toEqual(["mobile-teacher", "mobile-foundation"]);
   });
 
   it("does not queue unregistered levels as if implemented", () => {

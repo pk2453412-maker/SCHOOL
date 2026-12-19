@@ -6,6 +6,7 @@ import { buildLmsTabulationCsv } from "@arclivo/lms/reports";
 import { discussionModerationSchema, discussionPostSchema } from "@arclivo/lms/schemas";
 import { z } from "zod";
 import {
+  getTeacherAssignedScopesInTx,
   LmsServiceError,
   recordLmsAudit,
   requireUnlockedLmsSession,
@@ -425,17 +426,74 @@ export async function getLmsAnalyticsAndProgress(targetStudentId?: string) {
               : scope.linkedStudentIds[0]
             : targetStudentId;
 
+      const teacherScopes =
+        scope.accessMode === "TEACHER_ASSIGNED"
+          ? await getTeacherAssignedScopesInTx(tx, scope)
+          : null;
+      if (teacherScopes && teacherScopes.length === 0) {
+        return {
+          studentCompletion: calculateStudentLessonCompletion({
+            openedLessonIds: [],
+            explicitlyCompletedLessonIds: [],
+            totalPublishedLessonsCount: 0,
+          }),
+          cohort: summarizeAssignmentCohortMetrics({
+            totalEligibleStudents: 0,
+            submittedCount: 0,
+            pendingGradingCount: 0,
+            gradedCount: 0,
+            lowEngagementStudentCount: 0,
+          }),
+          syllabusChaptersTracked: 0,
+          assignmentCount: 0,
+        };
+      }
+
+      const teacherPairFilter = teacherScopes
+        ? {
+            OR: teacherScopes.map((t) => ({
+              academicClassId: t.academicClassId,
+              subjectId: t.subjectId,
+            })),
+          }
+        : {};
+
       const [publishedLessonsCount, lessonProgressRows, assignmentCount, submissions, syllabusProgressRows] =
         await Promise.all([
-          tx.digitalLesson.count({ where: { schoolId: scope.schoolId, status: "PUBLISHED" } }),
+          tx.digitalLesson.count({
+            where: {
+              schoolId: scope.schoolId,
+              status: "PUBLISHED",
+              ...(teacherScopes ? { course: { is: teacherPairFilter } } : {}),
+            },
+          }),
           tx.studentLessonProgress.findMany({
-            where: { schoolId: scope.schoolId, ...(studentFilter ? { studentId: studentFilter } : {}) },
+            where: {
+              schoolId: scope.schoolId,
+              ...(studentFilter ? { studentId: studentFilter } : {}),
+              ...(teacherScopes ? { lesson: { is: { course: { is: teacherPairFilter } } } } : {}),
+            },
           }),
-          tx.assignment.count({ where: { schoolId: scope.schoolId, status: "PUBLISHED" } }),
+          tx.assignment.count({
+            where: {
+              schoolId: scope.schoolId,
+              status: "PUBLISHED",
+              ...(teacherScopes ? teacherPairFilter : {}),
+            },
+          }),
           tx.assignmentSubmission.findMany({
-            where: { schoolId: scope.schoolId, ...(studentFilter ? { studentId: studentFilter } : {}) },
+            where: {
+              schoolId: scope.schoolId,
+              ...(studentFilter ? { studentId: studentFilter } : {}),
+              ...(teacherScopes ? { assignment: { is: teacherPairFilter } } : {}),
+            },
           }),
-          tx.syllabusProgress.findMany({ where: { schoolId: scope.schoolId } }),
+          tx.syllabusProgress.findMany({
+            where: {
+              schoolId: scope.schoolId,
+              ...(teacherScopes ? { syllabusVersion: { syllabus: teacherPairFilter } } : {}),
+            },
+          }),
         ]);
 
       const openedIds = lessonProgressRows.filter((p) => p.firstOpenedAt !== null).map((p) => p.lessonId);

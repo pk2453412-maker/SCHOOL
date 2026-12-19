@@ -1,280 +1,420 @@
 import React from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
   BookOpen,
-  Bus,
-  CalendarClock,
+  Calendar,
   CreditCard,
   FileText,
-  Megaphone,
-  MessageSquare,
-  Users,
+  GraduationCap,
+  Search,
+  UserCheck,
 } from "lucide-react-native";
-import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi } from "@/api/session-client";
-import { summarizeParentPublishedResult, type ParentPublishedResultRecord } from "@/features/workspace/parent-result-summary";
+import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
+  AppHeader,
   AppScreen,
-  Avatar,
-  DashboardHeader,
+  AppText,
   DashboardSkeleton,
   EmptyState,
   ICON_STROKE_WIDTH,
-  IconButton,
   ListRow,
   MetricTile,
+  NetworkStatusBanner,
   SectionHeader,
   StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { ChildSwitcher, RoleGuard, WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
-import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { useAppLocale } from "@/localization/i18n";
-import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
+import { useParentDashboard, useSwitchParentChild } from "@/features/parent/parent-queries";
+import {
+  attendanceToneMeta,
+  formatMinorCurrency,
+} from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
-
-interface ParentDashboardPayload {
-  children: Array<{ id: string; fullName: string; can_access_academics: boolean; can_access_fees: boolean }>;
-  selectedChild: { id: string; fullName: string; can_access_academics: boolean; can_access_fees: boolean } | null;
-  homeworkCount: number;
-  resultsCount: number;
-  latestResults?: ParentPublishedResultRecord[];
-  feeSummary: {
-    totals?: { outstandingDecimal?: string; overdueDecimal?: string };
-  } | null;
-  announcements: Array<{ id: string; title: string }>;
-  transportHostel: {
-    transport: {
-      routeName: string;
-      latestTripStatus: string | null;
-      latestTripEvent: string | null;
-      liveLocation: { available: boolean; reason?: string; freshnessSeconds?: number };
-    } | null;
-    hostel: { hostelName: string; roomNumber: string } | null;
-  } | null;
-}
 
 export default function ParentHomeScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, radius, spacing, touchTargets } = useAppTheme();
   const { t, formatCurrency } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
-  const activeRole = useAuthStore((s) => s.activeRole);
-  const setActiveRole = useAuthStore((s) => s.setActiveRole);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
-  const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const switchChild = useSwitchParentChild();
 
-  const allowed = Boolean(bootstrap?.workspaces.availableRoles.includes("PARENT"));
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
+  const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
 
-  const query = useQuery({
-    queryKey: ["parent-dashboard", bootstrap?.school.id, selectedChildId, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<ParentDashboardPayload>(
-        buildQueryPath(MOBILE_ENDPOINTS.dashboard("parent"), { studentId: selectedChildId }),
-        { signal },
-      ),
-    enabled: allowed,
-  });
+  const dashboardQ = useParentDashboard(activeChild?.id);
+  const data = dashboardQ.data;
+  const currency = data?.feeSummary?.currency ?? bootstrap?.school.currency ?? "INR";
 
-  if (!bootstrap) return null;
-  const outstandingAmount = Number(query.data?.feeSummary?.totals?.outstandingDecimal ?? "0");
+  const outstandingMinor = data?.feeSummary?.totals?.totalOutstandingMinor ?? "0";
+  const overdueMinor = Number(data?.feeSummary?.totals?.totalOverdueMinor ?? 0);
+  const attStatus = attendanceToneMeta(data?.todayAttendance?.status ?? "NOT_MARKED", t);
+
+  const headerActions = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Search")}
+        onPress={() => router.push("/(parent)/search")}
+        style={{
+          minWidth: touchTargets.iconButtonSize,
+          minHeight: touchTargets.iconButtonSize,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Search size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Notifications")}
+        onPress={() => router.push("/(shared)/notifications")}
+        style={{
+          minWidth: touchTargets.iconButtonSize,
+          minHeight: touchTargets.iconButtonSize,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+      </Pressable>
+    </View>
+  );
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
+      refreshing={dashboardQ.isRefetching}
+      onRefresh={() => void dashboardQ.refetch()}
       header={
-        <DashboardHeader
-          title={bootstrap.school.shortName ?? bootstrap.school.name}
-          contextLabel={bootstrap.user.fullName}
-          rightAction={
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <IconButton
-                accessibilityLabel={t("Notifications")}
-                badgeCount={bootstrap.unreadNotificationCount}
-                icon={<Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
-                onPress={() => router.push("/(shared)/notifications")}
-              />
-              <IconButton
-                accessibilityLabel={t("Settings")}
-                icon={<Avatar name={bootstrap.user.fullName} size={30} />}
-                onPress={() => router.push("/(shared)/settings")}
-              />
-            </View>
+        <AppHeader
+          title={bootstrap?.school.shortName || bootstrap?.school.name || t("Home")}
+          subtitle={
+            activeChild
+              ? [activeChild.fullName, activeChild.className, activeChild.sectionName]
+                  .filter(Boolean)
+                  .join(" · ")
+              : bootstrap?.user.fullName
           }
+          rightAction={headerActions}
         />
       }
     >
-      <WorkspaceSwitcher
-        bootstrap={bootstrap}
-        activeRole={activeRole}
-        onSelectRole={(role) => {
-          setActiveRole(role);
-          router.replace(homeRouteForRole(role, bootstrap) as never);
+      <NetworkStatusBanner />
+
+      <ChildSwitcher
+        childrenList={childrenList}
+        selectedChildId={activeChild?.id ?? null}
+        onSelectChild={(nextId) => {
+          void switchChild(nextId);
         }}
       />
 
-      <RoleGuard allowed={allowed}>
-        <ChildSwitcher
-          childrenList={childrenList}
-          selectedChildId={selectedChildId}
-          onSelectChild={setSelectedChildId}
+      {childrenList.length === 0 ? (
+        <EmptyState
+          title={t("No linked child profile")}
+          description={t("Contact the school office to link your guardian account.")}
+          actionLabel={t("Open Requests")}
+          onAction={() => router.push("/(shared)/requests")}
         />
-
-        {childrenList.length === 0 ? (
-          <EmptyState
-            title="No linked students"
-            description="Submit a request to link verified children."
-            actionLabel="Contact School Office"
-            onAction={() => router.push("/(shared)/requests")}
-          />
-        ) : query.isLoading ? (
-          <DashboardSkeleton />
-        ) : query.isError ? (
-          <ApiQueryErrorState
-            error={query.error}
-            onRetry={() => void query.refetch()}
-            onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
-          />
-        ) : query.data ? (
-          <View style={{ gap: spacing.xl }}>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      ) : dashboardQ.isLoading && !data ? (
+        <DashboardSkeleton />
+      ) : dashboardQ.isError ? (
+        <ApiQueryErrorState error={dashboardQ.error} onRetry={() => void dashboardQ.refetch()} />
+      ) : (
+        <View style={{ gap: spacing.lg }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            <View style={{ width: "48.5%", flexGrow: 1 }}>
               <MetricTile
-                label={t("Fee Balance")}
-                value={
-                  query.data.selectedChild?.can_access_fees
-                    ? formatCurrency(outstandingAmount, bootstrap.school.currency)
-                    : "Restricted"
+                label={t("Today's Attendance")}
+                value={attStatus.label}
+                hint={
+                  data?.todayAttendance?.overallPercentage !== null &&
+                  data?.todayAttendance?.overallPercentage !== undefined
+                    ? `${data.todayAttendance.overallPercentage.toFixed(1)}% ${t("overall")}`
+                    : t("Tap to inspect")
                 }
-                tone={outstandingAmount > 0 ? "warning" : "success"}
-                onPress={() => router.push("/(parent)/fees")}
-              />
-              <MetricTile
-                label={t("Homework")}
-                value={query.data.homeworkCount}
-                hint={`${query.data.resultsCount} ${t("Results")}`}
-                tone="accent"
-                onPress={() => router.push("/(parent)/academics")}
+                tone={
+                  attStatus.tone === "info" || attStatus.tone === "neutral"
+                    ? "primary"
+                    : attStatus.tone
+                }
+                onPress={() => router.push("/(parent)/attendance")}
               />
             </View>
-
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title={t("Quick Actions")} />
-              <SurfaceGroup>
-                <ListRow
-                  title={t("Academics")}
-                  leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(parent)/academics")}
-                />
-                <ListRow
-                  title={t("Fees")}
-                  leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
+            <View style={{ width: "48.5%", flexGrow: 1 }}>
+              <MetricTile
+                label={t("Pending Homework")}
+                value={data?.homeworkCount ?? 0}
+                hint={t("Due & active")}
+                tone={(data?.homeworkCount ?? 0) > 0 ? "accent" : "primary"}
+                onPress={() => router.push("/(parent)/homework")}
+              />
+            </View>
+            {activeChild?.can_access_fees ? (
+              <View style={{ width: "48.5%", flexGrow: 1 }}>
+                <MetricTile
+                  label={t("Outstanding Fees")}
+                  value={formatMinorCurrency(outstandingMinor, currency, formatCurrency)}
+                  hint={overdueMinor > 0 ? t("Overdue balance") : t("Account standing")}
+                  tone={overdueMinor > 0 ? "error" : "primary"}
                   onPress={() => router.push("/(parent)/fees")}
                 />
-                <ListRow
-                  title={t("Leave")}
-                  leading={<CalendarClock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(parent)/leave")}
-                />
-                <ListRow
-                  title="PTM Meetings"
-                  leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(parent)/meetings")}
-                />
-                <ListRow
-                  title={t("Messages")}
-                  leading={<MessageSquare size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(parent)/messages")}
-                />
-                <ListRow
-                  title={t("Documents")}
-                  leading={<FileText size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  showDivider={false}
-                  onPress={() => router.push("/(parent)/documents")}
-                />
+              </View>
+            ) : null}
+            <View style={{ width: "48.5%", flexGrow: 1 }}>
+              <MetricTile
+                label={t("Upcoming Exam")}
+                value={data?.upcomingExam ? data.upcomingExam.name : t("None")}
+                hint={data?.upcomingExam ? data.upcomingExam.startDate : t("View examinations")}
+                tone={data?.upcomingExam ? "warning" : "primary"}
+                onPress={() => router.push("/(parent)/examinations")}
+              />
+            </View>
+          </View>
+
+          <SurfaceGroup>
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+              {[
+                {
+                  label: t("Apply Leave"),
+                  Icon: Calendar,
+                  route: "/(parent)/leave" as const,
+                },
+                {
+                  label: t("Timetable"),
+                  Icon: BookOpen,
+                  route: "/(parent)/timetable" as const,
+                },
+                {
+                  label: t("Child Profile"),
+                  Icon: UserCheck,
+                  route: "/(parent)/child-profile" as const,
+                },
+                {
+                  label: t("Documents"),
+                  Icon: FileText,
+                  route: "/(parent)/documents" as const,
+                },
+              ].map((action) => {
+                const IconComp = action.Icon;
+                return (
+                  <Pressable
+                    key={action.route}
+                    accessibilityRole="button"
+                    accessibilityLabel={action.label}
+                    onPress={() => router.push(action.route)}
+                    style={{
+                      width: "25%",
+                      minHeight: Math.max(64, touchTargets.controlHeight + 12),
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingVertical: spacing.sm,
+                      paddingHorizontal: 4,
+                      gap: 6,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: radius.md,
+                        backgroundColor: colors.accentSoft,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <IconComp size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    </View>
+                    <AppText variant="micro" numberOfLines={2} style={{ textAlign: "center" }}>
+                      {action.label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </SurfaceGroup>
+
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Today's Timetable")}
+              actionLabel={t("See all")}
+              onActionPress={() => router.push("/(parent)/timetable")}
+            />
+            {!(data?.todayTimetable?.length) ? (
+              <EmptyState title={t("No classes scheduled today")} />
+            ) : (
+              <SurfaceGroup>
+                {data.todayTimetable.slice(0, 4).map((slot, idx, arr) => (
+                  <ListRow
+                    key={slot.id}
+                    title={slot.subjectName}
+                    subtitle={[`${slot.startTime}–${slot.endTime}`, slot.teacherName, slot.roomName]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    trailing={
+                      slot.isCurrentPeriod ? (
+                        <StatusIndicator label={t("Now")} tone="accent" showIcon={false} />
+                      ) : slot.isCancelled ? (
+                        <StatusIndicator label={t("Cancelled")} tone="error" showIcon={false} />
+                      ) : undefined
+                    }
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => router.push("/(parent)/timetable")}
+                  />
+                ))}
+              </SurfaceGroup>
+            )}
+          </View>
+
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Homework")}
+              actionLabel={t("See all")}
+              onActionPress={() => router.push("/(parent)/homework")}
+            />
+            {!(data?.homework?.length) ? (
+              <EmptyState title={t("No active homework")} />
+            ) : (
+              <SurfaceGroup>
+                {data.homework.slice(0, 3).map((hw, idx, arr) => {
+                  const subStatus = hw.submissions?.[0]?.status;
+                  return (
+                    <ListRow
+                      key={hw.id}
+                      title={hw.title}
+                      subtitle={[hw.subject?.name, hw.dueAt ? `${t("Due")}: ${hw.dueAt.slice(0, 10)}` : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      trailing={
+                        <StatusIndicator
+                          label={subStatus ? t(subStatus.replace(/_/g, " ")) : t("Pending")}
+                          tone={subStatus === "GRADED" ? "success" : subStatus === "SUBMITTED" ? "accent" : "warning"}
+                          showIcon={false}
+                        />
+                      }
+                      showChevron
+                      showDivider={idx < arr.length - 1}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/(parent)/homework/[id]",
+                          params: { id: hw.id },
+                        })
+                      }
+                    />
+                  );
+                })}
+              </SurfaceGroup>
+            )}
+          </View>
+
+          {(data?.recentFeedback?.length ?? 0) > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Recent Teacher Feedback")} />
+              <SurfaceGroup>
+                {data!.recentFeedback.slice(0, 3).map((fb, idx, arr) => (
+                  <ListRow
+                    key={fb.id}
+                    title={`${fb.subjectName} · ${fb.assignmentTitle}`}
+                    subtitle={fb.feedbackText}
+                    showChevron
+                    showDivider={idx < arr.length - 1}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(parent)/homework/[id]",
+                        params: { id: fb.assignmentId },
+                      })
+                    }
+                  />
+                ))}
               </SurfaceGroup>
             </View>
+          ) : null}
 
-            {query.data.latestResults?.length ? (
-              <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t("Recent Updates")} />
-                <SurfaceGroup>
-                  {query.data.latestResults.slice(0, 3).map((result, idx, items) => {
-                    const summary = summarizeParentPublishedResult(result);
-                    return (
-                      <ListRow
-                        key={summary.id}
-                        title={summary.title}
-                        subtitle={summary.subtitle}
-                        trailing={<StatusIndicator label={summary.outcome} tone="accent" showIcon={false} />}
-                        showChevron
-                        showDivider={idx < items.length - 1}
-                        onPress={() => router.push("/(parent)/academics")}
-                      />
-                    );
-                  })}
-                </SurfaceGroup>
-              </View>
-            ) : null}
-
-            {query.data.transportHostel?.transport ? (
-              <View style={{ gap: spacing.sm }}>
-                <SectionHeader title="Transport" />
-                <SurfaceGroup>
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Notices & Events")}
+              actionLabel={t("Updates")}
+              onActionPress={() => router.push("/(parent)/messages")}
+            />
+            {!(data?.notices?.length) && !(data?.announcements?.length) && !(data?.upcomingEvents?.length) ? (
+              <EmptyState title={t("No recent announcements")} />
+            ) : (
+              <SurfaceGroup>
+                {[
+                  ...(data?.notices ?? []).slice(0, 2).map((n) => ({
+                    id: `notice:${n.id}`,
+                    title: n.title,
+                    subtitle: n.summary || n.category,
+                    badge: n.priority,
+                    route: "/(parent)/messages" as const,
+                  })),
+                  ...(data?.announcements ?? []).slice(0, 2).map((a) => ({
+                    id: `ann:${a.id}`,
+                    title: a.title,
+                    subtitle: a.content ?? "",
+                    badge: a.priority ?? "NOTICE",
+                    route: "/(parent)/messages" as const,
+                  })),
+                  ...(data?.upcomingEvents ?? []).slice(0, 2).map((ev) => ({
+                    id: `evt:${ev.id}`,
+                    title: ev.title,
+                    subtitle: `${ev.startAt.slice(0, 10)}${ev.venue ? ` · ${ev.venue}` : ""}`,
+                    badge: ev.category,
+                    route: "/(parent)/calendar" as const,
+                  })),
+                ].map((item, idx, arr) => (
                   <ListRow
-                    title={query.data.transportHostel.transport.routeName}
-                    subtitle={
-                      query.data.transportHostel.transport.latestTripEvent ??
-                      query.data.transportHostel.transport.liveLocation.reason ??
-                      "Boarding and drop verification"
-                    }
-                    leading={<Bus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    key={item.id}
+                    title={item.title}
+                    subtitle={item.subtitle}
                     trailing={
-                      <StatusIndicator
-                        label={query.data.transportHostel.transport.latestTripStatus ?? "Scheduled"}
-                        tone="info"
-                        showIcon={false}
-                      />
+                      item.badge ? (
+                        <StatusIndicator
+                          label={item.badge}
+                          tone={item.badge === "EMERGENCY" || item.badge === "HIGH" ? "error" : "info"}
+                          showIcon={false}
+                        />
+                      ) : undefined
                     }
                     showChevron
-                    showDivider={false}
-                    onPress={() => router.push("/(parent)/transport-hostel")}
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => router.push(item.route)}
                   />
-                </SurfaceGroup>
-              </View>
-            ) : null}
-
-            {query.data.announcements.length > 0 ? (
-              <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t("Announcements")} />
-                <SurfaceGroup>
-                  {query.data.announcements.map((a, idx, arr) => (
-                    <ListRow
-                      key={a.id}
-                      title={a.title}
-                      leading={<Megaphone size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                      showDivider={idx < arr.length - 1}
-                    />
-                  ))}
-                </SurfaceGroup>
-              </View>
-            ) : null}
+                ))}
+              </SurfaceGroup>
+            )}
           </View>
-        ) : null}
-      </RoleGuard>
+
+          {activeChild?.can_access_fees && overdueMinor > 0 ? (
+            <SurfaceGroup>
+              <ListRow
+                leading={<CreditCard size={18} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />}
+                title={t("Overdue fee installment requires attention")}
+                subtitle={`${formatMinorCurrency(overdueMinor, currency, formatCurrency)} ${t("overdue")}`}
+                showChevron
+                showDivider={false}
+                onPress={() => router.push("/(parent)/fees")}
+              />
+            </SurfaceGroup>
+          ) : null}
+
+          <SurfaceGroup>
+            <ListRow
+              leading={<GraduationCap size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              title={t("Academic Performance & Report Cards")}
+              subtitle={t("View grades, syllabus coverage and published results")}
+              showChevron
+              showDivider={false}
+              onPress={() => router.push("/(parent)/performance")}
+            />
+          </SurfaceGroup>
+        </View>
+      )}
     </AppScreen>
   );
 }

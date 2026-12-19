@@ -267,7 +267,9 @@ export interface MobileSyncOperationOutcome {
   localOperationId: string;
   idempotencyKey: string;
   status: Exclude<MobileSyncOperationState, "LOCAL_DRAFT" | "PENDING_SYNC" | "SYNCING">;
-  serverVersion?: number;
+  serverVersion?: number | null;
+  code?: string;
+  message?: string;
   conflictReason?: string;
   rejectedReason?: string;
   syncedAt?: string;
@@ -361,6 +363,7 @@ export const MOBILE_ENDPOINTS = {
   studentSchoolLogo: "/api/v1/school/self-service/student/school-logo",
   studentNotices: "/api/v1/school/self-service/student/notices",
   studentNoticeAcknowledge: "/api/v1/school/communication/announcements",
+  commAnnouncements: "/api/v1/school/communication/announcements",
   studentFees: "/api/v1/school/self-service/student/fees",
   studentLibraryReserve: "/api/v1/school/self-service/student/library/reserve",
   studentLibraryRenew: (loanId: string) =>
@@ -370,6 +373,81 @@ export const MOBILE_ENDPOINTS = {
   studentCalendar: "/api/v1/school/calendar",
   studentDiscussions: "/api/v1/school/lms/discussions",
   studentNotifications: "/api/v1/school/notifications",
+  // Parent Phase 5 endpoints (strictly LINKED verified guardian relationships)
+  parentProfile: "/api/v1/school/self-service/parent/profile",
+  parentAssets: "/api/v1/school/self-service/parent/assets",
+  parentTimetable: "/api/v1/school/self-service/parent/timetable",
+  parentAcademics: "/api/v1/school/self-service/parent/academics",
+  parentAttendance: "/api/v1/school/self-service/parent/attendance",
+  parentAttendanceDetail: "/api/v1/school/self-service/parent/attendance/detail",
+  parentLeave: "/api/v1/school/self-service/parent/leave",
+  parentHomework: "/api/v1/school/self-service/parent/homework",
+  parentHomeworkDetail: (assignmentId: string) =>
+    `/api/v1/school/self-service/parent/homework/${encodeURIComponent(assignmentId)}` as const,
+  parentExaminations: "/api/v1/school/self-service/parent/examinations",
+  parentResults: "/api/v1/school/self-service/parent/results",
+  parentReportCards: "/api/v1/school/self-service/parent/report-cards",
+  parentReportCardPdf: (reportCardId: string) =>
+    `/api/v1/school/self-service/parent/report-cards/${encodeURIComponent(reportCardId)}/pdf` as const,
+  parentAdmitCardPdf: (admitCardId: string) =>
+    `/api/v1/school/examinations/admit-cards/${encodeURIComponent(admitCardId)}/pdf` as const,
+  parentFeeLedger: (studentId: string) =>
+    `/api/v1/school/fees/students/${encodeURIComponent(studentId)}` as const,
+  parentFeeStructure: "/api/v1/school/self-service/parent/fees/structure",
+  parentFeeCheckout: "/api/v1/school/payments/checkout",
+  parentFeeVerify: "/api/v1/school/payments/verify",
+  parentFeeSandbox: "/api/v1/school/payments/sandbox",
+  parentFeeReceiptPdf: (receiptId: string) =>
+    `/api/v1/school/fees/receipts/${encodeURIComponent(receiptId)}/pdf` as const,
+  parentMeetings: "/api/v1/school/self-service/parent/meetings",
+  parentMeetingById: (bookingId: string) =>
+    `/api/v1/school/self-service/parent/meetings/${encodeURIComponent(bookingId)}` as const,
+  parentMessages: "/api/v1/school/self-service/parent/messages",
+  parentMessageThread: (conversationId: string) =>
+    `/api/v1/school/self-service/parent/messages/${encodeURIComponent(conversationId)}` as const,
+  parentLibrary: "/api/v1/school/self-service/parent/library",
+  parentLibraryRenew: (loanId: string) =>
+    `/api/v1/school/self-service/parent/library/loans/${encodeURIComponent(loanId)}/renew` as const,
+  parentTransportHostel: "/api/v1/school/self-service/parent/transport-hostel",
+  parentHostelLeave: "/api/v1/school/self-service/parent/hostel/leave",
+  parentCalendar: "/api/v1/school/self-service/parent/calendar",
+  parentDocuments: "/api/v1/school/self-service/parent/documents",
+  parentDocumentFile: (fileAssetId: string) =>
+    `/api/v1/school/self-service/parent/documents/${encodeURIComponent(fileAssetId)}` as const,
+  parentIdCardPdf: "/api/v1/school/self-service/parent/documents/id-card/pdf",
+  parentCertificatePdf: (certId: string) =>
+    `/api/v1/school/self-service/parent/documents/certificates/${encodeURIComponent(certId)}/pdf` as const,
+  // Teacher Phase 5 endpoints (strictly ASSIGNED / CLASS / SUBJECT employee scope)
+  teacherSchedule: "/api/v1/school/self-service/teacher/schedule",
+  teacherClasses: "/api/v1/school/self-service/teacher/classes",
+  teacherStudents: "/api/v1/school/self-service/teacher/students",
+  teacherStudentProfile: (studentId: string) =>
+    `/api/v1/school/self-service/teacher/students/${encodeURIComponent(studentId)}` as const,
+  teacherAttendanceHistory: "/api/v1/school/self-service/teacher/attendance/history",
+  teacherTasks: "/api/v1/school/self-service/teacher/tasks",
+  teacherClassTeacher: "/api/v1/school/self-service/teacher/class-teacher",
+  teacherAnnouncements: "/api/v1/school/self-service/teacher/announcements",
+  teacherMessages: "/api/v1/school/self-service/teacher/messages",
+  teacherMessageThread: (conversationId: string) =>
+    `/api/v1/school/self-service/teacher/messages/${encodeURIComponent(conversationId)}` as const,
+  teacherAnalytics: "/api/v1/school/self-service/teacher/analytics",
+  teacherLessonPlans: "/api/v1/school/self-service/teacher/lesson-plans",
+  teacherLessonPlanReview: (id: string) =>
+    `/api/v1/school/self-service/teacher/lesson-plans/${encodeURIComponent(id)}/review` as const,
+  teacherMarksExaminations: "/api/v1/school/self-service/teacher/marks/examinations",
+  teacherMarksWorkspace: (examinationId: string) =>
+    `/api/v1/school/self-service/teacher/marks/${encodeURIComponent(examinationId)}` as const,
+  teacherMarksBulk: (examinationId: string) =>
+    `/api/v1/school/self-service/teacher/marks/${encodeURIComponent(examinationId)}/bulk` as const,
+  teacherMeetings: "/api/v1/school/self-service/teacher/meetings",
+  employeeProfile: "/api/v1/school/self-service/employee/profile",
+  employeeAttendance: "/api/v1/school/self-service/employee/attendance",
+  employeePunch: "/api/v1/school/attendance/employees/punch",
+  employeeLeave: "/api/v1/school/self-service/employee/leave",
+  employeePayslips: "/api/v1/school/self-service/employee/payslips",
+  employeeDocuments: "/api/v1/school/self-service/employee/documents",
+  employeeTasks: "/api/v1/school/self-service/employee/tasks",
+  employeeAssets: "/api/v1/school/self-service/employee/assets",
 } as const;
 
 export function createIdempotencyKey(prefix = "mob"): string {

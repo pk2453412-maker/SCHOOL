@@ -1,132 +1,136 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { buildQueryPath } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
+import { toConciseErrorMessage } from "@/api/session-client";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
   AppScreen,
+  BottomSheet,
+  ConfirmationDialog,
   EmptyState,
   ListRow,
   ListSkeleton,
+  PrimaryButton,
   ScreenHeader,
   SecondaryButton,
   SectionHeader,
+  SelectInput,
   StatusIndicator,
   SurfaceGroup,
-  TextInputField,
   Toast,
   useAppTheme,
 } from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
+import {
+  useBookParentMeeting,
+  useCancelParentMeeting,
+  useParentMeetingsOverview,
+  useRescheduleParentMeeting,
+  useSwitchParentChild,
+} from "@/features/parent/parent-queries";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentMeetingsScreen() {
-  const queryClient = useQueryClient();
   const { spacing } = useAppTheme();
+  const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
-  const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
-  const [note, setNote] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
+  const switchChild = useSwitchParentChild();
 
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
+  const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
 
-  const query = useQuery({
-    queryKey: ["parent-meetings", selectedChildId, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<{
-        availableSlots?: Array<{
-          id: string;
-          teacherName: string;
-          subjectName?: string | null;
-          startsAt: string;
-        }>;
-        bookings?: Array<{
-          id: string;
-          teacherName: string;
-          startsAt: string;
-          status: string;
-        }>;
-      }>(buildQueryPath("/api/v1/school/self-service/parent/meetings", { studentId: selectedChildId }), { signal }),
-    enabled: Boolean(selectedChildId),
-  });
+  const meetingsQ = useParentMeetingsOverview(activeChild?.id);
+  const bookMutation = useBookParentMeeting();
+  const rescheduleMutation = useRescheduleParentMeeting();
+  const cancelMutation = useCancelParentMeeting();
 
-  const bookSlot = useMutation({
-    mutationFn: (slotId: string) =>
-      mobileApi.post("/api/v1/school/self-service/parent/meetings", {
-        slotId,
-        studentId: selectedChildId,
-        parentNote: note.trim() || undefined,
-      }),
-    onSuccess: () => {
-      setNote("");
-      setNotice("Meeting requested.");
-      void queryClient.invalidateQueries({ queryKey: ["parent-meetings"] });
-    },
-    onError: (err) => setNotice(err instanceof MobileApiError ? err.message : "Booking failed."),
-  });
+  const [bookSlotId, setBookSlotId] = useState<string | null>(null);
+  const [cancelBookingId, setCancelBookingId] = useState<string | null>(null);
+  const [rescheduleBookingId, setRescheduleBookingId] = useState<string | null>(null);
+  const [newSlotId, setNewSlotId] = useState("");
+  const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
-  const cancelBooking = useMutation({
-    mutationFn: (bookingId: string) =>
-      mobileApi.del(`/api/v1/school/self-service/parent/meetings/${bookingId}`, {}),
-    onSuccess: () => {
-      setNotice("Booking cancelled.");
-      void queryClient.invalidateQueries({ queryKey: ["parent-meetings"] });
-    },
-  });
+  const slots = meetingsQ.data?.slots ?? [];
+  const bookings = (meetingsQ.data?.bookings ?? []).filter(
+    (b) => !activeChild || b.studentId === activeChild.id,
+  );
 
-  const slots = query.data?.availableSlots ?? [];
-  const bookings = query.data?.bookings ?? [];
+  const formatSlotTime = (startIso: string, endIso: string) =>
+    `${startIso.slice(11, 16)}–${endIso.slice(11, 16)}`;
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
-      header={<ScreenHeader title="Parent-Teacher Meetings" showBack />}
+      refreshing={meetingsQ.isRefetching}
+      onRefresh={() => void meetingsQ.refetch()}
+      header={<ScreenHeader title={t("Parent-Teacher Meetings")} subtitle={activeChild?.fullName} showBack />}
     >
+      {toast ? <Toast message={toast.text} tone={toast.tone} /> : null}
+
       <ChildSwitcher
         childrenList={childrenList}
-        selectedChildId={selectedChildId}
-        onSelectChild={setSelectedChildId}
+        selectedChildId={activeChild?.id ?? null}
+        onSelectChild={(id) => void switchChild(id)}
       />
 
-      <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
-
-      <TextInputField
-        label="Discussion note (optional)"
-        value={note}
-        onChangeText={setNote}
-        placeholder="Topic to discuss"
-      />
-
-      {query.isLoading ? (
-        <ListSkeleton rows={4} />
-      ) : query.isError ? (
-        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
+      {meetingsQ.isLoading ? (
+        <ListSkeleton rows={5} />
+      ) : meetingsQ.isError ? (
+        <ApiQueryErrorState error={meetingsQ.error} onRetry={() => void meetingsQ.refetch()} />
       ) : (
         <View style={{ gap: spacing.lg }}>
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Available slots" />
-            {slots.length === 0 ? (
-              <EmptyState title="No open PTM slots right now" />
+            <SectionHeader title={t("Your Appointments")} />
+            {bookings.length === 0 ? (
+              <EmptyState title={t("No PTM appointments booked")} />
             ) : (
               <SurfaceGroup>
-                {slots.map((slot, idx) => (
+                {bookings.map((bk, idx, arr) => (
                   <ListRow
-                    key={slot.id}
-                    title={slot.teacherName}
-                    subtitle={`${slot.subjectName ?? "Advisor"} · ${new Date(slot.startsAt).toLocaleString()}`}
+                    key={bk.id}
+                    title={`${bk.title} · ${bk.teacherName}`}
+                    subtitle={[
+                      `${bk.meetingDate} (${formatSlotTime(bk.startTime, bk.endTime)})`,
+                      bk.location,
+                      bk.notes ? `${t("Notes")}: ${bk.notes}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join("\n")}
                     trailing={
-                      <SecondaryButton
-                        label="Book"
-                        compact
-                        loading={bookSlot.isPending}
-                        onPress={() => bookSlot.mutate(slot.id)}
-                      />
+                      <View style={{ alignItems: "flex-end", gap: 6 }}>
+                        <StatusIndicator
+                          label={bk.status.replace(/_/g, " ")}
+                          tone={
+                            bk.status === "CONFIRMED"
+                              ? "success"
+                              : bk.status.startsWith("CANCELLED")
+                                ? "error"
+                                : "info"
+                          }
+                          showIcon={false}
+                        />
+                        {bk.canCancel ? (
+                          <View style={{ flexDirection: "row", gap: 6 }}>
+                            {slots.length > 0 ? (
+                              <SecondaryButton
+                                label={t("Reschedule")}
+                                compact
+                                onPress={() => {
+                                  setNewSlotId(slots[0].id);
+                                  setRescheduleBookingId(bk.id);
+                                }}
+                              />
+                            ) : null}
+                            <SecondaryButton
+                              label={t("Cancel")}
+                              compact
+                              onPress={() => setCancelBookingId(bk.id)}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
                     }
-                    showDivider={idx < slots.length - 1}
+                    showDivider={idx < arr.length - 1}
                   />
                 ))}
               </SurfaceGroup>
@@ -134,28 +138,33 @@ export default function ParentMeetingsScreen() {
           </View>
 
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Scheduled" />
-            {bookings.length === 0 ? (
-              <EmptyState title="No bookings yet" />
+            <SectionHeader title={t("Available Appointment Slots")} />
+            {slots.length === 0 ? (
+              <EmptyState
+                title={t("No open slots available")}
+                description={t("New PTM appointment slots appear here when released by the school.")}
+              />
             ) : (
               <SurfaceGroup>
-                {bookings.map((b, idx) => (
+                {slots.map((slot, idx, arr) => (
                   <ListRow
-                    key={b.id}
-                    title={b.teacherName}
-                    subtitle={new Date(b.startsAt).toLocaleString()}
+                    key={slot.id}
+                    title={`${slot.teacherName} · ${slot.title}`}
+                    subtitle={[
+                      `${slot.meetingDate} · ${formatSlotTime(slot.startTime, slot.endTime)}`,
+                      slot.location,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                     trailing={
-                      b.status === "PENDING" || b.status === "CONFIRMED" ? (
-                        <SecondaryButton
-                          label="Cancel"
-                          compact
-                          onPress={() => cancelBooking.mutate(b.id)}
-                        />
-                      ) : (
-                        <StatusIndicator label={b.status} tone="neutral" showIcon={false} />
-                      )
+                      <PrimaryButton
+                        label={t("Book")}
+                        compact
+                        disabled={!activeChild}
+                        onPress={() => setBookSlotId(slot.id)}
+                      />
                     }
-                    showDivider={idx < bookings.length - 1}
+                    showDivider={idx < arr.length - 1}
                   />
                 ))}
               </SurfaceGroup>
@@ -163,6 +172,94 @@ export default function ParentMeetingsScreen() {
           </View>
         </View>
       )}
+
+      <ConfirmationDialog
+        visible={Boolean(bookSlotId)}
+        title={t("Book PTM slot?")}
+        message={t("Confirm reservation for the selected parent-teacher meeting time.")}
+        confirmLabel={t("Confirm Booking")}
+        busy={bookMutation.isPending}
+        onCancel={() => setBookSlotId(null)}
+        onConfirm={() => {
+          if (!activeChild || !bookSlotId) return;
+          bookMutation.mutate(
+            { studentId: activeChild.id, slotId: bookSlotId },
+            {
+              onSuccess: () => {
+                setBookSlotId(null);
+                setToast({ text: t("PTM slot booked."), tone: "success" });
+              },
+              onError: (err) => {
+                setBookSlotId(null);
+                setToast({ text: toConciseErrorMessage(err), tone: "error" });
+              },
+            },
+          );
+        }}
+      />
+
+      <ConfirmationDialog
+        visible={Boolean(cancelBookingId)}
+        title={t("Cancel meeting?")}
+        message={t("This slot will be released for other families.")}
+        confirmLabel={t("Cancel Meeting")}
+        destructive
+        busy={cancelMutation.isPending}
+        onCancel={() => setCancelBookingId(null)}
+        onConfirm={() => {
+          if (!cancelBookingId) return;
+          cancelMutation.mutate(
+            { bookingId: cancelBookingId },
+            {
+              onSuccess: () => {
+                setCancelBookingId(null);
+                setToast({ text: t("Meeting cancelled."), tone: "success" });
+              },
+              onError: (err) => {
+                setCancelBookingId(null);
+                setToast({ text: toConciseErrorMessage(err), tone: "error" });
+              },
+            },
+          );
+        }}
+      />
+
+      <BottomSheet
+        visible={Boolean(rescheduleBookingId)}
+        title={t("Reschedule PTM")}
+        onClose={() => setRescheduleBookingId(null)}
+      >
+        <SelectInput
+          label={t("Select New Slot")}
+          value={newSlotId}
+          options={slots.map((s) => ({
+            label: `${s.meetingDate} ${formatSlotTime(s.startTime, s.endTime)} · ${s.teacherName}`,
+            value: s.id,
+          }))}
+          onSelect={setNewSlotId}
+        />
+        <PrimaryButton
+          label={rescheduleMutation.isPending ? t("Updating...") : t("Confirm New Slot")}
+          loading={rescheduleMutation.isPending}
+          disabled={!newSlotId || rescheduleMutation.isPending}
+          onPress={() => {
+            if (!rescheduleBookingId || !newSlotId) return;
+            rescheduleMutation.mutate(
+              { bookingId: rescheduleBookingId, slotId: newSlotId },
+              {
+                onSuccess: () => {
+                  setRescheduleBookingId(null);
+                  setToast({ text: t("Appointment rescheduled."), tone: "success" });
+                },
+                onError: (err) => {
+                  setRescheduleBookingId(null);
+                  setToast({ text: toConciseErrorMessage(err), tone: "error" });
+                },
+              },
+            );
+          }}
+        />
+      </BottomSheet>
     </AppScreen>
   );
 }

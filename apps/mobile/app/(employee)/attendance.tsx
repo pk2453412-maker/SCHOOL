@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createIdempotencyKey } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { AttendanceCalendar, type AttendanceDayStatus } from "@/components/forms/learning-attendance-widgets";
 import {
   ApiQueryErrorState,
@@ -23,24 +22,30 @@ import { useAuthStore } from "@/stores/auth.store";
 
 interface EmployeeAttendancePayload {
   attendance: {
-    days: Array<{ date: string; status: AttendanceDayStatus; checkInAt?: string | null; checkOutAt?: string | null }>;
+    days: Array<{
+      date: string;
+      status: AttendanceDayStatus;
+      checkInAt?: string | null;
+      checkOutAt?: string | null;
+    }>;
   };
 }
 
 export default function EmployeeAttendanceScreen() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   const query = useQuery({
     queryKey: ["employee-attendance", epoch],
-    queryFn: ({ signal }) => mobileApi.get<EmployeeAttendancePayload>(
-      "/api/v1/school/self-service/employee/attendance", { signal },
-    ),
+    queryFn: ({ signal }) =>
+      mobileApi.get<EmployeeAttendancePayload>(
+        "/api/v1/school/self-service/employee/attendance",
+        { signal },
+      ),
   });
 
   const todayDate = new Date().toISOString().slice(0, 10);
@@ -49,13 +54,14 @@ export default function EmployeeAttendanceScreen() {
 
   const punchMutation = useMutation({
     mutationFn: (eventType: "CHECK_IN" | "CHECK_OUT") => {
-      const branchId = bootstrap?.branch.currentBranch?.id;
+      const branchId =
+        bootstrap?.branch.currentBranch?.id ?? bootstrap?.branch.authorizedBranches?.[0]?.id;
       const employeeId = bootstrap?.workspaces.identities.employee?.id;
-      if (!branchId || !employeeId) {
-        throw new Error("Branch and verified employee profile are required.");
+      if (!employeeId) {
+        throw new Error("A verified employee profile is required.");
       }
       return mobileApi.post("/api/v1/school/attendance/employees/punch", {
-        branchId,
+        ...(branchId ? { branchId } : {}),
         employeeId,
         attendanceDate: todayDate,
         eventType,
@@ -64,46 +70,44 @@ export default function EmployeeAttendanceScreen() {
       });
     },
     onSuccess: (_res, eventType) => {
-      setNotice(eventType === "CHECK_IN" ? "Checked in." : "Checked out.");
+      setNotice({
+        text: eventType === "CHECK_IN" ? t("Checked in successfully.") : t("Checked out successfully."),
+        tone: "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["employee-attendance"] });
       void queryClient.invalidateQueries({ queryKey: ["employee-dashboard"] });
     },
-    onError: (err) => {
-      setNotice(err instanceof MobileApiError || err instanceof Error ? err.message : "Could not record punch.");
-    },
+    onError: (err) => setNotice({ text: toConciseErrorMessage(err), tone: "error" }),
   });
 
   return (
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<ScreenHeader title={t("Attendance")} />}
+      header={<ScreenHeader title={t("Personal Attendance")} showBack />}
     >
-      <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
+      {notice ? <Toast message={notice.text} tone={notice.tone} onDismiss={() => setNotice(null)} /> : null}
 
       <View style={{ gap: spacing.sm }}>
-        <SectionHeader title={`Today · ${todayDate}`} />
+        <SectionHeader title={`${t("Today")} · ${todayDate}`} />
         <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText variant="body" tabular>
-            In: {todayEntry?.checkInAt ? new Date(todayEntry.checkInAt).toLocaleTimeString() : "–"} · Out:{" "}
-            {todayEntry?.checkOutAt ? new Date(todayEntry.checkOutAt).toLocaleTimeString() : "–"}
+            {t("In")}: {todayEntry?.checkInAt ? new Date(todayEntry.checkInAt).toLocaleTimeString() : "–"} ·{" "}
+            {t("Out")}: {todayEntry?.checkOutAt ? new Date(todayEntry.checkOutAt).toLocaleTimeString() : "–"}
           </AppText>
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <PrimaryButton
-                label="Check in"
-                compact
+                label={t("Check In")}
                 loading={punchMutation.isPending}
-                disabled={!query.isSuccess}
+                disabled={punchMutation.isPending}
                 onPress={() => punchMutation.mutate("CHECK_IN")}
               />
             </View>
             <View style={{ flex: 1 }}>
               <SecondaryButton
-                label="Check out"
-                compact
-                loading={punchMutation.isPending}
-                disabled={!query.isSuccess}
+                label={t("Check Out")}
+                disabled={punchMutation.isPending}
                 onPress={() => punchMutation.mutate("CHECK_OUT")}
               />
             </View>
@@ -111,20 +115,21 @@ export default function EmployeeAttendanceScreen() {
         </SurfaceGroup>
       </View>
 
-      <View style={{ gap: spacing.sm }}>
-        <SectionHeader title="Monthly register" />
-        {query.isLoading ? (
-          <ListSkeleton rows={4} />
-        ) : query.isError ? (
-          <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
-        ) : (
-          <AttendanceCalendar days={days} />
-        )}
-        <SecondaryButton
-          label="Request correction"
-          onPress={() => router.push("/(shared)/requests")}
-        />
-      </View>
+      {query.isLoading ? (
+        <ListSkeleton rows={4} />
+      ) : query.isError ? (
+        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          <SectionHeader title={t("Monthly Record")} />
+          <AttendanceCalendar
+            days={days.map((d) => ({
+              date: d.date,
+              status: d.status,
+            }))}
+          />
+        </View>
+      )}
     </AppScreen>
   );
 }

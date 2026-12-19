@@ -1098,6 +1098,7 @@ export async function saveTeacherBulkMarksEntries(examinationId: string, rawInpu
 
 export async function transitionMarksSubmissionStatus(input: {
   submissionId: string;
+  examinationId?: string;
   targetStatus: MarksSubmissionStatus;
   reviewNotes?: string;
 }) {
@@ -1114,7 +1115,7 @@ export async function transitionMarksSubmissionStatus(input: {
     perm,
     async (tx, scope) => {
       const sub = await tx.marksSubmission.findFirst({
-        where: { id: input.submissionId, schoolId: scope.schoolId },
+        where: { id: input.submissionId, schoolId: scope.schoolId, examinationId: input.examinationId },
         include: { examination: { select: { branchId: true } } },
       });
       if (!sub) {

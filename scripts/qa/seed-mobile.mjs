@@ -84,6 +84,7 @@ const fixtureEmails = Object.entries(fixtureAccounts)
 const branchRoleKeys = [
   "BRANCH_ADMIN", "RECEPTIONIST", "FRONT_OFFICE_STAFF", "ADMISSION_MANAGER",
   "LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN", "INVENTORY_MANAGER",
+  "TRANSPORT_DRIVER", "BUS_ATTENDANT", "INVENTORY_CLERK", "PROCUREMENT_MANAGER", "ASSET_MANAGER",
 ];
 const fixtureDb = new Client({ connectionString: bootstrap.href, connectionTimeoutMillis: 5000 });
 try {

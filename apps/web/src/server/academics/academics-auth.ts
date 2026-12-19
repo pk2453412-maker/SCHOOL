@@ -42,6 +42,9 @@ export interface AcademicsTransactionScope {
   actorId: string;
   actorMembershipId: string;
   permissions: Set<string>;
+  scopedPermissions: Set<string>;
+  employeeId: string | null;
+  isTeacherAssigned: boolean;
   authorizedBranchIds: string[];
   hasSchoolWideAccess: boolean;
   activeBranchId: string | null;
@@ -58,6 +61,7 @@ export async function runAcademicsTransaction<T>(
     requestedBranchId?: string | null;
     ignoreWorkspaceBranchCookie?: boolean;
     requireFeatureKey?: "timetable";
+    allowTeacherAssignedScope?: boolean;
   },
 ): Promise<T> {
   const actor = await getVerifiedSchoolActor();
@@ -81,21 +85,66 @@ export async function runAcademicsTransaction<T>(
   };
 
   return withTenantTransaction(getPrismaClient(), tenantContext, async (tx) => {
+    const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
+    const scopedPermissions = new Set((summary.scopedGrants ?? []).map((g) => g.permissionKey));
     const decision = await authorizeSchoolPermissionInTransaction(tx, {
       actor,
       permission: requiredPermission,
       branchId: options?.requestedBranchId ?? workspace.branchId ?? undefined,
     });
 
-    if (!decision.allowed) {
+    const empLink = await tx.employeeAccountLink.findFirst({
+      where: {
+        schoolId: actor.schoolId!,
+        userId: actor.userId,
+        membershipId: actor.membershipId!,
+        status: "ACTIVE",
+      },
+      select: { employeeId: true },
+    });
+
+    let authorized = decision.allowed;
+    let isTeacherAssigned = false;
+    if (!authorized && options?.allowTeacherAssignedScope && empLink) {
+      const hasScoped = (summary.scopedGrants ?? []).some(
+        (grant) =>
+          grant.permissionKey === requiredPermission &&
+          grant.scopes.some((s) => s === "ASSIGNED" || s === "CLASS" || s === "SUBJECT"),
+      );
+      if (hasScoped) {
+        authorized = true;
+        isTeacherAssigned = true;
+      }
+    }
+
+    if (!authorized) {
       throw new AcademicsServiceError("You do not have permission to perform this academic operation.", 403, "FORBIDDEN");
     }
 
-    const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
-    const permissions = new Set<string>(summary.grants.map((grant) => grant.permissionKey));
-    const authorizedBranchIds = [...new Set(
-      summary.grants.map((grant) => grant.branchId).filter((branchId): branchId is string => Boolean(branchId)),
-    )];
+    const permissions = new Set<string>([
+      ...summary.grants.map((grant) => grant.permissionKey),
+      ...(isTeacherAssigned ? Array.from(scopedPermissions) : []),
+    ]);
+    const assignedBranches =
+      isTeacherAssigned && empLink
+        ? await tx.teacherAcademicAssignment.findMany({
+            where: {
+              schoolId: actor.schoolId!,
+              employeeId: empLink.employeeId,
+              status: "ACTIVE",
+              ...(workspace.academicSessionId
+                ? { academicSessionId: workspace.academicSessionId }
+                : {}),
+            },
+            select: { branchId: true },
+            distinct: ["branchId"],
+            take: 200,
+          })
+        : [];
+    const authorizedBranchIds = [...new Set([
+      ...summary.grants.map((grant) => grant.branchId).filter((branchId): branchId is string => Boolean(branchId)),
+      ...assignedBranches.map((b) => b.branchId),
+    ])];
     const hasSchoolWideAccess = summary.grants.some((grant) => grant.scopes.includes("SCHOOL"));
 
     if (options?.requestedBranchId) {
@@ -125,6 +174,9 @@ export async function runAcademicsTransaction<T>(
       actorId: actor.userId,
       actorMembershipId: actor.membershipId!,
       permissions,
+      scopedPermissions,
+      employeeId: empLink?.employeeId ?? null,
+      isTeacherAssigned,
       authorizedBranchIds,
       hasSchoolWideAccess,
       activeBranchId: options?.ignoreWorkspaceBranchCookie ? null : workspace.branchId,

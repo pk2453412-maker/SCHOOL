@@ -317,7 +317,7 @@ export async function listExaminations(filters?: { branchId?: string; academicSe
   );
 }
 
-export async function getExaminationDetail(examinationId: string) {
+export async function getExaminationDetail(examinationId: string, includeMarksReview = false) {
   return runExaminationsTransaction(
     ["examinations.view", "school.exams.view", "marks.view", "school.exams.marks.view"],
     async (tx, scope) => {
@@ -352,6 +352,24 @@ export async function getExaminationDetail(examinationId: string) {
         throw new ExaminationsServiceError("Examination not found.", 404, "EXAM_NOT_FOUND");
       }
       assertExaminationBranchAuthorized(scope, exam.branchId);
+      const mayReviewMarks = scope.accessMode !== "TEACHER_ASSIGNED" &&
+        ["marks.approve", "school.exams.marks.approve", "school.exams.marks.reopen",
+          "school.exams.results.calculate"].some((permission) => scope.permissions.has(permission));
+      if (includeMarksReview && mayReviewMarks) {
+        const marksSubmissions = await tx.marksSubmission.findMany({
+          where: { schoolId: scope.schoolId, examinationId },
+          orderBy: [{ status: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            status: true,
+            subject: { select: { name: true } },
+            academicClass: { select: { name: true } },
+            classSection: { select: { name: true } },
+            component: { select: { name: true } },
+          },
+        });
+        return { ...exam, marksSubmissions };
+      }
       return exam;
     },
     {

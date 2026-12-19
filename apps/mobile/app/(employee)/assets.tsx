@@ -14,10 +14,10 @@ import {
   SecondaryButton,
   StatusIndicator,
   SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
+import { useAppTheme } from "@/design-system";
 
 export default function EmployeeAssetsScreen() {
   const router = useRouter();
@@ -27,19 +27,25 @@ export default function EmployeeAssetsScreen() {
 
   const query = useQuery({
     queryKey: ["employee-assets", epoch],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       mobileApi.get<{
-        assets?: Array<{
+        assignments?: Array<{
           id: string;
-          assetTag?: string;
-          itemName: string;
-          assignedAt?: string;
-          condition?: string;
+          assignedAt: string;
+          status: string;
+          location?: string | null;
+          asset: {
+            id: string;
+            assetCode: string;
+            name: string;
+            serialNumber?: string | null;
+            condition?: string | null;
+          };
         }>;
-      }>("/api/v1/school/self-service/employee/assets"),
+      }>("/api/v1/school/self-service/employee/assets", { signal }),
   });
 
-  const assets = query.data?.assets ?? [];
+  const assignments = query.data?.assignments ?? [];
 
   return (
     <AppScreen
@@ -51,33 +57,34 @@ export default function EmployeeAssetsScreen() {
         <ListSkeleton rows={4} />
       ) : query.isError ? (
         <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : assets.length === 0 ? (
-        <EmptyState title="No assets assigned" />
+      ) : assignments.length === 0 ? (
+        <EmptyState title={t("No assets assigned")} />
       ) : (
         <>
           <SurfaceGroup>
-            {assets.map((asset, idx) => (
+            {assignments.map((item, idx) => (
               <ListRow
-                key={asset.id}
-                title={asset.itemName}
+                key={item.id}
+                title={item.asset.name}
                 subtitle={[
-                  asset.assetTag ? `Tag ${asset.assetTag}` : null,
-                  asset.assignedAt ? `Assigned ${asset.assignedAt.slice(0, 10)}` : null,
+                  item.asset.assetCode ? `Code ${item.asset.assetCode}` : null,
+                  item.assignedAt ? `${t("Assigned")}: ${item.assignedAt.slice(0, 10)}` : null,
+                  item.location,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
                 leading={<Package size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
                 trailing={
-                  asset.condition ? (
-                    <StatusIndicator label={asset.condition} tone="info" showIcon={false} />
+                  item.asset.condition ? (
+                    <StatusIndicator label={item.asset.condition} tone="info" showIcon={false} />
                   ) : undefined
                 }
-                showDivider={idx < assets.length - 1}
+                showDivider={idx < assignments.length - 1}
               />
             ))}
           </SurfaceGroup>
           <SecondaryButton
-            label="Report issue"
+            label={t("Report Issue")}
             onPress={() => router.push("/(shared)/requests")}
           />
         </>

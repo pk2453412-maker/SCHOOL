@@ -1,7 +1,6 @@
 import React from "react";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import { mobileApi } from "@/api/session-client";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
@@ -9,91 +8,186 @@ import {
   DocumentRow,
   EmptyState,
   ListSkeleton,
+  PermissionDeniedState,
   ScreenHeader,
+  SectionHeader,
   SurfaceGroup,
+  useAppTheme,
 } from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
+import { useParentDocuments, useSwitchParentChild } from "@/features/parent/parent-queries";
+import { ParentIdCardPanel } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
-
-interface ChildDocumentItem {
-  id: string;
-  fileAssetId?: string;
-  title: string;
-  category?: string;
-  mimeType?: string;
-  createdAt?: string;
-}
 
 export default function ParentDocumentsScreen() {
   const router = useRouter();
+  const { spacing } = useAppTheme();
+  const { t, formatCurrency } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
-  const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const switchChild = useSwitchParentChild();
 
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
-  const child = childrenList.find((item) => item.id === selectedChildId);
-  const canAccessDocuments = Boolean(child && child.can_access_documents !== false);
+  const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
+  const canAccessDocs = Boolean(
+    activeChild?.can_access_documents ?? activeChild?.can_access_academics,
+  );
+  const currency = bootstrap?.school.currency ?? "INR";
 
-  const query = useQuery({
-    queryKey: ["parent-child-docs", selectedChildId, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.post<{ documents: ChildDocumentItem[] }>(
-        "/api/v1/school/self-service/parent/documents",
-        { studentId: selectedChildId },
-        { signal },
-      ),
-    enabled: canAccessDocuments,
-  });
+  const docsQ = useParentDocuments(activeChild?.id, canAccessDocs);
+  const data = docsQ.data;
 
-  const docs = query.data?.documents ?? [];
+  const openDocument = (title: string, path: string, mimeType = "application/pdf") => {
+    router.push({
+      pathname: "/(shared)/document-viewer",
+      params: { title, path, mimeType, sensitive: "1" },
+    });
+  };
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={canAccessDocuments ? () => void query.refetch() : undefined}
-      header={<ScreenHeader title="Documents" showBack />}
+      refreshing={docsQ.isRefetching}
+      onRefresh={() => void docsQ.refetch()}
+      header={<ScreenHeader title={t("Documents")} subtitle={activeChild?.fullName} showBack />}
     >
       <ChildSwitcher
         childrenList={childrenList}
-        selectedChildId={selectedChildId}
-        onSelectChild={setSelectedChildId}
+        selectedChildId={activeChild?.id ?? null}
+        onSelectChild={(id) => void switchChild(id)}
       />
 
-      {!canAccessDocuments ? (
-        <EmptyState title="Document access unavailable" />
-      ) : query.isLoading ? (
-        <ListSkeleton rows={4} />
-      ) : query.isError ? (
-        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : docs.length === 0 ? (
-        <EmptyState title="No released documents" />
-      ) : (
-        <SurfaceGroup>
-          {docs.map((doc, idx) => {
-            const assetId = doc.fileAssetId ?? doc.id;
-            return (
-              <DocumentRow
-                key={doc.id}
-                title={doc.title}
-                subtitle={doc.category ?? "School Document"}
-                actionLabel="Open"
-                showDivider={idx < docs.length - 1}
-                onPress={() =>
-                  router.push({
-                    pathname: "/(shared)/document-viewer",
-                    params: {
-                      title: doc.title,
-                      path: `/api/v1/school/self-service/parent/documents/${encodeURIComponent(assetId)}`,
-                      mimeType: doc.mimeType ?? "application/pdf",
-                      sensitive: "1",
-                    },
-                  })
+      {!activeChild ? (
+        <EmptyState title={t("No child selected")} />
+      ) : !canAccessDocs ? (
+        <PermissionDeniedState message={t("Document access is restricted for this guardian relationship.")} />
+      ) : docsQ.isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : docsQ.isError ? (
+        <ApiQueryErrorState error={docsQ.error} onRetry={() => void docsQ.refetch()} />
+      ) : data ? (
+        <View style={{ gap: spacing.lg }}>
+          {data.idCard ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title={t("Student ID Card")}
+                actionLabel={data.idCard.pdfUrl ? t("Open PDF") : undefined}
+                onActionPress={
+                  data.idCard.pdfUrl
+                    ? () => openDocument(`${data.idCard!.studentName} ID Card`, data.idCard!.pdfUrl!)
+                    : undefined
                 }
               />
-            );
-          })}
-        </SurfaceGroup>
-      )}
+              <ParentIdCardPanel
+                schoolName={data.idCard.schoolName}
+                studentName={data.idCard.studentName}
+                admissionNumber={data.idCard.admissionNumber}
+                className={data.idCard.className}
+                sectionName={data.idCard.sectionName}
+                rollNumber={data.idCard.rollNumber}
+                cardNumber={data.idCard.cardNumber}
+                status={data.idCard.status}
+                issuedAt={data.idCard.issuedAt}
+              />
+            </View>
+          ) : null}
+
+          {data.reportCards.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Report Cards")} />
+              <SurfaceGroup>
+                {data.reportCards.map((rc, idx, arr) => (
+                  <DocumentRow
+                    key={rc.id}
+                    title={rc.title}
+                    subtitle={rc.issuedAt}
+                    actionLabel={t("Open")}
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => openDocument(rc.title, rc.pdfUrl, rc.mimeType)}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
+          {data.admitCards.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Admit Cards")} />
+              <SurfaceGroup>
+                {data.admitCards.map((ac, idx, arr) => (
+                  <DocumentRow
+                    key={ac.id}
+                    title={ac.title}
+                    subtitle={ac.issuedAt}
+                    actionLabel={t("Open")}
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => openDocument(ac.title, ac.pdfUrl, ac.mimeType)}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
+          {data.certificates.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Certificates")} />
+              <SurfaceGroup>
+                {data.certificates.map((cert, idx, arr) => (
+                  <DocumentRow
+                    key={cert.id}
+                    title={cert.title}
+                    subtitle={cert.issuedAt}
+                    actionLabel={cert.pdfUrl ? t("Open") : undefined}
+                    showDivider={idx < arr.length - 1}
+                    onPress={
+                      cert.pdfUrl
+                        ? () => openDocument(cert.title, cert.pdfUrl!, cert.mimeType)
+                        : undefined
+                    }
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
+          {data.feeReceipts.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Fee Receipts")} />
+              <SurfaceGroup>
+                {data.feeReceipts.map((fr, idx, arr) => (
+                  <DocumentRow
+                    key={fr.id}
+                    title={fr.title}
+                    subtitle={`${fr.issuedAt} · ${formatCurrency(Number(fr.amountMinor) / 100, currency)}`}
+                    actionLabel={t("Open")}
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => openDocument(fr.title, fr.pdfUrl, fr.mimeType)}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("School-Issued Documents")} />
+            {data.documents.length === 0 ? (
+              <EmptyState title={t("No verified student documents uploaded")} />
+            ) : (
+              <SurfaceGroup>
+                {data.documents.map((doc, idx, arr) => (
+                  <DocumentRow
+                    key={doc.id}
+                    title={doc.title}
+                    subtitle={`${doc.category} · ${doc.createdAt}`}
+                    actionLabel={t("Open")}
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => openDocument(doc.title, doc.downloadUrl, doc.mimeType)}
+                  />
+                ))}
+              </SurfaceGroup>
+            )}
+          </View>
+        </View>
+      ) : null}
     </AppScreen>
   );
 }

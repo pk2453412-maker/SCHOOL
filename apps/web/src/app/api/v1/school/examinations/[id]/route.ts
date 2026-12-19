@@ -26,12 +26,12 @@ const patchSchema = z.object({
 });
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await context.params;
-    const examination = await getExaminationDetail(id);
+    const examination = await getExaminationDetail(id, req.nextUrl.searchParams.get("marksReview") === "1");
     return successResponse({ examination });
   } catch (error) {
     return handleSchoolApiError(error);

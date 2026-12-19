@@ -1,4 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { ConfigContext, ExpoConfig } from "expo/config";
+
+function resolveBuildAsset(buildRel: string, fallbackRel: string, branded: boolean): string {
+  if (!branded) return fallbackRel;
+  return fs.existsSync(path.resolve(__dirname, buildRel)) ? buildRel : fallbackRel;
+}
 
 const PORTAL_HOST = (() => {
   const raw = process.env.EXPO_PUBLIC_PORTAL_BASE_URL ?? "https://portal.school.arclivolabs.com";
@@ -13,7 +20,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const appEnv = process.env.EXPO_PUBLIC_APP_ENV ?? "development";
   const appName = process.env.EXPO_PUBLIC_APP_NAME ?? "Arclivo School Cloud";
   const schoolId = process.env.EXPO_PUBLIC_SCHOOL_ID;
-  const brandedApp = Boolean(schoolId && process.env.EXPO_PUBLIC_ANDROID_PACKAGE);
+  const brandedApp =
+    Boolean(schoolId && process.env.EXPO_PUBLIC_ANDROID_PACKAGE) ||
+    process.env.EXPO_PUBLIC_BRANDED_APP === "true";
   const androidPackage =
     process.env.EXPO_PUBLIC_ANDROID_PACKAGE ??
     "com.arclivolabs.schoolcloud";
@@ -24,16 +33,22 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   );
   const primaryColor =
     process.env.EXPO_PUBLIC_PRIMARY_COLOR ?? "#4F46E5";
-  const icon = brandedApp ? "./assets/build/icon.png" : "./assets/icons/icon.png";
-  const adaptiveIcon = brandedApp
-    ? "./assets/build/adaptive-icon.png"
-    : "./assets/icons/adaptive-icon.png";
-  const splashImage = brandedApp
-    ? "./assets/build/splash.png"
-    : "./assets/splash/splash.png";
-  const notificationIcon = brandedApp
-    ? "./assets/build/notification-icon.png"
-    : "./assets/icons/notification-icon.png";
+  const icon = resolveBuildAsset("./assets/build/icon.png", "./assets/icons/icon.png", brandedApp);
+  const adaptiveIcon = resolveBuildAsset(
+    "./assets/build/adaptive-icon.png",
+    "./assets/icons/adaptive-icon.png",
+    brandedApp,
+  );
+  const splashImage = resolveBuildAsset(
+    "./assets/build/splash.png",
+    "./assets/splash/splash.png",
+    brandedApp,
+  );
+  const notificationIcon = resolveBuildAsset(
+    "./assets/build/notification-icon.png",
+    "./assets/icons/notification-icon.png",
+    brandedApp,
+  );
   const easProjectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || undefined;
 
   return {
@@ -43,7 +58,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     version: appVersion,
     orientation: "portrait",
     scheme: "arclivoschool",
-    userInterfaceStyle: "automatic",
     icon,
     newArchEnabled: true,
     splash: {
@@ -166,10 +180,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     extra: {
       appEnv,
-      schoolId: schoolId ?? null,
-      schoolCode: process.env.EXPO_PUBLIC_SCHOOL_CODE ?? null,
-      schoolName: process.env.EXPO_PUBLIC_SCHOOL_NAME ?? null,
-      shortName: process.env.EXPO_PUBLIC_APP_SHORT_NAME ?? null,
+      ...(schoolId ? { schoolId } : {}),
+      ...(process.env.EXPO_PUBLIC_SCHOOL_CODE
+        ? { schoolCode: process.env.EXPO_PUBLIC_SCHOOL_CODE }
+        : {}),
+      ...(process.env.EXPO_PUBLIC_SCHOOL_NAME
+        ? { schoolName: process.env.EXPO_PUBLIC_SCHOOL_NAME }
+        : {}),
+      ...(process.env.EXPO_PUBLIC_APP_SHORT_NAME
+        ? { shortName: process.env.EXPO_PUBLIC_APP_SHORT_NAME }
+        : {}),
       primaryColor,
       secondaryColor: process.env.EXPO_PUBLIC_SECONDARY_COLOR ?? "#818CF8",
       backgroundColor: process.env.EXPO_PUBLIC_BACKGROUND_COLOR ?? "#FFFFFF",

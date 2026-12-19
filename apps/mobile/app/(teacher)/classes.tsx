@@ -1,109 +1,96 @@
 import React from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import { BookOpen } from "lucide-react-native";
-import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi } from "@/api/session-client";
+import { BookOpen, Users } from "lucide-react-native";
 import {
   ApiQueryErrorState,
+  AppHeader,
   AppScreen,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  ScreenHeader,
-  SecondaryButton,
+  SectionHeader,
+  StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import { useTeacherClasses } from "@/features/teacher/teacher-queries";
 import { useAppLocale } from "@/localization/i18n";
-import { useAuthStore } from "@/stores/auth.store";
-import type { TeacherDashboardPayload } from "./index";
 
 export default function TeacherClassesScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
-  const bootstrap = useAuthStore((s) => s.bootstrap);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
-
-  const query = useQuery({
-    queryKey: ["teacher-dashboard", bootstrap?.school.id, epoch],
-    queryFn: () => mobileApi.get<TeacherDashboardPayload>(MOBILE_ENDPOINTS.dashboard("teacher")),
-  });
-
-  const classes = query.data?.assignedClasses ?? [];
+  const classesQ = useTeacherClasses();
+  const classes = classesQ.data?.classes ?? [];
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
-      header={<ScreenHeader title={t("Classes")} />}
+      refreshing={classesQ.isRefetching}
+      onRefresh={() => void classesQ.refetch()}
+      header={
+        <AppHeader
+          title={t("Assigned Classes")}
+          subtitle={t("Authorized classes, sections and student rosters")}
+        />
+      }
     >
-      {query.isLoading ? (
-        <ListSkeleton rows={4} />
-      ) : query.isError ? (
-        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : classes.length === 0 ? (
-        <EmptyState title="No assigned classes" />
-      ) : (
+      <View style={{ gap: spacing.sm }}>
         <SurfaceGroup>
-          {classes.map((cls, idx) => (
-            <View key={cls.id}>
-              <ListRow
-                title={`${cls.className}${cls.sectionName ? ` – ${cls.sectionName}` : ""}`}
-                subtitle={cls.subjectName}
-                leading={<BookOpen size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                showDivider={false}
-              />
-              <View
-                style={{
-                  flexDirection: "row",
-                  gap: spacing.sm,
-                  paddingHorizontal: spacing.lg,
-                  paddingBottom: spacing.md,
-                  borderBottomWidth: idx < classes.length - 1 ? 1 : 0,
-                  borderBottomColor: colors.divider,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <SecondaryButton
-                    label="Attendance"
-                    compact
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(teacher)/attendance",
-                        params: {
-                          branchId: cls.branchId,
-                          classId: cls.academicClassId,
-                          sectionId: cls.sectionId ?? undefined,
-                        },
-                      })
-                    }
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <SecondaryButton
-                    label="Homework"
-                    compact
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(teacher)/homework-create",
-                        params: {
-                          branchId: cls.branchId,
-                          classId: cls.academicClassId,
-                          sectionId: cls.sectionId ?? undefined,
-                          subjectId: cls.subjectId,
-                        },
-                      })
-                    }
-                  />
-                </View>
-              </View>
-            </View>
-          ))}
+          <ListRow
+            leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            title={t("Student Directory")}
+            subtitle={t("Search students across assigned classes")}
+            showChevron
+            showDivider={false}
+            onPress={() => router.push("/(teacher)/students")}
+          />
         </SurfaceGroup>
+      </View>
+
+      {classesQ.isLoading ? (
+        <ListSkeleton rows={5} />
+      ) : classesQ.isError ? (
+        <ApiQueryErrorState error={classesQ.error} onRetry={() => void classesQ.refetch()} />
+      ) : classes.length === 0 ? (
+        <EmptyState
+          title={t("No classes assigned")}
+          description={t("Assigned classes and sections appear once allocated by school administration.")}
+        />
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          <SectionHeader title={`${t("Classes")} (${classes.length})`} />
+          <SurfaceGroup>
+            {classes.map((cls, idx, arr) => (
+              <ListRow
+                key={`${cls.academicClassId}:${cls.sectionId ?? "all"}`}
+                leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                title={`${cls.className}${cls.sectionName ? ` · ${cls.sectionName}` : ""}`}
+                subtitle={[
+                  cls.subjects.map((s) => s.subjectName).join(", ") || t("Homeroom"),
+                  `${cls.studentCount} ${t("students")}`,
+                ].join(" · ")}
+                trailing={
+                  cls.isClassTeacher ? (
+                    <StatusIndicator label={t("Class Teacher")} tone="accent" showIcon={false} />
+                  ) : undefined
+                }
+                showChevron
+                showDivider={idx < arr.length - 1}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(teacher)/classes/[id]",
+                    params: {
+                      id: cls.academicClassId,
+                      sectionId: cls.sectionId ?? "",
+                    },
+                  })
+                }
+              />
+            ))}
+          </SurfaceGroup>
+        </View>
       )}
     </AppScreen>
   );

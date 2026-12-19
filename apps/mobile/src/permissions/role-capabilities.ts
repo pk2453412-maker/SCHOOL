@@ -368,6 +368,7 @@ export interface EvaluatedMobileCapabilities {
   canViewAttendanceCorrections: boolean;
   canDecideAttendanceCorrections: boolean;
   canViewApprovals: boolean;
+  canViewAdminApprovals: boolean;
   canViewAcademics: boolean;
   canManageAcademics: boolean;
   canViewTimetable: boolean;
@@ -410,17 +411,61 @@ export interface EvaluatedMobileCapabilities {
   canViewOwnReportCards: boolean;
   canViewOwnFeesReadOnly: boolean;
   canApplyStudentLeave: boolean;
+  // Parent capability flags (strictly LINKED verified guardian relationships)
+  hasLinkedGuardianRecord: boolean;
+  canViewParentAcademics: boolean;
+  canViewParentAttendance: boolean;
+  canApplyChildLeave: boolean;
+  canViewParentFees: boolean;
+  canPayParentFees: boolean;
+  canViewParentDocuments: boolean;
+  canBookParentMeetings: boolean;
+  canMessageTeachers: boolean;
+  canViewParentTransport: boolean;
+  canViewParentLibrary: boolean;
+  canViewParentHostel: boolean;
+  // Teacher capability flags (strictly ASSIGNED / CLASS / SUBJECT teacher scope)
+  hasTeacherProfile: boolean;
+  isClassTeacherProfile: boolean;
+  canMarkTeacherAttendance: boolean;
+  canManageTeacherHomework: boolean;
+  canGradeTeacherSubmissions: boolean;
+  canManageTeacherLms: boolean;
+  canManageLessonPlans: boolean;
+  canEnterTeacherMarks: boolean;
+  canManageTeacherQuizzes: boolean;
+  canViewTeacherAnalytics: boolean;
+  canPublishClassAnnouncements: boolean;
+  canManageTeacherMeetings: boolean;
+  canViewTeacherPayroll: boolean;
 }
 
 export function evaluateMobileCapabilities(
   bootstrap: MobileBootstrapPayload | null,
 ): EvaluatedMobileCapabilities {
-  const perms = new Set(bootstrap?.capabilities.permissions ?? []);
+  const legacyBootstrap = bootstrap as unknown as {
+    capabilities?: {
+      permissions?: string[];
+      scopedPermissions?: string[];
+      enabledFeatures?: string[];
+    };
+    permissions?: string[];
+    effectiveSchoolPermissions?: string[];
+    enabledFeatures?: string[];
+  } | null;
+  const capabilities = legacyBootstrap?.capabilities;
+  const perms = new Set(
+    capabilities?.permissions ?? legacyBootstrap?.permissions ?? [],
+  );
   const personalPerms = new Set([
-    ...(bootstrap?.capabilities.permissions ?? []),
-    ...(bootstrap?.capabilities.scopedPermissions ?? []),
+    ...(capabilities?.permissions ?? legacyBootstrap?.permissions ?? []),
+    ...(capabilities?.scopedPermissions ??
+      legacyBootstrap?.effectiveSchoolPermissions ??
+      []),
   ]);
-  const features = new Set(bootstrap?.capabilities.enabledFeatures ?? []);
+  const features = new Set(
+    capabilities?.enabledFeatures ?? legacyBootstrap?.enabledFeatures ?? [],
+  );
   const availableWorkspaces = new Set(bootstrap?.workspaces.availableRoles ?? []);
   const ops = bootstrap?.workspaces.operationalRoles;
 
@@ -551,9 +596,9 @@ export function evaluateMobileCapabilities(
   );
 
   const canViewNotices =
-    perms.has("school.cms.view") ||
-    perms.has("school.communication.view") ||
-    perms.has("communication.view");
+    personalPerms.has("school.cms.view") ||
+    personalPerms.has("school.communication.view") ||
+    personalPerms.has("communication.view");
   const canManageNotices =
     perms.has("school.cms.notices.manage") ||
     perms.has("school.announcements.create") ||
@@ -608,6 +653,114 @@ export function evaluateMobileCapabilities(
   const canApplyStudentLeave =
     hasLinkedStudentRecord && personalPerms.has("leave.apply");
 
+  const hasLinkedGuardianRecord =
+    availableWorkspaces.has("PARENT") &&
+    (bootstrap?.workspaces.identities.children.length ?? 0) > 0;
+  const canViewParentAcademics =
+    hasLinkedGuardianRecord &&
+    (personalPerms.has("homework.view") ||
+      personalPerms.has("school.lms.view") ||
+      personalPerms.has("results.view") ||
+      personalPerms.has("school.exams.view"));
+  const canViewParentAttendance =
+    hasLinkedGuardianRecord &&
+    (personalPerms.has("attendance.view") || personalPerms.has("leave.view"));
+  const canApplyChildLeave =
+    hasLinkedGuardianRecord &&
+    (personalPerms.has("leave.apply") || personalPerms.has("leave.cancel"));
+  const canViewParentFees =
+    hasLinkedGuardianRecord &&
+    hasFeature("fees") &&
+    (personalPerms.has("fees.view") ||
+      personalPerms.has("school.fees.view") ||
+      personalPerms.has("payments.view"));
+  const canPayParentFees = canViewParentFees;
+  const canViewParentDocuments =
+    hasLinkedGuardianRecord &&
+    (personalPerms.has("report_cards.view") ||
+      personalPerms.has("school.fees.issue_receipt") ||
+      personalPerms.has("students.view"));
+  const canBookParentMeetings =
+    hasLinkedGuardianRecord &&
+    (personalPerms.has("school.parent_teacher_meetings.view") ||
+      personalPerms.has("communication.send") ||
+      personalPerms.has("communication.view"));
+  const canMessageTeachers =
+    hasLinkedGuardianRecord &&
+    (personalPerms.has("communication.send") ||
+      personalPerms.has("communication.view") ||
+      personalPerms.has("school.communication.view"));
+  const canViewParentTransport = hasLinkedGuardianRecord && hasFeature("transport");
+  const canViewParentLibrary = hasLinkedGuardianRecord && hasFeature("library");
+  const canViewParentHostel = hasLinkedGuardianRecord && hasFeature("hostel");
+
+  const employeeIdentity = bootstrap?.workspaces.identities.employee as
+    | ({ id: string } & { isTeacher?: boolean; isClassTeacher?: boolean })
+    | null;
+  const hasTeacherProfile =
+    availableWorkspaces.has("TEACHER") &&
+    Boolean(employeeIdentity?.id) &&
+    employeeIdentity?.isTeacher !== false;
+  const isClassTeacherProfile =
+    hasTeacherProfile &&
+    (employeeIdentity?.isClassTeacher === true ||
+      roleKeys.has("CLASS_TEACHER") ||
+      roleNames.has("CLASS TEACHER") ||
+      personalPerms.has("leave.approve") ||
+      personalPerms.has("school.exams.promotions.recommend"));
+  const canMarkTeacherAttendance =
+    hasTeacherProfile &&
+    (personalPerms.has("attendance.mark") ||
+      personalPerms.has("attendance.submit") ||
+      personalPerms.has("attendance.view"));
+  const canManageTeacherHomework =
+    hasTeacherProfile &&
+    hasFeature("homework") &&
+    (personalPerms.has("homework.create") ||
+      personalPerms.has("homework.view") ||
+      personalPerms.has("school.lms.homework.create") ||
+      personalPerms.has("school.lms.assignments.create"));
+  const canGradeTeacherSubmissions =
+    hasTeacherProfile &&
+    (personalPerms.has("homework.review") ||
+      personalPerms.has("school.lms.assignments.grade") ||
+      personalPerms.has("school.lms.assignments.review"));
+  const canManageTeacherLms =
+    hasTeacherProfile &&
+    (personalPerms.has("study_materials.create") ||
+      personalPerms.has("study_materials.view") ||
+      personalPerms.has("school.lms.materials.manage") ||
+      personalPerms.has("school.lms.lessons.create"));
+  const canManageLessonPlans =
+    hasTeacherProfile && personalPerms.has("school.lms.lesson_plans.manage");
+  const canEnterTeacherMarks =
+    hasTeacherProfile &&
+    hasFeature("examinations") &&
+    (personalPerms.has("school.exams.marks.enter") ||
+      personalPerms.has("marks.enter") ||
+      personalPerms.has("school.exams.marks.view"));
+  const canManageTeacherQuizzes =
+    hasTeacherProfile &&
+    (personalPerms.has("school.lms.quizzes.create") ||
+      personalPerms.has("school.lms.quizzes.review"));
+  const canViewTeacherAnalytics =
+    hasTeacherProfile &&
+    (personalPerms.has("school.analytics.academics.view") ||
+      personalPerms.has("school.lms.progress.view") ||
+      personalPerms.has("school.lms.reports.view"));
+  const canPublishClassAnnouncements =
+    hasTeacherProfile &&
+    (personalPerms.has("communication.send") ||
+      personalPerms.has("school.communication.send") ||
+      isClassTeacherProfile);
+  const canManageTeacherMeetings =
+    hasTeacherProfile &&
+    (personalPerms.has("school.parent_teacher_meetings.manage") ||
+      personalPerms.has("school.parent_teacher_meetings.view"));
+  const canViewTeacherPayroll =
+    (availableWorkspaces.has("TEACHER") || availableWorkspaces.has("EMPLOYEE")) &&
+    (personalPerms.has("payroll.view") || personalPerms.has("school.payroll.view"));
+
   return {
     permissions: perms,
     enabledFeatures: features,
@@ -629,6 +782,12 @@ export function evaluateMobileCapabilities(
     canViewAttendanceCorrections,
     canDecideAttendanceCorrections,
     canViewApprovals:
+      canViewLeaveApprovals ||
+      canViewAttendanceCorrections ||
+      canReviewAdmissions ||
+      canReviewLessonPlans ||
+      canApproveExpenses,
+    canViewAdminApprovals:
       canViewLeaveApprovals ||
       canViewAttendanceCorrections ||
       canReviewAdmissions ||
@@ -656,7 +815,10 @@ export function evaluateMobileCapabilities(
     canViewSchoolNotices: canViewNotices,
     canViewNotices,
     canManageNotices,
-    canViewCommInbox: perms.has("school.communication.inbox.view") || perms.has("communication.view"),
+    canViewCommInbox:
+      personalPerms.has("school.communication.inbox.view") ||
+      personalPerms.has("communication.view") ||
+      personalPerms.has("school.communication.view"),
     canViewCalendar,
     canGenerateDocuments,
     canUseUniversalSearch,
@@ -675,7 +837,39 @@ export function evaluateMobileCapabilities(
     canViewOwnReportCards,
     canViewOwnFeesReadOnly,
     canApplyStudentLeave,
+    hasLinkedGuardianRecord,
+    canViewParentAcademics,
+    canViewParentAttendance,
+    canApplyChildLeave,
+    canViewParentFees,
+    canPayParentFees,
+    canViewParentDocuments,
+    canBookParentMeetings,
+    canMessageTeachers,
+    canViewParentTransport,
+    canViewParentLibrary,
+    canViewParentHostel,
+    hasTeacherProfile,
+    isClassTeacherProfile,
+    canMarkTeacherAttendance,
+    canManageTeacherHomework,
+    canGradeTeacherSubmissions,
+    canManageTeacherLms,
+    canManageLessonPlans,
+    canEnterTeacherMarks,
+    canManageTeacherQuizzes,
+    canViewTeacherAnalytics,
+    canPublishClassAnnouncements,
+    canManageTeacherMeetings,
+    canViewTeacherPayroll,
   };
+}
+
+export function resolveMobileCapabilities(
+  bootstrap: MobileBootstrapPayload | null,
+  _role?: MobileWorkspaceRole,
+): EvaluatedMobileCapabilities {
+  return evaluateMobileCapabilities(bootstrap);
 }
 
 export function useMobileCapabilities(): EvaluatedMobileCapabilities {

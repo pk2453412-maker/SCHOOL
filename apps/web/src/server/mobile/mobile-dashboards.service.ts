@@ -22,6 +22,12 @@ import {
   getOwnStudentWeeklyTimetable,
 } from "@/server/workspace/student-portal.service";
 import {
+  getVerifiedGuardianAttendanceDetail,
+  getVerifiedGuardianChildTimetable,
+  getVerifiedGuardianExaminationsOverview,
+} from "@/server/workspace/parent-portal.service";
+import { getLocalClockInTimezone } from "@/server/workspace/portal-time";
+import {
   listAssignments,
   listOwnStudentAssignments,
   listOwnStudentPortalQuizzes,
@@ -644,7 +650,7 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
   }
   const activeChild = foundChild;
 
-  const [homework, results, feeLedger, meetings, announcements] = await Promise.all([
+  const [homework, results, feeLedger, meetings, announcements, attendanceDetail, timetableToday, examOverview] = await Promise.all([
     activeChild.can_access_academics
       ? listVerifiedGuardianAssignments(activeChild.id).catch(() => [])
       : Promise.resolve([]),
@@ -656,13 +662,22 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
       : Promise.resolve(null),
     getParentTeacherMeetingOverview().catch(() => null),
     listSchoolAnnouncements().catch(() => []),
+    activeChild.can_access_attendance
+      ? getVerifiedGuardianAttendanceDetail(activeChild.id).catch(() => null)
+      : Promise.resolve(null),
+    activeChild.can_access_academics
+      ? getVerifiedGuardianChildTimetable(activeChild.id).catch(() => null)
+      : Promise.resolve(null),
+    activeChild.can_access_academics
+      ? getVerifiedGuardianExaminationsOverview(activeChild.id).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const transportHostel = await withTenantTransaction(
     getPrismaClient(),
     { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
     async (tx) => {
-      const [alloc, hostelAlloc] = await Promise.all([
+      const [alloc, hostelAlloc, upcomingEvents, recentFeedback, notices] = await Promise.all([
         tx.studentTransportAllocation.findFirst({
           where: { schoolId, studentId: activeChild.id, status: "ACTIVE" },
           orderBy: { effectiveFrom: "desc" },
@@ -671,6 +686,44 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
           where: { schoolId, studentId: activeChild.id, status: "ACTIVE" },
           orderBy: { effectiveFrom: "desc" },
         }).catch(() => null),
+        tx.schoolEvent.findMany({
+          where: {
+            schoolId,
+            status: "APPROVED",
+            archivedAt: null,
+            endAt: { gte: new Date() },
+          },
+          orderBy: { startAt: "asc" },
+          take: 5,
+          select: { id: true, title: true, category: true, startAt: true, venue: true },
+        }).catch(() => []),
+        tx.assignmentFeedback.findMany({
+          where: {
+            schoolId,
+            isPublished: true,
+            submission: { studentId: activeChild.id },
+          },
+          include: {
+            submission: {
+              select: {
+                assignment: { select: { id: true, title: true, subject: { select: { name: true } } } },
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 4,
+        }).catch(() => []),
+        tx.schoolNotice.findMany({
+          where: {
+            schoolId,
+            status: "APPROVED",
+            isVisible: true,
+            archivedAt: null,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: { id: true, title: true, summary: true, category: true, priority: true, createdAt: true },
+        }).catch(() => []),
       ]);
 
       let transport: {
@@ -738,13 +791,55 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
         };
       }
 
-      return { transport, hostel };
+      return {
+        transport,
+        hostel,
+        upcomingEvents: upcomingEvents.map((e) => ({
+          id: e.id,
+          title: e.title,
+          category: e.category,
+          startAt: e.startAt.toISOString(),
+          venue: e.venue,
+        })),
+        recentFeedback: recentFeedback.map((fb) => ({
+          id: fb.id,
+          assignmentId: fb.submission.assignment.id,
+          assignmentTitle: fb.submission.assignment.title,
+          subjectName: fb.submission.assignment.subject.name,
+          feedbackText: fb.feedbackText,
+          createdAt: fb.createdAt.toISOString(),
+        })),
+        notices: notices.map((n) => ({
+          id: n.id,
+          title: n.title,
+          summary: n.summary,
+          category: n.category,
+          priority: n.priority,
+          createdAt: n.createdAt.toISOString(),
+        })),
+      };
     },
   );
+
+  const upcomingExam =
+    (examOverview?.examinations ?? []).find((ex) =>
+      ex.status === "SCHEDULE_PUBLISHED" || ex.status === "IN_PROGRESS",
+    ) ?? null;
 
   return {
     children,
     selectedChild: activeChild,
+    todayAttendance: attendanceDetail
+      ? {
+          status: attendanceDetail.todayStatus,
+          remarks: attendanceDetail.todayRemarks ?? null,
+          isLate: attendanceDetail.todayIsLate ?? false,
+          overallPercentage: attendanceDetail.overallPercentage,
+          monthPercentage: attendanceDetail.monthSummary.percentage,
+        }
+      : null,
+    todayTimetable: (timetableToday?.slots ?? []).filter((s) => !s.isBreak).slice(0, 6),
+    upcomingExam,
     homeworkCount: homework.length,
     homework: homework.slice(0, 5),
     resultsCount: results.length,
@@ -752,7 +847,13 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
     feeSummary: feeLedger,
     meetings,
     announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
-    transportHostel,
+    notices: transportHostel.notices,
+    upcomingEvents: transportHostel.upcomingEvents,
+    recentFeedback: transportHostel.recentFeedback,
+    transportHostel: {
+      transport: transportHostel.transport,
+      hostel: transportHostel.hostel,
+    },
   };
 }
 
@@ -769,26 +870,61 @@ export async function getMobileTeacherDashboard() {
     throw new MobileServiceError(workspace.message, 403, workspace.status);
   }
 
-  const [classrooms, assignments, submissions, lessonPlans, meetings] = await Promise.all([
-    listDigitalClassrooms().catch(() => []),
-    listAssignments().catch(() => []),
-    listSubmissionsForAssignment().catch(() => []),
-    listTeacherLessonPlans().catch(() => []),
-    getTeacherMeetingInbox().catch(() => ({ bookings: [] })),
-  ]);
+  const [classrooms, assignments, submissions, lessonPlans, meetings, announcements, marksExams] =
+    await Promise.all([
+      listDigitalClassrooms().catch(() => []),
+      listAssignments().catch(() => []),
+      listSubmissionsForAssignment().catch(() => []),
+      listTeacherLessonPlans().catch(() => []),
+      getTeacherMeetingInbox().catch(() => ({ bookings: [] })),
+      listSchoolAnnouncements().catch(() => []),
+      getPrismaClient().$transaction(() => Promise.resolve([])).catch(() => []),
+    ]);
+  void marksExams;
 
   const teacherData = await withTenantTransaction(
     getPrismaClient(),
     { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
     async (tx) => {
-      const empLink = await tx.employeeAccountLink.findFirst({
-        where: { schoolId, userId: verified.actor.userId, membershipId: verified.actor.membershipId!, status: "ACTIVE" },
-        select: { employeeId: true },
-      });
-      if (!empLink) return { teachingAssignments: [], todayPeriods: [], pendingAttendanceDrafts: 0 };
+      const [empLink, school] = await Promise.all([
+        tx.employeeAccountLink.findFirst({
+          where: {
+            schoolId,
+            userId: verified.actor.userId,
+            membershipId: verified.actor.membershipId!,
+            status: "ACTIVE",
+          },
+          select: { employeeId: true },
+        }),
+        tx.school.findFirstOrThrow({
+          where: { id: schoolId },
+          select: { defaultTimezone: true },
+        }),
+      ]);
+      if (!empLink) {
+        return {
+          teachingAssignments: [],
+          todayPeriods: [],
+          nextPeriod: null,
+          pendingAttendanceDrafts: 0,
+          pendingMarksCount: 0,
+          upcomingExams: [],
+          isClassTeacher: false,
+          todayDate: getLocalClockInTimezone(school.defaultTimezone).dateIso,
+        };
+      }
 
-      const todayWeekday = new Date().getUTCDay();
-      const [teachingAssignments, todayPeriods, pendingDrafts] = await Promise.all([
+      const clock = getLocalClockInTimezone(school.defaultTimezone);
+      const todayDt = new Date(`${clock.dateIso}T00:00:00.000Z`);
+
+      const [
+        teachingAssignments,
+        classTeacherAssigns,
+        directSections,
+        publishedTimetables,
+        substitutePeriods,
+        todayHolidays,
+      ] = await Promise.all([
         tx.teacherAcademicAssignment.findMany({
           where: {
             schoolId,
@@ -803,69 +939,288 @@ export async function getMobileTeacherDashboard() {
             section: { select: { id: true, name: true } },
             subject: { select: { id: true, name: true, code: true } },
           },
-          take: 40,
+          take: 60,
         }),
-        tx.timetableEntry.findMany({
+        tx.classTeacherAssignment.findMany({
           where: {
             schoolId,
-            primaryTeacherEmployeeId: empLink.employeeId,
-            weekday: todayWeekday,
+            employeeId: empLink.employeeId,
+            isActive: true,
             ...(workspace.context.academicSessionId
               ? { academicSessionId: workspace.context.academicSessionId }
               : {}),
           },
           include: {
-            subject: { select: { name: true } },
-            academicClass: { select: { name: true } },
-            section: { select: { name: true } },
-            classroom: { select: { code: true } },
+            section: { include: { academicClass: { select: { id: true, name: true } } } },
           },
-          orderBy: { startMinute: "asc" },
-          take: 15,
+          take: 25,
         }),
-        tx.studentAttendanceSession.count({
-          where: { schoolId, submissionState: "DRAFT" },
-        }).catch(() => 0),
+        tx.classSection.findMany({
+          where: {
+            schoolId,
+            status: "ACTIVE",
+            ...(workspace.context.academicSessionId
+              ? { academicSessionId: workspace.context.academicSessionId }
+              : {}),
+            OR: [
+              { classTeacherEmployeeId: empLink.employeeId },
+              { assistantClassTeacherEmployeeId: empLink.employeeId },
+            ],
+          },
+          include: { academicClass: { select: { id: true, name: true } } },
+          take: 25,
+        }),
+        tx.timetable.findMany({
+          where: {
+            schoolId,
+            lifecycleStatus: "PUBLISHED",
+            publishedVersionId: { not: null },
+            archivedAt: null,
+            ...(workspace.context.academicSessionId
+              ? { academicSessionId: workspace.context.academicSessionId }
+              : {}),
+          },
+          select: { publishedVersionId: true },
+        }),
+        tx.substituteTeacherAssignment.findMany({
+          where: {
+            schoolId,
+            substituteTeacherEmployeeId: empLink.employeeId,
+            substituteDate: todayDt,
+            status: { in: ["ASSIGNED", "CONFIRMED"] },
+          },
+          include: {
+            subject: { select: { name: true } },
+            baseEntry: {
+              include: {
+                academicClass: { select: { name: true } },
+                section: { select: { name: true } },
+                classroom: { select: { code: true } },
+              },
+            },
+          },
+        }),
+        tx.academicHoliday.findFirst({
+          where: {
+            schoolId,
+            isWorkingOverride: false,
+            startDate: { lte: todayDt },
+            endDate: { gte: todayDt },
+          },
+          select: { title: true },
+        }),
       ]);
 
-      return {
-        teachingAssignments: teachingAssignments.map((a) => ({
-          id: a.id,
-          branchId: a.branchId,
+      const versionIds = publishedTimetables
+        .map((t) => t.publishedVersionId)
+        .filter((id): id is string => Boolean(id));
+
+      const [regularPeriods, todayOverrides] =
+        !todayHolidays && versionIds.length > 0
+          ? await Promise.all([
+              tx.timetableEntry.findMany({
+                where: {
+                  schoolId,
+                  versionId: { in: versionIds },
+                  weekday: clock.weekday,
+                  OR: [
+                    { primaryTeacherEmployeeId: empLink.employeeId },
+                    { coTeacherEmployeeIds: { array_contains: empLink.employeeId } },
+                  ],
+                },
+                include: {
+                  subject: { select: { name: true } },
+                  academicClass: { select: { name: true } },
+                  section: { select: { name: true } },
+                  classroom: { select: { code: true } },
+                },
+                orderBy: { startMinute: "asc" },
+                take: 15,
+              }),
+              tx.timetableOverride.findMany({
+                where: {
+                  schoolId,
+                  versionId: { in: versionIds },
+                  overrideDate: todayDt,
+                  status: "ACTIVE",
+                },
+                include: { newClassroom: { select: { code: true } } },
+              }),
+            ])
+          : [[], []];
+
+      const scopedClassPairs = [
+        ...teachingAssignments.map((a) => ({
           academicClassId: a.academicClassId,
-          className: a.academicClass.name,
           sectionId: a.sectionId,
-          sectionName: a.section?.name ?? null,
-          subjectId: a.subjectId,
-          subjectName: a.subject.name,
         })),
-        todayPeriods: todayPeriods.map((p) => ({
-          id: p.id,
-          startTime: p.startTime,
-          endTime: p.endTime,
-          subjectName: p.subject.name,
-          className: p.academicClass.name,
-          sectionName: p.section?.name ?? null,
-          roomCode: p.classroom?.code ?? null,
+        ...classTeacherAssigns.map((c) => ({
+          academicClassId: c.section.academicClassId,
+          sectionId: c.sectionId,
         })),
+        ...directSections.map((s) => ({
+          academicClassId: s.academicClassId,
+          sectionId: s.id,
+        })),
+      ];
+
+      const classIds = [...new Set(scopedClassPairs.map((c) => c.academicClassId))];
+      const subjectIds = [...new Set(teachingAssignments.map((a) => a.subjectId))];
+
+      const [pendingDrafts, pendingMarksCount, upcomingExams] = await Promise.all([
+        scopedClassPairs.length > 0
+          ? tx.studentAttendanceSession.count({
+              where: {
+                schoolId,
+                submissionState: "DRAFT",
+                OR: scopedClassPairs.map((p) => ({
+                  academicClassId: p.academicClassId,
+                  ...(p.sectionId ? { sectionId: p.sectionId } : {}),
+                })),
+              },
+            })
+          : Promise.resolve(0),
+        teachingAssignments.length > 0
+          ? tx.marksSubmission.count({
+              where: {
+                schoolId,
+                status: { in: ["DRAFT", "CHANGES_REQUESTED", "REOPENED"] },
+                OR: teachingAssignments.map((t) => ({
+                  academicClassId: t.academicClassId,
+                  subjectId: t.subjectId,
+                })),
+              },
+            })
+          : Promise.resolve(0),
+        classIds.length > 0
+          ? tx.examination.findMany({
+              where: {
+                schoolId,
+                archivedAt: null,
+                status: { in: ["SCHEDULE_PUBLISHED", "IN_PROGRESS", "MARKS_ENTRY"] },
+                endDate: { gte: todayDt },
+                examClasses: { some: { academicClassId: { in: classIds } } },
+              },
+              select: { id: true, name: true, status: true, startDate: true, endDate: true },
+              orderBy: { startDate: "asc" },
+              take: 5,
+            })
+          : Promise.resolve([]),
+      ]);
+      void subjectIds;
+
+      const todayPeriods = [
+        ...regularPeriods
+          .filter((p) => {
+            const ov = todayOverrides.find((o) => o.baseEntryId === p.id);
+            return ov?.overrideType !== "CANCELLED";
+          })
+          .map((p) => {
+            const ov = todayOverrides.find((o) => o.baseEntryId === p.id);
+            return {
+              id: p.id,
+              startTime: ov?.newStartTime ?? p.startTime,
+              endTime: ov?.newEndTime ?? p.endTime,
+              startMinute: ov?.newStartMinute ?? p.startMinute,
+              endMinute: ov?.newEndMinute ?? p.endMinute,
+              subjectName: p.subject.name,
+              className: p.academicClass.name,
+              sectionName: p.section?.name ?? null,
+              roomCode: ov?.newClassroom?.code ?? p.classroom?.code ?? null,
+              isSubstitute: false,
+            };
+          }),
+        ...substitutePeriods.map((s) => ({
+          id: `sub:${s.id}`,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          startMinute: s.startMinute,
+          endMinute: s.endMinute,
+          subjectName: s.subject.name,
+          className: s.baseEntry.academicClass.name,
+          sectionName: s.baseEntry.section?.name ?? null,
+          roomCode: s.baseEntry.classroom?.code ?? null,
+          isSubstitute: true,
+        })),
+      ].sort((a, b) => a.startMinute - b.startMinute);
+
+      const nextPeriod =
+        todayPeriods.find((p) => p.endMinute > clock.minutesOfDay) ?? todayPeriods[0] ?? null;
+
+      return {
+        teachingAssignments: [
+          ...teachingAssignments.map((a) => ({
+            id: a.id,
+            branchId: a.branchId,
+            academicClassId: a.academicClassId,
+            className: a.academicClass.name,
+            sectionId: a.sectionId,
+            sectionName: a.section?.name ?? null,
+            subjectId: a.subjectId,
+            subjectName: a.subject.name,
+          })),
+          ...classTeacherAssigns.map((c) => ({
+            id: `ct:${c.id}`,
+            branchId: c.branchId,
+            academicClassId: c.section.academicClassId,
+            className: c.section.academicClass.name,
+            sectionId: c.sectionId,
+            sectionName: c.section.name,
+            subjectId: null,
+            subjectName: "Class Teacher",
+          })),
+          ...directSections
+            .filter((ds) => !classTeacherAssigns.some((c) => c.sectionId === ds.id))
+            .map((ds) => ({
+              id: `sec:${ds.id}`,
+              branchId: ds.branchId,
+              academicClassId: ds.academicClassId,
+              className: ds.academicClass.name,
+              sectionId: ds.id,
+              sectionName: ds.name,
+              subjectId: null,
+              subjectName: "Class Teacher",
+            })),
+        ],
+        todayPeriods,
+        nextPeriod,
         pendingAttendanceDrafts: pendingDrafts,
+        pendingMarksCount,
+        upcomingExams: upcomingExams.map((ex) => ({
+          id: ex.id,
+          name: ex.name,
+          status: ex.status,
+          startDate: ex.startDate.toISOString().slice(0, 10),
+        })),
+        isClassTeacher: classTeacherAssigns.length > 0 || directSections.length > 0,
+        todayDate: clock.dateIso,
       };
     },
   );
 
-  const pendingReviews = submissions.filter((s) => s.status === "SUBMITTED").length;
+  const pendingReviews = submissions.filter((s) =>
+    ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED"].includes(s.status),
+  ).length;
+  const bookingRows = Array.isArray((meetings as { bookings?: Array<{ status?: string }> }).bookings)
+    ? (meetings as { bookings: Array<{ status?: string }> }).bookings
+    : [];
+  const pendingMeetingsCount = bookingRows.filter((b) => b.status === "PENDING").length;
 
   return {
+    todayDate: teacherData.todayDate,
+    isClassTeacher: teacherData.isClassTeacher,
+    nextPeriod: teacherData.nextPeriod,
     todayPeriods: teacherData.todayPeriods,
     assignedClasses: teacherData.teachingAssignments,
     digitalClassroomsCount: classrooms.length,
     pendingAttendanceDrafts: teacherData.pendingAttendanceDrafts,
     pendingHomeworkReviews: pendingReviews,
+    pendingMarksCount: teacherData.pendingMarksCount,
+    upcomingExams: teacherData.upcomingExams,
     assignmentsCount: assignments.length,
     lessonPlansCount: lessonPlans.length,
-    meetingRequestsCount: Array.isArray((meetings as { bookings?: unknown[] }).bookings)
-      ? (meetings as { bookings: unknown[] }).bookings.length
-      : 0,
+    meetingRequestsCount: pendingMeetingsCount,
+    announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
   };
 }
 

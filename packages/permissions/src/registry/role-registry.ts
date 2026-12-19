@@ -25,7 +25,9 @@ const role = (
   protected: options.protected ?? true,
   requiresTwoFactor: options.requiresTwoFactor ?? false,
   delegationRestricted: options.delegationRestricted ?? true,
-  permissions,
+  permissions: context === "SCHOOL" && key !== "STUDENT" && key !== "PARENT"
+    ? [...permissions, grant("school.payroll.payslips.view_own", ...own)]
+    : permissions,
 });
 
 export const defaultRoleTemplates: readonly RoleTemplate[] = [
@@ -2234,6 +2236,10 @@ export const defaultRoleTemplates: readonly RoleTemplate[] = [
   role("FRONT_OFFICE_STAFF", "Front Office Staff", "SCHOOL", [
     grant("school.dashboard.view", ...branch),
     grant("school.notifications.view", ...branch),
+    grant("attendance.view", ...own),
+    grant("leave.view", ...own),
+    grant("leave.apply", ...own),
+    grant("leave.cancel", ...own),
     grant("visitors.view", ...branch),
     grant("visitors.create", ...branch),
     grant("visitors.update", ...branch),

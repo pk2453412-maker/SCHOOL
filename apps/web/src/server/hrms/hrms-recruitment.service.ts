@@ -725,7 +725,18 @@ export async function listActiveOnboardings() {
       SELECT o."id"::text AS "onboarding_id", o."status", o."started_at"::text, o."completed_at"::text,
              e."id"::text AS "employee_id", e."employee_code", e."display_name",
              COUNT(t."id")::int AS "total_tasks",
-             COUNT(t."id") FILTER (WHERE t."is_completed" = true)::int AS "completed_tasks"
+             COUNT(t."id") FILTER (WHERE t."is_completed" = true)::int AS "completed_tasks",
+             COALESCE(
+               jsonb_agg(
+                 jsonb_build_object(
+                   'id', t."id"::text,
+                   'title', t."title",
+                   'is_completed', t."is_completed",
+                   'evidence_note', t."evidence_note"
+                 ) ORDER BY t."created_at" ASC
+               ) FILTER (WHERE t."id" IS NOT NULL),
+               '[]'::jsonb
+             ) AS "tasks"
       FROM "employee_onboardings" o
       INNER JOIN "employees" e ON e."id" = o."employee_id" AND e."school_id" = o."school_id"
       LEFT JOIN "employee_onboarding_tasks" t ON t."onboarding_id" = o."id" AND t."school_id" = o."school_id"

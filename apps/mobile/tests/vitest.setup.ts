@@ -98,6 +98,15 @@ vi.mock("expo-sharing", () => ({
   shareAsync: vi.fn(async () => undefined),
 }));
 
+vi.mock("expo-camera", () => ({
+  CameraView: "div",
+  useCameraPermissions: () => [{ granted: false }, vi.fn(async () => ({ granted: false }))],
+}));
+
+vi.mock("expo-image-picker", () => ({}));
+vi.mock("expo-document-picker", () => ({}));
+vi.mock("expo-video", () => ({}));
+
 vi.mock("expo-modules-core", () => ({}));
 
 vi.mock("react-native", async () => await import("./mocks/react-native"));

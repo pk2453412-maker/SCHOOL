@@ -41,7 +41,10 @@ export async function checkInVisitor(rawInput: unknown) {
     }
     const checkedInAt = new Date();
     const visitor = await tx.frontOfficeVisitor.create({ data: { schoolId: scope.schoolId, branchId: scope.branchId, visitorName: input.visitorName, organization: input.organization, contactPhone: input.contactPhone, hostEmployeeId: input.hostEmployeeId, purpose: input.purpose, visitorCount: input.visitorCount, status: "CHECKED_IN", passToken: randomUUID(), checkedInAt, passExpiresAt: new Date(checkedInAt.getTime() + 12 * 60 * 60 * 1000), checkedInByUserId: scope.actor.userId, idempotencyKey: input.idempotencyKey } });
-    await audit(tx, scope, "VISITOR_CHECKED_IN", "FrontOfficeVisitor", visitor.id, { visitorCount: visitor.visitorCount, hostEmployeeId: visitor.hostEmployeeId ?? null });
+    await audit(tx, scope, "VISITOR_CHECKED_IN", "FrontOfficeVisitor", visitor.id, {
+      visitorCount: visitor.visitorCount,
+      ...(visitor.hostEmployeeId ? { hostEmployeeId: visitor.hostEmployeeId } : {}),
+    });
     return visitor;
   });
 }

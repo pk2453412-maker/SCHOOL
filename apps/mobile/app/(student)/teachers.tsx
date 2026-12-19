@@ -90,7 +90,7 @@ export default function StudentTeachersDirectoryScreen() {
                   compact
                   label={t("Class discussions")}
                   icon={<MessageSquare size={14} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
-                  onPress={() => router.push("/(shared)/messages")}
+                  onPress={() => router.push("/(student)/discussions")}
                 />
                 <SecondaryButton
                   compact

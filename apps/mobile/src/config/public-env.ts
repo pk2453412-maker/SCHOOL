@@ -43,9 +43,15 @@ type ExtraConfig = {
   eas?: { projectId?: string };
 };
 
-function normalizeHex(raw: unknown): string | null {
+function safeTrim(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeHex(raw: unknown): string | null {
+  const trimmed = safeTrim(raw);
+  if (!trimmed) return null;
   return /^#[0-9A-Fa-f]{6}$/.test(trimmed) ? trimmed : null;
 }
 
@@ -55,8 +61,8 @@ function readExtraConfig(): ExtraConfig {
 
 function resolveAppEnvironment(extra: ExtraConfig): MobileAppEnvironment {
   const raw =
-    process.env.EXPO_PUBLIC_APP_ENV?.trim() ??
-    extra.appEnv?.trim() ??
+    safeTrim(process.env.EXPO_PUBLIC_APP_ENV) ??
+    safeTrim(extra.appEnv) ??
     (process.env.NODE_ENV === "test" ? "test" : "development");
 
   if (
@@ -74,19 +80,19 @@ function resolveAppEnvironment(extra: ExtraConfig): MobileAppEnvironment {
 export function getMobilePublicEnvironment(): MobilePublicEnvironment {
   const extra = readExtraConfig();
   const appEnv = resolveAppEnvironment(extra);
-  const rawChannel = process.env.EXPO_PUBLIC_APP_CHANNEL?.trim();
+  const rawChannel = safeTrim(process.env.EXPO_PUBLIC_APP_CHANNEL);
   const channel: MobileReleaseChannel =
     rawChannel === "production" || rawChannel === "preview" || rawChannel === "development"
       ? rawChannel
       : mapAppEnvironmentToChannel(appEnv);
 
   const rawApiBaseUrl =
-    process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || extra.apiBaseUrl?.trim();
+    safeTrim(process.env.EXPO_PUBLIC_API_BASE_URL) ?? safeTrim(extra.apiBaseUrl) ?? undefined;
   const rawPortalBaseUrl =
-    process.env.EXPO_PUBLIC_PORTAL_BASE_URL?.trim() || extra.portalBaseUrl?.trim();
+    safeTrim(process.env.EXPO_PUBLIC_PORTAL_BASE_URL) ?? safeTrim(extra.portalBaseUrl) ?? undefined;
   const rawAppName =
-    process.env.EXPO_PUBLIC_APP_NAME?.trim() ||
-    Constants.expoConfig?.name?.trim() ||
+    safeTrim(process.env.EXPO_PUBLIC_APP_NAME) ??
+    safeTrim(Constants.expoConfig?.name) ??
     "Arclivo School Cloud";
 
   let apiBaseUrl = "";
@@ -122,7 +128,7 @@ export function getMobilePublicEnvironment(): MobilePublicEnvironment {
   }
 
   let distributionOrigin: string | null = null;
-  const rawDistOrigin = process.env.EXPO_PUBLIC_SCHOOL_DISTRIBUTION_ORIGIN?.trim();
+  const rawDistOrigin = safeTrim(process.env.EXPO_PUBLIC_SCHOOL_DISTRIBUTION_ORIGIN);
   if (rawDistOrigin) {
     try {
       distributionOrigin = assertValidOriginUrl(
@@ -136,7 +142,7 @@ export function getMobilePublicEnvironment(): MobilePublicEnvironment {
   }
 
   const schoolId =
-    (process.env.EXPO_PUBLIC_SCHOOL_ID ?? extra.schoolId)?.trim() || null;
+    safeTrim(process.env.EXPO_PUBLIC_SCHOOL_ID) ?? safeTrim(extra.schoolId);
 
   return {
     apiBaseUrl,
@@ -145,27 +151,26 @@ export function getMobilePublicEnvironment(): MobilePublicEnvironment {
     appName: rawAppName,
     appEnv,
     channel,
-    appVersion: Constants.expoConfig?.version ?? "1.0.0",
+    appVersion: safeTrim(Constants.expoConfig?.version) ?? "1.0.0",
     easProjectId:
-      (process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? extra.eas?.projectId)?.trim() ||
-      null,
+      safeTrim(process.env.EXPO_PUBLIC_EAS_PROJECT_ID) ?? safeTrim(extra.eas?.projectId),
     schoolId,
     schoolCode:
-      (process.env.EXPO_PUBLIC_SCHOOL_CODE ?? extra.schoolCode)?.trim() || null,
+      safeTrim(process.env.EXPO_PUBLIC_SCHOOL_CODE) ?? safeTrim(extra.schoolCode),
     schoolName:
-      (process.env.EXPO_PUBLIC_SCHOOL_NAME ?? extra.schoolName)?.trim() || null,
+      safeTrim(process.env.EXPO_PUBLIC_SCHOOL_NAME) ?? safeTrim(extra.schoolName),
     shortName:
-      (process.env.EXPO_PUBLIC_APP_SHORT_NAME ?? extra.shortName)?.trim() || null,
+      safeTrim(process.env.EXPO_PUBLIC_APP_SHORT_NAME) ?? safeTrim(extra.shortName),
     primaryColor: normalizeHex(
-      process.env.EXPO_PUBLIC_PRIMARY_COLOR ?? extra.primaryColor,
+      safeTrim(process.env.EXPO_PUBLIC_PRIMARY_COLOR) ?? extra.primaryColor,
     ),
     secondaryColor: normalizeHex(
-      process.env.EXPO_PUBLIC_SECONDARY_COLOR ?? extra.secondaryColor,
+      safeTrim(process.env.EXPO_PUBLIC_SECONDARY_COLOR) ?? extra.secondaryColor,
     ),
     backgroundColor: normalizeHex(
-      process.env.EXPO_PUBLIC_BACKGROUND_COLOR ?? extra.backgroundColor,
+      safeTrim(process.env.EXPO_PUBLIC_BACKGROUND_COLOR) ?? extra.backgroundColor,
     ),
-    brandedApp: Boolean(schoolId) || Boolean(extra.brandedApp),
+    brandedApp: Boolean(schoolId) || extra.brandedApp === true,
     isConfigured,
     configError,
   };

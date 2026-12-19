@@ -1,242 +1,530 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createIdempotencyKey } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
+import { useQueryClient } from "@tanstack/react-query";
+import { createIdempotencyKey, MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
   AppScreen,
+  AppText,
+  BottomSheet,
   DocumentRow,
   EmptyState,
   ListRow,
   ListSkeleton,
   MetricTile,
+  PermissionDeniedState,
   PrimaryButton,
   ScreenHeader,
+  SecondaryButton,
   SectionHeader,
+  SegmentedControl,
+  SelectInput,
   StatusIndicator,
   SurfaceGroup,
+  TextInputField,
   Toast,
   useAppTheme,
 } from "@/design-system";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { useAppLocale } from "@/localization/i18n";
+import {
+  useParentFeeLedger,
+  useParentFeeStructure,
+  useSwitchParentChild,
+} from "@/features/parent/parent-queries";
+import type { ParentFeeLedgerPayload } from "@/features/parent/parent-types";
+import { formatMinorCurrency } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
-
-interface FeeLedgerPayload {
-  totals?: {
-    outstandingDecimal?: string;
-    overdueDecimal?: string;
-    paidDecimal?: string;
-    creditDecimal?: string;
-  };
-  invoices?: Array<{
-    id: string;
-    invoiceNumber: string;
-    title?: string;
-    dueDate: string;
-    balanceDecimal: string;
-    status: string;
-  }>;
-  payments?: Array<{
-    id: string;
-    receiptNumber?: string | null;
-    amountDecimal: string;
-    method?: string;
-    status: string;
-    paidAt: string;
-  }>;
-  onlineCheckout?: {
-    enabled: boolean;
-    provider?: "RAZORPAY" | "CASHFREE" | null;
-  };
-}
 
 export default function ParentFeesScreen() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { spacing } = useAppTheme();
+  const qc = useQueryClient();
+  const { colors, spacing } = useAppTheme();
   const { t, formatCurrency } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
-  const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
-  const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
-  const [payNotice, setPayNotice] = useState<string | null>(null);
+  const switchChild = useSwitchParentChild();
 
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
-  const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? null;
+  const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
   const canAccessFees = Boolean(activeChild?.can_access_fees);
-  const currency = bootstrap?.school.currency;
 
-  const query = useQuery({
-    queryKey: ["parent-fee-ledger", selectedChildId, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<FeeLedgerPayload>(`/api/v1/school/fees/students/${selectedChildId}/ledger`, { signal }),
-    enabled: Boolean(selectedChildId && canAccessFees),
-  });
+  const [tab, setTab] = useState<"OVERVIEW" | "STRUCTURE" | "PAYMENTS">("OVERVIEW");
+  const ledgerQ = useParentFeeLedger(activeChild?.id, canAccessFees);
+  const structureQ = useParentFeeStructure(
+    activeChild?.id,
+    null,
+    canAccessFees && tab === "STRUCTURE",
+  );
 
-  const handlePayOnline = async (invoiceId: string) => {
-    if (!selectedChildId || !query.data?.onlineCheckout?.provider) {
-      setPayNotice("Online payment is not enabled by this school.");
+  const data = ledgerQ.data;
+  const currency = data?.currency ?? bootstrap?.school.currency ?? "INR";
+  const providers = data?.onlinePaymentProviders ?? [];
+
+  const [checkoutInv, setCheckoutInv] = useState<ParentFeeLedgerPayload["invoices"][number] | null>(
+    null,
+  );
+  const [selectedProvider, setSelectedProvider] = useState<"RAZORPAY" | "CASHFREE">("RAZORPAY");
+  const [customAmountInput, setCustomAmountInput] = useState("");
+  const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState<string>("");
+  const [submittingCheckout, setSubmittingCheckout] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "warning" | "error" } | null>(
+    null,
+  );
+
+  const openCheckoutSheet = (inv: ParentFeeLedgerPayload["invoices"][number]) => {
+    const outMinor = Number(inv.outstandingMinor ?? 0);
+    setSelectedProvider(providers[0] ?? "RAZORPAY");
+    setCustomAmountInput((outMinor / 100).toFixed(2));
+    setCheckoutIdempotencyKey(createIdempotencyKey("fee"));
+    setNotice(null);
+    setCheckoutInv(inv);
+  };
+
+  const handleConfirmCheckout = async () => {
+    if (!activeChild || !checkoutInv || submittingCheckout) return;
+    if (providers.length === 0) {
+      setNotice({ text: t("Online payment is not enabled by this school."), tone: "warning" });
       return;
     }
-    setPayingInvoiceId(invoiceId);
-    setPayNotice(null);
+    const maxMinor = Number(checkoutInv.outstandingMinor ?? 0);
+    const parsedMajor = Number(customAmountInput);
+    const requestedMinor = Math.round(parsedMajor * 100);
+    if (!Number.isFinite(parsedMajor) || requestedMinor <= 0 || requestedMinor > maxMinor) {
+      setNotice({
+        text: t("Enter a valid payment amount greater than zero and within the outstanding balance."),
+        tone: "error",
+      });
+      return;
+    }
+
+    setSubmittingCheckout(true);
+    setNotice(null);
     try {
-      const provider = query.data.onlineCheckout.provider;
+      const providerToUse = providers.includes(selectedProvider) ? selectedProvider : providers[0];
       const res = await mobileApi.post<{
-        order: { id: string; providerOrderId?: string | null; checkoutUrl?: string | null };
-      }>("/api/v1/school/payments/checkout", {
-        studentId: selectedChildId,
-        invoiceId,
-        provider,
-        idempotencyKey: createIdempotencyKey("fee"),
+        order: {
+          id: string;
+          providerOrderId?: string | null;
+          checkout?: {
+            provider: "RAZORPAY" | "CASHFREE";
+            mode: "sandbox" | "production";
+            localSandboxSimulation?: boolean;
+            providerOrderId?: string | null;
+            checkoutSessionId?: string | null;
+          };
+        };
+      }>(MOBILE_ENDPOINTS.parentFeeCheckout, {
+        studentId: activeChild.id,
+        invoiceId: checkoutInv.id,
+        provider: providerToUse,
+        amountMinor: requestedMinor < maxMinor ? requestedMinor : undefined,
+        idempotencyKey: checkoutIdempotencyKey || createIdempotencyKey("fee"),
       });
 
-      const { portalBaseUrl } = getMobilePublicEnvironment();
-      const targetUrl =
-        res.order.checkoutUrl ??
-        `${portalBaseUrl}/portal/parent/fees?orderId=${encodeURIComponent(res.order.id)}`;
-      await WebBrowser.openAuthSessionAsync(targetUrl, "arclivoschool://payments");
+      const orderId = res.order.id;
+      const isLocalSandbox = Boolean(res.order.checkout?.localSandboxSimulation);
+      const mode = res.order.checkout?.mode ?? "sandbox";
+      setCheckoutInv(null);
+      void qc.invalidateQueries({ queryKey: ["parent-fee-ledger"] });
 
-      // Authoritative server verification after checkout dismissal
-      const verify = await mobileApi.post<{ status: string }>(
-        "/api/v1/school/payments/verify",
-        {
-          orderId: res.order.id,
-          ...(res.order.providerOrderId ? { providerOrderId: res.order.providerOrderId } : {}),
-          provider,
-        },
-      );
-      setPayNotice(`Payment status: ${verify.status}`);
-      await queryClient.invalidateQueries({ queryKey: ["parent-fee-ledger"] });
+      if (isLocalSandbox) {
+        router.push({
+          pathname: "/(parent)/payment-return",
+          params: {
+            orderId,
+            provider: providerToUse,
+            sandbox: "1",
+            mode,
+            amountMinor: String(requestedMinor),
+          },
+        });
+        return;
+      }
+
+      const { portalBaseUrl } = getMobilePublicEnvironment();
+      const targetUrl = `${portalBaseUrl.replace(/\/$/, "")}/portal/parent/payments?orderId=${encodeURIComponent(orderId)}&provider=${providerToUse}`;
+      try {
+        await WebBrowser.openBrowserAsync(targetUrl);
+      } finally {
+        router.push({
+          pathname: "/(parent)/payment-return",
+          params: { orderId, provider: providerToUse },
+        });
+      }
     } catch (err) {
-      setPayNotice(
-        err instanceof MobileApiError ? err.message : "Could not verify fee payment.",
-      );
+      setNotice({ text: toConciseErrorMessage(err), tone: "error" });
     } finally {
-      setPayingInvoiceId(null);
+      setSubmittingCheckout(false);
     }
   };
 
+  const pendingOrders = useMemo(
+    () => (data?.onlinePaymentOrders ?? []).filter((o) => o.status === "CREATED"),
+    [data?.onlinePaymentOrders],
+  );
+
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
+      refreshing={ledgerQ.isRefetching || structureQ.isRefetching}
+      onRefresh={() => {
+        void ledgerQ.refetch();
+        if (tab === "STRUCTURE") void structureQ.refetch();
+      }}
       header={<ScreenHeader title={t("Fees")} subtitle={activeChild?.fullName} />}
     >
+      {notice ? <Toast message={notice.text} tone={notice.tone} /> : null}
+
       <ChildSwitcher
         childrenList={childrenList}
-        selectedChildId={selectedChildId}
-        onSelectChild={setSelectedChildId}
+        selectedChildId={activeChild?.id ?? null}
+        onSelectChild={(id) => {
+          setNotice(null);
+          void switchChild(id);
+        }}
       />
 
-      <Toast
-        message={payNotice}
-        tone="info"
-        actionLabel="Refresh"
-        onAction={() => void query.refetch()}
-        onDismiss={() => setPayNotice(null)}
-      />
-
-      {!activeChild || !canAccessFees ? (
-        <EmptyState
-          title="Fee access unavailable"
-          description="Guardian fee visibility must be enabled for this student."
-        />
-      ) : query.isLoading ? (
-        <ListSkeleton rows={5} />
-      ) : query.isError ? (
-        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : query.data ? (
+      {!activeChild ? (
+        <EmptyState title={t("No child selected")} />
+      ) : !canAccessFees ? (
+        <PermissionDeniedState message={t("Guardian financial access is disabled for this child.")} />
+      ) : (
         <View style={{ gap: spacing.lg }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <MetricTile
-              label="Outstanding"
-              value={formatCurrency(Number(query.data.totals?.outstandingDecimal ?? "0"), currency)}
-              tone={Number(query.data.totals?.outstandingDecimal ?? "0") > 0 ? "warning" : "success"}
-            />
-            <MetricTile
-              label="Paid"
-              value={formatCurrency(Number(query.data.totals?.paidDecimal ?? "0"), currency)}
-              tone="success"
-            />
-          </View>
+          <SegmentedControl
+            value={tab}
+            onChange={(val) => setTab(val as "OVERVIEW" | "STRUCTURE" | "PAYMENTS")}
+            options={[
+              { label: t("Overview"), value: "OVERVIEW" },
+              { label: t("Structure"), value: "STRUCTURE" },
+              { label: t("Receipts"), value: "PAYMENTS" },
+            ]}
+          />
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Invoices" />
-            {(query.data.invoices ?? []).length === 0 ? (
-              <EmptyState title="No open invoices" />
-            ) : (
-              <SurfaceGroup>
-                {query.data.invoices!.map((inv, idx, arr) => {
-                  const balance = Number(inv.balanceDecimal);
-                  return (
-                    <View key={inv.id}>
+          {ledgerQ.isLoading ? (
+            <ListSkeleton rows={5} />
+          ) : ledgerQ.isError ? (
+            <ApiQueryErrorState error={ledgerQ.error} onRetry={() => void ledgerQ.refetch()} />
+          ) : !data ? null : tab === "OVERVIEW" ? (
+            <View style={{ gap: spacing.lg }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                <View style={{ width: "48.5%", flexGrow: 1 }}>
+                  <MetricTile
+                    label={t("Outstanding")}
+                    value={formatMinorCurrency(data.totals.totalOutstandingMinor, currency, formatCurrency)}
+                    tone={Number(data.totals.totalOutstandingMinor) > 0 ? "warning" : "success"}
+                  />
+                </View>
+                <View style={{ width: "48.5%", flexGrow: 1 }}>
+                  <MetricTile
+                    label={t("Overdue")}
+                    value={formatMinorCurrency(data.totals.totalOverdueMinor, currency, formatCurrency)}
+                    tone={Number(data.totals.totalOverdueMinor) > 0 ? "error" : "primary"}
+                  />
+                </View>
+                <View style={{ width: "48.5%", flexGrow: 1 }}>
+                  <MetricTile
+                    label={t("Total Payable")}
+                    value={formatMinorCurrency(data.totals.totalInvoicedMinor, currency, formatCurrency)}
+                    tone="primary"
+                  />
+                </View>
+                <View style={{ width: "48.5%", flexGrow: 1 }}>
+                  <MetricTile
+                    label={t("Paid")}
+                    value={formatMinorCurrency(data.totals.totalCollectedMinor, currency, formatCurrency)}
+                    tone="success"
+                  />
+                </View>
+              </View>
+
+              {pendingOrders.length > 0 ? (
+                <View style={{ gap: spacing.sm }}>
+                  <SectionHeader title={t("Pending Checkout Attempts")} />
+                  <SurfaceGroup>
+                    {pendingOrders.map((ord, idx, arr) => (
                       <ListRow
-                        title={inv.title ?? inv.invoiceNumber}
-                        subtitle={`${inv.invoiceNumber} · Due ${inv.dueDate.slice(0, 10)}`}
+                        key={ord.id}
+                        title={`${ord.provider} · ${formatMinorCurrency(ord.amountMinor, ord.currency, formatCurrency)}`}
+                        subtitle={`${t("Created")}: ${ord.createdAt.slice(0, 10)}`}
+                        trailing={
+                          <SecondaryButton
+                            label={t("Check / Resume")}
+                            compact
+                            onPress={() =>
+                              router.push({
+                                pathname: "/(parent)/payment-return",
+                                params: {
+                                  orderId: ord.id,
+                                  provider: ord.provider,
+                                  sandbox: (ord.providerOrderId ?? "").startsWith("sbx_") ? "1" : "0",
+                                  amountMinor: String(ord.amountMinor),
+                                },
+                              })
+                            }
+                          />
+                        }
+                        showDivider={idx < arr.length - 1}
+                      />
+                    ))}
+                  </SurfaceGroup>
+                </View>
+              ) : null}
+
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title={t("Invoices")} />
+                {data.invoices.length === 0 ? (
+                  <EmptyState title={t("No fee invoices issued")} />
+                ) : (
+                  <SurfaceGroup>
+                    {data.invoices.map((inv, idx, arr) => {
+                      const status = inv.derivedStatus ?? inv.status;
+                      const outMinor = Number(inv.outstandingMinor ?? 0);
+                      const isPayable =
+                        outMinor > 0 &&
+                        ["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(status);
+                      return (
+                        <ListRow
+                          key={inv.id}
+                          title={inv.billingPeriodKey || inv.invoiceNumber}
+                          subtitle={`${inv.invoiceNumber} · ${t("Due")} ${inv.dueDate.slice(0, 10)}\n${t("Outstanding")}: ${formatMinorCurrency(inv.outstandingMinor, currency, formatCurrency)}`}
+                          trailing={
+                            <View style={{ alignItems: "flex-end", gap: 6 }}>
+                              <StatusIndicator
+                                label={status}
+                                tone={
+                                  status === "PAID"
+                                    ? "success"
+                                    : status === "OVERDUE"
+                                      ? "error"
+                                      : "warning"
+                                }
+                                showIcon={false}
+                              />
+                              {isPayable && providers.length > 0 ? (
+                                <PrimaryButton
+                                  label={t("Pay")}
+                                  compact
+                                  onPress={() => openCheckoutSheet(inv)}
+                                />
+                              ) : null}
+                            </View>
+                          }
+                          showDivider={idx < arr.length - 1}
+                        />
+                      );
+                    })}
+                  </SurfaceGroup>
+                )}
+              </View>
+            </View>
+          ) : tab === "STRUCTURE" ? (
+            structureQ.isLoading ? (
+              <ListSkeleton rows={5} />
+            ) : structureQ.isError ? (
+              <ApiQueryErrorState error={structureQ.error} onRetry={() => void structureQ.refetch()} />
+            ) : !(structureQ.data?.assignments?.length) ? (
+              <EmptyState title={t("No fee structure assigned")} />
+            ) : (
+              <View style={{ gap: spacing.lg }}>
+                {structureQ.data.assignments.map((assign) => (
+                  <View key={assign.id} style={{ gap: spacing.md }}>
+                    <View style={{ gap: spacing.sm }}>
+                      <SectionHeader title={`${assign.structureName} · ${t("Fee Heads")}`} />
+                      <SurfaceGroup>
+                        {assign.items.map((item, idx, arr) => (
+                          <ListRow
+                            key={item.id}
+                            title={item.categoryName}
+                            subtitle={item.optional ? t("Optional charge") : item.refundPolicy}
+                            trailing={
+                              <AppText variant="bodyMedium" tabular>
+                                {formatMinorCurrency(item.amountMinor, assign.currency, formatCurrency)}
+                              </AppText>
+                            }
+                            showDivider={idx < arr.length - 1}
+                          />
+                        ))}
+                      </SurfaceGroup>
+                    </View>
+
+                    {assign.installments.length > 0 ? (
+                      <View style={{ gap: spacing.sm }}>
+                        <SectionHeader title={t("Installment Schedule")} />
+                        <SurfaceGroup>
+                          {assign.installments.map((inst, idx, arr) => (
+                            <ListRow
+                              key={inst.id}
+                              title={inst.label}
+                              subtitle={`${t("Due")}: ${inst.dueDate}`}
+                              trailing={
+                                <AppText variant="bodyMedium" tabular>
+                                  {formatMinorCurrency(inst.amountMinor, assign.currency, formatCurrency)}
+                                </AppText>
+                              }
+                              showDivider={idx < arr.length - 1}
+                            />
+                          ))}
+                        </SurfaceGroup>
+                      </View>
+                    ) : null}
+
+                    {assign.lateFeeRule ? (
+                      <SurfaceGroup>
+                        <ListRow
+                          title={`${t("Late Fee Policy")}: ${assign.lateFeeRule.name}`}
+                          subtitle={`${assign.lateFeeRule.gracePeriodDays} ${t("days grace period")}`}
+                          showDivider={false}
+                        />
+                      </SurfaceGroup>
+                    ) : null}
+                  </View>
+                ))}
+
+                {(structureQ.data.concessions?.length ?? 0) > 0 ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <SectionHeader title={t("Approved Discounts & Concessions")} />
+                    <SurfaceGroup>
+                      {structureQ.data.concessions.map((c, idx, arr) => (
+                        <ListRow
+                          key={c.id}
+                          title={c.name}
+                          trailing={
+                            <StatusIndicator
+                              label={
+                                c.amountMinor
+                                  ? formatMinorCurrency(c.amountMinor, currency, formatCurrency)
+                                  : c.basisPoints
+                                    ? `${(c.basisPoints / 100).toFixed(1)}%`
+                                    : c.discountKind
+                              }
+                              tone="success"
+                              showIcon={false}
+                            />
+                          }
+                          showDivider={idx < arr.length - 1}
+                        />
+                      ))}
+                    </SurfaceGroup>
+                  </View>
+                ) : null}
+              </View>
+            )
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Payment History & Official Receipts")} />
+              {data.payments.length === 0 ? (
+                <EmptyState title={t("No payments recorded yet")} />
+              ) : (
+                <SurfaceGroup>
+                  {data.payments.map((p, idx, arr) => {
+                    const paidDate = (p.verifiedAt ?? p.claimedAt ?? "").slice(0, 10);
+                    const receipt = p.receipt;
+                    if (receipt && p.status === "VERIFIED") {
+                      return (
+                        <DocumentRow
+                          key={p.id}
+                          title={`${receipt.receiptNumber} · ${formatMinorCurrency(p.amountMinor, currency, formatCurrency)}`}
+                          subtitle={[paidDate, p.method].filter(Boolean).join(" · ")}
+                          actionLabel={t("Receipt")}
+                          showDivider={idx < arr.length - 1}
+                          onPress={() =>
+                            router.push({
+                              pathname: "/(shared)/document-viewer",
+                              params: {
+                                title: `Receipt ${receipt.receiptNumber}`,
+                                path: MOBILE_ENDPOINTS.parentFeeReceiptPdf(receipt.id),
+                                mimeType: "application/pdf",
+                                sensitive: "1",
+                              },
+                            })
+                          }
+                        />
+                      );
+                    }
+                    return (
+                      <ListRow
+                        key={p.id}
+                        title={formatMinorCurrency(p.amountMinor, currency, formatCurrency)}
+                        subtitle={[paidDate || t("Pending"), p.method, p.paymentNumber]
+                          .filter(Boolean)
+                          .join(" · ")}
                         trailing={
                           <StatusIndicator
-                            label={formatCurrency(balance, currency)}
-                            tone={balance > 0 ? "warning" : "success"}
+                            label={p.status}
+                            tone={p.status === "VERIFIED" ? "success" : p.status === "FAILED" ? "error" : "warning"}
                             showIcon={false}
                           />
                         }
-                        showDivider={idx < arr.length - 1 || balance > 0}
+                        showDivider={idx < arr.length - 1}
                       />
-                      {balance > 0 ? (
-                        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
-                          <PrimaryButton
-                            label={payingInvoiceId === inv.id ? "Processing..." : "Pay online"}
-                            compact
-                            loading={payingInvoiceId === inv.id}
-                            onPress={() => void handlePayOnline(inv.id)}
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </SurfaceGroup>
-            )}
-          </View>
-
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Receipts" />
-            {(query.data.payments ?? []).length === 0 ? (
-              <EmptyState title="No receipts recorded" />
-            ) : (
-              <SurfaceGroup>
-                {query.data.payments!.map((p, idx, arr) => (
-                  <DocumentRow
-                    key={p.id}
-                    title={`Receipt ${p.receiptNumber ?? p.id.slice(0, 8)}`}
-                    subtitle={`${formatCurrency(Number(p.amountDecimal), currency)} · ${p.method ?? "ONLINE"} · ${p.paidAt.slice(0, 10)}`}
-                    actionLabel="PDF"
-                    showDivider={idx < arr.length - 1}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(shared)/document-viewer",
-                        params: {
-                          title: `Receipt ${p.receiptNumber ?? ""}`.trim(),
-                          path: `/api/v1/school/fees/receipts/${p.id}/pdf`,
-                          mimeType: "application/pdf",
-                          sensitive: "1",
-                        },
-                      })
-                    }
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
+                    );
+                  })}
+                </SurfaceGroup>
+              )}
+            </View>
+          )}
         </View>
-      ) : null}
+      )}
+
+      <BottomSheet
+        visible={Boolean(checkoutInv)}
+        title={t("Review Fee Payment")}
+        onClose={() => {
+          if (!submittingCheckout) setCheckoutInv(null);
+        }}
+      >
+        {checkoutInv ? (
+          <View style={{ gap: spacing.md }}>
+            <SurfaceGroup>
+              <ListRow
+                title={t("Invoice")}
+                trailing={<AppText variant="bodyMedium">{checkoutInv.invoiceNumber}</AppText>}
+              />
+              <ListRow
+                title={t("Outstanding")}
+                trailing={
+                  <AppText variant="bodyMedium" tabular>
+                    {formatMinorCurrency(checkoutInv.outstandingMinor, currency, formatCurrency)}
+                  </AppText>
+                }
+                showDivider={false}
+              />
+            </SurfaceGroup>
+
+            {providers.length > 1 ? (
+              <SelectInput
+                label={t("Payment Gateway")}
+                value={selectedProvider}
+                options={providers.map((p) => ({ label: p, value: p }))}
+                onSelect={(val) => setSelectedProvider(val as "RAZORPAY" | "CASHFREE")}
+              />
+            ) : null}
+
+            <TextInputField
+              label={`${t("Amount to Pay")} (${currency})`}
+              keyboardType="decimal-pad"
+              value={customAmountInput}
+              onChangeText={setCustomAmountInput}
+              helperText={t("You can pay the full balance or a permitted partial installment.")}
+            />
+
+            <AppText variant="micro" color={colors.textSecondary}>
+              {t("Amounts are validated on the school server before completing payment.")}
+            </AppText>
+
+            <PrimaryButton
+              label={submittingCheckout ? t("Starting Checkout...") : t("Proceed to Pay")}
+              loading={submittingCheckout}
+              disabled={submittingCheckout}
+              onPress={() => void handleConfirmCheckout()}
+            />
+          </View>
+        ) : null}
+      </BottomSheet>
     </AppScreen>
   );
 }

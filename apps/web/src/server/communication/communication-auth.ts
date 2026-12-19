@@ -166,7 +166,12 @@ export async function runCommunicationTransaction<T>(
     }
 
     const employeeLink = await tx.employeeAccountLink.findFirst({
-      where: { schoolId: actor.schoolId!, userId: actor.userId, status: "ACTIVE" },
+      where: {
+        schoolId: actor.schoolId!,
+        userId: actor.userId,
+        membershipId: actor.membershipId!,
+        status: "ACTIVE",
+      },
       select: { employeeId: true },
     });
 
@@ -186,7 +191,12 @@ export async function runCommunicationTransaction<T>(
     if (!authorized && options?.allowSelfStudentAccess) {
       if (permList.some((p) => scopedPermissions.has(p) || permissions.has(p))) {
         const studentLink = await tx.studentAccountLink.findFirst({
-          where: { schoolId: actor.schoolId!, userId: actor.userId, status: "ACTIVE" },
+          where: {
+            schoolId: actor.schoolId!,
+            userId: actor.userId,
+            membershipId: actor.membershipId!,
+            status: "ACTIVE",
+          },
           select: { studentId: true },
         });
         if (studentLink) {
@@ -201,7 +211,12 @@ export async function runCommunicationTransaction<T>(
     if (!authorized && options?.allowLinkedGuardianAccess) {
       if (permList.some((p) => scopedPermissions.has(p) || permissions.has(p))) {
         const guardianLink = await tx.guardianAccountLink.findFirst({
-          where: { schoolId: actor.schoolId!, userId: actor.userId, status: "ACTIVE" },
+          where: {
+            schoolId: actor.schoolId!,
+            userId: actor.userId,
+            membershipId: actor.membershipId!,
+            status: "ACTIVE",
+          },
           select: { guardianId: true },
         });
         if (guardianLink) {
@@ -210,6 +225,8 @@ export async function runCommunicationTransaction<T>(
               schoolId: actor.schoolId!,
               guardianId: guardianLink.guardianId,
               status: "ACTIVE",
+              verifiedAt: { not: null },
+              revokedAt: null,
               canReceiveNotifications: true,
             },
             select: { studentId: true },

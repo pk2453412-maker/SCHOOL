@@ -61,7 +61,7 @@ export default function MobileSettingsScreen() {
   });
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const env = getMobilePublicEnvironment();
-  const isDevMode = __DEV__ || env.appEnv === "development" || env.appEnv === "test";
+  const isDevMode = __DEV__;
 
   useEffect(() => {
     void checkBiometricAvailability().then(setBioInfo);

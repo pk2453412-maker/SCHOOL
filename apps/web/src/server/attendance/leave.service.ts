@@ -94,7 +94,12 @@ export async function listLeaveTypes() {
         where: { schoolId: scope.schoolId, isActive: true },
         orderBy: [{ code: "asc" }],
       }),
-    { allowSuspendedSchoolReadOnly: true },
+    {
+      allowSuspendedSchoolReadOnly: true,
+      allowTeacherAssignedScope: true,
+      allowEmployeeSelfAccess: true,
+      allowGuardianStudentAccess: true,
+    },
   );
 }
 
@@ -163,7 +168,12 @@ export async function listLeavePolicies() {
         include: { leaveType: { select: { code: true, name: true, isPaid: true } } },
         orderBy: { createdAt: "desc" },
       }),
-    { allowSuspendedSchoolReadOnly: true },
+    {
+      allowSuspendedSchoolReadOnly: true,
+      allowTeacherAssignedScope: true,
+      allowEmployeeSelfAccess: true,
+      allowGuardianStudentAccess: true,
+    },
   );
 }
 
@@ -230,7 +240,12 @@ export async function listLeaveBalances(params?: { employeeId?: string; yearCycl
         orderBy: [{ employeeId: "asc" }],
       });
     },
-    { allowSuspendedSchoolReadOnly: true },
+    {
+      allowSuspendedSchoolReadOnly: true,
+      allowTeacherAssignedScope: true,
+      allowEmployeeSelfAccess: true,
+      allowGuardianStudentAccess: true,
+    },
   );
 }
 
@@ -417,10 +432,124 @@ export async function listLeaveApplications(params?: {
   branchId?: string | null;
   status?: string | null;
   applicantKind?: "EMPLOYEE" | "STUDENT";
+  studentId?: string | null;
 }) {
   return runAttendanceTransaction(
     ["leave.view", "leave.approve", "leave.apply", "leave.view_assigned"],
     async (tx, scope) => {
+      const includeClause = {
+        leaveType: { select: { code: true, name: true, isPaid: true } },
+        employee: { select: { employeeCode: true, displayName: true } },
+        student: { select: { admissionNumber: true, preferredDisplayName: true } },
+        approvals: { orderBy: { stepOrder: "asc" as const } },
+      };
+      if (scope.accessMode === "LINKED_GUARDIAN") {
+        const targetStudentIds =
+          params?.studentId && scope.verifiedGuardianStudentIds.includes(params.studentId)
+            ? [params.studentId]
+            : params?.studentId
+              ? []
+              : scope.verifiedGuardianStudentIds;
+        if (targetStudentIds.length === 0) return [];
+        return tx.leaveApplication.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            applicantKind: "STUDENT",
+            studentId: { in: targetStudentIds },
+            ...(params?.status ? { status: params.status as LeaveLifecycleStatus } : {}),
+          },
+          include: includeClause,
+          orderBy: [{ createdAt: "desc" }],
+          take: 100,
+        });
+      }
+      if (!scope.hasStaffSchoolOrBranchAccess) {
+        let assignedStudentIds: string[] = [];
+        if (scope.employeeId && scope.permissions.has("leave.view_assigned")) {
+          const [sections, classTeacherRows] = await Promise.all([
+            tx.classSection.findMany({
+              where: {
+                schoolId: scope.schoolId,
+                OR: [
+                  { classTeacherEmployeeId: scope.employeeId },
+                  { assistantClassTeacherEmployeeId: scope.employeeId },
+                ],
+                ...(scope.activeAcademicSessionId
+                  ? { academicSessionId: scope.activeAcademicSessionId }
+                  : {}),
+              },
+              select: {
+                name: true,
+                code: true,
+                academicSessionId: true,
+                academicClass: { select: { name: true, code: true } },
+              },
+            }),
+            tx.classTeacherAssignment.findMany({
+              where: {
+                schoolId: scope.schoolId,
+                employeeId: scope.employeeId,
+                isActive: true,
+                ...(scope.activeAcademicSessionId
+                  ? { academicSessionId: scope.activeAcademicSessionId }
+                  : {}),
+              },
+              select: {
+                section: {
+                  select: {
+                    name: true,
+                    code: true,
+                    academicSessionId: true,
+                    academicClass: { select: { name: true, code: true } },
+                  },
+                },
+              },
+            }),
+          ]);
+          const allSections = [...sections, ...classTeacherRows.map((r) => r.section)];
+          if (allSections.length > 0) {
+            const enrRows = await tx.studentEnrollment.findMany({
+              where: {
+                schoolId: scope.schoolId,
+                status: "ACTIVE",
+                OR: allSections.map((sec) => ({
+                  academicSessionId: sec.academicSessionId,
+                  className: { in: [sec.academicClass.name, sec.academicClass.code] },
+                  sectionName: { in: [sec.name, sec.code] },
+                })),
+              },
+              select: { studentId: true },
+              take: 500,
+            });
+            assignedStudentIds = Array.from(new Set(enrRows.map((e) => e.studentId)));
+          }
+        }
+        const orClauses: Prisma.LeaveApplicationWhereInput[] = [];
+        if (scope.employeeId && params?.applicantKind !== "STUDENT") {
+          orClauses.push({ applicantKind: "EMPLOYEE", employeeId: scope.employeeId });
+        }
+        if (assignedStudentIds.length > 0 && params?.applicantKind !== "EMPLOYEE") {
+          orClauses.push({
+            applicantKind: "STUDENT",
+            studentId: {
+              in: params?.studentId
+                ? assignedStudentIds.filter((id) => id === params.studentId)
+                : assignedStudentIds,
+            },
+          });
+        }
+        if (orClauses.length === 0) return [];
+        return tx.leaveApplication.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            OR: orClauses,
+            ...(params?.status ? { status: params.status as LeaveLifecycleStatus } : {}),
+          },
+          include: includeClause,
+          orderBy: [{ createdAt: "desc" }],
+          take: 100,
+        });
+      }
       const allowed = getAllowedAttendanceBranchFilterList(scope, params?.branchId);
       return tx.leaveApplication.findMany({
         where: {
@@ -428,18 +557,20 @@ export async function listLeaveApplications(params?: {
           ...(allowed ? { branchId: { in: allowed } } : {}),
           ...(params?.status ? { status: params.status as LeaveLifecycleStatus } : {}),
           ...(params?.applicantKind ? { applicantKind: params.applicantKind } : {}),
+          ...(params?.studentId ? { studentId: params.studentId } : {}),
         },
-        include: {
-          leaveType: { select: { code: true, name: true, isPaid: true } },
-          employee: { select: { employeeCode: true, displayName: true } },
-          student: { select: { admissionNumber: true, preferredDisplayName: true } },
-          approvals: { orderBy: { stepOrder: "asc" } },
-        },
+        include: includeClause,
         orderBy: [{ createdAt: "desc" }],
         take: 100,
       });
     },
-    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params?.branchId },
+    {
+      allowSuspendedSchoolReadOnly: true,
+      requestedBranchId: params?.branchId,
+      allowTeacherAssignedScope: true,
+      allowEmployeeSelfAccess: true,
+      allowGuardianStudentAccess: true,
+    },
   );
 }
 
@@ -858,7 +989,91 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
       });
       if (!app)
         throw new AttendanceServiceError("Leave application not found.", 404, "LEAVE_NOT_FOUND");
-      assertAttendanceBranchAuthorized(scope, app.branchId);
+      if (scope.accessMode === "LINKED_GUARDIAN") {
+        if (
+          (input.action !== "WITHDRAW" && input.action !== "CANCEL") ||
+          app.applicantKind !== "STUDENT" ||
+          !app.studentId ||
+          !scope.verifiedGuardianStudentIds.includes(app.studentId)
+        ) {
+          throw new AttendanceServiceError(
+            "Guardians may only withdraw or cancel pending leave requests for verified linked children.",
+            403,
+            "FORBIDDEN",
+          );
+        }
+      } else {
+        assertAttendanceBranchAuthorized(scope, app.branchId);
+        if (!scope.hasStaffSchoolOrBranchAccess) {
+          if (input.action === "WITHDRAW" || input.action === "CANCEL") {
+            if (
+              app.applicantKind !== "EMPLOYEE" ||
+              !scope.employeeId ||
+              app.employeeId !== scope.employeeId
+            ) {
+              throw new AttendanceServiceError(
+                "You may only withdraw or cancel your own leave requests.",
+                403,
+                "FORBIDDEN",
+              );
+            }
+          } else {
+            if (app.applicantKind !== "STUDENT" || !app.studentId || !scope.employeeId) {
+              throw new AttendanceServiceError(
+                "Class teachers may only review student leave applications for their assigned classes.",
+                403,
+                "FORBIDDEN",
+              );
+            }
+            const enr = await tx.studentEnrollment.findFirst({
+              where: {
+                schoolId: scope.schoolId,
+                studentId: app.studentId,
+                status: "ACTIVE",
+                ...(app.academicSessionId ? { academicSessionId: app.academicSessionId } : {}),
+              },
+              select: { className: true, sectionName: true, academicSessionId: true },
+            });
+            const [directSec, assignedSec] = enr
+              ? await Promise.all([
+                  tx.classSection.findFirst({
+                    where: {
+                      schoolId: scope.schoolId,
+                      academicSessionId: enr.academicSessionId,
+                      OR: [
+                        { classTeacherEmployeeId: scope.employeeId },
+                        { assistantClassTeacherEmployeeId: scope.employeeId },
+                      ],
+                      academicClass: { OR: [{ name: enr.className }, { code: enr.className }] },
+                      ...(enr.sectionName ? { OR: [{ name: enr.sectionName }, { code: enr.sectionName }] } : {}),
+                    },
+                    select: { id: true },
+                  }),
+                  tx.classTeacherAssignment.findFirst({
+                    where: {
+                      schoolId: scope.schoolId,
+                      employeeId: scope.employeeId,
+                      academicSessionId: enr.academicSessionId,
+                      isActive: true,
+                      section: {
+                        academicClass: { OR: [{ name: enr.className }, { code: enr.className }] },
+                        ...(enr.sectionName ? { OR: [{ name: enr.sectionName }, { code: enr.sectionName }] } : {}),
+                      },
+                    },
+                    select: { id: true },
+                  }),
+                ])
+              : [null, null];
+            if (!directSec && !assignedSec) {
+              throw new AttendanceServiceError(
+                "You may only review leave requests for students in your assigned class section.",
+                403,
+                "FORBIDDEN",
+              );
+            }
+          }
+        }
+      }
 
       const policy = app.policyId
         ? await tx.leavePolicy.findFirst({ where: { schoolId: scope.schoolId, id: app.policyId } })
@@ -1140,6 +1355,11 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
         substituteRequirements,
         reconciliationCorrectionsCreated,
       };
+    },
+    {
+      allowTeacherAssignedScope: true,
+      allowEmployeeSelfAccess: true,
+      allowGuardianStudentAccess: true,
     },
   );
 

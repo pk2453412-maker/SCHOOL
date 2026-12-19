@@ -38,6 +38,7 @@ function isSafeSegment(segment: string): boolean {
 export function parseAndValidateDeepLink(
   rawUrl: string,
   configuredPortalUrl = "https://portal.school.arclivolabs.com",
+  activeRole?: "PARENT" | "TEACHER" | "STUDENT" | "SCHOOL_ADMIN" | "PRINCIPAL" | "LEADERSHIP" | "EMPLOYEE" | "ADMIN",
 ): ValidatedDeepLink {
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed.length > 512) {
@@ -52,7 +53,7 @@ export function parseAndValidateDeepLink(
   }
 
   const scheme = parsed.protocol.replace(/:$/, "").toLowerCase();
-  if (scheme !== "https" && scheme !== "arclivoschool") {
+  if (scheme !== "https" && scheme !== "arclivoschool" && scheme !== "arclivo") {
     return { accepted: false, reason: "Unsupported deep-link protocol.", targetPath: null };
   }
 
@@ -76,7 +77,7 @@ export function parseAndValidateDeepLink(
   }
 
   const normalizedPath =
-    scheme === "arclivoschool" && parsed.host
+    (scheme === "arclivoschool" || scheme === "arclivo") && parsed.host
       ? `/${parsed.host}${parsed.pathname}`.replace(/\/+/g, "/")
       : parsed.pathname.replace(/\/+/g, "/");
 
@@ -141,7 +142,93 @@ export function parseAndValidateDeepLink(
   }
 
   if (segments[0] === "meetings") {
-    return { accepted: true, targetPath: "/(parent)/meetings" };
+    return {
+      accepted: true,
+      targetPath: activeRole === "TEACHER" ? "/(teacher)/meetings" : "/(parent)/meetings",
+    };
+  }
+
+  if (segments[0] === "parent") {
+    const sub = segments[1];
+    if (sub === "payments" || sub === "fees") return { accepted: true, targetPath: "/(parent)/fees" };
+    if (sub === "meetings") return { accepted: true, targetPath: "/(parent)/meetings" };
+    if (sub === "leave") return { accepted: true, targetPath: "/(parent)/leave" };
+    if (sub === "attendance") return { accepted: true, targetPath: "/(parent)/attendance" };
+    if (sub === "homework") {
+      return {
+        accepted: true,
+        targetPath: segments[2] && isSafeSegment(segments[2]) ? `/(parent)/homework/${segments[2]}` : "/(parent)/homework",
+      };
+    }
+    if (sub === "results" || sub === "examinations") {
+      return { accepted: true, targetPath: "/(parent)/examinations" };
+    }
+    if (sub === "messages" || sub === "communication") {
+      return { accepted: true, targetPath: "/(parent)/messages" };
+    }
+    if (sub === "documents") return { accepted: true, targetPath: "/(parent)/documents" };
+    return { accepted: true, targetPath: "/(parent)" };
+  }
+
+  if (segments[0] === "teacher") {
+    const sub = segments[1];
+    if (sub === "meetings") return { accepted: true, targetPath: "/(teacher)/meetings" };
+    if (sub === "attendance") return { accepted: true, targetPath: "/(teacher)/attendance" };
+    if (sub === "homework") {
+      return {
+        accepted: true,
+        targetPath: segments[2] && isSafeSegment(segments[2]) ? `/(teacher)/homework/${segments[2]}` : "/(teacher)/homework",
+      };
+    }
+    if (sub === "marks") return { accepted: true, targetPath: "/(teacher)/marks" };
+    if (sub === "tasks") return { accepted: true, targetPath: "/(teacher)/tasks" };
+    if (sub === "messages" || sub === "communication") return { accepted: true, targetPath: "/(teacher)/messages" };
+    return { accepted: true, targetPath: "/(teacher)" };
+  }
+
+  if (segments[0] === "portal") {
+    if (segments[1] === "parent") {
+      if (segments[2] === "payments" || segments[2] === "fees") {
+        return { accepted: true, targetPath: "/(parent)/fees" };
+      }
+      if (segments[2] === "meetings") {
+        return { accepted: true, targetPath: "/(parent)/meetings" };
+      }
+      return { accepted: true, targetPath: "/(parent)" };
+    }
+    if (segments[1] === "teacher") {
+      if (segments[2] === "meetings") {
+        return { accepted: true, targetPath: "/(teacher)/meetings" };
+      }
+      return { accepted: true, targetPath: "/(teacher)" };
+    }
+    if (segments[1] === "account" && segments[2] === "requests") {
+      return { accepted: true, targetPath: "/(shared)/requests" };
+    }
+    if (segments[1] === "staff" && segments[2] === "requests") {
+      return { accepted: true, targetPath: "/(shared)/requests" };
+    }
+    if (segments[1] === "communication") {
+      if (activeRole === "PARENT") return { accepted: true, targetPath: "/(parent)/messages" };
+      if (activeRole === "TEACHER") return { accepted: true, targetPath: "/(teacher)/messages" };
+      if (activeRole === "STUDENT") return { accepted: true, targetPath: "/(student)/notices" };
+    }
+    if (segments[1] === "examinations" && segments[2] === "results") {
+      if (activeRole === "PARENT") return { accepted: true, targetPath: "/(parent)/examinations" };
+      if (activeRole === "TEACHER") return { accepted: true, targetPath: "/(teacher)/examinations" };
+      if (activeRole === "STUDENT") return { accepted: true, targetPath: "/(student)/results" };
+    }
+    if (segments[1] === "attendance") {
+      if (activeRole === "PARENT") return { accepted: true, targetPath: "/(parent)/attendance" };
+      if (activeRole === "TEACHER") return { accepted: true, targetPath: "/(teacher)/attendance" };
+      if (activeRole === "STUDENT") return { accepted: true, targetPath: "/(student)/attendance" };
+      if (activeRole === "EMPLOYEE") return { accepted: true, targetPath: "/(employee)/attendance" };
+    }
+    if (segments[1] === "leave") {
+      if (activeRole === "PARENT") return { accepted: true, targetPath: "/(parent)/leave" };
+      if (activeRole === "TEACHER" || activeRole === "EMPLOYEE") return { accepted: true, targetPath: "/(employee)/leave" };
+      if (activeRole === "STUDENT") return { accepted: true, targetPath: "/(student)/leave" };
+    }
   }
 
   if (segments[0] === "mobile") {
@@ -153,4 +240,12 @@ export function parseAndValidateDeepLink(
     reason: "Deep-link path is outside the allowed mobile route map.",
     targetPath: null,
   };
+}
+
+export function mapDeepLinkToRoute(
+  rawUrl: string,
+  activeRole?: "PARENT" | "TEACHER" | "STUDENT" | "SCHOOL_ADMIN" | "PRINCIPAL" | "LEADERSHIP" | "EMPLOYEE" | "ADMIN",
+): string | null {
+  const result = parseAndValidateDeepLink(rawUrl, undefined, activeRole);
+  return result.accepted ? result.targetPath : null;
 }

@@ -25,6 +25,7 @@ import type { Prisma } from "@arclivo/database/client";
 import {
   assertLmsBranchAuthorized,
   assertTeacherAssignedToLmsScope,
+  getTeacherAssignedScopesInTx,
   invalidateLmsCaches,
   LmsServiceError,
   readLmsPrivateRangeSlice,
@@ -533,11 +534,25 @@ export async function listSyllabuses(academicSessionId?: string) {
         if (allowedClassIds.length === 0) return [];
       }
 
+      let teacherScopes: Awaited<ReturnType<typeof getTeacherAssignedScopesInTx>> = [];
+      if (scope.accessMode === "TEACHER_ASSIGNED") {
+        teacherScopes = await getTeacherAssignedScopesInTx(tx, scope);
+        if (teacherScopes.length === 0) return [];
+      }
+
       const syllabuses = await tx.syllabus.findMany({
         where: {
           schoolId: scope.schoolId,
           ...(academicSessionId ? { academicSessionId } : {}),
           ...(onlyPublished ? { status: "PUBLISHED", academicClassId: { in: allowedClassIds } } : {}),
+          ...(scope.accessMode === "TEACHER_ASSIGNED"
+            ? {
+                OR: teacherScopes.map((t) => ({
+                  academicClassId: t.academicClassId,
+                  subjectId: t.subjectId,
+                })),
+              }
+            : {}),
         },
         include: {
           subject: { select: { id: true, name: true, code: true } },
@@ -954,6 +969,7 @@ export async function publishOrTrackLesson(
               academicClassId: true,
               academicSessionId: true,
               status: true,
+              academicClass: { select: { name: true, code: true } },
             },
           },
         },
@@ -978,7 +994,7 @@ export async function publishOrTrackLesson(
           where: {
             schoolId: scope.schoolId,
             studentId: scope.selfStudentId,
-            academicClassId: lesson.course.academicClassId,
+            className: { in: [lesson.course.academicClass.name, lesson.course.academicClass.code] },
             academicSessionId: lesson.course.academicSessionId,
             status: "ACTIVE",
           },
@@ -1061,6 +1077,13 @@ export async function listLearningMaterials(subjectId?: string, studentId?: stri
       const personalCourses = onlyPublished
         ? await getPersonallyEnrolledCourseScopes(tx, scope, studentId)
         : null;
+      const teacherScopes =
+        scope.accessMode === "TEACHER_ASSIGNED"
+          ? await getTeacherAssignedScopesInTx(tx, scope)
+          : null;
+      if (teacherScopes && teacherScopes.length === 0) {
+        return [];
+      }
       const materials = await tx.learningMaterial.findMany({
         where: {
           schoolId: scope.schoolId,
@@ -1070,7 +1093,17 @@ export async function listLearningMaterials(subjectId?: string, studentId?: stri
                 status: "PUBLISHED",
                 ...getPersonalMaterialScopeWhere(personalCourses ?? []),
               }
-            : {}),
+            : teacherScopes
+              ? {
+                  OR: [
+                    ...(scope.employeeId ? [{ uploadedByEmpId: scope.employeeId }] : []),
+                    ...teacherScopes.map((t) => ({
+                      subjectId: t.subjectId,
+                      branchId: t.branchId,
+                    })),
+                  ],
+                }
+              : {}),
         },
         include: {
           subject: { select: { id: true, name: true, code: true } },
@@ -1513,9 +1546,14 @@ async function createOrTransitionLessonPlanForAccess(
   return runLmsTransaction(
     ["school.lms.lesson_plans.manage"],
     async (tx, scope) => {
-      const branchId = teacherOnly
-        ? scope.activeBranchId
-        : (scope.activeBranchId ?? scope.authorizedBranchIds[0]);
+      let branchId: string | null = scope.activeBranchId ?? scope.authorizedBranchIds[0] ?? null;
+      if (!branchId && input.academicClassId) {
+        const clsBranch = await tx.academicClass.findFirst({
+          where: { id: input.academicClassId, schoolId: scope.schoolId },
+          select: { branchId: true },
+        });
+        branchId = clsBranch?.branchId ?? null;
+      }
       if (!branchId) throw new LmsServiceError("Branch context required.", 400, "BRANCH_REQUIRED");
       if (!scope.employeeId)
         throw new LmsServiceError("Teacher employee profile required.", 403, "TEACHER_REQUIRED");

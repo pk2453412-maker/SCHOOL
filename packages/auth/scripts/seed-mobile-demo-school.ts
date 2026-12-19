@@ -265,6 +265,12 @@ const QA_STAFF_ROLES = [
   ["VICE_PRINCIPAL", "Vice Principal"],
   ["BRANCH_ADMIN", "Branch Administrator"],
   ["WEBSITE_MANAGER", "Website Manager"],
+  ["SCHOOL_OWNER", "School Owner"],
+  ["TRANSPORT_DRIVER", "Transport Driver"],
+  ["BUS_ATTENDANT", "Bus Attendant"],
+  ["INVENTORY_CLERK", "Inventory Clerk"],
+  ["PROCUREMENT_MANAGER", "Procurement Manager"],
+  ["ASSET_MANAGER", "Asset Manager"],
 ] as const;
 
 const qaPersonas: PersonaSpec[] = QA_STAFF_ROLES.map(([role, title], index) => {
@@ -276,7 +282,7 @@ const qaPersonas: PersonaSpec[] = QA_STAFF_ROLES.map(([role, title], index) => {
     firstName: "Fictional",
     lastName: title,
     displayName: `Fictional QA ${title}`,
-    membershipType: "SCHOOL_EMPLOYEE",
+    membershipType: role === "SCHOOL_OWNER" ? "SCHOOL_OWNER" : "SCHOOL_EMPLOYEE",
     roleKeys: [role],
     employeeSpec: {
       code: `EMP-QA-${index + 101}`,
@@ -1388,6 +1394,34 @@ async function main(): Promise<void> {
             audienceKind: "ALL_SCHOOL",
           },
         });
+      }
+
+      if (qa) {
+        const pendingApplication = await tx.admissionApplication.findFirst({
+          where: { schoolId: school.id, referenceNumber: { startsWith: "QA-MOBILE-" }, status: "SUBMITTED" },
+          select: { id: true },
+        });
+        if (!pendingApplication) {
+          await tx.admissionApplication.create({
+            data: {
+              schoolId: school.id,
+              preferredBranchId: branch.id,
+              referenceNumber: `QA-MOBILE-${randomUUID().slice(0, 8).toUpperCase()}`,
+              trackingTokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+              trackingExpiresAt: new Date(Date.now() + 86400000),
+              idempotencyHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+              academicSession: "2026-27",
+              applyingClass: "Grade 8",
+              studentName: "Fictional Mobile Applicant",
+              dateOfBirth: new Date("2013-06-01T00:00:00.000Z"),
+              guardianName: "Fictional Mobile Guardian",
+              relationship: "PARENT",
+              guardianPhone: "0000000000",
+              guardianEmail: "mobile-qa@example.invalid",
+              addressSummary: "Fictional QA campus address",
+            },
+          });
+        }
       }
 
       const existingAdminNotif = await tx.schoolNotification.findFirst({

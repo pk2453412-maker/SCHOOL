@@ -29,7 +29,7 @@ export async function lockOperationsIdempotencyKey(
   idempotencyKey: string,
 ): Promise<void> {
   const lockKey = `${scope.schoolId}:${idempotencyKey}`;
-  await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+  await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
 }
 
 export async function assertOperationsBranchAccess(

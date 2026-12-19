@@ -21,6 +21,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
 import { usePreferencesStore } from "@/stores/preferences.store";
 import { clearStudentLocalWorkspaceData } from "@/features/student/student-storage";
+import { getFallbackRouteForUnauthenticated } from "@/navigation/route-policy";
 
 function currentPlatform(): MobilePlatform {
   return Platform.OS === "ios" ? "IOS" : "ANDROID";
@@ -157,7 +158,9 @@ export async function performWorkspaceSwitch(params: {
 export async function performSecureLogout(options?: {
   allDevices?: boolean;
   preserveSelectedSchool?: boolean;
+  clearSchoolSelection?: boolean;
   clearTemporaryFiles?: () => Promise<void>;
+  onNavigate?: (fallback: string) => void;
 }): Promise<void> {
   const deviceKeyId = await getOrCreateDeviceKeyId().catch(() => undefined);
   const pushToken = await readRegisteredPushToken().catch(() => null);
@@ -179,7 +182,8 @@ export async function performSecureLogout(options?: {
     .catch(() => null);
 
   useAuthStore.getState().resetAll({
-    preserveSelectedSchool: options?.preserveSelectedSchool ?? true,
+    preserveSelectedSchool:
+      options?.preserveSelectedSchool ?? !options?.clearSchoolSelection,
   });
   await Promise.all([
     clearPrivateMobileQueryCache(),
@@ -189,4 +193,5 @@ export async function performSecureLogout(options?: {
     options?.clearTemporaryFiles ? options.clearTemporaryFiles() : Promise.resolve(),
   ]);
   useOfflineQueueStore.getState().purgeAllOperations();
+  options?.onNavigate?.(getFallbackRouteForUnauthenticated());
 }

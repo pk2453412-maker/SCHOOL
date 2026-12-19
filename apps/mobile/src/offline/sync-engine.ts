@@ -63,9 +63,9 @@ export async function runOfflineSynchronization(
     const mapped = response.results.map((r) => ({
       localOperationId: r.localOperationId,
       status: r.status === "SYNCED" ? ("SYNCED" as const) : r.status === "CONFLICT" ? ("CONFLICT" as const) : ("REJECTED" as const),
-      serverVersion: r.serverVersion,
-      conflictReason: r.conflictReason,
-      rejectedReason: r.rejectedReason,
+      serverVersion: r.serverVersion ?? undefined,
+      conflictReason: r.conflictReason ?? (r.status === "CONFLICT" ? r.message : undefined),
+      rejectedReason: r.rejectedReason ?? (r.status === "REJECTED" ? r.message : undefined),
       syncedAt: r.syncedAt ?? response.syncedAt,
     }));
 

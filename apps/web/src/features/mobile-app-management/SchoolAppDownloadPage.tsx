@@ -13,6 +13,18 @@ function formatSize(bytes: bigint | null): string {
   return `${(Number(bytes) / 1024 / 1024).toFixed(1)} MB`;
 }
 
+function formatReleaseDate(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function normalizeReleaseNotes(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 6);
+}
+
 export function SchoolAppDownloadPage({
   app,
   origin,
@@ -61,6 +73,21 @@ export function SchoolAppDownloadPage({
             )}
             <p className="mt-4 text-sm">Current version: {app.androidVersion ?? "Unavailable"}</p>
             <p className="text-sm">Download size: {formatSize(app.androidSizeBytes)}</p>
+            {formatReleaseDate(app.androidPublishedAt) ? (
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Released: {formatReleaseDate(app.androidPublishedAt)}
+              </p>
+            ) : null}
+            {normalizeReleaseNotes(app.androidReleaseNotes).length > 0 ? (
+              <div className="mt-3 text-sm">
+                <p className="font-medium">What&apos;s new</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-600 dark:text-slate-300">
+                  {normalizeReleaseNotes(app.androidReleaseNotes).map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <Link className="mt-3 inline-block text-sm font-medium text-indigo-600 underline" href="/download-app/android">
               Android installation instructions (EN / हिन्दी)
             </Link>
@@ -77,6 +104,21 @@ export function SchoolAppDownloadPage({
               </p>
             )}
             <p className="mt-4 text-sm">Current version: {app.iphoneVersion ?? "Unavailable"}</p>
+            {formatReleaseDate(app.iphonePublishedAt) ? (
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Released: {formatReleaseDate(app.iphonePublishedAt)}
+              </p>
+            ) : null}
+            {normalizeReleaseNotes(app.iphoneReleaseNotes).length > 0 ? (
+              <div className="mt-3 text-sm">
+                <p className="font-medium">What&apos;s new</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-600 dark:text-slate-300">
+                  {normalizeReleaseNotes(app.iphoneReleaseNotes).map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {app.pwaStartUrl ? (
               <a
                 className="mt-3 inline-block text-sm font-medium text-indigo-600 underline"

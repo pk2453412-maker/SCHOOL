@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { LockKeyhole } from "lucide-react-native";
+import { Globe, LockKeyhole } from "lucide-react-native";
 import { MOBILE_ENDPOINTS, type MobileAuthResponse } from "@arclivo/api-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { SchoolBranding } from "@/components/navigation/workspace-bars";
@@ -26,6 +26,7 @@ import { finalizeAuthenticatedSession } from "@/features/workspace/session-lifec
 import { useAppLocale } from "@/localization/i18n";
 import { clearSelectedSchoolSummary, getOrCreateDeviceKeyId } from "@/security/secure-storage";
 import { useAuthStore } from "@/stores/auth.store";
+import { usePreferencesStore } from "@/stores/preferences.store";
 
 const loginFormSchema = z.object({
   identifier: z.string().trim().min(2, "Enter your email, username, or approved login ID."),
@@ -36,8 +37,9 @@ type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { colors, spacing, layout } = useAppTheme();
-  const { t } = useAppLocale();
+  const { colors, radius, spacing, touchTargets, layout } = useAppTheme();
+  const { language, t } = useAppLocale();
+  const setLanguage = usePreferencesStore((s) => s.setLanguage);
   const selectedSchool = useAuthStore((s) => s.selectedSchool);
   const authState = useAuthStore((s) => s.authState);
   const authNotice = useAuthStore((s) => s.authNotice);
@@ -142,7 +144,27 @@ export default function LoginScreen() {
               router.replace("/(auth)/school-select");
             }}
           />
-        ) : null}
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
+            onPress={() => setLanguage(language === "hi" ? "en" : "hi")}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              minHeight: touchTargets.compactControlHeight,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.pill,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <Globe size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+            <AppText variant="micro">{language === "hi" ? "English" : "हिंदी"}</AppText>
+          </Pressable>
+        )}
       </View>
 
       {authNotice && (authState === "session_expired" || authState === "session_revoked") ? (

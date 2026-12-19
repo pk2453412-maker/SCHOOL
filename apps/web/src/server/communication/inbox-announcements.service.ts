@@ -40,12 +40,32 @@ export async function listInboxConversations(filters?: { status?: string; channe
   return runCommunicationTransaction(
     ["school.communication.inbox.view", "communication.view"],
     async (tx, scope) => {
+      let whereClause: Prisma.CommunicationConversationWhereInput = {
+        schoolId: scope.schoolId,
+        ...(filters?.status ? { status: filters.status as $Enums.CommConversationStatus } : {}),
+        ...(filters?.channel ? { channel: toPrismaChannel(filters.channel) } : {}),
+      };
+      if (scope.accessMode === "LINKED_GUARDIAN") {
+        whereClause = {
+          ...whereClause,
+          linkedStudentId: { in: scope.linkedStudentIds },
+        };
+      } else if (scope.accessMode === "SELF_STUDENT") {
+        whereClause = {
+          ...whereClause,
+          linkedStudentId: scope.selfStudentId ?? "__NONE__",
+        };
+      } else if (scope.accessMode === "TEACHER_ASSIGNED" && scope.employeeId) {
+        whereClause = {
+          ...whereClause,
+          assignments: {
+            some: { assignedEmployeeId: scope.employeeId },
+          },
+        };
+      }
+
       const conversations = await tx.communicationConversation.findMany({
-        where: {
-          schoolId: scope.schoolId,
-          ...(filters?.status ? { status: filters.status as $Enums.CommConversationStatus } : {}),
-          ...(filters?.channel ? { channel: toPrismaChannel(filters.channel) } : {}),
-        },
+        where: whereClause,
         include: {
           assignments: { orderBy: { assignedAt: "desc" }, take: 1 },
           _count: { select: { inboundMessages: true, outboundMessages: true, notes: true } },
@@ -82,7 +102,17 @@ export async function getInboxConversationThread(conversationId: string) {
     ["school.communication.inbox.view", "communication.view"],
     async (tx, scope) => {
       const convo = await tx.communicationConversation.findFirst({
-        where: { id: z.uuid().parse(conversationId), schoolId: scope.schoolId },
+        where: {
+          id: z.uuid().parse(conversationId),
+          schoolId: scope.schoolId,
+          ...(scope.accessMode === "LINKED_GUARDIAN"
+            ? { linkedStudentId: { in: scope.linkedStudentIds } }
+            : scope.accessMode === "SELF_STUDENT"
+              ? { linkedStudentId: scope.selfStudentId ?? "__NONE__" }
+              : scope.accessMode === "TEACHER_ASSIGNED" && scope.employeeId
+                ? { assignments: { some: { assignedEmployeeId: scope.employeeId } } }
+                : {}),
+        },
         include: {
           participants: true,
           assignments: { orderBy: { assignedAt: "desc" }, take: 5 },

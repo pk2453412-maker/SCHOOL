@@ -1,183 +1,345 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { mobileApi, MobileApiError } from "@/api/session-client";
+import { useLocalSearchParams } from "expo-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
+import { validateMarkInput } from "@/features/academics/marks-validation";
+import {
+  useTeacherMarksExams,
+  useTeacherMarksWorkspace,
+} from "@/features/teacher/teacher-queries";
 import {
   ApiQueryErrorState,
   AppScreen,
   AppText,
+  ConfirmationDialog,
   EmptyState,
   FilterChip,
   ListSkeleton,
+  MetricTile,
   PrimaryButton,
   ScreenHeader,
   SecondaryButton,
+  SelectInput,
+  StatusIndicator,
   SurfaceGroup,
   TextInputField,
   Toast,
   useAppTheme,
 } from "@/design-system";
-import { useAuthStore } from "@/stores/auth.store";
-import { validateMarkInput } from "@/features/academics/marks-validation";
-
-interface TeacherExamRow {
-  id: string;
-  title: string;
-  status: string;
-}
-
-interface MarksWorkspacePayload {
-  locked?: boolean;
-  maxMarks?: number;
-  entries?: Array<{
-    candidateId: string;
-    studentName: string;
-    admissionNumber?: string;
-    marksObtained?: number | null;
-    attendanceState?: "PRESENT" | "ABSENT" | "MISSING";
-  }>;
-}
+import { useAppLocale } from "@/localization/i18n";
 
 export default function TeacherMarksEntryScreen() {
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
+  const params = useLocalSearchParams<{ examId?: string }>();
   const { spacing } = useAppTheme();
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const { t } = useAppLocale();
 
-  const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
+  const [selectedExamId, setSelectedExamId] = useState<string | null>(params.examId ?? null);
+  const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
+  const [selectedScopeKey, setSelectedScopeKey] = useState<string | null>(null);
   const [scores, setScores] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState<string | null>(null);
+  const [attendance, setAttendance] = useState<Record<string, "PRESENT" | "ABSENT" | "EXEMPT" | "MALPRACTICE">>({});
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
-  const examsQuery = useQuery({
-    queryKey: ["teacher-marks-exams", epoch],
-    queryFn: () =>
-      mobileApi.get<{ examinations: TeacherExamRow[] }>(
-        "/api/v1/school/self-service/teacher/marks/examinations",
-      ),
-  });
+  const examsQ = useTeacherMarksExams();
+  const exams = examsQ.data ?? [];
+  const activeExamId = selectedExamId ?? exams[0]?.id ?? null;
 
-  const activeExamId = selectedExamId ?? examsQuery.data?.examinations?.[0]?.id ?? null;
+  const wsQ = useTeacherMarksWorkspace(activeExamId, selectedComponentId, selectedScopeKey);
+  const ws = wsQ.data;
 
-  const workspaceQuery = useQuery({
-    queryKey: ["teacher-marks-workspace", activeExamId, epoch],
-    queryFn: () =>
-      mobileApi.get<MarksWorkspacePayload>(
-        `/api/v1/school/self-service/teacher/marks/${activeExamId}`,
-      ),
-    enabled: Boolean(activeExamId),
-  });
+  const componentOptions = useMemo(() => {
+    const out: Array<{
+      id: string;
+      label: string;
+      maxMarks: number;
+      academicClassId: string;
+    }> = [];
+    for (const sub of ws?.subjects ?? []) {
+      const clsName = sub.academicClass?.name ?? sub.className ?? "";
+      const subName = sub.subject?.name ?? sub.subjectName ?? "Subject";
+      for (const comp of sub.components ?? []) {
+        out.push({
+          id: comp.id,
+          label: `${subName} · ${comp.name}${clsName ? ` (${clsName})` : ""}`,
+          maxMarks: Number(comp.maxMarks) || 100,
+          academicClassId: sub.academicClassId,
+        });
+      }
+    }
+    return out;
+  }, [ws?.subjects]);
 
-  const saveMarks = useMutation({
+  const activeComp =
+    componentOptions.find((c) => c.id === (ws?.activeComponentId ?? selectedComponentId)) ??
+    componentOptions[0] ??
+    null;
+
+  const activeScope =
+    ws?.submissionScopes.find((s) => s.key === (ws.activeSubmissionScope ?? selectedScopeKey)) ??
+    ws?.submissionScopes[0] ??
+    null;
+
+  const roster = ws?.roster ?? [];
+  const isLocked =
+    ws?.submissionStatus === "LOCKED" || ws?.submissionStatus === "APPROVED";
+
+  const stats = useMemo(() => {
+    let completed = 0;
+    let lockedCount = 0;
+    for (const row of roster) {
+      if (row.isLocked) lockedCount += 1;
+      const att = attendance[row.studentId] ?? row.attendanceStatus;
+      const raw = scores[row.studentId];
+      if (att !== "PRESENT" || (raw !== undefined && raw.trim() !== "") || row.obtainedMarks !== null) {
+        completed += 1;
+      }
+    }
+    return { total: roster.length, completed, pending: Math.max(0, roster.length - completed), lockedCount };
+  }, [roster, scores, attendance]);
+
+  const saveMutation = useMutation({
     mutationFn: (submitForReview: boolean) => {
-      const maxMarks = workspaceQuery.data?.maxMarks ?? 100;
-      const entries = (workspaceQuery.data?.entries ?? []).map((entry) => {
-        const raw = scores[entry.candidateId];
-        let numeric = entry.marksObtained ?? null;
-        if (raw !== undefined && raw !== "") {
-          const validation = validateMarkInput(raw, maxMarks);
-          if (!validation.valid) {
-            throw new Error(validation.message);
+      if (!activeExamId || !activeComp) {
+        throw new Error("Select an examination and assessment component first.");
+      }
+      const maxMarks = activeComp.maxMarks;
+      const entries = roster.map((row) => {
+        const att = attendance[row.studentId] ?? row.attendanceStatus ?? "PRESENT";
+        if (att !== "PRESENT") {
+          return {
+            studentId: row.studentId,
+            obtainedMarks: null,
+            graceMarks: row.graceMarks ?? 0,
+            attendanceStatus: att,
+            remarks: row.remarks ?? undefined,
+          };
+        }
+        const raw = scores[row.studentId];
+        let numeric = row.obtainedMarks ?? null;
+        if (raw !== undefined && raw.trim() !== "") {
+          const check = validateMarkInput(raw, maxMarks);
+          if (!check.valid) {
+            throw new Error(`${row.studentName}: ${check.message}`);
           }
-          numeric = validation.value;
+          numeric = check.value;
         }
         return {
-          candidateId: entry.candidateId,
-          marksObtained: numeric,
-          attendanceState: entry.attendanceState ?? "PRESENT",
+          studentId: row.studentId,
+          obtainedMarks: numeric,
+          graceMarks: row.graceMarks ?? 0,
+          attendanceStatus: att,
+          remarks: row.remarks ?? undefined,
         };
       });
-      return mobileApi.post(
-        `/api/v1/school/self-service/teacher/marks/${activeExamId}/bulk`,
-        { submitForReview, entries },
-      );
+
+      return mobileApi.post(MOBILE_ENDPOINTS.teacherMarksBulk(activeExamId), {
+        componentId: activeComp.id,
+        academicClassId: activeComp.academicClassId,
+        classSectionId: activeScope?.classSectionId ?? null,
+        teachingGroupId: activeScope?.teachingGroupId ?? null,
+        submitForReview,
+        entries,
+      });
     },
-    onSuccess: (_data, submitForReview) => {
-      setNotice(submitForReview ? "Submitted for review." : "Draft saved.");
-      void queryClient.invalidateQueries({ queryKey: ["teacher-marks-workspace"] });
+    onSuccess: (_res, submitForReview) => {
+      setConfirmSubmitOpen(false);
+      setNotice({
+        text: submitForReview
+          ? t("Marks submitted for examination controller review.")
+          : t("Marks draft saved."),
+        tone: "success",
+      });
+      void qc.invalidateQueries({ queryKey: ["teacher-marks-workspace"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-tasks"] });
     },
     onError: (err) => {
-      setNotice(err instanceof MobileApiError ? err.message : "Could not save marks.");
+      setConfirmSubmitOpen(false);
+      setNotice({ text: toConciseErrorMessage(err), tone: "error" });
     },
   });
-
-  const exams = examsQuery.data?.examinations ?? [];
-  const entries = workspaceQuery.data?.entries ?? [];
-  const locked = Boolean(workspaceQuery.data?.locked);
 
   return (
     <AppScreen
-      refreshing={workspaceQuery.isRefetching}
-      onRefresh={() => void workspaceQuery.refetch()}
-      header={<ScreenHeader title="Marks entry" showBack />}
+      refreshing={wsQ.isRefetching}
+      onRefresh={() => void wsQ.refetch()}
+      header={<ScreenHeader title={t("Marks Entry")} showBack />}
     >
-      {exams.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-          {exams.map((ex) => (
-            <FilterChip
-              key={ex.id}
-              label={ex.title}
-              selected={ex.id === activeExamId}
-              onPress={() => setSelectedExamId(ex.id)}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
+      {notice ? <Toast message={notice.text} tone={notice.tone} /> : null}
 
-      <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
-
-      {examsQuery.isLoading || workspaceQuery.isLoading ? (
-        <ListSkeleton rows={5} />
-      ) : examsQuery.isError ? (
-        <ApiQueryErrorState error={examsQuery.error} onRetry={() => void examsQuery.refetch()} />
-      ) : workspaceQuery.isError ? (
-        <ApiQueryErrorState error={workspaceQuery.error} onRetry={() => void workspaceQuery.refetch()} />
-      ) : !activeExamId || entries.length === 0 ? (
-        <EmptyState title="No assigned mark sheets" />
+      {examsQ.isLoading ? (
+        <ListSkeleton rows={4} />
+      ) : examsQ.isError ? (
+        <ApiQueryErrorState error={examsQ.error} onRetry={() => void examsQ.refetch()} />
+      ) : exams.length === 0 ? (
+        <EmptyState title={t("No examinations assigned for marks entry")} />
       ) : (
         <View style={{ gap: spacing.md }}>
-          {locked ? (
-            <Toast message="Mark sheet is locked after submission." tone="warning" />
-          ) : null}
-
-          <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
-            {entries.map((entry) => (
-              <View key={entry.candidateId} style={{ gap: spacing.xs }}>
-                <AppText variant="rowTitle">{entry.studentName}</AppText>
-                <TextInputField
-                  label={`Marks (${entry.admissionNumber ?? entry.attendanceState ?? "PRESENT"} · Max ${workspaceQuery.data?.maxMarks ?? 100})`}
-                  editable={!locked}
-                  keyboardType="numeric"
-                  value={
-                    scores[entry.candidateId] ??
-                    (typeof entry.marksObtained === "number" ? String(entry.marksObtained) : "")
-                  }
-                  onChangeText={(txt) =>
-                    setScores((prev) => ({ ...prev, [entry.candidateId]: txt }))
-                  }
-                />
-              </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+            {exams.map((ex) => (
+              <FilterChip
+                key={ex.id}
+                label={ex.name}
+                selected={ex.id === activeExamId}
+                onPress={() => {
+                  setSelectedExamId(ex.id);
+                  setSelectedComponentId(null);
+                  setSelectedScopeKey(null);
+                  setScores({});
+                  setAttendance({});
+                }}
+              />
             ))}
-          </SurfaceGroup>
+          </ScrollView>
 
-          {!locked ? (
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <SecondaryButton
-                  label="Save draft"
-                  loading={saveMarks.isPending}
-                  onPress={() => saveMarks.mutate(false)}
+          {wsQ.isLoading ? (
+            <ListSkeleton rows={5} />
+          ) : wsQ.isError ? (
+            <ApiQueryErrorState error={wsQ.error} onRetry={() => void wsQ.refetch()} />
+          ) : ws ? (
+            <View style={{ gap: spacing.md }}>
+              {componentOptions.length > 0 ? (
+                <SelectInput
+                  label={t("Subject & Component")}
+                  value={activeComp?.id ?? ""}
+                  options={componentOptions.map((c) => ({
+                    label: `${c.label} (Max ${c.maxMarks})`,
+                    value: c.id,
+                  }))}
+                  onSelect={(val) => {
+                    setSelectedComponentId(val);
+                    setScores({});
+                  }}
+                />
+              ) : null}
+
+              {ws.submissionScopes.length > 1 ? (
+                <SelectInput
+                  label={t("Section / Group Scope")}
+                  value={activeScope?.key ?? ""}
+                  options={ws.submissionScopes.map((sc) => ({
+                    label: [sc.sectionName, sc.teachingGroupName].filter(Boolean).join(" · ") || sc.key,
+                    value: sc.key,
+                  }))}
+                  onSelect={(val) => {
+                    setSelectedScopeKey(val);
+                    setScores({});
+                  }}
+                />
+              ) : null}
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                <View style={{ flex: 1, minWidth: 80 }}>
+                  <MetricTile label={t("Total")} value={stats.total} tone="primary" />
+                </View>
+                <View style={{ flex: 1, minWidth: 80 }}>
+                  <MetricTile label={t("Entered")} value={stats.completed} tone="success" />
+                </View>
+                <View style={{ flex: 1, minWidth: 80 }}>
+                  <MetricTile label={t("Pending")} value={stats.pending} tone={stats.pending > 0 ? "warning" : "primary"} />
+                </View>
+              </View>
+
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <AppText variant="micro" tone="secondary">
+                  {t("Official grades are calculated by the examination server.")}
+                </AppText>
+                <StatusIndicator
+                  label={ws.submissionStatus}
+                  tone={isLocked ? "success" : "info"}
+                  showIcon={false}
                 />
               </View>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label="Submit"
-                  loading={saveMarks.isPending}
-                  onPress={() => saveMarks.mutate(true)}
-                />
-              </View>
+
+              {roster.length === 0 ? (
+                <EmptyState title={t("No eligible candidates found in this scope")} />
+              ) : (
+                <SurfaceGroup style={{ padding: spacing.md, gap: spacing.md }}>
+                  {roster.map((row) => {
+                    const att = attendance[row.studentId] ?? row.attendanceStatus ?? "PRESENT";
+                    const disabled = isLocked || row.isLocked;
+                    return (
+                      <View key={row.studentId} style={{ gap: 6 }}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <AppText variant="bodyMedium" numberOfLines={1}>
+                              {row.examRollNumber ? `${row.examRollNumber} · ` : ""}
+                              {row.studentName}
+                            </AppText>
+                            <AppText variant="micro" tone="secondary" tabular>
+                              {row.admissionNumber}
+                            </AppText>
+                          </View>
+                          <FilterChip
+                            label={att === "ABSENT" ? t("Absent") : t("Present")}
+                            selected={att === "ABSENT"}
+                            onPress={() => {
+                              if (disabled) return;
+                              setAttendance((prev) => ({
+                                ...prev,
+                                [row.studentId]: att === "ABSENT" ? "PRESENT" : "ABSENT",
+                              }));
+                            }}
+                          />
+                        </View>
+                        {att === "PRESENT" ? (
+                          <TextInputField
+                            label={`${t("Marks")} (max ${activeComp?.maxMarks ?? 100})`}
+                            keyboardType="decimal-pad"
+                            editable={!disabled}
+                            value={
+                              scores[row.studentId] ??
+                              (row.obtainedMarks !== null && row.obtainedMarks !== undefined
+                                ? String(row.obtainedMarks)
+                                : "")
+                            }
+                            onChangeText={(v) =>
+                              setScores((prev) => ({ ...prev, [row.studentId]: v }))
+                            }
+                          />
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </SurfaceGroup>
+              )}
+
+              {!isLocked && roster.length > 0 ? (
+                <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <SecondaryButton
+                      label={t("Save Draft")}
+                      disabled={saveMutation.isPending}
+                      onPress={() => saveMutation.mutate(false)}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      label={t("Submit Marks")}
+                      disabled={saveMutation.isPending}
+                      onPress={() => setConfirmSubmitOpen(true)}
+                    />
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
       )}
+
+      <ConfirmationDialog
+        visible={confirmSubmitOpen}
+        title={t("Submit marks for review?")}
+        message={`${t("Entered")}: ${stats.completed}/${stats.total} · ${t("Pending")}: ${stats.pending}`}
+        confirmLabel={t("Submit")}
+        busy={saveMutation.isPending}
+        onCancel={() => setConfirmSubmitOpen(false)}
+        onConfirm={() => saveMutation.mutate(true)}
+      />
     </AppScreen>
   );
 }

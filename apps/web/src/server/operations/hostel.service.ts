@@ -166,7 +166,7 @@ export async function allocateHostelBed(rawInput: unknown) {
       } });
       const today = dateAtUtcStart(new Date().toISOString().slice(0, 10));
       await tx.hostelBed.update({ where: { id: bed.id }, data: { status: start > today ? "RESERVED" : "OCCUPIED" } });
-      await recordHostelAudit(tx, scope, { action: "HOSTEL_BED_ALLOCATED", entityType: "HostelAllocation", entityId: allocation.id, metadata: { studentId: input.studentId, bedId: bed.id } });
+      await recordHostelAudit(tx, scope, { action: "HOSTEL_BED_ALLOCATED", entityType: "HostelAllocation", entityId: allocation.id, metadata: { bedId: bed.id } });
       return allocation;
     });
   } catch (error) {
@@ -283,7 +283,7 @@ export async function approveHostelLeaveRequest(requestId: string, rawInput: unk
       approvedAt: new Date(),
       decisionReason: input.reason,
     } });
-    await recordHostelAudit(tx, scope, { action: `HOSTEL_LEAVE_${input.decision}`, entityType: "HostelLeaveRequest", entityId: request.id, metadata: { reason: input.reason ?? null } });
+    await recordHostelAudit(tx, scope, { action: `HOSTEL_LEAVE_${input.decision}`, entityType: "HostelLeaveRequest", entityId: request.id });
     return updated;
   });
 }

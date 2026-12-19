@@ -108,22 +108,37 @@ async function assertClassTeacherOrAuthorizedMarkerInTx(
   }
 
   if (params.timetableEntryId) {
-    const entry = await tx.timetableEntry.findFirst({
-      where: {
-        schoolId: scope.schoolId,
-        id: params.timetableEntryId,
-        academicSessionId: params.academicSessionId,
-        branchId: params.branchId,
-        effectiveFrom: { lte: attendanceDate },
-        effectiveTo: { gte: attendanceDate },
-      },
-      select: {
-        academicClassId: true,
-        sectionId: true,
-        primaryTeacherEmployeeId: true,
-        coTeacherEmployeeIds: true,
-      },
-    });
+    const [entry, substitute] = await Promise.all([
+      tx.timetableEntry.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          id: params.timetableEntryId,
+          academicSessionId: params.academicSessionId,
+          branchId: params.branchId,
+          effectiveFrom: { lte: attendanceDate },
+          effectiveTo: { gte: attendanceDate },
+        },
+        select: {
+          academicClassId: true,
+          sectionId: true,
+          primaryTeacherEmployeeId: true,
+          coTeacherEmployeeIds: true,
+        },
+      }),
+      tx.substituteTeacherAssignment.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          baseEntryId: params.timetableEntryId,
+          substituteTeacherEmployeeId: empLink.employeeId,
+          substituteDate: attendanceDate,
+          status: { in: ["ASSIGNED", "CONFIRMED"] },
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (substitute) {
+      return;
+    }
     if (entry) {
       const coIds = Array.isArray(entry.coTeacherEmployeeIds)
         ? (entry.coTeacherEmployeeIds as string[])
@@ -147,16 +162,34 @@ async function assertClassTeacherOrAuthorizedMarkerInTx(
     return;
   }
 
+  if (params.sectionId) {
+    const classTeacherAssign = await tx.classTeacherAssignment.findFirst({
+      where: {
+        schoolId: scope.schoolId,
+        employeeId: empLink.employeeId,
+        sectionId: params.sectionId,
+        academicSessionId: params.academicSessionId,
+        isActive: true,
+        effectiveFrom: { lte: attendanceDate },
+        AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: attendanceDate } }] }],
+      },
+      select: { id: true },
+    });
+    if (classTeacherAssign) {
+      return;
+    }
+  }
+
   const assignment = await tx.teacherAcademicAssignment.findFirst({
     where: {
       schoolId: scope.schoolId,
       employeeId: empLink.employeeId,
       academicClassId: params.academicClassId,
       academicSessionId: params.academicSessionId,
-      sectionId: params.sectionId ?? null,
+      ...(params.sectionId ? { sectionId: params.sectionId } : {}),
       status: "ACTIVE",
       effectiveFrom: { lte: attendanceDate },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gte: attendanceDate } }],
+      AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: attendanceDate } }] }],
     },
     select: { id: true },
   });
@@ -458,6 +491,7 @@ export async function getStudentDailyRegister(params: {
               submissionState: session.submissionState,
               submittedAt: session.submittedAt,
               finalizedAt: session.finalizedAt,
+              version: Math.floor(session.updatedAt.getTime() / 1000),
             }
           : null,
         summary: {
@@ -470,7 +504,7 @@ export async function getStudentDailyRegister(params: {
         roster,
       };
     },
-    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params.branchId },
+    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params.branchId, allowTeacherAssignedScope: true },
   );
 }
 
@@ -698,7 +732,7 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
 
       return { session, alertsQueued };
     },
-    { requestedBranchId: input.branchId, requireFeatureKey: "attendance" },
+    { requestedBranchId: input.branchId, requireFeatureKey: "attendance", allowTeacherAssignedScope: true },
   );
 
   await invalidateAttendanceWorkspaceCaches(result.session.schoolId);
@@ -717,21 +751,33 @@ export async function transitionStudentAttendanceSession(params: {
         ? "attendance.finalize"
         : "attendance.submit";
 
-  const updated = await runAttendanceTransaction(requiredPerm, async (tx, scope) => {
-    const session = await tx.studentAttendanceSession.findFirst({
-      where: { schoolId: scope.schoolId, id: params.sessionId },
-    });
-    if (!session) {
-      throw new AttendanceServiceError("Attendance session not found.", 404, "SESSION_NOT_FOUND");
-    }
-    assertAttendanceBranchAuthorized(scope, session.branchId);
-    const isoDate = session.attendanceDate.toISOString().slice(0, 10);
-    await requireUnlockedAcademicSessionForAttendance(
-      tx,
-      scope.schoolId,
-      session.academicSessionId,
-    );
-    await ensureAttendanceMonthUnlocked(tx, scope.schoolId, session.branchId, isoDate);
+  const updated = await runAttendanceTransaction(
+    requiredPerm,
+    async (tx, scope) => {
+      const session = await tx.studentAttendanceSession.findFirst({
+        where: { schoolId: scope.schoolId, id: params.sessionId },
+      });
+      if (!session) {
+        throw new AttendanceServiceError("Attendance session not found.", 404, "SESSION_NOT_FOUND");
+      }
+      assertAttendanceBranchAuthorized(scope, session.branchId);
+      const isoDate = session.attendanceDate.toISOString().slice(0, 10);
+      await requireUnlockedAcademicSessionForAttendance(
+        tx,
+        scope.schoolId,
+        session.academicSessionId,
+      );
+      await ensureAttendanceMonthUnlocked(tx, scope.schoolId, session.branchId, isoDate);
+      if (scope.isTeacherAssigned || !scope.hasStaffSchoolOrBranchAccess) {
+        await assertClassTeacherOrAuthorizedMarkerInTx(tx, scope, {
+          branchId: session.branchId,
+          academicClassId: session.academicClassId,
+          academicSessionId: session.academicSessionId,
+          attendanceDate: isoDate,
+          sectionId: session.sectionId,
+          timetableEntryId: session.timetableEntryId,
+        });
+      }
 
     if (params.action === "SUBMIT") {
       if (session.submissionState === "FINALIZED" || session.submissionState === "LOCKED") {
@@ -827,7 +873,7 @@ export async function transitionStudentAttendanceSession(params: {
       metadata: { attendanceDate: isoDate, reasonLength: params.reason.trim().length },
     });
     return { session: reopened, alertsQueued: 0 };
-  });
+  }, { allowTeacherAssignedScope: params.action === "SUBMIT" });
 
   await invalidateAttendanceWorkspaceCaches(updated.session.schoolId);
   return updated;
@@ -979,7 +1025,7 @@ export async function markStudentPeriodAttendanceBatch(rawInput: unknown) {
 
       return { session, markedCount };
     },
-    { requestedBranchId: input.branchId, requireFeatureKey: "attendance" },
+    { requestedBranchId: input.branchId, requireFeatureKey: "attendance", allowTeacherAssignedScope: true },
   );
 
   await invalidateAttendanceWorkspaceCaches(res.session.schoolId);
@@ -1086,16 +1132,12 @@ export async function getStudentAttendanceProfileSummary(
   return runAttendanceTransaction(
     ["attendance.view", "students.view"],
     async (tx, scope) => {
-      const isAuthorized = await Promise.resolve().then(() => {
-        if (scope.accessMode === "SELF_STUDENT" && studentId !== scope.selfStudentId) {
-          throw new AttendanceServiceError("You may only access your own attendance profile.", 403, "FORBIDDEN");
-        }
-        if (scope.accessMode === "LINKED_GUARDIAN" && !scope.verifiedGuardianStudentIds.includes(studentId)) {
-          throw new AttendanceServiceError("You may only access verified linked student attendance.", 403, "FORBIDDEN");
-        }
-        return true;
-      });
-      void isAuthorized;
+      if (scope.accessMode === "SELF_STUDENT" && studentId !== scope.selfStudentId) {
+        throw new AttendanceServiceError("You may only access your own attendance profile.", 403, "FORBIDDEN");
+      }
+      if (scope.accessMode === "LINKED_GUARDIAN" && !scope.verifiedGuardianStudentIds.includes(studentId)) {
+        throw new AttendanceServiceError("You may only access verified linked student attendance.", 403, "FORBIDDEN");
+      }
 
       const student = await tx.student.findFirst({
         where: { schoolId: scope.schoolId, id: studentId },
@@ -1109,7 +1151,66 @@ export async function getStudentAttendanceProfileSummary(
       if (!student) {
         throw new AttendanceServiceError("Student not found.", 404, "STUDENT_NOT_FOUND");
       }
-      if (student.currentBranchId) {
+      if (scope.accessMode === "STAFF" && !scope.hasStaffSchoolOrBranchAccess && scope.employeeId) {
+        const activeEnr = await tx.studentEnrollment.findFirst({
+          where: {
+            schoolId: scope.schoolId,
+            studentId,
+            status: "ACTIVE",
+            ...(scope.activeAcademicSessionId
+              ? { academicSessionId: scope.activeAcademicSessionId }
+              : {}),
+          },
+          select: { className: true, sectionName: true, academicSessionId: true, branchId: true },
+        });
+        if (!activeEnr) {
+          throw new AttendanceServiceError("Student is not enrolled in an assigned class.", 403, "FORBIDDEN");
+        }
+        const [matchingSubject, matchingClassTeacher, matchingSection] = await Promise.all([
+          tx.teacherAcademicAssignment.findFirst({
+            where: {
+              schoolId: scope.schoolId,
+              employeeId: scope.employeeId,
+              academicSessionId: activeEnr.academicSessionId,
+              status: "ACTIVE",
+              academicClass: { OR: [{ name: activeEnr.className }, { code: activeEnr.className }] },
+              ...(activeEnr.sectionName
+                ? { OR: [{ sectionId: null }, { section: { OR: [{ name: activeEnr.sectionName }, { code: activeEnr.sectionName }] } }] }
+                : {}),
+            },
+            select: { id: true },
+          }),
+          tx.classTeacherAssignment.findFirst({
+            where: {
+              schoolId: scope.schoolId,
+              employeeId: scope.employeeId,
+              academicSessionId: activeEnr.academicSessionId,
+              isActive: true,
+              section: {
+                academicClass: { OR: [{ name: activeEnr.className }, { code: activeEnr.className }] },
+                ...(activeEnr.sectionName ? { OR: [{ name: activeEnr.sectionName }, { code: activeEnr.sectionName }] } : {}),
+              },
+            },
+            select: { id: true },
+          }),
+          tx.classSection.findFirst({
+            where: {
+              schoolId: scope.schoolId,
+              academicSessionId: activeEnr.academicSessionId,
+              OR: [
+                { classTeacherEmployeeId: scope.employeeId },
+                { assistantClassTeacherEmployeeId: scope.employeeId },
+              ],
+              academicClass: { OR: [{ name: activeEnr.className }, { code: activeEnr.className }] },
+              ...(activeEnr.sectionName ? { OR: [{ name: activeEnr.sectionName }, { code: activeEnr.sectionName }] } : {}),
+            },
+            select: { id: true },
+          }),
+        ]);
+        if (!matchingSubject && !matchingClassTeacher && !matchingSection) {
+          throw new AttendanceServiceError("You are not assigned to this student's class.", 403, "FORBIDDEN");
+        }
+      } else if (student.currentBranchId) {
         assertAttendanceBranchAuthorized(scope, student.currentBranchId);
       }
 
@@ -1158,7 +1259,12 @@ export async function getStudentAttendanceProfileSummary(
         })),
       };
     },
-    { allowSuspendedSchoolReadOnly: true, allowSelfStudentAccess: true },
+    {
+      allowSuspendedSchoolReadOnly: true,
+      allowSelfStudentAccess: true,
+      allowGuardianStudentAccess: true,
+      allowTeacherAssignedScope: true,
+    },
   );
 }
 
@@ -1207,7 +1313,7 @@ export async function issueQrAttendanceSession(rawInput: unknown) {
         token: challenge.token,
       };
     },
-    { requestedBranchId: input.branchId },
+    { requestedBranchId: input.branchId, allowTeacherAssignedScope: true },
   );
 }
 

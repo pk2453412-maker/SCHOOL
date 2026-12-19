@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { getPrismaClient } from "@arclivo/database/client";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { withTenantTransaction } from "@arclivo/database/tenant";
-import { authorizeSchoolPermissionInTransaction, type VerifiedSchoolActor } from "@arclivo/permissions/server";
+import {
+  authorizeSchoolPermissionInTransaction,
+  getEffectiveSchoolAuthorizationSummaryInTransaction,
+  type VerifiedSchoolActor,
+} from "@arclivo/permissions/server";
 import type { Prisma } from "@arclivo/database/client";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
 import { WorkspaceError, resolveSchoolWorkspaceContext } from "./workspace.service";
@@ -21,12 +25,24 @@ async function resolveTeacherMeetingScope() {
   };
 }
 
+async function hasTeacherMeetingPermission(
+  tx: Prisma.TransactionClient,
+  actor: VerifiedSchoolActor,
+  permission: "school.parent_teacher_meetings.view" | "school.parent_teacher_meetings.manage",
+) {
+  const decision = await authorizeSchoolPermissionInTransaction(tx, { actor, permission });
+  if (decision.allowed) return true;
+  const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
+  return (summary.scopedGrants ?? []).some(
+    (g) =>
+      g.permissionKey === permission &&
+      g.scopes.some((s) => s === "ASSIGNED" || s === "CLASS" || s === "SUBJECT"),
+  );
+}
+
 async function authorizeTeacher(tx: Prisma.TransactionClient, actor: VerifiedSchoolActor) {
-  const decision = await authorizeSchoolPermissionInTransaction(tx, {
-    actor,
-    permission: "school.parent_teacher_meetings.view",
-  });
-  if (!decision.allowed) throw new WorkspaceError("You are not authorized for this meeting inbox.", 403, "FORBIDDEN");
+  const allowed = await hasTeacherMeetingPermission(tx, actor, "school.parent_teacher_meetings.view");
+  if (!allowed) throw new WorkspaceError("You are not authorized for this meeting inbox.", 403, "FORBIDDEN");
   const link = await tx.employeeAccountLink.findFirst({
     where: { schoolId: actor.schoolId!, userId: actor.userId, membershipId: actor.membershipId!, status: "ACTIVE", employee: { status: "ACTIVE" } },
     select: { employeeId: true },
@@ -94,11 +110,12 @@ export async function updateTeacherMeetingBooking(
 ) {
   const { actor, tenant } = await resolveTeacherMeetingScope();
   return withTenantTransaction(getPrismaClient(), tenant, async (tx) => {
-    const management = await authorizeSchoolPermissionInTransaction(tx, {
+    const managementAllowed = await hasTeacherMeetingPermission(
+      tx,
       actor,
-      permission: "school.parent_teacher_meetings.manage",
-    });
-    if (!management.allowed) throw new WorkspaceError("You are not authorized to update this meeting.", 403, "FORBIDDEN");
+      "school.parent_teacher_meetings.manage",
+    );
+    if (!managementAllowed) throw new WorkspaceError("You are not authorized to update this meeting.", 403, "FORBIDDEN");
     const teacherId = await authorizeTeacher(tx, actor);
     const booking = await tx.parentTeacherMeetingBooking.findFirst({
       where: { id: bookingId, schoolId: tenant.schoolId, slot: { teacherId } },

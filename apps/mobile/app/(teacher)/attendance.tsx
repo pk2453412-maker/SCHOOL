@@ -1,15 +1,21 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
-import { AttendanceRegister } from "@/components/forms/learning-attendance-widgets";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { submitAttendanceAfterDraftSaved } from "@/features/academics/attendance-submission";
+import { useTeacherDashboard } from "@/features/teacher/teacher-queries";
+import {
+  FastAttendanceRosterRow,
+  type MarkAttendanceStatus,
+} from "@/features/teacher/teacher-widgets";
 import {
   ApiQueryErrorState,
   AppScreen,
+  BottomSheet,
   ConfirmationDialog,
+  DatePickerField,
   EmptyState,
   FilterChip,
   ListSkeleton,
@@ -18,23 +24,14 @@ import {
   ScreenHeader,
   SearchInput,
   SecondaryButton,
+  TextInputField,
   Toast,
+  SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
-import type { TeacherDashboardPayload } from "./index";
-
-type AttendanceStatus =
-  | "NOT_MARKED"
-  | "PRESENT"
-  | "ABSENT"
-  | "LATE"
-  | "HALF_DAY"
-  | "APPROVED_LEAVE"
-  | "EXCUSED_ABSENCE"
-  | "NOT_REQUIRED";
 
 interface StudentRegisterPayload {
   session: {
@@ -47,289 +44,364 @@ interface StudentRegisterPayload {
     studentEnrollmentId: string;
     studentName: string;
     admissionNumber: string;
-    status: AttendanceStatus;
+    rollNumber?: string | null;
+    status: MarkAttendanceStatus;
+    remarks?: string | null;
   }>;
 }
 
 export default function TeacherAttendanceScreen() {
-  const queryClient = useQueryClient();
+  const router = useRouter();
+  const qc = useQueryClient();
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const upsertDraftOperation = useOfflineQueueStore((s) => s.upsertDraftOperation);
-  const params = useLocalSearchParams<{ branchId?: string; classId?: string; sectionId?: string }>();
+  const params = useLocalSearchParams<{ classId?: string; sectionId?: string }>();
 
-  const teacherDash = useQuery({
-    queryKey: ["teacher-dashboard", bootstrap?.school.id, epoch],
-    queryFn: () => mobileApi.get<TeacherDashboardPayload>(MOBILE_ENDPOINTS.dashboard("teacher")),
-  });
+  const dashQ = useTeacherDashboard();
+  const assignedClasses = useMemo(() => {
+    const seen = new Set<string>();
+    return (dashQ.data?.assignedClasses ?? []).filter((c) => {
+      const key = `${c.academicClassId}:${c.sectionId ?? "all"}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [dashQ.data?.assignedClasses]);
 
-  const assignedClasses = teacherDash.data?.assignedClasses ?? [];
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [search, setSearch] = useState("");
-  const [localStatuses, setLocalStatuses] = useState<Record<string, AttendanceStatus>>({});
-  const [confirmSubmitVisible, setConfirmSubmitVisible] = useState(false);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [attendanceDate, setAttendanceDate] = useState(
+    dashQ.data?.todayDate ?? new Date().toISOString().slice(0, 10),
+  );
+  const [searchText, setSearchText] = useState("");
+  const [localStatuses, setLocalStatuses] = useState<Record<string, MarkAttendanceStatus>>({});
+  const [localRemarks, setLocalRemarks] = useState<Record<string, string>>({});
+  const [remarkStudentId, setRemarkStudentId] = useState<string | null>(null);
+  const [remarkInput, setRemarkInput] = useState("");
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone: "success" | "warning" | "error" } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (dashQ.data?.todayDate && !attendanceDate) {
+      setAttendanceDate(dashQ.data.todayDate);
+    }
+  }, [dashQ.data?.todayDate, attendanceDate]);
 
   useEffect(() => {
     if (params.classId && assignedClasses.length > 0) {
       const idx = assignedClasses.findIndex(
         (c) =>
           c.academicClassId === params.classId &&
-          (!params.sectionId || c.sectionId === params.sectionId),
+          (!params.sectionId || (c.sectionId ?? "") === params.sectionId),
       );
-      if (idx >= 0) setSelectedIndex(idx);
+      if (idx >= 0) setSelectedIdx(idx);
     }
   }, [params.classId, params.sectionId, assignedClasses]);
 
-  const currentClass = assignedClasses[selectedIndex] ?? null;
+  const currentClass = assignedClasses[selectedIdx] ?? null;
   const academicSessionId = bootstrap?.academicSession.currentSession?.id;
-  const todayDate = new Date().toISOString().slice(0, 10);
 
-  const registerQuery = useQuery({
+  const registerQ = useQuery({
     queryKey: [
       "teacher-student-register",
       currentClass?.academicClassId,
       currentClass?.sectionId,
-      todayDate,
+      attendanceDate,
       epoch,
     ],
-    queryFn: () =>
+    enabled: Boolean(currentClass && academicSessionId),
+    queryFn: ({ signal }) =>
       mobileApi.get<StudentRegisterPayload>(
         buildQueryPath("/api/v1/school/attendance/students", {
           branchId: currentClass!.branchId,
           academicSessionId,
           academicClassId: currentClass!.academicClassId,
-          sectionId: currentClass!.sectionId,
-          attendanceDate: todayDate,
+          sectionId: currentClass!.sectionId ?? undefined,
+          attendanceDate,
         }),
+        { signal },
       ),
-    enabled: Boolean(currentClass && academicSessionId),
   });
 
   useEffect(() => {
-    if (registerQuery.data?.roster) {
-      const next: Record<string, AttendanceStatus> = {};
-      for (const r of registerQuery.data.roster) {
-        next[r.studentId] = r.status;
+    if (registerQ.data?.roster) {
+      const nextSt: Record<string, MarkAttendanceStatus> = {};
+      const nextRem: Record<string, string> = {};
+      for (const r of registerQ.data.roster) {
+        nextSt[r.studentId] = r.status ?? "NOT_MARKED";
+        if (r.remarks) nextRem[r.studentId] = r.remarks;
       }
-      setLocalStatuses(next);
+      setLocalStatuses(nextSt);
+      setLocalRemarks(nextRem);
     }
-  }, [registerQuery.data]);
+  }, [registerQ.data]);
 
-  const roster = registerQuery.data?.roster ?? [];
-  const finalized = registerQuery.data?.session?.submissionState === "FINALIZED";
+  const roster = registerQ.data?.roster ?? [];
+  const filteredRoster = roster.filter((r) => {
+    const q = searchText.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      r.studentName.toLowerCase().includes(q) ||
+      r.admissionNumber.toLowerCase().includes(q) ||
+      (r.rollNumber ?? "").toLowerCase().includes(q)
+    );
+  });
 
-  const rows = roster
-    .map((r) => ({ ...r, status: localStatuses[r.studentId] ?? r.status }))
-    .filter((r) => {
-      if (!search.trim()) return true;
-      const q = search.trim().toLowerCase();
-      return (
-        r.studentName.toLowerCase().includes(q) ||
-        r.admissionNumber.toLowerCase().includes(q)
-      );
-    });
+  const isLocked = registerQ.data?.session?.submissionState === "FINALIZED";
 
-  const presentCount = roster.filter((r) => (localStatuses[r.studentId] ?? r.status) === "PRESENT").length;
-  const absentCount = roster.filter((r) => (localStatuses[r.studentId] ?? r.status) === "ABSENT").length;
-  const lateCount = roster.filter((r) => (localStatuses[r.studentId] ?? r.status) === "LATE").length;
-  const unmarkedCount = roster.filter((r) => (localStatuses[r.studentId] ?? r.status) === "NOT_MARKED").length;
-
-  const markRemainingPresent = () => {
-    setLocalStatuses((prev) => {
-      const next = { ...prev };
-      for (const r of roster) {
-        if ((next[r.studentId] ?? r.status) === "NOT_MARKED") {
-          next[r.studentId] = "PRESENT";
-        }
-      }
-      return next;
-    });
-  };
-
-  const persistDraft = async (): Promise<string | null> => {
-    if (!currentClass || !bootstrap || !academicSessionId) {
-      setStatusMessage("Select an assigned class before saving attendance.");
-      return null;
+  const counts = useMemo(() => {
+    let present = 0;
+    let absent = 0;
+    let late = 0;
+    let unmarked = 0;
+    for (const r of roster) {
+      const st = localStatuses[r.studentId] ?? r.status;
+      if (st === "PRESENT") present += 1;
+      else if (st === "ABSENT") absent += 1;
+      else if (st === "LATE" || st === "HALF_DAY") late += 1;
+      else if (st === "NOT_MARKED") unmarked += 1;
     }
-    const records = roster.map((r) => ({
-      studentId: r.studentId,
-      studentEnrollmentId: r.studentEnrollmentId,
-      status: localStatuses[r.studentId] ?? r.status,
-    }));
+    return { present, absent, late, unmarked };
+  }, [roster, localStatuses]);
 
-    try {
-      const saved = await mobileApi.post<{ session: { id: string } }>("/api/v1/school/attendance/students/bulk", {
-        branchId: currentClass.branchId,
-        academicSessionId,
-        academicClassId: currentClass.academicClassId,
-        sectionId: currentClass.sectionId,
-        attendanceDate: todayDate,
-        source: "MANUAL_TEACHER",
-        submitImmediately: false,
-        records,
-      });
-      await queryClient.invalidateQueries({ queryKey: ["teacher-student-register"] });
-      setStatusMessage("Draft saved.");
-      return saved.session.id;
-    } catch (err) {
-      if (
-        err instanceof MobileApiError &&
-        err.code === "NETWORK_UNREACHABLE" &&
-        bootstrap.capabilities.mobilePolicy.offlineDraftsEnabled
-      ) {
-        upsertDraftOperation({
-          userId: bootstrap.user.id,
-          schoolId: bootstrap.school.id,
-          operationType: "TEACHER_ATTENDANCE_DRAFT",
-          resourceId: registerQuery.data?.session?.id ?? currentClass.academicClassId,
-          expectedVersion: registerQuery.data?.session?.version ?? 1,
-          readyToSync: true,
-          payload: {
-            branchId: currentClass.branchId,
-            academicSessionId,
-            academicClassId: currentClass.academicClassId,
-            sectionId: currentClass.sectionId,
-            attendanceDate: todayDate,
-            records,
-          },
-        });
-        setStatusMessage("Saved to offline queue.");
-        return null;
+  const applyBulkStatus = (target: MarkAttendanceStatus, preserveLeave = true) => {
+    const next: Record<string, MarkAttendanceStatus> = { ...localStatuses };
+    for (const r of roster) {
+      if (preserveLeave && r.status === "APPROVED_LEAVE") {
+        next[r.studentId] = "APPROVED_LEAVE";
       } else {
-        setStatusMessage(err instanceof Error ? err.message : "Could not save draft.");
-        return null;
+        next[r.studentId] = target;
       }
     }
+    setLocalStatuses(next);
   };
 
-  const handleSaveDraft = async () => {
+  const handleSave = async (submitAfter: boolean) => {
+    if (!currentClass || !academicSessionId || roster.length === 0) return;
     setBusy(true);
-    setStatusMessage(null);
-    try {
-      await persistDraft();
-    } finally {
-      setBusy(false);
-    }
-  };
+    setToast(null);
+    const payload = {
+      branchId: currentClass.branchId,
+      academicSessionId,
+      academicClassId: currentClass.academicClassId,
+      sectionId: currentClass.sectionId ?? null,
+      attendanceDate,
+      recordingMode: "DAILY_ONLY" as const,
+      expectedVersion: registerQ.data?.session?.version ?? undefined,
+      entries: roster.map((r) => ({
+        studentId: r.studentId,
+        studentEnrollmentId: r.studentEnrollmentId,
+        status: localStatuses[r.studentId] ?? r.status,
+        remarks: localRemarks[r.studentId] || undefined,
+      })),
+    };
 
-  const handleConfirmSubmit = async () => {
-    setBusy(true);
-    setStatusMessage(null);
     try {
-      const didSubmit = await submitAttendanceAfterDraftSaved(
-        persistDraft,
-        async (sessionId) => {
-          await mobileApi.post("/api/v1/school/attendance/students/submit", {
-            sessionId,
-            action: "SUBMIT",
-          });
-        },
+      const saved = await mobileApi.post<{ session?: { id: string } }>(
+        "/api/v1/school/attendance/students/bulk",
+        payload,
       );
-      if (!didSubmit) {
-        setConfirmSubmitVisible(false);
-        return;
+      if (submitAfter) {
+        const sessionId = saved?.session?.id ?? registerQ.data?.session?.id;
+        if (!sessionId) throw new Error("Attendance session identifier unavailable.");
+        const submitted = await submitAttendanceAfterDraftSaved(
+          () => Promise.resolve(sessionId),
+          (id) =>
+            mobileApi.post("/api/v1/school/attendance/students/submit", {
+              sessionId: id,
+            }),
+        );
+        if (!submitted) throw new Error("Attendance session identifier unavailable.");
+        setToast({ text: t("Attendance submitted and confirmed by server."), tone: "success" });
+      } else {
+        setToast({ text: t("Attendance draft saved."), tone: "success" });
       }
-      setStatusMessage("Attendance submitted.");
-      setConfirmSubmitVisible(false);
-      await queryClient.invalidateQueries({ queryKey: ["teacher-student-register"] });
+      await qc.invalidateQueries({ queryKey: ["teacher-student-register"] });
+      await qc.invalidateQueries({ queryKey: ["teacher-dashboard"] });
+      await qc.invalidateQueries({ queryKey: ["teacher-att-history"] });
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Submission failed.");
+      const schoolId = bootstrap?.school.id;
+      const userId = bootstrap?.user.id;
+      if (!submitAfter && schoolId && userId) {
+        upsertDraftOperation({
+          schoolId,
+          userId,
+          operationType: "TEACHER_ATTENDANCE_DRAFT",
+          resourceId: `${currentClass.academicClassId}:${currentClass.sectionId ?? "all"}:${attendanceDate}`,
+          payload,
+          expectedVersion: registerQ.data?.session?.version ?? 0,
+        });
+        setToast({
+          text: t("Saved offline to pending queue. Retry sync when connected."),
+          tone: "warning",
+        });
+      } else {
+        setToast({ text: toConciseErrorMessage(err), tone: "error" });
+      }
     } finally {
       setBusy(false);
+      setConfirmSubmitOpen(false);
     }
   };
 
   return (
     <AppScreen
-      refreshing={registerQuery.isRefetching}
-      onRefresh={() => void registerQuery.refetch()}
+      refreshing={registerQ.isRefetching}
+      onRefresh={() => void registerQ.refetch()}
       header={
         <ScreenHeader
-          title={t("Attendance")}
-          subtitle={`${todayDate}${finalized ? " · Finalized" : ""}`}
+          title={t("Mark Attendance")}
+          subtitle={currentClass ? `${currentClass.className}${currentClass.sectionName ? ` · ${currentClass.sectionName}` : ""}` : undefined}
         />
       }
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        {assignedClasses.map((cls, idx) => (
-          <FilterChip
-            key={cls.id}
-            label={`${cls.className}${cls.sectionName ? `–${cls.sectionName}` : ""}`}
-            selected={idx === selectedIndex}
-            onPress={() => setSelectedIndex(idx)}
-          />
-        ))}
-      </ScrollView>
+      {toast ? <Toast message={toast.text} tone={toast.tone} /> : null}
 
-      <Toast message={statusMessage} tone="info" onDismiss={() => setStatusMessage(null)} />
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <DatePickerField label={t("Date")} value={attendanceDate} onChange={setAttendanceDate} />
+        </View>
+        <SecondaryButton
+          label={t("History")}
+          compact
+          onPress={() => router.push("/(teacher)/attendance-history")}
+        />
+      </View>
 
-      {!currentClass ? (
-        <EmptyState title="No assigned classes" />
-      ) : registerQuery.isLoading ? (
-        <ListSkeleton rows={6} />
-      ) : registerQuery.isError ? (
-        <ApiQueryErrorState error={registerQuery.error} onRetry={() => void registerQuery.refetch()} />
+      {dashQ.isLoading ? (
+        <ListSkeleton rows={4} />
+      ) : assignedClasses.length === 0 ? (
+        <EmptyState title={t("No assigned classes available for attendance")} />
       ) : (
         <View style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <MetricTile label="Present" value={presentCount} tone="success" />
-            <MetricTile label="Absent" value={absentCount} tone="error" />
-            <MetricTile label="Late" value={lateCount} tone="warning" />
-            <MetricTile label="Unmarked" value={unmarkedCount} />
-          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+            {assignedClasses.map((cls, idx) => (
+              <FilterChip
+                key={`${cls.academicClassId}:${cls.sectionId ?? "all"}`}
+                label={`${cls.className}${cls.sectionName ? ` ${cls.sectionName}` : ""}`}
+                selected={idx === selectedIdx}
+                onPress={() => setSelectedIdx(idx)}
+              />
+            ))}
+          </ScrollView>
 
-          <SearchInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Filter student or admission #"
-          />
-
-          {!finalized ? (
-            <SecondaryButton
-              label="Mark remaining present"
-              compact
-              onPress={markRemainingPresent}
-            />
-          ) : null}
-
-          <AttendanceRegister
-            rows={rows}
-            finalized={finalized}
-            onChangeStatus={(studentId, next) =>
-              setLocalStatuses((prev) => ({ ...prev, [studentId]: next }))
-            }
-          />
-
-          {!finalized ? (
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <SecondaryButton label="Save draft" onPress={() => void handleSaveDraft()} loading={busy} />
+          {registerQ.isLoading ? (
+            <ListSkeleton rows={6} />
+          ) : registerQ.isError ? (
+            <ApiQueryErrorState error={registerQ.error} onRetry={() => void registerQ.refetch()} />
+          ) : roster.length === 0 ? (
+            <EmptyState title={t("No eligible students in this class register")} />
+          ) : (
+            <View style={{ gap: spacing.md }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                <View style={{ flex: 1, minWidth: 70 }}>
+                  <MetricTile label={t("Present")} value={counts.present} tone="success" />
+                </View>
+                <View style={{ flex: 1, minWidth: 70 }}>
+                  <MetricTile label={t("Absent")} value={counts.absent} tone="error" />
+                </View>
+                <View style={{ flex: 1, minWidth: 70 }}>
+                  <MetricTile label={t("Late")} value={counts.late} tone="warning" />
+                </View>
+                <View style={{ flex: 1, minWidth: 70 }}>
+                  <MetricTile label={t("Unmarked")} value={counts.unmarked} tone="primary" />
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label="Submit"
-                  onPress={() => setConfirmSubmitVisible(true)}
-                  disabled={busy || roster.length === 0}
-                />
-              </View>
+
+              {!isLocked ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+                  <SecondaryButton label={t("Mark All Present")} compact onPress={() => applyBulkStatus("PRESENT", true)} />
+                  <SecondaryButton label={t("Mark All Absent")} compact onPress={() => applyBulkStatus("ABSENT", true)} />
+                  <SecondaryButton label={t("Clear All")} compact onPress={() => applyBulkStatus("NOT_MARKED", false)} />
+                </ScrollView>
+              ) : null}
+
+              <SearchInput
+                value={searchText}
+                onChangeText={setSearchText}
+                placeholder={t("Filter students...")}
+              />
+
+              <SurfaceGroup>
+                {filteredRoster.map((row, idx, arr) => (
+                  <FastAttendanceRosterRow
+                    key={row.studentId}
+                    studentName={row.studentName}
+                    admissionNumber={row.admissionNumber}
+                    rollNumber={row.rollNumber}
+                    status={localStatuses[row.studentId] ?? row.status}
+                    locked={isLocked}
+                    isLast={idx === arr.length - 1}
+                    onSelectStatus={(st) =>
+                      setLocalStatuses((prev) => ({ ...prev, [row.studentId]: st }))
+                    }
+                    onOpenRemark={() => {
+                      setRemarkStudentId(row.studentId);
+                      setRemarkInput(localRemarks[row.studentId] ?? "");
+                    }}
+                  />
+                ))}
+              </SurfaceGroup>
+
+              {!isLocked ? (
+                <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <SecondaryButton
+                      label={busy ? t("Saving...") : t("Save Draft")}
+                      disabled={busy}
+                      onPress={() => void handleSave(false)}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      label={t("Submit Register")}
+                      disabled={busy}
+                      onPress={() => setConfirmSubmitOpen(true)}
+                    />
+                  </View>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+          )}
         </View>
       )}
 
       <ConfirmationDialog
-        visible={confirmSubmitVisible}
-        title="Submit attendance register?"
-        message={`Present: ${presentCount} · Absent: ${absentCount} · Late: ${lateCount} · Unmarked: ${unmarkedCount}`}
-        confirmLabel="Submit"
+        visible={confirmSubmitOpen}
+        title={t("Submit attendance register?")}
+        message={`${t("Present")}: ${counts.present} · ${t("Absent")}: ${counts.absent} · ${t("Late")}: ${counts.late} · ${t("Unmarked")}: ${counts.unmarked}`}
+        confirmLabel={t("Submit")}
         busy={busy}
-        onCancel={() => setConfirmSubmitVisible(false)}
-        onConfirm={() => void handleConfirmSubmit()}
+        onCancel={() => setConfirmSubmitOpen(false)}
+        onConfirm={() => void handleSave(true)}
       />
+
+      <BottomSheet
+        visible={Boolean(remarkStudentId)}
+        title={t("Student Attendance Remark")}
+        onClose={() => setRemarkStudentId(null)}
+      >
+        <TextInputField
+          label={t("Remark")}
+          value={remarkInput}
+          onChangeText={setRemarkInput}
+          placeholder={t("Optional note (e.g., medical late arrival)")}
+        />
+        <PrimaryButton
+          label={t("Save Note")}
+          onPress={() => {
+            if (remarkStudentId) {
+              setLocalRemarks((prev) => ({ ...prev, [remarkStudentId]: remarkInput.trim() }));
+            }
+            setRemarkStudentId(null);
+          }}
+        />
+      </BottomSheet>
     </AppScreen>
   );
 }

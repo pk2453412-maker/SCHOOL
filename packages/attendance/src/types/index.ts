@@ -46,7 +46,7 @@ export type AttendanceSubmissionState =
 export type AttendanceCorrectionStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 
 export interface AttendancePolicyConfig {
-  id: string;
+  id: string | null;
   name?: string;
   recordingMethod: AttendanceRecordingMethod;
   lateThresholdMinutes: number;

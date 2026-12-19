@@ -1,127 +1,275 @@
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
-import { Bus, Home } from "lucide-react-native";
-import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi } from "@/api/session-client";
+import { toConciseErrorMessage } from "@/api/session-client";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
   AppScreen,
+  AppText,
+  BottomSheet,
   EmptyState,
-  ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
+  PrimaryButton,
   ScreenHeader,
   SectionHeader,
   StatusIndicator,
   SurfaceGroup,
+  TextInputField,
+  Toast,
   useAppTheme,
 } from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
+import {
+  useParentTransportHostel,
+  useSubmitParentHostelLeave,
+  useSwitchParentChild,
+} from "@/features/parent/parent-queries";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentTransportHostelScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { spacing } = useAppTheme();
+  const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
-  const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const switchChild = useSwitchParentChild();
+
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
+  const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
 
-  const query = useQuery({
-    queryKey: ["parent-transport-hostel", selectedChildId, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<{
-        transportHostel: {
-          transport: {
-            routeName: string;
-            serviceMode: string;
-            latestTripStatus: string | null;
-            latestTripEvent: string | null;
-            liveLocation: {
-              available: boolean;
-              reason?: string;
-              recordedAt?: string;
-              freshnessSeconds?: number;
-            };
-          } | null;
-          hostel: { hostelName: string; roomNumber: string; bedCode: string } | null;
-        } | null;
-      }>(buildQueryPath(MOBILE_ENDPOINTS.dashboard("parent"), { studentId: selectedChildId }), { signal }),
-    enabled: Boolean(selectedChildId),
-  });
+  const thQ = useParentTransportHostel(activeChild?.id);
+  const data = thQ.data;
+  const hostelLeaveMutation = useSubmitParentHostelLeave(activeChild?.id);
 
-  const th = query.data?.transportHostel;
+  const [leaveSheetOpen, setLeaveSheetOpen] = useState(false);
+  const [destination, setDestination] = useState("");
+  const [reason, setReason] = useState("");
+  const [departureDate, setDepartureDate] = useState(new Date().toISOString().slice(0, 10));
+  const [returnDate, setReturnDate] = useState(new Date().toISOString().slice(0, 10));
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const handleSubmitHostelLeave = () => {
+    setErrMsg(null);
+    if (destination.trim().length < 2 || reason.trim().length < 3) {
+      setErrMsg(t("Enter destination and reason before submitting."));
+      return;
+    }
+    hostelLeaveMutation.mutate(
+      {
+        destination: destination.trim(),
+        reason: reason.trim(),
+        departureAt: `${departureDate}T09:00:00.000Z`,
+        returnBy: `${returnDate}T18:00:00.000Z`,
+      },
+      {
+        onSuccess: () => {
+          setLeaveSheetOpen(false);
+          setDestination("");
+          setReason("");
+          setToast(t("Hostel outpass / leave request submitted."));
+        },
+        onError: (err) => setErrMsg(toConciseErrorMessage(err)),
+      },
+    );
+  };
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
-      header={<ScreenHeader title="Transport & Hostel" showBack />}
+      refreshing={thQ.isRefetching}
+      onRefresh={() => void thQ.refetch()}
+      header={<ScreenHeader title={t("Transport & Hostel")} subtitle={activeChild?.fullName} showBack />}
     >
+      {toast ? <Toast message={toast} tone="success" /> : null}
+
       <ChildSwitcher
         childrenList={childrenList}
-        selectedChildId={selectedChildId}
-        onSelectChild={setSelectedChildId}
+        selectedChildId={activeChild?.id ?? null}
+        onSelectChild={(id) => void switchChild(id)}
       />
 
-      {query.isLoading ? (
-        <ListSkeleton rows={4} />
-      ) : query.isError ? (
-        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : !th?.transport && !th?.hostel ? (
-        <EmptyState title="No transport or hostel allocation" />
+      {!activeChild ? (
+        <EmptyState title={t("No child selected")} />
+      ) : thQ.isLoading ? (
+        <ListSkeleton rows={5} />
+      ) : thQ.isError ? (
+        <ApiQueryErrorState error={thQ.error} onRetry={() => void thQ.refetch()} />
+      ) : !data?.transport && !data?.hostel ? (
+        <EmptyState
+          title={t("No transport or hostel allocation")}
+          description={t("Assigned bus routes and boarding details appear here once allocated by the school.")}
+        />
       ) : (
         <View style={{ gap: spacing.lg }}>
-          {th.transport ? (
+          {data.transport ? (
             <View style={{ gap: spacing.sm }}>
-              <SectionHeader title="Transport" />
+              <SectionHeader title={t("School Transport")} />
               <SurfaceGroup>
                 <ListRow
-                  title={th.transport.routeName}
-                  subtitle={`${th.transport.serviceMode} · ${th.transport.latestTripEvent ?? "No boarding scan yet"}`}
-                  leading={<Bus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  title={data.transport.routeName}
+                  subtitle={[data.transport.routeCode, data.transport.serviceMode.replace(/_/g, " ")]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  trailing={
+                    data.transport.latestTripStatus ? (
+                      <StatusIndicator
+                        label={data.transport.latestTripStatus.replace(/_/g, " ")}
+                        tone="accent"
+                        showIcon={false}
+                      />
+                    ) : undefined
+                  }
+                />
+                {data.transport.vehicleNumber || data.transport.vehicleName ? (
+                  <ListRow
+                    title={t("Vehicle")}
+                    trailing={
+                      <AppText variant="meta" tabular>
+                        {[data.transport.vehicleName, data.transport.vehicleNumber].filter(Boolean).join(" · ")}
+                      </AppText>
+                    }
+                  />
+                ) : null}
+                {data.transport.pickupPoint ? (
+                  <ListRow
+                    title={t("Pickup Stop")}
+                    subtitle={data.transport.pickupTime ? `${t("Scheduled")}: ${data.transport.pickupTime}` : undefined}
+                    trailing={<AppText variant="meta">{data.transport.pickupPoint}</AppText>}
+                  />
+                ) : null}
+                {data.transport.dropoffPoint ? (
+                  <ListRow
+                    title={t("Drop-off Stop")}
+                    subtitle={data.transport.dropoffTime ? `${t("Scheduled")}: ${data.transport.dropoffTime}` : undefined}
+                    trailing={<AppText variant="meta">{data.transport.dropoffPoint}</AppText>}
+                  />
+                ) : null}
+                <ListRow
+                  title={t("Live Vehicle Tracking")}
+                  subtitle={
+                    data.transport.liveTracking.available
+                      ? `${t("Last telemetry signal")}: ${data.transport.liveTracking.recordedAt?.slice(0, 19).replace("T", " ")}`
+                      : data.transport.liveTracking.reason ??
+                        t("Live telemetry is available only when school GPS tracking is active.")
+                  }
                   trailing={
                     <StatusIndicator
-                      label={th.transport.latestTripStatus ?? "Scheduled"}
-                      tone={th.transport.liveLocation.available ? "success" : "info"}
+                      label={data.transport.liveTracking.available ? t("Live") : t("Unavailable")}
+                      tone={data.transport.liveTracking.available ? "success" : "neutral"}
                       showIcon={false}
                     />
                   }
-                  showDivider={Boolean(th.transport.liveLocation.reason || th.transport.liveLocation.available)}
+                  showDivider={data.transport.recentEvents.length > 0}
                 />
-                {th.transport.liveLocation.available ? (
+                {data.transport.recentEvents.map((ev, idx, arr) => (
                   <ListRow
-                    title="Vehicle location"
-                    subtitle={`Updated ${th.transport.liveLocation.freshnessSeconds ?? 0}s ago`}
-                    showDivider={false}
+                    key={ev.id}
+                    title={ev.eventType.replace(/_/g, " ")}
+                    subtitle={ev.occurredAt.slice(0, 16).replace("T", " ")}
+                    showDivider={idx < arr.length - 1}
                   />
-                ) : th.transport.liveLocation.reason ? (
-                  <ListRow
-                    title="Vehicle telemetry"
-                    subtitle={th.transport.liveLocation.reason}
-                    showDivider={false}
-                  />
-                ) : null}
+                ))}
               </SurfaceGroup>
             </View>
           ) : null}
 
-          {th.hostel ? (
+          {data.hostel ? (
             <View style={{ gap: spacing.sm }}>
-              <SectionHeader title="Hostel" />
+              <SectionHeader
+                title={t("Hostel & Boarding")}
+                actionLabel={t("Request Outpass")}
+                onActionPress={() => {
+                  setErrMsg(null);
+                  setLeaveSheetOpen(true);
+                }}
+              />
               <SurfaceGroup>
                 <ListRow
-                  title={th.hostel.hostelName}
-                  subtitle={`Room ${th.hostel.roomNumber} · Bed ${th.hostel.bedCode}`}
-                  leading={<Home size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showDivider={false}
+                  title={data.hostel.hostelName}
+                  subtitle={data.hostel.buildingName ?? undefined}
                 />
+                <ListRow
+                  title={t("Room & Bed")}
+                  trailing={
+                    <AppText variant="bodyMedium" tabular>
+                      {t("Room")} {data.hostel.roomNumber} · {t("Bed")} {data.hostel.bedCode}
+                    </AppText>
+                  }
+                  showDivider={data.hostel.leaveRequests.length > 0}
+                />
+                {data.hostel.leaveRequests.map((lr, idx, arr) => (
+                  <ListRow
+                    key={lr.id}
+                    title={lr.destination}
+                    subtitle={[
+                      `${lr.departureAt.slice(0, 10)} → ${lr.returnBy.slice(0, 10)}`,
+                      lr.decisionReason,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    trailing={
+                      <StatusIndicator
+                        label={lr.status}
+                        tone={
+                          lr.status === "APPROVED"
+                            ? "success"
+                            : lr.status === "REJECTED"
+                              ? "error"
+                              : "info"
+                        }
+                        showIcon={false}
+                      />
+                    }
+                    showDivider={idx < arr.length - 1}
+                  />
+                ))}
               </SurfaceGroup>
             </View>
           ) : null}
         </View>
       )}
+
+      <BottomSheet
+        visible={leaveSheetOpen}
+        title={t("Hostel Outpass Request")}
+        onClose={() => setLeaveSheetOpen(false)}
+      >
+        <TextInputField
+          label={t("Destination / Guardian Pick-up")}
+          required
+          value={destination}
+          onChangeText={setDestination}
+          placeholder={t("Home / Guardian address")}
+        />
+        <TextInputField
+          label={t("Reason")}
+          required
+          value={reason}
+          onChangeText={setReason}
+          placeholder={t("Reason for hostel leave")}
+        />
+        <TextInputField
+          label={t("Departure Date (YYYY-MM-DD)")}
+          value={departureDate}
+          onChangeText={setDepartureDate}
+        />
+        <TextInputField
+          label={t("Return Date (YYYY-MM-DD)")}
+          value={returnDate}
+          onChangeText={setReturnDate}
+        />
+        {errMsg ? (
+          <AppText variant="micro" tone="error">
+            {errMsg}
+          </AppText>
+        ) : null}
+        <PrimaryButton
+          label={hostelLeaveMutation.isPending ? t("Submitting...") : t("Submit Outpass")}
+          loading={hostelLeaveMutation.isPending}
+          disabled={hostelLeaveMutation.isPending}
+          onPress={handleSubmitHostelLeave}
+        />
+      </BottomSheet>
     </AppScreen>
   );
 }

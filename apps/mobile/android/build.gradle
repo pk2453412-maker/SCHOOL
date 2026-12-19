@@ -1,0 +1,53 @@
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+buildscript {
+  repositories {
+    google()
+    mavenCentral()
+  }
+  dependencies {
+    classpath('com.android.tools.build:gradle')
+    classpath('com.facebook.react:react-native-gradle-plugin')
+    def kotlinVersion = findProperty('android.kotlinVersion')
+    classpath(kotlinVersion ? "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion" : 'org.jetbrains.kotlin:kotlin-gradle-plugin')
+  }
+}
+
+allprojects {
+  repositories {
+    google()
+    mavenCentral()
+    maven { url 'https://www.jitpack.io' }
+  }
+}
+
+apply plugin: "expo-root-project"
+apply plugin: "com.facebook.react.rootproject"
+
+// Keep CMake's generated Ninja paths short on Windows. The PNPM virtual-store
+// package paths for these native modules otherwise leave too little room for
+// CMake's compiler checks and object files under its default `.cxx` directory.
+if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win')) {
+  def nativeBuildCachePaths = [
+    'expo-modules-core': 'C:/a/core',
+    'expo-updates': 'C:/a/updates',
+    'react-native-gesture-handler': 'C:/a/gesture',
+    'react-native-worklets': 'C:/a/worklets',
+    'react-native-reanimated': 'C:/a/reanimated',
+    'react-native-screens': 'C:/a/screens',
+  ]
+  subprojects { nativeModule ->
+    def relativeCachePath = nativeBuildCachePaths[nativeModule.name]
+    if (relativeCachePath != null && !gradle.ext.has('arclivoShortCxxActive')) {
+      def configureNativePaths = {
+        def androidExtension = nativeModule.extensions.getByName('android')
+        androidExtension.externalNativeBuild.cmake.buildStagingDirectory =
+          new File(relativeCachePath)
+        androidExtension.defaultConfig.externalNativeBuild.cmake.arguments.add(
+          '-DCMAKE_OBJECT_PATH_MAX=220'
+        )
+      }
+      nativeModule.plugins.withId('com.android.library', configureNativePaths)
+    }
+  }
+}

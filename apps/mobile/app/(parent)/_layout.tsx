@@ -58,11 +58,22 @@ export default function ParentTabsLayout() {
           }}
         />
 
+        <Tabs.Screen name="child-profile" options={{ href: null }} />
+        <Tabs.Screen name="attendance" options={{ href: null }} />
         <Tabs.Screen name="leave" options={{ href: null }} />
-        <Tabs.Screen name="meetings" options={{ href: null }} />
+        <Tabs.Screen name="timetable" options={{ href: null }} />
+        <Tabs.Screen name="homework" options={{ href: null }} />
+        <Tabs.Screen name="homework/[id]" options={{ href: null }} />
+        <Tabs.Screen name="performance" options={{ href: null }} />
+        <Tabs.Screen name="examinations" options={{ href: null }} />
         <Tabs.Screen name="payment-return" options={{ href: null }} />
+        <Tabs.Screen name="conversations/[id]" options={{ href: null }} />
+        <Tabs.Screen name="meetings" options={{ href: null }} />
+        <Tabs.Screen name="calendar" options={{ href: null }} />
         <Tabs.Screen name="transport-hostel" options={{ href: null }} />
+        <Tabs.Screen name="library" options={{ href: null }} />
         <Tabs.Screen name="documents" options={{ href: null }} />
+        <Tabs.Screen name="search" options={{ href: null }} />
       </Tabs>
     </WorkspaceRouteGuard>
   );

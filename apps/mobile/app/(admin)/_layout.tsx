@@ -63,6 +63,7 @@ export default function AdminTabsLayout() {
           }}
         />
         <Tabs.Screen name="operations" options={{ href: null }} />
+        <Tabs.Screen name="role-workspace" options={{ href: null }} />
       </Tabs>
     </WorkspaceRouteGuard>
   );

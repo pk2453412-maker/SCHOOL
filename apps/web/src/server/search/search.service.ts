@@ -44,6 +44,7 @@ export type GlobalSearchCategory =
   | "library"
   | "documents"
   | "support"
+  | "fees"
   | "billing";
 
 export interface GlobalSearchResultItem {
@@ -164,6 +165,7 @@ const CATEGORY_LABELS: Record<GlobalSearchCategory, string> = {
   library: "Library Catalog",
   documents: "Student Documents",
   support: "Support Tickets",
+  fees: "Fees & Receipts",
   billing: "Subscription Invoices",
 };
 
@@ -294,6 +296,16 @@ export async function executeGlobalErpSearch(options: {
     const authorizedBranchIds = workspace.context.authorizedBranchIds;
     const isSelfStudentActor =
       workspace.context.roleKeys.includes("STUDENT") &&
+      !perms.has("students.create") &&
+      !perms.has("students.update") &&
+      !perms.has("employees.view") &&
+      !perms.has("users.view") &&
+      !perms.has("attendance.mark") &&
+      !perms.has("school.lms.courses.create") &&
+      !perms.has("school.exams.create");
+    const isLinkedGuardianActor =
+      !isSelfStudentActor &&
+      workspace.context.roleKeys.includes("PARENT") &&
       !perms.has("students.create") &&
       !perms.has("students.update") &&
       !perms.has("employees.view") &&
@@ -642,6 +654,246 @@ export async function executeGlobalErpSearch(options: {
             }
 
             await Promise.all(studentTasks);
+          }
+          perms.clear();
+          return;
+        }
+
+        if (isLinkedGuardianActor) {
+          resultsByCategory.clear();
+          const guardianLink = await tx.guardianAccountLink.findFirst({
+            where: {
+              schoolId,
+              userId: workspace.context.userId,
+              membershipId: workspace.context.membershipId,
+              status: "ACTIVE",
+            },
+            select: { guardianId: true },
+          });
+          if (guardianLink) {
+            const rels = await tx.studentGuardianRelationship.findMany({
+              where: {
+                schoolId,
+                guardianId: guardianLink.guardianId,
+                status: "ACTIVE",
+                verifiedAt: { not: null },
+                revokedAt: null,
+              },
+              select: {
+                studentId: true,
+                canAccessAcademics: true,
+                canAccessFees: true,
+                canAccessDocuments: true,
+              },
+            });
+            const academicStudentIds = rels
+              .filter((r) => r.canAccessAcademics)
+              .map((r) => r.studentId);
+            const feeStudentIds = rels.filter((r) => r.canAccessFees).map((r) => r.studentId);
+            const docStudentIds = rels
+              .filter((r) => r.canAccessDocuments)
+              .map((r) => r.studentId);
+            const allChildIds = rels.map((r) => r.studentId);
+
+            const guardianTasks: Array<Promise<void>> = [];
+
+            if (academicStudentIds.length > 0 && (!categoryFilter || categoryFilter === "lms")) {
+              const childEnrollments = await tx.studentEnrollment.findMany({
+                where: {
+                  schoolId,
+                  studentId: { in: academicStudentIds },
+                  status: "ACTIVE",
+                  ...(workspace.context.academicSessionId
+                    ? { academicSessionId: workspace.context.academicSessionId }
+                    : {}),
+                },
+                select: { className: true, branchId: true, academicSessionId: true },
+              });
+              const classNames = Array.from(new Set(childEnrollments.map((e) => e.className)));
+              const classRows =
+                classNames.length > 0
+                  ? await tx.academicClass.findMany({
+                      where: {
+                        schoolId,
+                        name: { in: classNames },
+                        ...(workspace.context.academicSessionId
+                          ? { academicSessionId: workspace.context.academicSessionId }
+                          : {}),
+                      },
+                      select: { id: true },
+                    })
+                  : [];
+              const classIds = classRows.map((c) => c.id);
+              if (classIds.length > 0) {
+                guardianTasks.push(
+                  tx.assignment
+                    .findMany({
+                      where: {
+                        schoolId,
+                        status: "PUBLISHED",
+                        academicClassId: { in: classIds },
+                        title: { contains: trimmed, mode: "insensitive" },
+                      },
+                      take: perGroupLimit,
+                      select: {
+                        id: true,
+                        title: true,
+                        dueAt: true,
+                        subject: { select: { name: true } },
+                      },
+                    })
+                    .then((hws) => {
+                      for (const h of hws) {
+                        pushResult({
+                          id: `parent-hw:${h.id}`,
+                          category: "lms",
+                          categoryLabel: "Homework",
+                          title: h.title,
+                          subtitle: `${h.subject?.name ?? "Homework"} · Due ${h.dueAt.toISOString().slice(0, 10)}`,
+                          href: `/(parent)/homework/${h.id}`,
+                          badge: "Homework",
+                        });
+                      }
+                    })
+                    .catch(() => undefined),
+                );
+              }
+            }
+
+            if (feeStudentIds.length > 0 && (!categoryFilter || categoryFilter === "fees")) {
+              guardianTasks.push(
+                tx.studentFeeInvoice
+                  .findMany({
+                    where: {
+                      schoolId,
+                      studentId: { in: feeStudentIds },
+                      status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID", "OVERDUE"] },
+                      OR: [
+                        { invoiceNumber: { contains: trimmed, mode: "insensitive" } },
+                        { billingPeriodKey: { contains: trimmed, mode: "insensitive" } },
+                      ],
+                    },
+                    take: perGroupLimit,
+                    select: {
+                      id: true,
+                      invoiceNumber: true,
+                      billingPeriodKey: true,
+                      status: true,
+                    },
+                  })
+                  .then((invs) => {
+                    for (const inv of invs) {
+                      pushResult({
+                        id: `parent-inv:${inv.id}`,
+                        category: "fees",
+                        categoryLabel: "Fees",
+                        title: inv.billingPeriodKey || inv.invoiceNumber,
+                        subtitle: `${inv.invoiceNumber} · ${inv.status}`,
+                        href: "/(parent)/fees",
+                        badge: inv.status,
+                      });
+                    }
+                  })
+                  .catch(() => undefined),
+              );
+            }
+
+            if (!categoryFilter || categoryFilter === "notices") {
+              guardianTasks.push(
+                tx.schoolNotice
+                  .findMany({
+                    where: {
+                      schoolId,
+                      status: "APPROVED",
+                      isVisible: true,
+                      archivedAt: null,
+                      OR: [
+                        { title: { contains: trimmed, mode: "insensitive" } },
+                        { summary: { contains: trimmed, mode: "insensitive" } },
+                      ],
+                    },
+                    take: perGroupLimit,
+                    select: { id: true, title: true, summary: true, category: true },
+                  })
+                  .then((notices) => {
+                    for (const n of notices) {
+                      pushResult({
+                        id: `parent-notice:${n.id}`,
+                        category: "notices",
+                        categoryLabel: "Notices",
+                        title: n.title,
+                        subtitle: n.summary,
+                        href: "/(parent)/messages",
+                        badge: n.category,
+                      });
+                    }
+                  })
+                  .catch(() => undefined),
+              );
+              guardianTasks.push(
+                tx.schoolEvent
+                  .findMany({
+                    where: {
+                      schoolId,
+                      status: "APPROVED",
+                      archivedAt: null,
+                      OR: [
+                        { title: { contains: trimmed, mode: "insensitive" } },
+                        { summary: { contains: trimmed, mode: "insensitive" } },
+                      ],
+                    },
+                    take: perGroupLimit,
+                    select: { id: true, title: true, category: true, startAt: true },
+                  })
+                  .then((events) => {
+                    for (const ev of events) {
+                      pushResult({
+                        id: `parent-event:${ev.id}`,
+                        category: "notices",
+                        categoryLabel: "Events",
+                        title: ev.title,
+                        subtitle: `${ev.category} · ${ev.startAt.toISOString().slice(0, 10)}`,
+                        href: "/(parent)/calendar",
+                        badge: "Event",
+                      });
+                    }
+                  })
+                  .catch(() => undefined),
+              );
+            }
+
+            if (docStudentIds.length > 0 && (!categoryFilter || categoryFilter === "documents")) {
+              guardianTasks.push(
+                tx.studentDocument
+                  .findMany({
+                    where: {
+                      schoolId,
+                      studentId: { in: docStudentIds },
+                      verificationStatus: "VERIFIED",
+                      title: { contains: trimmed, mode: "insensitive" },
+                    },
+                    take: perGroupLimit,
+                    select: { id: true, title: true, category: true },
+                  })
+                  .then((docs) => {
+                    for (const d of docs) {
+                      pushResult({
+                        id: `parent-doc:${d.id}`,
+                        category: "documents",
+                        categoryLabel: "Documents",
+                        title: d.title,
+                        subtitle: d.category,
+                        href: "/(parent)/documents",
+                        badge: d.category,
+                      });
+                    }
+                  })
+                  .catch(() => undefined),
+              );
+            }
+
+            void allChildIds;
+            await Promise.all(guardianTasks);
           }
           perms.clear();
           return;

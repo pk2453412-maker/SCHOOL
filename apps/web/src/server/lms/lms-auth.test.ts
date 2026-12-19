@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   employeeLink: vi.fn(),
   branchMemberships: vi.fn(),
   teacherAssignments: vi.fn(),
+  classAssignments: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -67,12 +68,14 @@ describe("forced teacher LMS access", () => {
     mocks.employeeLink.mockResolvedValue({ employeeId: "employee-1" });
     mocks.branchMemberships.mockResolvedValue([]);
     mocks.teacherAssignments.mockResolvedValue([{ branchId: "branch-1" }]);
+    mocks.classAssignments.mockResolvedValue([{ branchId: "branch-2" }]);
     mocks.withTenantTransaction.mockImplementation(
       async (_client: unknown, _tenant: unknown, callback: (tx: unknown) => unknown) =>
         callback({
           employeeAccountLink: { findFirst: mocks.employeeLink },
           branchMembership: { findMany: mocks.branchMemberships },
           teacherAcademicAssignment: { findMany: mocks.teacherAssignments },
+          classTeacherAssignment: { findMany: mocks.classAssignments },
         }),
     );
   });
@@ -87,7 +90,7 @@ describe("forced teacher LMS access", () => {
     expect(scope.accessMode).toBe("TEACHER_ASSIGNED");
     expect(scope.employeeId).toBe("employee-1");
     expect(scope.hasSchoolWideAccess).toBe(false);
-    expect(scope.authorizedBranchIds).toEqual(["branch-1"]);
+    expect(scope.authorizedBranchIds).toEqual(["branch-1", "branch-2"]);
   });
 
   it("denies forced teacher access without an active employee identity link", async () => {

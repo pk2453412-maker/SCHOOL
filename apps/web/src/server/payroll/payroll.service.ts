@@ -1138,7 +1138,7 @@ export async function listAuthorizedPayslips() {
 
 export async function listOwnEmployeePayslips() {
   return runPayrollTransaction(
-    ["school.payroll.view", "payroll.view"],
+    ["school.payroll.payslips.view_own", "school.payroll.view", "payroll.view"],
     async (tx, scope) => {
       const link = await tx.employeeAccountLink.findFirst({
         where: {
@@ -1199,7 +1199,7 @@ export async function listOwnEmployeePayslips() {
 
 export async function downloadOwnEmployeePayslipPdf(payslipId: string) {
   return runPayrollTransaction(
-    ["school.payroll.view", "payroll.view"],
+    ["school.payroll.payslips.view_own", "school.payroll.view", "payroll.view"],
     async (tx, scope) => {
       const link = await tx.employeeAccountLink.findFirst({
         where: {

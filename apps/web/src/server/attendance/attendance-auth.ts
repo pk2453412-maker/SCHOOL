@@ -45,9 +45,13 @@ export interface AttendanceTransactionScope {
   actorId: string;
   actorMembershipId: string;
   permissions: Set<string>;
+  scopedPermissions: Set<string>;
   roleKeys: string[];
   authorizedBranchIds: string[];
   hasSchoolWideAccess: boolean;
+  hasStaffSchoolOrBranchAccess: boolean;
+  isTeacherAssigned: boolean;
+  employeeId: string | null;
   activeBranchId: string | null;
   branchScopeMode: "SINGLE_BRANCH" | "ALL_AUTHORIZED";
   activeAcademicSessionId: string | null;
@@ -66,7 +70,10 @@ export async function runAttendanceTransaction<T>(
     ignoreWorkspaceBranchCookie?: boolean;
     requireFeatureKey?: "attendance" | "hr";
     forceGuardianStudentAccess?: boolean;
+    allowGuardianStudentAccess?: boolean;
     allowSelfStudentAccess?: boolean;
+    allowTeacherAssignedScope?: boolean;
+    allowEmployeeSelfAccess?: boolean;
   },
 ): Promise<T> {
   const actor = await getVerifiedSchoolActor();
@@ -107,6 +114,12 @@ export async function runAttendanceTransaction<T>(
 
   return withTenantTransaction(getPrismaClient(), tenantContext, async (tx) => {
     const permList = Array.isArray(requiredPermission) ? requiredPermission : [requiredPermission];
+    const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
+    const scopedPermissions = new Set(
+      (summary.scopedGrants ?? []).map((grant) => grant.permissionKey),
+    );
+    const summaryPermissions = new Set(summary.grants.map((grant) => grant.permissionKey));
+
     let allowed = false;
     if (!options?.forceGuardianStudentAccess) {
       for (const perm of permList) {
@@ -122,9 +135,45 @@ export async function runAttendanceTransaction<T>(
       }
     }
 
-    const permissions = new Set(workspace.permissions);
+    const hasStaffSchoolOrBranchAccess = allowed;
+    const empLink = await tx.employeeAccountLink.findFirst({
+      where: {
+        schoolId,
+        userId: actorId,
+        membershipId: actorMembershipId,
+        status: "ACTIVE",
+      },
+      select: { employeeId: true },
+    });
+
+    let isTeacherAssigned = false;
+    if (!allowed && !options?.forceGuardianStudentAccess && options?.allowTeacherAssignedScope && empLink) {
+      const hasScopedTeacherGrant = (summary.scopedGrants ?? []).some(
+        (grant) =>
+          permList.includes(grant.permissionKey) &&
+          grant.scopes.some((s) => s === "ASSIGNED" || s === "CLASS" || s === "SUBJECT"),
+      );
+      if (hasScopedTeacherGrant || permList.some((p) => summaryPermissions.has(p))) {
+        allowed = true;
+        isTeacherAssigned = true;
+      }
+    }
+
+    let isEmployeeSelfAccess = false;
+    if (!allowed && !options?.forceGuardianStudentAccess && options?.allowEmployeeSelfAccess && empLink) {
+      allowed = true;
+      isEmployeeSelfAccess = true;
+    }
+
+    const permissions = new Set([
+      ...workspace.permissions,
+      ...summaryPermissions,
+      ...(isTeacherAssigned ? Array.from(scopedPermissions) : []),
+    ]);
+
     let verifiedGuardianStudentIds: string[] = [];
-    if (options?.forceGuardianStudentAccess) {
+    let isLinkedGuardian = false;
+    if (options?.forceGuardianStudentAccess || (!allowed && options?.allowGuardianStudentAccess)) {
       const guardianLink = await tx.guardianAccountLink.findFirst({
         where: {
           schoolId,
@@ -141,6 +190,7 @@ export async function runAttendanceTransaction<T>(
             guardianId: guardianLink.guardianId,
             status: "ACTIVE",
             verifiedAt: { not: null },
+            revokedAt: null,
             canAccessAttendance: true,
           },
           select: { studentId: true },
@@ -148,7 +198,34 @@ export async function runAttendanceTransaction<T>(
         });
         verifiedGuardianStudentIds = relationships.map((relationship) => relationship.studentId);
       }
-      allowed = verifiedGuardianStudentIds.length > 0;
+      if (verifiedGuardianStudentIds.length > 0) {
+        allowed = true;
+        isLinkedGuardian = true;
+      }
+    }
+
+    let selfStudentId: string | null = null;
+    if (!allowed && !options?.forceGuardianStudentAccess) {
+      const studentLink = await tx.studentAccountLink.findFirst({
+        where: {
+          schoolId,
+          userId: actorId,
+          membershipId: actorMembershipId,
+          status: "ACTIVE",
+        },
+        select: { studentId: true },
+      });
+      selfStudentId = studentLink?.studentId ?? null;
+      if (selfStudentId && !options?.allowSelfStudentAccess) {
+        throw new AttendanceServiceError(
+          "Self-service student accounts must use student attendance endpoints.",
+          403,
+          "FORBIDDEN",
+        );
+      }
+      if (selfStudentId && options?.allowSelfStudentAccess) {
+        allowed = true;
+      }
     }
 
     if (!allowed) {
@@ -159,69 +236,68 @@ export async function runAttendanceTransaction<T>(
       );
     }
 
-    const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
     const matchingGrants = summary.grants.filter((grant) => permList.includes(grant.permissionKey));
     const hasStaffOrAssignedGrant =
-      !options?.forceGuardianStudentAccess &&
-      matchingGrants.some((grant) => grant.scopes.some((s) => s !== "OWN" && s !== "LINKED"));
-    const hasLinkedOnlyGrant =
-      options?.forceGuardianStudentAccess ||
-      (!hasStaffOrAssignedGrant &&
-        matchingGrants.some((grant) => grant.scopes.includes("LINKED")));
+      !isLinkedGuardian &&
+      (hasStaffSchoolOrBranchAccess ||
+        isTeacherAssigned ||
+        isEmployeeSelfAccess ||
+        matchingGrants.some((grant) => grant.scopes.some((s) => s !== "OWN" && s !== "LINKED")));
 
-    let selfStudentId: string | null = null;
-    let isEmployeeSelf = false;
-    if (!hasStaffOrAssignedGrant && !hasLinkedOnlyGrant) {
-      const [studentLink, empLink] = await Promise.all([
-        tx.studentAccountLink.findFirst({
+    const accessMode: AttendanceTransactionScope["accessMode"] = isLinkedGuardian
+      ? "LINKED_GUARDIAN"
+      : selfStudentId && !hasStaffOrAssignedGrant
+        ? "SELF_STUDENT"
+        : "STAFF";
+
+    let authorizedBranchIds = [...workspace.authorizedBranchIds];
+    if (empLink && (isTeacherAssigned || isEmployeeSelfAccess || options?.allowTeacherAssignedScope || options?.allowEmployeeSelfAccess)) {
+      const [subjectBranches, classTeacherBranches, empRecord] = await Promise.all([
+        tx.teacherAcademicAssignment.findMany({
           where: {
             schoolId,
-            userId: actorId,
-            membershipId: actorMembershipId,
+            employeeId: empLink.employeeId,
             status: "ACTIVE",
+            ...(workspace.academicSessionId
+              ? { academicSessionId: workspace.academicSessionId }
+              : {}),
           },
-          select: { studentId: true },
+          select: { branchId: true },
+          distinct: ["branchId"],
+          take: 200,
         }),
-        tx.employeeAccountLink.findFirst({
+        tx.classTeacherAssignment.findMany({
           where: {
             schoolId,
-            userId: actorId,
-            membershipId: actorMembershipId,
-            status: "ACTIVE",
+            employeeId: empLink.employeeId,
+            isActive: true,
+            ...(workspace.academicSessionId
+              ? { academicSessionId: workspace.academicSessionId }
+              : {}),
           },
-          select: { employeeId: true },
+          select: { branchId: true },
+          distinct: ["branchId"],
+          take: 200,
+        }),
+        tx.employee.findFirst({
+          where: { schoolId, id: empLink.employeeId },
+          select: { currentBranchId: true },
         }),
       ]);
-      selfStudentId = studentLink?.studentId ?? null;
-      isEmployeeSelf = Boolean(empLink?.employeeId);
-      if (selfStudentId && !options?.allowSelfStudentAccess) {
-        throw new AttendanceServiceError(
-          "Self-service student accounts must use student attendance endpoints.",
-          403,
-          "FORBIDDEN",
-        );
-      }
-      if (!selfStudentId && !isEmployeeSelf) {
-        throw new AttendanceServiceError(
-          "You do not have permission to access this attendance resource.",
-          403,
-          "FORBIDDEN",
-        );
-      }
+      authorizedBranchIds = Array.from(
+        new Set([
+          ...authorizedBranchIds,
+          ...subjectBranches.map((b) => b.branchId),
+          ...classTeacherBranches.map((b) => b.branchId),
+          ...(empRecord?.currentBranchId ? [empRecord.currentBranchId] : []),
+        ]),
+      );
     }
 
-    const accessMode: AttendanceTransactionScope["accessMode"] = hasStaffOrAssignedGrant
-      ? "STAFF"
-      : hasLinkedOnlyGrant
-        ? "LINKED_GUARDIAN"
-        : isEmployeeSelf
-          ? "STAFF"
-          : "SELF_STUDENT";
-
-    if (options?.requestedBranchId) {
+    if (options?.requestedBranchId && accessMode === "STAFF") {
       const allowedBranch =
         workspace.hasSchoolWideAccess ||
-        workspace.authorizedBranchIds.includes(options.requestedBranchId);
+        authorizedBranchIds.includes(options.requestedBranchId);
       if (!allowedBranch) {
         throw new AttendanceServiceError(
           "You are not authorized for the requested school branch.",
@@ -254,9 +330,13 @@ export async function runAttendanceTransaction<T>(
       actorId,
       actorMembershipId,
       permissions,
+      scopedPermissions,
       roleKeys: workspace.roleKeys,
-      authorizedBranchIds: workspace.authorizedBranchIds,
+      authorizedBranchIds,
       hasSchoolWideAccess: workspace.hasSchoolWideAccess,
+      hasStaffSchoolOrBranchAccess,
+      isTeacherAssigned,
+      employeeId: empLink?.employeeId ?? null,
       activeBranchId: options?.ignoreWorkspaceBranchCookie ? null : workspace.branchId,
       branchScopeMode: workspace.branchScopeMode,
       activeAcademicSessionId: workspace.academicSessionId,
@@ -274,8 +354,14 @@ export function assertAttendanceBranchAuthorized(
   scope: AttendanceTransactionScope,
   branchId: string | null | undefined,
 ): void {
-  if (!branchId) return;
-  if (scope.hasSchoolWideAccess) return;
+  if (
+    !branchId ||
+    scope.hasSchoolWideAccess ||
+    scope.accessMode === "SELF_STUDENT" ||
+    scope.accessMode === "LINKED_GUARDIAN"
+  ) {
+    return;
+  }
   if (!scope.authorizedBranchIds.includes(branchId)) {
     throw new AttendanceServiceError(
       "Branch access denied for this attendance record.",
@@ -387,12 +473,11 @@ export async function resolveEffectiveAttendancePolicyInTx(
     ) ??
     candidates.find((c) => c.branchId === params.branchId && !c.academicSessionId) ??
     candidates.find((c) => !c.branchId && c.academicSessionId === params.academicSessionId) ??
-    candidates.find((c) => !c.branchId && !c.academicSessionId) ??
-    candidates[0];
+    candidates.find((c) => !c.branchId && !c.academicSessionId);
 
   if (!matched) {
     return {
-      id: "DEFAULT",
+      id: null,
       name: "Default Policy",
       recordingMethod: "DAILY_ONLY",
       lateThresholdMinutes: 15,

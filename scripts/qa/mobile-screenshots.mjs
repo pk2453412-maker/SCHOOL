@@ -6,9 +6,19 @@ import { workspaceRoot } from "./core.mjs";
 
 const root = resolve(workspaceRoot, "artifacts/qa/mobile-v2-phase2/phase5-6");
 const images = [
+  "01-school-select-light-en",
+  "02-login-light-en",
+  "04-admin-dashboard-light-en",
+  "06-admin-approvals-light-en",
+  "09-student-dashboard-light-en",
+  "10-parent-dashboard-light-en",
   "10b-parent-academics-light-en",
   "10c-parent-updates-light-en",
+  "11-teacher-dashboard-light-en",
   "11b-teacher-attendance-light-en",
+  "12-employee-dashboard-light-en",
+  "17-principal-dashboard-light-en",
+  "19-leadership-finance-light-en",
   "20-workforce-dark-hi",
   "21-reception-light-en",
 ];

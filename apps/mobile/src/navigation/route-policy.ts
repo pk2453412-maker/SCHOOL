@@ -43,6 +43,7 @@ export function isRouteAuthorizedForSession(
     }
     if (!roles.has("ADMIN") || isPrincipal) return false;
     if (normalized === "/(admin)" || normalized === "/(admin)/more") return true;
+    if (normalized === "/(admin)/role-workspace") return true;
     if (normalized.startsWith("/(admin)/people")) return caps.canViewPeople;
     if (normalized.startsWith("/(admin)/approvals")) return caps.canViewApprovals;
     if (normalized.startsWith("/(admin)/reports")) return caps.canViewReports;
@@ -60,8 +61,32 @@ export function isRouteAuthorizedForSession(
 
   if (normalized.startsWith("/(leadership)")) {
     if (!roles.has("ADMIN")) return false;
+    const permissionSet = new Set(bootstrap.capabilities.permissions);
     if (normalized === "/(leadership)/hr") {
-      return bootstrap.capabilities.permissions.includes("hr.reports.view");
+      return permissionSet.has("hr.reports.view");
+    }
+    if (normalized.startsWith("/(leadership)/hr-onboarding")) {
+      return permissionSet.has("hr.onboarding.manage");
+    }
+    if (normalized.startsWith("/(leadership)/hr-recruitment")) {
+      return permissionSet.has("hr.recruitment.view");
+    }
+    if (normalized.startsWith("/(leadership)/payroll")) {
+      return permissionSet.has("payroll.view") || permissionSet.has("school.payroll.view");
+    }
+    if (normalized.startsWith("/(leadership)/website")) {
+      return permissionSet.has("school.website.view");
+    }
+    if (normalized.startsWith("/(leadership)/finance/reports")) {
+      return (
+        permissionSet.has("school.finance.reports.view") ||
+        permissionSet.has("school.analytics.finance.view") ||
+        caps.canViewFinanceReports ||
+        caps.canViewFinanceDashboard
+      );
+    }
+    if (normalized.startsWith("/(leadership)/admissions/enquiries")) {
+      return permissionSet.has("school.admission_enquiries.view") || caps.canViewAdmissions;
     }
     if (normalized.startsWith("/(leadership)/operations") && caps.canUseOperationsDesk) {
       return true;
@@ -94,9 +119,33 @@ export function isRouteAuthorizedForSession(
     if (normalized.startsWith("/(student)/fees")) return caps.canViewOwnFeesReadOnly;
     return true;
   }
-  if (normalized.startsWith("/(parent)")) return roles.has("PARENT");
-  if (normalized.startsWith("/(teacher)")) return roles.has("TEACHER");
-  if (normalized.startsWith("/(employee)")) return roles.has("EMPLOYEE");
+  if (normalized.startsWith("/(parent)")) {
+    if (!roles.has("PARENT")) return false;
+    if (normalized.startsWith("/(parent)/fees") || normalized.startsWith("/(parent)/payment-return")) {
+      return caps.canViewParentFees;
+    }
+    if (normalized.startsWith("/(parent)/leave")) return caps.canApplyChildLeave || caps.canViewParentAttendance;
+    if (normalized.startsWith("/(parent)/attendance")) return caps.canViewParentAttendance;
+    if (normalized.startsWith("/(parent)/meetings")) return caps.canBookParentMeetings;
+    if (normalized.startsWith("/(parent)/messages") || normalized.startsWith("/(parent)/conversations")) {
+      return caps.canMessageTeachers;
+    }
+    return true;
+  }
+  if (normalized.startsWith("/(teacher)")) {
+    if (!roles.has("TEACHER")) return false;
+    if (normalized.startsWith("/(teacher)/class-teacher")) return caps.isClassTeacherProfile;
+    if (normalized.startsWith("/(teacher)/attendance")) return caps.canMarkTeacherAttendance || caps.isClassTeacherProfile;
+    if (normalized.startsWith("/(teacher)/marks")) return caps.canEnterTeacherMarks;
+    if (normalized.startsWith("/(teacher)/lesson-plans")) return caps.canManageLessonPlans;
+    if (normalized.startsWith("/(teacher)/quizzes")) return caps.canManageTeacherQuizzes;
+    return true;
+  }
+  if (normalized.startsWith("/(employee)")) {
+    if (!roles.has("EMPLOYEE")) return false;
+    if (normalized.startsWith("/(employee)/payslips")) return caps.canViewTeacherPayroll;
+    return true;
+  }
 
   return Boolean(activeRole && roles.has(activeRole));
 }

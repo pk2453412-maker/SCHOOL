@@ -389,10 +389,11 @@ export async function listGuardianStudentPortalDocuments(studentId: string) {
           category: string;
           created_at: string;
           file_asset_id: string;
+          mime_type: string | null;
         }>
       >`
         SELECT d."id"::text, d."title", d."category"::text, d."created_at"::text,
-               f."id"::text AS "file_asset_id"
+               f."id"::text AS "file_asset_id", f."mime_type"
         FROM "student_documents" d
         INNER JOIN "file_assets" f ON f."id" = d."file_asset_id" AND f."school_id" = d."school_id"
         WHERE d."school_id" = ${scope.schoolId}::uuid AND d."student_id" = ${scope.studentId}::uuid
@@ -409,12 +410,13 @@ export async function listGuardianStudentPortalDocuments(studentId: string) {
           category: string;
           created_at: string;
           file_asset_id: string;
+          mime_type: string | null;
         }>
       >`
         SELECT c."id"::text, ('Certificate: ' || c."certificate_type"::text) AS "title",
                c."certificate_type"::text AS "category",
                COALESCE(c."issued_date"::text, c."created_at"::text) AS "created_at",
-               f."id"::text AS "file_asset_id"
+               f."id"::text AS "file_asset_id", f."mime_type"
         FROM "student_certificates" c
         INNER JOIN "file_assets" f ON f."id" = c."pdf_file_asset_id" AND f."school_id" = c."school_id"
         WHERE c."school_id" = ${scope.schoolId}::uuid AND c."student_id" = ${scope.studentId}::uuid
@@ -434,6 +436,7 @@ export async function listGuardianStudentPortalDocuments(studentId: string) {
           category: document.category,
           createdAt: document.created_at.slice(0, 10),
           fileAssetId: document.file_asset_id,
+          mimeType: document.mime_type ?? "application/pdf",
         })),
     };
   });

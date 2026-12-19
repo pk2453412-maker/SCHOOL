@@ -1,11 +1,10 @@
 import React, { useState } from "react";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath } from "@arclivo/api-client";
-import { ExternalLink, FileText } from "lucide-react-native";
+import { FileText } from "lucide-react-native";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
-import { getMobilePublicEnvironment } from "@/config/public-env";
 import {
   ApiQueryErrorState,
   AppButton,
@@ -47,7 +46,28 @@ interface ExamDetailResponse {
     versionNumber: number;
     status: string;
   }>;
+  marksSubmissions?: Array<{
+    id: string;
+    status: string;
+    subject: { name: string };
+    academicClass: { name: string };
+    classSection: { name: string } | null;
+    component: { name: string };
+  }>;
 }
+
+type ExamAction =
+  | { kind: "APPROVE" | "PUBLISH"; versionId: string }
+  | { kind: "APPROVE_MARKS" | "LOCK_MARKS"; submissionId: string }
+  | { kind: "CALCULATE" };
+
+const ACTION_TEXT = {
+  APPROVE: { label: "Approve Results", message: "Record your approval on this result version?", success: "Results approved." },
+  PUBLISH: { label: "Publish Results", message: "Publish verified examination results to students and parents?", success: "Examination results published." },
+  APPROVE_MARKS: { label: "Approve marks", message: "Approve this marks submission for result calculation?", success: "Marks approved." },
+  LOCK_MARKS: { label: "Lock marks", message: "Lock this marks submission?", success: "Marks locked." },
+  CALCULATE: { label: "Calculate results", message: "Calculate a result version from the approved marks?", success: "Results calculated." },
+};
 
 interface ReportCardRow {
   id: string;
@@ -64,25 +84,34 @@ export default function LeadershipExaminationDetailScreen() {
   const queryClient = useQueryClient();
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
-  const { portalBaseUrl } = getMobilePublicEnvironment();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
+  const authorization = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const caps = useMobileCapabilities();
+  const permissions = new Set(authorization?.capabilities.permissions);
+  const roleKeys = authorization?.workspaces.roleKeys ?? [];
+  const canApprove = permissions.has("results.approve") || permissions.has("school.exams.results.approve");
+  const canPublish = permissions.has("results.publish") || permissions.has("school.exams.results.publish");
+  const canApproveMarks = permissions.has("marks.approve") || permissions.has("school.exams.marks.approve");
+  const canCalculate = permissions.has("school.exams.results.calculate");
 
-  const [confirmKind, setConfirmKind] = useState<"APPROVE" | "PUBLISH" | null>(null);
+  const [confirmation, setConfirmation] = useState<ExamAction | null>(null);
   const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   const detailQ = useQuery({
-    queryKey: ["leadership-exam-detail", schoolId, id, epoch],
-    queryFn: () => mobileApi.get<ExamDetailResponse>(`/api/v1/school/examinations/${id}`),
+    queryKey: ["leadership-exam-detail", schoolId, id, epoch, canApproveMarks || canCalculate],
+    queryFn: ({ signal }) => mobileApi.get<{ examination: ExamDetailResponse }>(
+      buildQueryPath(`/api/v1/school/examinations/${id}`, { marksReview: canApproveMarks || canCalculate ? "1" : undefined }),
+      { signal },
+    ).then(({ examination }) => examination),
     enabled: caps.canViewExams && Boolean(id),
   });
 
   const reportCardsQ = useQuery({
     queryKey: ["leadership-exam-report-cards", schoolId, id, epoch],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       mobileApi.get<{ reportCards?: ReportCardRow[] }>(
-        buildQueryPath("/api/v1/school/examinations/report-cards", { examinationId: id }),
+        buildQueryPath("/api/v1/school/examinations/report-cards", { examinationId: id }), { signal },
       ),
     enabled: caps.canViewExams && Boolean(id),
   });
@@ -90,30 +119,43 @@ export default function LeadershipExaminationDetailScreen() {
   const latestResult = detailQ.data?.resultVersions?.[0];
 
   const actionM = useMutation({
-    mutationFn: async (kind: "APPROVE" | "PUBLISH") => {
-      if (kind === "APPROVE") {
+    mutationFn: async (action: ExamAction) => {
+      if (action.kind === "CALCULATE") {
+        return mobileApi.post(`/api/v1/school/examinations/${id}/results/calculate`, {});
+      }
+      if ("submissionId" in action) {
+        return mobileApi.post(`/api/v1/school/examinations/${id}/marks/submit`, {
+          submissionId: action.submissionId,
+          targetStatus: action.kind === "APPROVE_MARKS" ? "APPROVED" : "LOCKED",
+        });
+      }
+      if (action.kind === "APPROVE") {
+        const stepRole = roleKeys.includes("EXAMINATION_CONTROLLER") ? "EXAM_CONTROLLER"
+          : roleKeys.includes("ACADEMIC_COORDINATOR") ? "ACADEMIC_COORDINATOR" : "PRINCIPAL";
         return mobileApi.post(`/api/v1/school/examinations/${id}/results/approve`, {
-          resultVersionId: latestResult?.id,
-          stepRole: caps.isPrincipalProfile ? "PRINCIPAL" : "EXAM_CONTROLLER",
+          resultVersionId: action.versionId,
+          stepRole,
           decision: "APPROVED",
         });
       }
       return mobileApi.post(`/api/v1/school/examinations/${id}/results/publish`, {
-        resultVersionId: latestResult?.id,
+        resultVersionId: action.versionId,
       });
     },
-    onSuccess: (_r, kind) => {
-      setConfirmKind(null);
+    onSuccess: async (_r, { kind }) => {
+      setConfirmation(null);
       setNotice({
-        text: kind === "PUBLISH" ? "Examination results published." : "Results approved cleanly.",
+        text: t(ACTION_TEXT[kind].success),
         tone: "success",
       });
-      void queryClient.invalidateQueries({ queryKey: ["leadership-exam-detail"] });
-      void queryClient.invalidateQueries({ queryKey: ["leadership-examinations"] });
-      void queryClient.invalidateQueries({ queryKey: ["leadership-exam-report-cards"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["leadership-exam-detail"] }),
+        queryClient.invalidateQueries({ queryKey: ["leadership-examinations"] }),
+        queryClient.invalidateQueries({ queryKey: ["leadership-exam-report-cards"] }),
+      ]);
     },
     onError: (err) => {
-      setConfirmKind(null);
+      setConfirmation(null);
       setNotice({ text: t(toConciseErrorMessage(err, "Result operation failed.")), tone: "error" });
     },
   });
@@ -127,6 +169,7 @@ export default function LeadershipExaminationDetailScreen() {
   }
 
   const ex = detailQ.data;
+  const marksSubmissions = ex?.marksSubmissions ?? [];
   const reportCards = reportCardsQ.data?.reportCards ?? [];
 
   return (
@@ -159,14 +202,47 @@ export default function LeadershipExaminationDetailScreen() {
             <StatusIndicator label={ex.status} tone="accent" />
           </View>
 
-          {caps.canApproveResults && latestResult ? (
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <AppButton label="Approve Results" variant="outline" onPress={() => setConfirmKind("APPROVE")} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton label="Publish Results" onPress={() => setConfirmKind("PUBLISH")} />
-              </View>
+          {canCalculate && !latestResult && marksSubmissions.length > 0 &&
+            marksSubmissions.every(({ status }) => status === "APPROVED" || status === "LOCKED") ? (
+            <AppButton label={t("Calculate results")} disabled={actionM.isPending}
+              onPress={() => setConfirmation({ kind: "CALCULATE" })} />
+          ) : null}
+          {canApprove && latestResult?.status === "CALCULATED" ? (
+            <AppButton label={t("Approve Results")} variant="outline" disabled={actionM.isPending}
+              onPress={() => setConfirmation({ kind: "APPROVE", versionId: latestResult.id })} />
+          ) : null}
+          {canPublish && latestResult?.status === "APPROVED" ? (
+            <AppButton label={t("Publish Results")} disabled={actionM.isPending}
+              onPress={() => setConfirmation({ kind: "PUBLISH", versionId: latestResult.id })} />
+          ) : null}
+
+          {ex.marksSubmissions ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Marks submissions")} />
+              {marksSubmissions.length === 0 ? <EmptyState title={t("No marks submissions yet")} /> : (
+                <SurfaceGroup>
+                  {marksSubmissions.map((submission, index) => {
+                    const canApproveRow = canApproveMarks && ["SUBMITTED", "UNDER_REVIEW"].includes(submission.status);
+                    const canLockRow = canApproveMarks && submission.status === "APPROVED";
+                    return (
+                      <ListRow
+                        key={submission.id}
+                        title={`${submission.subject.name} · ${submission.component.name}`}
+                        subtitle={[submission.academicClass.name, submission.classSection?.name, t(submission.status)]
+                          .filter(Boolean).join(" · ")}
+                        showDivider={index < marksSubmissions.length - 1}
+                        trailing={canApproveRow || canLockRow ? (
+                          <AppButton compact variant="outline" disabled={actionM.isPending}
+                            label={t(canApproveRow ? "Approve" : "Lock marks")}
+                            onPress={() => setConfirmation({
+                              kind: canApproveRow ? "APPROVE_MARKS" : "LOCK_MARKS", submissionId: submission.id,
+                            })} />
+                        ) : undefined}
+                      />
+                    );
+                  })}
+                </SurfaceGroup>
+              )}
             </View>
           ) : null}
 
@@ -190,7 +266,11 @@ export default function LeadershipExaminationDetailScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Report Cards")} />
-            {reportCards.length === 0 ? (
+            {reportCardsQ.isLoading ? (
+              <ListSkeleton rows={3} />
+            ) : reportCardsQ.isError ? (
+              <ApiQueryErrorState error={reportCardsQ.error} onRetry={() => void reportCardsQ.refetch()} />
+            ) : reportCards.length === 0 ? (
               <EmptyState title="No generated report cards yet" />
             ) : (
               <SurfaceGroup>
@@ -207,11 +287,15 @@ export default function LeadershipExaminationDetailScreen() {
                         .join(" • ") || rc.status
                     }
                     leading={<FileText size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                    trailing={<ExternalLink size={15} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+                    showChevron
                     showDivider={idx < arr.length - 1}
-                    onPress={() =>
-                      void Linking.openURL(`${portalBaseUrl}/api/v1/school/examinations/report-cards/${rc.id}/pdf`)
-                    }
+                    onPress={() => router.push({
+                      pathname: "/(shared)/document-viewer",
+                      params: {
+                        title: t("Report Card"),
+                        path: `/api/v1/school/examinations/report-cards/${encodeURIComponent(rc.id)}/pdf`,
+                      },
+                    })}
                   />
                 ))}
               </SurfaceGroup>
@@ -221,19 +305,15 @@ export default function LeadershipExaminationDetailScreen() {
       )}
 
       <ConfirmationDialog
-        visible={Boolean(confirmKind)}
-        title={confirmKind === "PUBLISH" ? "Publish Results" : "Approve Results"}
-        message={
-          confirmKind === "PUBLISH"
-            ? "Publish verified examination results to students and parents?"
-            : "Record your approval on this result version?"
-        }
-        confirmLabel={confirmKind === "PUBLISH" ? "Publish" : t("Approve")}
+        visible={Boolean(confirmation)}
+        title={confirmation ? t(ACTION_TEXT[confirmation.kind].label) : ""}
+        message={confirmation ? t(ACTION_TEXT[confirmation.kind].message) : ""}
+        confirmLabel={t("Confirm")}
         cancelLabel={t("Cancel")}
         busy={actionM.isPending}
-        onCancel={() => setConfirmKind(null)}
+        onCancel={() => setConfirmation(null)}
         onConfirm={() => {
-          if (confirmKind && !actionM.isPending) actionM.mutate(confirmKind);
+          if (confirmation && !actionM.isPending) actionM.mutate(confirmation);
         }}
       />
     </AppScreen>

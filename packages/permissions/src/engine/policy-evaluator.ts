@@ -39,7 +39,7 @@ function scopeMatches(
     );
   }
 
-  if (scope === "ASSIGNED") {
+  if (scope === "ASSIGNED" || scope === "CLASS" || scope === "SUBJECT") {
     return Boolean(
       resourcePolicyVerified &&
       subject.membershipId &&

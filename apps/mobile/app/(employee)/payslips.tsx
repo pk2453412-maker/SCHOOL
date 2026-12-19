@@ -20,11 +20,12 @@ import { useAuthStore } from "@/stores/auth.store";
 
 interface PayslipItem {
   id: string;
-  monthLabel?: string;
-  payPeriodLabel?: string;
-  netPayDecimal?: string;
+  payslipNumber?: string;
+  period?: { code?: string; name?: string; paymentDate?: string | null };
+  currency?: string;
+  netSalaryMinor?: string | number;
   paymentStatus?: string;
-  publishedAt?: string | null;
+  pdfAvailable?: boolean;
 }
 
 export default function EmployeePayslipsScreen() {
@@ -36,13 +37,14 @@ export default function EmployeePayslipsScreen() {
 
   const query = useQuery({
     queryKey: ["employee-payslips", epoch],
-    queryFn: () =>
-      mobileApi.get<{ payslips?: PayslipItem[]; items?: PayslipItem[] }>(
+    queryFn: ({ signal }) =>
+      mobileApi.get<{ payslips?: PayslipItem[] }>(
         "/api/v1/school/self-service/employee/payslips",
+        { signal },
       ),
   });
 
-  const payslips = query.data?.payslips ?? query.data?.items ?? [];
+  const payslips = query.data?.payslips ?? [];
 
   return (
     <AppScreen
@@ -55,41 +57,46 @@ export default function EmployeePayslipsScreen() {
       ) : query.isError ? (
         <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : payslips.length === 0 ? (
-        <EmptyState title="No published payslips" />
+        <EmptyState title={t("No published payslips")} />
       ) : (
         <SurfaceGroup>
-          {payslips.map((slip, idx) => (
-            <ListRow
-              key={slip.id}
-              title={slip.payPeriodLabel ?? slip.monthLabel ?? "Salary statement"}
-              subtitle={
-                slip.netPayDecimal
-                  ? formatCurrency(Number(slip.netPayDecimal), bootstrap?.school.currency)
-                  : "Confidential"
-              }
-              leading={<Receipt size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              trailing={
-                <StatusIndicator
-                  label={slip.paymentStatus ?? "PUBLISHED"}
-                  tone="success"
-                  showIcon={false}
-                />
-              }
-              showChevron
-              showDivider={idx < payslips.length - 1}
-              onPress={() =>
-                router.push({
-                  pathname: "/(shared)/document-viewer",
-                  params: {
-                    title: `Payslip ${slip.payPeriodLabel ?? slip.monthLabel ?? ""}`.trim(),
-                    path: `/api/v1/school/self-service/employee/payslips/${slip.id}`,
-                    mimeType: "application/pdf",
-                    sensitive: "1",
-                  },
-                })
-              }
-            />
-          ))}
+          {payslips.map((slip, idx) => {
+            const label = slip.period?.name ?? slip.payslipNumber ?? t("Salary statement");
+            const cur = slip.currency ?? bootstrap?.school.currency ?? "INR";
+            const netMinor = Number(slip.netSalaryMinor ?? 0);
+            return (
+              <ListRow
+                key={slip.id}
+                title={label}
+                subtitle={
+                  Number.isFinite(netMinor)
+                    ? formatCurrency(netMinor / 100, cur)
+                    : t("Confidential")
+                }
+                leading={<Receipt size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                trailing={
+                  <StatusIndicator
+                    label={slip.paymentStatus ?? "PUBLISHED"}
+                    tone="success"
+                    showIcon={false}
+                  />
+                }
+                showChevron
+                showDivider={idx < payslips.length - 1}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(shared)/document-viewer",
+                    params: {
+                      title: `Payslip ${label}`.trim(),
+                      path: `/api/v1/school/self-service/employee/payslips/${encodeURIComponent(slip.id)}`,
+                      mimeType: "application/pdf",
+                      sensitive: "1",
+                    },
+                  })
+                }
+              />
+            );
+          })}
         </SurfaceGroup>
       )}
     </AppScreen>

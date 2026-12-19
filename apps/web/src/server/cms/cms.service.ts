@@ -83,7 +83,7 @@ export async function getSchoolCmsDashboardMetrics(): Promise<{
     const newCareerApplicationsCount = await safeCount(
       tx.$queryRaw`SELECT COUNT(*)::bigint AS cnt FROM "career_applications" WHERE "school_id" = ${schoolId}::uuid AND "status" = 'SUBMITTED'`,
     );
-    const recentCmsEntries = await tx.cmsContentEntry
+    const recentCmsEntries = await tx.cMSContentEntry
       .findMany({
         where: { schoolId, archivedAt: null },
         orderBy: { updatedAt: "desc" },

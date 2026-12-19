@@ -28,11 +28,18 @@ export async function createStudentFeeCheckoutOrder(input: {
   invoiceId: string;
   provider: "RAZORPAY" | "CASHFREE";
   idempotencyKey: string;
+  amountMinor?: string;
 }) {
   return runFinanceTransaction(
     ["school.fees.collect", "school.fees.view", "fees.view"],
     async (tx, scope) => {
       assertLinkedStudentScope(scope, input.studentId);
+
+      const requestedMinor =
+        input.amountMinor !== undefined ? BigInt(input.amountMinor) : null;
+      if (requestedMinor !== null && requestedMinor <= 0n) {
+        throw new FinanceServiceError("Payment amount must be greater than zero.", 400, "INVALID_AMOUNT");
+      }
 
       const existing = await tx.paymentOrder.findUnique({
         where: { schoolId_idempotencyKey: { schoolId: scope.schoolId, idempotencyKey: input.idempotencyKey } },
@@ -48,6 +55,7 @@ export async function createStudentFeeCheckoutOrder(input: {
           checkout: {
             provider: existing.gatewayAccount.provider,
             mode: existing.gatewayAccount.mode === "LIVE" ? "production" : "sandbox",
+            localSandboxSimulation: (existing.providerOrderId ?? "").startsWith("sbx_"),
             providerOrderId: existing.providerOrderId,
             checkoutSessionId: existing.checkoutSessionId,
             checkoutKey: existing.gatewayAccount.provider === "RAZORPAY" ? existing.gatewayAccount.merchantAccountId : null,
@@ -88,33 +96,59 @@ export async function createStudentFeeCheckoutOrder(input: {
       if (serverOutstandingMinor <= 0n) {
         throw new FinanceServiceError("Invoice already settled.", 409, "ALREADY_PAID");
       }
+      if (requestedMinor !== null && requestedMinor > serverOutstandingMinor) {
+        throw new FinanceServiceError(
+          "Payment amount cannot exceed the outstanding invoice balance.",
+          400,
+          "AMOUNT_EXCEEDS_OUTSTANDING",
+        );
+      }
+      const checkoutAmountMinor = requestedMinor ?? serverOutstandingMinor;
 
-      const adapter = createSandboxGatewayAdapter(input.provider);
-      let checkoutResult;
-      try {
-        const secretReference = gatewayAcc.credentialSecretRef;
-        const secret = (secretReference ? process.env[secretReference] : undefined) ??
-          process.env[input.provider === "RAZORPAY" ? "RAZORPAY_SCHOOL_API_SECRET" : "CASHFREE_SCHOOL_API_SECRET"];
-        const customer = await tx.user.findUnique({ where: { id: scope.actorId }, select: { email: true, phone: true } });
-        checkoutResult = await adapter.createCheckoutOrder({
-          schoolId: scope.schoolId,
-          merchantAccountId: gatewayAcc.merchantAccountId,
-          internalOrderId: randomUUID(),
-          amountMinor: serverOutstandingMinor,
-          currency: scope.currency,
-          studentAdmissionNumber: invoice.student.admissionNumber,
-          receiptLabel: invoice.invoiceNumber,
-          mode: gatewayAcc.mode === "LIVE" ? "LIVE" : "SANDBOX",
-          credentialSecret: secret,
-          customerEmail: customer?.email,
-          customerPhone: customer?.phone,
-          returnUrl: `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/portal/parent/payments?cashfree_order_id={order_id}`,
-        });
-      } catch (err) {
-        if (err instanceof GatewayNotConfiguredError) {
-          throw new FinanceServiceError(err.message, 403, "LIVE_GATEWAY_DISABLED");
+      const secretReference = gatewayAcc.credentialSecretRef;
+      const secret = (secretReference ? process.env[secretReference] : undefined) ??
+        process.env[input.provider === "RAZORPAY" ? "RAZORPAY_SCHOOL_API_SECRET" : "CASHFREE_SCHOOL_API_SECRET"];
+      const allowLocalSandbox =
+        gatewayAcc.mode !== "LIVE" &&
+        process.env.FINANCE_GATEWAY_ENABLED !== "true" &&
+        (!secret || process.env.FINANCE_SANDBOX_LOCAL === "true");
+
+      let checkoutResult: {
+        providerOrderId: string;
+        checkoutSessionId?: string;
+        checkoutKey?: string;
+      };
+      if (allowLocalSandbox) {
+        const suffix = randomUUID().replace(/-/g, "").slice(0, 14);
+        checkoutResult = {
+          providerOrderId: `sbx_${input.provider.toLowerCase()}_${suffix}`,
+          checkoutSessionId: `sbx_sess_${suffix}`,
+          checkoutKey: input.provider === "RAZORPAY" ? gatewayAcc.merchantAccountId : undefined,
+        };
+      } else {
+        const adapter = createSandboxGatewayAdapter(input.provider);
+        try {
+          const customer = await tx.user.findUnique({ where: { id: scope.actorId }, select: { email: true, phone: true } });
+          checkoutResult = await adapter.createCheckoutOrder({
+            schoolId: scope.schoolId,
+            merchantAccountId: gatewayAcc.merchantAccountId,
+            internalOrderId: randomUUID(),
+            amountMinor: checkoutAmountMinor,
+            currency: scope.currency,
+            studentAdmissionNumber: invoice.student.admissionNumber,
+            receiptLabel: invoice.invoiceNumber,
+            mode: gatewayAcc.mode === "LIVE" ? "LIVE" : "SANDBOX",
+            credentialSecret: secret,
+            customerEmail: customer?.email,
+            customerPhone: customer?.phone,
+            returnUrl: `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/portal/parent/payments?cashfree_order_id={order_id}`,
+          });
+        } catch (err) {
+          if (err instanceof GatewayNotConfiguredError) {
+            throw new FinanceServiceError(err.message, 403, "LIVE_GATEWAY_DISABLED");
+          }
+          throw err;
         }
-        throw err;
       }
 
       const order = await tx.paymentOrder.create({
@@ -123,7 +157,7 @@ export async function createStudentFeeCheckoutOrder(input: {
           studentId: invoice.studentId,
           gatewayAccountId: gatewayAcc.id,
           invoiceIds: [invoice.id],
-          amountMinor: serverOutstandingMinor,
+          amountMinor: checkoutAmountMinor,
           currency: scope.currency,
           idempotencyKey: input.idempotencyKey,
           providerOrderId: checkoutResult.providerOrderId,
@@ -138,7 +172,11 @@ export async function createStudentFeeCheckoutOrder(input: {
         action: "finance.checkout_order.created",
         entityType: "PaymentOrder",
         entityId: order.id,
-        metadata: { provider: input.provider, amountMinor: serverOutstandingMinor.toString() },
+        metadata: {
+          provider: input.provider,
+          amountMinor: checkoutAmountMinor.toString(),
+          localSandboxSimulation: allowLocalSandbox,
+        },
       });
 
       return serializeBigIntFields({
@@ -146,6 +184,7 @@ export async function createStudentFeeCheckoutOrder(input: {
         checkout: {
           provider: input.provider,
           mode: gatewayAcc.mode === "LIVE" ? "production" : "sandbox",
+          localSandboxSimulation: allowLocalSandbox,
           providerOrderId: checkoutResult.providerOrderId,
           checkoutSessionId: checkoutResult.checkoutSessionId ?? null,
           checkoutKey: checkoutResult.checkoutKey ?? null,
@@ -272,6 +311,149 @@ export async function verifyStudentFeeCheckout(input: {
     await invalidateFinanceAndDashboardCaches(order.schoolId);
     return { id: order.id, status: "CAPTURED" };
   }, { allowLinkedGuardianAccess: true });
+}
+
+/**
+ * Verifies or rejects a local SANDBOX PaymentOrder server-side without relying on
+ * client-supplied paid flags. Strictly disabled for LIVE gateway accounts.
+ */
+export async function processSandboxFeePaymentSimulation(input: {
+  orderId: string;
+  outcome: "SUCCEED" | "FAIL" | "PENDING";
+}) {
+  return runFinanceTransaction(
+    ["school.fees.collect", "school.fees.view", "fees.view"],
+    async (tx, scope) => {
+      const order = await tx.paymentOrder.findFirst({
+        where: { id: input.orderId, schoolId: scope.schoolId },
+        include: { gatewayAccount: true },
+      });
+      if (!order) {
+        throw new FinanceServiceError("Payment order not found.", 404, "ORDER_NOT_FOUND");
+      }
+      assertLinkedStudentScope(scope, order.studentId);
+      if (order.gatewayAccount.mode === "LIVE" || process.env.FINANCE_GATEWAY_ENABLED === "true") {
+        throw new FinanceServiceError(
+          "Sandbox simulation is blocked for live merchant gateways.",
+          403,
+          "SANDBOX_SIMULATION_FORBIDDEN",
+        );
+      }
+      if (!(order.providerOrderId ?? "").startsWith("sbx_")) {
+        throw new FinanceServiceError(
+          "Only local sandbox orders can be processed via sandbox simulation.",
+          400,
+          "NOT_A_SANDBOX_ORDER",
+        );
+      }
+      if (order.status === "CAPTURED") {
+        return { id: order.id, status: "CAPTURED", providerPaymentId: order.providerPaymentId };
+      }
+      if (order.expiresAt < new Date()) {
+        await tx.paymentOrder.update({ where: { id: order.id }, data: { status: "FAILED" } });
+        throw new FinanceServiceError("Sandbox payment order has expired.", 409, "ORDER_EXPIRED");
+      }
+
+      if (input.outcome === "PENDING") {
+        return { id: order.id, status: order.status };
+      }
+
+      if (input.outcome === "FAIL") {
+        await tx.paymentOrder.update({ where: { id: order.id }, data: { status: "FAILED" } });
+        await writeFinanceAudit(tx, scope, {
+          action: "finance.sandbox_order.failed",
+          entityType: "PaymentOrder",
+          entityId: order.id,
+          metadata: { provider: order.gatewayAccount.provider },
+        });
+        return { id: order.id, status: "FAILED" };
+      }
+
+      const sandboxPaymentId = `sbx_pay_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
+      const student = await tx.student.findFirst({
+        where: { id: order.studentId, schoolId: order.schoolId },
+        select: { currentBranchId: true },
+      });
+      const branchId =
+        student?.currentBranchId ??
+        (await tx.branch.findFirst({ where: { schoolId: order.schoolId }, select: { id: true } }))?.id;
+      if (!branchId) {
+        throw new FinanceServiceError("A school branch is required to record payment.", 409, "BRANCH_REQUIRED");
+      }
+
+      const invoiceIds = Array.isArray(order.invoiceIds) ? order.invoiceIds.map(String) : [];
+      const recorded = await collectOrRecordStudentFeePaymentInTx(
+        tx,
+        {
+          schoolId: order.schoolId,
+          actorId: order.initiatedByUserId ?? scope.actorId,
+          actorMembershipId: scope.actorMembershipId,
+          currency: order.currency as CurrencyCode,
+        },
+        {
+          studentId: order.studentId,
+          branchId,
+          amountMinor: order.amountMinor,
+          method: "CARD",
+          externalReference: sandboxPaymentId,
+          bankAccountId: null,
+          paymentOrderId: order.id,
+          idempotencyKey: `PAYMENT_ORDER:${order.id}`,
+          allocations: invoiceIds.map((invoiceId) => ({ invoiceId })),
+          verifyImmediately: true,
+          collectorName: `${order.gatewayAccount.provider} Sandbox`,
+        },
+      );
+
+      await tx.paymentOrder.update({
+        where: { id: order.id },
+        data: { status: "CAPTURED", providerPaymentId: sandboxPaymentId },
+      });
+      await writeFinanceAudit(tx, scope, {
+        action: "finance.sandbox_order.captured",
+        entityType: "PaymentOrder",
+        entityId: order.id,
+        metadata: {
+          provider: order.gatewayAccount.provider,
+          providerPaymentId: sandboxPaymentId,
+          amountMinor: order.amountMinor.toString(),
+        },
+      });
+      const notificationRecipient = order.initiatedByUserId ?? scope.actorId;
+      await tx.schoolNotification.upsert({
+        where: {
+          schoolId_recipientUserId_dedupeKey: {
+            schoolId: order.schoolId,
+            recipientUserId: notificationRecipient,
+            dedupeKey: `payment-order-verified:${order.id}`,
+          },
+        },
+        create: {
+          schoolId: order.schoolId,
+          recipientUserId: notificationRecipient,
+          category: "billing",
+          severity: "SUCCESS",
+          title: "Sandbox fee payment verified",
+          body: `Sandbox payment ${sandboxPaymentId} was verified and applied to the fee ledger.`,
+          actionHref: "/portal/parent/payments",
+          entityType: "PaymentOrder",
+          entityId: order.id,
+          dedupeKey: `payment-order-verified:${order.id}`,
+        },
+        update: {},
+      });
+      await invalidateFinanceAndDashboardCaches(order.schoolId);
+      return serializeBigIntFields({
+        id: order.id,
+        status: "CAPTURED",
+        providerPaymentId: sandboxPaymentId,
+        paymentId: recorded.payment.id,
+        receiptId: recorded.receipt?.id ?? null,
+        receiptNumber: recorded.receipt?.receiptNumber ?? null,
+      });
+    },
+    { allowLinkedGuardianAccess: true },
+  );
 }
 
 /**

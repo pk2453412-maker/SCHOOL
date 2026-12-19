@@ -40,7 +40,7 @@ export default function TeacherTabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="homework"
+          name="tasks"
           options={{
             title: t("Tasks"),
             tabBarIcon: ({ color, size }) => (
@@ -58,11 +58,28 @@ export default function TeacherTabsLayout() {
           }}
         />
 
+        <Tabs.Screen name="schedule" options={{ href: null }} />
+        <Tabs.Screen name="classes/[id]" options={{ href: null }} />
+        <Tabs.Screen name="students" options={{ href: null }} />
+        <Tabs.Screen name="students/[id]" options={{ href: null }} />
+        <Tabs.Screen name="attendance-history" options={{ href: null }} />
+        <Tabs.Screen name="homework" options={{ href: null }} />
         <Tabs.Screen name="homework-create" options={{ href: null }} />
+        <Tabs.Screen name="homework/[id]" options={{ href: null }} />
         <Tabs.Screen name="submission-review" options={{ href: null }} />
-        <Tabs.Screen name="marks" options={{ href: null }} />
+        <Tabs.Screen name="materials" options={{ href: null }} />
         <Tabs.Screen name="lesson-plans" options={{ href: null }} />
+        <Tabs.Screen name="syllabus" options={{ href: null }} />
+        <Tabs.Screen name="examinations" options={{ href: null }} />
+        <Tabs.Screen name="marks" options={{ href: null }} />
+        <Tabs.Screen name="quizzes" options={{ href: null }} />
+        <Tabs.Screen name="analytics" options={{ href: null }} />
+        <Tabs.Screen name="class-teacher" options={{ href: null }} />
+        <Tabs.Screen name="announcements" options={{ href: null }} />
+        <Tabs.Screen name="messages" options={{ href: null }} />
+        <Tabs.Screen name="conversations/[id]" options={{ href: null }} />
         <Tabs.Screen name="meetings" options={{ href: null }} />
+        <Tabs.Screen name="search" options={{ href: null }} />
       </Tabs>
     </WorkspaceRouteGuard>
   );

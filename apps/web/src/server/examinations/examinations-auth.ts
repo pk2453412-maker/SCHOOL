@@ -338,7 +338,7 @@ export async function runExaminationsTransaction<T>(
       select: { branchId: true },
     });
     const assignedBranches =
-      options?.forceTeacherAssignedScope && employeeLink
+      (options?.forceTeacherAssignedScope || options?.allowTeacherAssignedScope) && employeeLink
         ? await tx.teacherAcademicAssignment.findMany({
             where: {
               schoolId: actor.schoolId!,

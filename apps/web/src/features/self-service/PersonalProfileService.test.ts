@@ -101,7 +101,7 @@ describe("personal profile identity scoping", () => {
     expect(result).not.toHaveProperty("medicalAlertSummary");
   });
 
-  it("returns only the linked employee's ordinary employment fields", async () => {
+  it("returns the linked employee's employment fields and active ID card", async () => {
     state.tx.employeeAccountLink.findFirst.mockResolvedValue({ employeeId: "employee-1" });
     state.tx.employee.findFirst.mockResolvedValue({
       displayName: "Ravi Shah",
@@ -114,6 +114,7 @@ describe("personal profile identity scoping", () => {
       currentBranch: { name: "North" },
       currentDepartment: { name: "Library" },
       currentDesignation: { name: "Librarian" },
+      identityCards: [{ cardNumber: "ECARD-001", qrReferenceCode: "EVTESTCARD001", expiresAt: null }],
     });
 
     const result = await getOwnEmployeeProfile();
@@ -129,6 +130,7 @@ describe("personal profile identity scoping", () => {
       employeeCode: "EMP-07",
       departmentName: "Library",
       designationName: "Librarian",
+      idCard: { cardNumber: "ECARD-001", qrReferenceCode: "EVTESTCARD001", expiresAt: null },
     });
     expect(result).not.toHaveProperty("salary");
     expect(result).not.toHaveProperty("bankDetails");

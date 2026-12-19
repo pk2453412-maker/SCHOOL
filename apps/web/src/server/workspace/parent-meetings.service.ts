@@ -407,3 +407,86 @@ export async function cancelParentTeacherMeetingBooking(bookingId: string, reaso
     return { id: booking.id, status: "CANCELLED_BY_PARENT" as const };
   });
 }
+
+export async function rescheduleParentTeacherMeetingBooking(bookingId: string, newSlotId: string) {
+  const { actor, workspace, scope } = await resolveGuardianContext();
+  return withTenantTransaction(getPrismaClient(), scope, async (tx) => {
+    const { children } = await findGuardianAndChildren(
+      tx,
+      scope,
+      workspace.context.academicSessionId,
+    );
+    const existing = await tx.parentTeacherMeetingBooking.findFirst({
+      where: {
+        id: bookingId,
+        schoolId: scope.schoolId,
+        guardianUserId: actor.userId,
+        studentId: { in: children.map((child) => child.id) },
+      },
+      select: {
+        id: true,
+        studentId: true,
+        slotId: true,
+        status: true,
+        slot: {
+          select: {
+            startTime: true,
+            meeting: { select: { id: true, title: true, bookingClosesAt: true } },
+          },
+        },
+      },
+    });
+    if (!existing) {
+      throw new WorkspaceError("The meeting booking was not found.", 404, "BOOKING_NOT_FOUND");
+    }
+    if (!["PENDING", "CONFIRMED"].includes(existing.status) || existing.slot.startTime <= new Date()) {
+      throw new WorkspaceError("This meeting booking can no longer be rescheduled.", 409, "BOOKING_CLOSED");
+    }
+    if (existing.slotId === newSlotId) {
+      return { id: existing.id, slotId: existing.slotId, status: existing.status };
+    }
+    const now = new Date();
+    const targetSlot = await tx.parentTeacherMeetingSlot.findFirst({
+      where: {
+        id: newSlotId,
+        schoolId: scope.schoolId,
+        status: "AVAILABLE",
+        startTime: { gt: now },
+        meeting: {
+          is: {
+            isActive: true,
+            bookingOpensAt: { lte: now },
+            bookingClosesAt: { gte: now },
+          },
+        },
+      },
+      select: { id: true, teacherId: true, meeting: { select: { title: true } } },
+    });
+    if (!targetSlot) {
+      throw new WorkspaceError("Selected appointment slot is no longer available.", 409, "SLOT_UNAVAILABLE");
+    }
+    const claimed = await tx.parentTeacherMeetingSlot.updateMany({
+      where: { id: targetSlot.id, schoolId: scope.schoolId, status: "AVAILABLE" },
+      data: { status: "BOOKED", bookedByUserId: actor.userId, bookedAt: now },
+    });
+    if (claimed.count !== 1) {
+      throw new WorkspaceError("Selected slot was just booked by someone else.", 409, "SLOT_TAKEN");
+    }
+    await tx.parentTeacherMeetingSlot.updateMany({
+      where: { id: existing.slotId, schoolId: scope.schoolId, status: "BOOKED", bookedByUserId: actor.userId },
+      data: { status: "AVAILABLE", bookedByUserId: null, bookedAt: null },
+    });
+    const updated = await tx.parentTeacherMeetingBooking.update({
+      where: { id: existing.id },
+      data: { slotId: targetSlot.id, status: "PENDING" },
+      select: { id: true, slotId: true, status: true },
+    });
+    await writeAuditEvent(tx, scope, {
+      action: "PARENT_TEACHER_MEETING_RESCHEDULED",
+      entityType: "ParentTeacherMeetingBooking",
+      entityId: existing.id,
+      metadata: { previousSlotId: existing.slotId, newSlotId: targetSlot.id },
+    });
+    return updated;
+  });
+}

@@ -44,7 +44,7 @@ export default function PrincipalMoreScreen() {
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const env = getMobilePublicEnvironment();
   const caps = useMobileCapabilities();
-  const isDevMode = __DEV__ || env.appEnv === "development" || env.appEnv === "test";
+  const isDevMode = __DEV__;
 
   const showWorkspaceButton =
     !env.brandedApp ||

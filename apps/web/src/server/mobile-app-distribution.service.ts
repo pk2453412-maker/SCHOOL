@@ -24,8 +24,12 @@ export interface PublicSchoolApplication {
   androidReleaseId: string | null;
   androidVersion: string | null;
   androidSizeBytes: bigint | null;
+  androidPublishedAt?: Date | string | null;
+  androidReleaseNotes?: string[] | null;
   iphoneReleaseId: string | null;
   iphoneVersion: string | null;
+  iphonePublishedAt?: Date | string | null;
+  iphoneReleaseNotes?: string[] | null;
   pwaStartUrl: string | null;
 }
 
@@ -60,7 +64,10 @@ export async function resolvePublicSchoolApplication(hostname: string): Promise<
       COALESCE(adc.powered_by_enabled, TRUE) AS "poweredByEnabled",
       CASE WHEN aba.id IS NOT NULL THEN ar.id END AS "androidReleaseId",
       CASE WHEN aba.id IS NOT NULL THEN ar.version_name END AS "androidVersion", aba.file_size_bytes AS "androidSizeBytes",
+      CASE WHEN aba.id IS NOT NULL THEN ar.published_at END AS "androidPublishedAt",
+      CASE WHEN aba.id IS NOT NULL THEN ar.release_notes END AS "androidReleaseNotes",
       ir.id AS "iphoneReleaseId", ir.version_name AS "iphoneVersion",
+      ir.published_at AS "iphonePublishedAt", ir.release_notes AS "iphoneReleaseNotes",
       ir.immutable_snapshot->>'pwaStartUrl' AS "pwaStartUrl"
     FROM schools s
     JOIN school_applications sa ON sa.school_id = s.id

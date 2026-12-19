@@ -8,7 +8,7 @@ import {
 
 const profileCorrectionSchema = z
   .object({
-    entityType: z.enum(["STUDENT", "EMPLOYEE"]),
+    entityType: z.enum(["STUDENT", "EMPLOYEE", "GUARDIAN"]),
     entityId: z.string().uuid(),
     currentValues: z.record(z.string(), z.unknown()),
     requestedValues: z.record(z.string(), z.unknown()),

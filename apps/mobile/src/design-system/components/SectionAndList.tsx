@@ -261,7 +261,7 @@ export function DocumentRow({
   subtitle?: string;
   actionLabel?: string;
   showDivider?: boolean;
-  onPress: () => void;
+  onPress?: () => void;
 }) {
   const { colors } = useAppTheme();
   return (

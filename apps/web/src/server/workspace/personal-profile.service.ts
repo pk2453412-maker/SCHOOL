@@ -122,6 +122,16 @@ export async function getOwnEmployeeProfile() {
           currentBranch: { select: { name: true } },
           currentDepartment: { select: { name: true } },
           currentDesignation: { select: { name: true } },
+          identityCards: {
+            where: {
+              status: "ACTIVE",
+              revokedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gte: new Date(new Date().toISOString().slice(0, 10)) } }],
+            },
+            orderBy: { issuedAt: "desc" },
+            take: 1,
+            select: { cardNumber: true, qrReferenceCode: true, expiresAt: true },
+          },
         },
       });
       if (!employee) {
@@ -138,6 +148,7 @@ export async function getOwnEmployeeProfile() {
         branchName: employee.currentBranch?.name ?? null,
         departmentName: employee.currentDepartment?.name ?? null,
         designationName: employee.currentDesignation?.name ?? null,
+        idCard: employee.identityCards[0] ?? null,
       };
     },
   );

@@ -282,27 +282,43 @@ export async function runLmsTransaction<T>(
       where: { schoolId: actor.schoolId!, membershipId: actor.membershipId!, isActive: true },
       select: { branchId: true },
     });
-    const assignedBranches =
+    const [assignedSubjectBranches, assignedClassBranches] =
       options?.allowTeacherAssignedScope && employeeLink
-        ? await tx.teacherAcademicAssignment.findMany({
-            where: {
-              schoolId: actor.schoolId!,
-              employeeId: employeeLink.employeeId,
-              status: "ACTIVE",
-              ...(workspace.academicSessionId
-                ? { academicSessionId: workspace.academicSessionId }
-                : {}),
-            },
-            select: { branchId: true },
-            distinct: ["branchId"],
-            take: 500,
-          })
-        : [];
+        ? await Promise.all([
+            tx.teacherAcademicAssignment.findMany({
+              where: {
+                schoolId: actor.schoolId!,
+                employeeId: employeeLink.employeeId,
+                status: "ACTIVE",
+                ...(workspace.academicSessionId
+                  ? { academicSessionId: workspace.academicSessionId }
+                  : {}),
+              },
+              select: { branchId: true },
+              distinct: ["branchId"],
+              take: 500,
+            }),
+            tx.classTeacherAssignment.findMany({
+              where: {
+                schoolId: actor.schoolId!,
+                employeeId: employeeLink.employeeId,
+                isActive: true,
+                ...(workspace.academicSessionId
+                  ? { academicSessionId: workspace.academicSessionId }
+                  : {}),
+              },
+              select: { branchId: true },
+              distinct: ["branchId"],
+              take: 500,
+            }),
+          ])
+        : [[], []];
     const authorizedBranchIds = Array.from(
       new Set([
         ...branchGrantIds,
         ...branchMemberships.map((m) => m.branchId),
-        ...assignedBranches.map((assignment) => assignment.branchId),
+        ...assignedSubjectBranches.map((assignment) => assignment.branchId),
+        ...assignedClassBranches.map((assignment) => assignment.branchId),
       ]),
     );
 
@@ -365,6 +381,31 @@ export function assertLmsBranchAuthorized(
       "BRANCH_FORBIDDEN",
     );
   }
+}
+
+export async function getTeacherAssignedScopesInTx(
+  tx: Prisma.TransactionClient,
+  scope: Pick<LmsTransactionScope, "schoolId" | "employeeId" | "activeAcademicSessionId">,
+) {
+  if (!scope.employeeId) return [];
+  return tx.teacherAcademicAssignment.findMany({
+    where: {
+      schoolId: scope.schoolId,
+      employeeId: scope.employeeId,
+      status: "ACTIVE",
+      ...(scope.activeAcademicSessionId
+        ? { academicSessionId: scope.activeAcademicSessionId }
+        : {}),
+    },
+    select: {
+      branchId: true,
+      academicSessionId: true,
+      academicClassId: true,
+      sectionId: true,
+      subjectId: true,
+    },
+    take: 250,
+  });
 }
 
 export async function assertTeacherAssignedToLmsScope(

@@ -1,13 +1,15 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { buildQueryPath } from "@arclivo/api-client";
-import { mobileApi, MobileApiError } from "@/api/session-client";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
+import { validateMarkInput } from "@/features/academics/marks-validation";
+import { useTeacherSubmissions } from "@/features/teacher/teacher-queries";
 import {
   ApiQueryErrorState,
   AppScreen,
   AppText,
+  DocumentRow,
   EmptyState,
   ListSkeleton,
   PrimaryButton,
@@ -19,164 +21,235 @@ import {
   Toast,
   useAppTheme,
 } from "@/design-system";
-import { useAuthStore } from "@/stores/auth.store";
-import { validateMarkInput } from "@/features/academics/marks-validation";
-
-interface SubmissionRow {
-  id: string;
-  studentName?: string;
-  assignmentTitle?: string;
-  maxMarks?: number | null;
-  status: string;
-  responseText?: string | null;
-  score?: number | null;
-  feedback?: string | null;
-  attachments?: Array<{ fileAssetId: string; originalName: string; mimeType: string }>;
-}
+import { useAppLocale } from "@/localization/i18n";
 
 export default function TeacherSubmissionReviewScreen() {
-  const queryClient = useQueryClient();
+  const router = useRouter();
+  const qc = useQueryClient();
   const { spacing } = useAppTheme();
+  const { t } = useAppLocale();
   const { assignmentId } = useLocalSearchParams<{ assignmentId?: string }>();
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const [marksById, setMarksById] = useState<Record<string, string>>({});
   const [feedbackById, setFeedbackById] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
-  const query = useQuery({
-    queryKey: ["teacher-submissions", assignmentId, epoch],
-    queryFn: () =>
-      mobileApi.get<{ submissions: SubmissionRow[] }>(
-        buildQueryPath("/api/v1/school/lms/submissions", { assignmentId }),
-      ),
-  });
+  const query = useTeacherSubmissions(assignmentId);
+  const rows = query.data ?? [];
 
-  const gradeSubmission = useMutation({
+  const gradeMutation = useMutation({
     mutationFn: (payload: {
       submissionId: string;
-      score?: number;
-      feedback?: string;
-      action: "GRADE" | "RETURN_FOR_REVISION";
+      action: "MARK_REVIEWED" | "RETURN_FOR_CORRECTION" | "GRADE_DRAFT" | "PUBLISH_FEEDBACK";
+      obtainedMarks?: number | null;
+      feedbackText?: string;
       maxMarks?: number | null;
     }) => {
       if (
-        payload.action === "GRADE" &&
-        typeof payload.score === "number" &&
+        typeof payload.obtainedMarks === "number" &&
         typeof payload.maxMarks === "number" &&
-        payload.score > payload.maxMarks
+        payload.maxMarks > 0 &&
+        payload.obtainedMarks > payload.maxMarks
       ) {
         throw new Error(`Marks cannot exceed ${payload.maxMarks}.`);
       }
       return mobileApi.post(`/api/v1/school/lms/submissions/${payload.submissionId}/grade`, {
         action: payload.action,
-        score: payload.score,
-        feedback: payload.feedback,
+        obtainedMarks: payload.obtainedMarks,
+        feedbackText: payload.feedbackText,
       });
     },
-    onSuccess: () => {
-      setNotice("Submission saved.");
-      void queryClient.invalidateQueries({ queryKey: ["teacher-submissions"] });
+    onSuccess: (_res, vars) => {
+      setNotice({
+        text:
+          vars.action === "PUBLISH_FEEDBACK"
+            ? t("Evaluation & feedback published.")
+            : vars.action === "RETURN_FOR_CORRECTION"
+              ? t("Returned to student for revision.")
+              : t("Evaluation draft saved."),
+        tone: "success",
+      });
+      void qc.invalidateQueries({ queryKey: ["teacher-submissions"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-tasks"] });
     },
-    onError: (err) => {
-      setNotice(err instanceof MobileApiError || err instanceof Error ? err.message : "Failed to save grade.");
-    },
+    onError: (err) => setNotice({ text: toConciseErrorMessage(err), tone: "error" }),
   });
 
-  const rows = query.data?.submissions ?? [];
+  const handleEvaluate = (
+    rowId: string,
+    action: "GRADE_DRAFT" | "PUBLISH_FEEDBACK" | "RETURN_FOR_CORRECTION",
+    maxMarksRaw: number | string | null | undefined,
+    existingMarks: number | string | null | undefined,
+    existingFeedback: string,
+  ) => {
+    const maxMarks = maxMarksRaw !== null && maxMarksRaw !== undefined ? Number(maxMarksRaw) : 1000;
+    const rawMark = marksById[rowId];
+    let numeric: number | null =
+      existingMarks !== null && existingMarks !== undefined ? Number(existingMarks) : null;
+    if (rawMark !== undefined && rawMark.trim() !== "") {
+      const check = validateMarkInput(rawMark, maxMarks > 0 ? maxMarks : 1000);
+      if (!check.valid) {
+        setNotice({ text: check.message, tone: "error" });
+        return;
+      }
+      numeric = check.value;
+    }
+    const fb = (feedbackById[rowId] ?? existingFeedback).trim();
+    gradeMutation.mutate({
+      submissionId: rowId,
+      action,
+      obtainedMarks: action === "RETURN_FOR_CORRECTION" ? null : numeric,
+      feedbackText: fb || undefined,
+      maxMarks,
+    });
+  };
 
   return (
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<ScreenHeader title="Submissions" showBack />}
+      header={<ScreenHeader title={t("Submission Review")} showBack />}
     >
-      <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
+      {notice ? <Toast message={notice.text} tone={notice.tone} /> : null}
 
       {query.isLoading ? (
-        <ListSkeleton rows={4} />
+        <ListSkeleton rows={5} />
       ) : query.isError ? (
         <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState title="No submissions to review" />
+        <EmptyState title={t("No submissions awaiting review")} />
       ) : (
         <View style={{ gap: spacing.lg }}>
-          {rows.map((sub) => {
-            const maxLabel = sub.maxMarks ?? 100;
+          {rows.map((row) => {
+            const studentName =
+              [row.student?.firstName, row.student?.lastName].filter(Boolean).join(" ") ||
+              row.student?.admissionNumber ||
+              t("Student");
+            const latestFb = row.feedbacks?.[0]?.feedbackText ?? "";
+            const maxMarks =
+              row.assignment?.maxMarks !== null && row.assignment?.maxMarks !== undefined
+                ? Number(row.assignment.maxMarks)
+                : null;
             return (
-              <SurfaceGroup key={sub.id} style={{ padding: spacing.lg, gap: spacing.md }}>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="rowTitle">{sub.studentName ?? "Student"}</AppText>
-                    <AppText variant="micro" tone="secondary">
-                      {sub.assignmentTitle ?? "Homework"}
+              <SurfaceGroup key={row.id} style={{ padding: spacing.lg, gap: spacing.md }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <AppText variant="rowTitle" numberOfLines={1}>
+                      {studentName}
+                    </AppText>
+                    <AppText variant="micro" tone="secondary" numberOfLines={1}>
+                      {[row.assignment?.title, row.submittedAt?.slice(0, 16).replace("T", " ")]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </AppText>
                   </View>
                   <StatusIndicator
-                    label={sub.status}
-                    tone={sub.status === "GRADED" ? "success" : "info"}
+                    label={row.isLate ? t("Late") : row.status.replace(/_/g, " ")}
+                    tone={row.status === "GRADED" ? "success" : row.isLate ? "warning" : "info"}
                     showIcon={false}
                   />
                 </View>
 
-                {sub.responseText ? <AppText variant="body">{sub.responseText}</AppText> : null}
-
-                {(sub.attachments ?? []).map((att) => (
-                  <AppText key={att.fileAssetId} variant="micro" tone="secondary">
-                    Attachment: {att.originalName}
+                {row.textResponse ? (
+                  <AppText variant="body" style={{ lineHeight: 20 }}>
+                    {row.textResponse}
                   </AppText>
-                ))}
+                ) : null}
+
+                {(row.attachments?.length ?? 0) > 0 ? (
+                  <View style={{ gap: 4 }}>
+                    {row.attachments!.map((att) => (
+                      <DocumentRow
+                        key={att.fileAssetId}
+                        title={att.fileAsset?.originalFilename ?? t("Attachment")}
+                        subtitle={att.fileAsset?.mimeType ?? ""}
+                        actionLabel={t("Open")}
+                        showDivider={false}
+                        onPress={() =>
+                          router.push({
+                            pathname: "/(shared)/document-viewer",
+                            params: {
+                              title: att.fileAsset?.originalFilename ?? "Submission",
+                              path: `/api/v1/school/lms/materials/${encodeURIComponent(att.fileAssetId)}/stream`,
+                              mimeType: att.fileAsset?.mimeType ?? "application/pdf",
+                              sensitive: "1",
+                            },
+                          })
+                        }
+                      />
+                    ))}
+                  </View>
+                ) : null}
 
                 <TextInputField
-                  label={`Score (Max ${maxLabel})`}
-                  value={marksById[sub.id] ?? (typeof sub.score === "number" ? String(sub.score) : "")}
-                  onChangeText={(txt) => setMarksById((prev) => ({ ...prev, [sub.id]: txt }))}
-                  keyboardType="numeric"
+                  label={`${t("Marks")}${maxMarks ? ` (max ${maxMarks})` : ""}`}
+                  keyboardType="decimal-pad"
+                  value={
+                    marksById[row.id] ??
+                    (row.grade?.obtainedMarks !== null && row.grade?.obtainedMarks !== undefined
+                      ? String(row.grade.obtainedMarks)
+                      : "")
+                  }
+                  onChangeText={(v) => setMarksById((prev) => ({ ...prev, [row.id]: v }))}
                 />
+
                 <TextInputField
-                  label="Feedback"
-                  value={feedbackById[sub.id] ?? sub.feedback ?? ""}
-                  onChangeText={(txt) => setFeedbackById((prev) => ({ ...prev, [sub.id]: txt }))}
-                  placeholder="Review comments"
+                  label={t("Teacher Feedback")}
+                  value={feedbackById[row.id] ?? latestFb}
+                  onChangeText={(v) => setFeedbackById((prev) => ({ ...prev, [row.id]: v }))}
+                  placeholder={t("Constructive feedback for the student")}
+                  multiline
+                  numberOfLines={2}
                 />
-                <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                  <View style={{ flex: 1 }}>
+
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                  <View style={{ flex: 1, minWidth: 96 }}>
                     <SecondaryButton
-                      label="Return"
+                      label={t("Save Draft")}
                       compact
+                      disabled={gradeMutation.isPending}
                       onPress={() =>
-                        gradeSubmission.mutate({
-                          submissionId: sub.id,
-                          action: "RETURN_FOR_REVISION",
-                          feedback: feedbackById[sub.id] ?? sub.feedback ?? undefined,
-                        })
+                        handleEvaluate(
+                          row.id,
+                          "GRADE_DRAFT",
+                          row.assignment?.maxMarks,
+                          row.grade?.obtainedMarks,
+                          latestFb,
+                        )
                       }
                     />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <PrimaryButton
-                      label="Publish grade"
+                  <View style={{ flex: 1, minWidth: 96 }}>
+                    <SecondaryButton
+                      label={t("Return")}
                       compact
-                      loading={gradeSubmission.isPending}
-                      onPress={() => {
-                          const maxMarks = sub.maxMarks ?? 100;
-                          const validation = validateMarkInput(
-                            marksById[sub.id] ?? String(sub.score ?? ""),
-                            maxMarks,
-                            "Score",
-                          );
-                          if (!validation.valid) {
-                            setNotice(validation.message);
-                          return;
-                        }
-                        gradeSubmission.mutate({
-                          submissionId: sub.id,
-                          action: "GRADE",
-                            score: validation.value,
-                          maxMarks: sub.maxMarks,
-                          feedback: feedbackById[sub.id] ?? sub.feedback ?? undefined,
-                        });
-                      }}
+                      disabled={gradeMutation.isPending}
+                      onPress={() =>
+                        handleEvaluate(
+                          row.id,
+                          "RETURN_FOR_CORRECTION",
+                          row.assignment?.maxMarks,
+                          row.grade?.obtainedMarks,
+                          latestFb,
+                        )
+                      }
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 112 }}>
+                    <PrimaryButton
+                      label={t("Publish")}
+                      compact
+                      loading={gradeMutation.isPending}
+                      onPress={() =>
+                        handleEvaluate(
+                          row.id,
+                          "PUBLISH_FEEDBACK",
+                          row.assignment?.maxMarks,
+                          row.grade?.obtainedMarks,
+                          latestFb,
+                        )
+                      }
                     />
                   </View>
                 </View>

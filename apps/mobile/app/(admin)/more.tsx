@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   Award,
+  BarChart3,
   Bell,
   BookOpen,
   Briefcase,
@@ -48,7 +49,7 @@ export default function AdminMoreScreen() {
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const env = getMobilePublicEnvironment();
   const caps = useMobileCapabilities();
-  const isDevMode = __DEV__ || env.appEnv === "development" || env.appEnv === "test";
+  const isDevMode = __DEV__;
 
   const showWorkspaceButton =
     !env.brandedApp ||
@@ -71,6 +72,38 @@ export default function AdminMoreScreen() {
               onPress={() => router.push("/(leadership)/hr")}
             />
           ) : null}
+          {bootstrap?.capabilities.permissions.includes("hr.onboarding.manage") ? (
+            <ListRow
+              title="Employee onboarding"
+              leading={<UserPlus size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/hr-onboarding" as never)}
+            />
+          ) : null}
+          {bootstrap?.capabilities.permissions.includes("hr.recruitment.view") ? (
+            <ListRow
+              title="Recruitment"
+              leading={<Briefcase size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/hr-recruitment" as never)}
+            />
+          ) : null}
+          {(bootstrap?.capabilities.permissions.includes("payroll.view") || bootstrap?.capabilities.permissions.includes("school.payroll.view")) ? (
+            <ListRow
+              title="Payroll"
+              leading={<IndianRupee size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/payroll" as never)}
+            />
+          ) : null}
+          {bootstrap?.capabilities.permissions.includes("school.website.view") ? (
+            <ListRow
+              title="School website"
+              leading={<Building2 size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/website" as never)}
+            />
+          ) : null}
           {caps.canUseUniversalSearch ? (
             <ListRow
               title={t("Universal Search")}
@@ -79,12 +112,27 @@ export default function AdminMoreScreen() {
               onPress={() => router.push("/(leadership)/search" as never)}
             />
           ) : null}
+          <ListRow
+            title="Role workspaces"
+            subtitle="Authorized desks for your assigned school roles"
+            leading={<Users size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            showChevron
+            onPress={() => router.push("/(admin)/role-workspace")}
+          />
           {caps.canViewAdmissions ? (
             <ListRow
               title={t("Admissions")}
               leading={<UserPlus size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
               showChevron
               onPress={() => router.push("/(leadership)/admissions" as never)}
+            />
+          ) : null}
+          {caps.canViewAdmissions || bootstrap?.capabilities.permissions.includes("school.admission_enquiries.view") ? (
+            <ListRow
+              title="Admission enquiries"
+              leading={<Users size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/admissions/enquiries" as never)}
             />
           ) : null}
           {caps.canViewGuardians ? (
@@ -152,6 +200,12 @@ export default function AdminMoreScreen() {
                 onPress={() => router.push("/(leadership)/finance/expenses" as never)}
               />
             ) : null}
+            <ListRow
+              title="Financial reports"
+              leading={<BarChart3 size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/finance/reports" as never)}
+            />
           </SurfaceGroup>
         </View>
       ) : null}

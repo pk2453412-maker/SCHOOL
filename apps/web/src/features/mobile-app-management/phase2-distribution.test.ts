@@ -118,4 +118,24 @@ describe("Phase 2 Public School Download Page & School Portal Settings", () => {
     expect(html).toContain("Request Branding Change or Application Update");
     expect(html.toLowerCase()).not.toContain("keystore");
   });
+
+  it("renders release dates and release notes for published Android and iPhone releases", () => {
+    const html = renderToStaticMarkup(
+      createElement(SchoolAppDownloadPage, {
+        app: buildPublicApp({
+          androidPublishedAt: new Date("2026-12-10T10:00:00.000Z"),
+          androidReleaseNotes: ["Faster attendance sync", "Updated timetable cards"],
+          iphonePublishedAt: new Date("2026-12-11T10:00:00.000Z"),
+          iphoneReleaseNotes: ["Safari Home Screen push alerts"],
+        }),
+        origin: "https://sunrise.example",
+        userAgent: "Mozilla/5.0 (Linux; Android 14)",
+      }),
+    );
+    expect(html).toContain("10 Dec 2026");
+    expect(html).toContain("Faster attendance sync");
+    expect(html).toContain("Updated timetable cards");
+    expect(html).toContain("11 Dec 2026");
+    expect(html).toContain("Safari Home Screen push alerts");
+  });
 });

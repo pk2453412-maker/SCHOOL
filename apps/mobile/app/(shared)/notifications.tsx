@@ -31,6 +31,7 @@ interface NotificationsPayload {
     createdAt: string;
     readAt?: string | null;
     actionPath?: string | null;
+    actionHref?: string | null;
   }>;
   unreadCount: number;
 }
@@ -41,6 +42,7 @@ export default function NotificationsScreen() {
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const activeRole = useAuthStore((s) => s.activeRole);
 
   const query = useQuery({
     queryKey: ["me-notifications", epoch],
@@ -111,8 +113,17 @@ export default function NotificationsScreen() {
               showDivider={idx < arr.length - 1}
               onPress={() => {
                 markRead.mutate(item.id);
-                if (item.actionPath) {
-                  const parsed = parseAndValidateDeepLink(`arclivoschool://${item.actionPath.replace(/^\//, "")}`);
+                const rawTarget = item.actionHref ?? item.actionPath;
+                if (rawTarget) {
+                  const candidate =
+                    rawTarget.startsWith("https://") || rawTarget.startsWith("arclivoschool://")
+                      ? rawTarget
+                      : `arclivoschool://${rawTarget.replace(/^\//, "")}`;
+                  const parsed = parseAndValidateDeepLink(
+                    candidate,
+                    undefined,
+                    activeRole ?? undefined,
+                  );
                   if (parsed.accepted && parsed.targetPath) {
                     router.push(parsed.targetPath as never);
                   }

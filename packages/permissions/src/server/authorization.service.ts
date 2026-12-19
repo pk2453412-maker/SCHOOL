@@ -139,8 +139,9 @@ async function loadRoleSnapshot(
       );
       let scopes = rolePermission.allowedScopes as AuthorizationScope[];
       if (assignment.branchId) {
-        scopes = scopes.filter((scope) => scope === "BRANCH");
-      } else if (scopeRows.length > 0) {
+        scopes = scopes.filter((scope) => scope !== "SCHOOL");
+      }
+      if (scopeRows.length > 0) {
         scopes = scopes.filter((scope) => assignmentScopeSet.has(scope));
       }
       scopes = scopes.filter((scope) => permission.allowedScopes.includes(scope));
@@ -579,7 +580,14 @@ export async function getEffectiveSchoolAuthorizationSummaryInTransaction(
     scopedGrants: snapshot.grants
       .map((grant) => ({
         ...grant,
-        scopes: grant.scopes.filter((scope) => scope === "OWN" || scope === "LINKED"),
+        scopes: grant.scopes.filter(
+          (scope) =>
+            scope === "OWN" ||
+            scope === "LINKED" ||
+            scope === "ASSIGNED" ||
+            scope === "CLASS" ||
+            scope === "SUBJECT",
+        ),
       }))
       .filter((grant) => grant.scopes.length > 0),
     denies: snapshot.denies

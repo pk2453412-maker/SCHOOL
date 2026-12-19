@@ -15,9 +15,9 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await context.params;
+    const { id } = await context.params;
     const parsed = submitBodySchema.parse(await req.json());
-    const submission = await transitionMarksSubmissionStatus(parsed);
+    const submission = await transitionMarksSubmissionStatus({ ...parsed, examinationId: id });
     return successResponse({ submission });
   } catch (error) {
     return handleSchoolApiError(error);

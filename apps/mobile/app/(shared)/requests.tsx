@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
 import {
@@ -29,7 +30,25 @@ interface ServiceRequestItem {
   description: string;
   priority: string;
   status: string;
+  resolutionNotes?: string | null;
+  assignedToName?: string | null;
   createdAt: string;
+}
+
+interface ProfileCorrectionItem {
+  id: string;
+  entityType: string;
+  status: string;
+  reason: string;
+  createdAt: string;
+}
+
+function getRequestStatusTone(status: string): "success" | "error" | "warning" | "info" {
+  const s = status.toUpperCase();
+  if (s === "APPROVED" || s === "COMPLETED" || s === "RESOLVED" || s === "CLOSED") return "success";
+  if (s === "REJECTED" || s === "CANCELLED") return "error";
+  if (s === "ADDITIONAL_INFORMATION_REQUIRED") return "warning";
+  return "info";
 }
 
 const CATEGORIES = [
@@ -40,26 +59,35 @@ const CATEGORIES = [
   { label: "Attendance correction", value: "ATTENDANCE_CORRECTION" },
   { label: "Profile correction", value: "PROFILE_CORRECTION" },
   { label: "Technical issue", value: "TECHNICAL_ISSUE" },
+  { label: "Other support", value: "OTHER" },
 ] as const;
 
 export default function ServiceRequestsScreen() {
+  const params = useLocalSearchParams<{ category?: string; subject?: string }>();
   const queryClient = useQueryClient();
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
-  const [category, setCategory] = useState<string>("GENERAL_SUPPORT");
-  const [subject, setSubject] = useState("");
+  const [category, setCategory] = useState<string>(params.category ?? "GENERAL_SUPPORT");
+  const [subject, setSubject] = useState(params.subject ?? "");
   const [description, setDescription] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (params.category) setCategory(params.category);
+    if (params.subject) setSubject(params.subject);
+  }, [params.category, params.subject]);
+
   const requestsQuery = useQuery({
     queryKey: ["service-requests", epoch],
     queryFn: () =>
-      mobileApi.get<{ serviceRequests?: ServiceRequestItem[]; items?: ServiceRequestItem[] }>(
-        "/api/v1/school/self-service/requests",
-      ),
+      mobileApi.get<{
+        serviceRequests?: ServiceRequestItem[];
+        profileRequests?: ProfileCorrectionItem[];
+        items?: ServiceRequestItem[];
+      }>("/api/v1/school/self-service/requests"),
   });
 
   const submitReq = useMutation({
@@ -82,6 +110,7 @@ export default function ServiceRequestsScreen() {
   });
 
   const list = requestsQuery.data?.serviceRequests ?? requestsQuery.data?.items ?? [];
+  const profileCorrections = requestsQuery.data?.profileRequests ?? [];
 
   return (
     <AppScreen
@@ -136,31 +165,64 @@ export default function ServiceRequestsScreen() {
       </View>
 
       <View style={{ gap: spacing.sm }}>
-        <SectionHeader title="Submitted" />
+        <SectionHeader title={t("Submitted")} />
         {requestsQuery.isLoading ? (
           <ListSkeleton rows={3} />
         ) : requestsQuery.isError ? (
           <ApiQueryErrorState error={requestsQuery.error} onRetry={() => void requestsQuery.refetch()} />
-        ) : list.length === 0 ? (
-          <EmptyState title="No requests yet" />
+        ) : list.length === 0 && profileCorrections.length === 0 ? (
+          <EmptyState title={t("No requests yet")} />
         ) : (
-          <SurfaceGroup>
-            {list.map((req, idx) => (
-              <ListRow
-                key={req.id}
-                title={req.subject}
-                subtitle={`${req.category.replace(/_/g, " ")} · ${new Date(req.createdAt).toLocaleDateString()}`}
-                trailing={
-                  <StatusIndicator
-                    label={req.status}
-                    tone={req.status === "RESOLVED" || req.status === "CLOSED" ? "success" : "info"}
-                    showIcon={false}
+          <View style={{ gap: spacing.md }}>
+            {list.length > 0 ? (
+              <SurfaceGroup>
+                {list.map((req, idx) => (
+                  <ListRow
+                    key={req.id}
+                    title={req.subject}
+                    subtitle={[
+                      req.category.replace(/_/g, " "),
+                      new Date(req.createdAt).toLocaleDateString(),
+                      req.assignedToName ? `Assigned: ${req.assignedToName}` : null,
+                      req.resolutionNotes ? `Response: ${req.resolutionNotes}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    trailing={
+                      <StatusIndicator
+                        label={req.status}
+                        tone={getRequestStatusTone(req.status)}
+                        showIcon={false}
+                      />
+                    }
+                    showDivider={idx < list.length - 1}
                   />
-                }
-                showDivider={idx < list.length - 1}
-              />
-            ))}
-          </SurfaceGroup>
+                ))}
+              </SurfaceGroup>
+            ) : null}
+            {profileCorrections.length > 0 ? (
+              <View style={{ gap: spacing.xs }}>
+                <SectionHeader title={t("Profile corrections")} />
+                <SurfaceGroup>
+                  {profileCorrections.map((pc, idx) => (
+                    <ListRow
+                      key={pc.id}
+                      title={`${pc.entityType} profile update`}
+                      subtitle={`${pc.reason} · ${new Date(pc.createdAt).toLocaleDateString()}`}
+                      trailing={
+                        <StatusIndicator
+                          label={pc.status}
+                          tone={getRequestStatusTone(pc.status)}
+                          showIcon={false}
+                        />
+                      }
+                      showDivider={idx < profileCorrections.length - 1}
+                    />
+                  ))}
+                </SurfaceGroup>
+              </View>
+            ) : null}
+          </View>
         )}
       </View>
     </AppScreen>

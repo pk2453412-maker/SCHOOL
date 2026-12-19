@@ -40,28 +40,65 @@ export async function submitProfileCorrectionRequest(data: {
     getPrismaClient(),
     { schoolId: actor.schoolId, actorId: actor.userId, actorMembershipId: actor.membershipId },
     async (tx) => {
-      const ownsTarget =
-        data.entityType === "STUDENT"
-          ? await tx.studentAccountLink.findFirst({
+      let ownsTarget: { id: string } | null = null;
+      if (data.entityType === "STUDENT") {
+        ownsTarget = await tx.studentAccountLink.findFirst({
+          where: {
+            schoolId: actor.schoolId!,
+            userId: actor.userId,
+            membershipId: actor.membershipId!,
+            studentId: data.entityId,
+            status: "ACTIVE",
+          },
+          select: { id: true },
+        });
+        if (!ownsTarget) {
+          const gLink = await tx.guardianAccountLink.findFirst({
+            where: {
+              schoolId: actor.schoolId!,
+              userId: actor.userId,
+              membershipId: actor.membershipId!,
+              status: "ACTIVE",
+            },
+            select: { guardianId: true },
+          });
+          if (gLink) {
+            ownsTarget = await tx.studentGuardianRelationship.findFirst({
               where: {
                 schoolId: actor.schoolId!,
-                userId: actor.userId,
-                membershipId: actor.membershipId!,
+                guardianId: gLink.guardianId,
                 studentId: data.entityId,
                 status: "ACTIVE",
-              },
-              select: { id: true },
-            })
-          : await tx.employeeAccountLink.findFirst({
-              where: {
-                schoolId: actor.schoolId!,
-                userId: actor.userId,
-                membershipId: actor.membershipId!,
-                employeeId: data.entityId,
-                status: "ACTIVE",
+                verifiedAt: { not: null },
+                revokedAt: null,
               },
               select: { id: true },
             });
+          }
+        }
+      } else if (data.entityType === "GUARDIAN") {
+        ownsTarget = await tx.guardianAccountLink.findFirst({
+          where: {
+            schoolId: actor.schoolId!,
+            userId: actor.userId,
+            membershipId: actor.membershipId!,
+            guardianId: data.entityId,
+            status: "ACTIVE",
+          },
+          select: { id: true },
+        });
+      } else {
+        ownsTarget = await tx.employeeAccountLink.findFirst({
+          where: {
+            schoolId: actor.schoolId!,
+            userId: actor.userId,
+            membershipId: actor.membershipId!,
+            employeeId: data.entityId,
+            status: "ACTIVE",
+          },
+          select: { id: true },
+        });
+      }
       if (!ownsTarget) {
         throw new WorkspaceError("The profile record was not found.", 404, "PROFILE_NOT_FOUND");
       }

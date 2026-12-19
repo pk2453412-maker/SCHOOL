@@ -1,6 +1,6 @@
 import React from "react";
 import { Image, Linking, Pressable, StyleSheet, View } from "react-native";
-import Svg, { Rect } from "react-native-svg";
+import { VerificationCode } from "@/components/forms/VerificationCode";
 import {
   CheckCircle2,
   Clock,
@@ -325,64 +325,6 @@ export function LessonBlocksRenderer({
 }
 
 /**
- * Deterministic compact visual barcode/QR matrix encoding only the safe
- * verification token (no sensitive PII). Always renders light high-contrast cells.
- */
-function VerificationQrMatrix({ referenceCode, size = 74 }: { referenceCode: string; size?: number }) {
-  const cells = 11;
-  const cellSize = size / cells;
-  let hash = 2166136261;
-  for (let i = 0; i < referenceCode.length; i += 1) {
-    hash ^= referenceCode.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  const rects: React.ReactNode[] = [];
-  for (let r = 0; r < cells; r += 1) {
-    for (let c = 0; c < cells; c += 1) {
-      const inTopLeftFinder = r < 3 && c < 3;
-      const inTopRightFinder = r < 3 && c >= cells - 3;
-      const inBottomLeftFinder = r >= cells - 3 && c < 3;
-      const isFinderBorder =
-        (inTopLeftFinder && (r === 0 || r === 2 || c === 0 || c === 2 || (r === 1 && c === 1))) ||
-        (inTopRightFinder && (r === 0 || r === 2 || c === cells - 1 || c === cells - 3 || (r === 1 && c === cells - 2))) ||
-        (inBottomLeftFinder && (r === cells - 1 || r === cells - 3 || c === 0 || c === 2 || (r === cells - 2 && c === 1)));
-      const inFinder = inTopLeftFinder || inTopRightFinder || inBottomLeftFinder;
-      const bit = (((hash >>> ((r * 5 + c * 3) % 24)) ^ (r * 7 + c * 11)) & 1) === 1;
-      if (isFinderBorder || (!inFinder && bit)) {
-        rects.push(
-          <Rect
-            key={`${r}-${c}`}
-            x={c * cellSize}
-            y={r * cellSize}
-            width={cellSize}
-            height={cellSize}
-            fill="#0F172A"
-          />,
-        );
-      }
-    }
-  }
-
-  return (
-    <View
-      style={{
-        backgroundColor: "#FFFFFF",
-        padding: 4,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: "#E2E8F0",
-      }}
-    >
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Rect x={0} y={0} width={size} height={size} fill="#FFFFFF" />
-        {rects}
-      </Svg>
-    </View>
-  );
-}
-
-/**
  * Official Student Digital ID Card. Preserves official light appearance even when dark theme is active.
  */
 export function StudentDigitalIdCard({
@@ -552,7 +494,7 @@ export function StudentDigitalIdCard({
         </View>
       ) : (
         <View style={{ padding: 16, gap: 12, flexDirection: "row", alignItems: "center" }}>
-          <VerificationQrMatrix referenceCode={card.qrReferenceCode} size={82} />
+          <VerificationCode value={`STUDENT:${card.qrReferenceCode}`} size={116} />
           <View style={{ flex: 1, gap: 4 }}>
             <AppText variant="bodyMedium" color="#0F172A">
               {t("Official Verification")}

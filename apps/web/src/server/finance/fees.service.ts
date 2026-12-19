@@ -1712,7 +1712,9 @@ export async function getStudentFinancialLedger(studentId: string) {
           if (gateway.provider !== "RAZORPAY" && gateway.provider !== "CASHFREE") return false;
           if (gateway.mode === "LIVE" && process.env.FINANCE_GATEWAY_ENABLED !== "true") return false;
           const secretName = gateway.provider === "RAZORPAY" ? "RAZORPAY_SCHOOL_API_SECRET" : "CASHFREE_SCHOOL_API_SECRET";
-          return Boolean((gateway.credentialSecretRef ? process.env[gateway.credentialSecretRef] : undefined) ?? process.env[secretName]);
+          const hasSecret = Boolean((gateway.credentialSecretRef ? process.env[gateway.credentialSecretRef] : undefined) ?? process.env[secretName]);
+          const allowLocalSandbox = gateway.mode === "SANDBOX" && process.env.FINANCE_GATEWAY_ENABLED !== "true" && process.env.NODE_ENV !== "production";
+          return hasSecret || allowLocalSandbox;
         }).map((gateway) => gateway.provider as "RAZORPAY" | "CASHFREE"))],
         concessions,
         scholarships,

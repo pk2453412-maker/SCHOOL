@@ -646,6 +646,9 @@ export async function processMobileOfflineSync(rawInput: unknown) {
     serverVersion: number | null;
     code?: string;
     message?: string;
+    conflictReason?: string;
+    rejectedReason?: string;
+    syncedAt?: string;
   }> = [];
 
   for (const op of input.operations) {
@@ -663,6 +666,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
         idempotencyKey: op.idempotencyKey,
         status: "SYNCED",
         serverVersion: existing.serverVersion,
+        syncedAt: existing.syncedAt?.toISOString() ?? new Date().toISOString(),
       });
       continue;
     }
@@ -734,6 +738,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
             serverVersion: currentVersion,
             code: "VERSION_CONFLICT",
             message: "Server submission is newer or already submitted.",
+            conflictReason: "Server submission is newer or already submitted.",
           });
           continue;
         }
@@ -784,6 +789,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           idempotencyKey: op.idempotencyKey,
           status: "SYNCED",
           serverVersion: saved.revisionNumber,
+          syncedAt: new Date().toISOString(),
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to sync homework draft.";
@@ -794,6 +800,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           serverVersion: null,
           code: "SYNC_REJECTED",
           message,
+          rejectedReason: message,
         });
       }
       continue;
@@ -825,6 +832,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
             serverVersion: 1,
             code: "ATTENDANCE_ALREADY_SUBMITTED",
             message: `Attendance register is already ${existingSession.submissionState} and cannot be overwritten by an offline draft.`,
+            conflictReason: `Attendance register is already ${existingSession.submissionState} and cannot be overwritten by an offline draft.`,
           });
           continue;
         }
@@ -882,6 +890,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           idempotencyKey: op.idempotencyKey,
           status: "SYNCED",
           serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to sync attendance draft.";
@@ -892,13 +901,16 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           serverVersion: null,
           code: "SYNC_REJECTED",
           message,
+          rejectedReason: message,
         });
       }
     }
   }
 
+  const nowIso = new Date().toISOString();
   return {
-    processedAt: new Date().toISOString(),
+    processedAt: nowIso,
+    syncedAt: nowIso,
     results,
   };
 }
@@ -997,6 +1009,11 @@ export async function verifyMobileScannedCode(rawInput: unknown) {
         throw new MobileServiceError(workspace.message, 403, workspace.status);
       }
       const perms = new Set(workspace.context.permissions);
+      const schoolWidePermissions = new Set(workspace.context.schoolWidePermissions);
+      const branchIds = workspace.context.branchId
+        ? [workspace.context.branchId]
+        : workspace.context.authorizedBranchIds;
+      const today = new Date(new Date().toISOString().slice(0, 10));
 
       const cleanCode = raw.replace(/^(LIB|ASSET|STUDENT|EMP|VISITOR|GATEPASS):/i, "").trim();
       const prefix = raw.includes(":") ? raw.split(":")[0]!.toUpperCase() : null;
@@ -1038,9 +1055,13 @@ export async function verifyMobileScannedCode(rawInput: unknown) {
         prefix === "VISITOR" ||
         (input.expectedKind === "AUTO" && perms.has("visitors.view"))
       ) {
-        if (perms.has("visitors.view")) {
+        if (perms.has("visitors.view") && z.uuid().safeParse(cleanCode).success) {
           const visitor = await tx.frontOfficeVisitor.findFirst({
-            where: { schoolId, passToken: cleanCode },
+            where: {
+              schoolId,
+              passToken: cleanCode,
+              ...(schoolWidePermissions.has("visitors.view") ? {} : { branchId: { in: branchIds } }),
+            },
             select: {
               id: true,
               visitorName: true,
@@ -1110,19 +1131,34 @@ export async function verifyMobileScannedCode(rawInput: unknown) {
       ) {
         if (perms.has("students.view")) {
           const student = await tx.student.findFirst({
-            where: { schoolId, admissionNumber: cleanCode, archivedAt: null },
-            select: { id: true, admissionNumber: true, preferredDisplayName: true, status: true },
+            where: {
+              schoolId,
+              archivedAt: null,
+              ...(schoolWidePermissions.has("students.view") ? {} : { currentBranchId: { in: branchIds } }),
+              OR: [{ identityCards: { some: { qrReferenceCode: cleanCode } } }, { admissionNumber: cleanCode }],
+            },
+            select: {
+              id: true, admissionNumber: true, preferredDisplayName: true, status: true,
+              identityCards: {
+                where: { qrReferenceCode: cleanCode },
+                take: 1,
+                select: { cardNumber: true, status: true, revokedAt: true, expiresAt: true },
+              },
+            },
           });
           if (student) {
+            const card = student.identityCards[0];
             return {
               kind: "STUDENT_ID" as const,
-              verified: student.status === "ACTIVE",
+              verified: student.status === "ACTIVE" &&
+                (!card || (card.status === "ACTIVE" && !card.revokedAt && (!card.expiresAt || card.expiresAt >= today))),
               requiresStaffIdentityCheck: true,
               record: {
                 studentId: student.id,
                 admissionNumber: student.admissionNumber,
                 displayName: student.preferredDisplayName,
                 status: student.status,
+                ...(card ? { cardNumber: card.cardNumber } : {}),
               },
             };
           }
@@ -1136,19 +1172,33 @@ export async function verifyMobileScannedCode(rawInput: unknown) {
       ) {
         if (perms.has("employees.view")) {
           const emp = await tx.employee.findFirst({
-            where: { schoolId, employeeCode: cleanCode },
-            select: { id: true, employeeCode: true, displayName: true, status: true },
+            where: {
+              schoolId,
+              ...(schoolWidePermissions.has("employees.view") ? {} : { currentBranchId: { in: branchIds } }),
+              OR: [{ identityCards: { some: { qrReferenceCode: cleanCode } } }, { employeeCode: cleanCode }],
+            },
+            select: {
+              id: true, employeeCode: true, displayName: true, status: true,
+              identityCards: {
+                where: { qrReferenceCode: cleanCode },
+                take: 1,
+                select: { cardNumber: true, status: true, revokedAt: true, expiresAt: true },
+              },
+            },
           });
           if (emp) {
+            const card = emp.identityCards[0];
             return {
               kind: "EMPLOYEE_ID" as const,
-              verified: emp.status === "ACTIVE",
+              verified: emp.status === "ACTIVE" &&
+                (!card || (card.status === "ACTIVE" && !card.revokedAt && (!card.expiresAt || card.expiresAt >= today))),
               requiresStaffIdentityCheck: false,
               record: {
                 employeeId: emp.id,
                 employeeCode: emp.employeeCode,
                 displayName: emp.displayName,
                 status: emp.status,
+                ...(card ? { cardNumber: card.cardNumber } : {}),
               },
             };
           }

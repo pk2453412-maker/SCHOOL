@@ -32,9 +32,7 @@ export default function DevDiagnosticsScreen() {
   const [healthResult, setHealthResult] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
-  // Strictly disabled in preview/staging/production builds (Requirement 26).
-  const isDevMode = __DEV__ || env.appEnv === "development" || env.appEnv === "test";
-  if (!isDevMode) {
+  if (!__DEV__) {
     return <Redirect href="/(shared)/settings" />;
   }
 

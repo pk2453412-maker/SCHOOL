@@ -94,12 +94,32 @@ export async function listSchedulesRoomsAndInvigilators(examinationId?: string) 
     ["examinations.view", "school.exams.view", "school.results.view.own", "school.results.view.linked"],
     async (tx, scope) => {
       const isParentOrStudent = scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+      const isTeacherAssigned = scope.accessMode === "TEACHER_ASSIGNED";
+      const teacherAssigns =
+        isTeacherAssigned && scope.employeeId
+          ? await tx.teacherAcademicAssignment.findMany({
+              where: { schoolId: scope.schoolId, employeeId: scope.employeeId, status: "ACTIVE" },
+              select: { academicClassId: true, subjectId: true },
+              take: 200,
+            })
+          : [];
       const [schedules, rooms, classrooms, invigilators, employees, admitCards, seats] = await Promise.all([
         tx.examinationSchedule.findMany({
           where: {
             schoolId: scope.schoolId,
             ...(examinationId ? { examinationId } : {}),
             ...(isParentOrStudent ? { scheduleVersion: { status: "PUBLISHED" } } : {}),
+            ...(isTeacherAssigned
+              ? teacherAssigns.length > 0
+                ? {
+                    scheduleVersion: { status: "PUBLISHED" },
+                    OR: teacherAssigns.map((t) => ({
+                      academicClassId: t.academicClassId,
+                      subjectId: t.subjectId,
+                    })),
+                  }
+                : { id: "__NONE__" }
+              : {}),
           },
           include: {
             examination: { select: { id: true, code: true, name: true, startDate: true, endDate: true } },
@@ -111,13 +131,13 @@ export async function listSchedulesRoomsAndInvigilators(examinationId?: string) 
           orderBy: [{ examDate: "asc" }, { startMinute: "asc" }],
           take: 200,
         }),
-        isParentOrStudent
+        isParentOrStudent || isTeacherAssigned
           ? Promise.resolve([])
           : tx.examinationRoom.findMany({
               where: { schoolId: scope.schoolId },
               include: { classroom: { select: { id: true, code: true, name: true, capacity: true, building: true } } },
             }),
-        isParentOrStudent
+        isParentOrStudent || isTeacherAssigned
           ? Promise.resolve([])
           : tx.classroom.findMany({
               where: { schoolId: scope.schoolId, isActive: true },
@@ -126,7 +146,12 @@ export async function listSchedulesRoomsAndInvigilators(examinationId?: string) 
         isParentOrStudent
           ? Promise.resolve([])
           : tx.invigilatorAssignment.findMany({
-              where: { schoolId: scope.schoolId },
+              where: {
+                schoolId: scope.schoolId,
+                ...(isTeacherAssigned && scope.employeeId
+                  ? { employeeId: scope.employeeId }
+                  : {}),
+              },
               include: {
                 employee: { select: { id: true, employeeCode: true, displayName: true } },
                 room: { include: { classroom: { select: { name: true } } } },
@@ -135,7 +160,7 @@ export async function listSchedulesRoomsAndInvigilators(examinationId?: string) 
               orderBy: { createdAt: "desc" },
               take: 100,
             }),
-        isParentOrStudent
+        isParentOrStudent || isTeacherAssigned
           ? Promise.resolve([])
           : tx.employee.findMany({
               where: { schoolId: scope.schoolId, status: "ACTIVE", archivedAt: null },
@@ -151,7 +176,9 @@ export async function listSchedulesRoomsAndInvigilators(examinationId?: string) 
               ? { studentId: scope.selfStudentId! }
               : scope.accessMode === "LINKED_GUARDIAN"
                 ? { studentId: { in: scope.linkedStudentIds } }
-                : {}),
+                : isTeacherAssigned
+                  ? { id: "__NONE__" }
+                  : {}),
           },
           include: {
             student: { select: { admissionNumber: true, preferredDisplayName: true } },
@@ -161,7 +188,7 @@ export async function listSchedulesRoomsAndInvigilators(examinationId?: string) 
           orderBy: { issuedAt: "desc" },
           take: 120,
         }),
-        isParentOrStudent
+        isParentOrStudent || isTeacherAssigned
           ? Promise.resolve([])
           : tx.examinationSeat.findMany({
               where: { schoolId: scope.schoolId, ...(examinationId ? { examinationId } : {}) },
@@ -180,6 +207,7 @@ export async function listSchedulesRoomsAndInvigilators(examinationId?: string) 
     {
       requireFeatureKey: "examinations",
       allowSuspendedSchoolReadOnly: true,
+      allowTeacherAssignedScope: true,
       allowSelfStudentAccess: true,
       allowLinkedGuardianAccess: true,
     },
@@ -197,11 +225,33 @@ export async function listMarksSubmissionsAndCorrections(examinationId?: string)
     ],
     async (tx, scope) => {
       const isParentOrStudent = scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+      const isTeacherAssigned = scope.accessMode === "TEACHER_ASSIGNED";
+      const teacherAssigns =
+        isTeacherAssigned && scope.employeeId
+          ? await tx.teacherAcademicAssignment.findMany({
+              where: { schoolId: scope.schoolId, employeeId: scope.employeeId, status: "ACTIVE" },
+              select: { academicClassId: true, subjectId: true },
+              take: 200,
+            })
+          : [];
       const [submissions, corrections, recheckings, resultVersions, publications] = await Promise.all([
         isParentOrStudent
           ? Promise.resolve([])
           : tx.marksSubmission.findMany({
-              where: { schoolId: scope.schoolId, ...(examinationId ? { examinationId } : {}) },
+              where: {
+                schoolId: scope.schoolId,
+                ...(examinationId ? { examinationId } : {}),
+                ...(isTeacherAssigned
+                  ? teacherAssigns.length > 0
+                    ? {
+                        OR: teacherAssigns.map((t) => ({
+                          academicClassId: t.academicClassId,
+                          subjectId: t.subjectId,
+                        })),
+                      }
+                    : { id: "__NONE__" }
+                  : {}),
+              },
               include: {
                 examination: { select: { id: true, code: true, name: true } },
                 academicClass: { select: { name: true } },
@@ -213,7 +263,10 @@ export async function listMarksSubmissionsAndCorrections(examinationId?: string)
         isParentOrStudent
           ? Promise.resolve([])
           : tx.marksCorrectionRequest.findMany({
-              where: { schoolId: scope.schoolId },
+              where: {
+                schoolId: scope.schoolId,
+                ...(isTeacherAssigned ? { requestedByUserId: scope.actorId } : {}),
+              },
               include: {
                 marksEntry: {
                   select: {
@@ -234,7 +287,9 @@ export async function listMarksSubmissionsAndCorrections(examinationId?: string)
               ? { studentId: scope.selfStudentId! }
               : scope.accessMode === "LINKED_GUARDIAN"
                 ? { studentId: { in: scope.linkedStudentIds } }
-                : {}),
+                : isTeacherAssigned
+                  ? { id: "__NONE__" }
+                  : {}),
           },
           include: {
             student: { select: { admissionNumber: true, preferredDisplayName: true } },

@@ -488,7 +488,7 @@ export async function resolveSchoolWorkspaceContext(options?: {
         );
 
         const scopedPermissions = Array.from(
-          new Set(authSummary.scopedGrants.map((grant) => grant.permissionKey)),
+          new Set((authSummary.scopedGrants ?? []).map((grant) => grant.permissionKey)),
         );
 
         const hasSchoolWideAccess =

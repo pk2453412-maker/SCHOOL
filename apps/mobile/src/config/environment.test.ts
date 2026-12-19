@@ -81,4 +81,32 @@ describe("mobile environment validation", () => {
     expect(badStaging.isConfigured).toBe(false);
     expect(badStaging.configError).toMatch(/HTTPS/i);
   });
+
+  it("ignores non-string empty objects serialized by expo-constants into extra config", async () => {
+    const Constants = (await import("expo-constants")).default;
+    const prev = Constants.expoConfig;
+    (Constants as { expoConfig: unknown }).expoConfig = {
+      name: "Sunrise Public School",
+      version: "1.0.0",
+      extra: {
+        appEnv: "development",
+        schoolId: {},
+        schoolCode: {},
+        schoolName: {},
+        shortName: {},
+        primaryColor: {},
+      },
+    };
+    try {
+      const env = getMobilePublicEnvironment();
+      expect(env.schoolId).toBeNull();
+      expect(env.schoolCode).toBeNull();
+      expect(env.schoolName).toBeNull();
+      expect(env.shortName).toBeNull();
+      expect(env.primaryColor).toBeNull();
+      expect(env.brandedApp).toBe(false);
+    } finally {
+      (Constants as { expoConfig: unknown }).expoConfig = prev;
+    }
+  });
 });

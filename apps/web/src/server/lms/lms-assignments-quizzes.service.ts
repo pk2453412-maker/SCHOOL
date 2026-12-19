@@ -47,6 +47,7 @@ import { enqueueCommunicationOutboxEventInTx } from "@/server/communication/outb
 import {
   assertLmsBranchAuthorized,
   assertTeacherAssignedToLmsScope,
+  getTeacherAssignedScopesInTx,
   invalidateLmsCaches,
   LmsServiceError,
   recordLmsAudit,
@@ -1001,6 +1002,11 @@ export async function listSubmissionsForAssignment(assignmentId?: string) {
             },
           },
           student: { select: { id: true, firstName: true, lastName: true, admissionNumber: true } },
+          attachments: {
+            include: {
+              fileAsset: { select: { id: true, originalFilename: true, mimeType: true } },
+            },
+          },
           revisions: { orderBy: { revisionNumber: "desc" } },
           grade: true,
           feedbacks:
@@ -1519,8 +1525,25 @@ export async function listAndManageQuizzes(rawCreate?: unknown) {
       async (tx, scope) => {
         const onlyPublished =
           scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+        const teacherScopes =
+          scope.accessMode === "TEACHER_ASSIGNED"
+            ? await getTeacherAssignedScopesInTx(tx, scope)
+            : null;
+        if (teacherScopes && teacherScopes.length === 0) return [];
+
         return tx.quiz.findMany({
-          where: { schoolId: scope.schoolId, ...(onlyPublished ? { status: "PUBLISHED" } : {}) },
+          where: {
+            schoolId: scope.schoolId,
+            ...(onlyPublished ? { status: "PUBLISHED" } : {}),
+            ...(teacherScopes
+              ? {
+                  OR: teacherScopes.map((t) => ({
+                    academicClassId: t.academicClassId,
+                    subjectId: t.subjectId,
+                  })),
+                }
+              : {}),
+          },
           include: {
             subject: { select: { id: true, name: true, code: true } },
             academicClass: { select: { id: true, name: true } },

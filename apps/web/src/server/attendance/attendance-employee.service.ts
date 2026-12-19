@@ -358,6 +358,22 @@ export async function recordEmployeePunch(rawInput: unknown) {
   const result = await runAttendanceTransaction(
     ["attendance.mark", "hr.manage"],
     async (tx, scope) => {
+      if (!scope.hasStaffSchoolOrBranchAccess) {
+        if (!scope.employeeId || scope.employeeId !== input.employeeId) {
+          throw new AttendanceServiceError(
+            "You may only record self-service attendance punches for your own employee profile.",
+            403,
+            "FORBIDDEN",
+          );
+        }
+        if (input.source !== "SELF_PORTAL" && input.source !== "QR_CHALLENGE") {
+          throw new AttendanceServiceError(
+            "Self-service employee punches must use SELF_PORTAL or QR_CHALLENGE source.",
+            403,
+            "FORBIDDEN",
+          );
+        }
+      }
       assertAttendanceBranchAuthorized(scope, input.branchId);
       await ensureAttendanceMonthUnlocked(tx, scope.schoolId, input.branchId, input.attendanceDate);
 
@@ -424,7 +440,7 @@ export async function recordEmployeePunch(rawInput: unknown) {
 
       return { deduplicated: false, event, daily: computed.daily, summary: computed.summary };
     },
-    { requestedBranchId: input.branchId, requireFeatureKey: "attendance" },
+    { requestedBranchId: input.branchId, requireFeatureKey: "attendance", allowEmployeeSelfAccess: true },
   );
 
   await invalidateAttendanceWorkspaceCaches(result.event.schoolId);
@@ -533,6 +549,19 @@ export async function listAttendanceCorrectionRequests(params?: { branchId?: str
           take: 100,
         });
       }
+      if (!scope.hasStaffSchoolOrBranchAccess) {
+        return tx.attendanceCorrectionRequest.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            requestedByUserId: scope.actorId,
+            ...(params?.status
+              ? { status: params.status as "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" }
+              : {}),
+          },
+          orderBy: [{ createdAt: "desc" }],
+          take: 100,
+        });
+      }
       const allowed = getAllowedAttendanceBranchFilterList(scope, params?.branchId);
       return tx.attendanceCorrectionRequest.findMany({
         where: {
@@ -544,7 +573,13 @@ export async function listAttendanceCorrectionRequests(params?: { branchId?: str
         take: 100,
       });
     },
-    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params?.branchId, allowSelfStudentAccess: true },
+    {
+      allowSuspendedSchoolReadOnly: true,
+      requestedBranchId: params?.branchId,
+      allowSelfStudentAccess: true,
+      allowTeacherAssignedScope: true,
+      allowEmployeeSelfAccess: true,
+    },
   );
 }
 
@@ -561,6 +596,9 @@ export async function createAttendanceCorrectionRequest(rawInput: unknown) {
       let previousCheckOut: Date | null = null;
 
       if (input.targetDomain === "STUDENT_DAILY") {
+        if (!scope.hasStaffSchoolOrBranchAccess && !scope.permissions.has("attendance.correct")) {
+          throw new AttendanceServiceError("Missing permission for student attendance correction.", 403, "FORBIDDEN");
+        }
         const rec = await tx.studentDailyAttendance.findFirst({
           where: { schoolId: scope.schoolId, id: input.targetRecordId },
         });
@@ -571,6 +609,9 @@ export async function createAttendanceCorrectionRequest(rawInput: unknown) {
           where: { schoolId: scope.schoolId, id: input.targetRecordId },
         });
         if (!rec) throw new AttendanceServiceError("Employee attendance record not found.", 404, "RECORD_NOT_FOUND");
+        if (!scope.hasStaffSchoolOrBranchAccess && rec.employeeId !== scope.employeeId) {
+          throw new AttendanceServiceError("Employees may only request corrections for their own attendance.", 403, "FORBIDDEN");
+        }
         previousStatus = rec.status;
         previousCheckIn = rec.firstCheckInAt;
         previousCheckOut = rec.lastCheckOutAt;
@@ -619,7 +660,7 @@ export async function createAttendanceCorrectionRequest(rawInput: unknown) {
       });
       return req;
     },
-    { requestedBranchId: input.branchId },
+    { requestedBranchId: input.branchId, allowTeacherAssignedScope: true, allowEmployeeSelfAccess: true },
   );
 }
 

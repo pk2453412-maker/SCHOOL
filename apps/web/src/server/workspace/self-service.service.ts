@@ -97,25 +97,55 @@ export async function getSelfServiceHome() {
       `,
       ]);
       const roleKeys = new Set(workspace.context.roleKeys.map((key) => key.toUpperCase()));
-      const teacherAssignment = employeeRows[0]
-        ? await tx.teacherAcademicAssignment.findFirst({
-            where: {
-              schoolId: actor.schoolId!,
-              employeeId: employeeRows[0].id,
-              status: "ACTIVE",
-              ...(workspace.context.academicSessionId
-                ? { academicSessionId: workspace.context.academicSessionId }
-                : {}),
-            },
-            select: { id: true },
-          })
-        : null;
+      const hasTeacherRole = ["TEACHER", "CLASS_TEACHER", "SUBJECT_TEACHER"].some((key) =>
+        roleKeys.has(key),
+      );
+      const [teacherAssignment, classTeacherAssignment, sectionTeacherAssignment] =
+        employeeRows[0] && hasTeacherRole
+          ? await Promise.all([
+              tx.teacherAcademicAssignment.findFirst({
+                where: {
+                  schoolId: actor.schoolId!,
+                  employeeId: employeeRows[0].id,
+                  status: "ACTIVE",
+                  ...(workspace.context.academicSessionId
+                    ? { academicSessionId: workspace.context.academicSessionId }
+                    : {}),
+                },
+                select: { id: true },
+              }),
+              tx.classTeacherAssignment.findFirst({
+                where: {
+                  schoolId: actor.schoolId!,
+                  employeeId: employeeRows[0].id,
+                  isActive: true,
+                  ...(workspace.context.academicSessionId
+                    ? { academicSessionId: workspace.context.academicSessionId }
+                    : {}),
+                },
+                select: { id: true },
+              }),
+              tx.classSection.findFirst({
+                where: {
+                  schoolId: actor.schoolId!,
+                  OR: [
+                    { classTeacherEmployeeId: employeeRows[0].id },
+                    { assistantClassTeacherEmployeeId: employeeRows[0].id },
+                  ],
+                  ...(workspace.context.academicSessionId
+                    ? { academicSessionId: workspace.context.academicSessionId }
+                    : {}),
+                },
+                select: { id: true },
+              }),
+            ])
+          : [null, null, null];
       const links: PortalIdentityLinks = {
         student: studentRows.length > 0,
         parent: guardianRows.length > 0,
         teacher:
-          ["TEACHER", "CLASS_TEACHER", "SUBJECT_TEACHER"].some((key) => roleKeys.has(key)) &&
-          teacherAssignment !== null,
+          hasTeacherRole &&
+          Boolean(teacherAssignment || classTeacherAssignment || sectionTeacherAssignment),
         employee: employeeRows.length > 0,
       };
       const availableWorkspaces: WorkspaceKind[] = availablePortalWorkspaces(links);
@@ -320,7 +350,10 @@ export async function getOwnEmployeeLeaveOverview() {
             employeeId: link.employeeId,
             applicantKind: "EMPLOYEE",
           },
-          include: { leaveType: { select: { name: true, code: true } } },
+          include: {
+            leaveType: { select: { name: true, code: true } },
+            approvals: { select: { comments: true }, orderBy: { createdAt: "desc" }, take: 1 },
+          },
           orderBy: { createdAt: "desc" },
           take: 50,
         }),
@@ -335,13 +368,14 @@ export async function getOwnEmployeeLeaveOverview() {
           calculatedDays: application.calculatedDaysHundredths / 100,
           status: application.status,
           reason: application.generalReason,
+          schoolResponse: application.approvals[0]?.comments ?? null,
         })),
       };
     },
   );
 }
 
-export async function getVerifiedGuardianStudentLeaveOverview() {
+export async function getVerifiedGuardianStudentLeaveOverview(studentId?: string | null) {
   const actor = await getVerifiedSchoolActor();
   if (!actor?.schoolId || !actor.membershipId)
     throw new WorkspaceError("Sign in to access linked student leave.", 401, "UNAUTHENTICATED");
@@ -385,7 +419,11 @@ export async function getVerifiedGuardianStudentLeaveOverview() {
         orderBy: { createdAt: "asc" },
         take: 20,
       });
-      const studentIds = relationships.map((relationship) => relationship.student.id);
+      const studentIds = studentId
+        ? relationships
+            .filter(({ student }) => student.id === studentId)
+            .map(({ student }) => student.id)
+        : relationships.map((relationship) => relationship.student.id);
       const [leaveTypes, applications] = await Promise.all([
         tx.leaveType.findMany({
           where: {
@@ -408,6 +446,7 @@ export async function getVerifiedGuardianStudentLeaveOverview() {
               include: {
                 student: { select: { id: true, preferredDisplayName: true } },
                 leaveType: { select: { name: true } },
+                approvals: { orderBy: { stepOrder: "desc" }, take: 1 },
               },
               orderBy: { createdAt: "desc" },
               take: 100,
@@ -432,6 +471,7 @@ export async function getVerifiedGuardianStudentLeaveOverview() {
           calculatedDays: application.calculatedDaysHundredths / 100,
           status: application.status,
           reason: application.generalReason,
+          schoolResponse: application.approvals[0]?.comments ?? null,
         })),
       };
     },

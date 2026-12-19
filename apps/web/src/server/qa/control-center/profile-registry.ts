@@ -7,6 +7,8 @@ export const QA_PROFILE_IDS = [
   "accessibility-source",
   "mobile-foundation",
   "mobile-student",
+  "mobile-parent",
+  "mobile-teacher",
 ] as const;
 
 export type QaProfileId = (typeof QA_PROFILE_IDS)[number];
@@ -85,6 +87,28 @@ const profiles: readonly QaExecutionProfile[] = [
     description: "Run Phase 4 Student app workflow contracts, privacy boundaries, local draft isolation, RBAC navigation, and Hindi/English localization tests.",
     testType: "MOBILE_SOURCE",
     configPath: "apps/mobile/vitest.student.config.ts",
+    expectedArtifactTypes: ["JSON"],
+    resourceProfile: "standard",
+    expectedDurationMinutes: 2,
+    requiresIsolatedEnvironment: true,
+  },
+  {
+    id: "mobile-parent",
+    name: "Parent mobile application suite",
+    description: "Run Phase 5 Parent app workflows, multi-child cache isolation, finance/sandbox verification, permissions, and EN/HI localization checks.",
+    testType: "MOBILE_SOURCE",
+    configPath: "apps/mobile/vitest.parent.config.ts",
+    expectedArtifactTypes: ["JSON"],
+    resourceProfile: "standard",
+    expectedDurationMinutes: 2,
+    requiresIsolatedEnvironment: true,
+  },
+  {
+    id: "mobile-teacher",
+    name: "Teacher mobile application suite",
+    description: "Run Phase 5 Teacher & Employee workflows, attendance marking, homework/marks entry, class-teacher scope boundaries, and cross-role sync tests.",
+    testType: "MOBILE_SOURCE",
+    configPath: "apps/mobile/vitest.teacher.config.ts",
     expectedArtifactTypes: ["JSON"],
     resourceProfile: "standard",
     expectedDurationMinutes: 2,
