@@ -50,9 +50,13 @@ database_partial="$database_archive.part"
 storage_partial="$storage_archive.part"
 trap 'rm -f -- "$database_partial" "$storage_partial"' EXIT
 
+storage_dirs=(public private)
+if [[ -d "$STORAGE_ROOT/app-artifacts" ]]; then
+  storage_dirs+=(app-artifacts)
+fi
 pg_dump --format=custom --no-owner --no-acl "$BACKUP_DATABASE_URL" \
   | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" > "$database_partial"
-tar --directory="$STORAGE_ROOT" --create --gzip --file=- public private \
+tar --directory="$STORAGE_ROOT" --create --gzip --file=- "${storage_dirs[@]}" \
   | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" > "$storage_partial"
 mv -- "$database_partial" "$database_archive"
 mv -- "$storage_partial" "$storage_archive"

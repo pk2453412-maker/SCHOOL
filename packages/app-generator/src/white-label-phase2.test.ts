@@ -135,4 +135,19 @@ describe("White-label Phase 2 Distribution, Releases, Updates, QR & RBAC", () =>
     expect(summary.authenticatedActivations).toBe(7);
     expect(summary.exactInstallsObservable).toBe(false);
   });
+
+  it("generates school-isolated service worker scripts with Web Push and sensitive-path exclusions", async () => {
+    const { generateSchoolServiceWorkerScript } = await import("./pwa/manifest");
+    const script = generateSchoolServiceWorkerScript({
+      schoolSlug: "sunrise",
+      assetVersion: 3,
+    });
+    expect(script).toContain('arclivo-pwa-sunrise-v3');
+    expect(script).toContain('addEventListener("push"');
+    expect(script).toContain('addEventListener("notificationclick"');
+    expect(script).toContain('!parsed.url.startsWith("//")');
+    expect(script).toContain('"/api/"');
+    expect(script).toContain('"/portal/"');
+    expect(script).toContain("CLEAR_SCHOOL_CACHE");
+  });
 });

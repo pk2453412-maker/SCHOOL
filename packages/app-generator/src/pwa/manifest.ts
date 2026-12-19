@@ -171,5 +171,64 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let payload = {
+    title: "School Notification",
+    body: "You have a new update.",
+    url: "/portal/notifications"
+  };
+  try {
+    const parsed = event.data.json();
+    if (parsed && typeof parsed === "object") {
+      payload = {
+        title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title : payload.title,
+        body: typeof parsed.body === "string" && parsed.body.trim() ? parsed.body : payload.body,
+        url: typeof parsed.url === "string" && parsed.url.startsWith("/") && !parsed.url.startsWith("//")
+          ? parsed.url
+          : payload.url
+      };
+    }
+  } catch {
+    const rawText = event.data.text();
+    if (rawText) payload.body = rawText;
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      data: { url: payload.url }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawUrl = event.notification.data && typeof event.notification.data.url === "string"
+    ? event.notification.data.url
+    : "/portal/notifications";
+  const targetUrl = rawUrl.startsWith("/") && !rawUrl.startsWith("//")
+    ? rawUrl
+    : "/portal/notifications";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        try {
+          const clientUrl = new URL(client.url);
+          if (clientUrl.origin === self.location.origin && clientUrl.pathname === targetUrl && "focus" in client) {
+            return client.focus();
+          }
+        } catch {
+          // Ignore malformed client URLs.
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});
 `;
 }
