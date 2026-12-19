@@ -504,8 +504,41 @@ export async function listSyllabuses(academicSessionId?: string) {
   return runLmsTransaction(
     ["school.lms.view", "curriculum.view"],
     async (tx, scope) => {
+      const onlyPublished =
+        scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+      let allowedClassIds: string[] | undefined;
+      if (onlyPublished) {
+        const studentIds =
+          scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
+            ? [scope.selfStudentId]
+            : scope.linkedStudentIds;
+        if (studentIds.length === 0) return [];
+        const enrollments = await tx.studentEnrollment.findMany({
+          where: { schoolId: scope.schoolId, studentId: { in: studentIds }, status: "ACTIVE" },
+          select: { branchId: true, academicSessionId: true, className: true },
+        });
+        if (enrollments.length === 0) return [];
+        const classes = await tx.academicClass.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            OR: enrollments.map((e) => ({
+              academicSessionId: e.academicSessionId,
+              branchId: e.branchId,
+              name: e.className,
+            })),
+          },
+          select: { id: true },
+        });
+        allowedClassIds = [...new Set(classes.map((c) => c.id))];
+        if (allowedClassIds.length === 0) return [];
+      }
+
       const syllabuses = await tx.syllabus.findMany({
-        where: { schoolId: scope.schoolId, ...(academicSessionId ? { academicSessionId } : {}) },
+        where: {
+          schoolId: scope.schoolId,
+          ...(academicSessionId ? { academicSessionId } : {}),
+          ...(onlyPublished ? { status: "PUBLISHED", academicClassId: { in: allowedClassIds } } : {}),
+        },
         include: {
           subject: { select: { id: true, name: true, code: true } },
           academicClass: { select: { id: true, name: true } },
@@ -915,10 +948,26 @@ export async function publishOrTrackLesson(
     async (tx, scope) => {
       const lesson = await tx.digitalLesson.findFirst({
         where: { id: lessonId, schoolId: scope.schoolId },
+        include: {
+          course: {
+            select: {
+              academicClassId: true,
+              academicSessionId: true,
+              status: true,
+            },
+          },
+        },
       });
       if (!lesson) throw new LmsServiceError("Lesson not found.", 404, "NOT_FOUND");
 
       if (isStudentTrack) {
+        if (
+          lesson.status !== "PUBLISHED" ||
+          !lesson.publishedRevisionId ||
+          lesson.course.status !== "PUBLISHED"
+        ) {
+          throw new LmsServiceError("Lesson not found.", 404, "NOT_FOUND");
+        }
         if (!scope.selfStudentId)
           throw new LmsServiceError(
             "Student context required to track completion.",
@@ -926,7 +975,13 @@ export async function publishOrTrackLesson(
             "STUDENT_REQUIRED",
           );
         const enrollment = await tx.studentEnrollment.findFirst({
-          where: { schoolId: scope.schoolId, studentId: scope.selfStudentId, status: "ACTIVE" },
+          where: {
+            schoolId: scope.schoolId,
+            studentId: scope.selfStudentId,
+            academicClassId: lesson.course.academicClassId,
+            academicSessionId: lesson.course.academicSessionId,
+            status: "ACTIVE",
+          },
           select: { id: true },
         });
         if (!enrollment)

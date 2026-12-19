@@ -22,6 +22,9 @@ export type AttendanceDayStatus =
   | "HALF_DAY"
   | "ON_DUTY"
   | "LEAVE"
+  | "APPROVED_LEAVE"
+  | "EXCUSED_ABSENCE"
+  | "NOT_REQUIRED"
   | "NOT_MARKED";
 
 export function AttendanceCalendar({
@@ -38,11 +41,18 @@ export function AttendanceCalendar({
       case "ABSENT":
         return { bg: colors.errorSoft, fg: colors.error, code: "A" };
       case "LATE":
-      case "HALF_DAY":
         return { bg: colors.warningSoft, fg: colors.warningText, code: "L" };
+      case "HALF_DAY":
+        return { bg: colors.warningSoft, fg: colors.warningText, code: "½" };
       case "LEAVE":
-      case "ON_DUTY":
+      case "APPROVED_LEAVE":
         return { bg: colors.infoSoft, fg: colors.info, code: "LV" };
+      case "ON_DUTY":
+        return { bg: colors.infoSoft, fg: colors.info, code: "OD" };
+      case "EXCUSED_ABSENCE":
+        return { bg: colors.infoSoft, fg: colors.info, code: "E" };
+      case "NOT_REQUIRED":
+        return { bg: colors.surfaceMuted, fg: colors.textSecondary, code: "NR" };
       default:
         return { bg: colors.surfaceMuted, fg: colors.textSecondary, code: "–" };
     }
@@ -74,7 +84,7 @@ export function AttendanceCalendar({
         })}
       </View>
       <AppText variant="micro" tone="secondary">
-        P Present · A Absent · L Late · LV Leave · – Unmarked
+        P Present · A Absent · L Late · ½ Half day · LV Leave · OD On duty · E Excused · NR Not required · – Unmarked
       </AppText>
     </SurfaceGroup>
   );

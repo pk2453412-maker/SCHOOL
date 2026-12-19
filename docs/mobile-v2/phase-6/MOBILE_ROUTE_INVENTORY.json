@@ -1,0 +1,1123 @@
+{
+  "note": "Static route inventory. Paths may stop at interpolated parameters. Imported feature calls and end-to-end results are tracked separately.",
+  "screenRoutes": 111,
+  "dynamicRoutes": 11,
+  "routes": [
+    {
+      "source": "apps/mobile/app/index.tsx",
+      "route": "/",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "config",
+        "me"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(admin)/index.tsx",
+      "route": "/(admin)",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(admin)/approvals.tsx",
+      "route": "/(admin)/approvals",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(admin)/more.tsx",
+      "route": "/(admin)/more",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(admin)/operations.tsx",
+      "route": "/(admin)/operations",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/hostel/hostels",
+        "/api/v1/school/inventory/balances",
+        "/api/v1/school/library/books",
+        "/api/v1/school/library/loans/return-by-barcode",
+        "/api/v1/school/transport/trips"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(admin)/people.tsx",
+      "route": "/(admin)/people",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/employees",
+        "/api/v1/school/guardians",
+        "/api/v1/school/students"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(admin)/reports.tsx",
+      "route": "/(admin)/reports",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(auth)/activate.tsx",
+      "route": "/(auth)/activate",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "acceptInvitation"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(auth)/forgot-password.tsx",
+      "route": "/(auth)/forgot-password",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "confirmRecovery",
+        "requestRecovery"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(auth)/login.tsx",
+      "route": "/(auth)/login",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "login"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(auth)/school-select.tsx",
+      "route": "/(auth)/school-select",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(auth)/two-factor.tsx",
+      "route": "/(auth)/two-factor",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "twoFactor"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/index.tsx",
+      "route": "/(employee)",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/assets.tsx",
+      "route": "/(employee)/assets",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/employee/assets"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/attendance.tsx",
+      "route": "/(employee)/attendance",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/attendance/employees/punch",
+        "/api/v1/school/self-service/employee/attendance"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/documents.tsx",
+      "route": "/(employee)/documents",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/employee/documents",
+        "/api/v1/school/self-service/employee/documents/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/leave.tsx",
+      "route": "/(employee)/leave",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/employee/leave"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/more.tsx",
+      "route": "/(employee)/more",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/payslips.tsx",
+      "route": "/(employee)/payslips",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/employee/payslips",
+        "/api/v1/school/self-service/employee/payslips/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/profile.tsx",
+      "route": "/(employee)/profile",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/employee/profile"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(employee)/tasks.tsx",
+      "route": "/(employee)/tasks",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/employee/tasks",
+        "/api/v1/school/self-service/employee/tasks/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/academics/index.tsx",
+      "route": "/(leadership)/academics",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/academics/classes.tsx",
+      "route": "/(leadership)/academics/classes",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/academics/classes"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/academics/homework-plans.tsx",
+      "route": "/(leadership)/academics/homework-plans",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/lms/homework",
+        "/api/v1/school/lms/lesson-plans",
+        "/api/v1/school/lms/lesson-plans/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/academics/subjects.tsx",
+      "route": "/(leadership)/academics/subjects",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/academics/subjects"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/academics/substitutes.tsx",
+      "route": "/(leadership)/academics/substitutes",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/timetables/daily",
+        "/api/v1/school/timetables/substitutes"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/academics/timetable.tsx",
+      "route": "/(leadership)/academics/timetable",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/timetables/daily"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/academics/workload.tsx",
+      "route": "/(leadership)/academics/workload",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/academics/workload"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/admissions/index.tsx",
+      "route": "/(leadership)/admissions",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/cms/admission-applications"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/admissions/[id].tsx",
+      "route": "/(leadership)/admissions/[id]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/admissions/",
+        "/api/v1/school/cms/admission-applications/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/attendance/index.tsx",
+      "route": "/(leadership)/attendance",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/academics/classes",
+        "/api/v1/school/attendance/dashboard",
+        "/api/v1/school/attendance/employees",
+        "/api/v1/school/attendance/students",
+        "/api/v1/school/attendance/students/bulk"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/calendar.tsx",
+      "route": "/(leadership)/calendar",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/calendar"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/documents/index.tsx",
+      "route": "/(leadership)/documents",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/students/certificates",
+        "/api/v1/school/students/id-cards"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/employees/[id].tsx",
+      "route": "/(leadership)/employees/[id]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/employees/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/examinations/index.tsx",
+      "route": "/(leadership)/examinations",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/examinations"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/examinations/[id].tsx",
+      "route": "/(leadership)/examinations/[id]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/examinations/",
+        "/api/v1/school/examinations/report-cards",
+        "/api/v1/school/examinations/report-cards/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/finance/index.tsx",
+      "route": "/(leadership)/finance",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/fees/outstanding",
+        "/api/v1/school/finance/dashboard"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/finance/collect.tsx",
+      "route": "/(leadership)/finance/collect",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/fees/payments",
+        "/api/v1/school/fees/students/",
+        "/api/v1/school/students"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/finance/expenses.tsx",
+      "route": "/(leadership)/finance/expenses",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/finance/expenses",
+        "/api/v1/school/finance/expenses/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/finance/ledger/[studentId].tsx",
+      "route": "/(leadership)/finance/ledger/[studentId]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/fees/receipts/",
+        "/api/v1/school/fees/students/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/guardians/index.tsx",
+      "route": "/(leadership)/guardians",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/guardians"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/hr.tsx",
+      "route": "/(leadership)/hr",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/hr/reports"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/notices/index.tsx",
+      "route": "/(leadership)/notices",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/cms/notices",
+        "/api/v1/school/communication/announcements"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/operations.tsx",
+      "route": "/(leadership)/operations",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/search.tsx",
+      "route": "/(leadership)/search",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/search"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/students/[id].tsx",
+      "route": "/(leadership)/students/[id]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/students/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/students/create.tsx",
+      "route": "/(leadership)/students/create",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/academics/classes",
+        "/api/v1/school/students",
+        "/api/v1/school/students/metadata"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(leadership)/support.tsx",
+      "route": "/(leadership)/support",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/support/categories",
+        "/api/v1/school/support/tickets"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/index.tsx",
+      "route": "/(parent)",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/academics.tsx",
+      "route": "/(parent)/academics",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/parent/attendance",
+        "/api/v1/school/self-service/parent/homework",
+        "/api/v1/school/self-service/parent/report-cards",
+        "/api/v1/school/self-service/parent/report-cards/",
+        "/api/v1/school/self-service/parent/results"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/documents.tsx",
+      "route": "/(parent)/documents",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/parent/documents",
+        "/api/v1/school/self-service/parent/documents/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/fees.tsx",
+      "route": "/(parent)/fees",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/fees/receipts/",
+        "/api/v1/school/fees/students/",
+        "/api/v1/school/payments/checkout",
+        "/api/v1/school/payments/verify"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/leave.tsx",
+      "route": "/(parent)/leave",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/parent/leave"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/meetings.tsx",
+      "route": "/(parent)/meetings",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/parent/meetings",
+        "/api/v1/school/self-service/parent/meetings/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/messages.tsx",
+      "route": "/(parent)/messages",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/communication/announcements",
+        "/api/v1/school/communication/inbox"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/more.tsx",
+      "route": "/(parent)/more",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/payment-return.tsx",
+      "route": "/(parent)/payment-return",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/payments/verify"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(parent)/transport-hostel.tsx",
+      "route": "/(parent)/transport-hostel",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(principal)/index.tsx",
+      "route": "/(principal)",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(principal)/academics.tsx",
+      "route": "/(principal)/academics",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(principal)/approvals.tsx",
+      "route": "/(principal)/approvals",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(principal)/more.tsx",
+      "route": "/(principal)/more",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(principal)/reports.tsx",
+      "route": "/(principal)/reports",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/dev-diagnostics.tsx",
+      "route": "/(shared)/dev-diagnostics",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/document-viewer.tsx",
+      "route": "/(shared)/document-viewer",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/notification-preferences.tsx",
+      "route": "/(shared)/notification-preferences",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/notifications/preferences"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/notifications.tsx",
+      "route": "/(shared)/notifications",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/notifications/",
+        "/api/v1/school/notifications/read-all"
+      ],
+      "endpointConstants": [
+        "notificationsMe"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/offline-queue.tsx",
+      "route": "/(shared)/offline-queue",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/operations.tsx",
+      "route": "/(shared)/operations",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/requests.tsx",
+      "route": "/(shared)/requests",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/requests"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/scanner.tsx",
+      "route": "/(shared)/scanner",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "verifyQr"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/security.tsx",
+      "route": "/(shared)/security",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "sessions"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(shared)/settings.tsx",
+      "route": "/(shared)/settings",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/index.tsx",
+      "route": "/(student)",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/attendance.tsx",
+      "route": "/(student)/attendance",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/calendar.tsx",
+      "route": "/(student)/calendar",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentCalendar"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/campus.tsx",
+      "route": "/(student)/campus",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/certificates.tsx",
+      "route": "/(student)/certificates",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentCertificatePdf",
+        "studentRequests"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/courses/[id].tsx",
+      "route": "/(student)/courses/[id]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/lms/discussions/"
+      ],
+      "endpointConstants": [
+        "studentDiscussions"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/documents.tsx",
+      "route": "/(student)/documents",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/lms/materials/"
+      ],
+      "endpointConstants": [
+        "studentAdmitCardPdf",
+        "studentCertificatePdf",
+        "studentDocumentFile"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/examinations.tsx",
+      "route": "/(student)/examinations",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentAdmitCardPdf"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/examinations/[id].tsx",
+      "route": "/(student)/examinations/[id]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/lms/materials/"
+      ],
+      "endpointConstants": [
+        "studentAdmitCardPdf"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/fees.tsx",
+      "route": "/(student)/fees",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/homework.tsx",
+      "route": "/(student)/homework",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/homework/[id].tsx",
+      "route": "/(student)/homework/[id]",
+      "dynamic": true,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentHomeworkAttachment",
+        "studentHomeworkSubmit",
+        "studentHomeworkUpload"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/id-card.tsx",
+      "route": "/(student)/id-card",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentIdCardPdf"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/learning.tsx",
+      "route": "/(student)/learning",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/lessons/[id].tsx",
+      "route": "/(student)/lessons/[id]",
+      "dynamic": true,
+      "directApiPaths": [
+        "/api/v1/school/self-service/student/homework/attachments/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/materials.tsx",
+      "route": "/(student)/materials",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/more.tsx",
+      "route": "/(student)/more",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/notices.tsx",
+      "route": "/(student)/notices",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentNoticeAcknowledge"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/profile.tsx",
+      "route": "/(student)/profile",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentRequests"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/quiz/[id].tsx",
+      "route": "/(student)/quiz/[id]",
+      "dynamic": true,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentQuizAutosave",
+        "studentQuizResult",
+        "studentQuizStart",
+        "studentQuizSubmit"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/quizzes.tsx",
+      "route": "/(student)/quizzes",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/results.tsx",
+      "route": "/(student)/results",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/search.tsx",
+      "route": "/(student)/search",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "studentSearch"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/subjects/[id].tsx",
+      "route": "/(student)/subjects/[id]",
+      "dynamic": true,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(student)/teachers.tsx",
+      "route": "/(student)/teachers",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/index.tsx",
+      "route": "/(teacher)",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/attendance.tsx",
+      "route": "/(teacher)/attendance",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/attendance/students",
+        "/api/v1/school/attendance/students/bulk",
+        "/api/v1/school/attendance/students/submit"
+      ],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/classes.tsx",
+      "route": "/(teacher)/classes",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/homework.tsx",
+      "route": "/(teacher)/homework",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/lms/assignments",
+        "/api/v1/school/lms/assignments/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/homework-create.tsx",
+      "route": "/(teacher)/homework-create",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/lms/assignments",
+        "/api/v1/school/lms/assignments/"
+      ],
+      "endpointConstants": [
+        "dashboard"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/lesson-plans.tsx",
+      "route": "/(teacher)/lesson-plans",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/teacher/lesson-plans",
+        "/api/v1/school/self-service/teacher/lesson-plans/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/marks.tsx",
+      "route": "/(teacher)/marks",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/teacher/marks/",
+        "/api/v1/school/self-service/teacher/marks/examinations"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/meetings.tsx",
+      "route": "/(teacher)/meetings",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/self-service/teacher/meetings"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/more.tsx",
+      "route": "/(teacher)/more",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(teacher)/submission-review.tsx",
+      "route": "/(teacher)/submission-review",
+      "dynamic": false,
+      "directApiPaths": [
+        "/api/v1/school/lms/submissions",
+        "/api/v1/school/lms/submissions/"
+      ],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(workspace)/force-update.tsx",
+      "route": "/(workspace)/force-update",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(workspace)/maintenance.tsx",
+      "route": "/(workspace)/maintenance",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [
+        "config"
+      ],
+      "verification": "SOURCE_DISCOVERED"
+    },
+    {
+      "source": "apps/mobile/app/(workspace)/select.tsx",
+      "route": "/(workspace)/select",
+      "dynamic": false,
+      "directApiPaths": [],
+      "endpointConstants": [],
+      "verification": "SOURCE_DISCOVERED"
+    }
+  ]
+}

@@ -316,11 +316,13 @@ export async function getAuthenticatedMobileBootstrap() {
       id: child.id,
       fullName: child.name,
       admissionNumber: child.admission_number,
-      className: null,
-      sectionName: null,
+      className: child.class_name,
+      sectionName: child.section_name,
       can_access_academics: Boolean(child.can_access_academics),
+      can_access_attendance: Boolean(child.can_access_attendance),
+      can_access_documents: Boolean(child.can_access_documents),
       can_access_fees: Boolean(child.can_access_fees),
-      can_receive_notices: true,
+      can_receive_notices: Boolean(child.can_receive_notifications),
       is_primary: index === 0,
     })),
   };
@@ -377,6 +379,7 @@ export async function getAuthenticatedMobileBootstrap() {
     },
     capabilities: {
       permissions: workspace.context.permissions,
+      scopedPermissions: workspace.context.scopedPermissions,
       enabledFeatures: workspace.context.enabledFeatures,
       mobilePolicy: {
         biometricLockAllowed: schoolPolicy?.biometricLockAllowed ?? true,

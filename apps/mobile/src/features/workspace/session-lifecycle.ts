@@ -20,6 +20,7 @@ import {
 import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
 import { usePreferencesStore } from "@/stores/preferences.store";
+import { clearStudentLocalWorkspaceData } from "@/features/student/student-storage";
 
 function currentPlatform(): MobilePlatform {
   return Platform.OS === "ios" ? "IOS" : "ANDROID";
@@ -184,6 +185,7 @@ export async function performSecureLogout(options?: {
     clearPrivateMobileQueryCache(),
     purgeAllSecureSessionSecrets(),
     purgeAllSafeOfflineCache(),
+    clearStudentLocalWorkspaceData(),
     options?.clearTemporaryFiles ? options.clearTemporaryFiles() : Promise.resolve(),
   ]);
   useOfflineQueueStore.getState().purgeAllOperations();

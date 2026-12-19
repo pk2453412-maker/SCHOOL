@@ -341,6 +341,10 @@ export async function getSchoolCalendarFeed(options?: {
           FROM "academic_calendar_items"
           WHERE "school_id" = ${ws.context.schoolId}::uuid
             AND (${targetBranchId ?? null}::uuid IS NULL OR "branch_id" IS NULL OR "branch_id" = ${targetBranchId ?? null}::uuid)
+            AND (
+              ${perms.has("attendance.mark") || perms.has("employees.view") || perms.has("school.cms.events.manage") || perms.has("timetable.manage")}::boolean
+              OR "visibility"::text <> 'INTERNAL'
+            )
             AND "start_at" >= ${windowStart}::timestamptz
             AND "start_at" <= ${windowEnd}::timestamptz
           ORDER BY "start_at" ASC

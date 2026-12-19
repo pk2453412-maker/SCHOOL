@@ -13,18 +13,22 @@ describe("reviewed QA changed-file selection", () => {
   it("broadens unknown and database changes to all approved source suites", () => {
     const unknown = planQaChanges(["apps/web/src/server/new-area/index.ts"]);
     expect(unknown.broadenedToAllRegisteredProfiles).toBe(true);
-    expect(unknown.selectedProfileIds).toHaveLength(5);
+    expect(unknown.selectedProfileIds).toHaveLength(6);
     expect(unknown.unavailableSuites).toContain("changed-file-module-map");
 
     const database = planQaChanges(["packages/database/prisma/schema.prisma"]);
-    expect(database.selectedProfileIds).toHaveLength(5);
+    expect(database.selectedProfileIds).toHaveLength(6);
     expect(database.unavailableSuites).toContain("isolated-migration-chain");
   });
 
-  it("selects the mobile foundation profile for mobile and contract changes", () => {
+  it("selects the mobile foundation and student profiles for mobile and contract changes", () => {
     const mobilePlan = planQaChanges(["apps/mobile/src/api/session-client.ts"]);
     expect(mobilePlan.selectedProfileIds).toEqual(["mobile-foundation"]);
     expect(mobilePlan.confidence).toBe("REVIEWED_RULES");
+
+    const studentPlan = planQaChanges(["apps/mobile/app/(student)/index.tsx"]);
+    expect(studentPlan.selectedProfileIds).toEqual(["mobile-student", "mobile-foundation"]);
+    expect(studentPlan.confidence).toBe("REVIEWED_RULES");
   });
 
   it("does not queue unregistered levels as if implemented", () => {

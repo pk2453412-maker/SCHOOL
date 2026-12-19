@@ -98,6 +98,36 @@ export function parseAndValidateDeepLink(
     return { accepted: true, targetPath: `/(student)/homework/${segments[1]}` };
   }
 
+  if (segments[0] === "student" && segments[1]) {
+    if (segments[1] === "homework" && segments[2] && isSafeSegment(segments[2])) {
+      return { accepted: true, targetPath: `/(student)/homework/${segments[2]}` };
+    }
+    if (segments[1] === "lessons" && segments[2] && isSafeSegment(segments[2])) {
+      return { accepted: true, targetPath: `/(student)/lessons/${segments[2]}` };
+    }
+    if (segments[1] === "subjects" && segments[2] && isSafeSegment(segments[2])) {
+      return { accepted: true, targetPath: `/(student)/subjects/${segments[2]}` };
+    }
+    if (segments[1] === "examinations") {
+      return { accepted: true, targetPath: "/(student)/examinations" };
+    }
+    if (segments[1] === "results") {
+      return { accepted: true, targetPath: "/(student)/results" };
+    }
+    if (segments[1] === "attendance") {
+      return { accepted: true, targetPath: "/(student)/attendance" };
+    }
+    if (segments[1] === "timetable" || segments[1] === "calendar") {
+      return { accepted: true, targetPath: "/(student)/calendar" };
+    }
+    if (segments[1] === "notices") {
+      return { accepted: true, targetPath: "/(student)/notices" };
+    }
+    if (segments[1] === "documents" || segments[1] === "id-card" || segments[1] === "certificates") {
+      return { accepted: true, targetPath: `/(student)/${segments[1]}` };
+    }
+  }
+
   if (segments[0] === "results") {
     return { accepted: true, targetPath: "/(student)/results" };
   }

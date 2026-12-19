@@ -1086,6 +1086,17 @@ export async function getStudentAttendanceProfileSummary(
   return runAttendanceTransaction(
     ["attendance.view", "students.view"],
     async (tx, scope) => {
+      const isAuthorized = await Promise.resolve().then(() => {
+        if (scope.accessMode === "SELF_STUDENT" && studentId !== scope.selfStudentId) {
+          throw new AttendanceServiceError("You may only access your own attendance profile.", 403, "FORBIDDEN");
+        }
+        if (scope.accessMode === "LINKED_GUARDIAN" && !scope.verifiedGuardianStudentIds.includes(studentId)) {
+          throw new AttendanceServiceError("You may only access verified linked student attendance.", 403, "FORBIDDEN");
+        }
+        return true;
+      });
+      void isAuthorized;
+
       const student = await tx.student.findFirst({
         where: { schoolId: scope.schoolId, id: studentId },
         select: {
@@ -1147,7 +1158,7 @@ export async function getStudentAttendanceProfileSummary(
         })),
       };
     },
-    { allowSuspendedSchoolReadOnly: true },
+    { allowSuspendedSchoolReadOnly: true, allowSelfStudentAccess: true },
   );
 }
 

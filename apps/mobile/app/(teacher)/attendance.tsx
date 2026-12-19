@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi, MobileApiError } from "@/api/session-client";
 import { AttendanceRegister } from "@/components/forms/learning-attendance-widgets";
+import { submitAttendanceAfterDraftSaved } from "@/features/academics/attendance-submission";
 import {
   ApiQueryErrorState,
   AppScreen,
@@ -149,10 +150,11 @@ export default function TeacherAttendanceScreen() {
     });
   };
 
-  const handleSaveDraft = async () => {
-    if (!currentClass || !bootstrap || !academicSessionId) return;
-    setBusy(true);
-    setStatusMessage(null);
+  const persistDraft = async (): Promise<string | null> => {
+    if (!currentClass || !bootstrap || !academicSessionId) {
+      setStatusMessage("Select an assigned class before saving attendance.");
+      return null;
+    }
     const records = roster.map((r) => ({
       studentId: r.studentId,
       studentEnrollmentId: r.studentEnrollmentId,
@@ -160,7 +162,7 @@ export default function TeacherAttendanceScreen() {
     }));
 
     try {
-      await mobileApi.post("/api/v1/school/attendance/students/bulk", {
+      const saved = await mobileApi.post<{ session: { id: string } }>("/api/v1/school/attendance/students/bulk", {
         branchId: currentClass.branchId,
         academicSessionId,
         academicClassId: currentClass.academicClassId,
@@ -170,8 +172,9 @@ export default function TeacherAttendanceScreen() {
         submitImmediately: false,
         records,
       });
-      setStatusMessage("Draft saved.");
       await queryClient.invalidateQueries({ queryKey: ["teacher-student-register"] });
+      setStatusMessage("Draft saved.");
+      return saved.session.id;
     } catch (err) {
       if (
         err instanceof MobileApiError &&
@@ -195,27 +198,41 @@ export default function TeacherAttendanceScreen() {
           },
         });
         setStatusMessage("Saved to offline queue.");
+        return null;
       } else {
         setStatusMessage(err instanceof Error ? err.message : "Could not save draft.");
+        return null;
       }
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    setBusy(true);
+    setStatusMessage(null);
+    try {
+      await persistDraft();
     } finally {
       setBusy(false);
     }
   };
 
   const handleConfirmSubmit = async () => {
-    if (!registerQuery.data?.session?.id) {
-      setStatusMessage("Save a draft first before submitting.");
-      setConfirmSubmitVisible(false);
-      return;
-    }
     setBusy(true);
+    setStatusMessage(null);
     try {
-      await handleSaveDraft();
-      await mobileApi.post("/api/v1/school/attendance/students/submit", {
-        sessionId: registerQuery.data.session.id,
-        action: "SUBMIT",
-      });
+      const didSubmit = await submitAttendanceAfterDraftSaved(
+        persistDraft,
+        async (sessionId) => {
+          await mobileApi.post("/api/v1/school/attendance/students/submit", {
+            sessionId,
+            action: "SUBMIT",
+          });
+        },
+      );
+      if (!didSubmit) {
+        setConfirmSubmitVisible(false);
+        return;
+      }
       setStatusMessage("Attendance submitted.");
       setConfirmSubmitVisible(false);
       await queryClient.invalidateQueries({ queryKey: ["teacher-student-register"] });
@@ -296,7 +313,7 @@ export default function TeacherAttendanceScreen() {
                 <PrimaryButton
                   label="Submit"
                   onPress={() => setConfirmSubmitVisible(true)}
-                  disabled={busy}
+                  disabled={busy || roster.length === 0}
                 />
               </View>
             </View>

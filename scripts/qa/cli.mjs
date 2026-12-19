@@ -209,7 +209,7 @@ async function runQaMigrations() {
     DATABASE_URL: runEnvironment.QA_DATABASE_URL,
     DIRECT_URL: runEnvironment.QA_DATABASE_URL,
     DATABASE_MIGRATION_URL: runEnvironment.QA_MIGRATION_DATABASE_URL,
-    DATABASE_SHADOW_URL: runEnvironment.QA_DATABASE_URL,
+    DATABASE_SHADOW_URL: "",
     PLATFORM_ADMIN_DATABASE_URL: runEnvironment.QA_PLATFORM_DATABASE_URL,
   };
   output("Applying repository migrations to the verified arclivo_qa database...");

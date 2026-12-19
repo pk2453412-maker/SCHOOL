@@ -20,6 +20,7 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
+import { validateMarkInput } from "@/features/academics/marks-validation";
 
 interface SubmissionRow {
   id: string;
@@ -158,15 +159,20 @@ export default function TeacherSubmissionReviewScreen() {
                       compact
                       loading={gradeSubmission.isPending}
                       onPress={() => {
-                        const raw = Number.parseFloat(marksById[sub.id] ?? String(sub.score ?? ""));
-                        if (!Number.isFinite(raw) || raw < 0) {
-                          setNotice("Enter a valid score.");
+                          const maxMarks = sub.maxMarks ?? 100;
+                          const validation = validateMarkInput(
+                            marksById[sub.id] ?? String(sub.score ?? ""),
+                            maxMarks,
+                            "Score",
+                          );
+                          if (!validation.valid) {
+                            setNotice(validation.message);
                           return;
                         }
                         gradeSubmission.mutate({
                           submissionId: sub.id,
                           action: "GRADE",
-                          score: raw,
+                            score: validation.value,
                           maxMarks: sub.maxMarks,
                           feedback: feedbackById[sub.id] ?? sub.feedback ?? undefined,
                         });

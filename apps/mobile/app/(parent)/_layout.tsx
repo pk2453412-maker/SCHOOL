@@ -1,6 +1,6 @@
 import React from "react";
 import { Tabs } from "expo-router";
-import { BookOpen, CreditCard, Home, Menu } from "lucide-react-native";
+import { BookOpen, CreditCard, Home, Megaphone, Menu } from "lucide-react-native";
 import { TAB_ICON_STROKE, useMobileTabScreenOptions } from "@/design-system/layouts/AppBar";
 import { useAppLocale } from "@/localization/i18n";
 import { WorkspaceRouteGuard } from "@/navigation/guards";
@@ -40,6 +40,15 @@ export default function ParentTabsLayout() {
           }}
         />
         <Tabs.Screen
+          name="messages"
+          options={{
+            title: t("Updates"),
+            tabBarIcon: ({ color, size }) => (
+              <Megaphone size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="more"
           options={{
             title: t("More"),
@@ -49,7 +58,6 @@ export default function ParentTabsLayout() {
           }}
         />
 
-        <Tabs.Screen name="messages" options={{ href: null }} />
         <Tabs.Screen name="leave" options={{ href: null }} />
         <Tabs.Screen name="meetings" options={{ href: null }} />
         <Tabs.Screen name="payment-return" options={{ href: null }} />

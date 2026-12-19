@@ -18,6 +18,7 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
+import { validateMarkInput } from "@/features/academics/marks-validation";
 
 interface TeacherExamRow {
   id: string;
@@ -67,9 +68,17 @@ export default function TeacherMarksEntryScreen() {
 
   const saveMarks = useMutation({
     mutationFn: (submitForReview: boolean) => {
+      const maxMarks = workspaceQuery.data?.maxMarks ?? 100;
       const entries = (workspaceQuery.data?.entries ?? []).map((entry) => {
         const raw = scores[entry.candidateId];
-        const numeric = raw !== undefined && raw !== "" ? Number.parseFloat(raw) : entry.marksObtained ?? null;
+        let numeric = entry.marksObtained ?? null;
+        if (raw !== undefined && raw !== "") {
+          const validation = validateMarkInput(raw, maxMarks);
+          if (!validation.valid) {
+            throw new Error(validation.message);
+          }
+          numeric = validation.value;
+        }
         return {
           candidateId: entry.candidateId,
           marksObtained: numeric,

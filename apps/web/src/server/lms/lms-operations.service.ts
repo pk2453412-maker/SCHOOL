@@ -24,11 +24,86 @@ const calendarInputSchema = z
   })
   .strict();
 
+async function resolveStudentOrGuardianEnrolledClassrooms(
+  tx: Parameters<Parameters<typeof runLmsTransaction>[1]>[0],
+  scope: Parameters<Parameters<typeof runLmsTransaction>[1]>[1],
+): Promise<{ classroomIds: string[]; classIds: string[]; sectionIds: string[]; studentIds: string[] }> {
+  const targetStudentIds =
+    scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
+      ? [scope.selfStudentId]
+      : scope.accessMode === "LINKED_GUARDIAN"
+        ? scope.linkedStudentIds
+        : [];
+  if (targetStudentIds.length === 0) {
+    return { classroomIds: [], classIds: [], sectionIds: [], studentIds: [] };
+  }
+  const enrollments = await tx.studentEnrollment.findMany({
+    where: { schoolId: scope.schoolId, studentId: { in: targetStudentIds }, status: "ACTIVE" },
+    select: { branchId: true, academicSessionId: true, className: true, sectionName: true },
+  });
+  const classNames = [...new Set(enrollments.map((e) => e.className).filter(Boolean))];
+  if (classNames.length === 0) {
+    return { classroomIds: [], classIds: [], sectionIds: [], studentIds: targetStudentIds };
+  }
+  const classes = await tx.academicClass.findMany({
+    where: {
+      schoolId: scope.schoolId,
+      OR: enrollments.map((e) => ({
+        academicSessionId: e.academicSessionId,
+        branchId: e.branchId,
+        name: e.className,
+      })),
+    },
+    select: { id: true, name: true, academicSessionId: true, branchId: true },
+  });
+  const classIds = [...new Set(classes.map((c) => c.id))];
+  if (classIds.length === 0) {
+    return { classroomIds: [], classIds: [], sectionIds: [], studentIds: targetStudentIds };
+  }
+  const sectionNames = [...new Set(enrollments.map((e) => e.sectionName).filter((x): x is string => Boolean(x)))];
+  const sections =
+    sectionNames.length > 0
+      ? await tx.classSection.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            academicClassId: { in: classIds },
+            name: { in: sectionNames },
+          },
+          select: { id: true },
+        })
+      : [];
+  const sectionIds = sections.map((s) => s.id);
+  const classrooms = await tx.digitalClassroom.findMany({
+    where: {
+      schoolId: scope.schoolId,
+      isActive: true,
+      OR: [
+        ...(sectionIds.length > 0 ? [{ classSectionId: { in: sectionIds } }] : []),
+        { academicClassId: { in: classIds }, classSectionId: null },
+      ],
+    },
+    select: { id: true },
+  });
+  return {
+    classroomIds: classrooms.map((c) => c.id),
+    classIds,
+    sectionIds,
+    studentIds: targetStudentIds,
+  };
+}
+
 export async function getLmsOverviewSummary() {
   return runLmsTransaction(
     ["school.lms.view", "homework.view", "study_materials.view"],
     async (tx, scope) => {
       const onlyPublished = scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+      const enrolled = onlyPublished
+        ? await resolveStudentOrGuardianEnrolledClassrooms(tx, scope)
+        : null;
+      const scopedClassIds = enrolled?.classIds ?? [];
+      const scopedClassroomIds = enrolled?.classroomIds ?? [];
+      const emptyGuard = onlyPublished && scopedClassIds.length === 0;
+
       const [
         classroomsCount,
         coursesCount,
@@ -39,31 +114,73 @@ export async function getLmsOverviewSummary() {
         pendingGradingCount,
         storageAgg,
       ] = await Promise.all([
-        tx.digitalClassroom.count({ where: { schoolId: scope.schoolId, isActive: true } }),
-        tx.learningCourse.count({
-          where: { schoolId: scope.schoolId, ...(onlyPublished ? { status: "PUBLISHED" } : {}) },
-        }),
-        tx.digitalLesson.count({ where: { schoolId: scope.schoolId, status: "PUBLISHED" } }),
-        tx.learningMaterial.count({
-          where: { schoolId: scope.schoolId, ...(onlyPublished ? { status: "PUBLISHED" } : {}) },
-        }),
-        tx.assignment.count({
-          where: { schoolId: scope.schoolId, ...(onlyPublished ? { status: "PUBLISHED" } : {}) },
-        }),
-        tx.quiz.count({
-          where: { schoolId: scope.schoolId, ...(onlyPublished ? { status: "PUBLISHED" } : {}) },
-        }),
+        emptyGuard
+          ? Promise.resolve(0)
+          : tx.digitalClassroom.count({
+              where: {
+                schoolId: scope.schoolId,
+                isActive: true,
+                ...(onlyPublished ? { id: { in: scopedClassroomIds } } : {}),
+              },
+            }),
+        emptyGuard
+          ? Promise.resolve(0)
+          : tx.learningCourse.count({
+              where: {
+                schoolId: scope.schoolId,
+                ...(onlyPublished ? { status: "PUBLISHED", academicClassId: { in: scopedClassIds } } : {}),
+              },
+            }),
+        emptyGuard
+          ? Promise.resolve(0)
+          : tx.digitalLesson.count({
+              where: {
+                schoolId: scope.schoolId,
+                status: "PUBLISHED",
+                ...(onlyPublished ? { course: { status: "PUBLISHED", academicClassId: { in: scopedClassIds } } } : {}),
+              },
+            }),
+        emptyGuard
+          ? Promise.resolve(0)
+          : tx.learningMaterial.count({
+              where: {
+                schoolId: scope.schoolId,
+                ...(onlyPublished ? { status: "PUBLISHED", course: { status: "PUBLISHED", academicClassId: { in: scopedClassIds } } } : {}),
+              },
+            }),
+        emptyGuard
+          ? Promise.resolve(0)
+          : tx.assignment.count({
+              where: {
+                schoolId: scope.schoolId,
+                ...(onlyPublished ? { status: "PUBLISHED", academicClassId: { in: scopedClassIds } } : {}),
+              },
+            }),
+        emptyGuard
+          ? Promise.resolve(0)
+          : tx.quiz.count({
+              where: {
+                schoolId: scope.schoolId,
+                ...(onlyPublished ? { status: "PUBLISHED", academicClassId: { in: scopedClassIds } } : {}),
+              },
+            }),
         scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
           ? tx.assignmentSubmission.count({
               where: { schoolId: scope.schoolId, studentId: scope.selfStudentId, status: { in: ["SUBMITTED", "SUBMITTED_LATE", "UNDER_REVIEW"] } },
             })
-          : tx.assignmentSubmission.count({
-              where: { schoolId: scope.schoolId, status: { in: ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED", "UNDER_REVIEW"] } },
+          : scope.accessMode === "LINKED_GUARDIAN"
+            ? tx.assignmentSubmission.count({
+                where: { schoolId: scope.schoolId, studentId: { in: enrolled?.studentIds ?? [] }, status: { in: ["SUBMITTED", "SUBMITTED_LATE", "UNDER_REVIEW"] } },
+              })
+            : tx.assignmentSubmission.count({
+                where: { schoolId: scope.schoolId, status: { in: ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED", "UNDER_REVIEW"] } },
+              }),
+        onlyPublished
+          ? Promise.resolve({ _sum: { sizeBytes: 0n } })
+          : tx.fileAsset.aggregate({
+              where: { schoolId: scope.schoolId, category: "LMS", lifecycleStatus: "ACTIVE" },
+              _sum: { sizeBytes: true },
             }),
-        tx.fileAsset.aggregate({
-          where: { schoolId: scope.schoolId, category: "LMS", lifecycleStatus: "ACTIVE" },
-          _sum: { sizeBytes: true },
-        }),
       ]);
 
       return {
@@ -86,16 +203,40 @@ export async function listDiscussionThreads(classroomId?: string) {
   return runLmsTransaction(
     ["school.lms.view", "school.lms.discussions.participate"],
     async (tx, scope) => {
+      const isStudentOrGuardian =
+        scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+      const enrolled = isStudentOrGuardian
+        ? await resolveStudentOrGuardianEnrolledClassrooms(tx, scope)
+        : null;
+      if (isStudentOrGuardian) {
+        if (classroomId && !enrolled!.classroomIds.includes(classroomId)) {
+          throw new LmsServiceError(
+            "You are not enrolled in this classroom discussion.",
+            403,
+            "FORBIDDEN",
+          );
+        }
+        if (enrolled!.classroomIds.length === 0) {
+          return [];
+        }
+      }
       const isModerator = scope.permissions.has("school.lms.discussions.moderate") || scope.hasSchoolWideAccess;
       return tx.learningDiscussion.findMany({
-        where: { schoolId: scope.schoolId, ...(classroomId ? { classroomId } : {}) },
+        where: {
+          schoolId: scope.schoolId,
+          ...(classroomId
+            ? { classroomId }
+            : isStudentOrGuardian
+              ? { classroomId: { in: enrolled!.classroomIds } }
+              : {}),
+        },
         include: {
           messages: {
             where: isModerator ? undefined : { isHidden: false },
             orderBy: { createdAt: "asc" },
             take: 50,
           },
-          moderationEvents: { orderBy: { createdAt: "desc" }, take: 5 },
+          moderationEvents: isStudentOrGuardian ? false : { orderBy: { createdAt: "desc" }, take: 5 },
         },
         orderBy: [{ updatedAt: "desc" }],
         take: 60,
@@ -115,6 +256,10 @@ export async function createDiscussionThreadOrReply(
       if (scope.accessMode === "LINKED_GUARDIAN") {
         throw new LmsServiceError("Classroom discussions are restricted to enrolled students and assigned teachers.", 403, "FORBIDDEN");
       }
+      const enrolledStudent =
+        scope.accessMode === "SELF_STUDENT"
+          ? await resolveStudentOrGuardianEnrolledClassrooms(tx, scope)
+          : null;
       const isModerator =
         scope.permissions.has("school.lms.discussions.moderate") || scope.hasSchoolWideAccess || scope.accessMode === "TEACHER_ASSIGNED";
       const branchId = scope.activeBranchId ?? scope.authorizedBranchIds[0] ?? (await tx.branch.findFirstOrThrow({ where: { schoolId: scope.schoolId }, select: { id: true } })).id;
@@ -123,6 +268,9 @@ export async function createDiscussionThreadOrReply(
         const body = z.object({ messageBody: z.string().trim().min(1).max(5000) }).strict().parse(rawInput);
         const thread = await tx.learningDiscussion.findFirst({ where: { id: replyToDiscussionId, schoolId: scope.schoolId } });
         if (!thread) throw new LmsServiceError("Discussion thread not found.", 404, "NOT_FOUND");
+        if (scope.accessMode === "SELF_STUDENT" && !enrolledStudent!.classroomIds.includes(thread.classroomId)) {
+          throw new LmsServiceError("You may only participate in discussions for your enrolled classrooms.", 403, "FORBIDDEN");
+        }
         const check = canPostInDiscussionThread({
           isLocked: thread.isLocked,
           isParticipantEnrolledOrAssigned: true,
@@ -147,6 +295,9 @@ export async function createDiscussionThreadOrReply(
       }
 
       const input = discussionPostSchema.parse(rawInput);
+      if (scope.accessMode === "SELF_STUDENT" && !enrolledStudent!.classroomIds.includes(input.digitalClassroomId)) {
+        throw new LmsServiceError("You may only start discussions in your enrolled classrooms.", 403, "FORBIDDEN");
+      }
       const created = await tx.learningDiscussion.create({
         data: {
           schoolId: scope.schoolId,

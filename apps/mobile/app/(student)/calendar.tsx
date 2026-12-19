@@ -1,138 +1,248 @@
-import React, { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useMemo, useState } from "react";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { mobileApi } from "@/api/session-client";
+import { useQuery } from "@tanstack/react-query";
+import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { Calendar as CalendarIcon, GraduationCap } from "lucide-react-native";
 import {
-  ApiQueryErrorState,
-  AppHeader,
   AppScreen,
+  AppText,
+  BaseButton,
   EmptyState,
-  ScheduleCalendar,
+  ErrorState,
+  FilterChip,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  NetworkStatusBanner,
+  ScreenHeader,
+  SectionHeader,
+  StatusIndicator,
+  SurfaceGroup,
   TimetableSkeleton,
-  Toast,
+  useAppTheme,
 } from "@/design-system";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
-import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
-import { readSafeOfflineCache, writeSafeOfflineCache } from "@/offline/safe-cache";
-import { useAuthStore } from "@/stores/auth.store";
+import { useStudentTimetable } from "@/features/student/student-queries";
+import { formatMinutesAsClock, TimetableAgendaList } from "@/features/student/student-widgets";
 
-interface TimetablePayload {
-  date?: string;
-  className?: string | null;
-  sectionName?: string | null;
-  slots: Array<{
-    id: string;
-    weekday?: number;
-    subjectName: string;
-    startTime: string;
-    endTime: string;
-    teacherName?: string | null;
-    classroomCode?: string | null;
-    isSubstitute?: boolean;
-  }>;
-  weeklySlots?: Array<{
-    id: string;
-    weekday: number;
-    subjectName: string;
-    startTime: string;
-    endTime: string;
-    teacherName?: string | null;
-    classroomCode?: string | null;
-    isSubstitute?: boolean;
-  }>;
+type CalendarViewMode = "DAY" | "WEEK" | "EVENTS";
+
+function addDaysIso(dateIso: string, days: number): string {
+  const dt = new Date(`${dateIso}T12:00:00Z`);
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
 }
 
-export default function StudentCalendarScreen() {
-  const router = useRouter();
-  const { t } = useAppLocale();
-  const bootstrap = useAuthStore((s) => s.bootstrap);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
-  const [offlineFallback, setOfflineFallback] = useState<{
-    data: TimetablePayload;
-    storedAt: number;
-  } | null>(null);
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  const query = useQuery({
-    queryKey: ["student-timetable", bootstrap?.school.id, epoch],
-    queryFn: async () => {
-      const data = await mobileApi.get<TimetablePayload>("/api/v1/school/self-service/student/timetable");
-      if (bootstrap?.capabilities.mobilePolicy.offlineDraftsEnabled !== false) {
-        void writeSafeOfflineCache({
-          category: "timetable_non_sensitive",
-          schoolId: bootstrap!.school.id,
-          userId: bootstrap!.user.id,
-          data,
-        }).catch(() => null);
-      }
-      return data;
-    },
-    enabled: Boolean(bootstrap),
+export default function StudentTimetableAndCalendarScreen() {
+  const router = useRouter();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAppLocale();
+  const [viewMode, setViewMode] = useState<CalendarViewMode>("DAY");
+  const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+
+  const timetable = useStudentTimetable(selectedDate);
+
+  const monthIso = selectedDate.slice(0, 7);
+  const calendarFeed = useQuery({
+    queryKey: ["student", "school-calendar", monthIso],
+    queryFn: ({ signal }) =>
+      mobileApi.get<{
+        items?: Array<{
+          id: string;
+          source: string;
+          title: string;
+          category: string;
+          startAt: string;
+          endAt?: string | null;
+          venue?: string | null;
+        }>;
+      }>(buildQueryPath(MOBILE_ENDPOINTS.studentCalendar, { month: monthIso }), { signal }),
   });
 
-  useEffect(() => {
-    if (query.isError && bootstrap) {
-      void readSafeOfflineCache<TimetablePayload>({
-        category: "timetable_non_sensitive",
-        schoolId: bootstrap.school.id,
-        userId: bootstrap.user.id,
-      }).then((cached) => {
-        if (cached) setOfflineFallback(cached);
-      });
-    }
-  }, [query.isError, bootstrap]);
-
-  const effectiveData = query.data ?? offlineFallback?.data ?? null;
-
-  const toAgenda = (
-    items: TimetablePayload["slots"] | undefined,
-  ) =>
-    (items ?? []).map((slot) => ({
-      id: slot.id,
-      weekday: slot.weekday,
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-      title: slot.subjectName,
-      subtitle: slot.teacherName,
-      location: slot.classroomCode ? `Room ${slot.classroomCode}` : null,
-      isHighlight: Boolean(slot.isSubstitute),
-      badgeText: slot.isSubstitute ? "Substitute" : undefined,
-    }));
+  const selectedDayObj = useMemo(() => {
+    const match = timetable.data?.weekDays.find((d) => d.date === selectedDate);
+    if (match) return match;
+    if (!timetable.data) return null;
+    return {
+      date: timetable.data.date,
+      weekday: timetable.data.weekday,
+      isHoliday: timetable.data.isHoliday,
+      holidayTitle: timetable.data.holidayTitle,
+      isWeekend: timetable.data.isWeekend,
+      slots: timetable.data.slots,
+      examSchedules: timetable.data.examSchedules,
+    };
+  }, [timetable.data, selectedDate]);
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
+      refreshing={timetable.isRefetching || calendarFeed.isRefetching}
+      onRefresh={() => {
+        void timetable.refetch();
+        void calendarFeed.refetch();
+      }}
+      banner={<NetworkStatusBanner />}
       header={
-        <AppHeader
+        <ScreenHeader
           title={t("Timetable")}
-          subtitle={[effectiveData?.className, effectiveData?.sectionName].filter(Boolean).join(" • ") || undefined}
+          subtitle={
+            timetable.data
+              ? `${timetable.data.date} · ${timetable.data.timezone}`
+              : undefined
+          }
           showBack
         />
       }
     >
-      {offlineFallback && !query.data ? (
-        <Toast
-          message={`Cached schedule (${new Date(offlineFallback.storedAt).toLocaleTimeString()})`}
-          tone="warning"
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+        <View style={{ flexDirection: "row", gap: spacing.xs }}>
+          <FilterChip label={t("Day")} selected={viewMode === "DAY"} onPress={() => setViewMode("DAY")} />
+          <FilterChip label={t("Week")} selected={viewMode === "WEEK"} onPress={() => setViewMode("WEEK")} />
+          <FilterChip label={t("Calendar")} selected={viewMode === "EVENTS"} onPress={() => setViewMode("EVENTS")} />
+        </View>
+        <BaseButton
+          label={t("Today")}
+          variant="outline"
+          compact
+          onPress={() => setSelectedDate(new Date().toISOString().slice(0, 10))}
         />
-      ) : null}
+      </View>
 
-      {query.isLoading && !effectiveData ? (
+      {/* Day strip */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+        <BaseButton
+          label="<"
+          variant="outline"
+          compact
+          accessibilityLabel="Previous week"
+          onPress={() => setSelectedDate(addDaysIso(selectedDate, -7))}
+        />
+        <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, justifyContent: "center" }}>
+          {(timetable.data?.weekDays ?? []).map((day) => {
+            const wd = WEEKDAY_SHORT[day.weekday];
+            const label = `${wd ? t(wd) : ""} ${day.date.slice(8, 10)}`;
+            return (
+              <FilterChip
+                key={day.date}
+                label={label}
+                selected={day.date === selectedDate}
+                onPress={() => setSelectedDate(day.date)}
+              />
+            );
+          })}
+        </View>
+        <BaseButton
+          label=">"
+          variant="outline"
+          compact
+          accessibilityLabel="Next week"
+          onPress={() => setSelectedDate(addDaysIso(selectedDate, 7))}
+        />
+      </View>
+
+      {timetable.isLoading ? (
         <TimetableSkeleton />
-      ) : !effectiveData ? (
-        <ApiQueryErrorState
-          error={query.error}
-          onRetry={() => void query.refetch()}
-          onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
-        />
-      ) : effectiveData.slots.length === 0 && !effectiveData.weeklySlots?.length ? (
-        <EmptyState title={t("No classes today")} />
+      ) : timetable.error ? (
+        <ErrorState message={toConciseErrorMessage(timetable.error)} onRetry={() => void timetable.refetch()} />
+      ) : viewMode === "DAY" ? (
+        <View style={{ gap: spacing.md }}>
+          {selectedDayObj?.examSchedules && selectedDayObj.examSchedules.length > 0 ? (
+            <View style={{ gap: spacing.xs }}>
+              <SectionHeader title={t("Examination Timetable")} />
+              <SurfaceGroup>
+                {selectedDayObj.examSchedules.map((ex, idx, arr) => (
+                  <ListRow
+                    key={ex.id}
+                    title={`${ex.subjectName} (${ex.examinationName})`}
+                    subtitle={`${formatMinutesAsClock(ex.startMinute)}–${formatMinutesAsClock(ex.endMinute)}${ex.roomCode ? ` · ${ex.roomCode}` : ""}`}
+                    leading={<GraduationCap size={18} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />}
+                    trailing={<StatusIndicator label={t("Examinations")} tone="warning" />}
+                    showChevron
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => router.push("/(student)/examinations")}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
+          {selectedDayObj?.isHoliday ? (
+            <EmptyState
+              title={t("School closed today")}
+              description={selectedDayObj.holidayTitle ?? t("Holiday")}
+            />
+          ) : selectedDayObj?.isWeekend ? (
+            <EmptyState title={t("Weekend break")} description={t("No classes scheduled")} />
+          ) : selectedDayObj && selectedDayObj.slots.length > 0 ? (
+            <TimetableAgendaList
+              slots={selectedDayObj.slots}
+              onSelectSlot={(slot) => {
+                if (slot.subjectId) {
+                  router.push(`/(student)/subjects/${slot.subjectId}`);
+                }
+              }}
+            />
+          ) : (
+            <EmptyState title={t("No classes scheduled")} description={selectedDate} />
+          )}
+        </View>
+      ) : viewMode === "WEEK" ? (
+        <View style={{ gap: spacing.md }}>
+          {(timetable.data?.weekDays ?? []).map((day) => {
+            const label = `${WEEKDAY_SHORT[day.weekday] ?? ""} · ${day.date}`;
+            return (
+              <View key={day.date} style={{ gap: spacing.xs }}>
+                <SectionHeader title={label} />
+                {day.isHoliday ? (
+                  <SurfaceGroup>
+                    <ListRow title={t("Holiday")} subtitle={day.holidayTitle ?? undefined} showDivider={false} />
+                  </SurfaceGroup>
+                ) : day.slots.length > 0 ? (
+                  <TimetableAgendaList
+                    slots={day.slots}
+                    onSelectSlot={(slot) =>
+                      slot.subjectId ? router.push(`/(student)/subjects/${slot.subjectId}`) : undefined
+                    }
+                  />
+                ) : (
+                  <SurfaceGroup>
+                    <ListRow
+                      title={day.isWeekend ? t("Weekend break") : t("No classes scheduled")}
+                      showDivider={false}
+                    />
+                  </SurfaceGroup>
+                )}
+              </View>
+            );
+          })}
+        </View>
       ) : (
-        <ScheduleCalendar
-          todayItems={toAgenda(effectiveData.slots)}
-          weeklyItems={toAgenda(effectiveData.weeklySlots)}
-          emptyDayLabel={t("No classes today")}
-        />
+        <View style={{ gap: spacing.sm }}>
+          <SectionHeader title={`${t("Academic Calendar")} · ${monthIso}`} />
+          {calendarFeed.isLoading ? (
+            <TimetableSkeleton />
+          ) : calendarFeed.error ? (
+            <ErrorState message={toConciseErrorMessage(calendarFeed.error)} onRetry={() => void calendarFeed.refetch()} />
+          ) : (calendarFeed.data?.items?.length ?? 0) > 0 ? (
+            <SurfaceGroup>
+              {calendarFeed.data!.items!.map((item, idx, arr) => (
+                <ListRow
+                  key={item.id}
+                  title={item.title}
+                  subtitle={`${item.category} · ${item.startAt.slice(0, 10)}${item.venue ? ` · ${item.venue}` : ""}`}
+                  leading={<CalendarIcon size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  trailing={<StatusIndicator label={item.category} tone="neutral" showIcon={false} />}
+                  showDivider={idx < arr.length - 1}
+                />
+              ))}
+            </SurfaceGroup>
+          ) : (
+            <EmptyState title={t("No upcoming events this month")} />
+          )}
+        </View>
       )}
     </AppScreen>
   );

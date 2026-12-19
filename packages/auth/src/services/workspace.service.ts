@@ -35,6 +35,37 @@ export interface UserActiveSessionSummary {
   isCurrent: boolean;
 }
 
+const globalForAuthWorkspace = globalThis as typeof globalThis & {
+  arclivoAuthWorkspace?: { connectionString: string; prisma: PrismaClient };
+};
+
+function getSharedAuthWorkspacePrisma(): PrismaClient | null {
+  const env = getServerEnv();
+  if (!env.AUTH_RESOLVER_DATABASE_URL) {
+    return null;
+  }
+  const existing = globalForAuthWorkspace.arclivoAuthWorkspace;
+  if (existing?.connectionString === env.AUTH_RESOLVER_DATABASE_URL) {
+    return existing.prisma;
+  }
+  const pool = new Pool({
+    connectionString: env.AUTH_RESOLVER_DATABASE_URL,
+    max: 5,
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 30_000,
+    options: "-c timezone=UTC",
+  });
+  pool.on("error", () => {
+    console.error("Auth workspace pool encountered a client error.");
+  });
+  const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+  globalForAuthWorkspace.arclivoAuthWorkspace = {
+    connectionString: env.AUTH_RESOLVER_DATABASE_URL,
+    prisma,
+  };
+  return prisma;
+}
+
 function getAuthPrisma(): PrismaClient | null {
   const env = getServerEnv();
   if (!env.AUTH_RESOLVER_DATABASE_URL) {
@@ -56,65 +87,61 @@ export async function listUserSchoolWorkspacesByUserId(
   userId: string,
   currentSchoolId: string | null,
 ): Promise<AvailableSchoolWorkspace[]> {
-  const prisma = getAuthPrisma();
+  const prisma = getSharedAuthWorkspacePrisma();
   if (!prisma) return [];
-  try {
-    const now = new Date();
-    const memberships = await prisma.schoolMembership.findMany({
-      where: {
-        userId,
-        status: "ACTIVE",
-        school: { status: { in: ["ACTIVE", "TRIAL", "SUSPENDED"] } },
-      },
-      orderBy: [{ createdAt: "asc" }],
-      select: {
-        id: true,
-        schoolId: true,
-        membershipType: true,
-        status: true,
-        school: {
-          select: {
-            id: true,
-            name: true,
-            schoolCode: true,
-            slug: true,
-            status: true,
-            profile: { select: { logoAssetId: true } },
-          },
-        },
-        roleAssignments: {
-          where: {
-            status: "ACTIVE",
-            startsAt: { lte: now },
-            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-          },
-          select: { role: { select: { displayName: true } } },
+  const now = new Date();
+  const memberships = await prisma.schoolMembership.findMany({
+    where: {
+      userId,
+      status: "ACTIVE",
+      school: { status: { in: ["ACTIVE", "TRIAL", "SUSPENDED"] } },
+    },
+    orderBy: [{ createdAt: "asc" }],
+    select: {
+      id: true,
+      schoolId: true,
+      membershipType: true,
+      status: true,
+      school: {
+        select: {
+          id: true,
+          name: true,
+          schoolCode: true,
+          slug: true,
+          status: true,
+          profile: { select: { logoAssetId: true } },
         },
       },
-    });
+      roleAssignments: {
+        where: {
+          status: "ACTIVE",
+          startsAt: { lte: now },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+        select: { role: { select: { displayName: true } } },
+      },
+    },
+  });
 
-    return memberships.map((m) => ({
-      schoolId: m.school.id,
-      schoolName: m.school.name,
-      schoolCode: m.school.schoolCode,
-      schoolSlug: m.school.slug,
-      schoolStatus: m.school.status,
-      logoAssetId: m.school.profile?.logoAssetId ?? null,
-      membershipId: m.id,
-      membershipType: m.membershipType,
-      membershipStatus: m.status,
-      roleNames: [...new Set(m.roleAssignments.map((r) => r.role.displayName))],
-      isCurrent: m.schoolId === currentSchoolId,
-    }));
-  } finally {
-    await prisma.$disconnect();
-  }
+  return memberships.map((m) => ({
+    schoolId: m.school.id,
+    schoolName: m.school.name,
+    schoolCode: m.school.schoolCode,
+    schoolSlug: m.school.slug,
+    schoolStatus: m.school.status,
+    logoAssetId: m.school.profile?.logoAssetId ?? null,
+    membershipId: m.id,
+    membershipType: m.membershipType,
+    membershipStatus: m.status,
+    roleNames: [...new Set(m.roleAssignments.map((r) => r.role.displayName))],
+    isCurrent: m.schoolId === currentSchoolId,
+  }));
 }
 
 export async function listUserSchoolWorkspaces(
   rawSessionToken: string,
 ): Promise<AvailableSchoolWorkspace[]> {
-  const prisma = getAuthPrisma();
+  const prisma = getSharedAuthWorkspacePrisma();
   if (!prisma) return [];
   try {
     const now = new Date();
@@ -138,10 +165,8 @@ export async function listUserSchoolWorkspaces(
     ) {
       return [];
     }
-    await prisma.$disconnect();
     return listUserSchoolWorkspacesByUserId(current.userId, current.schoolId);
   } catch {
-    await prisma.$disconnect();
     return [];
   }
 }

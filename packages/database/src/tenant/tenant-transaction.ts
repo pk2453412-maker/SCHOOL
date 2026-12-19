@@ -26,9 +26,12 @@ export async function withTenantTransaction<Result>(
   operation: (transaction: Prisma.TransactionClient) => Promise<Result>,
 ): Promise<Result> {
   const validatedContext = tenantContextSchema.parse(context);
-  return prisma.$transaction(async (transaction) => {
-    await applyTenantContext(transaction, validatedContext);
-    await validateTenantResources(transaction, validatedContext);
-    return operation(transaction);
-  });
+  return prisma.$transaction(
+    async (transaction) => {
+      await applyTenantContext(transaction, validatedContext);
+      await validateTenantResources(transaction, validatedContext);
+      return operation(transaction);
+    },
+    { maxWait: 10_000, timeout: 15_000 },
+  );
 }

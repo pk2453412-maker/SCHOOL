@@ -1,294 +1,444 @@
-import React from "react";
-import { View } from "react-native";
+import React, { useMemo } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import {
-  Award,
   Bell,
-  BookCheck,
+  BookOpen,
   Calendar,
-  FileSpreadsheet,
-  Library,
-  Megaphone,
-  QrCode,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  FileText,
+  GraduationCap,
+  Search,
+  Sparkles,
 } from "lucide-react-native";
-import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi } from "@/api/session-client";
 import {
-  AgendaList,
-  ApiQueryErrorState,
   AppScreen,
+  AppText,
   Avatar,
-  DashboardHeader,
   DashboardSkeleton,
   EmptyState,
+  ErrorState,
   ICON_STROKE_WIDTH,
-  IconButton,
   ListRow,
   MetricTile,
+  NetworkStatusBanner,
+  ScreenHeader,
   SectionHeader,
   StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { RoleGuard, WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
-import { homeRouteForRole } from "@/features/workspace/role-routes";
+import { toConciseErrorMessage } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
-import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
+import { useAuthorizedBinaryUri } from "@/features/student/student-storage";
+import { useStudentDashboard } from "@/features/student/student-queries";
+import { formatMinutesAsClock, TimetableAgendaList } from "@/features/student/student-widgets";
 import { useAuthStore } from "@/stores/auth.store";
 
-interface StudentDashboardPayload {
-  profile: {
-    fullName?: string;
-    admissionNumber?: string;
-    className?: string | null;
-    sectionName?: string | null;
-  } | null;
-  todayClasses: Array<{
-    id: string;
-    subjectName: string;
-    startTime: string;
-    endTime: string;
-    teacherName?: string | null;
-    classroomCode?: string | null;
-  }>;
-  pendingHomeworkCount: number;
-  pendingHomework: Array<{
-    id: string;
-    title: string;
-    subjectName?: string | null;
-    dueAt?: string | null;
-  }>;
-  upcomingExaminations: Array<{ id: string; title: string; startDate: string; endDate: string }>;
-  attendanceSummary: {
-    recordedDays: number;
-    presentDays: number;
-    absentDays: number;
-    unmarkedDays: number;
-    percentage: number | null;
-  };
-  publishedResultsCount: number;
-  announcements: Array<{ id: string; title: string; publishedAt?: string | null }>;
-  unreadNotificationCount: number;
-  libraryReminders: Array<{ id: string; title: string; dueAt: string; status: string }>;
+function scheduleBannerMeta(
+  state: string,
+  holidayName: string | null,
+  examName: string | null,
+  t: (k: string) => string,
+) {
+  switch (state) {
+    case "HOLIDAY":
+      return {
+        label: t("School closed today"),
+        detail: holidayName || t("Holiday"),
+        tone: "info" as const,
+      };
+    case "WEEKEND":
+      return {
+        label: t("Weekend break"),
+        detail: t("No classes scheduled"),
+        tone: "neutral" as const,
+      };
+    case "EXAM_PERIOD":
+      return {
+        label: t("Examination period"),
+        detail: examName || t("Upcoming Examinations"),
+        tone: "warning" as const,
+      };
+    case "BEFORE_SCHOOL":
+      return {
+        label: t("Before school hours"),
+        detail: t("Today's Schedule"),
+        tone: "info" as const,
+      };
+    case "IN_SCHOOL":
+      return {
+        label: t("Classes in progress"),
+        detail: t("Today's Schedule"),
+        tone: "accent" as const,
+      };
+    case "AFTER_SCHOOL":
+      return {
+        label: t("Classes finished for today"),
+        detail: t("Today's Schedule"),
+        tone: "success" as const,
+      };
+    default:
+      return {
+        label: t("No classes scheduled"),
+        detail: t("Calendar"),
+        tone: "neutral" as const,
+      };
+  }
 }
 
 export default function StudentHomeScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, radius, spacing, touchTargets } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
-  const activeRole = useAuthStore((s) => s.activeRole);
-  const setActiveRole = useAuthStore((s) => s.setActiveRole);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const { data, isLoading, error, refetch, isRefetching } = useStudentDashboard();
 
-  const allowed = Boolean(bootstrap?.workspaces.availableRoles.includes("STUDENT"));
+  const photoUri = useAuthorizedBinaryUri(data?.profile.photoUrl, Boolean(data?.profile.photoUrl));
 
-  const query = useQuery({
-    queryKey: ["student-dashboard", bootstrap?.school.id, epoch],
-    queryFn: () => mobileApi.get<StudentDashboardPayload>(MOBILE_ENDPOINTS.dashboard("student")),
-    enabled: allowed,
-  });
+  const studentName = data?.profile.name ?? bootstrap?.user.fullName ?? t("Student");
+  const schoolName = data?.profile.schoolName ?? bootstrap?.school.name ?? "School";
+  const classSection = data?.profile.className
+    ? `${data.profile.className}${data.profile.sectionName ? ` · ${data.profile.sectionName}` : ""}`
+    : data?.profile.admissionNumber ?? "";
 
-  if (!bootstrap) return null;
+  const statusMeta = useMemo(
+    () =>
+      data
+        ? scheduleBannerMeta(
+            data.scheduleState,
+            data.todayHolidayName,
+            data.activeExamPeriod?.name ?? null,
+            t,
+          )
+        : null,
+    [data, t],
+  );
 
-  const studentName = query.data?.profile?.fullName ?? bootstrap.user.fullName;
-  const classSubtitle =
-    [query.data?.profile?.className, query.data?.profile?.sectionName].filter(Boolean).join(" • ") ||
-    bootstrap.school.shortName ||
-    bootstrap.school.name;
+  const visibleTodaySlots = useMemo(
+    () => (data?.todayClasses ?? []).filter((s) => !s.isBreak).slice(0, 4),
+    [data?.todayClasses],
+  );
+
+  const headerRight = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Search")}
+        onPress={() => router.push("/(student)/search")}
+        style={{
+          minWidth: touchTargets.iconButtonSize,
+          minHeight: touchTargets.iconButtonSize,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: radius.md,
+        }}
+      >
+        <Search size={19} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Notifications")}
+        onPress={() => router.push("/(shared)/notifications")}
+        style={{
+          minWidth: touchTargets.iconButtonSize,
+          minHeight: touchTargets.iconButtonSize,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: radius.md,
+        }}
+      >
+        <Bell size={19} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+        {(data?.unreadNotificationCount ?? 0) > 0 ? (
+          <View
+            style={[
+              styles.badgeDot,
+              { backgroundColor: colors.error, borderColor: colors.surface },
+            ]}
+          />
+        ) : null}
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Profile")}
+        onPress={() => router.push("/(student)/profile")}
+        style={{ paddingLeft: 2 }}
+      >
+        <Avatar name={studentName} uri={photoUri} size={32} />
+      </Pressable>
+    </View>
+  );
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
+      refreshing={isRefetching}
+      onRefresh={() => void refetch()}
+      banner={<NetworkStatusBanner />}
       header={
-        <DashboardHeader
+        <ScreenHeader
+          pattern="dashboard"
           title={studentName}
-          contextLabel={classSubtitle}
-          rightAction={
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <IconButton
-                accessibilityLabel={t("Notifications")}
-                badgeCount={bootstrap.unreadNotificationCount}
-                icon={<Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
-                onPress={() => router.push("/(shared)/notifications")}
-              />
-              <IconButton
-                accessibilityLabel={t("Profile")}
-                icon={<Avatar name={studentName} size={30} />}
-                onPress={() => router.push("/(student)/profile")}
-              />
-            </View>
-          }
+          subtitle={`${schoolName}${classSection ? ` · ${classSection}` : ""}`}
+          rightAction={headerRight}
         />
       }
     >
-      <WorkspaceSwitcher
-        bootstrap={bootstrap}
-        activeRole={activeRole}
-        onSelectRole={(role) => {
-          setActiveRole(role);
-          router.replace(homeRouteForRole(role, bootstrap) as never);
-        }}
-      />
+      {isLoading ? (
+        <DashboardSkeleton />
+      ) : error || !data ? (
+        <ErrorState
+          title={t("Unable to load dashboard")}
+          message={toConciseErrorMessage(error)}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <View style={{ gap: spacing.lg }}>
+          {/* Context-aware Next Class / Exam / Holiday Focus */}
+          <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.sm }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              {statusMeta ? <StatusIndicator label={statusMeta.label} tone={statusMeta.tone} /> : null}
+              <AppText variant="micro" tone="secondary" tabular>
+                {data.todayDate}
+              </AppText>
+            </View>
 
-      <RoleGuard allowed={allowed}>
-        {query.isLoading ? (
-          <DashboardSkeleton />
-        ) : query.isError ? (
-          <ApiQueryErrorState
-            error={query.error}
-            onRetry={() => void query.refetch()}
-            onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
-          />
-        ) : query.data ? (
-          <View style={{ gap: spacing.xl }}>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <MetricTile
-                label={t("Attendance")}
-                value={
-                  query.data.attendanceSummary.percentage !== null
-                    ? `${query.data.attendanceSummary.percentage}%`
-                    : "—"
+            {data.scheduleState === "EXAM_PERIOD" && data.todayExamSchedules.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/(student)/examinations")}
+                style={{ gap: 4, paddingTop: 2 }}
+              >
+                <AppText variant="sectionTitle">
+                  {data.todayExamSchedules[0]!.subjectName}
+                </AppText>
+                <AppText variant="meta" tone="secondary" tabular>
+                  {formatMinutesAsClock(data.todayExamSchedules[0]!.startMinute)}–
+                  {formatMinutesAsClock(data.todayExamSchedules[0]!.endMinute)}
+                  {data.todayExamSchedules[0]!.roomCode
+                    ? ` · ${data.todayExamSchedules[0]!.roomCode}`
+                    : ""}
+                </AppText>
+              </Pressable>
+            ) : data.nextClass ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  data.nextClass?.subjectId
+                    ? router.push(`/(student)/subjects/${data.nextClass.subjectId}`)
+                    : router.push("/(student)/calendar")
                 }
-                hint={`${query.data.attendanceSummary.presentDays}/${query.data.attendanceSummary.recordedDays} days`}
-                tone="success"
-                onPress={() => router.push("/(student)/attendance")}
-              />
-              <MetricTile
-                label={t("Pending Homework")}
-                value={query.data.pendingHomeworkCount}
-                hint={query.data.pendingHomeworkCount > 0 ? t("Pending") : t("All caught up")}
-                tone={query.data.pendingHomeworkCount > 0 ? "warning" : "primary"}
-                onPress={() => router.push("/(student)/homework")}
-              />
-            </View>
+                style={{ gap: 4, paddingTop: 2 }}
+              >
+                <AppText variant="micro" tone="secondary">
+                  {data.nextClass.isCurrentPeriod ? t("Current period") : t("Up next")}
+                </AppText>
+                <AppText variant="sectionTitle" numberOfLines={1}>
+                  {data.nextClass.subjectName}
+                </AppText>
+                <AppText variant="meta" tone="secondary" tabular>
+                  {data.nextClass.startTime}–{data.nextClass.endTime}
+                  {data.nextClass.teacherName ? ` · ${data.nextClass.teacherName}` : ""}
+                  {data.nextClass.roomCode ? ` · ${data.nextClass.roomCode}` : ""}
+                </AppText>
+              </Pressable>
+            ) : (
+              <View style={{ gap: 2, paddingTop: 2 }}>
+                <AppText variant="rowTitle">{statusMeta?.label}</AppText>
+                <AppText variant="meta" tone="secondary">
+                  {statusMeta?.detail}
+                </AppText>
+              </View>
+            )}
+          </SurfaceGroup>
 
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader
-                title={t("Today's Classes")}
-                actionLabel={t("Calendar")}
-                onActionPress={() => router.push("/(student)/calendar")}
-              />
-              {query.data.todayClasses.length === 0 ? (
-                <EmptyState title={t("No classes today")} />
-              ) : (
-                <AgendaList
-                  items={query.data.todayClasses.map((slot, idx) => ({
-                    id: slot.id,
-                    startTime: slot.startTime,
-                    endTime: slot.endTime,
-                    title: slot.subjectName,
-                    subtitle: slot.teacherName,
-                    location: slot.classroomCode ? `Room ${slot.classroomCode}` : null,
-                    isHighlight: idx === 0,
-                    badgeText: idx === 0 ? t("Next class") : undefined,
-                  }))}
-                />
-              )}
-            </View>
+          {/* Daily Summary Grid */}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            <MetricTile
+              label={t("Today's Classes")}
+              value={(data.todayClasses ?? []).filter((c) => !c.isBreak).length}
+              tone="primary"
+              onPress={() => router.push("/(student)/calendar")}
+            />
+            <MetricTile
+              label={t("Pending Homework")}
+              value={data.pendingHomeworkCount}
+              tone={data.pendingHomeworkCount > 0 ? "warning" : "success"}
+              onPress={() => router.push("/(student)/homework")}
+            />
+            <MetricTile
+              label={t("Attendance")}
+              value={
+                data.attendanceSummary.percentage !== null
+                  ? `${Math.round(data.attendanceSummary.percentage)}%`
+                  : "—"
+              }
+              hint={data.attendanceSummary.todayStatus !== "NOT_MARKED" ? t(data.attendanceSummary.todayStatus) : undefined}
+              tone="accent"
+              onPress={() => router.push("/(student)/attendance")}
+            />
+            <MetricTile
+              label={t("Examinations")}
+              value={data.upcomingExaminations.length}
+              tone="primary"
+              onPress={() => router.push("/(student)/examinations")}
+            />
+          </View>
 
-            {query.data.pendingHomework.length > 0 ? (
-              <View style={{ gap: spacing.sm }}>
-                <SectionHeader
-                  title={t("Pending Homework")}
-                  actionLabel={t("Tasks")}
-                  onActionPress={() => router.push("/(student)/homework")}
+          {/* Today's Timetable Preview */}
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Today's Schedule")}
+              actionLabel={t("Agenda")}
+              onActionPress={() => router.push("/(student)/calendar")}
+            />
+            {visibleTodaySlots.length > 0 ? (
+              <TimetableAgendaList
+                slots={visibleTodaySlots}
+                onSelectSlot={(slot) =>
+                  slot.subjectId
+                    ? router.push(`/(student)/subjects/${slot.subjectId}`)
+                    : router.push("/(student)/calendar")
+                }
+              />
+            ) : (
+              <SurfaceGroup>
+                <ListRow
+                  title={data.todayHolidayName ?? t("No classes scheduled")}
+                  subtitle={t("View weekly timetable and school calendar")}
+                  leading={<Calendar size={18} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+                  showChevron
+                  showDivider={false}
+                  onPress={() => router.push("/(student)/calendar")}
                 />
-                <SurfaceGroup>
-                  {query.data.pendingHomework.slice(0, 4).map((hw, idx, arr) => (
+              </SurfaceGroup>
+            )}
+          </View>
+
+          {/* Important Tasks */}
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Important Tasks")}
+              actionLabel={t("All")}
+              onActionPress={() => router.push("/(student)/homework")}
+            />
+            {data.pendingHomework.length > 0 ? (
+              <SurfaceGroup>
+                {data.pendingHomework.slice(0, 4).map((hw, idx, arr) => {
+                  const isOverdue = Boolean(hw.dueAt && new Date(hw.dueAt).getTime() < Date.now());
+                  return (
                     <ListRow
                       key={hw.id}
                       title={hw.title}
-                      subtitle={[hw.subjectName, hw.dueAt ? `Due ${hw.dueAt.slice(0, 10)}` : null]
-                        .filter(Boolean)
-                        .join(" • ")}
-                      leading={<BookCheck size={17} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />}
-                      trailing={<StatusIndicator label={t("Pending")} tone="warning" showIcon={false} />}
+                      subtitle={`${hw.subject.name}${hw.dueAt ? ` · ${t("Due date")}: ${hw.dueAt.slice(0, 10)}` : ""}`}
+                      leading={
+                        <ClipboardList
+                          size={18}
+                          color={isOverdue ? colors.error : colors.accent}
+                          strokeWidth={ICON_STROKE_WIDTH}
+                        />
+                      }
+                      trailing={
+                        <StatusIndicator
+                          label={isOverdue ? t("Overdue") : t("Upcoming")}
+                          tone={isOverdue ? "error" : "warning"}
+                        />
+                      }
                       showChevron
                       showDivider={idx < arr.length - 1}
-                      onPress={() => router.push(`/(student)/homework/${hw.id}` as never)}
+                      onPress={() => router.push(`/(student)/homework/${hw.id}`)}
                     />
-                  ))}
-                </SurfaceGroup>
-              </View>
-            ) : null}
-
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title={t("Quick Actions")} />
+                  );
+                })}
+              </SurfaceGroup>
+            ) : (
               <SurfaceGroup>
                 <ListRow
-                  title={t("Timetable")}
-                  leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(student)/calendar")}
-                />
-                <ListRow
-                  title={t("Results")}
-                  trailing={
-                    <StatusIndicator label={String(query.data.publishedResultsCount)} tone="accent" showIcon={false} />
-                  }
-                  leading={<Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(student)/results")}
-                />
-                <ListRow
-                  title="Quizzes"
-                  leading={<FileSpreadsheet size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(student)/quizzes")}
-                />
-                <ListRow
-                  title="Library & Transport"
-                  leading={<Library size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  onPress={() => router.push("/(student)/campus")}
-                />
-                <ListRow
-                  title={t("Scan QR / Barcode")}
-                  leading={<QrCode size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
+                  title={t("No pending homework")}
+                  subtitle={t("All caught up")}
+                  leading={<CheckCircle2 size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
                   showDivider={false}
-                  onPress={() => router.push("/(shared)/scanner")}
                 />
               </SurfaceGroup>
-            </View>
-
-            {query.data.upcomingExaminations.length > 0 ? (
-              <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t("Upcoming Examinations")} />
-                <SurfaceGroup>
-                  {query.data.upcomingExaminations.map((ex, idx, arr) => (
-                    <ListRow
-                      key={ex.id}
-                      title={ex.title}
-                      subtitle={`${ex.startDate} – ${ex.endDate}`}
-                      showDivider={idx < arr.length - 1}
-                    />
-                  ))}
-                </SurfaceGroup>
-              </View>
-            ) : null}
-
-            {query.data.announcements.length > 0 ? (
-              <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t("Announcements")} />
-                <SurfaceGroup>
-                  {query.data.announcements.slice(0, 3).map((a, idx, arr) => (
-                    <ListRow
-                      key={a.id}
-                      title={a.title}
-                      leading={<Megaphone size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                      showDivider={idx < arr.length - 1}
-                    />
-                  ))}
-                </SurfaceGroup>
-              </View>
-            ) : null}
+            )}
           </View>
-        ) : null}
-      </RoleGuard>
+
+          {/* Recent Updates & Quick Academic Access */}
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Recent Updates")}
+              actionLabel={t("Notices")}
+              onActionPress={() => router.push("/(student)/notices")}
+            />
+            {data.announcements.length > 0 ? (
+              <SurfaceGroup>
+                {data.announcements.slice(0, 3).map((item, idx, arr) => (
+                  <ListRow
+                    key={item.id}
+                    title={item.title}
+                    subtitle={`${item.category} · ${item.publishedAt.slice(0, 10)}`}
+                    leading={<Sparkles size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    showChevron
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => router.push("/(student)/notices")}
+                  />
+                ))}
+              </SurfaceGroup>
+            ) : (
+              <EmptyState
+                title={t("No new notifications")}
+                description={t("Recent school notices appear here.")}
+              />
+            )}
+          </View>
+
+          {/* Quick Shortcuts */}
+          <SurfaceGroup>
+            <ListRow
+              title={t("Subjects")}
+              subtitle={t("Syllabus, chapters, lessons & study materials")}
+              leading={<BookOpen size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(student)/learning")}
+            />
+            <ListRow
+              title={t("Online Quizzes")}
+              subtitle={t("Timed assessments & practice")}
+              leading={<Clock size={18} color={colors.info} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(student)/quizzes")}
+            />
+            <ListRow
+              title={t("Digital ID Card")}
+              subtitle={t("ID card, report cards & certificates")}
+              leading={<GraduationCap size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(student)/id-card")}
+            />
+            <ListRow
+              title={t("Document Center")}
+              subtitle={t("All authorized PDFs & records")}
+              leading={<FileText size={18} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              showDivider={false}
+              onPress={() => router.push("/(student)/documents")}
+            />
+          </SurfaceGroup>
+        </View>
+      )}
     </AppScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  badgeDot: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+  },
+});

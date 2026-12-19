@@ -15,7 +15,9 @@ import {
 import { buildDemoSchoolSnapshot, demoSchoolConfigs } from "@arclivo/website-builder/templates";
 import { schoolSettingsSchema } from "../src/settings/school-settings";
 
-loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env") });
+if (process.env.QA_ENVIRONMENT !== "isolated-test") {
+  loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env") });
+}
 
 if (process.env.NODE_ENV !== "development" || process.env.ALLOW_DEVELOPMENT_SEED !== "true") {
   throw new Error("Development seed data requires NODE_ENV=development and ALLOW_DEVELOPMENT_SEED=true");

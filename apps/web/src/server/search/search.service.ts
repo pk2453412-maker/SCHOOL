@@ -41,6 +41,8 @@ export type GlobalSearchCategory =
   | "automation"
   | "analytics"
   | "reports"
+  | "library"
+  | "documents"
   | "support"
   | "billing";
 
@@ -159,6 +161,8 @@ const CATEGORY_LABELS: Record<GlobalSearchCategory, string> = {
   automation: "Workflow Automation",
   analytics: "Custom BI Dashboards",
   reports: "Saved Reports & Exports",
+  library: "Library Catalog",
+  documents: "Student Documents",
   support: "Support Tickets",
   billing: "Subscription Invoices",
 };
@@ -288,6 +292,15 @@ export async function executeGlobalErpSearch(options: {
     const singleBranchId =
       workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : null;
     const authorizedBranchIds = workspace.context.authorizedBranchIds;
+    const isSelfStudentActor =
+      workspace.context.roleKeys.includes("STUDENT") &&
+      !perms.has("students.create") &&
+      !perms.has("students.update") &&
+      !perms.has("employees.view") &&
+      !perms.has("users.view") &&
+      !perms.has("attendance.mark") &&
+      !perms.has("school.lms.courses.create") &&
+      !perms.has("school.exams.create");
 
     await withTenantTransaction(
       getPrismaClient(),
@@ -298,6 +311,342 @@ export async function executeGlobalErpSearch(options: {
         actorMembershipId: workspace.context.membershipId,
       },
       async (tx) => {
+        if (isSelfStudentActor) {
+          resultsByCategory.clear();
+          const studentLink = await tx.studentAccountLink.findFirst({
+            where: {
+              schoolId,
+              userId: workspace.context.userId,
+              membershipId: workspace.context.membershipId,
+              status: "ACTIVE",
+            },
+            select: { studentId: true },
+          });
+          if (studentLink) {
+            const rawEnroll = await tx.studentEnrollment.findFirst({
+              where: {
+                schoolId,
+                studentId: studentLink.studentId,
+                status: "ACTIVE",
+                ...(workspace.context.academicSessionId
+                  ? { academicSessionId: workspace.context.academicSessionId }
+                  : {}),
+              },
+              select: {
+                branchId: true,
+                academicSessionId: true,
+                className: true,
+                sectionName: true,
+              },
+              orderBy: { createdAt: "desc" },
+            });
+            const resolvedClass = rawEnroll
+              ? await tx.academicClass.findFirst({
+                  where: {
+                    schoolId,
+                    branchId: rawEnroll.branchId,
+                    academicSessionId: rawEnroll.academicSessionId,
+                    name: rawEnroll.className,
+                  },
+                  select: { id: true },
+                })
+              : null;
+            const enroll =
+              rawEnroll && resolvedClass
+                ? {
+                    branchId: rawEnroll.branchId,
+                    academicSessionId: rawEnroll.academicSessionId,
+                    academicClassId: resolvedClass.id,
+                  }
+                : null;
+            const studentTasks: Array<Promise<void>> = [];
+
+            if (enroll) {
+              // Enrolled Subjects
+              if (!categoryFilter || categoryFilter === "subjects") {
+                studentTasks.push(
+                  tx.subject
+                    .findMany({
+                      where: {
+                        schoolId,
+                        OR: [
+                          { name: { contains: trimmed, mode: "insensitive" } },
+                          { code: { contains: trimmed, mode: "insensitive" } },
+                        ],
+                        studentEnrollments: {
+                          some: {
+                            schoolId,
+                            studentId: studentLink.studentId,
+                          },
+                        },
+                      },
+                      take: perGroupLimit,
+                      select: { id: true, name: true, code: true },
+                    })
+                    .then(async (direct) => {
+                      const list =
+                        direct.length > 0
+                          ? direct
+                          : await tx.subject.findMany({
+                              where: {
+                                schoolId,
+                                OR: [
+                                  { name: { contains: trimmed, mode: "insensitive" } },
+                                  { code: { contains: trimmed, mode: "insensitive" } },
+                                ],
+                                curriculumSubjects: {
+                                  some: {
+                                    schoolId,
+                                    curriculum: {
+                                      schoolId,
+                                      academicClassId: enroll.academicClassId,
+                                    },
+                                  },
+                                },
+                              },
+                              take: perGroupLimit,
+                              select: { id: true, name: true, code: true },
+                            });
+                      for (const s of list) {
+                        pushResult({
+                          id: `subject:${s.id}`,
+                          category: "subjects",
+                          categoryLabel: "Subjects",
+                          title: s.name,
+                          subtitle: s.code,
+                          href: `/(student)/subjects/${s.id}`,
+                          badge: "Subject",
+                        });
+                      }
+                    })
+                    .catch(() => undefined),
+                );
+              }
+
+              // Published Lessons in Student's Class
+              if (!categoryFilter || categoryFilter === "lms") {
+                studentTasks.push(
+                  tx.digitalLesson
+                    .findMany({
+                      where: {
+                        schoolId,
+                        status: "PUBLISHED",
+                        course: {
+                          status: "PUBLISHED",
+                          academicClassId: enroll.academicClassId,
+                        },
+                        OR: [
+                          { title: { contains: trimmed, mode: "insensitive" } },
+                          { summary: { contains: trimmed, mode: "insensitive" } },
+                        ],
+                      },
+                      take: perGroupLimit,
+                      select: {
+                        id: true,
+                        title: true,
+                        course: { select: { title: true } },
+                      },
+                    })
+                    .then((lessons) => {
+                      for (const l of lessons) {
+                        pushResult({
+                          id: `lesson:${l.id}`,
+                          category: "lms",
+                          categoryLabel: "Lessons",
+                          title: l.title,
+                          subtitle: l.course.title,
+                          href: `/(student)/lessons/${l.id}`,
+                          badge: "Lesson",
+                        });
+                      }
+                    })
+                    .catch(() => undefined),
+                );
+
+                // Published Study Materials in Student's Class
+                studentTasks.push(
+                  tx.learningMaterial
+                    .findMany({
+                      where: {
+                        schoolId,
+                        status: "PUBLISHED",
+                        OR: [
+                          { classroom: { academicClassId: enroll.academicClassId } },
+                          { classroomId: null, branchId: enroll.branchId },
+                        ],
+                        title: { contains: trimmed, mode: "insensitive" },
+                      },
+                      take: perGroupLimit,
+                      select: {
+                        id: true,
+                        title: true,
+                        materialKind: true,
+                        subject: { select: { name: true } },
+                      },
+                    })
+                    .then((mats) => {
+                      for (const m of mats) {
+                        pushResult({
+                          id: `material:${m.id}`,
+                          category: "lms",
+                          categoryLabel: "Study Materials",
+                          title: m.title,
+                          subtitle: `${m.subject?.name ?? "Material"} · ${m.materialKind}`,
+                          href: "/(student)/materials",
+                          badge: m.materialKind,
+                        });
+                      }
+                    })
+                    .catch(() => undefined),
+                );
+
+                // Published Homework for Student's Class
+                studentTasks.push(
+                  tx.assignment
+                    .findMany({
+                      where: {
+                        schoolId,
+                        status: "PUBLISHED",
+                        academicClassId: enroll.academicClassId,
+                        title: { contains: trimmed, mode: "insensitive" },
+                      },
+                      take: perGroupLimit,
+                      select: {
+                        id: true,
+                        title: true,
+                        dueAt: true,
+                        subject: { select: { name: true } },
+                      },
+                    })
+                    .then((hws) => {
+                      for (const h of hws) {
+                        pushResult({
+                          id: `homework:${h.id}`,
+                          category: "lms",
+                          categoryLabel: "Homework",
+                          title: h.title,
+                          subtitle: `${h.subject?.name ?? "Task"}${h.dueAt ? ` · Due ${h.dueAt.toISOString().slice(0, 10)}` : ""}`,
+                          href: `/(student)/homework/${h.id}`,
+                          badge: "Homework",
+                        });
+                      }
+                    })
+                    .catch(() => undefined),
+                );
+              }
+            }
+
+            // Published Notices for Student's Branch
+            if (!categoryFilter || categoryFilter === "notices") {
+              studentTasks.push(
+                  tx.schoolNotice
+                  .findMany({
+                    where: {
+                      schoolId,
+                      status: "APPROVED",
+                      isVisible: true,
+                      archivedAt: null,
+                      ...(enroll
+                        ? { OR: [{ branchId: null }, { branchId: enroll.branchId }] }
+                        : {}),
+                      OR: [
+                        { title: { contains: trimmed, mode: "insensitive" } },
+                        { summary: { contains: trimmed, mode: "insensitive" } },
+                      ],
+                    },
+                    take: perGroupLimit,
+                    select: { id: true, title: true, summary: true, category: true },
+                  })
+                  .then((notices) => {
+                    for (const n of notices) {
+                      pushResult({
+                        id: `notice:${n.id}`,
+                        category: "notices",
+                        categoryLabel: "Notices",
+                        title: n.title,
+                        subtitle: n.summary,
+                        href: "/(student)/notices",
+                        badge: n.category,
+                      });
+                    }
+                  })
+                  .catch(() => undefined),
+              );
+            }
+
+            // Library Books Catalog (school/branch scoped)
+            if (!categoryFilter || categoryFilter === "library") {
+              studentTasks.push(
+                tx.libraryBookTitle
+                  .findMany({
+                    where: {
+                      schoolId,
+                      OR: [
+                        { title: { contains: trimmed, mode: "insensitive" } },
+                        { subtitle: { contains: trimmed, mode: "insensitive" } },
+                      ],
+                    },
+                    take: perGroupLimit,
+                    select: {
+                      id: true,
+                      title: true,
+                      subtitle: true,
+                      recommendedGrade: true,
+                    },
+                  })
+                  .then((books) => {
+                    for (const b of books) {
+                      pushResult({
+                        id: `book:${b.id}`,
+                        category: "library",
+                        categoryLabel: "Library Books",
+                        title: b.title,
+                        subtitle: b.subtitle ?? b.recommendedGrade ?? "Library Catalog",
+                        href: "/(student)/campus",
+                        badge: "Library",
+                      });
+                    }
+                  })
+                  .catch(() => undefined),
+              );
+            }
+
+            // Own Student Documents only
+            if (!categoryFilter || categoryFilter === "documents") {
+              studentTasks.push(
+                tx.studentDocument
+                  .findMany({
+                    where: {
+                      schoolId,
+                      studentId: studentLink.studentId,
+                      title: { contains: trimmed, mode: "insensitive" },
+                    },
+                    take: perGroupLimit,
+                    select: { id: true, title: true, category: true, fileAssetId: true },
+                  })
+                  .then((docs) => {
+                    for (const d of docs) {
+                      pushResult({
+                        id: `doc:${d.id}`,
+                        category: "documents",
+                        categoryLabel: "Documents",
+                        title: d.title,
+                        subtitle: d.category,
+                        href: "/(student)/documents",
+                        badge: d.category,
+                      });
+                    }
+                  })
+                  .catch(() => undefined),
+              );
+            }
+
+            await Promise.all(studentTasks);
+          }
+          perms.clear();
+          return;
+        }
+
         const tasks: Array<Promise<void>> = [];
 
         // Users

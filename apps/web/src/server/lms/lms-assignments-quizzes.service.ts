@@ -366,11 +366,36 @@ export async function listAssignments(
           subject: { select: { id: true, name: true, code: true } },
           academicClass: { select: { id: true, name: true } },
           rubric: { include: { criteria: { orderBy: { displayOrder: "asc" } } } },
+          attachments: {
+            include: {
+              fileAsset: {
+                select: { id: true, originalFilename: true, mimeType: true, sizeBytes: true },
+              },
+            },
+          },
           ...(scope.selfStudentId
             ? {
                 submissions: {
                   where: { studentId: scope.selfStudentId },
-                  include: { grade: true, feedbacks: { where: { isPublished: true } } },
+                  include: {
+                    attachments: {
+                      include: {
+                        fileAsset: {
+                          select: { id: true, originalFilename: true, mimeType: true, sizeBytes: true },
+                        },
+                      },
+                    },
+                    grade: true,
+                    feedbacks: {
+                      where: { isPublished: true },
+                      include: {
+                        fileAsset: {
+                          select: { id: true, originalFilename: true, mimeType: true, sizeBytes: true },
+                        },
+                      },
+                      orderBy: { createdAt: "desc" },
+                    },
+                  },
                 },
               }
             : {
@@ -380,6 +405,26 @@ export async function listAssignments(
         orderBy: [{ dueAt: "asc" }],
         take: 100,
       });
+      const accessModeStr: string = scope.accessMode;
+      if (accessModeStr === "SELF_STUDENT" || accessModeStr === "LINKED_GUARDIAN") {
+        return rows.map((row) => {
+          const rowWithSubs = row as unknown as {
+            submissions?: Array<{ grade?: { gradeStatus?: string; isFeedbackPublished?: boolean } | null }>;
+          };
+          return {
+            ...row,
+            submissions: Array.isArray(rowWithSubs.submissions)
+              ? rowWithSubs.submissions.map((sub) => ({
+                  ...sub,
+                  grade:
+                    sub.grade && (sub.grade.gradeStatus === "PUBLISHED" || sub.grade.isFeedbackPublished)
+                      ? sub.grade
+                      : null,
+                }))
+              : [],
+          };
+        });
+      }
       return rows;
     },
     options?.forcePersonalAccess

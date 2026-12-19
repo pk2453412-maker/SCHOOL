@@ -289,7 +289,7 @@ export async function verifyPostgresIsolation(env = process.env) {
     await client.connect();
     const result = await client.query(
       "SELECT current_database() AS database_name, current_user AS login_name, " +
-        "inet_server_addr()::text AS server_address, roles.rolsuper AS is_superuser, " +
+        "host(inet_server_addr()) AS server_address, roles.rolsuper AS is_superuser, " +
         "roles.rolbypassrls AS bypasses_rls, marker.marker AS environment_marker, " +
         "marker.instance_id AS instance_id " +
         "FROM pg_roles AS roles " +

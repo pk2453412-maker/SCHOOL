@@ -17,6 +17,7 @@ import {
 } from "@arclivo/storage";
 import {
   authorizeSchoolPermissionInTransaction,
+  getEffectiveSchoolAuthorizationSummaryInTransaction,
   type VerifiedSchoolActor,
 } from "@arclivo/permissions/server";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
@@ -51,6 +52,8 @@ export interface AttendanceTransactionScope {
   branchScopeMode: "SINGLE_BRANCH" | "ALL_AUTHORIZED";
   activeAcademicSessionId: string | null;
   timezone: string;
+  accessMode: "STAFF" | "SELF_STUDENT" | "LINKED_GUARDIAN";
+  selfStudentId: string | null;
   verifiedGuardianStudentIds: string[];
 }
 
@@ -63,6 +66,7 @@ export async function runAttendanceTransaction<T>(
     ignoreWorkspaceBranchCookie?: boolean;
     requireFeatureKey?: "attendance" | "hr";
     forceGuardianStudentAccess?: boolean;
+    allowSelfStudentAccess?: boolean;
   },
 ): Promise<T> {
   const actor = await getVerifiedSchoolActor();
@@ -155,6 +159,65 @@ export async function runAttendanceTransaction<T>(
       );
     }
 
+    const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
+    const matchingGrants = summary.grants.filter((grant) => permList.includes(grant.permissionKey));
+    const hasStaffOrAssignedGrant =
+      !options?.forceGuardianStudentAccess &&
+      matchingGrants.some((grant) => grant.scopes.some((s) => s !== "OWN" && s !== "LINKED"));
+    const hasLinkedOnlyGrant =
+      options?.forceGuardianStudentAccess ||
+      (!hasStaffOrAssignedGrant &&
+        matchingGrants.some((grant) => grant.scopes.includes("LINKED")));
+
+    let selfStudentId: string | null = null;
+    let isEmployeeSelf = false;
+    if (!hasStaffOrAssignedGrant && !hasLinkedOnlyGrant) {
+      const [studentLink, empLink] = await Promise.all([
+        tx.studentAccountLink.findFirst({
+          where: {
+            schoolId,
+            userId: actorId,
+            membershipId: actorMembershipId,
+            status: "ACTIVE",
+          },
+          select: { studentId: true },
+        }),
+        tx.employeeAccountLink.findFirst({
+          where: {
+            schoolId,
+            userId: actorId,
+            membershipId: actorMembershipId,
+            status: "ACTIVE",
+          },
+          select: { employeeId: true },
+        }),
+      ]);
+      selfStudentId = studentLink?.studentId ?? null;
+      isEmployeeSelf = Boolean(empLink?.employeeId);
+      if (selfStudentId && !options?.allowSelfStudentAccess) {
+        throw new AttendanceServiceError(
+          "Self-service student accounts must use student attendance endpoints.",
+          403,
+          "FORBIDDEN",
+        );
+      }
+      if (!selfStudentId && !isEmployeeSelf) {
+        throw new AttendanceServiceError(
+          "You do not have permission to access this attendance resource.",
+          403,
+          "FORBIDDEN",
+        );
+      }
+    }
+
+    const accessMode: AttendanceTransactionScope["accessMode"] = hasStaffOrAssignedGrant
+      ? "STAFF"
+      : hasLinkedOnlyGrant
+        ? "LINKED_GUARDIAN"
+        : isEmployeeSelf
+          ? "STAFF"
+          : "SELF_STUDENT";
+
     if (options?.requestedBranchId) {
       const allowedBranch =
         workspace.hasSchoolWideAccess ||
@@ -198,6 +261,8 @@ export async function runAttendanceTransaction<T>(
       branchScopeMode: workspace.branchScopeMode,
       activeAcademicSessionId: workspace.academicSessionId,
       timezone: workspace.timezone,
+      accessMode,
+      selfStudentId,
       verifiedGuardianStudentIds,
     };
 

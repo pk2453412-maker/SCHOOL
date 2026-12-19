@@ -593,7 +593,6 @@
 519. Resolve marketing canonicals and social metadata from the configured `APP_URL`; do not substitute an unapproved production domain.
 520. Use fictional, isolated datasets in marketing demonstrations; never connect them to or mutate live school tenants.
 521. Preserve operational routing, authentication, authorization, tenant isolation, and individual school sites while changing public marketing routes.
-<<<<<<< HEAD
 522. Run every test that can mutate persistent records against the dedicated QA database, with its database marker and restricted runtime login verified before execution; never use production or the ordinary development database.
 523. Treat NODE_ENV and loopback hosts as insufficient proof of test isolation. Validate the explicit QA environment, database name, port, allowed host, server address, database marker, instance ID, and login privileges.
 524. Keep QA PostgreSQL, Redis, file storage, browser artifacts, and queue names isolated; never connect QA tests to production delivery, payment, DNS, publication, or build providers.
@@ -614,18 +613,16 @@
 536. For reproducible defects, add a stable regression test, make a focused repair, rerun the affected test, and report whether the defect is in QA tooling or application behavior.
 537. Report route, role, interaction, form, API, persistence, workflow, and permission coverage separately; do not combine them into a misleading coverage percentage.
 538. Do not claim Phase 2 acceptance or begin Phase 3 while required role accounts, authenticated route checks, database operations, or connected workflow assertions remain blocked.
-=======
 
 ## Phase 3 — Visual and document QA rules
 
-522. Run stateful QA only after `pnpm qa:isolation:verify` has checked the live test database runtime role, isolated Redis DB, `storage/qa`, and loopback application origin; `localhost`, `NODE_ENV`, or a user-set flag alone is not isolation proof.
-523. Require a fresh isolation attestation for visual browser scenarios, and block runs whose database configuration, app origin, runtime role, storage root, or Redis DB does not match the verified QA environment.
-524. Keep all visual and document test records fictional; do not query production records, issue real certificates, change real payroll/finance records, publish customer websites, or write production file storage during QA.
-525. Record every discovered route/template/section combination as passed, failed, blocked, or unlinked; never report unexecuted combinations as passed or count missing baselines as visual matches.
-526. Keep screenshots and generated document evidence under `artifacts/qa/`; do not overwrite approved baselines during normal runs. Promote only an individually reviewed candidate with a recorded approver and reason.
-527. Store the screenshot environment, browser, OS, viewport, DPR, theme, locale, fixture version, source revision, comparison threshold, and evidence references with every visual result.
-528. Use the layout inspector for measured overflow, clipping, image, and actionable-control overlap findings; allow only narrow documented exceptions for intentional scroll regions and overlays.
-529. Generate PDFs and PNGs through the actual document renderers with fictional records, verify file structure and physical dimensions, and do not claim QR correctness until a decoder has verified the encoded value.
-530. Do not run existing authenticated E2E harnesses against the root environment until the QA isolation guard and role fixtures have been verified. Keep the separate external sales application out of scope.
-531. Complete Phase 3 reporting and blockers without starting Phase 4 or adding a QA dashboard.
->>>>>>> 6f3ee75 (test user)
+539. Run stateful QA only after `pnpm qa:isolation:verify` has checked the live test database runtime role, isolated Redis DB, `storage/qa`, and loopback application origin; `localhost`, `NODE_ENV`, or a user-set flag alone is not isolation proof.
+540. Require a fresh isolation attestation for visual browser scenarios, and block runs whose database configuration, app origin, runtime role, storage root, or Redis DB does not match the verified QA environment.
+541. Keep all visual and document test records fictional; do not query production records, issue real certificates, change real payroll/finance records, publish customer websites, or write production file storage during QA.
+542. Record every discovered route/template/section combination as passed, failed, blocked, or unlinked; never report unexecuted combinations as passed or count missing baselines as visual matches.
+543. Keep screenshots and generated document evidence under `artifacts/qa/`; do not overwrite approved baselines during normal runs. Promote only an individually reviewed candidate with a recorded approver and reason.
+544. Store the screenshot environment, browser, OS, viewport, DPR, theme, locale, fixture version, source revision, comparison threshold, and evidence references with every visual result.
+545. Use the layout inspector for measured overflow, clipping, image, and actionable-control overlap findings; allow only narrow documented exceptions for intentional scroll regions and overlays.
+546. Generate PDFs and PNGs through the actual document renderers with fictional records, verify file structure and physical dimensions, and do not claim QR correctness until a decoder has verified the encoded value.
+547. Do not run existing authenticated E2E harnesses against the root environment until the QA isolation guard and role fixtures have been verified. Keep the separate external sales application out of scope.
+548. Complete Phase 3 reporting and blockers without starting Phase 4 or adding a QA dashboard.

@@ -51,6 +51,7 @@ export interface SchoolWorkspaceContext {
   roleKeys: string[];
   roleNames: string[];
   permissions: string[];
+  scopedPermissions: string[];
   schoolWidePermissions: string[];
   enabledFeatures: string[];
   timezone: string;
@@ -486,6 +487,10 @@ export async function resolveSchoolWorkspaceContext(options?: {
           branchScopeMode,
         );
 
+        const scopedPermissions = Array.from(
+          new Set(authSummary.scopedGrants.map((grant) => grant.permissionKey)),
+        );
+
         const hasSchoolWideAccess =
           schoolWidePermissions.size > 0 &&
           (canViewAllBranchesPerm ||
@@ -654,6 +659,7 @@ export async function resolveSchoolWorkspaceContext(options?: {
             roleKeys: authSummary.roleKeys,
             roleNames: authSummary.roleNames,
             permissions: [...permissions],
+            scopedPermissions,
             schoolWidePermissions: [...schoolWidePermissions],
             enabledFeatures: authSummary.enabledFeatures,
             timezone: effectiveTimezone,

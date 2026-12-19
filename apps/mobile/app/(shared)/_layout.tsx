@@ -9,6 +9,7 @@ export default function SharedLayout() {
         <Stack.Screen name="notification-preferences" />
         <Stack.Screen name="document-viewer" />
         <Stack.Screen name="scanner" />
+        <Stack.Screen name="operations" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="security" />
         <Stack.Screen name="offline-queue" />

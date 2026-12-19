@@ -40,7 +40,7 @@ export default function ParentLeaveScreen() {
 
   const query = useQuery({
     queryKey: ["parent-child-leave", selectedChildId, epoch],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       mobileApi.get<{
         categories?: Array<{ id: string; name: string }>;
         applications?: Array<{
@@ -52,6 +52,7 @@ export default function ParentLeaveScreen() {
         }>;
       }>(
         buildQueryPath("/api/v1/school/self-service/parent/leave", { studentId: selectedChildId }),
+        { signal },
       ),
     enabled: Boolean(selectedChildId),
   });

@@ -147,15 +147,21 @@ export async function runCommunicationTransaction<T>(
     const hasSchoolWideAccess = summary.grants.some((g) => g.scopes.includes("SCHOOL"));
 
     let authorized = false;
-    for (const perm of permList) {
-      const decision = await authorizeSchoolPermissionInTransaction(tx, {
-        actor,
-        permission: perm,
-        branchId: options?.requestedBranchId ?? workspace.branchId ?? undefined,
-      });
-      if (decision.allowed) {
-        authorized = true;
-        break;
+    const matchingGrants = summary.grants.filter((g) => permList.includes(g.permissionKey));
+    const hasStaffScopeGrant = matchingGrants.some((g) =>
+      g.scopes.some((s) => s !== "OWN" && s !== "LINKED"),
+    );
+    if (hasStaffScopeGrant) {
+      for (const perm of permList) {
+        const decision = await authorizeSchoolPermissionInTransaction(tx, {
+          actor,
+          permission: perm,
+          branchId: options?.requestedBranchId ?? workspace.branchId ?? undefined,
+        });
+        if (decision.allowed) {
+          authorized = true;
+          break;
+        }
       }
     }
 

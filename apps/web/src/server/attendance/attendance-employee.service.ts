@@ -511,6 +511,28 @@ export async function listAttendanceCorrectionRequests(params?: { branchId?: str
   return runAttendanceTransaction(
     ["attendance.view", "attendance.correct", "attendance.approve"],
     async (tx, scope) => {
+      if (scope.accessMode === "SELF_STUDENT") {
+        if (!scope.selfStudentId) return [];
+        const ownDaily = await tx.studentDailyAttendance.findMany({
+          where: { schoolId: scope.schoolId, studentId: scope.selfStudentId },
+          select: { id: true },
+          take: 400,
+        });
+        const ownIds = ownDaily.map((d) => d.id);
+        return tx.attendanceCorrectionRequest.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            targetDomain: "STUDENT_DAILY",
+            OR: [
+              ...(ownIds.length > 0 ? [{ targetRecordId: { in: ownIds } }] : []),
+              { requestedByUserId: scope.actorId },
+            ],
+            ...(params?.status ? { status: params.status as "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" } : {}),
+          },
+          orderBy: [{ createdAt: "desc" }],
+          take: 100,
+        });
+      }
       const allowed = getAllowedAttendanceBranchFilterList(scope, params?.branchId);
       return tx.attendanceCorrectionRequest.findMany({
         where: {
@@ -522,7 +544,7 @@ export async function listAttendanceCorrectionRequests(params?: { branchId?: str
         take: 100,
       });
     },
-    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params?.branchId },
+    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params?.branchId, allowSelfStudentAccess: true },
   );
 }
 

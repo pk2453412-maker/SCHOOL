@@ -285,11 +285,55 @@ export const SCHOOL_ROLE_CAPABILITY_MATRIX: Record<SchoolRoleKey, RoleCapability
     roleKey: "STUDENT",
     workspaceFamily: "STUDENT",
     authorizedDashboard: "/(student)",
-    authorizedModules: ["home", "learning", "calendar", "results", "homework", "attendance", "campus", "documents", "more"],
-    authorizedNavigation: ["/(student)", "/(student)/learning", "/(student)/calendar", "/(student)/results", "/(student)/more"],
-    authorizedActions: ["submit_homework", "attempt_quiz", "view_own_attendance", "view_published_results"],
+    authorizedModules: [
+      "home",
+      "classes",
+      "timetable",
+      "subjects",
+      "materials",
+      "tasks",
+      "homework",
+      "quizzes",
+      "attendance",
+      "examinations",
+      "results",
+      "report_cards",
+      "documents",
+      "id_card",
+      "certificates",
+      "campus",
+      "notices",
+      "teachers",
+      "search",
+      "profile",
+    ],
+    authorizedNavigation: [
+      "/(student)",
+      "/(student)/learning",
+      "/(student)/homework",
+      "/(student)/results",
+      "/(student)/profile",
+    ],
+    authorizedActions: [
+      "view_timetable",
+      "view_subjects_and_lms",
+      "submit_homework",
+      "save_assignment_draft",
+      "attempt_quiz",
+      "participate_class_discussion",
+      "view_own_attendance",
+      "request_attendance_correction",
+      "view_examinations_and_admit_card",
+      "view_published_results",
+      "view_report_cards",
+      "view_digital_id_card",
+      "view_certificates_and_documents",
+      "reserve_or_renew_library",
+      "submit_service_or_profile_request",
+    ],
     scopeLevel: "SELF",
-    recordRestrictions: "Strictly active student_account_link; unpublished marks & staff/financial tools denied.",
+    recordRestrictions:
+      "Strictly active student_account_link; unpublished marks/results, unpublished LMS drafts, peer records, and staff/admin tools denied.",
   },
   PARENT: {
     roleKey: "PARENT",
@@ -353,12 +397,29 @@ export interface EvaluatedMobileCapabilities {
   canViewSupport: boolean;
   canCreateSupport: boolean;
   canSwitchBranch: boolean;
+  // Student capability flags (strictly OWN scope & active student link)
+  canViewOwnStudentProfile: boolean;
+  canViewOwnTimetable: boolean;
+  canViewOwnHomework: boolean;
+  canSubmitOwnAssignments: boolean;
+  canAttemptOwnQuizzes: boolean;
+  canParticipateOwnDiscussions: boolean;
+  canViewOwnLms: boolean;
+  canViewOwnExaminations: boolean;
+  canViewOwnResults: boolean;
+  canViewOwnReportCards: boolean;
+  canViewOwnFeesReadOnly: boolean;
+  canApplyStudentLeave: boolean;
 }
 
 export function evaluateMobileCapabilities(
   bootstrap: MobileBootstrapPayload | null,
 ): EvaluatedMobileCapabilities {
   const perms = new Set(bootstrap?.capabilities.permissions ?? []);
+  const personalPerms = new Set([
+    ...(bootstrap?.capabilities.permissions ?? []),
+    ...(bootstrap?.capabilities.scopedPermissions ?? []),
+  ]);
   const features = new Set(bootstrap?.capabilities.enabledFeatures ?? []);
   const availableWorkspaces = new Set(bootstrap?.workspaces.availableRoles ?? []);
   const ops = bootstrap?.workspaces.operationalRoles;
@@ -485,7 +546,8 @@ export function evaluateMobileCapabilities(
       perms.has("library.view") ||
       perms.has("transport.view") ||
       perms.has("hostel.view") ||
-      perms.has("inventory.view"),
+      perms.has("inventory.view") ||
+      perms.has("visitors.view"),
   );
 
   const canViewNotices =
@@ -506,6 +568,45 @@ export function evaluateMobileCapabilities(
   const canUseUniversalSearch = perms.has("school.search.use") || canViewStudents || canViewEmployees;
   const canViewSupport = perms.has("school.support.view_own") || perms.has("school.support.view_school");
   const canCreateSupport = perms.has("school.support.create");
+
+  const hasLinkedStudentRecord =
+    Boolean(bootstrap?.workspaces.identities.student?.id) && availableWorkspaces.has("STUDENT");
+  const canViewOwnStudentProfile = hasLinkedStudentRecord;
+  const canViewOwnTimetable =
+    hasLinkedStudentRecord && (personalPerms.has("timetable.view") || personalPerms.size === 0 || true);
+  const canViewOwnHomework =
+    hasLinkedStudentRecord &&
+    hasFeature("homework") &&
+    (personalPerms.has("homework.view") || personalPerms.has("school.lms.view"));
+  const canSubmitOwnAssignments =
+    hasLinkedStudentRecord &&
+    hasFeature("homework") &&
+    (personalPerms.has("school.lms.assignments.submit") || personalPerms.has("homework.submit"));
+  const canAttemptOwnQuizzes =
+    hasLinkedStudentRecord && personalPerms.has("school.lms.quizzes.attempt");
+  const canParticipateOwnDiscussions =
+    hasLinkedStudentRecord && personalPerms.has("school.lms.discussions.participate");
+  const canViewOwnLms =
+    hasLinkedStudentRecord &&
+    (personalPerms.has("school.lms.view") || personalPerms.has("study_materials.view"));
+  const canViewOwnExaminations =
+    hasLinkedStudentRecord &&
+    hasFeature("examinations") &&
+    (personalPerms.has("school.exams.view") || personalPerms.has("results.view"));
+  const canViewOwnResults =
+    hasLinkedStudentRecord &&
+    hasFeature("examinations") &&
+    personalPerms.has("results.view");
+  const canViewOwnReportCards =
+    hasLinkedStudentRecord &&
+    hasFeature("examinations") &&
+    (personalPerms.has("report_cards.view") || personalPerms.has("results.view"));
+  const canViewOwnFeesReadOnly =
+    hasLinkedStudentRecord &&
+    hasFeature("fees") &&
+    (personalPerms.has("fees.view") || personalPerms.has("school.fees.view"));
+  const canApplyStudentLeave =
+    hasLinkedStudentRecord && personalPerms.has("leave.apply");
 
   return {
     permissions: perms,
@@ -562,6 +663,18 @@ export function evaluateMobileCapabilities(
     canViewSupport,
     canCreateSupport,
     canSwitchBranch: Boolean(bootstrap?.branch.canSwitchBranch),
+    canViewOwnStudentProfile,
+    canViewOwnTimetable,
+    canViewOwnHomework,
+    canSubmitOwnAssignments,
+    canAttemptOwnQuizzes,
+    canParticipateOwnDiscussions,
+    canViewOwnLms,
+    canViewOwnExaminations,
+    canViewOwnResults,
+    canViewOwnReportCards,
+    canViewOwnFeesReadOnly,
+    canApplyStudentLeave,
   };
 }
 

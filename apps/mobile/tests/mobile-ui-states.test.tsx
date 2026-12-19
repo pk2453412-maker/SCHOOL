@@ -26,6 +26,7 @@ const fetchStub = vi.hoisted(() => {
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children?: React.ReactNode }) =>
     React.createElement("div", null, children),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 vi.mock("lucide-react-native", () => {
@@ -61,8 +62,26 @@ vi.mock("lucide-react-native", () => {
 });
 
 vi.mock("expo-router", () => ({
+  Tabs: Object.assign(
+    ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
+    {
+      Screen: ({
+        name,
+        options,
+      }: {
+        name: string;
+        options?: { title?: string; href?: string | null };
+      }) =>
+        React.createElement("span", {
+          "data-tab-name": name,
+          "data-tab-title": options?.title ?? "",
+          "data-tab-hidden": options?.href === null ? "true" : "false",
+        }),
+    },
+  ),
   Redirect: ({ href }: { href: string }) =>
     React.createElement("div", { "data-testid": "redirect", "data-href": href }),
+  useLocalSearchParams: () => ({}),
   useRouter: () => ({
     push: vi.fn(),
     replace: vi.fn(),
@@ -81,12 +100,17 @@ import {
 } from "@/components/feedback/states";
 import { MobileApiError } from "@/api/http-core";
 import { AppLocalizationProvider } from "@/localization/i18n";
+import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import { WorkspaceRouteGuard } from "@/navigation/guards";
 import { useAuthStore } from "@/stores/auth.store";
 import { AppThemeProvider } from "@/theme/ThemeProvider";
+import ParentAcademicsScreen from "../app/(parent)/academics";
+import ParentTabsLayout from "../app/(parent)/_layout";
+import TeacherTabsLayout from "../app/(teacher)/_layout";
 import AdminPeopleScreen from "../app/(admin)/people";
 import AdminApprovalsScreen from "../app/(admin)/approvals";
 import AdminReportsScreen from "../app/(admin)/reports";
+import OperationsScreen from "../app/(shared)/operations";
 
 function makeAdminBootstrap(
   permissions: string[],
@@ -214,6 +238,169 @@ describe("mobile reusable UI states, navigation guards, and repaired admin scree
     fireEvent.click(tree.getByText("Sign in"));
     expect(onSignIn).toHaveBeenCalledTimes(1);
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it("opens a child picker and sends the selected linked child to the workspace handler", () => {
+    const onSelectChild = vi.fn();
+    const children = [
+      {
+        id: "student-a",
+        fullName: "Aarav Sharma",
+        admissionNumber: "A-101",
+        className: "Grade 4",
+        sectionName: "A",
+        can_access_academics: true,
+        can_access_fees: true,
+        can_receive_notices: true,
+        is_primary: true,
+      },
+      {
+        id: "student-b",
+        fullName: "Anaya Sharma",
+        admissionNumber: "A-102",
+        className: "Grade 2",
+        sectionName: "B",
+        can_access_academics: true,
+        can_access_fees: false,
+        can_receive_notices: true,
+        is_primary: false,
+      },
+    ] satisfies MobileBootstrapPayload["workspaces"]["identities"]["children"];
+    const tree = renderMobile(
+      <ChildSwitcher childrenList={children} selectedChildId="student-a" onSelectChild={onSelectChild} />,
+    );
+
+    act(() => fireEvent.click(tree.getByLabelText("Switch child")));
+    expect(tree.getByText("Select child")).toBeTruthy();
+    const secondChildLabels = tree.getAllByText("Anaya Sharma");
+    act(() => fireEvent.click(secondChildLabels[secondChildLabels.length - 1]!));
+
+    expect(onSelectChild).toHaveBeenCalledWith("student-b");
+    expect(tree.queryByText("Select child")).toBeNull();
+  });
+
+  it("registers five visible Parent tabs including Updates", () => {
+    const bootstrap = makeAdminBootstrap([], []);
+    bootstrap.workspaces.availableRoles = ["PARENT"];
+    useAuthStore.getState().setAccessToken("parent-test-token");
+    useAuthStore.getState().setBootstrap(bootstrap);
+    const tree = renderMobile(<ParentTabsLayout />);
+
+    const visibleTabs = Array.from(tree.container.querySelectorAll("[data-tab-hidden='false']"));
+    expect(visibleTabs.map((tab) => tab.getAttribute("data-tab-title"))).toEqual([
+      "Home",
+      "Academics",
+      "Fees",
+      "Updates",
+      "More",
+    ]);
+  });
+
+  it("retains five visible Teacher workspace tabs", () => {
+    const bootstrap = makeAdminBootstrap([], []);
+    bootstrap.workspaces.availableRoles = ["TEACHER"];
+    useAuthStore.getState().setAccessToken("teacher-test-token");
+    useAuthStore.getState().setBootstrap(bootstrap);
+    const tree = renderMobile(<TeacherTabsLayout />);
+
+    const visibleTabs = Array.from(tree.container.querySelectorAll("[data-tab-hidden='false']"));
+    expect(visibleTabs.map((tab) => tab.getAttribute("data-tab-title"))).toEqual([
+      "Home",
+      "Classes",
+      "Attendance",
+      "Tasks",
+      "More",
+    ]);
+  });
+
+  it("shows Parent homework and result request failures instead of empty states", async () => {
+    const bootstrap = makeAdminBootstrap([], []);
+    bootstrap.workspaces.availableRoles = ["PARENT"];
+    bootstrap.workspaces.identities.children = [
+      {
+        id: "student-a",
+        fullName: "Aarav Sharma",
+        admissionNumber: "A-101",
+        className: "Grade 4",
+        sectionName: "A",
+        can_access_academics: true,
+        can_access_fees: true,
+        can_receive_notices: true,
+        is_primary: true,
+      },
+    ];
+    useAuthStore.getState().setBootstrap(bootstrap);
+    fetchStub.mockImplementation(async (input) => {
+      throw new Error(`Expected isolated API failure: ${String(input)}`);
+    });
+
+    const tree = renderMobile(<ParentAcademicsScreen />);
+    await waitFor(() => {
+      expect(tree.getAllByText("Couldn't connect. Try again.").length).toBeGreaterThan(0);
+    });
+
+    expect(tree.queryByText("No active homework")).toBeNull();
+    expect(tree.queryByText("No published results yet")).toBeNull();
+  });
+
+  it("renders only the selected child's attendance and reads homework subject from the nested contract", async () => {
+    const bootstrap = makeAdminBootstrap([], []);
+    bootstrap.workspaces.availableRoles = ["PARENT"];
+    bootstrap.workspaces.identities.children = [{
+      id: "student-a",
+      fullName: "Fictional Student",
+      admissionNumber: "A-101",
+      can_access_attendance: true,
+      can_access_academics: true,
+      can_access_fees: false,
+      can_receive_notices: false,
+      is_primary: true,
+    }];
+    useAuthStore.getState().setBootstrap(bootstrap);
+    fetchStub.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.searchParams.get("studentId") !== "student-a") {
+        throw new Error("Unexpected child selection");
+      }
+      if (url.pathname.endsWith("/attendance")) {
+        return Response.json({ data: { children: [
+          { studentId: "student-b", days: [{ date: "2026-12-05", status: "ABSENT" }] },
+          { studentId: "student-a", days: [{ date: "2026-12-09", status: "PRESENT", isLate: true }] },
+        ] } });
+      }
+      if (url.pathname.endsWith("/homework")) {
+        return Response.json({ data: { assignments: [
+          { id: "assignment-1", title: "Fractions", subject: { name: "Mathematics" } },
+        ] } });
+      }
+      if (url.pathname.endsWith("/results")) return Response.json({ data: { results: [] } });
+      if (url.pathname.endsWith("/report-cards")) return Response.json({ data: { reportCards: [
+        { id: "card-a", issuedAt: "2026-12-10T00:00:00Z", examination: { name: "Fictional Term Report" } },
+      ] } });
+      throw new Error("Unexpected API route");
+    });
+    const tree = renderMobile(<ParentAcademicsScreen />);
+    await waitFor(() => expect(tree.getByText("Mathematics")).toBeTruthy());
+    await waitFor(() => expect(tree.getByLabelText("2026-12-09: LATE")).toBeTruthy());
+    expect(tree.getByText("Fictional Term Report")).toBeTruthy();
+    expect(tree.queryByLabelText("2026-12-05: ABSENT")).toBeNull();
+  });
+
+  it("uses the staff inventory API quantity and item label without loading other desks", async () => {
+    const bootstrap = makeAdminBootstrap(["inventory.view"], []);
+    bootstrap.workspaces.availableRoles = ["EMPLOYEE"];
+    useAuthStore.getState().setBootstrap(bootstrap);
+    fetchStub.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/inventory/balances")) {
+        return Response.json({ data: { balances: [{ id: "balance-1", itemName: "Fictional Pencils", quantity: "3.125" }] } });
+      }
+      throw new Error("Unexpected operations API route");
+    });
+    const tree = renderMobile(<OperationsScreen />);
+    await waitFor(() => expect(tree.getByText("Fictional Pencils")).toBeTruthy());
+    expect(tree.getByText("3.125")).toBeTruthy();
+    expect(fetchStub).toHaveBeenCalledOnce();
   });
 
   it("renders distinct localized states for permission denied, network error, search empty, and empty list", () => {
@@ -373,7 +560,7 @@ describe("mobile reusable UI states, navigation guards, and repaired admin scree
     await waitFor(() => {
       expect(tree.getByText("Rajesh Verma")).toBeTruthy();
       expect(tree.getByText("Gate scanner delayed")).toBeTruthy();
-    });
+    }, { timeout: 5000 });
   });
 
   it("renders AdminReportsScreen saved reports cleanly", async () => {

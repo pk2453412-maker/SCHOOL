@@ -29,6 +29,7 @@ import {
   assertExaminationBranchAuthorized,
   assertExaminationStudentScope,
   assertTeacherAssignedToExamSubject,
+  getVerifiedGuardianAcademicStudentIds,
   invalidateExaminationCaches,
   recordExaminationAudit,
   requireUnlockedExaminationSession,
@@ -2154,34 +2155,7 @@ export async function listVerifiedGuardianStudentResults(studentId?: string) {
   return runExaminationsTransaction(
     ["results.view", "school.results.view.linked"],
     async (tx, scope) => {
-      const guardianLink = await tx.guardianAccountLink.findFirst({
-        where: {
-          schoolId: scope.schoolId,
-          userId: scope.actor.userId,
-          membershipId: scope.actorMembershipId,
-          status: "ACTIVE",
-        },
-        select: { guardianId: true },
-      });
-      if (!guardianLink) {
-        throw new ExaminationsServiceError(
-          "No active guardian identity is linked to this membership.",
-          403,
-          "GUARDIAN_LINK_REQUIRED",
-        );
-      }
-
-      const relationships = await tx.studentGuardianRelationship.findMany({
-        where: {
-          schoolId: scope.schoolId,
-          guardianId: guardianLink.guardianId,
-          status: "ACTIVE",
-          verifiedAt: { not: null },
-          canAccessAcademics: true,
-        },
-        select: { studentId: true },
-      });
-      const studentIds = relationships.map((relationship) => relationship.studentId);
+      const studentIds = await getVerifiedGuardianAcademicStudentIds(tx, scope);
       if (parsedStudentId?.success && !studentIds.includes(parsedStudentId.data))
         throw new ExaminationsServiceError(
           "This child is not available through an active guardian academic relationship.",
@@ -2208,7 +2182,11 @@ export async function listVerifiedGuardianStudentResults(studentId?: string) {
         take: 150,
       });
     },
-    { requireFeatureKey: "examinations", allowSuspendedSchoolReadOnly: true },
+    {
+      requireFeatureKey: "examinations",
+      allowSuspendedSchoolReadOnly: true,
+      allowLinkedGuardianAccess: true,
+    },
   );
 }
 

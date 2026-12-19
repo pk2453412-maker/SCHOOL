@@ -111,6 +111,20 @@ export const QA_CHANGE_RULES: readonly QaChangeRule[] = [
     unavailableSuites: ["qa-worker-integration", "qa-api-contracts", "schedule-lifecycle"],
   },
   {
+    id: "mobile-student",
+    matches: [
+      "apps/mobile/app/(student)/",
+      "apps/mobile/src/features/student/",
+      "apps/web/src/app/api/v1/school/self-service/student/",
+      "apps/web/src/server/workspace/student-portal.service.ts",
+    ],
+    modules: ["mobile.student", "students.academics", "students.homework", "students.attendance"],
+    dependencies: ["student record linking", "published content visibility", "submission ownership"],
+    profiles: ["mobile-student"],
+    rationale: "Student mobile changes select the dedicated Student workflow and security regression suite.",
+    unavailableSuites: ["physical-android-device-e2e"],
+  },
+  {
     id: "mobile",
     matches: ["apps/mobile/", "apps/web/src/server/mobile/", "packages/api-client/", "packages/portal-core/"],
     modules: ["mobile.auth", "mobile.directory", "mobile.approvals", "mobile.reports"],

@@ -73,7 +73,7 @@ export default function EmployeeMoreScreen() {
               leading={<Package size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
               showChevron
               showDivider={false}
-              onPress={() => router.push("/(admin)/operations")}
+              onPress={() => router.push("/(shared)/operations")}
             />
           ) : null}
         </SurfaceGroup>

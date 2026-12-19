@@ -35,7 +35,7 @@ export default function ParentMeetingsScreen() {
 
   const query = useQuery({
     queryKey: ["parent-meetings", selectedChildId, epoch],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       mobileApi.get<{
         availableSlots?: Array<{
           id: string;
@@ -49,7 +49,7 @@ export default function ParentMeetingsScreen() {
           startsAt: string;
           status: string;
         }>;
-      }>(buildQueryPath("/api/v1/school/self-service/parent/meetings", { studentId: selectedChildId })),
+      }>(buildQueryPath("/api/v1/school/self-service/parent/meetings", { studentId: selectedChildId }), { signal }),
     enabled: Boolean(selectedChildId),
   });
 

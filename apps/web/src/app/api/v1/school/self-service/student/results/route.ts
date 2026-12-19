@@ -1,14 +1,14 @@
+import { NextRequest } from "next/server";
 import { successResponse } from "@/server/api-response";
-import { listVerifiedOwnStudentResults } from "@/server/examinations/marks-results.service";
 import { handleSchoolApiError } from "@/server/school/api-route-helper";
+import { getOwnStudentResultsWorkspace } from "@/server/workspace/student-portal.service";
 
 export const dynamic = "force-dynamic";
 
-/** The domain service resolves the student identity from the verified session and filters to published results. */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const results = await listVerifiedOwnStudentResults();
-    return successResponse({ results });
+    const academicSessionId = request.nextUrl.searchParams.get("academicSessionId");
+    return successResponse(await getOwnStudentResultsWorkspace(academicSessionId));
   } catch (error) {
     return handleSchoolApiError(error);
   }

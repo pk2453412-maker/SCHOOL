@@ -234,8 +234,27 @@ export async function listInventoryBalances(input: { itemId?: string; warehouseI
   const limit = Math.min(Math.max(input.limit ?? 100, 1), 200);
   return runOperationsTransaction("inventory.view", async (tx, scope) => {
     const visibility = await branchVisibility(tx, scope, "inventory.view");
-    const balances = await tx.inventoryBalance.findMany({ where: { schoolId: scope.schoolId, ...branchWhere(visibility.branchIds, visibility.includeUnassigned), ...(input.itemId ? { itemId: input.itemId } : {}), ...(input.warehouseId ? { warehouseId: input.warehouseId } : {}) }, orderBy: [{ updatedAt: "desc" }], take: limit });
-    return balances.map((balance) => ({ ...balance, quantityMilli: balance.quantityMilli.toString(), quantity: formatQuantityMilli(balance.quantityMilli) }));
+    const scopedWhere = { schoolId: scope.schoolId, ...branchWhere(visibility.branchIds, visibility.includeUnassigned) };
+    const balances = await tx.inventoryBalance.findMany({
+      where: {
+        ...scopedWhere,
+        ...(input.itemId ? { itemId: input.itemId } : {}),
+        ...(input.warehouseId ? { warehouseId: input.warehouseId } : {}),
+      },
+      orderBy: [{ updatedAt: "desc" }],
+      take: limit,
+    });
+    const items = balances.length ? await tx.inventoryItem.findMany({
+      where: { ...scopedWhere, id: { in: [...new Set(balances.map(({ itemId }) => itemId))] } },
+      select: { id: true, name: true },
+    }) : [];
+    const itemNames = new Map(items.map(({ id, name }) => [id, name]));
+    return balances.map((balance) => ({
+      ...balance,
+      itemName: itemNames.get(balance.itemId) ?? null,
+      quantityMilli: balance.quantityMilli.toString(),
+      quantity: formatQuantityMilli(balance.quantityMilli),
+    }));
   });
 }
 

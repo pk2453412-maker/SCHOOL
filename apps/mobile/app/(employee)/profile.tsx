@@ -134,7 +134,7 @@ export default function EmployeeProfileScreen() {
                   title="Campus Operations"
                   leading={<QrCode size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
                   showChevron
-                  onPress={() => router.push("/(admin)/operations")}
+                  onPress={() => router.push("/(shared)/operations")}
                 />
               ) : null}
               <ListRow

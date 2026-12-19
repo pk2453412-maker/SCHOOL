@@ -65,7 +65,7 @@ export default function ParentMessagesScreen() {
         void inboxQuery.refetch();
         void announcementsQ.refetch();
       }}
-      header={<ScreenHeader title={t("Messages")} showBack />}
+      header={<ScreenHeader title={t("Updates")} />}
     >
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
@@ -90,6 +90,12 @@ export default function ParentMessagesScreen() {
         <SectionHeader title="Announcements" />
         {announcementsQ.isLoading ? (
           <ListSkeleton rows={3} />
+        ) : announcementsQ.isError ? (
+          <ApiQueryErrorState
+            error={announcementsQ.error}
+            onRetry={() => void announcementsQ.refetch()}
+            onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
+          />
         ) : announcements.length === 0 ? (
           <EmptyState title="No announcements posted" />
         ) : (

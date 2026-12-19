@@ -56,18 +56,29 @@ export async function getSelfServiceHome() {
             name: string;
             admission_number: string;
             relationship_id: string;
+            class_name: string | null;
+            section_name: string | null;
             can_access_academics: boolean;
             can_access_attendance: boolean;
             can_access_fees: boolean;
             can_access_documents: boolean;
+            can_receive_notifications: boolean;
           }>
         >`
         SELECT s.id::text, s.preferred_display_name AS name, s.admission_number, r.id::text AS relationship_id,
-          r.can_access_academics, r.can_access_attendance, r.can_access_fees, r.can_access_documents
+          e.class_name, e.section_name, r.can_access_academics, r.can_access_attendance,
+          r.can_access_fees, r.can_access_documents, r.can_receive_notifications
         FROM guardian_account_links gl
         JOIN student_guardians g ON g.id = gl.guardian_id AND g.school_id = gl.school_id
         JOIN student_guardian_relationships r ON r.guardian_id = g.id AND r.school_id = g.school_id
         JOIN students s ON s.id = r.student_id AND s.school_id = r.school_id
+        LEFT JOIN LATERAL (
+          SELECT enrollment.class_name, enrollment.section_name FROM student_enrollments enrollment
+          WHERE enrollment.student_id = s.id AND enrollment.school_id = s.school_id
+            AND enrollment.academic_session_id = ${workspace.context.academicSessionId}::uuid
+            AND enrollment.status = 'ACTIVE'
+          ORDER BY enrollment.enrollment_date DESC, enrollment.id DESC LIMIT 1
+        ) e ON true
         WHERE gl.school_id = ${actor.schoolId}::uuid AND gl.user_id = ${actor.userId}::uuid
           AND gl.membership_id = ${actor.membershipId}::uuid AND gl.status = 'ACTIVE'
           AND r.status = 'ACTIVE' AND r.verified_at IS NOT NULL

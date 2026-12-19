@@ -393,10 +393,10 @@ export function ApiQueryErrorState({
 }
 
 export function OfflineBanner({
-  isConnected,
+  isConnected = true,
   isMaintenance = false,
 }: {
-  isConnected: boolean;
+  isConnected?: boolean;
   isMaintenance?: boolean;
 }) {
   const { colors, spacing } = useAppTheme();

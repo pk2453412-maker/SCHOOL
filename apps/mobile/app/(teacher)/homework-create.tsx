@@ -18,6 +18,7 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
+import { validateMarkInput } from "@/features/academics/marks-validation";
 import type { TeacherDashboardPayload } from "./index";
 
 export default function TeacherHomeworkCreateScreen() {
@@ -53,11 +54,16 @@ export default function TeacherHomeworkCreateScreen() {
       setError("Enter a title and instructions.");
       return;
     }
-    const parsedMarks = Number.parseFloat(maxMarks);
-    if (!Number.isFinite(parsedMarks) || parsedMarks <= 0 || parsedMarks > 1000) {
-      setError("Maximum marks must be between 1 and 1000.");
+    const markValidation = validateMarkInput(maxMarks, 1000, "Maximum marks");
+    if (!markValidation.valid || markValidation.value <= 0) {
+      setError(
+        markValidation.valid
+          ? "Maximum marks must be between 1 and 1000."
+          : markValidation.message,
+      );
       return;
     }
+    const parsedMarks = markValidation.value;
 
     setBusy(true);
     try {

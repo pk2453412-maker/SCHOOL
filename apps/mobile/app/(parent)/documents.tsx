@@ -1,7 +1,6 @@
 import React from "react";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
@@ -32,22 +31,26 @@ export default function ParentDocumentsScreen() {
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
+  const child = childrenList.find((item) => item.id === selectedChildId);
+  const canAccessDocuments = Boolean(child && child.can_access_documents !== false);
 
   const query = useQuery({
     queryKey: ["parent-child-docs", selectedChildId, epoch],
-    queryFn: () =>
-      mobileApi.get<{ documents?: ChildDocumentItem[]; items?: ChildDocumentItem[] }>(
-        buildQueryPath("/api/v1/school/self-service/parent/documents", { studentId: selectedChildId }),
+    queryFn: ({ signal }) =>
+      mobileApi.post<{ documents: ChildDocumentItem[] }>(
+        "/api/v1/school/self-service/parent/documents",
+        { studentId: selectedChildId },
+        { signal },
       ),
-    enabled: Boolean(selectedChildId),
+    enabled: canAccessDocuments,
   });
 
-  const docs = query.data?.documents ?? query.data?.items ?? [];
+  const docs = query.data?.documents ?? [];
 
   return (
     <AppScreen
       refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
+      onRefresh={canAccessDocuments ? () => void query.refetch() : undefined}
       header={<ScreenHeader title="Documents" showBack />}
     >
       <ChildSwitcher
@@ -56,7 +59,9 @@ export default function ParentDocumentsScreen() {
         onSelectChild={setSelectedChildId}
       />
 
-      {query.isLoading ? (
+      {!canAccessDocuments ? (
+        <EmptyState title="Document access unavailable" />
+      ) : query.isLoading ? (
         <ListSkeleton rows={4} />
       ) : query.isError ? (
         <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -78,7 +83,7 @@ export default function ParentDocumentsScreen() {
                     pathname: "/(shared)/document-viewer",
                     params: {
                       title: doc.title,
-                      path: `/api/v1/school/self-service/parent/documents/${assetId}?studentId=${encodeURIComponent(selectedChildId ?? "")}`,
+                      path: `/api/v1/school/self-service/parent/documents/${encodeURIComponent(assetId)}`,
                       mimeType: doc.mimeType ?? "application/pdf",
                       sensitive: "1",
                     },

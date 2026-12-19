@@ -9,7 +9,9 @@ import { PrismaClient } from "@arclivo/database/client";
 import { defaultRoleTemplates } from "../registry/role-registry";
 import { permissionRegistry } from "../registry/permission-registry";
 
-loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../../.env") });
+if (process.env.QA_ENVIRONMENT !== "isolated-test") {
+  loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../../.env") });
+}
 
 const connectionString = process.env.DATABASE_MIGRATION_URL;
 if (!connectionString?.startsWith("postgresql://")) {

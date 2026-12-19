@@ -30,7 +30,7 @@ export default function ParentTransportHostelScreen() {
 
   const query = useQuery({
     queryKey: ["parent-transport-hostel", selectedChildId, epoch],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       mobileApi.get<{
         transportHostel: {
           transport: {
@@ -47,7 +47,7 @@ export default function ParentTransportHostelScreen() {
           } | null;
           hostel: { hostelName: string; roomNumber: string; bedCode: string } | null;
         } | null;
-      }>(buildQueryPath(MOBILE_ENDPOINTS.dashboard("parent"), { studentId: selectedChildId })),
+      }>(buildQueryPath(MOBILE_ENDPOINTS.dashboard("parent"), { studentId: selectedChildId }), { signal }),
     enabled: Boolean(selectedChildId),
   });
 

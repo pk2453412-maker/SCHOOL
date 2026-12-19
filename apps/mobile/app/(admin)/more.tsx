@@ -63,6 +63,14 @@ export default function AdminMoreScreen() {
       <View style={{ gap: spacing.sm }}>
         <SectionHeader title={t("School management")} />
         <SurfaceGroup>
+          {bootstrap?.capabilities.permissions.includes("hr.reports.view") ? (
+            <ListRow
+              title={t("Workforce reports")}
+              leading={<Briefcase size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/hr")}
+            />
+          ) : null}
           {caps.canUseUniversalSearch ? (
             <ListRow
               title={t("Universal Search")}

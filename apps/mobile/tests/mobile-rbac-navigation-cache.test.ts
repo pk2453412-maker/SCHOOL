@@ -120,6 +120,8 @@ describe("mobile RBAC capability matrix, route guards, cache epochs, and localiz
     });
     expect(isRouteAuthorizedForSession("/(employee)", librarianBoot, "EMPLOYEE")).toBe(true);
     expect(isRouteAuthorizedForSession("/(admin)/operations", librarianBoot, "EMPLOYEE")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(shared)/operations?desk=librarian", librarianBoot, "EMPLOYEE")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(shared)/operations?desk=librarian", studentBoot, "STUDENT")).toBe(false);
     expect(isRouteAuthorizedForSession("/(admin)/reports", librarianBoot, "EMPLOYEE")).toBe(false);
 
     // School Admin missing advanced-reports feature entitlement is blocked from reports route
@@ -143,6 +145,40 @@ describe("mobile RBAC capability matrix, route guards, cache epochs, and localiz
     // Unauthenticated session only allows invitation activation
     expect(isRouteAuthorizedForSession("/(shared)/settings", null, null)).toBe(false);
     expect(isRouteAuthorizedForSession("/(auth)/activate", null, null)).toBe(true);
+  });
+
+  it("fails closed for unknown Admin and Principal routes", () => {
+    const schoolAdmin = makeBootstrap({
+      workspaces: {
+        ...makeBootstrap().workspaces,
+        availableRoles: ["ADMIN"],
+        roleKeys: ["SCHOOL_ADMIN"],
+        roleNames: ["School Admin"],
+      },
+      capabilities: {
+        ...makeBootstrap().capabilities,
+        permissions: ["students.view", "leave.view", "school.reports.view"],
+      },
+    });
+    expect(isRouteAuthorizedForSession("/(admin)", schoolAdmin, "ADMIN")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(admin)/people", schoolAdmin, "ADMIN")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(admin)/not-registered", schoolAdmin, "ADMIN")).toBe(false);
+
+    const principal = makeBootstrap({
+      workspaces: {
+        ...makeBootstrap().workspaces,
+        availableRoles: ["ADMIN"],
+        roleKeys: ["PRINCIPAL"],
+        roleNames: ["Principal"],
+      },
+      capabilities: {
+        ...makeBootstrap().capabilities,
+        permissions: ["classes.view"],
+      },
+    });
+    expect(isRouteAuthorizedForSession("/(principal)/academics", principal, "ADMIN")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(principal)/not-registered", principal, "ADMIN")).toBe(false);
+    expect(isRouteAuthorizedForSession("/(admin)/not-registered", principal, "ADMIN")).toBe(false);
   });
 
   it("increments workspaceEpoch across role switches, child switches, and session reset to isolate caches", () => {

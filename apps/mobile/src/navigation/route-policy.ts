@@ -19,7 +19,7 @@ export function isRouteAuthorizedForSession(
   bootstrap: MobileBootstrapPayload | null,
   activeRole: MobileWorkspaceRole | null,
 ): boolean {
-  const normalized = pathname.trim();
+  const normalized = pathname.trim().split(/[?#]/, 1)[0];
   if (!bootstrap) {
     return normalized.startsWith("/(auth)/activate");
   }
@@ -32,6 +32,7 @@ export function isRouteAuthorizedForSession(
     return false;
   }
 
+  if (normalized === "/(shared)/operations") return caps.canUseOperationsDesk;
   if (normalized.startsWith("/(shared)") || normalized.startsWith("/(workspace)")) {
     return true;
   }
@@ -41,22 +42,27 @@ export function isRouteAuthorizedForSession(
       return true;
     }
     if (!roles.has("ADMIN") || isPrincipal) return false;
+    if (normalized === "/(admin)" || normalized === "/(admin)/more") return true;
     if (normalized.startsWith("/(admin)/people")) return caps.canViewPeople;
     if (normalized.startsWith("/(admin)/approvals")) return caps.canViewApprovals;
     if (normalized.startsWith("/(admin)/reports")) return caps.canViewReports;
-    return true;
+    return false;
   }
 
   if (normalized.startsWith("/(principal)")) {
     if (!roles.has("ADMIN") || !isPrincipal) return false;
+    if (normalized === "/(principal)" || normalized === "/(principal)/more") return true;
     if (normalized.startsWith("/(principal)/academics")) return caps.canViewAcademics;
     if (normalized.startsWith("/(principal)/approvals")) return caps.canViewApprovals;
     if (normalized.startsWith("/(principal)/reports")) return caps.canViewReports;
-    return true;
+    return false;
   }
 
   if (normalized.startsWith("/(leadership)")) {
     if (!roles.has("ADMIN")) return false;
+    if (normalized === "/(leadership)/hr") {
+      return bootstrap.capabilities.permissions.includes("hr.reports.view");
+    }
     if (normalized.startsWith("/(leadership)/operations") && caps.canUseOperationsDesk) {
       return true;
     }
@@ -83,7 +89,11 @@ export function isRouteAuthorizedForSession(
     return true;
   }
 
-  if (normalized.startsWith("/(student)")) return roles.has("STUDENT");
+  if (normalized.startsWith("/(student)")) {
+    if (!roles.has("STUDENT")) return false;
+    if (normalized.startsWith("/(student)/fees")) return caps.canViewOwnFeesReadOnly;
+    return true;
+  }
   if (normalized.startsWith("/(parent)")) return roles.has("PARENT");
   if (normalized.startsWith("/(teacher)")) return roles.has("TEACHER");
   if (normalized.startsWith("/(employee)")) return roles.has("EMPLOYEE");

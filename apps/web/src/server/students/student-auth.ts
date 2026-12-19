@@ -80,6 +80,17 @@ export async function runStudentTransaction<T>(
     }
 
     const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
+    const matchingGrants = summary.grants.filter((grant) => grant.permissionKey === requiredPermission);
+    const hasStaffStudentScope = matchingGrants.some((grant) =>
+      grant.scopes.some((s) => s !== "OWN" && s !== "LINKED"),
+    );
+    if (!hasStaffStudentScope) {
+      throw new StudentServiceError(
+        "Self-service student and guardian accounts must use scoped portal endpoints.",
+        403,
+        "FORBIDDEN",
+      );
+    }
     const permissions = new Set<string>(summary.grants.map((grant) => grant.permissionKey));
     const authorizedBranchIds = [...new Set(
       summary.grants.map((grant) => grant.branchId).filter((branchId): branchId is string => Boolean(branchId)),

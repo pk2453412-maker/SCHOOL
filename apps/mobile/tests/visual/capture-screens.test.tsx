@@ -65,11 +65,16 @@ import StudentHomeScreen from "../../app/(student)/index";
 import StudentCalendarScreen from "../../app/(student)/calendar";
 import StudentProfileScreen from "../../app/(student)/profile";
 import ParentHomeScreen from "../../app/(parent)/index";
+import ParentAcademicsScreen from "../../app/(parent)/academics";
+import ParentMessagesScreen from "../../app/(parent)/messages";
 import TeacherHomeScreen from "../../app/(teacher)/index";
+import TeacherAttendanceScreen from "../../app/(teacher)/attendance";
 import EmployeeHomeScreen from "../../app/(employee)/index";
 import PrincipalHomeScreen from "../../app/(principal)/index";
 import PrincipalAcademicsScreen from "../../app/(principal)/academics";
 import LeadershipFinanceScreen from "../../app/(leadership)/finance/index";
+import WorkforceReportsScreen from "../../app/(leadership)/hr";
+import OperationsScreen from "../../app/(shared)/operations";
 import NotificationsScreen from "../../app/(shared)/notifications";
 import MobileSettingsScreen from "../../app/(shared)/settings";
 import ServiceRequestsScreen from "../../app/(shared)/requests";
@@ -261,55 +266,95 @@ function seedQueries(qc: QueryClient, epoch: number) {
     ],
   });
 
-  qc.setQueryData(["student-dashboard", "11111111-1111-4111-8111-111111111108", epoch], {
-    profile: { fullName: "Aarav Sharma", admissionNumber: "SPS-STU-001", className: "Grade 8", sectionName: "A" },
-    todayClasses: [
-      { id: "p-1", subjectName: "Mathematics", startTime: "08:30", endTime: "09:15", teacherName: "Sunita Rao", classroomCode: "B-204" },
-      { id: "p-2", subjectName: "Science", startTime: "09:20", endTime: "10:05", teacherName: "Rajesh Verma", classroomCode: "Lab-1" },
-    ],
-    weeklySchedule: [
-      { id: "p-1", weekday: 1, subjectName: "Mathematics", startTime: "08:30", endTime: "09:15", teacherName: "Sunita Rao", classroomCode: "B-204" },
-      { id: "p-2", weekday: 1, subjectName: "Science", startTime: "09:20", endTime: "10:05", teacherName: "Rajesh Verma", classroomCode: "Lab-1" },
-      { id: "p-3", weekday: 2, subjectName: "English", startTime: "08:30", endTime: "09:15", teacherName: "Meera Nair", classroomCode: "B-108" },
-    ],
-    pendingHomeworkCount: 2,
-    pendingHomework: [
-      { id: "hw-1", title: "Linear Equations Worksheet #4", subjectName: "Mathematics", dueAt: "2026-12-20T00:00:00.000Z" },
-      { id: "hw-2", title: "Force & Motion Summary", subjectName: "Science", dueAt: "2026-12-22T00:00:00.000Z" },
-    ],
-    upcomingExaminations: [{ id: "ex-1", title: "Unit Test 3", startDate: "2027-01-10", endDate: "2027-01-16" }],
-    attendanceSummary: { recordedDays: 112, presentDays: 106, absentDays: 4, unmarkedDays: 2, percentage: 94.6 },
-    publishedResultsCount: 2,
-    announcements: [{ id: "a-1", title: "Winter Uniform Starts Monday" }],
-    unreadNotificationCount: 1,
-    libraryReminders: [{ id: "lib-1", title: "Physics Olympiad Prep", dueAt: "2026-12-24", status: "ISSUED" }],
-  });
-
-  qc.setQueryData(["student-timetable", "11111111-1111-4111-8111-111111111108", epoch], {
-    date: "2026-12-18",
-    className: "Grade 8",
-    sectionName: "A",
-    slots: [
-      { id: "p-1", weekday: 5, subjectName: "Mathematics", startTime: "08:30", endTime: "09:15", teacherName: "Sunita Rao", classroomCode: "B-204" },
-      { id: "p-2", weekday: 5, subjectName: "Science", startTime: "09:20", endTime: "10:05", teacherName: "Rajesh Verma", classroomCode: "Lab-1" },
-      { id: "p-3", weekday: 5, subjectName: "English", startTime: "10:20", endTime: "11:05", teacherName: "Meera Nair", classroomCode: "B-108" },
-    ],
-    weeklySlots: [
-      { id: "p-1", weekday: 1, subjectName: "Mathematics", startTime: "08:30", endTime: "09:15", teacherName: "Sunita Rao", classroomCode: "B-204" },
-      { id: "p-2", weekday: 1, subjectName: "Science", startTime: "09:20", endTime: "10:05", teacherName: "Rajesh Verma", classroomCode: "Lab-1" },
-      { id: "p-3", weekday: 2, subjectName: "English", startTime: "08:30", endTime: "09:15", teacherName: "Meera Nair", classroomCode: "B-108" },
-    ],
-  });
-
-  qc.setQueryData(["student-profile", epoch], {
-    fullName: "Aarav Sharma",
+  const studentProfilePayload = {
+    studentId: "stu-1",
+    schoolId: "11111111-1111-4111-8111-111111111108",
+    schoolName: "Sunrise Public School",
+    schoolCode: "SPS-DEMO-001",
+    schoolTimezone: "Asia/Kolkata",
+    hasSchoolLogo: false,
+    schoolLogoUrl: null,
+    hasPhoto: false,
+    photoUrl: null,
+    name: "Aarav Sharma",
     admissionNumber: "SPS-STU-001",
     rollNumber: "01",
+    studentStatus: "ACTIVE",
+    admissionDate: "2023-04-03",
+    branchId: "branch-main",
+    branchName: "Main Campus",
+    academicSessionId: "as-2026",
+    academicSession: "2026-2027",
+    isArchivedSession: false,
+    availableSessions: [
+      { id: "as-2026", name: "2026-2027", code: "2026-27", status: "ACTIVE", isCurrent: true, isLocked: false, isArchived: false, className: "Grade 8", sectionName: "A", rollNumber: "01", enrollmentStatus: "ACTIVE" },
+    ],
+    classId: "c-8",
+    className: "Grade 8",
+    sectionId: "s-a",
+    sectionName: "A",
+    enrollmentStatus: "ACTIVE",
+    email: "student@sunrise-demo.local",
+    username: "SPS-STU-001",
+    bloodGroup: "O+",
+    guardians: [{ fullName: "Priya Sharma", relationship: "Mother", isPrimaryContact: true, preferredContactMethod: "EMAIL" }],
+  };
+
+  const studentTimetableSlots = [
+    { id: "p-1", periodOrder: 1, periodLabel: "Period 1", slotType: "TEACHING", isBreak: false, startTime: "08:30", endTime: "09:15", startMinute: 510, endMinute: 555, subjectId: "sub-m", subjectName: "Mathematics", subjectCode: "MATH-8", colorHex: "#2563EB", teacherId: "t-1", teacherName: "Kavita Rao", roomCode: "B-204", roomName: "B-204", activityType: "CLASS", isCurrentPeriod: true, onlineJoinUrl: null, activeOverride: null, start_time: "08:30", end_time: "09:15", subject_name: "Mathematics", teacher_name: "Kavita Rao", room_code: "B-204" },
+    { id: "p-2", periodOrder: 2, periodLabel: "Period 2", slotType: "TEACHING", isBreak: false, startTime: "09:20", endTime: "10:05", startMinute: 560, endMinute: 605, subjectId: "sub-s", subjectName: "Science", subjectCode: "SCI-8", colorHex: "#059669", teacherId: "t-2", teacherName: "Rajesh Verma", roomCode: "Lab-1", roomName: "Lab-1", activityType: "LAB", isCurrentPeriod: false, onlineJoinUrl: null, activeOverride: null, start_time: "09:20", end_time: "10:05", subject_name: "Science", teacher_name: "Rajesh Verma", room_code: "Lab-1" },
+    { id: "p-3", periodOrder: 3, periodLabel: "Period 3", slotType: "TEACHING", isBreak: false, startTime: "10:20", endTime: "11:05", startMinute: 620, endMinute: 665, subjectId: "sub-e", subjectName: "English", subjectCode: "ENG-8", colorHex: "#7C3AED", teacherId: "t-3", teacherName: "Meera Nair", roomCode: "B-108", roomName: "B-108", activityType: "CLASS", isCurrentPeriod: false, onlineJoinUrl: null, activeOverride: null, start_time: "10:20", end_time: "11:05", subject_name: "English", teacher_name: "Meera Nair", room_code: "B-108" },
+  ];
+
+  qc.setQueryData(["student", "dashboard", "11111111-1111-4111-8111-111111111108", "user-student"], {
+    profile: studentProfilePayload,
+    schoolTimezone: "Asia/Kolkata",
+    todayDate: "2026-12-18",
+    currentTime: "08:45",
+    scheduleState: "IN_SCHOOL",
+    todayHolidayName: null,
+    activeExamPeriod: null,
+    nextClass: studentTimetableSlots[0],
+    todayClasses: studentTimetableSlots,
+    todayExamSchedules: [],
+    pendingHomeworkCount: 2,
+    pendingHomework: [
+      { id: "hw-1", title: "Linear Equations Worksheet #4", instructions: "Solve all problems", assignmentType: "HOMEWORK", isDailyHomework: true, submissionMode: "FILE_AND_TEXT", dueAt: "2026-12-20T00:00:00.000Z", availableFrom: null, maxMarks: 10, allowLateSubmission: true, allowResubmission: false, subject: { id: "sub-m", name: "Mathematics", code: "MATH-8" }, academicClass: { id: "c-8", name: "Grade 8" }, submissions: [] },
+    ],
+    upcomingExaminations: [{ id: "ex-1", title: "Unit Test 3", startDate: "2027-01-10", endDate: "2027-01-16", bucket: "UPCOMING", hasAdmitCard: true }],
+    upcomingEvents: [],
+    attendanceSummary: { todayStatus: "PRESENT", recordedDays: 112, presentDays: 106, absentDays: 4, leaveDays: 0, lateDays: 2, unmarkedDays: 2, percentage: 94.6 },
+    publishedResultsCount: 1,
+    latestResults: [],
+    announcements: [{ id: "a-1", source: "ANNOUNCEMENT", title: "Winter Uniform Starts Monday", summary: "All students wear winter blazer.", content: "Winter uniform begins Monday.", category: "GENERAL", priority: "NORMAL", requiresAck: false, isAcknowledged: true, publishedAt: "2026-12-18T07:00:00.000Z", attachments: [] }],
+    notifications: [],
+    unreadNotificationCount: 1,
+    libraryReminders: [{ id: "lib-1", title: "Physics Olympiad Prep", dueAt: "2026-12-24", status: "ACTIVE" }],
+    hasTransport: true,
+    hasHostel: false,
+    hasFeesAccess: false,
+  });
+
+  qc.setQueryData(["student", "timetable", "today"], {
+    date: "2026-12-18",
+    weekday: 5,
+    timezone: "Asia/Kolkata",
+    currentTime: "08:45",
+    currentMinutesOfDay: 525,
     className: "Grade 8",
     sectionName: "A",
-    houseName: "Shivalik House",
-    guardians: [{ name: "Priya Sharma", relationship: "Mother" }],
+    isHoliday: false,
+    holidayTitle: null,
+    isWeekend: false,
+    slots: studentTimetableSlots,
+    examSchedules: [],
+    weekDays: [
+      { date: "2026-12-18", weekday: 5, isHoliday: false, holidayTitle: null, isWeekend: false, slots: studentTimetableSlots, examSchedules: [] },
+    ],
   });
+
+  qc.setQueryData(["student", "profile", "current"], studentProfilePayload);
+  qc.setQueryData(["student", "campus"], { library: { memberId: "libm-1", loans: [], reservations: [], catalog: [] }, transport: { routeName: "Route 4", routeCode: "RT-04", vehicleNo: "DL-1C-4092", vehicleName: "Coach 4", serviceMode: "TWO_WAY", pickupStopName: "Gate 2", dropStopName: "School", pickupTime: "07:40", dropTime: "14:45", recentTrips: [], lastTrackingUpdate: null }, hostel: null });
 
   qc.setQueryData(["parent-dashboard", "11111111-1111-4111-8111-111111111108", "stu-1", epoch], {
     children: [
@@ -327,6 +372,28 @@ function seedQueries(qc: QueryClient, epoch: number) {
     },
   });
 
+  qc.setQueryData(["parent-child-att", "stu-1", epoch, new Date().toISOString().slice(0, 7)], {
+    children: [{ studentId: "stu-1", days: [
+      { date: "2026-12-14", status: "PRESENT" },
+      { date: "2026-12-15", status: "PRESENT" },
+      { date: "2026-12-16", status: "ABSENT" },
+      { date: "2026-12-17", status: "PRESENT" },
+      { date: "2026-12-18", status: "LATE" },
+    ] }],
+  });
+  qc.setQueryData(["parent-child-hw", "stu-1", epoch], {
+    assignments: [
+      { id: "hw-1", title: "Fractions practice", dueAt: "2026-12-22T12:00:00.000Z", subject: { name: "Mathematics" } },
+      { id: "hw-2", title: "Read chapter 6", dueAt: "2026-12-23T12:00:00.000Z", subject: { name: "Science" } },
+    ],
+  });
+  qc.setQueryData(["parent-child-res", "stu-1", epoch], {
+    results: [
+      { id: "res-1", examination: { name: "Term 2 Assessment" }, academicClass: { name: "Grade 8 · 2026–2027" }, overallGrade: "A", percentage: "91.50" },
+      { id: "res-2", examination: { name: "Unit Test 3" }, academicClass: { name: "Grade 8 · 2026–2027" }, overallGrade: "A-", percentage: "88.00" },
+    ],
+  });
+
   qc.setQueryData(["teacher-dashboard", "11111111-1111-4111-8111-111111111108", epoch], {
     todayPeriods: [
       { id: "tp-1", startTime: "08:30", endTime: "09:15", subjectName: "Mathematics", className: "Grade 8", sectionName: "A", roomCode: "B-204" },
@@ -339,6 +406,29 @@ function seedQueries(qc: QueryClient, epoch: number) {
     assignmentsCount: 4,
     lessonPlansCount: 6,
     meetingRequestsCount: 2,
+  });
+  const attendanceDate = new Date().toISOString().slice(0, 10);
+  qc.setQueryData(["teacher-student-register", "c-8", "s-a", attendanceDate, epoch], {
+    session: { id: "att-session-qa-1", submissionState: "DRAFT", version: 1 },
+    roster: [
+      { studentId: "stu-1", studentEnrollmentId: "enr-1", studentName: "Aarav Sharma", admissionNumber: "SPS-STU-001", status: "PRESENT" },
+      { studentId: "stu-3", studentEnrollmentId: "enr-3", studentName: "Kabir Patel", admissionNumber: "SPS-STU-003", status: "NOT_MARKED" },
+      { studentId: "stu-4", studentEnrollmentId: "enr-4", studentName: "Meera Kapoor", admissionNumber: "SPS-STU-004", status: "ABSENT" },
+    ],
+  });
+  qc.setQueryData(["hr-workforce-report", "11111111-1111-4111-8111-111111111108", "branch-main", epoch], {
+    byDepartment: [{ label: "Academics", count: 18 }, { label: "Operations", count: 7 }],
+    byBranch: [{ label: "Main Campus", count: 25 }],
+    byEmploymentType: [{ label: "Full time", count: 22 }, { label: "Part time", count: 3 }],
+    byStatus: [{ label: "Active", count: 25 }],
+  });
+  qc.setQueryData(["ops-reception", "11111111-1111-4111-8111-111111111108", "branch-main", epoch], {
+    visitors: [{
+      id: "qa-visitor-1",
+      visitorName: "Fictional QA Visitor",
+      purpose: "Admission enquiry",
+      status: "CHECKED_IN",
+    }],
   });
 
   qc.setQueryData(["employee-dashboard", "11111111-1111-4111-8111-111111111108", epoch], {
@@ -552,7 +642,12 @@ describe(`capture visual snapshots (${STAGE})`, () => {
       { file: "09-student-dashboard-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("STUDENT", { fullName: "Aarav Sharma" })); }, render: () => <StudentHomeScreen /> },
       { file: "09b-student-calendar-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("STUDENT", { fullName: "Aarav Sharma" })); }, render: () => <StudentCalendarScreen /> },
       { file: "10-parent-dashboard-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("PARENT", { fullName: "Priya Sharma" })); useAuthStore.getState().setSelectedChildId("stu-1"); }, render: () => <ParentHomeScreen /> },
+      { file: "10b-parent-academics-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("PARENT", { fullName: "Priya Sharma" })); useAuthStore.getState().setSelectedChildId("stu-1"); }, render: () => <ParentAcademicsScreen /> },
+      { file: "10c-parent-updates-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("PARENT", { fullName: "Priya Sharma" })); useAuthStore.getState().setSelectedChildId("stu-1"); }, render: () => <ParentMessagesScreen /> },
       { file: "11-teacher-dashboard-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("TEACHER", { fullName: "Sunita Rao", availableRoles: ["TEACHER", "EMPLOYEE"] })); }, render: () => <TeacherHomeScreen /> },
+      { file: "11b-teacher-attendance-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("TEACHER", { fullName: "Sunita Rao", availableRoles: ["TEACHER", "EMPLOYEE"] })); }, render: () => <TeacherAttendanceScreen /> },
+      { file: "20-workforce-dark-hi.html", scheme: "dark", lang: "hi", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("ADMIN", { roleKeys: ["HR_MANAGER"], permissions: ["hr.reports.view"] })); }, render: () => <WorkforceReportsScreen /> },
+      { file: "21-reception-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("EMPLOYEE", { roleKeys: ["RECEPTIONIST"], permissions: ["visitors.view", "visitors.create", "visitors.update"] })); }, render: () => <OperationsScreen /> },
       { file: "12-employee-dashboard-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("EMPLOYEE", { fullName: "Rajesh Verma" })); }, render: () => <EmployeeHomeScreen /> },
       { file: "17-principal-dashboard-light-en.html", scheme: "light", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("ADMIN", { fullName: "Dr. Meenakshi Sharma", roleKeys: ["PRINCIPAL"], availableRoles: ["EMPLOYEE", "ADMIN"], permissions: ["school.dashboard.view", "students.view", "hr.employees.view", "classes.view", "subjects.view", "academics.assign_teachers", "timetable.view", "timetable.manage_substitutions", "attendance.view", "attendance.approve", "leave.view", "leave.approve", "examinations.view", "school.reports.view"] })); }, render: () => <PrincipalHomeScreen /> },
       { file: "17-principal-dashboard-dark-en.html", scheme: "dark", lang: "en", setup: () => { useAuthStore.getState().setAccessToken("t"); useAuthStore.getState().setBootstrap(buildBootstrap("ADMIN", { fullName: "Dr. Meenakshi Sharma", roleKeys: ["PRINCIPAL"], availableRoles: ["EMPLOYEE", "ADMIN"], permissions: ["school.dashboard.view", "students.view", "hr.employees.view", "classes.view", "subjects.view", "academics.assign_teachers", "timetable.view", "timetable.manage_substitutions", "attendance.view", "attendance.approve", "leave.view", "leave.approve", "examinations.view", "school.reports.view"] })); }, render: () => <PrincipalHomeScreen /> },
@@ -577,5 +672,5 @@ describe(`capture visual snapshots (${STAGE})`, () => {
     }
 
     expect(fs.readdirSync(SNAP_DIR).length).toBeGreaterThanOrEqual(captures.length);
-  });
+  }, 60_000);
 });

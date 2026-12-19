@@ -1,91 +1,76 @@
 import React from "react";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import { ClipboardCheck } from "lucide-react-native";
-import { mobileApi } from "@/api/session-client";
+import { Clock } from "lucide-react-native";
 import {
-  ApiQueryErrorState,
   AppScreen,
   EmptyState,
+  ErrorState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
+  NetworkStatusBanner,
   ScreenHeader,
   StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { useAuthStore } from "@/stores/auth.store";
-
-interface QuizListItem {
-  id: string;
-  title: string;
-  subjectName?: string | null;
-  durationMinutes?: number | null;
-  dueAt?: string | null;
-  attempts?: Array<{ id: string; status: string; score?: number | null }>;
-}
+import { toConciseErrorMessage } from "@/api/session-client";
+import { useAppLocale } from "@/localization/i18n";
+import { useStudentQuizzes } from "@/features/student/student-queries";
 
 export default function StudentQuizzesScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
-
-  const query = useQuery({
-    queryKey: ["student-quizzes", epoch],
-    queryFn: () =>
-      mobileApi.get<{ quizzes?: QuizListItem[]; items?: QuizListItem[] }>(
-        "/api/v1/school/self-service/student/quizzes",
-      ),
-  });
-
-  const quizzes = query.data?.quizzes ?? query.data?.items ?? [];
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAppLocale();
+  const quizzes = useStudentQuizzes();
 
   return (
     <AppScreen
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
-      header={<ScreenHeader title="Quizzes" showBack />}
+      refreshing={quizzes.isRefetching}
+      onRefresh={() => void quizzes.refetch()}
+      banner={<NetworkStatusBanner />}
+      header={<ScreenHeader title={t("Online Quizzes")} showBack />}
     >
-      {query.isLoading ? (
-        <ListSkeleton rows={4} />
-      ) : query.isError ? (
-        <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : quizzes.length === 0 ? (
-        <EmptyState title="No quizzes published" />
+      {quizzes.isLoading ? (
+        <ListSkeleton rows={5} rowHeight={60} />
+      ) : quizzes.error ? (
+        <ErrorState message={toConciseErrorMessage(quizzes.error)} onRetry={() => void quizzes.refetch()} />
+      ) : quizzes.data && quizzes.data.length > 0 ? (
+        <View style={{ gap: spacing.sm }}>
+          <SurfaceGroup>
+            {quizzes.data.map((qz, idx, arr) => {
+              const latest = qz.attempts[0] ?? null;
+              const label = latest?.resultPublished
+                ? t("Published Marks")
+                : latest?.status ?? qz.status;
+              const tone =
+                latest?.resultPublished
+                  ? "success"
+                  : latest?.status === "IN_PROGRESS"
+                    ? "warning"
+                    : "accent";
+
+              return (
+                <ListRow
+                  key={qz.id}
+                  title={qz.title}
+                  subtitle={`${qz.subject.name} · ${qz.durationMinutes} min · Max ${qz.maxMarks}`}
+                  leading={<Clock size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  trailing={<StatusIndicator label={label} tone={tone} />}
+                  showChevron
+                  showDivider={idx < arr.length - 1}
+                  onPress={() => router.push(`/(student)/quiz/${qz.id}`)}
+                />
+              );
+            })}
+          </SurfaceGroup>
+        </View>
       ) : (
-        <SurfaceGroup>
-          {quizzes.map((quiz, idx) => {
-            const latestAttempt = quiz.attempts?.[0];
-            const isSubmitted =
-              latestAttempt?.status === "SUBMITTED" || latestAttempt?.status === "GRADED";
-            return (
-              <ListRow
-                key={quiz.id}
-                title={quiz.title}
-                subtitle={[
-                  quiz.subjectName,
-                  quiz.durationMinutes ? `${quiz.durationMinutes} min` : null,
-                  quiz.dueAt ? `Due ${quiz.dueAt.slice(0, 10)}` : null,
-                  typeof latestAttempt?.score === "number" ? `Score ${latestAttempt.score}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                leading={<ClipboardCheck size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                trailing={
-                  <StatusIndicator
-                    label={isSubmitted ? "Done" : latestAttempt ? "Resume" : "Start"}
-                    tone={isSubmitted ? "success" : latestAttempt ? "warning" : "accent"}
-                    showIcon={false}
-                  />
-                }
-                showChevron
-                showDivider={idx < quizzes.length - 1}
-                onPress={() => router.push(`/(student)/quiz/${quiz.id}` as never)}
-              />
-            );
-          })}
-        </SurfaceGroup>
+        <EmptyState
+          title={t("No online quizzes assigned")}
+          description="Published quizzes and practice assessments appear here."
+        />
       )}
     </AppScreen>
   );

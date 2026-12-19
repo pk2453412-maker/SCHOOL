@@ -8,7 +8,8 @@ import { PrismaClient } from "@arclivo/database/client";
 import { Pool } from "pg";
 import { hashPassword } from "../src/services/password.service";
 
-loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env") });
+const qa = process.env.QA_ENVIRONMENT === "isolated-test";
+if (!qa) loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env") });
 
 if (process.env.NODE_ENV !== "development" || process.env.ALLOW_DEVELOPMENT_SEED !== "true") {
   throw new Error("Demo admin creation requires NODE_ENV=development and ALLOW_DEVELOPMENT_SEED=true");
@@ -23,8 +24,9 @@ if (!databaseUrl || !databaseAdmin || !databaseAdminPassword) {
 const localDatabaseUrl = new URL(databaseUrl);
 if (
   localDatabaseUrl.hostname !== "127.0.0.1" ||
-  localDatabaseUrl.port !== "55432" ||
-  localDatabaseUrl.pathname !== "/arclivo_school"
+  localDatabaseUrl.port !== (qa ? process.env.QA_DATABASE_PORT : "55432") ||
+  localDatabaseUrl.pathname !== (qa ? "/arclivo_qa" : "/arclivo_school") ||
+  (qa && databaseAdmin !== "arclivo_qa_bootstrap")
 ) {
   throw new Error("Demo admin creation accepts only the isolated local Arclivo test database");
 }
@@ -38,9 +40,18 @@ const email = process.env.DEMO_SCHOOL_ADMIN_EMAIL?.trim().toLowerCase() ?? "scho
 const username = process.env.DEMO_SCHOOL_ADMIN_USERNAME?.trim().toLowerCase() ?? "school-admin";
 const password = `Test-${randomBytes(24).toString("base64url")}!`;
 const now = new Date();
-const credentialsFile = resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env.local-demo-accounts");
+const credentialsFileName = qa ? ".env.test.mobile-accounts" : ".env.local-demo-accounts";
+const credentialsFile = resolve(dirname(fileURLToPath(import.meta.url)), "../../..", credentialsFileName);
 
 try {
+  if (qa) {
+    const [marker] = await prisma.$queryRaw<Array<{ marker: string; instance_id: string }>>`
+      SELECT marker, instance_id FROM qa_control.environment_marker WHERE marker_name = 'environment'
+    `;
+    if (marker?.marker !== "ARCLIVO_QA_ISOLATED_V1" || marker.instance_id !== process.env.QA_DATABASE_INSTANCE_ID) {
+      throw new Error("The PostgreSQL instance is missing the expected QA marker");
+    }
+  }
   const administratorCheck = await prisma.$queryRaw<Array<{ is_superuser: boolean }>>`
     SELECT rolsuper AS is_superuser FROM pg_roles WHERE rolname = current_user
   `;
@@ -198,7 +209,13 @@ try {
     }
   });
 
-  const existingLines = readFileSync(credentialsFile, "utf8")
+  let existing = "";
+  try {
+    existing = readFileSync(credentialsFile, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const existingLines = existing
     .split(/\r?\n/)
     .filter((line) => !line.startsWith("SUNRISE_SCHOOL_ADMIN_"));
   writeFileSync(
@@ -208,9 +225,9 @@ try {
       `SUNRISE_SCHOOL_ADMIN_USERNAME=${username}\n` +
       `SUNRISE_SCHOOL_ADMIN_PASSWORD=${password}\n` +
       `SUNRISE_SCHOOL_ADMIN_CODE=${schoolCode}\n`,
-    "utf8",
+    { encoding: "utf8", mode: 0o600 },
   );
-  console.info("Development school administrator is ready; credentials were stored in the ignored .env.local-demo-accounts file.");
+  console.info(`Development school administrator credentials were stored in the ignored ${credentialsFileName} file.`);
   console.info(`School code: ${schoolCode}`);
   console.info(`Email: ${email}`);
   console.info(`Username: ${username}`);

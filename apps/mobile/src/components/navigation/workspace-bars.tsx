@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import { Building2, Check, ChevronDown } from "lucide-react-native";
 import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
 import {
@@ -7,10 +8,13 @@ import {
   AppButton,
   AppText,
   Avatar,
+  BottomSheet,
   FilterChip,
   ICON_STROKE_WIDTH,
   TextInputField,
 } from "@/design-system";
+import { useAppLocale } from "@/localization/i18n";
+import { clearParentChildQueryCache } from "@/features/workspace/parent-child-query-cache";
 
 export function SchoolBranding({
   schoolName,
@@ -221,44 +225,90 @@ export function ChildSwitcher({
   onSelectChild: (studentId: string) => void;
 }) {
   const { colors, radius, spacing, touchTargets } = useAppTheme();
+  const { t } = useAppLocale();
+  const queryClient = useQueryClient();
+  const [pickerVisible, setPickerVisible] = useState(false);
   if (childrenList.length === 0) return null;
+  const selectedChild = childrenList.find((child) => child.id === selectedChildId) ?? childrenList[0];
+  const childLabel = [selectedChild.className, selectedChild.sectionName].filter(Boolean).join(" • ") || selectedChild.admissionNumber;
 
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {childrenList.map((child) => {
-        const selected = child.id === selectedChildId;
-        return (
-          <Pressable
-            key={child.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onSelectChild(child.id)}
-            style={[
-              styles.childChip,
-              {
-                minHeight: touchTargets.controlHeight + 4,
-                borderColor: selected ? colors.accent : colors.border,
-                backgroundColor: selected ? colors.accentSoft : colors.surface,
-                borderRadius: radius.lg,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-              },
-            ]}
-          >
-            <Avatar name={child.fullName} size={30} />
-            <View>
-              <AppText variant="bodyMedium" color={colors.textPrimary} numberOfLines={1}>
-                {child.fullName}
-              </AppText>
-              <AppText variant="micro" tone="secondary" numberOfLines={1}>
-                {[child.className, child.sectionName].filter(Boolean).join(" • ") || child.admissionNumber}
-              </AppText>
-            </View>
-            {selected ? <Check size={15} color={colors.accent} strokeWidth={2} /> : null}
-          </Pressable>
-        );
-      })}
-    </View>
+    <>
+      <Pressable
+        accessibilityRole={childrenList.length > 1 ? "button" : undefined}
+        accessibilityLabel={childrenList.length > 1 ? t("Switch child") : undefined}
+        accessibilityState={childrenList.length > 1 ? { expanded: pickerVisible } : undefined}
+        disabled={childrenList.length < 2}
+        onPress={() => setPickerVisible(true)}
+        style={[
+          styles.childChip,
+          {
+            minHeight: touchTargets.controlHeight + 4,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+            borderRadius: radius.lg,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+          },
+        ]}
+      >
+        <Avatar name={selectedChild.fullName} size={30} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="bodyMedium" color={colors.textPrimary} numberOfLines={1}>
+            {selectedChild.fullName}
+          </AppText>
+          <AppText variant="micro" tone="secondary" numberOfLines={1}>
+            {childLabel}
+          </AppText>
+        </View>
+        {childrenList.length > 1 ? <ChevronDown size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} /> : null}
+      </Pressable>
+      <BottomSheet visible={pickerVisible} title={t("Select child")} onClose={() => setPickerVisible(false)}>
+        <View style={{ gap: spacing.xs }}>
+          {childrenList.map((child) => {
+            const selected = child.id === selectedChild.id;
+            return (
+              <Pressable
+                key={child.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (!selected) {
+                    if (selectedChildId) {
+                      void clearParentChildQueryCache(queryClient, selectedChildId);
+                    }
+                    onSelectChild(child.id);
+                  }
+                  setPickerVisible(false);
+                }}
+                style={[
+                  styles.childChip,
+                  {
+                    minHeight: touchTargets.controlHeight + 4,
+                    borderColor: selected ? colors.accent : colors.border,
+                    backgroundColor: selected ? colors.accentSoft : colors.surface,
+                    borderRadius: radius.lg,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.sm,
+                  },
+                ]}
+              >
+                <Avatar name={child.fullName} size={30} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText variant="bodyMedium" color={colors.textPrimary} numberOfLines={1}>
+                    {child.fullName}
+                  </AppText>
+                  <AppText variant="micro" tone="secondary" numberOfLines={1}>
+                    {[child.className, child.sectionName].filter(Boolean).join(" • ") || child.admissionNumber}
+                  </AppText>
+                </View>
+                {selected ? <Check size={15} color={colors.accent} strokeWidth={2} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </BottomSheet>
+    </>
   );
 }
 

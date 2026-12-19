@@ -22,10 +22,9 @@ import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 
 interface EmployeeAttendancePayload {
-  branchId?: string;
-  employeeId?: string;
-  shiftName?: string | null;
-  days?: Array<{ date: string; status: AttendanceDayStatus; checkInAt?: string | null; checkOutAt?: string | null }>;
+  attendance: {
+    days: Array<{ date: string; status: AttendanceDayStatus; checkInAt?: string | null; checkOutAt?: string | null }>;
+  };
 }
 
 export default function EmployeeAttendanceScreen() {
@@ -39,16 +38,19 @@ export default function EmployeeAttendanceScreen() {
 
   const query = useQuery({
     queryKey: ["employee-attendance", epoch],
-    queryFn: () => mobileApi.get<EmployeeAttendancePayload>("/api/v1/school/self-service/employee/attendance"),
+    queryFn: ({ signal }) => mobileApi.get<EmployeeAttendancePayload>(
+      "/api/v1/school/self-service/employee/attendance", { signal },
+    ),
   });
 
   const todayDate = new Date().toISOString().slice(0, 10);
-  const todayEntry = query.data?.days?.find((d) => d.date === todayDate);
+  const days = query.data?.attendance.days ?? [];
+  const todayEntry = days.find((day) => day.date === todayDate);
 
   const punchMutation = useMutation({
     mutationFn: (eventType: "CHECK_IN" | "CHECK_OUT") => {
-      const branchId = query.data?.branchId ?? bootstrap?.branch.currentBranch?.id;
-      const employeeId = query.data?.employeeId ?? bootstrap?.workspaces.identities.employee?.id;
+      const branchId = bootstrap?.branch.currentBranch?.id;
+      const employeeId = bootstrap?.workspaces.identities.employee?.id;
       if (!branchId || !employeeId) {
         throw new Error("Branch and verified employee profile are required.");
       }
@@ -75,7 +77,7 @@ export default function EmployeeAttendanceScreen() {
     <AppScreen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      header={<ScreenHeader title={t("Attendance")} subtitle={query.data?.shiftName ?? undefined} />}
+      header={<ScreenHeader title={t("Attendance")} />}
     >
       <Toast message={notice} tone="info" onDismiss={() => setNotice(null)} />
 
@@ -92,6 +94,7 @@ export default function EmployeeAttendanceScreen() {
                 label="Check in"
                 compact
                 loading={punchMutation.isPending}
+                disabled={!query.isSuccess}
                 onPress={() => punchMutation.mutate("CHECK_IN")}
               />
             </View>
@@ -100,6 +103,7 @@ export default function EmployeeAttendanceScreen() {
                 label="Check out"
                 compact
                 loading={punchMutation.isPending}
+                disabled={!query.isSuccess}
                 onPress={() => punchMutation.mutate("CHECK_OUT")}
               />
             </View>
@@ -114,7 +118,7 @@ export default function EmployeeAttendanceScreen() {
         ) : query.isError ? (
           <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : (
-          <AttendanceCalendar days={query.data?.days ?? []} />
+          <AttendanceCalendar days={days} />
         )}
         <SecondaryButton
           label="Request correction"

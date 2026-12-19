@@ -6,6 +6,7 @@ export const QA_PROFILE_IDS = [
   "website-builder",
   "accessibility-source",
   "mobile-foundation",
+  "mobile-student",
 ] as const;
 
 export type QaProfileId = (typeof QA_PROFILE_IDS)[number];
@@ -73,6 +74,17 @@ const profiles: readonly QaExecutionProfile[] = [
     description: "Run the Expo mobile environment, API client, session state machine, RBAC navigation, cache isolation, and localization tests.",
     testType: "MOBILE_SOURCE",
     configPath: "apps/mobile/vitest.config.ts",
+    expectedArtifactTypes: ["JSON"],
+    resourceProfile: "standard",
+    expectedDurationMinutes: 2,
+    requiresIsolatedEnvironment: true,
+  },
+  {
+    id: "mobile-student",
+    name: "Student mobile application suite",
+    description: "Run Phase 4 Student app workflow contracts, privacy boundaries, local draft isolation, RBAC navigation, and Hindi/English localization tests.",
+    testType: "MOBILE_SOURCE",
+    configPath: "apps/mobile/vitest.student.config.ts",
     expectedArtifactTypes: ["JSON"],
     resourceProfile: "standard",
     expectedDurationMinutes: 2,

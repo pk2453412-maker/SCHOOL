@@ -516,8 +516,22 @@ export async function listSchoolAnnouncements() {
   return runCommunicationTransaction(
     ["school.communication.view", "communication.view"],
     async (tx, scope) => {
+      const now = new Date();
+      const isRestrictedViewer =
+        scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
       const rows = await tx.schoolAnnouncement.findMany({
-        where: { schoolId: scope.schoolId },
+        where: {
+          schoolId: scope.schoolId,
+          ...(isRestrictedViewer
+            ? {
+                status: "PUBLISHED",
+                AND: [
+                  { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
+                  { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+                ],
+              }
+            : {}),
+        },
         include: {
           audiences: true,
           _count: { select: { acknowledgements: true } },
@@ -525,7 +539,76 @@ export async function listSchoolAnnouncements() {
         orderBy: [{ createdAt: "desc" }],
         take: 100,
       });
-      return rows;
+
+      if (!isRestrictedViewer) {
+        return rows;
+      }
+
+      const studentIds =
+        scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
+          ? [scope.selfStudentId]
+          : scope.linkedStudentIds;
+      const enrollments =
+        studentIds.length > 0
+          ? await tx.studentEnrollment.findMany({
+              where: { schoolId: scope.schoolId, studentId: { in: studentIds }, status: "ACTIVE" },
+              select: { branchId: true, academicSessionId: true, className: true, sectionName: true },
+            })
+          : [];
+      const branchIds = new Set(enrollments.map((e) => e.branchId));
+      const classes =
+        enrollments.length > 0
+          ? await tx.academicClass.findMany({
+              where: {
+                schoolId: scope.schoolId,
+                OR: enrollments.map((e) => ({
+                  academicSessionId: e.academicSessionId,
+                  branchId: e.branchId,
+                  name: e.className,
+                })),
+              },
+              select: { id: true },
+            })
+          : [];
+      const classIds = new Set(classes.map((c) => c.id));
+      const sectionNames = enrollments
+        .map((e) => e.sectionName)
+        .filter((x): x is string => Boolean(x));
+      const sections =
+        classes.length > 0 && sectionNames.length > 0
+          ? await tx.classSection.findMany({
+              where: {
+                schoolId: scope.schoolId,
+                academicClassId: { in: [...classIds] },
+                name: { in: sectionNames },
+              },
+              select: { id: true },
+            })
+          : [];
+      const sectionIds = new Set(sections.map((s) => s.id));
+
+      return rows.filter((row) => {
+        if (row.branchId && branchIds.size > 0 && !branchIds.has(row.branchId)) {
+          return false;
+        }
+        if (row.audiences.length === 0) return true;
+        return row.audiences.some((a) => {
+          const kind = a.audienceKind.toUpperCase();
+          if (kind === "ALL" || kind === "ALL_SCHOOL" || kind === "SCHOOL") return true;
+          if (kind === "STUDENTS" || kind === "ALL_STUDENTS") {
+            return scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+          }
+          if (kind === "PARENTS" || kind === "GUARDIANS") {
+            return scope.accessMode === "LINKED_GUARDIAN";
+          }
+          if (kind === "CLASS" && a.targetId) return classIds.has(a.targetId);
+          if ((kind === "SECTION" || kind === "CLASS_SECTION") && a.targetId) {
+            return sectionIds.has(a.targetId);
+          }
+          if (kind === "STUDENT" && a.targetId) return studentIds.includes(a.targetId);
+          return false;
+        });
+      });
     },
     {
       requireFeatureKey: "communication",

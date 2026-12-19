@@ -91,6 +91,8 @@ const appEnvironment = {
   PORT: "3001",
 };
 for (const key of localProviderKeys) appEnvironment[key] = "";
+// Keep the optional email field valid while the provider key remains disabled.
+appEnvironment.RESEND_FROM_EMAIL = "qa@arclivo.invalid";
 
 if (localProviderKeys.size) {
   console.log(
@@ -111,7 +113,7 @@ const nextCli = resolve(
 );
 const child = spawn(
   process.execPath,
-  [nextCli, "dev", "--hostname", "127.0.0.1", "--port", "3001"],
+  [nextCli, "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3001"],
   {
     cwd: resolve(workspaceRoot, "apps", "web"),
     env: appEnvironment,

@@ -1,12 +1,14 @@
+import { NextRequest } from "next/server";
 import { successResponse } from "@/server/api-response";
 import { handleSchoolApiError } from "@/server/school/api-route-helper";
-import { getOwnStudentProfile } from "@/server/workspace/personal-profile.service";
+import { getOwnStudentExtendedProfile } from "@/server/workspace/student-portal.service";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    return successResponse({ profile: await getOwnStudentProfile() });
+    const academicSessionId = request.nextUrl.searchParams.get("academicSessionId");
+    return successResponse({ profile: await getOwnStudentExtendedProfile(academicSessionId) });
   } catch (error) {
     return handleSchoolApiError(error);
   }

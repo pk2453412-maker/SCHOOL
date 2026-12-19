@@ -219,6 +219,8 @@ export interface MobileBootstrapPayload {
         className?: string | null;
         sectionName?: string | null;
         can_access_academics: boolean;
+        can_access_attendance?: boolean;
+        can_access_documents?: boolean;
         can_access_fees: boolean;
         can_receive_notices: boolean;
         is_primary: boolean;
@@ -229,6 +231,7 @@ export interface MobileBootstrapPayload {
   };
   capabilities: {
     permissions: string[];
+    scopedPermissions?: string[];
     enabledFeatures: string[];
     mobilePolicy: {
       biometricLockAllowed: boolean;
@@ -317,6 +320,56 @@ export const MOBILE_ENDPOINTS = {
   studentCampus: "/api/v1/mobile/student/campus",
   studentHomeworkUpload: (assignmentId: string) =>
     `/api/v1/mobile/student/homework/${encodeURIComponent(assignmentId)}/upload` as const,
+  studentProfile: "/api/v1/school/self-service/student/profile",
+  studentTimetable: "/api/v1/school/self-service/student/timetable",
+  studentAcademics: "/api/v1/school/self-service/student/academics",
+  studentLessonDetail: (lessonId: string) =>
+    `/api/v1/school/self-service/student/lessons/${encodeURIComponent(lessonId)}` as const,
+  studentLessonProgress: (lessonId: string) =>
+    `/api/v1/school/lms/lessons/${encodeURIComponent(lessonId)}/publish` as const,
+  studentHomework: "/api/v1/school/self-service/student/homework",
+  studentHomeworkSubmit: (assignmentId: string) =>
+    `/api/v1/school/lms/assignments/${encodeURIComponent(assignmentId)}/submit` as const,
+  studentHomeworkAttachment: (fileAssetId: string) =>
+    `/api/v1/school/self-service/student/homework/attachments/${encodeURIComponent(fileAssetId)}` as const,
+  studentQuizzes: "/api/v1/school/self-service/student/quizzes",
+  studentQuizStart: (quizId: string) =>
+    `/api/v1/school/lms/quizzes/${encodeURIComponent(quizId)}/start` as const,
+  studentQuizAutosave: (attemptId: string) =>
+    `/api/v1/school/lms/quiz-attempts/${encodeURIComponent(attemptId)}/autosave` as const,
+  studentQuizSubmit: (attemptId: string) =>
+    `/api/v1/school/lms/quiz-attempts/${encodeURIComponent(attemptId)}/submit` as const,
+  studentQuizResult: (attemptId: string) =>
+    `/api/v1/school/self-service/student/quizzes/attempts/${encodeURIComponent(attemptId)}/result` as const,
+  studentAttendance: "/api/v1/school/self-service/student/attendance",
+  studentAttendanceCorrection: "/api/v1/school/self-service/student/attendance/correction",
+  studentExaminations: "/api/v1/school/self-service/student/examinations",
+  studentAdmitCardPdf: (admitCardId: string) =>
+    `/api/v1/school/self-service/student/examinations/admit-cards/${encodeURIComponent(admitCardId)}/pdf` as const,
+  studentResults: "/api/v1/school/self-service/student/results",
+  studentReportCards: "/api/v1/school/self-service/student/report-cards",
+  studentReportCardPdf: (reportCardId: string) =>
+    `/api/v1/school/self-service/student/report-cards/${encodeURIComponent(reportCardId)}/pdf` as const,
+  studentDocuments: "/api/v1/school/self-service/student/documents",
+  studentDocumentFile: (fileAssetId: string) =>
+    `/api/v1/school/self-service/student/documents/${encodeURIComponent(fileAssetId)}` as const,
+  studentIdCard: "/api/v1/school/self-service/student/id-card",
+  studentIdCardPdf: "/api/v1/school/self-service/student/id-card/pdf",
+  studentCertificatePdf: (certificateId: string) =>
+    `/api/v1/school/self-service/student/certificates/${encodeURIComponent(certificateId)}/pdf` as const,
+  studentPhoto: "/api/v1/school/self-service/student/photo",
+  studentSchoolLogo: "/api/v1/school/self-service/student/school-logo",
+  studentNotices: "/api/v1/school/self-service/student/notices",
+  studentNoticeAcknowledge: "/api/v1/school/communication/announcements",
+  studentFees: "/api/v1/school/self-service/student/fees",
+  studentLibraryReserve: "/api/v1/school/self-service/student/library/reserve",
+  studentLibraryRenew: (loanId: string) =>
+    `/api/v1/school/self-service/student/library/loans/${encodeURIComponent(loanId)}/renew` as const,
+  studentSearch: "/api/v1/school/search",
+  studentRequests: "/api/v1/school/self-service/requests",
+  studentCalendar: "/api/v1/school/calendar",
+  studentDiscussions: "/api/v1/school/lms/discussions",
+  studentNotifications: "/api/v1/school/notifications",
 } as const;
 
 export function createIdempotencyKey(prefix = "mob"): string {

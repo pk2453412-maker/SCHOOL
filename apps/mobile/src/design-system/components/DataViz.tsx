@@ -257,6 +257,85 @@ export function ScheduleCalendar({
   );
 }
 
+export function ProgressBar({
+  progress,
+  height = 6,
+  tone = "accent",
+}: {
+  progress: number;
+  height?: number;
+  tone?: "accent" | "success" | "warning" | "error";
+}) {
+  const { colors, radius } = useAppTheme();
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  const fillColor =
+    tone === "success"
+      ? colors.success
+      : tone === "warning"
+        ? colors.warningText
+        : tone === "error"
+          ? colors.error
+          : colors.accent;
+
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
+      style={{
+        width: "100%",
+        height,
+        borderRadius: radius.pill,
+        backgroundColor: colors.surfaceMuted,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          width: `${Math.round(clamped * 100)}%`,
+          height: "100%",
+          borderRadius: radius.pill,
+          backgroundColor: fillColor,
+        }}
+      />
+    </View>
+  );
+}
+
+export function TrendChart({
+  data,
+  unit = "",
+}: {
+  data: ChartBarDatum[];
+  unit?: string;
+}) {
+  const { colors, spacing } = useAppTheme();
+  const maxVal = Math.max(100, ...data.map((d) => d.value));
+
+  return (
+    <View style={{ gap: spacing.sm }}>
+      {data.map((pt) => {
+        const pct = Math.max(4, Math.min(100, Math.round((pt.value / maxVal) * 100)));
+        return (
+          <View key={pt.label} style={{ gap: 4 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <AppText variant="micro" numberOfLines={1} style={{ flex: 1 }}>
+                {pt.label}
+              </AppText>
+              <AppText variant="micro" tone="secondary" tabular>
+                {pt.displayValue ?? `${Math.round(pt.value)}${unit}`}
+              </AppText>
+            </View>
+            <Svg width="100%" height={8} viewBox="0 0 100 8" preserveAspectRatio="none">
+              <Rect x={0} y={0} width={100} height={8} rx={4} fill={colors.surfaceMuted} />
+              <Rect x={0} y={0} width={pct} height={8} rx={4} fill={colors.accent} />
+            </Svg>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chartCard: {
     borderWidth: 1,

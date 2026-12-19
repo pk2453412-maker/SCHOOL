@@ -15,6 +15,7 @@ import {
 } from "lucide-react-native";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
+import { summarizeParentPublishedResult, type ParentPublishedResultRecord } from "@/features/workspace/parent-result-summary";
 import {
   ApiQueryErrorState,
   AppScreen,
@@ -42,6 +43,7 @@ interface ParentDashboardPayload {
   selectedChild: { id: string; fullName: string; can_access_academics: boolean; can_access_fees: boolean } | null;
   homeworkCount: number;
   resultsCount: number;
+  latestResults?: ParentPublishedResultRecord[];
   feeSummary: {
     totals?: { outstandingDecimal?: string; overdueDecimal?: string };
   } | null;
@@ -73,9 +75,10 @@ export default function ParentHomeScreen() {
 
   const query = useQuery({
     queryKey: ["parent-dashboard", bootstrap?.school.id, selectedChildId, epoch],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       mobileApi.get<ParentDashboardPayload>(
         buildQueryPath(MOBILE_ENDPOINTS.dashboard("parent"), { studentId: selectedChildId }),
+        { signal },
       ),
     enabled: allowed,
   });
@@ -204,6 +207,28 @@ export default function ParentHomeScreen() {
                 />
               </SurfaceGroup>
             </View>
+
+            {query.data.latestResults?.length ? (
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title={t("Recent Updates")} />
+                <SurfaceGroup>
+                  {query.data.latestResults.slice(0, 3).map((result, idx, items) => {
+                    const summary = summarizeParentPublishedResult(result);
+                    return (
+                      <ListRow
+                        key={summary.id}
+                        title={summary.title}
+                        subtitle={summary.subtitle}
+                        trailing={<StatusIndicator label={summary.outcome} tone="accent" showIcon={false} />}
+                        showChevron
+                        showDivider={idx < items.length - 1}
+                        onPress={() => router.push("/(parent)/academics")}
+                      />
+                    );
+                  })}
+                </SurfaceGroup>
+              </View>
+            ) : null}
 
             {query.data.transportHostel?.transport ? (
               <View style={{ gap: spacing.sm }}>

@@ -1,6 +1,15 @@
 import React from "react";
 import { vi } from "vitest";
 
+// Unit tests must never fall through to a developer server or live service.
+// Tests that exercise HTTP behavior should replace this with an explicit mock.
+vi.stubGlobal(
+  "fetch",
+  vi.fn(async (input: RequestInfo | URL) => {
+    throw new Error(`Unexpected network request in mobile unit test: ${String(input)}`);
+  }),
+);
+
 if (typeof (globalThis as { __DEV__?: boolean }).__DEV__ === "undefined") {
   (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 }

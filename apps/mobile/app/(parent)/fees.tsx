@@ -74,8 +74,8 @@ export default function ParentFeesScreen() {
 
   const query = useQuery({
     queryKey: ["parent-fee-ledger", selectedChildId, epoch],
-    queryFn: () =>
-      mobileApi.get<FeeLedgerPayload>(`/api/v1/school/fees/students/${selectedChildId}/ledger`),
+    queryFn: ({ signal }) =>
+      mobileApi.get<FeeLedgerPayload>(`/api/v1/school/fees/students/${selectedChildId}/ledger`, { signal }),
     enabled: Boolean(selectedChildId && canAccessFees),
   });
 

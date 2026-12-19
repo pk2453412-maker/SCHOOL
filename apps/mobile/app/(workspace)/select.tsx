@@ -240,7 +240,7 @@ export default function WorkspaceSelectScreen() {
                 leading={<Briefcase size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
                 showChevron
                 showDivider={idx < arr.length - 1}
-                onPress={() => router.push({ pathname: "/(admin)/operations", params: { desk: op.key } })}
+                onPress={() => router.push({ pathname: "/(shared)/operations", params: { desk: op.key } })}
               />
             ))}
           </SurfaceGroup>

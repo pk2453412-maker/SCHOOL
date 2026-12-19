@@ -65,6 +65,39 @@ export interface ExaminationsTransactionScope {
   timezone: string;
 }
 
+export async function getVerifiedGuardianAcademicStudentIds(
+  tx: Prisma.TransactionClient,
+  scope: ExaminationsTransactionScope,
+) {
+  const guardianLink = await tx.guardianAccountLink.findFirst({
+    where: {
+      schoolId: scope.schoolId,
+      userId: scope.actorId,
+      membershipId: scope.actorMembershipId,
+      status: "ACTIVE",
+    },
+    select: { guardianId: true },
+  });
+  if (!guardianLink) {
+    throw new ExaminationsServiceError(
+      "No active guardian identity is linked to this membership.",
+      403,
+      "GUARDIAN_LINK_REQUIRED",
+    );
+  }
+  const relationships = await tx.studentGuardianRelationship.findMany({
+    where: {
+      schoolId: scope.schoolId,
+      guardianId: guardianLink.guardianId,
+      status: "ACTIVE",
+      verifiedAt: { not: null },
+      canAccessAcademics: true,
+    },
+    select: { studentId: true },
+  });
+  return relationships.map((relationship) => relationship.studentId);
+}
+
 function getOptionalRedis(): Redis | undefined {
   const url = process.env.REDIS_URL;
   if (!url) return undefined;

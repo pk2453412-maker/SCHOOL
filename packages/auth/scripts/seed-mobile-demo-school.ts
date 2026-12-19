@@ -1,4 +1,4 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,6 +12,9 @@ import { hashPassword, verifyPassword } from "../src/services/password.service";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../../..");
+const qa = process.env.QA_ENVIRONMENT === "isolated-test";
+if (!qa) loadEnv();
+const credentialsFile = qa ? ".env.test.mobile-accounts" : ".env.local-demo-accounts";
 
 function assertDevelopmentSafety(): void {
   if (process.env.NODE_ENV !== "development" || process.env.ALLOW_DEVELOPMENT_SEED !== "true") {
@@ -33,6 +36,9 @@ function assertDevelopmentSafety(): void {
     const parsed = new URL(url);
     if (!["127.0.0.1", "localhost"].includes(parsed.hostname)) {
       throw new Error(`Refusing to seed non-local database host: ${parsed.hostname}`);
+    }
+    if (qa && (parsed.pathname !== "/arclivo_qa" || parsed.port !== process.env.QA_DATABASE_PORT)) {
+      throw new Error("Mobile QA fixtures require the dedicated QA database and port");
     }
   }
 }
@@ -248,6 +254,39 @@ const ENABLED_DEMO_FEATURES = [
   "website-builder",
 ] as const;
 
+const QA_STAFF_ROLES = [
+  ["RECEPTIONIST", "Receptionist"],
+  ["ADMISSION_MANAGER", "Admissions Manager"],
+  ["TRANSPORT_MANAGER", "Transport Manager"],
+  ["HOSTEL_WARDEN", "Hostel Warden"],
+  ["INVENTORY_MANAGER", "Inventory Manager"],
+  ["EXAMINATION_CONTROLLER", "Examination Controller"],
+  ["ACADEMIC_COORDINATOR", "Academic Coordinator"],
+  ["VICE_PRINCIPAL", "Vice Principal"],
+  ["BRANCH_ADMIN", "Branch Administrator"],
+  ["WEBSITE_MANAGER", "Website Manager"],
+] as const;
+
+const qaPersonas: PersonaSpec[] = QA_STAFF_ROLES.map(([role, title], index) => {
+  const username = `qa-${role.toLowerCase().replaceAll("_", "-")}`;
+  return {
+    envPrefix: `SUNRISE_${role}`,
+    email: `${username}@sunrise-demo.local`,
+    username,
+    firstName: "Fictional",
+    lastName: title,
+    displayName: `Fictional QA ${title}`,
+    membershipType: "SCHOOL_EMPLOYEE",
+    roleKeys: [role],
+    employeeSpec: {
+      code: `EMP-QA-${index + 101}`,
+      designationTitle: title,
+      departmentName: "QA Operations",
+      isTeacher: false,
+    },
+  };
+});
+
 async function main(): Promise<void> {
   assertDevelopmentSafety();
 
@@ -260,6 +299,16 @@ async function main(): Promise<void> {
   const appPrisma = new PrismaClient({ adapter: new PrismaPg(appPool) });
 
   try {
+    if (qa) {
+      for (const pool of [platPool, authPool, appPool]) {
+        const marker = (await pool.query(
+          "SELECT marker, instance_id FROM qa_control.environment_marker WHERE marker_name = 'environment'",
+        )).rows[0];
+        if (marker?.marker !== "ARCLIVO_QA_ISOLATED_V1" || marker.instance_id !== process.env.QA_DATABASE_INSTANCE_ID) {
+          throw new Error("The PostgreSQL instance is missing the expected QA marker");
+        }
+      }
+    }
     // 1. Audit permission & role alignment (protected system role grants are immutable outside migrations)
     const dbPerms = await platPrisma.permission.findMany({ select: { id: true, key: true } });
     const permIdByKey = new Map(dbPerms.map((p) => [p.key, p.id]));
@@ -341,7 +390,7 @@ async function main(): Promise<void> {
     }
 
     // 3. Provision fictional multi-role demo accounts via AUTH_RESOLVER_DATABASE_URL
-    const demoCredsPath = path.join(repoRoot, ".env.local-demo-accounts");
+    const demoCredsPath = path.join(repoRoot, credentialsFile);
     const parsedCreds = parseEnvFile(demoCredsPath);
     const credUpdates: Record<string, string> = {};
     const provisionedAccounts: Array<{
@@ -350,7 +399,7 @@ async function main(): Promise<void> {
       membershipId: string;
     }> = [];
 
-    for (const persona of DEMO_PERSONAS) {
+    for (const persona of qa ? [...DEMO_PERSONAS, ...qaPersonas] : DEMO_PERSONAS) {
       const emailKey = `${persona.envPrefix}_EMAIL`;
       const usernameKey = `${persona.envPrefix}_USERNAME`;
       const passwordKey = `${persona.envPrefix}_PASSWORD`;
@@ -1403,7 +1452,7 @@ async function main(): Promise<void> {
           email: a.persona.email,
           roles: a.persona.roleKeys,
         })),
-        credentialsFile: ".env.local-demo-accounts",
+        credentialsFile,
       }),
     );
   } finally {

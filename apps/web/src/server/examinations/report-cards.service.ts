@@ -19,6 +19,7 @@ import {
   assertExaminationStudentScope,
   assertTeacherAssignedToExamSubject,
   getExaminationQrSigningSecret,
+  getVerifiedGuardianAcademicStudentIds,
   invalidateExaminationCaches,
   nextExaminationSequenceNumber,
   readExaminationsPrivateFileByStorageKey,
@@ -674,22 +675,60 @@ export async function listOwnAuthorizedReportCards() {
   );
 }
 
+export async function listVerifiedGuardianReportCards(rawStudentId: string | null) {
+  const studentId = z.uuid().parse(rawStudentId);
+  return runExaminationsTransaction(
+    ["report_cards.view", "school.results.view.linked"],
+    async (tx, scope) => {
+      const studentIds = await getVerifiedGuardianAcademicStudentIds(tx, scope);
+      if (!studentIds.includes(studentId)) {
+        throw new ExaminationsServiceError("Report cards are unavailable for this child.", 404, "REPORT_CARD_NOT_FOUND");
+      }
+      return tx.reportCard.findMany({
+        where: {
+          schoolId: scope.schoolId,
+          studentId,
+          isSuperseded: false,
+          resultVersion: { isPublished: true },
+        },
+        select: { id: true, issuedAt: true, examination: { select: { name: true } } },
+        orderBy: { issuedAt: "desc" },
+        take: 100,
+      });
+    },
+    { requireFeatureKey: "examinations", allowSuspendedSchoolReadOnly: true, allowLinkedGuardianAccess: true },
+  );
+}
+
 async function downloadReportCardPdfForAccess(
   reportCardId: string,
-  forceSelfStudentAccess: boolean,
+  audience: "authorized" | "student" | "guardian",
 ) {
   return runExaminationsTransaction(
-    forceSelfStudentAccess
+    audience === "student"
       ? "report_cards.view"
-      : [
+      : audience === "guardian"
+        ? ["report_cards.view", "school.results.view.linked"]
+        : [
           "report_cards.view",
           "school.exams.view",
           "school.results.view.own",
           "school.results.view.linked",
         ],
     async (tx, scope) => {
+      const guardianStudentIds = audience === "guardian"
+        ? await getVerifiedGuardianAcademicStudentIds(tx, scope)
+        : undefined;
       const card = await tx.reportCard.findFirst({
-        where: { id: reportCardId, schoolId: scope.schoolId },
+        where: {
+          id: reportCardId,
+          schoolId: scope.schoolId,
+          ...(guardianStudentIds ? {
+            studentId: { in: guardianStudentIds },
+            isSuperseded: false,
+            resultVersion: { isPublished: true },
+          } : {}),
+        },
         include: {
           resultVersion: { select: { isPublished: true } },
         },
@@ -739,17 +778,21 @@ async function downloadReportCardPdfForAccess(
       allowSuspendedSchoolReadOnly: true,
       allowSelfStudentAccess: true,
       allowLinkedGuardianAccess: true,
-      ...(forceSelfStudentAccess ? { forceSelfStudentAccess: true } : {}),
+      ...(audience === "student" ? { forceSelfStudentAccess: true } : {}),
     },
   );
 }
 
 export async function downloadReportCardPdf(reportCardId: string) {
-  return downloadReportCardPdfForAccess(reportCardId, false);
+  return downloadReportCardPdfForAccess(reportCardId, "authorized");
 }
 
 export async function downloadOwnReportCardPdf(reportCardId: string) {
-  return downloadReportCardPdfForAccess(reportCardId, true);
+  return downloadReportCardPdfForAccess(reportCardId, "student");
+}
+
+export async function downloadVerifiedGuardianReportCardPdf(reportCardId: string) {
+  return downloadReportCardPdfForAccess(z.uuid().parse(reportCardId), "guardian");
 }
 
 export async function verifyPublicReportCardQr(input: {

@@ -1,14 +1,14 @@
 import { NextRequest } from "next/server";
 import { successResponse } from "@/server/api-response";
-import { getOwnStudentTimetable } from "@/server/academics/academics-timetable.service";
 import { handleSchoolApiError } from "@/server/school/api-route-helper";
+import { getOwnStudentWeeklyTimetable } from "@/server/workspace/student-portal.service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
     return successResponse({
-      timetable: await getOwnStudentTimetable(
+      timetable: await getOwnStudentWeeklyTimetable(
         request.nextUrl.searchParams.get("date") ?? undefined,
       ),
     });

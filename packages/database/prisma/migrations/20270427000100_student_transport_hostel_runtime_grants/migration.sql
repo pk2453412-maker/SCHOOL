@@ -1,0 +1,20 @@
+GRANT SELECT, INSERT, UPDATE ON
+  "transport_vehicles",
+  "transport_vehicle_documents",
+  "transport_stops",
+  "transport_routes",
+  "transport_route_stops",
+  "student_transport_allocations",
+  "transport_trips",
+  "transport_trip_events",
+  "vehicle_location_events",
+  "hostels",
+  "hostel_buildings",
+  "hostel_floors",
+  "hostel_rooms",
+  "hostel_beds",
+  "hostel_allocations",
+  "hostel_attendance",
+  "hostel_leave_requests",
+  "hostel_gate_passes"
+TO arclivo_app;

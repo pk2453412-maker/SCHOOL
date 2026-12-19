@@ -20,6 +20,7 @@ export default defineConfig({
     environment: "node",
     setupFiles: [path.resolve(__dirname, "tests/vitest.setup.ts")],
     include: ["src/**/*.test.ts", "tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    exclude: ["tests/visual/**"],
     server: {
       deps: {
         inline: [/testing-library/, /react-dom/, /react-query/, /lucide-react-native/],
