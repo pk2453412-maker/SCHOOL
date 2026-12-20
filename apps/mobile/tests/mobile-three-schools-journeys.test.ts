@@ -34,6 +34,7 @@ describe("multi-school mobile journeys (Sunrise, Green Valley, National Demo)", 
     expect(homeRouteForRole("EMPLOYEE")).toBe("/(employee)");
     expect(homeRouteForRole("ADMIN")).toBe("/(admin)");
     expect(homeRouteForRole(null)).toBe("/(workspace)/select");
+    expect(homeRouteForRole("EMPLOYEE", THREE_DEMO_SCHOOLS.NDS.bootstrap)).toBe("/(librarian)");
   });
 
   it("provides complete Hindi school-selection copy", () => {

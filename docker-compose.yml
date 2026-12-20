@@ -11,7 +11,7 @@ services:
       PLATFORM_ADMIN_DATABASE_PASSWORD: ${PLATFORM_ADMIN_DATABASE_PASSWORD:?Set PLATFORM_ADMIN_DATABASE_PASSWORD in .env}
       AUTH_RESOLVER_DATABASE_PASSWORD: ${AUTH_RESOLVER_DATABASE_PASSWORD:?Set AUTH_RESOLVER_DATABASE_PASSWORD in .env}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:55432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/database/bootstrap-roles.sql:/docker-entrypoint-initdb.d/01-bootstrap-roles.sql:ro

@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import { SelfServiceRouteShell } from "@/features/self-service/SelfServiceRouteShell";
 import { WorkspaceStateScreen } from "@/features/workspace/WorkspaceErrorStates";
+import { isLibrarianOnlyActor } from "@/features/librarian-portal/librarian-portal-config";
+import { isParentOnlyActor } from "@/features/parent-portal/parent-portal-config";
+import { isStudentOnlyActor } from "@/features/student-portal/student-portal-config";
+import { resolveParentShellContext } from "@/server/workspace/parent-navigation.service";
+import { resolveStudentShellContext } from "@/server/workspace/student-navigation.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +23,26 @@ export default async function SelfServiceLayout({ children }: { children: ReactN
     );
   }
 
+  const isStudentOnly = isStudentOnlyActor(
+    workspace.context.roleKeys,
+    workspace.user.membershipType,
+  );
+  const isParentOnly = isParentOnlyActor(
+    workspace.context.roleKeys,
+    workspace.user.membershipType,
+  );
+  const isLibrarianOnly = isLibrarianOnlyActor(workspace.context.roleKeys);
+  const studentContext = isParentOnly || isLibrarianOnly ? null : await resolveStudentShellContext();
+  const parentContext = isStudentOnly || isLibrarianOnly ? null : await resolveParentShellContext();
+
   // Personal portals are scoped by linked identities and do not require staff branch membership.
   const shellWorkspace = {
     context: { schoolId: workspace.context.schoolId },
     user: workspace.user,
-    branding: { schoolName: workspace.branding.schoolName },
+    branding: {
+      schoolName: workspace.branding.schoolName,
+      logoUrl: workspace.branding.logoUrl,
+    },
     availableWorkspaces: workspace.availableWorkspaces.map(({ schoolId, schoolName }) => ({
       schoolId,
       schoolName,
@@ -54,5 +74,16 @@ export default async function SelfServiceLayout({ children }: { children: ReactN
     })),
     unreadNotificationCount: workspace.unreadNotificationCount,
   };
-  return <SelfServiceRouteShell workspace={shellWorkspace}>{children}</SelfServiceRouteShell>;
+  return (
+    <SelfServiceRouteShell
+      workspace={shellWorkspace}
+      isStudentOnly={isStudentOnly}
+      studentContext={studentContext}
+      isParentOnly={isParentOnly}
+      parentContext={parentContext}
+      isLibrarianOnly={isLibrarianOnly}
+    >
+      {children}
+    </SelfServiceRouteShell>
+  );
 }

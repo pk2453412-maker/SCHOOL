@@ -1,6 +1,10 @@
 import React from "react";
 import { Redirect } from "expo-router";
-import { homeRouteForRole, isPrincipalNavigationProfile } from "@/features/workspace/role-routes";
+import {
+  homeRouteForRole,
+  isLibrarianBootstrap,
+  isPrincipalNavigationProfile,
+} from "@/features/workspace/role-routes";
 import { useAuthStore } from "@/stores/auth.store";
 import {
   getFallbackRouteForUnauthenticated,
@@ -48,6 +52,12 @@ export function WorkspaceRouteGuard({
       !bootstrap.workspaces.availableRoles.includes("ADMIN") ||
       isPrincipalNavigationProfile(bootstrap)
     ) {
+      return React.createElement(Redirect, {
+        href: homeRouteForRole(activeRole, bootstrap) as never,
+      });
+    }
+  } else if (group === "LIBRARIAN") {
+    if (!bootstrap.workspaces.availableRoles.includes("EMPLOYEE") || !isLibrarianBootstrap(bootstrap)) {
       return React.createElement(Redirect, {
         href: homeRouteForRole(activeRole, bootstrap) as never,
       });

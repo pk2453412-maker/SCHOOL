@@ -183,7 +183,10 @@ export default function LoginScreen() {
             <TextInputField
               label={t("Email or login ID")}
               value={value}
-              onChangeText={onChange}
+              onChangeText={(nextValue) => {
+                onChange(nextValue);
+                if (serverError) setServerError(null);
+              }}
               onBlur={onBlur}
               autoCapitalize="none"
               autoCorrect={false}
@@ -204,7 +207,10 @@ export default function LoginScreen() {
             <PasswordInput
               label={t("Password")}
               value={value}
-              onChangeText={onChange}
+              onChangeText={(nextValue) => {
+                onChange(nextValue);
+                if (serverError) setServerError(null);
+              }}
               onBlur={onBlur}
               returnKeyType="done"
               onSubmitEditing={() => void handleSubmit(onSubmit)()}

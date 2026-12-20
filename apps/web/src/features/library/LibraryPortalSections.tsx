@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { BookOpen, LibraryBig, PackagePlus, RotateCcw } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, Input, InlineAlert } from "@arclivo/ui";
@@ -114,6 +114,32 @@ export function BarcodeScannerInput({
   onChange: (value: string) => void;
 }) {
   const [cameraMessage, setCameraMessage] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraRun = useRef<AbortController | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const releaseCamera = useCallback(() => {
+    cameraRun.current?.abort();
+    cameraRun.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }, []);
+  const closeCamera = useCallback(() => {
+    releaseCamera();
+    setScanning(false);
+    setCameraMessage(null);
+  }, [releaseCamera]);
+  useEffect(() => {
+    const onHidden = () => { if (document.hidden && cameraRun.current) closeCamera(); };
+    window.addEventListener("pagehide", closeCamera);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", closeCamera);
+      document.removeEventListener("visibilitychange", onHidden);
+      releaseCamera();
+    };
+  }, [closeCamera, releaseCamera]);
 
   const startCamera = useCallback(async () => {
     type BarcodeDetectorLike = {
@@ -121,43 +147,61 @@ export function BarcodeScannerInput({
     };
     type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
     const detectorConstructor = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
-    if (!detectorConstructor || !navigator.mediaDevices?.getUserMedia) {
+    if (!window.isSecureContext || !detectorConstructor || !navigator.mediaDevices?.getUserMedia) {
       setCameraMessage("Camera scanning is unavailable in this browser. A USB scanner or manual barcode entry still works.");
       return;
     }
-    let stream: MediaStream | undefined;
-    const video = document.createElement("video");
+    const video = videoRef.current;
+    if (cameraRun.current || !video) return;
+    const run = new AbortController();
+    cameraRun.current = run;
+    setScanning(true);
+    setCameraMessage("Waiting for camera permission…");
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      if (run.signal.aborted) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
       video.srcObject = stream;
       await video.play();
-      const detector = new detectorConstructor({ formats: ["code_128", "ean_13", "ean_8", "qr_code"] });
+      if (run.signal.aborted) return;
+      const detector = new detectorConstructor();
       setCameraMessage("Camera active. Hold one code in view; scanning stops after the first match.");
       const deadline = Date.now() + 20_000;
-      while (Date.now() < deadline) {
+      while (!run.signal.aborted && Date.now() < deadline) {
         const found = await detector.detect(video);
-        if (found[0]?.rawValue) {
-          onChange(found[0].rawValue);
+        if (run.signal.aborted) return;
+        const code = found.find(({ rawValue }) => /^[a-zA-Z0-9._/-]{1,100}$/.test(rawValue.trim()))?.rawValue.trim();
+        if (code) {
+          onChange(code);
           setCameraMessage("Code scanned. Check the value before continuing.");
           return;
         }
         await new Promise((resolve) => window.setTimeout(resolve, 250));
       }
-      setCameraMessage("No code was detected. Enter the barcode or try again.");
+      if (!run.signal.aborted) setCameraMessage("No code was detected. Enter the barcode or try again.");
     } catch {
-      setCameraMessage("Camera permission was not granted or the device has no available camera.");
+      if (!run.signal.aborted) setCameraMessage("The camera could not scan this code. Check permissions or enter the barcode.");
     } finally {
-      stream?.getTracks().forEach((track) => track.stop());
+      if (cameraRun.current === run) {
+        releaseCamera();
+        setScanning(false);
+      }
     }
-  }, [onChange]);
+  }, [onChange, releaseCamera]);
 
   return (
     <div className="space-y-2">
       <label className="block text-sm font-medium" htmlFor="library-barcode">Book barcode</label>
       <div className="flex flex-wrap gap-2">
         <Input id="library-barcode" value={value} onChange={(event) => onChange(event.target.value)} autoComplete="off" placeholder="Scan with USB scanner or type barcode" />
-        <Button type="button" variant="outline" onClick={() => void startCamera()}>Use camera</Button>
+        <Button type="button" variant="outline" onClick={scanning ? closeCamera : () => void startCamera()}>
+          {scanning ? "Close camera" : "Use camera"}
+        </Button>
       </div>
+      <video ref={videoRef} muted playsInline hidden={!scanning} className="w-full max-w-sm rounded-md bg-black" aria-label="Book barcode camera preview" />
       {cameraMessage && <p className="text-xs text-muted-foreground" role="status">{cameraMessage}</p>}
     </div>
   );
@@ -247,7 +291,16 @@ export function LibraryPortalView({ section }: { section: LibraryPortalSectionKe
   }
 
   const bookColumns = useMemo(() => [
-    { accessorKey: "title", header: "Title" },
+    {
+      accessorKey: "title",
+      header: "Title",
+      cell: ({ row }: { row: { original: Book } }) => (
+        <Link href={"/portal/library/catalog/" + encodeURIComponent(row.original.id)}
+          className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline">
+          {row.original.title}
+        </Link>
+      ),
+    },
     { id: "authors", header: "Authors", accessorFn: (book: Book) => book.authors.map(({ author }) => author.name).join(", ") || "—" },
     { id: "editionCount", header: "Editions", accessorFn: (book: Book) => book.editions.length },
     { id: "isbn", header: "ISBN", accessorFn: (book: Book) => book.editions.map((edition) => edition.isbn13 ?? edition.isbn10).filter(Boolean).join(", ") || "—" },
@@ -276,7 +329,7 @@ export function LibraryPortalView({ section }: { section: LibraryPortalSectionKe
   ], []);
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="min-w-0 space-y-6 p-4 md:p-6 [&_select]:min-w-0 [&_select]:max-w-full">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">School operations</p>
@@ -298,7 +351,7 @@ export function LibraryPortalView({ section }: { section: LibraryPortalSectionKe
       {notice && <InlineAlert variant="success" title="Library updated">{notice}</InlineAlert>}
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-64 gap-1 text-sm font-medium" htmlFor="library-select">Current library
+        <label className="grid w-full min-w-0 gap-1 text-sm font-medium sm:w-64" htmlFor="library-select">Current library
           <select id="library-select" className="h-10 rounded-md border bg-background px-3" value={selectedLibraryId} onChange={(event) => setSelectedLibraryId(event.target.value)}>
             <option value="">Select a library</option>
             {libraries.map((library) => <option key={library.id} value={library.id}>{library.name} · {library.code}</option>)}
@@ -316,7 +369,7 @@ export function LibraryPortalView({ section }: { section: LibraryPortalSectionKe
         <Card className="md:col-span-3"><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"><span><Badge variant="outline">Library slice</Badge> Fine amounts are returned as policy-based quotes; financial posting and digital lending are not enabled here.</span><Link className="font-medium text-primary underline-offset-4 hover:underline" href="/portal">School portal</Link></CardContent></Card>
       </div>}
 
-      {section === "catalog" && <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+      {section === "catalog" && <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <Card><CardHeader><CardTitle>Book catalog</CardTitle></CardHeader><CardContent><DataTable columns={bookColumns} data={books} emptyTitle="No catalog titles" emptyDescription="Add a title and edition to start the library catalog." csvExport={{ filename: "library-catalog.csv", columns: [{ id: "title", header: "Title", value: (book) => book.title }, { id: "authors", header: "Authors", value: (book) => book.authors.map(({ author }) => author.name).join(", ") }, { id: "edition_count", header: "Editions", value: (book) => book.editions.length }] }} /></CardContent></Card>
         <Card><CardHeader><CardTitle>Add title / edition</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={(event) => void submitForm(event, "/api/v1/school/library/books", (data) => ({ title: data.get("title"), authorNames: String(data.get("authors") ?? "").split(",").map((name) => name.trim()).filter(Boolean), publisherName: data.get("publisherName") || undefined, editionLabel: data.get("editionLabel") || undefined, isbn: data.get("isbn") || undefined, language: data.get("language") || undefined, recommendedGrade: data.get("recommendedGrade") || undefined }), "Catalog title created.")}>
           <Input name="title" required placeholder="Title" aria-label="Title" /><Input name="authors" placeholder="Authors, separated by commas" aria-label="Authors" /><Input name="publisherName" placeholder="Publisher" aria-label="Publisher" /><Input name="editionLabel" placeholder="Edition" aria-label="Edition" /><Input name="isbn" placeholder="ISBN-10 or ISBN-13" aria-label="ISBN" /><Input name="language" placeholder="Language" aria-label="Language" /><Input name="recommendedGrade" placeholder="Recommended grade" aria-label="Recommended grade" /><Button type="submit" disabled={busy}>Add to catalog</Button>
@@ -331,14 +384,14 @@ export function LibraryPortalView({ section }: { section: LibraryPortalSectionKe
         <Card><CardHeader><CardTitle>Print copy labels</CardTitle></CardHeader><CardContent><p className="mb-3 text-sm text-muted-foreground">Print accession and barcode text labels for the selected library. Connect a supported printer or save as PDF from the browser print dialog.</p><Button type="button" variant="outline" onClick={() => window.print()} disabled={!copies.length}>Print visible copy register</Button><div className="sr-only print:not-sr-only">{copies.map((copy) => <p key={copy.id}>{copy.edition.title.title} · {copy.accessionNumber} · {copy.barcode}</p>)}</div></CardContent></Card>
       </div>}
 
-      {section === "members" && <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+      {section === "members" && <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <Card><CardHeader><CardTitle>Library members</CardTitle></CardHeader><CardContent><DataTable columns={[{ accessorKey: "membershipNo", header: "Membership" }, { accessorKey: "memberType", header: "Type" }, { accessorKey: "status", header: "Status" }]} data={members} emptyTitle="No members" emptyDescription="Register an existing student or employee identity as a library member." /></CardContent></Card>
         <Card><CardHeader><CardTitle>Register member</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={(event) => void submitForm(event, "/api/v1/school/library/members", (data) => { const studentId = String(data.get("studentId") ?? "").trim(); const employeeId = String(data.get("employeeId") ?? "").trim(); return { libraryId: selectedLibraryId, ...(studentId ? { studentId, memberType: "STUDENT" } : { employeeId, memberType: String(data.get("memberType")) }), membershipNo: data.get("membershipNo"), validFrom: data.get("validFrom"), validUntil: data.get("validUntil") || undefined }; }, "Library membership registered.")}>
           <Input name="membershipNo" required placeholder="Membership number" aria-label="Membership number" /><Input name="studentId" placeholder="Existing student ID" aria-label="Existing student ID" /><Input name="employeeId" placeholder="Existing employee ID" aria-label="Existing employee ID" /><select name="memberType" className="h-10 w-full rounded-md border bg-background px-3" defaultValue="TEACHER"><option value="TEACHER">Teacher</option><option value="STAFF">Staff</option></select><Input name="validFrom" type="date" defaultValue={today()} required aria-label="Valid from" /><Input name="validUntil" type="date" aria-label="Valid until" /><Button type="submit" disabled={busy || !selectedLibraryId}>Register member</Button>
         </form><p className="mt-3 text-xs text-muted-foreground">Use exactly one existing student or employee ID. This does not create a new login.</p></CardContent></Card>
       </div>}
 
-      {section === "issue" && <div className="grid gap-4 xl:grid-cols-2">
+      {section === "issue" && <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card><CardHeader><CardTitle>Issue a book</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={(event) => void submitForm(event, "/api/v1/school/library/loans/issue", (data) => ({ memberId: data.get("memberId"), copyId: data.get("copyId"), idempotencyKey: crypto.randomUUID() }), "Book issued; due date and active loan are shown in circulation.")}>
           <label className="grid gap-1 text-sm">Member<select name="memberId" required defaultValue="" className="h-10 rounded-md border bg-background px-3"><option value="" disabled>Select member</option>{members.filter((member) => member.status === "ACTIVE").map((member) => <option key={member.id} value={member.id}>{member.membershipNo} · {member.memberType}</option>)}</select></label><label className="grid gap-1 text-sm">Available or reserved copy<select name="copyId" required defaultValue="" className="h-10 rounded-md border bg-background px-3"><option value="" disabled>Select copy</option>{copies.filter((copy) => ["AVAILABLE", "RESERVED"].includes(copy.status)).map((copy) => <option key={copy.id} value={copy.id}>{copy.accessionNumber} · {copy.edition.title.title} · {copy.status}</option>)}</select></label><Button type="submit" disabled={busy}>Confirm issue</Button>
         </form><p className="mt-3 text-xs text-muted-foreground">The server rechecks membership status, active-loan count, policy, branch access, and copy availability in a transaction.</p></CardContent></Card>
@@ -348,14 +401,14 @@ export function LibraryPortalView({ section }: { section: LibraryPortalSectionKe
         <Card className="xl:col-span-2"><CardHeader><CardTitle>Recent loans</CardTitle></CardHeader><CardContent><DataTable columns={loanColumns} data={loans} emptyTitle="No loans recorded" emptyDescription="Issued and returned books will appear here." csvExport={{ filename: "library-loans.csv", columns: [{ id: "member", header: "Member", value: (loan) => loan.member.membershipNo }, { id: "book", header: "Book", value: (loan) => loan.copy.edition.title.title }, { id: "accession", header: "Accession", value: (loan) => loan.copy.accessionNumber }, { id: "due", header: "Due", value: (loan) => loan.dueAt }, { id: "status", header: "Status", value: (loan) => loan.status }] }} /></CardContent></Card>
       </div>}
 
-      {section === "reservations" && <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+      {section === "reservations" && <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <Card><CardHeader><CardTitle>Reservation queue</CardTitle></CardHeader><CardContent><DataTable columns={reservationColumns} data={reservations} emptyTitle="No reservations" emptyDescription="Queue reservations for a member when a book is unavailable." renderRowActions={(reservation) => <Button size="sm" variant="outline" disabled={busy || !["WAITING", "READY"].includes(reservation.status)} onClick={() => void submit(`/api/v1/school/library/reservations/${reservation.id}/cancel`, {}, "Reservation cancelled; the next eligible member is offered the copy when applicable.")}>Cancel</Button>} /></CardContent></Card>
         <Card><CardHeader><CardTitle>Reserve edition</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={(event) => void submitForm(event, "/api/v1/school/library/reservations", (data) => ({ memberId: data.get("memberId"), libraryId: selectedLibraryId, editionId: data.get("editionId"), idempotencyKey: crypto.randomUUID() }), "Reservation added to the queue.")}>
           <label className="grid gap-1 text-sm">Member<select name="memberId" required defaultValue="" className="h-10 rounded-md border bg-background px-3"><option value="" disabled>Select member</option>{members.map((member) => <option key={member.id} value={member.id}>{member.membershipNo} · {member.memberType}</option>)}</select></label><label className="grid gap-1 text-sm">Book edition<select name="editionId" required defaultValue="" className="h-10 rounded-md border bg-background px-3"><option value="" disabled>Select edition</option>{books.flatMap((book) => book.editions.map((edition) => <option key={edition.id} value={edition.id}>{book.title} · {edition.editionLabel ?? "Edition"}</option>))}</select></label><Button type="submit" disabled={busy || !selectedLibraryId}>Place reservation</Button>
         </form></CardContent></Card>
       </div>}
 
-      {section === "policies" && <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,1fr)]">
+      {section === "policies" && <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,1fr)]">
         <Card><CardHeader><CardTitle>Configure borrowing policy</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submitForm(event, "/api/v1/school/library/policies", (data) => ({ libraryId: selectedLibraryId, memberType: data.get("memberType"), maxLoans: Number(data.get("maxLoans")), loanDays: Number(data.get("loanDays")), maxRenewals: Number(data.get("maxRenewals")), graceDays: Number(data.get("graceDays")), reservationHoldHours: Number(data.get("reservationHoldHours")), fineMinorPerDay: String(data.get("fineMinorPerDay")) }), "Circulation policy saved.")}>
           <select name="memberType" className="h-10 rounded-md border bg-background px-3"><option value="STUDENT">Student</option><option value="TEACHER">Teacher</option><option value="STAFF">Other employee</option></select><Input name="maxLoans" type="number" min="1" max="100" defaultValue="2" aria-label="Maximum loans" /><Input name="loanDays" type="number" min="1" max="365" defaultValue="14" aria-label="Loan duration in days" /><Input name="maxRenewals" type="number" min="0" max="20" defaultValue="2" aria-label="Maximum renewals" /><Input name="graceDays" type="number" min="0" max="365" defaultValue="0" aria-label="Grace days" /><Input name="reservationHoldHours" type="number" min="1" max="720" defaultValue="48" aria-label="Reservation hold hours" /><Input name="fineMinorPerDay" inputMode="numeric" defaultValue="0" aria-label="Fine per day in minor currency units" /><Button type="submit" disabled={busy || !selectedLibraryId}>Save policy</Button>
         </form></CardContent></Card>

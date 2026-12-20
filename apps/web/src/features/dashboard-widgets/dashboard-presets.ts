@@ -272,11 +272,10 @@ export const dashboardPresetRegistry: readonly DashboardPresetDefinition[] = [
   },
   {
     key: "LIBRARIAN",
-    label: "Librarian Workspace",
-    description: "School calendar and planned library circulation widget.",
+    label: "Arclivo Library Desk",
+    description: "Dedicated library desk workspace available at /portal/library.",
     widgets: [
-      w("calendar.upcoming_events", "md", 1),
-      w("operations.library_circulation", "sm", 2),
+      w("operations.library_circulation", "md", 1),
     ],
   },
   {
@@ -299,20 +298,18 @@ export const dashboardPresetRegistry: readonly DashboardPresetDefinition[] = [
   },
   {
     key: "STUDENT",
-    label: "Student Portal Preview",
-    description: "School calendar and planned student self-service overview (full student portal in Phase 28).",
+    label: "Student Learning Workspace",
+    description: "Dedicated student portal home available at /portal/student.",
     widgets: [
-      w("school.profile_overview", "sm", 1),
-      w("calendar.upcoming_events", "md", 2),
+      w("calendar.upcoming_events", "md", 1),
     ],
   },
   {
     key: "PARENT",
-    label: "Parent / Guardian Portal Preview",
-    description: "School calendar and planned guardian self-service overview (full parent portal in Phase 28).",
+    label: "Parent Family Workspace",
+    description: "Dedicated parent portal home available at /portal/parent.",
     widgets: [
-      w("school.profile_overview", "sm", 1),
-      w("calendar.upcoming_events", "md", 2),
+      w("calendar.upcoming_events", "md", 1),
     ],
   },
   {

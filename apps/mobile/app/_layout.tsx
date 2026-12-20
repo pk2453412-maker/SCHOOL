@@ -190,6 +190,7 @@ function RootShell() {
         <Stack.Screen name="(parent)" />
         <Stack.Screen name="(teacher)" />
         <Stack.Screen name="(employee)" />
+        <Stack.Screen name="(librarian)" />
         <Stack.Screen name="(admin)" />
         <Stack.Screen name="(principal)" />
         <Stack.Screen name="(leadership)" />

@@ -11,6 +11,7 @@ export type ProtectedRouteGroup =
   | "PARENT"
   | "TEACHER"
   | "EMPLOYEE"
+  | "LIBRARIAN"
   | "SHARED"
   | "WORKSPACE";
 
@@ -145,6 +146,14 @@ export function isRouteAuthorizedForSession(
     if (!roles.has("EMPLOYEE")) return false;
     if (normalized.startsWith("/(employee)/payslips")) return caps.canViewTeacherPayroll;
     return true;
+  }
+  if (normalized.startsWith("/(librarian)")) {
+    if (!roles.has("EMPLOYEE")) return false;
+    const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((key) => key.toUpperCase()));
+    const roleNames = new Set(
+      (bootstrap.workspaces.roleNames ?? []).map((name) => name.trim().toUpperCase()),
+    );
+    return roleKeys.has("LIBRARIAN") || roleNames.has("LIBRARIAN");
   }
 
   return Boolean(activeRole && roles.has(activeRole));

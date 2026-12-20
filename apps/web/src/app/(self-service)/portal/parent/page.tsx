@@ -1,7 +1,10 @@
-import { SelfServiceWorkspace } from "@/features/self-service/SelfServiceWorkspace";
-import { getSelfServiceHome } from "@/server/workspace/self-service.service";
+import { ParentDashboardView } from "@/features/parent-portal/views/ParentDashboardView";
+import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
+
+export const dynamic = "force-dynamic";
 
 export default async function ParentWorkspacePage() {
-  const data = await getSelfServiceHome();
-  return <SelfServiceWorkspace kind="PARENT" data={data} />;
+  const workspace = await resolveSchoolWorkspaceContext();
+  const schoolName = workspace.status === "READY" ? workspace.branding.schoolName : "Arclivo School";
+  return <ParentDashboardView schoolName={schoolName} />;
 }

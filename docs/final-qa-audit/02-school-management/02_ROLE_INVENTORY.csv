@@ -1,0 +1,6 @@
+"role","supported","login","route_count","scope","mobile"
+"SCHOOL_OWNER","YES (role template found)","NOT_TESTED","not role-resolved","see role registry","ADMIN workspace route family; role-specific native proof NOT_TESTED"
+"SCHOOL_ADMIN","YES (role template found)","NOT_TESTED","not role-resolved","see role registry","ADMIN workspace route family; role-specific native proof NOT_TESTED"
+"BRANCH_ADMIN","YES (role template found)","NOT_TESTED","not role-resolved","see role registry","ADMIN workspace route family; role-specific native proof NOT_TESTED"
+"PRINCIPAL","YES (role template found)","NOT_TESTED","not role-resolved","see role registry","ADMIN workspace route family; role-specific native proof NOT_TESTED"
+"VICE_PRINCIPAL","YES (role template found)","NOT_TESTED","not role-resolved","see role registry","ADMIN workspace route family; role-specific native proof NOT_TESTED"

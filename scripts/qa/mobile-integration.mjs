@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -32,7 +33,10 @@ async function request(path, { token, method = "GET", body } = {}) {
   const contentType = response.headers.get("content-type");
   if (contentType?.startsWith("application/pdf")) {
     const pdf = Buffer.from(await response.arrayBuffer());
-    return { status: response.status, contentType, pdfSignature: pdf.toString("ascii", 0, 5) };
+    return { status: response.status, contentType, pdfSignature: pdf.toString("ascii", 0, 5), bytes: pdf };
+  }
+  if (contentType?.startsWith("text/csv")) {
+    return { status: response.status, contentType, bytes: Buffer.from(await response.arrayBuffer()) };
   }
   const payload = await response.json().catch(() => null);
   return { status: response.status, payload, contentType };
@@ -48,11 +52,12 @@ assert.equal(
 );
 
 const results = [];
+const libraryCheckpoints = [];
 const output = resolve(workspaceRoot, "artifacts/qa/mobile-v2-phase5-6");
 await mkdir(output, { recursive: true });
 const report = resolve(output, `api-${new Date().toISOString().replaceAll(":", "-")}.json`);
 const writeReport = (status) => writeFile(report, JSON.stringify({
-  status, database: database.databaseName, results,
+  status, database: database.databaseName, results, libraryCheckpoints,
 }, null, 2));
 await writeReport("IN_PROGRESS");
 console.log(`Writing ${report}`);
@@ -104,9 +109,15 @@ const personas = [
   ["PROCUREMENT_MANAGER", "EMPLOYEE", "employee"],
   ["ASSET_MANAGER", "EMPLOYEE", "employee"],
 ];
-const selection = process.argv.slice(2);
+const libraryResume = process.argv.find((argument) => argument.startsWith("--library-resume="))?.split("=")[1];
+assert(!libraryResume || /^[A-F0-9]{8}$/.test(libraryResume), "Resume requires the eight character fictional fixture code");
+const libraryDeskOnly = Boolean(libraryResume) || process.argv.includes("--library-desk-only");
+const selection = process.argv.slice(2).filter((argument) =>
+  argument !== "--library-desk-only" && !argument.startsWith("--library-resume="));
 assert(selection.every((key) => personas.some(([persona]) => persona === key)), "Unknown mobile QA persona");
-const selectedPersonas = selection.length ? personas.filter(([key]) => selection.includes(key)) : personas;
+const selectedPersonas = libraryDeskOnly
+  ? personas.filter(([key]) => ["PARENT", "STUDENT", "LIBRARIAN"].includes(key))
+  : selection.length ? personas.filter(([key]) => selection.includes(key)) : personas;
 const sessions = new Map();
 for (const [persona, role, dashboard] of selectedPersonas) {
   await check(`${persona} mobile login and bootstrap`, async () => {
@@ -133,6 +144,7 @@ for (const [persona, role, dashboard] of selectedPersonas) {
 }
 
 for (const [persona, session] of sessions) {
+  if (libraryDeskOnly) break;
   if (!session.bootstrap) continue;
   await check(`${persona} dashboard`, async () => {
     const payload = data(await request(`/api/v1/mobile/dashboards/${session.dashboard}`, session));
@@ -219,48 +231,242 @@ if (employee?.bootstrap && hr?.bootstrap) {
 }
 
 const librarian = sessions.get("LIBRARIAN");
-if (librarian?.bootstrap && student?.bootstrap) {
-  await check("Librarian issues, scans and returns a fictional book", async () => {
+async function libraryCheckpoint(name) {
+  libraryCheckpoints.push(name);
+  await writeReport("IN_PROGRESS");
+  console.log("PASS library checkpoint " + name);
+}
+async function verifyStudentCardFixture({ libraryId, studentId, memberId }) {
+  const dbUrl = new URL(env.QA_DATABASE_URL);
+  assert.equal(dbUrl.hostname, "127.0.0.1");
+  assert.equal(dbUrl.pathname, "/arclivo_qa");
+  assert(env.QA_POSTGRES_BOOTSTRAP_PASSWORD);
+  dbUrl.username = "arclivo_qa_bootstrap";
+  dbUrl.password = env.QA_POSTGRES_BOOTSTRAP_PASSWORD;
+  const { Client } = createRequire(resolve(workspaceRoot, "packages/database/package.json"))("pg");
+  const client = new Client({ connectionString: dbUrl.href, connectionTimeoutMillis: 5000 });
+  const cardId = randomUUID();
+  const reference = "VRF-QA-" + cardId;
+  const token = randomBytes(18).toString("base64url");
+  const schoolId = librarian.bootstrap.school.id;
+  let inserted = false;
+  try {
+    await client.connect();
+    const { rows: [marker] } = await client.query(
+      "SELECT marker, instance_id, current_database() AS database_name, host(inet_server_addr()) AS address " +
+      "FROM qa_control.environment_marker WHERE marker_name = 'environment'",
+    );
+    assert.equal(marker?.marker, database.marker);
+    assert.equal(marker?.instance_id, env.QA_DATABASE_INSTANCE_ID);
+    assert.equal(marker?.database_name, database.databaseName);
+    assert.equal(marker?.address, database.serverAddress);
+    await client.query(
+      "INSERT INTO student_identity_cards (id, school_id, student_id, branch_id, card_number, qr_reference_code, qr_token_hash, status) " +
+      "VALUES ($1, $2, $3, $4, $5, $5, $6, 'ACTIVE')",
+      [cardId, schoolId, studentId, librarian.bootstrap.branch.currentBranch?.id ?? null, reference,
+        createHash("sha256").update(token).digest("hex")],
+    );
+    inserted = true;
+    const code = "/api/v1/public/id-cards/verify?" + new URLSearchParams({ ref: reference, t: token });
+    const resolveCard = () => request("/api/v1/school/library/members/scan", {
+      ...librarian, method: "POST", body: { libraryId, code },
+    });
+    assert.equal(data(await resolveCard()).memberId, memberId);
+    await client.query("UPDATE student_identity_cards SET status = 'REVOKED', revoked_at = now() WHERE id = $1 AND school_id = $2", [cardId, schoolId]);
+    assert.equal((await resolveCard()).payload?.error?.code, "MEMBER_NOT_FOUND");
+  } finally {
+    if (inserted) await client.query("DELETE FROM student_identity_cards WHERE id = $1 AND school_id = $2", [cardId, schoolId]);
+    await client.end();
+  }
+}
+
+async function finishLibraryVerification({ library, edition, copy, member, barcode, fixtureCode, existingReservation }) {
+    const lookup = () => schoolApi(librarian, "/library/copies/lookup?" + new URLSearchParams({ code: barcode }));
+    const fines = await schoolApi(librarian, "/library/fines?" + new URLSearchParams({ libraryId: library.id }));
+    assert.equal(fines.postingStatus, "QUOTE_ONLY");
+    const reservation = existingReservation ?? (await schoolApi(librarian, "/library/reservations", {
+      libraryId: library.id, memberId: member.id, editionId: edition.id, idempotencyKey: randomUUID(),
+    })).reservation;
+    assert.equal(reservation.status, "READY");
+    await schoolApi(librarian, "/library/reservations/" + reservation.id + "/cancel", {}, 200);
+    assert.equal((await lookup()).copy.status, "AVAILABLE");
+    const damaged = data(await request("/api/v1/school/library/copies/" + copy.id, {
+      ...librarian, method: "PATCH", body: { condition: "DAMAGED", status: "DAMAGED", reason: "Fictional QA damage" },
+    }));
+    assert.equal(damaged.copy.status, "DAMAGED");
+    const lostBarcode = barcode + "-LOST";
+    const { copy: lostCopy } = await schoolApi(librarian, "/library/copies", {
+      libraryId: library.id, editionId: edition.id, barcode: lostBarcode, accessionNumber: lostBarcode,
+    });
+    const { loan: lostLoan } = await schoolApi(librarian, "/library/loans/issue", {
+      memberId: member.id, copyId: lostCopy.id, idempotencyKey: randomUUID(),
+    });
+    await schoolApi(librarian, "/library/loans/" + lostLoan.id + "/mark-lost", { notes: "Fictional QA lost copy" }, 200);
+    const lostLookup = await schoolApi(librarian, "/library/copies/lookup?" + new URLSearchParams({ code: lostBarcode }));
+    assert.equal(lostLookup.copy.status, "LOST");
+    assert.equal(lostLookup.activeLoan, null);
+    await libraryCheckpoint("reservation, cancellation, loss, damage and fine mode");
+    const reference = "QA-ACQ-" + fixtureCode;
+    await schoolApi(librarian, "/library/acquisitions", {
+      libraryId: library.id, method: "DONATION", referenceNo: reference, receivedDate: dateIn(0),
+      supplierOrDonor: "Fictional School Donation", items: [{ editionId: edition.id, quantity: 2, rack: "QA", shelf: "B" }],
+    });
+    const acquisitionHistory = await schoolApi(librarian, "/library/acquisitions?" + new URLSearchParams({ libraryId: library.id }));
+    assert(acquisitionHistory.acquisitions.some((row) => row.referenceNo === reference && row.totalCopies === 2));
+    const previewImport = await schoolApi(librarian, "/library/import", {
+      libraryId: library.id, mode: "preview", csvText: "title\nFictional Import " + fixtureCode,
+    }, 200);
+    assert.equal(previewImport.validRowCount, 1);
+    assert.equal(previewImport.importedTitles, 0);
+    await libraryCheckpoint("acquisition history and CSV preview");
+    const reportQuery = { libraryId: library.id, fromDate: dateIn(0), toDate: dateIn(0) };
+    const report = (await schoolApi(librarian, "/library/reports?" + new URLSearchParams(reportQuery))).report;
+    assert.equal(report.inventory.totalCopies, 4);
+    assert.equal(report.inventory.available, 2);
+    assert.equal(report.circulation.issuedInRange, 2);
+    assert.equal(report.circulation.returnedInRange, 1);
+    const documents = resolve(workspaceRoot, "artifacts/qa/librarian-phase4");
+    await mkdir(documents, { recursive: true });
+    const labels = await request("/api/v1/school/library/barcodes/pdf", {
+      ...librarian, method: "POST", body: { libraryId: library.id, copyIds: [copy.id, lostCopy.id], preset: "A4_3x8" },
+    });
+    assert.equal(labels.pdfSignature, "%PDF-");
+    await writeFile(resolve(documents, "barcode-labels.pdf"), labels.bytes);
+    for (const format of ["pdf", "csv"]) {
+      const exported = await request("/api/v1/school/library/reports/export?" + new URLSearchParams({ ...reportQuery, format }), librarian);
+      assert.equal(exported.status, 200);
+      if (format === "pdf") assert.equal(exported.pdfSignature, "%PDF-");
+      else assert.match(exported.bytes.toString("utf8"), /^Total Physical Copies,4\r?$/m);
+      await writeFile(resolve(documents, "library-report." + format), exported.bytes);
+    }
+    await libraryCheckpoint("report counts and actual PDF and CSV exports");
+    return { fineMode: fines.postingStatus, reservationReleased: true, damagedAndLostRecorded: true,
+      acquisitionHistory: true, csvPreview: true, reportCounts: true, pdfAndCsvArtifacts: true };
+}
+
+if (libraryResume && librarian?.bootstrap) {
+  await check("Resume fictional Library Desk fixture after reservation creation", async () => {
+    const library = (await schoolApi(librarian, "/library/libraries")).libraries.find((row) => row.code === "MOB-" + libraryResume);
+    assert(library?.id, "Fictional QA library not found");
+    const title = "QA Library Book " + libraryResume;
+    const { books } = await schoolApi(librarian, "/library/books?" + new URLSearchParams({ search: title }));
+    const edition = books.find((row) => row.title === title)?.editions[0];
+    assert(edition?.id, "Fictional QA title not found");
+    const membershipNo = "MOB-" + libraryResume;
+    const { members } = await schoolApi(librarian, "/library/members?" + new URLSearchParams({ libraryId: library.id, search: membershipNo }));
+    const member = members.find((row) => row.membershipNo === membershipNo);
+    assert(member?.id);
+    const barcode = "MOB-COPY-" + libraryResume;
+    const { copy } = await schoolApi(librarian, "/library/copies/lookup?" + new URLSearchParams({ code: barcode }));
+    assert.equal(copy.libraryId, library.id);
+    const { reservations } = await schoolApi(librarian, "/library/reservations?" + new URLSearchParams({ libraryId: library.id }));
+    const existingReservation = reservations.find((row) => row.status === "READY" && row.member?.id === member.id && row.copy?.id === copy.id);
+    assert(existingReservation?.id, "Fictional fixture is not at the expected READY reservation checkpoint");
+    return finishLibraryVerification({ library, edition, copy, member, barcode, fixtureCode: libraryResume, existingReservation });
+  });
+}
+
+if (!libraryResume && librarian?.bootstrap && student?.bootstrap) {
+  await check("Library Desk shares issue, renewal, return, stock and catalog state", async () => {
     const studentId = student.bootstrap.workspaces.identities.student.id;
     const { library } = await schoolApi(librarian, "/library/libraries", {
       branchId: librarian.bootstrap.branch.currentBranch?.id,
-      code: `MOB-${fixtureCode}`, name: "Mobile QA Library",
+      code: "MOB-" + fixtureCode, name: "Mobile QA Library",
     });
     data(await request("/api/v1/school/library/policies", {
-      ...librarian,
-      method: "PUT",
-      body: {
-        libraryId: library.id,
-        memberType: "STUDENT",
-        maxLoans: 3,
-        loanDays: 14,
-        maxRenewals: 1,
-        graceDays: 0,
-        reservationHoldHours: 48,
-        fineMinorPerDay: "0",
-      },
+      ...librarian, method: "PUT",
+      body: { libraryId: library.id, memberType: "STUDENT", maxLoans: 3, loanDays: 14,
+        maxRenewals: 1, graceDays: 0, reservationHoldHours: 48, fineMinorPerDay: "0" },
     }));
-    const { edition } = await schoolApi(librarian, "/library/books", { title: `QA Library Book ${fixtureCode}` });
-    const barcode = `MOB-COPY-${fixtureCode}`;
+    const title = "QA Library Book " + fixtureCode;
+    const author = "Fictional Author " + fixtureCode;
+    const isbnDigits = "978" + Number.parseInt(fixtureCode, 16).toString().padStart(9, "0").slice(-9);
+    const checksum = [...isbnDigits].reduce((sum, digit, index) => sum + Number(digit) * (index % 2 ? 3 : 1), 0);
+    const isbn = isbnDigits + (10 - checksum % 10) % 10;
+    const { edition } = await schoolApi(librarian, "/library/books", { title, authorNames: [author], isbn });
+    const barcode = "MOB-COPY-" + fixtureCode;
     const { copy } = await schoolApi(librarian, "/library/copies", {
-      libraryId: library.id, editionId: edition.id, accessionNumber: barcode, barcode,
+      libraryId: library.id, editionId: edition.id, accessionNumber: barcode, barcode, rack: "QA", shelf: "A",
     });
     const { member } = await schoolApi(librarian, "/library/members", {
-      libraryId: library.id, studentId, memberType: "STUDENT", membershipNo: `MOB-${fixtureCode}`, validFrom: dateIn(-1),
+      libraryId: library.id, studentId, memberType: "STUDENT", membershipNo: "MOB-" + fixtureCode, validFrom: dateIn(-1),
     });
-    const { loan } = await schoolApi(librarian, "/library/loans/issue", {
-      memberId: member.id, copyId: copy.id, idempotencyKey: randomUUID(),
-    });
-    assert.equal(loan.status, "ACTIVE");
-    const verified = data(await request("/api/v1/mobile/qr/verify", {
-      ...librarian, method: "POST", body: { rawContent: `LIB:${barcode}`, expectedKind: "LIBRARY_COPY" },
+    const matches = await schoolApi(librarian, "/library/books?" + new URLSearchParams({ search: author }));
+    const titleId = matches.books.find((book) => book.title === title)?.id;
+    assert(titleId);
+    const isbnMatches = await schoolApi(librarian, "/library/books?" + new URLSearchParams({ search: isbn.slice(0, 3) + "-" + isbn.slice(3) }));
+    assert(isbnMatches.books.some((row) => row.id === titleId));
+    const catalogDetail = () => schoolApi(librarian, "/library/books/" + titleId);
+    assert.equal((await catalogDetail()).book.counts.available, 1);
+    const memberLookup = await schoolApi(librarian, "/library/members?" + new URLSearchParams({
+      libraryId: library.id, search: member.membershipNo,
     }));
-    assert.equal(verified.record?.barcode, barcode);
-    await schoolApi(librarian, "/library/loans/return-by-barcode", { barcode, condition: "GOOD" }, 200);
-    const { copies } = await schoolApi(librarian, `/library/copies?libraryId=${library.id}&status=AVAILABLE`);
+    assert(memberLookup.members.some(({ id }) => id === member.id));
+    const invalidCard = await request("/api/v1/school/library/members/scan", {
+      ...librarian, method: "POST", body: {
+        libraryId: library.id,
+        code: "/api/v1/public/id-cards/verify?ref=VRF-QA-NOT-A-CARD&t=FictionalCardToken",
+      },
+    });
+    assert.equal(invalidCard.payload?.error?.code, "MEMBER_NOT_FOUND");
+    await verifyStudentCardFixture({ libraryId: library.id, studentId, memberId: member.id });
+    await libraryCheckpoint("catalog, ISBN, members and active/revoked card");
+    const issue = { memberId: member.id, copyId: copy.id, idempotencyKey: randomUUID() };
+    const { loan } = await schoolApi(librarian, "/library/loans/issue", issue);
+    assert.equal(loan.status, "ACTIVE");
+    const replayResponse = await request("/api/v1/school/library/loans/issue", {
+      ...librarian, method: "POST", body: issue,
+    });
+    assert.equal(replayResponse.payload?.data?.loan?.id, loan.id);
+    const lookup = () => schoolApi(librarian, "/library/copies/lookup?" + new URLSearchParams({ code: barcode }));
+    assert.equal((await lookup()).activeLoan?.id, loan.id);
+    assert.equal((await catalogDetail()).book.counts.available, 0);
+    await libraryCheckpoint("issue, idempotent retry and on-loan inventory");
+    const renewPath = "/library/loans/" + loan.id + "/renew";
+    const renewal = await schoolApi(librarian, renewPath, { expectedDueAt: loan.dueAt }, 200);
+    assert(renewal.loan.dueAt > loan.dueAt);
+    assert.equal((await lookup()).activeLoan.dueAt, renewal.loan.dueAt);
+    assert.equal((await request("/api/v1/school" + renewPath, {
+      ...librarian, method: "POST", body: { expectedDueAt: loan.dueAt },
+    })).payload?.error?.code, "LOAN_CHANGED");
+    const studentRead = () => request("/api/v1/mobile/student/campus", student).then((result) => data(result).library.loans);
+    const guardianRead = () => schoolApi(parent, "/self-service/parent/library?" + new URLSearchParams({ studentId })).then((result) => result.loans);
+    assert.equal((await studentRead()).find(({ id }) => id === loan.id)?.dueAt, renewal.loan.dueAt.slice(0, 10));
+    if (parent) assert.equal((await guardianRead()).find(({ id }) => id === loan.id)?.dueAt, renewal.loan.dueAt.slice(0, 10));
+    await libraryCheckpoint("renewal, stale retry and student/parent readback");
+    const returned = await schoolApi(librarian, "/library/loans/" + loan.id + "/return", { condition: "GOOD" }, 200);
+    assert.equal(returned.loan.status, "RETURNED");
+    const { copies } = await schoolApi(librarian, "/library/copies?" + new URLSearchParams({ libraryId: library.id, status: "AVAILABLE" }));
     assert(copies.some(({ id }) => id === copy.id));
-    return { issued: true, barcodeVerified: verified.verified, availableAfterReturn: true };
+    assert.equal((await catalogDetail()).book.counts.available, 1);
+    assert.equal((await studentRead()).find(({ id }) => id === loan.id)?.status, "RETURNED");
+    if (parent) assert.equal((await guardianRead()).find(({ id }) => id === loan.id)?.status, "RETURNED");
+    await libraryCheckpoint("return and connected inventory and portal state");
+    const scan = {
+      libraryId: library.id, sessionTitle: "Mobile QA " + fixtureCode, rackScope: "QA", shelfScope: "A",
+      scannedCodes: [barcode, barcode, "QA-UNKNOWN"], commitAudit: false,
+    };
+    const history = () => schoolApi(librarian, "/library/stock-verification?" + new URLSearchParams({ libraryId: library.id }));
+    const preview = await schoolApi(librarian, "/library/stock-verification", scan, 200);
+    assert.equal(preview.summary.verifiedCount, 1);
+    assert.equal(preview.summary.duplicateScanCount, 1);
+    assert.equal(preview.summary.unknownCount, 1);
+    assert.equal((await history()).sessions.some((row) => row.sessionTitle === scan.sessionTitle), false);
+    await schoolApi(librarian, "/library/stock-verification", { ...scan, commitAudit: true }, 200);
+    assert((await history()).sessions.some((row) => row.sessionTitle === scan.sessionTitle && row.verifiedCount === 1));
+    await libraryCheckpoint("stock preview, reconciliation and restricted history");
+    const followUp = await finishLibraryVerification({ library, edition, copy, member, barcode, fixtureCode });
+    return { duplicateIssuePrevented: true, staleRenewalRejected: true, studentSynced: true,
+      guardianSynced: Boolean(parent), inventoryAvailableAfterReturn: true, stockHistoryRecorded: true,
+      officialCardResolvedAndRevocationChecked: true, isbnLookup: true, ...followUp };
   });
+}
+
+if (libraryDeskOnly) {
+  const successful = results.length === 4 && results.every((result) => result.status === "PASS");
+  await writeReport(successful ? "PASS" : "FAIL");
+  console.log("Wrote " + report);
+  process.exit(successful ? 0 : 1);
 }
 
 const transport = sessions.get("TRANSPORT_MANAGER");

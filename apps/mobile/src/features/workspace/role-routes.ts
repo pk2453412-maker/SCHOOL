@@ -36,6 +36,17 @@ export function isPrincipalNavigationProfile(
   );
 }
 
+export function isLibrarianBootstrap(
+  bootstrap?: MobileBootstrapPayload | null,
+): boolean {
+  if (!bootstrap) return false;
+  const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((key) => key.toUpperCase()));
+  const roleNames = new Set(
+    (bootstrap.workspaces.roleNames ?? []).map((name) => name.trim().toUpperCase()),
+  );
+  return roleKeys.has("LIBRARIAN") || roleNames.has("LIBRARIAN");
+}
+
 export function homeRouteForRole(
   role: MobileWorkspaceRole | null,
   bootstrap?: MobileBootstrapPayload | null,
@@ -48,7 +59,7 @@ export function homeRouteForRole(
     case "TEACHER":
       return "/(teacher)";
     case "EMPLOYEE":
-      return "/(employee)";
+      return isLibrarianBootstrap(bootstrap) ? "/(librarian)" : "/(employee)";
     case "ADMIN":
       return isPrincipalNavigationProfile(bootstrap) ? "/(principal)" : "/(admin)";
     default:

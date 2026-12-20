@@ -1,6 +1,6 @@
 import React from "react";
 import { View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Settings } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
@@ -18,10 +18,11 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { useAppLocale } from "@/localization/i18n";
+import { useLibraryLocale } from "@/features/librarian/library-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { parseAndValidateDeepLink } from "@/security/deep-link";
 import { useAuthStore } from "@/stores/auth.store";
+import { isLibrarianBootstrap } from "@/features/workspace/role-routes";
 
 interface NotificationsPayload {
   items: Array<{
@@ -40,13 +41,20 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors, spacing } = useAppTheme();
-  const { t } = useAppLocale();
+  const { t } = useLibraryLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const activeRole = useAuthStore((s) => s.activeRole);
+  const bootstrap = useAuthStore((s) => s.bootstrap);
+  const { category } = useLocalSearchParams<{ category?: string }>();
+  const librarian = activeRole === "EMPLOYEE" && isLibrarianBootstrap(bootstrap) &&
+    bootstrap?.capabilities.permissions.includes("library.view");
+  const libraryOnly = librarian && category === "library";
 
   const query = useQuery({
-    queryKey: ["me-notifications", epoch],
-    queryFn: () => mobileApi.get<NotificationsPayload>(MOBILE_ENDPOINTS.notificationsMe),
+    queryKey: ["me-notifications", epoch, libraryOnly ? "library" : "all"],
+    queryFn: ({ signal }) => mobileApi.get<NotificationsPayload>(
+      MOBILE_ENDPOINTS.notificationsMe + (libraryOnly ? "?category=library" : ""), { signal },
+    ),
   });
 
   const markRead = useMutation({
@@ -65,7 +73,7 @@ export default function NotificationsScreen() {
       onRefresh={() => void query.refetch()}
       header={
         <AppHeader
-          title={t("Notifications")}
+          title={t(libraryOnly ? "Library notifications" : "Notifications")}
           subtitle={query.data && query.data.unreadCount > 0 ? `${query.data.unreadCount} unread` : undefined}
           showBack
           rightAction={
@@ -78,7 +86,8 @@ export default function NotificationsScreen() {
         />
       }
     >
-      {query.data && query.data.unreadCount > 0 ? (
+      {libraryOnly ? <AppButton label={t("All notifications")} variant="outline" onPress={() => router.setParams({ category: "all" })} /> : null}
+      {!libraryOnly && query.data && query.data.unreadCount > 0 ? (
         <View style={{ alignItems: "flex-end" }}>
           <AppButton
             label={markAllRead.isPending ? t("Loading") : "Mark all read"}
@@ -114,6 +123,10 @@ export default function NotificationsScreen() {
               onPress={() => {
                 markRead.mutate(item.id);
                 const rawTarget = item.actionHref ?? item.actionPath;
+                if (librarian && rawTarget === "/portal/library/reservations") {
+                  router.push({ pathname: "/(librarian)/loans", params: { filter: "reservations" } } as never);
+                  return;
+                }
                 if (rawTarget) {
                   const candidate =
                     rawTarget.startsWith("https://") || rawTarget.startsWith("arclivoschool://")

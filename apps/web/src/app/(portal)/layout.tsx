@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 import { SchoolPortalLayout } from "@/features/workspace/SchoolPortalLayout";
 import { WorkspaceStateScreen } from "@/features/workspace/WorkspaceErrorStates";
+import { isLibrarianOnlyActor } from "@/features/librarian-portal/librarian-portal-config";
+import { LibrarianPortalRouteAdapter } from "@/features/librarian-portal/LibrarianPortalRouteAdapter";
+import { isParentOnlyActor } from "@/features/parent-portal/parent-portal-config";
+import { ParentPortalRouteAdapter } from "@/features/parent-portal/ParentPortalRouteAdapter";
+import { isStudentOnlyActor } from "@/features/student-portal/student-portal-config";
+import { StudentPortalRouteAdapter } from "@/features/student-portal/StudentPortalRouteAdapter";
+import { resolveParentShellContext } from "@/server/workspace/parent-navigation.service";
+import { resolveStudentShellContext } from "@/server/workspace/student-navigation.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 import { PortalLocaleProvider } from "@/features/self-service/PortalLocaleProvider";
 import { QueryProvider } from "@/providers/query-provider";
@@ -22,6 +30,82 @@ export default async function PortalGroupLayout({
         schoolName={workspace.schoolName}
         availableWorkspaces={workspace.availableWorkspaces}
       />
+    );
+  }
+
+  const isStudentOnly = isStudentOnlyActor(
+    workspace.context.roleKeys,
+    workspace.user.membershipType,
+  );
+
+  if (isStudentOnly) {
+    const studentContext = await resolveStudentShellContext();
+    return (
+      <QueryProvider>
+        <PortalLocaleProvider>
+          <StudentPortalRouteAdapter
+            schoolName={workspace.branding.schoolName}
+            schoolLogoUrl={workspace.branding.logoUrl}
+            userEmail={workspace.user.email}
+            userFullName={workspace.user.fullName}
+            userInitials={workspace.user.initials}
+            unreadNotificationCount={workspace.unreadNotificationCount}
+            studentContext={studentContext}
+          >
+            {children}
+          </StudentPortalRouteAdapter>
+        </PortalLocaleProvider>
+      </QueryProvider>
+    );
+  }
+
+  const isParentOnly = isParentOnlyActor(
+    workspace.context.roleKeys,
+    workspace.user.membershipType,
+  );
+
+  if (isParentOnly) {
+    const parentContext = await resolveParentShellContext();
+    return (
+      <QueryProvider>
+        <PortalLocaleProvider>
+          <ParentPortalRouteAdapter
+            schoolId={workspace.context.schoolId}
+            schoolName={workspace.branding.schoolName}
+            schoolLogoUrl={workspace.branding.logoUrl}
+            userEmail={workspace.user.email}
+            userFullName={workspace.user.fullName}
+            userInitials={workspace.user.initials}
+            unreadNotificationCount={workspace.unreadNotificationCount}
+            parentContext={parentContext}
+          >
+            {children}
+          </ParentPortalRouteAdapter>
+        </PortalLocaleProvider>
+      </QueryProvider>
+    );
+  }
+
+  const isLibrarianOnly = isLibrarianOnlyActor(workspace.context.roleKeys);
+
+  if (isLibrarianOnly) {
+    return (
+      <QueryProvider>
+        <PortalLocaleProvider>
+          <LibrarianPortalRouteAdapter
+            schoolName={workspace.branding.schoolName}
+            schoolLogoUrl={workspace.branding.logoUrl}
+            branchName={workspace.currentBranch?.name ?? null}
+            sessionName={workspace.currentSession?.name ?? null}
+            userEmail={workspace.user.email}
+            userFullName={workspace.user.fullName}
+            userInitials={workspace.user.initials}
+            unreadNotificationCount={workspace.unreadNotificationCount}
+          >
+            {children}
+          </LibrarianPortalRouteAdapter>
+        </PortalLocaleProvider>
+      </QueryProvider>
     );
   }
 

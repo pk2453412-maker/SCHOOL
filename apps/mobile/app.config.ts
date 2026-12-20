@@ -70,9 +70,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       checkAutomatically: "ON_LOAD",
       ...(easProjectId ? { url: `https://u.expo.dev/${easProjectId}` } : {}),
     },
-    runtimeVersion: {
-      policy: "appVersion",
-    },
+    // This repository includes native Android/iOS projects (bare workflow),
+    // where Expo requires an explicit runtime version string.
+    runtimeVersion: appVersion,
     assetBundlePatterns: ["assets/**/*"],
     ios: {
       bundleIdentifier: "com.arclivolabs.schoolcloud",

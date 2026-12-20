@@ -1,0 +1,80 @@
+/* Scoped Arclivo Library Desk theme tokens (Phase 1 of 4) */
+.library-theme {
+  --background: #f7f7f4;
+  --foreground: #18221e;
+  --card: #ffffff;
+  --card-foreground: #18221e;
+  --popover: #ffffff;
+  --popover-foreground: #18221e;
+  --primary: #1f5c43;
+  --primary-foreground: #ffffff;
+  --secondary: #edf2ef;
+  --secondary-foreground: #18221e;
+  --muted: #efefe9;
+  --muted-foreground: #58665f;
+  --accent: #e6f2ec;
+  --accent-foreground: #164431;
+  --destructive: #c4323f;
+  --destructive-foreground: #ffffff;
+  --success: #187a53;
+  --warning: #a86414;
+  --border: #dfe4df;
+  --input: #d2dad4;
+  --ring: #1f5c43;
+
+  --library-surface-subtle: #f2f4f1;
+  --library-sidebar-bg: #fcfcfa;
+  --library-sidebar-width: 252px;
+  --library-sidebar-collapsed: 68px;
+  --library-header-height: 58px;
+
+  font-family: var(--font-family-sans), "Noto Sans Devanagari", "Kohinoor Devanagari", system-ui, sans-serif;
+}
+
+.dark .library-theme {
+  --background: #101412;
+  --foreground: #eef2f0;
+  --card: #161c19;
+  --card-foreground: #eef2f0;
+  --popover: #1b221f;
+  --popover-foreground: #eef2f0;
+  --primary: #6ee7b7;
+  --primary-foreground: #0c2219;
+  --secondary: #1e2723;
+  --secondary-foreground: #eef2f0;
+  --muted: #1c2420;
+  --muted-foreground: #9cb0a6;
+  --accent: #1a2d24;
+  --accent-foreground: #a7f3d0;
+  --destructive: #f87171;
+  --destructive-foreground: #1c0f0f;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --border: #26302b;
+  --input: #2e3b35;
+  --ring: #6ee7b7;
+
+  --library-surface-subtle: #141a17;
+  --library-sidebar-bg: #131815;
+}
+
+.library-theme .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.library-theme [data-slot="surface"] {
+  box-shadow: 0 1px 2px rgba(24, 34, 30, 0.04);
+}
+
+.dark .library-theme [data-slot="surface"] {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-theme *,
+  .library-theme *::before,
+  .library-theme *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

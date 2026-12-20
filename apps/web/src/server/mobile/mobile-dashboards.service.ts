@@ -280,10 +280,11 @@ export async function getStudentLibraryAndTransportOverview() {
       });
       if (!link) throw new MobileServiceError("Active student link required.", 403, "STUDENT_LINK_REQUIRED");
 
-      const [member, catalog, policies, transportAlloc, hostelAlloc] = await Promise.all([
+      const [members, catalog, policies, transportAlloc, hostelAlloc] = await Promise.all([
         tx.libraryMember
-          .findFirst({
+          .findMany({
             where: { schoolId, studentId: link.studentId, status: "ACTIVE" },
+            orderBy: { id: "asc" },
             include: {
               loans: {
                 include: {
@@ -300,7 +301,7 @@ export async function getStudentLibraryAndTransportOverview() {
               },
             },
           })
-          .catch(() => null),
+          .catch(() => []),
         tx.libraryBookTitle
           .findMany({
             where: { schoolId },
@@ -459,8 +460,14 @@ export async function getStudentLibraryAndTransportOverview() {
       }
 
       const now = new Date();
+      const member = members[0];
+      const libraryIds = new Set(members.map((entry) => entry.libraryId));
+      const memberLoans = members.flatMap((entry) => entry.loans)
+        .sort((a, b) => Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE") || b.issuedAt.getTime() - a.issuedAt.getTime());
+      const reservations = members.flatMap((entry) => entry.reservations)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const reservedEditions = new Set(
-        (member?.reservations ?? [])
+        reservations
           .filter((r) => ["WAITING", "READY"].includes(r.status))
           .map((r) => r.editionId),
       );
@@ -468,10 +475,10 @@ export async function getStudentLibraryAndTransportOverview() {
       return {
         library: {
           memberId: member?.id ?? null,
-          loans: (member?.loans ?? []).map((l) => {
+          loans: memberLoans.slice(0, 40).map((l) => {
             const renewalCount = l.renewals[0]?.renewalNumber ?? 0;
             const pol = policies.find(
-              (p) => p.libraryId === l.libraryId && p.memberType === member?.memberType,
+              (p) => p.libraryId === l.libraryId && p.memberType === "STUDENT",
             );
             const maxRenewals = pol?.maxRenewals ?? 0;
             return {
@@ -492,7 +499,7 @@ export async function getStudentLibraryAndTransportOverview() {
               }),
             };
           }),
-          reservations: (member?.reservations ?? []).map((r, idx) => ({
+          reservations: reservations.slice(0, 40).map((r, idx) => ({
             id: r.id,
             editionId: r.editionId,
             title: r.edition.title.title,
@@ -504,7 +511,8 @@ export async function getStudentLibraryAndTransportOverview() {
             const primaryEdition = c.editions[0] ?? null;
             const copies = primaryEdition?.copies ?? [];
             const availableCopies = copies.filter((cp) => cp.status === "AVAILABLE").length;
-            const primaryLibId = copies[0]?.libraryId ?? member?.libraryId ?? null;
+            const primaryLibId = copies.find((copy) => libraryIds.has(copy.libraryId))?.libraryId ??
+              copies[0]?.libraryId ?? member?.libraryId ?? null;
             return {
               id: c.id,
               title: c.title,
@@ -517,7 +525,7 @@ export async function getStudentLibraryAndTransportOverview() {
               totalCopies: copies.length,
               availableCopies,
               canReserve:
-                Boolean(member?.id && primaryEdition?.id && primaryLibId) &&
+                Boolean(primaryEdition?.id && primaryLibId && libraryIds.has(primaryLibId)) &&
                 !reservedEditions.has(primaryEdition?.id ?? ""),
             };
           }),

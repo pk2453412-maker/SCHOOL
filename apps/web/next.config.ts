@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  allowedDevOrigins: ["10.0.2.2", "192.168.31.21"],
   distDir: process.env.NEXT_DIST_DIR ?? (process.env.NODE_ENV === "development" ? ".next-dev-clean" : ".next"),
   experimental: {
     optimizePackageImports: ["@arclivo/ui"],

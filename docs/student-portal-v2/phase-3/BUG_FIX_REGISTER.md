@@ -1,0 +1,10 @@
+# Bug Fix Register — Student Portal 2.0 (Phase 3)
+
+| # | Defect | Root Cause | Resolution |
+| --- | --- | --- | --- |
+| 1 | `StudentDocumentsView` read mismatched ID card & certificate fields (`validFrom`/`validTo`, `issuedAt`) | Field mismatch vs `getOwnStudentIdCardAndCertificates()` | Aligned to exact backend keys (`issuedAt`, `expiresAt`, `qrReferenceCode`, `orientation`, `primaryColorHex`, `accentColorHex`, `headerText`, `footerText`, `issuedDate`, `signatoryName`, `signatoryTitle`, `certificateRequests[]`). Added front/back flip, fullscreen modal, print, PDF preview, and certificate request modal. |
+| 2 | `StudentHomeworkView` file input allowed `.doc/.docx/.txt` and advertised 15 MB | Mismatch vs `uploadStudentHomeworkAttachment()` server allowlist | Updated to exact allowlist (`image/jpeg`, `image/png`, `image/webp`, `application/pdf`) and 20 MB limit. |
+| 3 | `StudentSearchDialog` read `mat.subjectName` as `mat.subject?.name` | Field mismatch vs flat `materials` projection | Fixed to `mat.subjectName`, linked subjects directly to `/portal/student/subjects/[subjectId]`, and added **Examinations** and **Documents** search categories. |
+| 4 | Library, Transport, and Hostel views lacked catalog search, reservations, trips, and hostel leave history | Phase 1 wrapper rendered loans/route/room basics only | Upgraded `StudentCampusServiceView` with Library Catalog + availability filter + Reserve (`POST /library/reserve`) + Renew (`POST /loans/[id]/renew`) + Reservations tab, Transport recent trips + honest tracking freshness, and Hostel leave requests history. |
+| 5 | Fees view omitted payment history and official receipt list | Phase 1 wrapper showed invoices only | Added verified `payments[]` and `receipts[]` sections plus Fee Enquiry link while preserving strict `allowedByPolicy` gating and never displaying `0` on error. |
+| 6 | Attendance lacked in-page correction submission | Correction endpoint existed without web form trigger | Added **Request correction** modal in Attendance calendar date inspector wired to `POST /api/v1/school/self-service/student/attendance/correction` + correction history list. |

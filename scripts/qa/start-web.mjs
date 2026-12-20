@@ -113,10 +113,15 @@ const nextCli = resolve(
 );
 const child = spawn(
   process.execPath,
-  [nextCli, "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3001"],
+  process.argv.includes("--build")
+    ? [nextCli, "build", "--webpack"]
+    : [nextCli, "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3001"],
   {
     cwd: resolve(workspaceRoot, "apps", "web"),
-    env: appEnvironment,
+    env: {
+      ...appEnvironment,
+      NEXT_DIST_DIR: process.argv.includes("--build") ? ".next-qa-build" : appEnvironment.NEXT_DIST_DIR,
+    },
     stdio: "inherit",
     windowsHide: true,
   },

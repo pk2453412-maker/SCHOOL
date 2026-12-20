@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./barcode": "./src/barcode/index.ts",
     "./catalog": "./src/catalog/index.ts",
     "./circulation": "./src/circulation/index.ts",
     "./schemas": "./src/schemas/index.ts",

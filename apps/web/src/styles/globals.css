@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "@arclivo/ui/styles.css";
 @import "@arclivo/website-builder/styles.css";
+@import "../features/student-portal/student-portal.css";
+@import "../features/parent-portal/parent-portal.css";
+@import "../features/librarian-portal/librarian-portal.css";
 @source "../../../../packages/ui/src";
 @source "../../../../packages/website-builder/src";
 @source not "../../.next-audit";

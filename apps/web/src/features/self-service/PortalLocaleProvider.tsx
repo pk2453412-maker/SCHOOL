@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 export type PortalLanguage = "en" | "hi";
@@ -69,20 +69,27 @@ type PortalLocaleValue = { language: PortalLanguage; locale: string; setLanguage
 const PortalLocaleContext = createContext<PortalLocaleValue | null>(null);
 
 export function PortalLocaleProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState<PortalLanguage>("en");
+  const [language, setLanguageState] = useState<PortalLanguage>("en");
   useEffect(() => {
     const saved = window.localStorage.getItem("arclivo.portal.language");
     if (saved === "en" || saved === "hi") {
-      void Promise.resolve().then(() => setLanguage(saved));
+      void Promise.resolve().then(() => setLanguageState(saved));
     }
   }, []);
-  useEffect(() => { window.localStorage.setItem("arclivo.portal.language", language); }, [language]);
+  const setLanguage = useCallback((next: PortalLanguage) => {
+    setLanguageState(next);
+    try {
+      window.localStorage.setItem("arclivo.portal.language", next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const value = useMemo<PortalLocaleValue>(() => ({
     language,
     locale: language === "hi" ? "hi-IN" : "en-IN",
     setLanguage,
     t: (english) => language === "hi" ? (hindi[english] ?? shellHindi[english] ?? workflowHindi[english] ?? securityHindi[english] ?? portalHindi[english] ?? phase28Hindi[english] ?? english) : english,
-  }), [language]);
+  }), [language, setLanguage]);
   return <PortalLocaleContext.Provider value={value}>{children}</PortalLocaleContext.Provider>;
 }
 

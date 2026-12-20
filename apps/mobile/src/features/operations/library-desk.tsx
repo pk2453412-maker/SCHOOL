@@ -26,6 +26,7 @@ import {
 } from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
 import { useAppLocale } from "@/localization/i18n";
+import { invalidateLibrary } from "@/features/librarian/library-api";
 
 interface LibraryOverview {
   libraries: number;
@@ -50,17 +51,17 @@ const COPY_CONDITIONS = [
   { label: "Damaged", value: "DAMAGED" },
 ];
 
-export function LibraryDesk() {
+export function LibraryDesk({ reservationsOnly = false }: { reservationsOnly?: boolean } = {}) {
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const permissions = new Set(bootstrap?.capabilities.permissions ?? []);
-  const canIssue = permissions.has("library.issue") || permissions.has("library.manage_books");
+  const canIssue = permissions.has("library.issue") || (!reservationsOnly && permissions.has("library.manage_books"));
   const canReturn = permissions.has("library.return") || canIssue;
   const queryClient = useQueryClient();
 
-  const [tab, setTab] = useState<LibraryTab>("OVERVIEW");
+  const [tab, setTab] = useState<LibraryTab>(reservationsOnly ? "RESERVATIONS" : "OVERVIEW");
   const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const [libraryId, setLibraryId] = useState("");
   const [memberSearch, setMemberSearch] = useState("");
@@ -207,6 +208,7 @@ export function LibraryDesk() {
       setResEditionId("");
       void queryClient.invalidateQueries({ queryKey: ["ops-library-reservations"] });
       void queryClient.invalidateQueries({ queryKey: ["ops-library-overview"] });
+      if (reservationsOnly) invalidateLibrary(queryClient);
     },
     onError: (err) => setToast({ text: toConciseErrorMessage(err), tone: "error" }),
   });
@@ -216,16 +218,18 @@ export function LibraryDesk() {
     onSuccess: () => {
       setToast({ text: "Reservation cancelled.", tone: "success" });
       void queryClient.invalidateQueries({ queryKey: ["ops-library-reservations"] });
+      if (reservationsOnly) invalidateLibrary(queryClient);
     },
     onError: (err) => setToast({ text: toConciseErrorMessage(err), tone: "error" }),
   });
 
   const tabs = useMemo(() => {
+    if (reservationsOnly) return [];
     const base: Array<{ key: LibraryTab; label: string }> = [{ key: "OVERVIEW", label: "Overview" }, { key: "CATALOG", label: "Catalog" }, { key: "RESERVATIONS", label: "Reservations" }];
     if (canIssue) base.splice(1, 0, { key: "ISSUE", label: "Issue" }, { key: "LOANS", label: "Loans" });
     if (canReturn) base.splice(1, 0, { key: "RETURN", label: "Return" });
     return base;
-  }, [canIssue, canReturn]);
+  }, [canIssue, canReturn, reservationsOnly]);
 
   const selectedMember = (membersQ.data?.members ?? []).find((m) => m.id === memberId);
   const selectedCopy = (copiesQ.data?.copies ?? []).find((c) => c.id === copyId);

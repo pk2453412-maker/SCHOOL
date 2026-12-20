@@ -31,6 +31,7 @@ export const listLibraryMembersQuerySchema = z
   .object({
     libraryId: z.string().uuid(),
     membershipNo: z.string().trim().max(64).optional(),
+    search: z.string().trim().max(100).optional(),
     cursor: z.string().uuid().optional(),
     limit: listLimitSchema,
   })
@@ -39,6 +40,8 @@ export const listLibraryMembersQuerySchema = z
 export const listLibraryLoansQuerySchema = z
   .object({
     status: z.enum(libraryLoanStatuses).optional(),
+    dueToday: z.enum(["true"]).optional(),
+    overdue: z.enum(["true"]).optional(),
     cursor: z.string().uuid().optional(),
     limit: listLimitSchema,
   })
@@ -199,3 +202,146 @@ export type CreateBookInput = z.infer<typeof createBookSchema>;
 export type CreateCopyInput = z.infer<typeof createCopySchema>;
 export type CreateMemberInput = z.infer<typeof createMemberSchema>;
 export type IssueLibraryLoanInput = z.infer<typeof issueLibraryLoanSchema>;
+
+export const updateBookSchema = z
+  .object({
+    title: z.string().trim().min(1).max(240).optional(),
+    subtitle: z.string().trim().max(240).nullable().optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    language: z.string().trim().max(40).nullable().optional(),
+    recommendedGrade: z.string().trim().max(80).nullable().optional(),
+    keywords: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+    authorNames: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
+    editionId: z.string().uuid().optional(),
+    categoryId: z.string().uuid().nullable().optional(),
+    publisherName: z.string().trim().max(160).nullable().optional(),
+    editionLabel: z.string().trim().max(80).nullable().optional(),
+    publicationYear: z.number().int().min(1000).max(9999).nullable().optional(),
+    isbn: isbnSchema.nullable().optional(),
+  })
+  .strict();
+
+export const updateLibraryCategorySchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    code: z
+      .string()
+      .trim()
+      .min(2)
+      .max(40)
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .optional(),
+    parentId: z.string().uuid().nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
+export const updateCopySchema = z
+  .object({
+    shelf: z.string().trim().max(80).nullable().optional(),
+    rack: z.string().trim().max(80).nullable().optional(),
+    condition: z.enum(libraryCopyConditions).optional(),
+    status: z.enum(libraryCopyStatuses).optional(),
+    reason: z.string().trim().max(400).optional(),
+  })
+  .strict();
+
+export const bulkCreateCopiesSchema = z
+  .object({
+    libraryId: z.string().uuid(),
+    editionId: z.string().uuid(),
+    quantity: z.number().int().min(1).max(100),
+    accessionPrefix: z.string().trim().min(1).max(20).regex(/^[A-Za-z0-9_-]+$/).default("LIB"),
+    accessionPattern: z.string().trim().min(3).max(40).default("{PREFIX}-{SEQ:6}"),
+    startSequence: z.number().int().min(1).max(9999999).optional(),
+    shelf: z.string().trim().max(80).optional(),
+    rack: z.string().trim().max(80).optional(),
+    purchasedAt: z.string().date().nullable().optional(),
+    acquisitionCostMinor: z
+      .string()
+      .regex(/^(0|[1-9]\d{0,14})$/)
+      .nullable()
+      .optional(),
+    condition: z.enum(libraryCopyConditions).default("NEW"),
+  })
+  .strict();
+
+export const markLoanLostSchema = z
+  .object({
+    notes: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const receiveAcquisitionSchema = z
+  .object({
+    libraryId: z.string().uuid(),
+    method: z.enum(["PURCHASE", "DONATION", "TRANSFER", "REPLACEMENT", "OTHER"]),
+    referenceNo: z.string().trim().min(1).max(80),
+    supplierOrDonor: z.string().trim().max(160).optional(),
+    receivedDate: z.string().date(),
+    notes: z.string().trim().max(500).optional(),
+    items: z
+      .array(
+        z.object({
+          editionId: z.string().uuid(),
+          quantity: z.number().int().min(1).max(100),
+          unitCostMinor: z
+            .string()
+            .regex(/^(0|[1-9]\d{0,14})$/)
+            .nullable()
+            .optional(),
+          accessionPrefix: z.string().trim().min(1).max(20).default("LIB"),
+          rack: z.string().trim().max(80).optional(),
+          shelf: z.string().trim().max(80).optional(),
+          condition: z.enum(libraryCopyConditions).default("NEW"),
+        }),
+      )
+      .min(1)
+      .max(50),
+  })
+  .strict();
+
+export const stockVerificationSchema = z
+  .object({
+    libraryId: z.string().uuid(),
+    sessionTitle: z.string().trim().min(2).max(160),
+    rackScope: z.string().trim().max(80).optional(),
+    shelfScope: z.string().trim().max(80).optional(),
+    scannedCodes: z.array(z.string().trim().min(1).max(100)).max(2000),
+    notes: z.string().trim().max(500).optional(),
+    commitAudit: z.boolean().default(true),
+  })
+  .strict();
+
+export const barcodeLabelBatchSchema = z
+  .object({
+    libraryId: z.string().uuid(),
+    copyIds: z.array(z.string().uuid()).min(1).max(200),
+    preset: z.enum(["A4_3x8", "A4_2x7", "A4_4x10", "SINGLE"]).default("A4_3x8"),
+    showTitle: z.boolean().default(true),
+    showLocation: z.boolean().default(true),
+  })
+  .strict();
+
+export const libraryCsvImportSchema = z
+  .object({
+    libraryId: z.string().uuid(),
+    mode: z.enum(["preview", "commit"]).default("preview"),
+    csvText: z.string().min(1).max(500_000),
+    accessionPrefix: z.string().trim().min(1).max(20).default("LIB"),
+  })
+  .strict();
+
+export const libraryReportQuerySchema = z
+  .object({
+    libraryId: z.string().uuid().optional(),
+    fromDate: z.string().date().optional(),
+    toDate: z.string().date().optional(),
+    categoryId: z.string().uuid().optional(),
+    memberType: z.enum(libraryMemberTypes).optional(),
+    format: z.enum(["json", "csv", "pdf"]).optional(),
+    reportType: z
+      .enum(["summary", "inventory", "circulation", "overdue", "categories", "locations", "fines", "acquisitions"])
+      .optional(),
+  })
+  .strict();

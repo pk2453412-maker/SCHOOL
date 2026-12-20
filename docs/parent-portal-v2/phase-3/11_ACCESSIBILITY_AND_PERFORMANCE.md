@@ -1,0 +1,4 @@
+# Phase 3 — Accessibility & Performance Summary
+
+- **Accessibility**: Semantic landmarks, skip link, `aria-label`, `aria-pressed`, `aria-selected`, `role="radiogroup"`, `role="progressbar"`, `role="alert"`, `role="status"`, keyboard-operable `ChildSwitcher` listbox, accessible `SheetTitle` in mobile drawer, Devanagari-ready font stack, `tabular-nums`, and restrained contrast-checked `.parent-theme` tokens.
+- **Performance**: Sequential queries inside `withTenantTransaction` (`parent-navigation.service.ts`) eliminate `pg` concurrent-query warnings and timeout risk; `(self-service)/layout.tsx` skips cross-role context queries for single-role actors; every client view aborts obsolete `AbortController` requests on child switch; `ParentContextProvider` clears `parent*` React Query cache immediately on child switch.

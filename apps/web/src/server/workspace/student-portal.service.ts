@@ -1871,7 +1871,7 @@ export async function reserveOwnStudentLibraryBook(rawInput: unknown) {
   const input = reserveBookSchema.parse(rawInput);
   return runOwnStudentPortalTx(undefined, async (tx, ctx) => {
     const member = await tx.libraryMember.findFirst({
-      where: { schoolId: ctx.schoolId, studentId: ctx.studentId, status: "ACTIVE" },
+      where: { schoolId: ctx.schoolId, studentId: ctx.studentId, libraryId: input.libraryId, status: "ACTIVE" },
       select: { id: true, libraryId: true },
     });
     if (!member) {

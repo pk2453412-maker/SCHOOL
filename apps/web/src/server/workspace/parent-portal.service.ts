@@ -1628,11 +1628,11 @@ export async function sendVerifiedGuardianTeacherMessage(rawInput: unknown) {
 
 export async function getVerifiedGuardianLibraryOverview(studentId?: string | null) {
   return runLinkedGuardianPortalTx({ studentId }, async (tx, ctx) => {
-    const member = await tx.libraryMember.findFirst({
+    const members = await tx.libraryMember.findMany({
       where: { schoolId: ctx.schoolId, studentId: ctx.student.id, status: "ACTIVE" },
       select: { id: true, libraryId: true },
     });
-    if (!member) {
+    if (!members.length) {
       return {
         studentId: ctx.student.id,
         hasMembership: false,
@@ -1641,7 +1641,7 @@ export async function getVerifiedGuardianLibraryOverview(studentId?: string | nu
     }
 
     const loans = await tx.libraryLoan.findMany({
-      where: { schoolId: ctx.schoolId, memberId: member.id },
+      where: { schoolId: ctx.schoolId, memberId: { in: members.map(({ id }) => id) } },
       include: {
         copy: {
           include: {
@@ -1655,10 +1655,10 @@ export async function getVerifiedGuardianLibraryOverview(studentId?: string | nu
       orderBy: [{ status: "asc" }, { dueAt: "asc" }],
       take: 40,
     });
-    const policy = await tx.libraryPolicy.findFirst({
+    const policies = await tx.libraryPolicy.findMany({
       where: {
         schoolId: ctx.schoolId,
-        libraryId: member.libraryId,
+        libraryId: { in: members.map(({ libraryId }) => libraryId) },
         memberType: "STUDENT",
         isActive: true,
       },
@@ -1679,7 +1679,8 @@ export async function getVerifiedGuardianLibraryOverview(studentId?: string | nu
         fineQuotedMinor: l.fineQuotedMinor?.toString() ?? "0",
         renewalCount: l.renewals[0]?.renewalNumber ?? 0,
         canRenew: Boolean(
-          policy && l.status === "ACTIVE" && (l.renewals[0]?.renewalNumber ?? 0) < policy.maxRenewals,
+          l.status === "ACTIVE" && policies.some((policy) =>
+            policy.libraryId === l.libraryId && (l.renewals[0]?.renewalNumber ?? 0) < policy.maxRenewals),
         ),
       })),
     };

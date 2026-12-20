@@ -174,9 +174,9 @@ export const SCHOOL_ROLE_CAPABILITY_MATRIX: Record<SchoolRoleKey, RoleCapability
   LIBRARIAN: {
     roleKey: "LIBRARIAN",
     workspaceFamily: "EMPLOYEE",
-    authorizedDashboard: "/(employee)",
+    authorizedDashboard: "/(librarian)",
     authorizedModules: ["home", "attendance", "tasks", "leave", "operations_library", "more"],
-    authorizedNavigation: ["/(employee)", "/(employee)/attendance", "/(employee)/leave", "/(admin)/operations", "/(employee)/more"],
+    authorizedNavigation: ["/(librarian)", "/(librarian)/catalog", "/(librarian)/scan", "/(librarian)/loans", "/(librarian)/more"],
     authorizedActions: ["issue_book", "return_book_barcode", "punch_attendance", "apply_leave"],
     scopeLevel: "BRANCH",
     recordRestrictions: "Own employee HR self-service + branch library desk where granted.",

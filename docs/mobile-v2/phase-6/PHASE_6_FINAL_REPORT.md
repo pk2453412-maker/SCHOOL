@@ -1,67 +1,65 @@
-# Phase 6 final implementation report
+# Phase 6 Final Report
 
-## Verdict
+Updated: 2026-12-19
 
-**PARTIAL.** The mobile codebase implements substantially more Phase 6 workspace and department functionality and passes its automated checks. Connected QA execution and physical-device verification were not possible in this environment.
+## Status
 
-## Counts (verified from repository)
+**Implementation and Android preview build completed locally. Connected QA remains open.** Phase 7 has not started.
 
-- Supported school role profiles: **26** (platform admin and the separate sales application excluded).
-- Mobile workspace families: **5** (`STUDENT`, `PARENT`, `TEACHER`, `EMPLOYEE`, `ADMIN`), using 9 route groups.
-- Screen routes discovered after this run: **147** (17 dynamic).
-- New screens/routes added in this run: **7**—`hr-recruitment`, `hr-onboarding`, `payroll`, `finance/reports`, `website`, `admissions/enquiries`; plus the expanded Campus Operations screens are shared components (`library-desk`, `transport-desk`, `hostel-desk`, `inventory-desk`, expanded `reception-desk`).
-- New mobile tests: **1 file / 3 tests**.
-- Follow-up additions: library reservation create/cancel, hostel bed allocation and gate-pass release/return, inventory transfer lifecycle actions, and Hindi dictionary entries for new labels.
-- Final checks after follow-up: portal-core typecheck PASS; mobile typecheck PASS; mobile tests 94/94 PASS.
+The mobile app now has role-aware school workspaces, 147 discovered routes, passing automated checks, an offline Android bundle, and a newly built standalone release APK. Connected school workflows could not be rerun because the isolated QA API, PostgreSQL, and Redis services are not available in this environment.
 
-## Role-wise coverage
+## Role coverage
 
-| Role / group | Mobile coverage | Status |
+| Role group | Implemented mobile coverage | Verification status |
 | --- | --- | --- |
-| Employee self-service roles | Home, attendance, leave, payslips, tasks, assets, documents, profile, requests | Automated tests pass; connected QA pending |
-| HR Manager | People/reports, onboarding summary, recruitment, payroll actions | Route tests pass; connected QA pending |
-| Accountant | Finance dashboard, fee collection, ledger, expenses, financial reports | Automated tests pass; sandbox collection pending |
-| Receptionist | Visitor desk plus appointments | Automated UI test passes for inventory; reception connected test pending |
-| Admission Manager | Applications, detail/review/convert, enquiries follow-up | Automated route tests pass; connected approval/enrollment pending |
-| Librarian | Library desk full circulation view/actions | Route tests pass; connected circulation pending |
-| Transport Manager/Driver/Attendant | Transport desk overview, routes, trips, passenger events, allocations | Route tests pass; connected allocation/boarding pending |
-| Hostel Warden | Rooms, residents, attendance, leave | Route tests pass; connected allocation pending |
-| Inventory Manager/Procurement/Asset | Stock, receipt, issue requests, movements | Existing UI test passes; connected workflows pending |
-| Website Manager | Website status, pages, checklist, mobile review | Route test passes |
-| Examination Controller / Academic Coordinator / Vice Principal / Branch Admin | Shared Principal/Leadership screens plus route scoping | Existing route tests pass; role-specific deep workflows partial |
-| Student, Parent, Teacher | Phases 4–5 screens retained and passing tests | Regression suite passes |
+| Student, Parent, Teacher, Class Teacher | Learning, attendance, homework, results, messages, parent self-service and role-scoped navigation | Automated regression passes; connected workflows pending |
+| Employee | Attendance, leave, payslips, tasks, assets, documents, profile and requests | Automated checks pass; connected HR workflow pending |
+| HR Manager | People, recruitment, onboarding summary and payroll actions | Route/unit checks pass; connected approval workflow pending |
+| Accountant | Finance dashboard, fee collection, ledger, expenses and financial reports | Automated checks pass; sandbox receipt workflow pending |
+| Receptionist / Admissions Officer | Visitor desk, appointments, applications, reviews and enquiry follow-up | Route/UI checks pass; connected actions pending |
+| Librarian | Circulation, reservations, returns and active loans | Automated checks pass; connected circulation pending |
+| Transport Manager / Driver / Attendant | Routes, trips, passenger events and allocations | Route checks pass; connected assignment pending |
+| Hostel Warden | Rooms, residents, attendance and leave | Route checks pass; connected allocation pending |
+| Inventory Manager / Procurement / Asset | Stock, receipts, issue requests and movements | Automated checks pass; connected workflow pending |
+| Principal, Vice Principal, Branch Admin, Examination Controller, Academic Coordinator and other supported roles | Shared leadership screens, permissions and route scoping across the configured role registry | Route/permission checks pass; role-by-role connected acceptance remains pending |
 
-## Advanced features
+The permission registry contains 26 supported school role profiles, excluding platform administration and the separate sales application. The route inventory reports 147 routes, including 17 dynamic routes, across five workspace families and nine route groups.
 
-| Feature | Implementation observed | Verification in this run |
-| --- | --- | --- |
-| Push notifications | Client manager, device registration/token lifecycle code, notification center and preferences | Not device-verified; no provider delivery test |
-| QR / barcode scanner | Shared scanner route, validator, verification endpoint wiring | Not camera/device-verified |
-| Camera/files/uploads | expo-image-picker, document-picker, file manager, upload queue modules | Not device-verified |
-| Secure document viewer | Shared document-viewer route and document center screens | Not device-verified |
-| Biometric app lock | expo-local-authentication lock module and root lock gate | Not device-verified |
-| Offline support | Safe cache, sync engine, offline queue store/screen, offline tests | Unit tests pass; no device network-recovery test |
-| Universal search | Role-aware leadership/parent/student/teacher search screens | Not connected-QA verified |
+## Advanced mobile features
 
-## Checks actually run
+The app includes notification inbox/preferences and device-token lifecycle code, QR/barcode scanning, camera and document picking, upload support, secure document routes, PDF/document viewing, biometric lock, offline cache/drafts/sync, universal search, school communication, and English/Hindi plus light/dark support.
 
-- TypeScript (`pnpm --filter @arclivo/mobile typecheck`): **PASS**.
-- Mobile Vitest (`pnpm --filter @arclivo/mobile test`): **22 files, 94 tests PASS**.
-- Route inventory (`pnpm qa:mobile:inventory`): **PASS**, 147 routes.
-- Lint = `tsc --noEmit` for this package: **PASS**.
-- Android bundle export: **not completed**; see `REMAINING_BLOCKERS.md`.
-- Connected QA (`pnpm qa:mobile:integration`): **not run**; `.env.test.local` and `.env.test.mobile-accounts` are missing here.
-- Screenshots: **none captured this run**.
-- Physical Android verification: **PENDING**.
+Automated checks cover logic and rendering contracts. Camera, biometric hardware, push delivery, file upload and recovery on a physical device were not verified. Push delivery remains unconfigured; no real payment or notification was sent.
 
-## Startup
+## Verification
 
-1. `pnpm install`
-2. `pnpm db:generate`
-3. `pnpm --filter @arclivo/mobile typecheck`
-4. `pnpm --filter @arclivo/mobile test`
-5. For connected QA: follow the five steps in `MOBILE_FEATURE_COVERAGE_MATRIX.md`; credentials stay in the ignored `.env.test.mobile-accounts`.
+| Check | Result |
+| --- | --- |
+| Mobile TypeScript check | PASS |
+| Mobile Vitest | 22 files, 95 tests passed |
+| Root test suite | 103 files, 477 passed, 31 skipped |
+| Security suite | 7 files, 40 passed |
+| Visual QA check | 1 file, 10 passed |
+| Mobile route inventory | PASS, 147 routes |
+| Offline Android bundle export | PASS, 7.2 MB Hermes bundle |
+| Android release APK | PASS, x86_64 emulator build |
+| APK integrity | ZIP check passed; embedded bundle matches the generated release bundle byte-for-byte |
+| Emulator install and launch | PASS on Android API 37 x86_64; no fatal exception or React Native JS fatal error in the captured log window |
 
-## Readiness for Phase 7
+APK details:
 
-Code-level implementation is ready for connected QA and device verification. Phase 7 should begin with the open items in `REMAINING_BLOCKERS.md`, not with white-label release.
+- File: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`
+- Package: `com.arclivo.school.sunrise`
+- Version: `1.0.0` (version code 1)
+- Size: 56,608,875 bytes
+- SHA-256: `0ab181eb44375d29c18ba09979b2bca8ec83684051e509c99814470836fdfa27`
+- Signing: local preview fallback using the Android debug keystore; not production signing
+- Emulator screenshots: `artifacts/qa/mobile-v2-phase2/phase5-6/png/android-release-phase6-latest.png` and `android-release-phase6-signin.png`
+
+## Connected QA and limitations
+
+The ignored local QA environment files are present, but Docker/Compose is unavailable and the isolated QA API, database, and Redis ports are not listening. The separate PostgreSQL development service on port 5432 was not used or modified. No production database was touched.
+
+The release app launches to a connectivity retry screen while the API is unavailable. Its sign-in screen shows Sunrise Public School and school code `SPS-DEMO-001`; no credentials were entered. Therefore this run does not claim completion of the requested teacher/student, parent, HR, accountant, reception/admissions, library, transport, hostel, inventory, or examination end-to-end workflows.
+
+The APK was tested on an emulator only. A physical ARM64 device and provider-backed push delivery remain unverified. Phase 7 has not started.

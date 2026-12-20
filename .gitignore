@@ -5,6 +5,8 @@ node_modules/
 .expo/
 apps/web/.next-dev-clean/
 apps/web/.next-qa-build/
+apps/web/.next-qa-library/
+apps/mobile/android/.kotlin/
 apps/web/.next-dev-reset/
 apps/web/.next-dev-turbo/
 apps/web/.next-dev-turbo-fresh/

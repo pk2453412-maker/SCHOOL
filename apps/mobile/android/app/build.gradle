@@ -19,6 +19,10 @@ react {
     // works correctly with Expo projects.
     cliFile = new File(["node", "--print", "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })"].execute(null, rootDir).text.trim())
     bundleCommand = "export:embed"
+    if ((findProperty('arclivoBundleDebug') ?: 'false') == 'true') {
+        // Build a standalone emulator APK with the same debug-only network policy.
+        debuggableVariants = []
+    }
 
     /* Folders */
      //   The root of your project, i.e. where "package.json" lives. Default is '../..'
@@ -159,6 +163,10 @@ android {
 if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win')) {
     android.externalNativeBuild.cmake.buildStagingDirectory = new File('C:/a/app')
     android.defaultConfig.externalNativeBuild.cmake.arguments.add('-DCMAKE_OBJECT_PATH_MAX=220')
+    // Ninja starts its own workers independently of Gradle's --max-workers.
+    def nativeJobs = (findProperty('arclivoNativeCompileJobs') ?: '2').toString()
+    android.defaultConfig.externalNativeBuild.cmake.arguments.add('-DCMAKE_JOB_POOLS=arclivo_compile=' + nativeJobs)
+    android.defaultConfig.externalNativeBuild.cmake.arguments.add('-DCMAKE_JOB_POOL_COMPILE=arclivo_compile')
 }
 
 // Apply static values from `gradle.properties` to the `android.packagingOptions`

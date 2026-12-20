@@ -1,5 +1,9 @@
+import { redirect } from "next/navigation";
 import { AccessDeniedState } from "@arclivo/ui";
 import { SchoolDashboardWorkspace } from "@/features/school-dashboard/SchoolDashboardWorkspace";
+import { isLibrarianOnlyActor } from "@/features/librarian-portal/librarian-portal-config";
+import { isParentOnlyActor } from "@/features/parent-portal/parent-portal-config";
+import { isStudentOnlyActor } from "@/features/student-portal/student-portal-config";
 import {
   DashboardServiceError,
   getAuthorizedDashboardPayload,
@@ -11,6 +15,22 @@ export const dynamic = "force-dynamic";
 export default async function SchoolPortalDashboardPage() {
   const workspace = await resolveSchoolWorkspaceContext();
   if (workspace.status !== "READY") return <AccessDeniedState />;
+
+  if (
+    isStudentOnlyActor(workspace.context.roleKeys, workspace.user.membershipType)
+  ) {
+    redirect("/portal/student");
+  }
+
+  if (
+    isParentOnlyActor(workspace.context.roleKeys, workspace.user.membershipType)
+  ) {
+    redirect("/portal/parent");
+  }
+
+  if (isLibrarianOnlyActor(workspace.context.roleKeys)) {
+    redirect("/portal/library");
+  }
 
   const render = await (async () => {
     try {

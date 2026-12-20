@@ -177,7 +177,7 @@ interface LibraryBranchVisibility {
   includeUnassigned: boolean;
 }
 
-async function getLibraryBranchVisibility(
+export async function getLibraryBranchVisibility(
   transaction: Prisma.TransactionClient,
   scope: LibraryTransactionScope,
   permission: string,
@@ -239,37 +239,117 @@ export async function getLibraryOverview() {
           }
         : {};
     const today = todayUtc(new Date());
-    const [libraries, copies, availableCopies, activeLoans, overdueLoans, readyReservations] =
-      await Promise.all([
-        transaction.library.count({
-          where: {
-            schoolId: scope.schoolId,
-            isActive: true,
-            ...(visibility.branchIds || !visibility.includeUnassigned
-              ? {
-                  OR: [
-                    ...(visibility.includeUnassigned ? [{ branchId: null }] : []),
-                    ...(visibility.branchIds ? [{ branchId: { in: visibility.branchIds } }] : []),
-                  ],
-                }
-              : {}),
+    const tomorrow = new Date(today.getTime() + 86_400_000);
+    const libBranchWhere =
+      visibility.branchIds || !visibility.includeUnassigned
+        ? {
+            OR: [
+              ...(visibility.includeUnassigned ? [{ branchId: null }] : []),
+              ...(visibility.branchIds ? [{ branchId: { in: visibility.branchIds } }] : []),
+            ],
+          }
+        : {};
+
+    const libraries = await transaction.library.count({
+      where: {
+        schoolId: scope.schoolId,
+        isActive: true,
+        ...libBranchWhere,
+      },
+    });
+    const titles = await transaction.libraryBookTitle.count({
+      where: { schoolId: scope.schoolId },
+    });
+    const copies = await transaction.libraryBookCopy.count({
+      where: { schoolId: scope.schoolId, ...branchFilter },
+    });
+    const availableCopies = await transaction.libraryBookCopy.count({
+      where: { schoolId: scope.schoolId, status: "AVAILABLE", ...branchFilter },
+    });
+    const lostOrDamagedCopies = await transaction.libraryBookCopy.count({
+      where: {
+        schoolId: scope.schoolId,
+        status: { in: ["LOST", "DAMAGED", "UNDER_REPAIR"] },
+        ...branchFilter,
+      },
+    });
+    const activeLoans = await transaction.libraryLoan.count({
+      where: { schoolId: scope.schoolId, status: "ACTIVE", ...branchFilter },
+    });
+    const overdueLoans = await transaction.libraryLoan.count({
+      where: { schoolId: scope.schoolId, status: "ACTIVE", dueAt: { lt: today }, ...branchFilter },
+    });
+    const dueToday = await transaction.libraryLoan.count({
+      where: {
+        schoolId: scope.schoolId,
+        status: "ACTIVE",
+        dueAt: { gte: today, lt: tomorrow },
+        ...branchFilter,
+      },
+    });
+    const issuedToday = await transaction.libraryLoan.count({
+      where: { schoolId: scope.schoolId, issuedAt: { gte: today }, ...branchFilter },
+    });
+    const returnedToday = await transaction.libraryLoan.count({
+      where: { schoolId: scope.schoolId, returnedAt: { gte: today }, ...branchFilter },
+    });
+    const readyReservations = await transaction.libraryReservation.count({
+      where: { schoolId: scope.schoolId, status: "READY", ...branchFilter },
+    });
+    const waitingReservations = await transaction.libraryReservation.count({
+      where: { schoolId: scope.schoolId, status: "WAITING", ...branchFilter },
+    });
+    const activeMembers = await transaction.libraryMember.count({
+      where: { schoolId: scope.schoolId, status: "ACTIVE", ...branchFilter },
+    });
+    const recentLoanRows = await transaction.libraryLoan.findMany({
+      where: { schoolId: scope.schoolId, ...branchFilter },
+      orderBy: [{ issuedAt: "desc" }],
+      take: 8,
+      select: {
+        id: true,
+        status: true,
+        issuedAt: true,
+        dueAt: true,
+        returnedAt: true,
+        member: { select: { membershipNo: true, memberType: true } },
+        copy: {
+          select: {
+            accessionNumber: true,
+            barcode: true,
+            edition: { select: { title: { select: { title: true } } } },
           },
-        }),
-        transaction.libraryBookCopy.count({ where: { schoolId: scope.schoolId, ...branchFilter } }),
-        transaction.libraryBookCopy.count({
-          where: { schoolId: scope.schoolId, status: "AVAILABLE", ...branchFilter },
-        }),
-        transaction.libraryLoan.count({
-          where: { schoolId: scope.schoolId, status: "ACTIVE", ...branchFilter },
-        }),
-        transaction.libraryLoan.count({
-          where: { schoolId: scope.schoolId, status: "ACTIVE", dueAt: { lt: today }, ...branchFilter },
-        }),
-        transaction.libraryReservation.count({
-          where: { schoolId: scope.schoolId, status: "READY", ...branchFilter },
-        }),
-      ]);
-    return { libraries, copies, availableCopies, activeLoans, overdueLoans, readyReservations };
+        },
+      },
+    });
+
+    return {
+      libraries,
+      titles,
+      copies,
+      availableCopies,
+      lostOrDamagedCopies,
+      activeLoans,
+      overdueLoans,
+      dueToday,
+      issuedToday,
+      returnedToday,
+      readyReservations,
+      waitingReservations,
+      activeMembers,
+      recentLoans: recentLoanRows.map((row) => ({
+        id: row.id,
+        status: row.status,
+        issuedAt: row.issuedAt.toISOString(),
+        dueAt: row.dueAt.toISOString(),
+        returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null,
+        bookTitle: row.copy.edition.title.title,
+        accessionNumber: row.copy.accessionNumber,
+        barcode: row.copy.barcode,
+        membershipNo: row.member.membershipNo,
+        memberType: row.member.memberType,
+      })),
+    };
   });
 }
 
@@ -425,8 +505,9 @@ export async function listLibraryBooks(input: {
               OR: [
                 { title: { contains: search, mode: "insensitive" } },
                 { subtitle: { contains: search, mode: "insensitive" } },
-                { editions: { some: { isbn10: { contains: search } } } },
-                { editions: { some: { isbn13: { contains: search } } } },
+                { authors: { some: { author: { name: { contains: search, mode: "insensitive" } } } } },
+                { editions: { some: { isbn10: { contains: search.replace(/[\s-]/g, "").toUpperCase() || search } } } },
+                { editions: { some: { isbn13: { contains: search.replace(/[\s-]/g, "") || search } } } },
               ],
             }
           : {}),
@@ -619,6 +700,7 @@ export async function registerLibraryMember(rawInput: unknown) {
 export async function listLibraryMembers(input: {
   libraryId: string;
   membershipNo?: string;
+  search?: string;
   cursor?: string;
   limit?: number;
 }) {
@@ -630,10 +712,17 @@ export async function listLibraryMembers(input: {
     });
     if (!library) throw new LibraryServiceError("Library not found.", 404, "LIBRARY_NOT_FOUND");
     await assertLibraryBranchAccess(transaction, scope, "library.view", library.branchId);
+    const search = input.search?.trim();
+    const match = search ? { contains: search, mode: "insensitive" as const } : undefined;
     return transaction.libraryMember.findMany({
       where: {
         schoolId: scope.schoolId,
         libraryId: library.id,
+        ...(match ? { OR: [
+          { membershipNo: match },
+          { student: { is: { OR: [{ preferredDisplayName: match }, { admissionNumber: match }] } } },
+          { employee: { is: { OR: [{ displayName: match }, { employeeCode: match }] } } },
+        ] } : {}),
         ...(input.membershipNo
           ? {
               membershipNo: {
@@ -655,6 +744,8 @@ export async function listLibraryMembers(input: {
         validUntil: true,
         studentId: true,
         employeeId: true,
+        student: { select: { preferredDisplayName: true } },
+        employee: { select: { displayName: true } },
       },
     });
   });
@@ -1120,7 +1211,7 @@ export async function returnLibraryLoan(loanId: string, rawInput: unknown) {
   });
 }
 
-export async function renewLibraryLoan(loanId: string) {
+export async function renewLibraryLoan(loanId: string, expectedDueAt?: string) {
   const now = new Date();
   return runLibraryTransaction("library.issue", async (transaction, scope) => {
     const snapshot = await transaction.libraryLoan.findFirst({
@@ -1160,6 +1251,9 @@ export async function renewLibraryLoan(loanId: string) {
       },
     });
     if (!loan) throw new LibraryServiceError("Library loan not found.", 404, "LOAN_NOT_FOUND");
+    if (expectedDueAt && loan.dueAt.toISOString() !== expectedDueAt) {
+      throw new LibraryServiceError("This loan changed. Look up the copy again before renewing.", 409, "LOAN_CHANGED");
+    }
     const activeReservation = await transaction.libraryReservation.count({
       where: {
         schoolId: scope.schoolId,
@@ -1421,16 +1515,21 @@ export async function reserveLibraryBook(rawInput: unknown) {
 
 export async function listLibraryLoans(input: {
   status?: "ACTIVE" | "RETURNED" | "LOST";
+  dueToday?: "true";
+  overdue?: "true";
   cursor?: string;
   limit?: number;
 }) {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   return runLibraryTransaction("library.view", async (transaction, scope) => {
     const visibility = await getLibraryBranchVisibility(transaction, scope, "library.view");
+    const today = todayUtc(new Date());
     return transaction.libraryLoan.findMany({
       where: {
         schoolId: scope.schoolId,
         ...(input.status ? { status: input.status } : {}),
+        ...(input.dueToday ? { status: "ACTIVE" as const, dueAt: { gte: today, lt: new Date(today.getTime() + 86_400_000) } } : {}),
+        ...(input.overdue ? { status: "ACTIVE" as const, dueAt: { lt: today } } : {}),
         ...(visibility.branchIds || !visibility.includeUnassigned
           ? {
               library: {
@@ -1524,13 +1623,23 @@ export async function listLibraryReservations(input: {
 export async function cancelLibraryReservation(reservationId: string, rawInput: unknown = {}) {
   const input = cancelLibraryReservationSchema.parse(rawInput);
   return runLibraryTransaction("library.issue", async (transaction, scope) => {
-    const reservation = await transaction.libraryReservation.findFirst({
+    const snapshot = await transaction.libraryReservation.findFirst({
       where: { id: reservationId, schoolId: scope.schoolId },
       include: { library: { select: { branchId: true } } },
     });
+    if (!snapshot)
+      throw new LibraryServiceError("Reservation not found.", 404, "RESERVATION_NOT_FOUND");
+    await assertLibraryBranchAccess(transaction, scope, "library.issue", snapshot.library.branchId);
+    await transaction.$queryRaw`
+      SELECT "id" FROM "library_book_editions"
+      WHERE "id" = ${snapshot.editionId}::uuid AND "school_id" = ${scope.schoolId}::uuid
+      FOR UPDATE
+    `;
+    const reservation = await transaction.libraryReservation.findFirst({
+      where: { id: reservationId, schoolId: scope.schoolId },
+    });
     if (!reservation)
       throw new LibraryServiceError("Reservation not found.", 404, "RESERVATION_NOT_FOUND");
-    await assertLibraryBranchAccess(transaction, scope, "library.issue", reservation.library.branchId);
     if (reservation.status !== "WAITING" && reservation.status !== "READY") {
       throw new LibraryServiceError(
         "Only a waiting or ready reservation can be cancelled.",
@@ -1541,11 +1650,6 @@ export async function cancelLibraryReservation(reservationId: string, rawInput: 
     if (reservation.copyId) {
       await lockCopy(transaction, { schoolId: scope.schoolId, copyId: reservation.copyId });
     }
-    await transaction.$queryRaw`
-      SELECT "id" FROM "library_book_editions"
-      WHERE "id" = ${reservation.editionId}::uuid AND "school_id" = ${scope.schoolId}::uuid
-      FOR UPDATE
-    `;
     const cancelled = await transaction.libraryReservation.update({
       where: { id: reservation.id },
       data: { status: "CANCELLED", copyId: null, readyUntil: null },
@@ -1591,7 +1695,7 @@ export async function cancelLibraryReservation(reservationId: string, rawInput: 
         await notifyReservationReady(transaction, scope, {
           reservationId: waiting.id,
           memberId: waiting.memberId,
-          branchId: reservation.library.branchId,
+          branchId: snapshot.library.branchId,
           bookTitle: waiting.edition.title.title,
         });
         offeredToNextMember = true;
@@ -1606,8 +1710,8 @@ export async function cancelLibraryReservation(reservationId: string, rawInput: 
       action: "LIBRARY_RESERVATION_CANCELLED",
       entityType: "library_reservation",
       entityId: reservation.id,
-      branchId: reservation.library.branchId,
-      metadata: { offeredToNextMember, reason: input.reason ?? null },
+      branchId: snapshot.library.branchId,
+      metadata: { offeredToNextMember, ...(input.reason ? { reason: input.reason } : {}) },
     });
     return { reservation: cancelled, offeredToNextMember };
   });
