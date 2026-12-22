@@ -191,6 +191,7 @@ enum FileCategory {
   LIBRARY
   COMMUNICATION
   REPORTS
+  TRANSPORT
 }
 
 enum LibraryCopyStatus {
@@ -255,7 +256,10 @@ enum TransportFuelType {
 enum TransportVehicleStatus {
   AVAILABLE
   ASSIGNED
+  ON_TRIP
   UNDER_MAINTENANCE
+  BREAKDOWN
+  TEMPORARILY_UNAVAILABLE
   OUT_OF_SERVICE
   RETIRED
 }
@@ -268,22 +272,35 @@ enum TransportServiceMode {
 
 enum TransportAllocationStatus {
   ACTIVE
+  SUSPENDED
   CANCELLED
   COMPLETED
 }
 
 enum TransportTripStatus {
+  DRAFT
   SCHEDULED
+  AWAITING_READINESS
   READY
   IN_PROGRESS
-  COMPLETED
   DELAYED
+  TEMPORARILY_STOPPED
+  ASSISTANCE_REQUIRED
+  COMPLETED
   CANCELLED
 }
 
 enum TransportPassengerEventType {
   BOARDED
   PICKUP_ABSENT
+  NOT_TRAVELLING
+  PICKUP_CHANGED
+  ARRIVED_AT_SCHOOL
+  SCHOOL_BOARDED
+  AWAITING_HANDOVER
+  HANDED_OVER
+  GUARDIAN_UNAVAILABLE
+  RETURNED_TO_SCHOOL
   DROPPED
   EXCEPTION
 }
@@ -13441,21 +13458,30 @@ model LibraryReservation {
 }
 
 model TransportVehicle {
-  id                 String                  @id @default(uuid()) @db.Uuid
-  schoolId           String                  @map("school_id") @db.Uuid
-  branchId           String?                 @map("branch_id") @db.Uuid
-  vehicleNo          String                  @map("vehicle_no") @db.VarChar(32)
-  registrationNo     String                  @map("registration_no") @db.VarChar(32)
-  name               String                  @db.VarChar(120)
-  vehicleType        TransportVehicleType    @map("vehicle_type")
-  manufacturer       String?                 @db.VarChar(80)
-  model              String?                 @db.VarChar(80)
-  passengerCapacity  Int                     @map("passenger_capacity") @db.SmallInt
-  fuelType           TransportFuelType       @map("fuel_type")
-  odometerKm         Int                     @default(0) @map("odometer_km")
-  status             TransportVehicleStatus  @default(AVAILABLE)
-  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                          String                  @id @default(uuid()) @db.Uuid
+  schoolId                    String                  @map("school_id") @db.Uuid
+  branchId                    String?                 @map("branch_id") @db.Uuid
+  vehicleNo                   String                  @map("vehicle_no") @db.VarChar(32)
+  registrationNo              String                  @map("registration_no") @db.VarChar(32)
+  name                        String                  @db.VarChar(120)
+  vehicleType                 TransportVehicleType    @map("vehicle_type")
+  manufacturer                String?                 @db.VarChar(80)
+  model                       String?                 @db.VarChar(80)
+  manufacturingYear           Int?                    @map("manufacturing_year") @db.SmallInt
+  ownershipType               String                  @default("SCHOOL_OWNED") @map("ownership_type") @db.VarChar(32)
+  passengerCapacity           Int                     @map("passenger_capacity") @db.SmallInt
+  approvedStudentCapacity     Int?                    @map("approved_student_capacity") @db.SmallInt
+  fuelType                    TransportFuelType       @map("fuel_type")
+  odometerKm                  Int                     @default(0) @map("odometer_km")
+  gpsDeviceRef                String?                 @map("gps_device_ref") @db.VarChar(100)
+  purchaseDate                DateTime?               @map("purchase_date") @db.Date
+  photoFileAssetId            String?                 @map("photo_file_asset_id") @db.Uuid
+  assignedDriverEmployeeId    String?                 @map("assigned_driver_employee_id") @db.Uuid
+  assignedConductorEmployeeId String?                 @map("assigned_conductor_employee_id") @db.Uuid
+  remarks                     String?                 @db.VarChar(500)
+  status                      TransportVehicleStatus  @default(AVAILABLE)
+  createdAt                   DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                   DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([id, schoolId])
   @@unique([schoolId, vehicleNo])
@@ -13465,16 +13491,23 @@ model TransportVehicle {
 }
 
 model TransportVehicleDocument {
-  id              String   @id @default(uuid()) @db.Uuid
-  schoolId        String   @map("school_id") @db.Uuid
-  vehicleId       String   @map("vehicle_id") @db.Uuid
-  fileAssetId     String?  @map("file_asset_id") @db.Uuid
-  documentType    String   @map("document_type") @db.VarChar(40)
-  documentNumber  String?  @map("document_number") @db.VarChar(100)
-  issuedAt        DateTime? @map("issued_at") @db.Date
-  expiresAt       DateTime? @map("expires_at") @db.Date
-  verificationStatus String @default("UNVERIFIED") @map("verification_status") @db.VarChar(24)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                   String    @id @default(uuid()) @db.Uuid
+  schoolId             String    @map("school_id") @db.Uuid
+  vehicleId            String    @map("vehicle_id") @db.Uuid
+  fileAssetId          String?   @map("file_asset_id") @db.Uuid
+  documentType         String    @map("document_type") @db.VarChar(40)
+  documentNumber       String?   @map("document_number") @db.VarChar(100)
+  issuingAuthority     String?   @map("issuing_authority") @db.VarChar(120)
+  issuedAt             DateTime? @map("issued_at") @db.Date
+  expiresAt            DateTime? @map("expires_at") @db.Date
+  version              Int       @default(1) @db.SmallInt
+  supersedesDocumentId String?   @map("supersedes_document_id") @db.Uuid
+  verificationStatus   String    @default("UNVERIFIED") @map("verification_status") @db.VarChar(24)
+  verifiedByUserId     String?   @map("verified_by_user_id") @db.Uuid
+  verifiedAt           DateTime? @map("verified_at") @db.Timestamptz(3)
+  remarks              String?   @db.VarChar(400)
+  reminderDays         Int[]     @default([30, 15, 7, 1]) @map("reminder_days")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([id, schoolId])
   @@index([schoolId, vehicleId, expiresAt])
@@ -13482,19 +13515,34 @@ model TransportVehicleDocument {
 }
 
 model TransportRoute {
-  id                String   @id @default(uuid()) @db.Uuid
-  schoolId          String   @map("school_id") @db.Uuid
-  branchId          String?  @map("branch_id") @db.Uuid
-  vehicleId         String   @map("vehicle_id") @db.Uuid
-  code              String   @db.VarChar(32)
-  name              String   @db.VarChar(120)
-  version           Int      @default(1) @db.SmallInt
-  serviceDays       Int[]    @map("service_days")
-  effectiveFrom     DateTime @map("effective_from") @db.Date
-  effectiveUntil    DateTime? @map("effective_until") @db.Date
-  isActive          Boolean  @default(true) @map("is_active")
-  supersedesRouteId String?  @map("supersedes_route_id") @db.Uuid
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                          String    @id @default(uuid()) @db.Uuid
+  schoolId                    String    @map("school_id") @db.Uuid
+  branchId                    String?   @map("branch_id") @db.Uuid
+  vehicleId                   String    @map("vehicle_id") @db.Uuid
+  code                        String    @db.VarChar(32)
+  name                        String    @db.VarChar(120)
+  routeType                   String    @default("BOTH") @map("route_type") @db.VarChar(32)
+  academicSessionId           String?   @map("academic_session_id") @db.Uuid
+  startLocation               String?   @map("start_location") @db.VarChar(160)
+  destinationLocation         String?   @map("destination_location") @db.VarChar(160)
+  estimatedDistanceKm         Decimal?  @map("estimated_distance_km") @db.Decimal(7, 2)
+  estimatedDurationMin        Int?      @map("estimated_duration_min") @db.SmallInt
+  departureTime               String?   @map("departure_time") @db.VarChar(5)
+  expectedArrivalTime         String?   @map("expected_arrival_time") @db.VarChar(5)
+  assignedDriverEmployeeId    String?   @map("assigned_driver_employee_id") @db.Uuid
+  assignedConductorEmployeeId String?   @map("assigned_conductor_employee_id") @db.Uuid
+  routeCapacity               Int?      @map("route_capacity") @db.SmallInt
+  feeCategoryCode             String?   @map("fee_category_code") @db.VarChar(48)
+  publishStatus               String    @default("PUBLISHED") @map("publish_status") @db.VarChar(24)
+  isDiverted                  Boolean   @default(false) @map("is_diverted")
+  diversionNote               String?   @map("diversion_note") @db.VarChar(400)
+  version                     Int       @default(1) @db.SmallInt
+  serviceDays                 Int[]     @map("service_days")
+  effectiveFrom               DateTime  @map("effective_from") @db.Date
+  effectiveUntil              DateTime? @map("effective_until") @db.Date
+  isActive                    Boolean   @default(true) @map("is_active")
+  supersedesRouteId           String?   @map("supersedes_route_id") @db.Uuid
+  createdAt                   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([id, schoolId])
   @@unique([schoolId, code, version])
@@ -13503,16 +13551,20 @@ model TransportRoute {
 }
 
 model TransportStop {
-  id          String   @id @default(uuid()) @db.Uuid
-  schoolId    String   @map("school_id") @db.Uuid
-  branchId    String?  @map("branch_id") @db.Uuid
-  code        String   @db.VarChar(32)
-  name        String   @db.VarChar(120)
-  latitude    Decimal? @db.Decimal(9, 6)
-  longitude   Decimal? @db.Decimal(9, 6)
-  locationNote String? @map("location_note") @db.VarChar(240)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String   @id @default(uuid()) @db.Uuid
+  schoolId        String   @map("school_id") @db.Uuid
+  branchId        String?  @map("branch_id") @db.Uuid
+  code            String   @db.VarChar(32)
+  name            String   @db.VarChar(120)
+  landmark        String?  @db.VarChar(160)
+  locality        String?  @db.VarChar(120)
+  address         String?  @db.VarChar(300)
+  latitude        Decimal? @db.Decimal(9, 6)
+  longitude       Decimal? @db.Decimal(9, 6)
+  locationNote    String?  @map("location_note") @db.VarChar(240)
+  feeCategoryCode String?  @map("fee_category_code") @db.VarChar(48)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([id, schoolId])
   @@unique([schoolId, code])
@@ -13521,14 +13573,15 @@ model TransportStop {
 }
 
 model TransportRouteStop {
-  id           String   @id @default(uuid()) @db.Uuid
-  schoolId     String   @map("school_id") @db.Uuid
-  routeId      String   @map("route_id") @db.Uuid
-  stopId       String   @map("stop_id") @db.Uuid
-  stopOrder    Int      @map("stop_order") @db.SmallInt
-  pickupTime   String?  @map("pickup_time") @db.VarChar(5)
-  dropTime     String?  @map("drop_time") @db.VarChar(5)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  routeId        String   @map("route_id") @db.Uuid
+  stopId         String   @map("stop_id") @db.Uuid
+  stopOrder      Int      @map("stop_order") @db.SmallInt
+  pickupTime     String?  @map("pickup_time") @db.VarChar(5)
+  dropTime       String?  @map("drop_time") @db.VarChar(5)
+  waitingMinutes Int      @default(2) @map("waiting_minutes") @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([id, schoolId])
   @@unique([schoolId, routeId, stopOrder])
@@ -13538,21 +13591,26 @@ model TransportRouteStop {
 }
 
 model StudentTransportAllocation {
-  id                String                  @id @default(uuid()) @db.Uuid
-  schoolId          String                  @map("school_id") @db.Uuid
-  branchId          String?                 @map("branch_id") @db.Uuid
-  studentId         String                  @map("student_id") @db.Uuid
-  academicSessionId String                  @map("academic_session_id") @db.Uuid
-  routeId           String                  @map("route_id") @db.Uuid
-  pickupRouteStopId String?                 @map("pickup_route_stop_id") @db.Uuid
-  dropRouteStopId   String?                 @map("drop_route_stop_id") @db.Uuid
-  serviceMode       TransportServiceMode    @map("service_mode")
-  status            TransportAllocationStatus @default(ACTIVE)
-  effectiveFrom     DateTime                @map("effective_from") @db.Date
-  effectiveUntil    DateTime?               @map("effective_until") @db.Date
-  idempotencyKey    String                  @map("idempotency_key") @db.VarChar(128)
-  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  createdByUserId   String                  @map("created_by_user_id") @db.Uuid
+  id                 String                    @id @default(uuid()) @db.Uuid
+  schoolId           String                    @map("school_id") @db.Uuid
+  branchId           String?                   @map("branch_id") @db.Uuid
+  studentId          String                    @map("student_id") @db.Uuid
+  academicSessionId  String                    @map("academic_session_id") @db.Uuid
+  routeId            String                    @map("route_id") @db.Uuid
+  pickupRouteStopId  String?                   @map("pickup_route_stop_id") @db.Uuid
+  dropRouteStopId    String?                   @map("drop_route_stop_id") @db.Uuid
+  serviceMode        TransportServiceMode      @map("service_mode")
+  status             TransportAllocationStatus @default(ACTIVE)
+  feeCategoryCode    String?                   @map("fee_category_code") @db.VarChar(48)
+  pickupInstructions String?                   @map("pickup_instructions") @db.VarChar(400)
+  suspendedFrom      DateTime?                 @map("suspended_from") @db.Date
+  suspendedUntil     DateTime?                 @map("suspended_until") @db.Date
+  remarks            String?                   @db.VarChar(400)
+  effectiveFrom      DateTime                  @map("effective_from") @db.Date
+  effectiveUntil     DateTime?                 @map("effective_until") @db.Date
+  idempotencyKey     String                    @map("idempotency_key") @db.VarChar(128)
+  createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdByUserId    String                    @map("created_by_user_id") @db.Uuid
 
   @@unique([id, schoolId])
   @@unique([schoolId, idempotencyKey])
@@ -13562,22 +13620,35 @@ model StudentTransportAllocation {
 }
 
 model TransportTrip {
-  id                String             @id @default(uuid()) @db.Uuid
-  schoolId          String             @map("school_id") @db.Uuid
-  branchId          String?            @map("branch_id") @db.Uuid
-  routeId           String             @map("route_id") @db.Uuid
-  vehicleId         String             @map("vehicle_id") @db.Uuid
-  driverEmployeeId  String?            @map("driver_employee_id") @db.Uuid
-  attendantEmployeeId String?           @map("attendant_employee_id") @db.Uuid
-  tripDate          DateTime           @map("trip_date") @db.Date
-  direction         String             @db.VarChar(8)
-  scheduledDepartAt DateTime           @map("scheduled_depart_at") @db.Timestamptz(3)
-  actualDepartAt    DateTime?          @map("actual_depart_at") @db.Timestamptz(3)
-  actualArriveAt    DateTime?          @map("actual_arrive_at") @db.Timestamptz(3)
-  status            TransportTripStatus @default(SCHEDULED)
-  idempotencyKey    String             @map("idempotency_key") @db.VarChar(128)
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  createdByUserId   String             @map("created_by_user_id") @db.Uuid
+  id                      String              @id @default(uuid()) @db.Uuid
+  schoolId                String              @map("school_id") @db.Uuid
+  branchId                String?             @map("branch_id") @db.Uuid
+  tripNumber              String?             @map("trip_number") @db.VarChar(48)
+  academicSessionId       String?             @map("academic_session_id") @db.Uuid
+  tripCategory            String              @default("MORNING_PICKUP") @map("trip_category") @db.VarChar(32)
+  routeId                 String              @map("route_id") @db.Uuid
+  vehicleId               String              @map("vehicle_id") @db.Uuid
+  driverEmployeeId        String?             @map("driver_employee_id") @db.Uuid
+  attendantEmployeeId     String?             @map("attendant_employee_id") @db.Uuid
+  tripDate                DateTime            @map("trip_date") @db.Date
+  direction               String              @db.VarChar(8)
+  scheduledDepartAt       DateTime            @map("scheduled_depart_at") @db.Timestamptz(3)
+  expectedCompleteAt      DateTime?           @map("expected_complete_at") @db.Timestamptz(3)
+  actualDepartAt          DateTime?           @map("actual_depart_at") @db.Timestamptz(3)
+  actualArriveAt          DateTime?           @map("actual_arrive_at") @db.Timestamptz(3)
+  delayMinutes            Int                 @default(0) @map("delay_minutes") @db.SmallInt
+  delayReason             String?             @map("delay_reason") @db.VarChar(240)
+  instructions            String?             @db.VarChar(500)
+  schoolEventId           String?             @map("school_event_id") @db.Uuid
+  reconciledAt            DateTime?           @map("reconciled_at") @db.Timestamptz(3)
+  reconciledByUserId      String?             @map("reconciled_by_user_id") @db.Uuid
+  finalClearanceConfirmed Boolean             @default(false) @map("final_clearance_confirmed")
+  status                  TransportTripStatus @default(SCHEDULED)
+  idempotencyKey          String              @map("idempotency_key") @db.VarChar(128)
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdByUserId         String              @map("created_by_user_id") @db.Uuid
+
+  driverRecords DriverTripRecord[]
 
   @@unique([id, schoolId])
   @@unique([schoolId, idempotencyKey])
@@ -13586,17 +13657,22 @@ model TransportTrip {
 }
 
 model TransportTripEvent {
-  id                String                     @id @default(uuid()) @db.Uuid
-  schoolId          String                     @map("school_id") @db.Uuid
-  branchId          String?                    @map("branch_id") @db.Uuid
-  tripId            String                     @map("trip_id") @db.Uuid
-  studentId         String                     @map("student_id") @db.Uuid
-  routeStopId       String                     @map("route_stop_id") @db.Uuid
-  eventType         TransportPassengerEventType @map("event_type")
-  occurredAt        DateTime                   @default(now()) @map("occurred_at") @db.Timestamptz(3)
-  reason            String?                    @db.VarChar(300)
-  idempotencyKey    String                     @map("idempotency_key") @db.VarChar(128)
-  actorUserId       String                     @map("actor_user_id") @db.Uuid
+  id                  String                      @id @default(uuid()) @db.Uuid
+  schoolId            String                      @map("school_id") @db.Uuid
+  branchId            String?                     @map("branch_id") @db.Uuid
+  tripId              String                      @map("trip_id") @db.Uuid
+  studentId           String                      @map("student_id") @db.Uuid
+  routeStopId         String                      @map("route_stop_id") @db.Uuid
+  eventType           TransportPassengerEventType @map("event_type")
+  sourceMethod        String                      @default("MANUAL") @map("source_method") @db.VarChar(24)
+  occurredAt          DateTime                    @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  reason              String?                     @db.VarChar(300)
+  recipientName       String?                     @map("recipient_name") @db.VarChar(120)
+  recipientRelation   String?                     @map("recipient_relation") @db.VarChar(60)
+  verificationMethod  String?                     @map("verification_method") @db.VarChar(40)
+  handoverFileAssetId String?                     @map("handover_file_asset_id") @db.Uuid
+  idempotencyKey      String                      @map("idempotency_key") @db.VarChar(128)
+  actorUserId         String                      @map("actor_user_id") @db.Uuid
 
   @@unique([id, schoolId])
   @@unique([schoolId, idempotencyKey])
@@ -13606,21 +13682,373 @@ model TransportTripEvent {
 }
 
 model VehicleLocationEvent {
-  id              String   @id @default(uuid()) @db.Uuid
-  schoolId        String   @map("school_id") @db.Uuid
-  vehicleId       String   @map("vehicle_id") @db.Uuid
-  deviceId        String   @map("device_id") @db.VarChar(100)
-  recordedAt      DateTime @map("recorded_at") @db.Timestamptz(3)
-  receivedAt      DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
-  latitude        Decimal  @db.Decimal(9, 6)
-  longitude       Decimal  @db.Decimal(9, 6)
-  nonceHash       String   @map("nonce_hash") @db.VarChar(64)
-  expiresAt       DateTime @map("expires_at") @db.Timestamptz(3)
+  id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  vehicleId    String   @map("vehicle_id") @db.Uuid
+  deviceId     String   @map("device_id") @db.VarChar(100)
+  recordedAt   DateTime @map("recorded_at") @db.Timestamptz(3)
+  receivedAt   DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  latitude     Decimal  @db.Decimal(9, 6)
+  longitude    Decimal  @db.Decimal(9, 6)
+  speedKph     Decimal? @map("speed_kph") @db.Decimal(6, 2)
+  headingDeg   Int?     @map("heading_deg") @db.SmallInt
+  providerName String?  @map("provider_name") @db.VarChar(48)
+  nonceHash    String   @map("nonce_hash") @db.VarChar(64)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
 
   @@unique([id, schoolId])
   @@unique([schoolId, deviceId, nonceHash])
   @@index([schoolId, vehicleId, recordedAt])
   @@map("vehicle_location_events")
+}
+
+model TransportPreTripChecklist {
+  id                  String    @id @default(uuid()) @db.Uuid
+  schoolId            String    @map("school_id") @db.Uuid
+  branchId            String?   @map("branch_id") @db.Uuid
+  tripId              String    @map("trip_id") @db.Uuid
+  vehicleId           String    @map("vehicle_id") @db.Uuid
+  inspectorEmployeeId String?   @map("inspector_employee_id") @db.Uuid
+  inspectorUserId     String    @map("inspector_user_id") @db.Uuid
+  status              String    @default("DRAFT") @db.VarChar(24)
+  itemsJson           Json      @default("[]") @map("items_json") @db.JsonB
+  mandatoryPassed     Boolean   @default(false) @map("mandatory_passed")
+  photoFileAssetId    String?   @map("photo_file_asset_id") @db.Uuid
+  clearanceRemarks    String?   @map("clearance_remarks") @db.VarChar(500)
+  clearedByUserId     String?   @map("cleared_by_user_id") @db.Uuid
+  clearedAt           DateTime? @map("cleared_at") @db.Timestamptz(3)
+  idempotencyKey      String    @map("idempotency_key") @db.VarChar(128)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, idempotencyKey])
+  @@unique([schoolId, tripId])
+  @@index([schoolId, branchId, status])
+  @@map("transport_pre_trip_checklists")
+}
+
+model TransportTripStopProgress {
+  id                  String    @id @default(uuid()) @db.Uuid
+  schoolId            String    @map("school_id") @db.Uuid
+  branchId            String?   @map("branch_id") @db.Uuid
+  tripId              String    @map("trip_id") @db.Uuid
+  routeStopId         String    @map("route_stop_id") @db.Uuid
+  scheduledTime       String?   @map("scheduled_time") @db.VarChar(5)
+  estimatedArriveAt   DateTime? @map("estimated_arrive_at") @db.Timestamptz(3)
+  actualArriveAt      DateTime? @map("actual_arrive_at") @db.Timestamptz(3)
+  actualDepartAt      DateTime? @map("actual_depart_at") @db.Timestamptz(3)
+  delayMinutes        Int       @default(0) @map("delay_minutes") @db.SmallInt
+  status              String    @default("PENDING") @db.VarChar(24)
+  note                String?   @db.VarChar(300)
+  updatedByUserId     String?   @map("updated_by_user_id") @db.Uuid
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, tripId, routeStopId])
+  @@index([schoolId, tripId, status])
+  @@map("transport_trip_stop_progress")
+}
+
+model TransportFuelLog {
+  id                         String            @id @default(uuid()) @db.Uuid
+  schoolId                   String            @map("school_id") @db.Uuid
+  branchId                   String?           @map("branch_id") @db.Uuid
+  vehicleId                  String            @map("vehicle_id") @db.Uuid
+  driverEmployeeId           String?           @map("driver_employee_id") @db.Uuid
+  fuelType                   TransportFuelType @map("fuel_type")
+  fuelDate                   DateTime          @map("fuel_date") @db.Timestamptz(3)
+  fuelStation                String            @map("fuel_station") @db.VarChar(160)
+  quantityLitres             Decimal           @map("quantity_litres") @db.Decimal(9, 2)
+  pricePerUnit               Decimal           @map("price_per_unit") @db.Decimal(9, 2)
+  totalAmountMinor           BigInt            @map("total_amount_minor")
+  currency                   String            @default("INR") @db.Char(3)
+  previousOdometerKm         Int?              @map("previous_odometer_km")
+  currentOdometerKm          Int?              @map("current_odometer_km")
+  isFullTank                 Boolean           @default(true) @map("is_full_tank")
+  isPartialRefuel            Boolean           @default(false) @map("is_partial_refuel")
+  odometerCorrected          Boolean           @default(false) @map("odometer_corrected")
+  distanceKm                 Int?              @map("distance_km")
+  fuelEfficiencyKmPerLitre   Decimal?          @map("fuel_efficiency_km_per_litre") @db.Decimal(7, 2)
+  costPerKmMinor             BigInt?           @map("cost_per_km_minor")
+  calculationStatus          String            @default("MISSING_ODOMETER") @map("calculation_status") @db.VarChar(40)
+  paymentMethod              String?           @map("payment_method") @db.VarChar(32)
+  receiptFileAssetId         String?           @map("receipt_file_asset_id") @db.Uuid
+  anomalyFlag                Boolean           @default(false) @map("anomaly_flag")
+  anomalyReason              String?           @map("anomaly_reason") @db.VarChar(300)
+  approvalStatus             String            @default("PENDING") @map("approval_status") @db.VarChar(24)
+  linkedExpenseId            String?           @map("linked_expense_id") @db.Uuid
+  submittedByUserId          String            @map("submitted_by_user_id") @db.Uuid
+  approvedByUserId           String?           @map("approved_by_user_id") @db.Uuid
+  remarks                    String?           @db.VarChar(400)
+  idempotencyKey             String            @map("idempotency_key") @db.VarChar(128)
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, vehicleId, fuelDate])
+  @@map("transport_fuel_logs")
+}
+
+model TransportMaintenanceRecord {
+  id                           String    @id @default(uuid()) @db.Uuid
+  schoolId                     String    @map("school_id") @db.Uuid
+  branchId                     String?   @map("branch_id") @db.Uuid
+  vehicleId                    String    @map("vehicle_id") @db.Uuid
+  category                     String    @db.VarChar(40)
+  reportedIssue                String    @map("reported_issue") @db.VarChar(500)
+  maintenanceDate              DateTime  @map("maintenance_date") @db.Date
+  odometerKm                   Int?      @map("odometer_km")
+  serviceProvider              String?   @map("service_provider") @db.VarChar(160)
+  expectedCostMinor            BigInt?   @map("expected_cost_minor")
+  actualCostMinor              BigInt?   @map("actual_cost_minor")
+  currency                     String    @default("INR") @db.Char(3)
+  scheduledServiceDate         DateTime? @map("scheduled_service_date") @db.Date
+  completedAt                  DateTime? @map("completed_at") @db.Timestamptz(3)
+  nextServiceDate              DateTime? @map("next_service_date") @db.Date
+  nextServiceOdometerKm        Int?      @map("next_service_odometer_km")
+  invoiceFileAssetId           String?   @map("invoice_file_asset_id") @db.Uuid
+  responsibleEmployeeId        String?   @map("responsible_employee_id") @db.Uuid
+  status                       String    @default("SCHEDULED") @db.VarChar(24)
+  clearanceStatus              String    @default("PENDING") @map("clearance_status") @db.VarChar(24)
+  clearedByUserId              String?   @map("cleared_by_user_id") @db.Uuid
+  clearedAt                    DateTime? @map("cleared_at") @db.Timestamptz(3)
+  vehicleRestoredAfterClearance Boolean  @default(false) @map("vehicle_restored_after_clearance")
+  linkedExpenseId              String?   @map("linked_expense_id") @db.Uuid
+  remarks                      String?   @db.VarChar(500)
+  createdByUserId              String    @map("created_by_user_id") @db.Uuid
+  idempotencyKey               String    @map("idempotency_key") @db.VarChar(128)
+  createdAt                    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, vehicleId, status])
+  @@map("transport_maintenance_records")
+}
+
+model TransportExpenseEntry {
+  id                     String   @id @default(uuid()) @db.Uuid
+  schoolId               String   @map("school_id") @db.Uuid
+  branchId               String?  @map("branch_id") @db.Uuid
+  expenseNumber          String   @map("expense_number") @db.VarChar(48)
+  category               String   @db.VarChar(40)
+  vehicleId              String?  @map("vehicle_id") @db.Uuid
+  routeId                String?  @map("route_id") @db.Uuid
+  expenseDate            DateTime @map("expense_date") @db.Date
+  vendorName             String   @map("vendor_name") @db.VarChar(160)
+  amountMinor            BigInt   @map("amount_minor")
+  currency               String   @default("INR") @db.Char(3)
+  paymentReference       String?  @map("payment_reference") @db.VarChar(100)
+  invoiceNumber          String?  @map("invoice_number") @db.VarChar(80)
+  receiptFileAssetId     String?  @map("receipt_file_asset_id") @db.Uuid
+  description            String   @db.VarChar(500)
+  approvalStatus         String   @default("PENDING_APPROVAL") @map("approval_status") @db.VarChar(24)
+  linkedExpenseRecordId  String?  @map("linked_expense_record_id") @db.Uuid
+  submittedByUserId      String   @map("submitted_by_user_id") @db.Uuid
+  idempotencyKey         String   @map("idempotency_key") @db.VarChar(128)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, expenseNumber])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, approvalStatus, expenseDate])
+  @@map("transport_expense_entries")
+}
+
+model TransportAssignmentChange {
+  id                   String    @id @default(uuid()) @db.Uuid
+  schoolId             String    @map("school_id") @db.Uuid
+  branchId             String?   @map("branch_id") @db.Uuid
+  tripId               String?   @map("trip_id") @db.Uuid
+  routeId              String?   @map("route_id") @db.Uuid
+  changeType           String    @map("change_type") @db.VarChar(32)
+  reasonCode           String    @map("reason_code") @db.VarChar(40)
+  originalVehicleId    String?   @map("original_vehicle_id") @db.Uuid
+  replacementVehicleId String?   @map("replacement_vehicle_id") @db.Uuid
+  originalEmployeeId   String?   @map("original_employee_id") @db.Uuid
+  replacementEmployeeId String?  @map("replacement_employee_id") @db.Uuid
+  effectiveDate        DateTime  @map("effective_date") @db.Date
+  endDate              DateTime? @map("end_date") @db.Date
+  status               String    @default("ACTIVE") @db.VarChar(24)
+  acknowledgedByUserId String?   @map("acknowledged_by_user_id") @db.Uuid
+  acknowledgedAt       DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+  approvedByUserId     String?   @map("approved_by_user_id") @db.Uuid
+  remarks              String?   @db.VarChar(400)
+  createdByUserId      String    @map("created_by_user_id") @db.Uuid
+  idempotencyKey       String    @map("idempotency_key") @db.VarChar(128)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, changeType, status])
+  @@map("transport_assignment_changes")
+}
+
+model TransportEmergencyAlert {
+  id                     String    @id @default(uuid()) @db.Uuid
+  schoolId               String    @map("school_id") @db.Uuid
+  branchId               String?   @map("branch_id") @db.Uuid
+  tripId                 String?   @map("trip_id") @db.Uuid
+  vehicleId              String?   @map("vehicle_id") @db.Uuid
+  routeId                String?   @map("route_id") @db.Uuid
+  category               String    @db.VarChar(40)
+  severity               String    @default("CRITICAL") @db.VarChar(24)
+  status                 String    @default("ACTIVE") @db.VarChar(32)
+  title                  String    @db.VarChar(160)
+  description            String    @db.VarChar(600)
+  lastConfirmedLatitude  Decimal?  @map("last_confirmed_latitude") @db.Decimal(9, 6)
+  lastConfirmedLongitude Decimal?  @map("last_confirmed_longitude") @db.Decimal(9, 6)
+  lastLocationAt         DateTime? @map("last_location_at") @db.Timestamptz(3)
+  affectedPassengerCount Int?      @map("affected_passenger_count") @db.SmallInt
+  assignedEmployeeId     String?   @map("assigned_employee_id") @db.Uuid
+  acknowledgedByUserId   String?   @map("acknowledged_by_user_id") @db.Uuid
+  acknowledgedAt         DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+  resolvedByUserId       String?   @map("resolved_by_user_id") @db.Uuid
+  resolvedAt             DateTime? @map("resolved_at") @db.Timestamptz(3)
+  timelineJson           Json      @default("[]") @map("timeline_json") @db.JsonB
+  reportedByUserId       String    @map("reported_by_user_id") @db.Uuid
+  idempotencyKey         String    @map("idempotency_key") @db.VarChar(128)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, status, createdAt])
+  @@map("transport_emergency_alerts")
+}
+
+model TransportIncidentReport {
+  id                      String    @id @default(uuid()) @db.Uuid
+  schoolId                String    @map("school_id") @db.Uuid
+  branchId                String?   @map("branch_id") @db.Uuid
+  incidentNumber          String    @map("incident_number") @db.VarChar(48)
+  category                String    @db.VarChar(40)
+  occurredAt              DateTime  @map("occurred_at") @db.Timestamptz(3)
+  vehicleId               String?   @map("vehicle_id") @db.Uuid
+  driverEmployeeId        String?   @map("driver_employee_id") @db.Uuid
+  conductorEmployeeId     String?   @map("conductor_employee_id") @db.Uuid
+  routeId                 String?   @map("route_id") @db.Uuid
+  tripId                  String?   @map("trip_id") @db.Uuid
+  locationText            String    @map("location_text") @db.VarChar(240)
+  description             String    @db.VarChar(1000)
+  affectedSummary         String?   @map("affected_summary") @db.VarChar(400)
+  immediateActions        String?   @map("immediate_actions") @db.VarChar(600)
+  attachmentFileAssetId   String?   @map("attachment_file_asset_id") @db.Uuid
+  investigatingEmployeeId String?   @map("investigating_employee_id") @db.Uuid
+  followUpDate            DateTime? @map("follow_up_date") @db.Date
+  resolutionNotes         String?   @map("resolution_notes") @db.VarChar(600)
+  status                  String    @default("REPORTED") @db.VarChar(24)
+  timelineJson            Json      @default("[]") @map("timeline_json") @db.JsonB
+  reportedByUserId        String    @map("reported_by_user_id") @db.Uuid
+  idempotencyKey          String    @map("idempotency_key") @db.VarChar(128)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, incidentNumber])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, status, occurredAt])
+  @@map("transport_incident_reports")
+}
+
+model TransportComplaintRecord {
+  id                     String    @id @default(uuid()) @db.Uuid
+  schoolId               String    @map("school_id") @db.Uuid
+  branchId               String?   @map("branch_id") @db.Uuid
+  complaintNumber        String    @map("complaint_number") @db.VarChar(48)
+  category               String    @db.VarChar(40)
+  priority               String    @default("NORMAL") @db.VarChar(24)
+  studentId              String?   @map("student_id") @db.Uuid
+  parentUserId           String?   @map("parent_user_id") @db.Uuid
+  vehicleId              String?   @map("vehicle_id") @db.Uuid
+  routeId                String?   @map("route_id") @db.Uuid
+  assignedEmployeeId     String?   @map("assigned_employee_id") @db.Uuid
+  title                  String    @db.VarChar(160)
+  description            String    @db.VarChar(800)
+  supportingFileAssetId  String?   @map("supporting_file_asset_id") @db.Uuid
+  responseDeadline       DateTime? @map("response_deadline") @db.Timestamptz(3)
+  status                 String    @default("OPEN") @db.VarChar(24)
+  resolutionRemarks      String?   @map("resolution_remarks") @db.VarChar(500)
+  parentFeedback         String?   @map("parent_feedback") @db.VarChar(400)
+  portalServiceRequestId String?   @map("portal_service_request_id") @db.Uuid
+  createdByUserId        String    @map("created_by_user_id") @db.Uuid
+  idempotencyKey         String    @map("idempotency_key") @db.VarChar(128)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, complaintNumber])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, status, priority])
+  @@map("transport_complaint_records")
+}
+
+model TransportRequestRecord {
+  id                     String    @id @default(uuid()) @db.Uuid
+  schoolId               String    @map("school_id") @db.Uuid
+  branchId               String?   @map("branch_id") @db.Uuid
+  requestNumber          String    @map("request_number") @db.VarChar(48)
+  category               String    @db.VarChar(48)
+  studentId              String    @map("student_id") @db.Uuid
+  parentUserId           String?   @map("parent_user_id") @db.Uuid
+  existingAllocationId   String?   @map("existing_allocation_id") @db.Uuid
+  requestedRouteId       String?   @map("requested_route_id") @db.Uuid
+  requestedPickupStopId  String?   @map("requested_pickup_stop_id") @db.Uuid
+  requestedDropStopId    String?   @map("requested_drop_stop_id") @db.Uuid
+  effectiveDate          DateTime? @map("effective_date") @db.Date
+  reason                 String    @db.VarChar(500)
+  feeImpactMinor         BigInt?   @map("fee_impact_minor")
+  supportingFileAssetId  String?   @map("supporting_file_asset_id") @db.Uuid
+  status                 String    @default("SUBMITTED") @db.VarChar(24)
+  assignedEmployeeId     String?   @map("assigned_employee_id") @db.Uuid
+  reviewedByUserId       String?   @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt             DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  decisionNotes          String?   @map("decision_notes") @db.VarChar(500)
+  decisionHistoryJson    Json      @default("[]") @map("decision_history_json") @db.JsonB
+  portalServiceRequestId String?   @map("portal_service_request_id") @db.Uuid
+  createdByUserId        String    @map("created_by_user_id") @db.Uuid
+  idempotencyKey         String    @map("idempotency_key") @db.VarChar(128)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, requestNumber])
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, branchId, status, category])
+  @@map("transport_request_records")
+}
+
+model TransportEmployeeVerification {
+  id                         String    @id @default(uuid()) @db.Uuid
+  schoolId                   String    @map("school_id") @db.Uuid
+  branchId                   String?   @map("branch_id") @db.Uuid
+  employeeId                 String    @map("employee_id") @db.Uuid
+  staffRole                  String    @map("staff_role") @db.VarChar(24)
+  licenceNumber              String?   @map("licence_number") @db.VarChar(64)
+  licenceCategory            String?   @map("licence_category") @db.VarChar(40)
+  licenceExpiresAt           DateTime? @map("licence_expires_at") @db.Date
+  identityVerificationStatus String    @default("PENDING") @map("identity_verification_status") @db.VarChar(24)
+  schoolVerificationStatus   String    @default("PENDING") @map("school_verification_status") @db.VarChar(24)
+  medicalFitnessStatus       String    @default("PENDING") @map("medical_fitness_status") @db.VarChar(24)
+  medicalExpiresAt           DateTime? @map("medical_expires_at") @db.Date
+  trainingCompleted          Boolean   @default(false) @map("training_completed")
+  trainingCompletedAt        DateTime? @map("training_completed_at") @db.Date
+  dutyScheduleLabel          String?   @map("duty_schedule_label") @db.VarChar(120)
+  operationalNotes           String?   @map("operational_notes") @db.VarChar(400)
+  documentFileAssetId        String?   @map("document_file_asset_id") @db.Uuid
+  verifiedByUserId           String?   @map("verified_by_user_id") @db.Uuid
+  verifiedAt                 DateTime? @map("verified_at") @db.Timestamptz(3)
+  createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, employeeId, staffRole])
+  @@index([schoolId, branchId, staffRole, licenceExpiresAt])
+  @@map("transport_employee_verifications")
 }
 
 model Hostel {
@@ -13635,6 +14063,11 @@ model Hostel {
   status                HostelOperationalStatus @default(ACTIVE)
   createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+
+  staffAssignments HostelStaffAssignment[]
+  workspaceRecords HostelWorkspaceRecord[]
+  sessionObservations HostelSessionObservation[]
 
   @@unique([id, schoolId])
   @@unique([schoolId, code])
@@ -13729,6 +14162,9 @@ model HostelAllocation {
   idempotencyKey    String                @map("idempotency_key") @db.VarChar(128)
   allocatedByUserId String                @map("allocated_by_user_id") @db.Uuid
   createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+
+  sessionObservations HostelSessionObservation[]
 
   @@unique([id, schoolId])
   @@unique([schoolId, idempotencyKey])
@@ -18362,4 +18798,107 @@ model QaControlConfig {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("qa_control_config")
+}
+model DriverTripRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  tripId      String   @map("trip_id") @db.Uuid
+  recordKey   String   @map("record_key") @db.VarChar(90)
+  kind        String   @db.VarChar(32)
+  actorUserId String   @map("actor_user_id") @db.Uuid
+  recordedAt  DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  payload     Json
+
+  trip TransportTrip @relation(fields: [tripId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "driver_trip_records_trip_fk")
+
+  @@unique([schoolId, tripId, recordKey], map: "driver_trip_records_scope_key")
+  @@map("driver_trip_records")
+}
+
+// Phase 12: assignments and versioned operational records preserve existing hostel tables.
+model HostelStaffAssignment {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @map("school_id") @db.Uuid
+  hostelId String @map("hostel_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  buildingId String? @map("building_id") @db.Uuid
+  floorId String? @map("floor_id") @db.Uuid
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hostel Hostel @relation(fields: [hostelId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "hostel_staff_assignments_hostel_fk")
+
+  @@index([schoolId, userId, active], map: "hostel_staff_assignments_0")
+  @@map("hostel_staff_assignments")
+}
+
+model HostelWorkspaceRecord {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @map("school_id") @db.Uuid
+  hostelId String @map("hostel_id") @db.Uuid
+  roomId String? @map("room_id") @db.Uuid
+  studentId String? @map("student_id") @db.Uuid
+  allocationId String? @map("allocation_id") @db.Uuid
+  kind String @db.VarChar(32)
+  title String @db.VarChar(160)
+  status String @default("SUBMITTED") @db.VarChar(32)
+  priority String @default("NORMAL") @db.VarChar(16)
+  confidential Boolean @default(false)
+  independentReview Boolean @default(false) @map("independent_review")
+  assignedUserId String? @map("assigned_user_id") @db.Uuid
+  dueAt DateTime? @map("due_at") @db.Timestamptz(3)
+  payload Json
+  version Int @default(1)
+  idempotencyKey String @map("idempotency_key") @db.VarChar(128)
+  actorUserId String @map("actor_user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hostel Hostel @relation(fields: [hostelId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "hostel_workspace_records_hostel_fk")
+  events HostelWorkspaceEvent[]
+
+  @@unique([id, schoolId], map: "hostel_workspace_records_0")
+  @@unique([schoolId, idempotencyKey], map: "hostel_workspace_records_1")
+  @@index([schoolId, hostelId, kind, status, createdAt], map: "hostel_workspace_records_2")
+  @@index([schoolId, allocationId, kind], map: "hostel_workspace_records_3")
+  @@map("hostel_workspace_records")
+}
+
+model HostelWorkspaceEvent {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @map("school_id") @db.Uuid
+  recordId String @map("record_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  action String @db.VarChar(40)
+  payload Json
+  idempotencyKey String @map("idempotency_key") @db.VarChar(128)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  record HostelWorkspaceRecord @relation(fields: [recordId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "hostel_workspace_events_record_fk")
+
+  @@unique([schoolId, idempotencyKey], map: "hostel_workspace_events_0")
+  @@index([schoolId, recordId, createdAt], map: "hostel_workspace_events_1")
+  @@map("hostel_workspace_events")
+}
+
+model HostelSessionObservation {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @map("school_id") @db.Uuid
+  hostelId String @map("hostel_id") @db.Uuid
+  allocationId String @map("allocation_id") @db.Uuid
+  attendanceDate DateTime @map("attendance_date") @db.Date
+  session String @db.VarChar(24)
+  status String @db.VarChar(24)
+  remarks String @default("") @db.VarChar(240)
+  version Int @default(1)
+  locked Boolean @default(false)
+  actorUserId String @map("actor_user_id") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hostel Hostel @relation(fields: [hostelId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "hostel_session_observations_hostel_fk")
+  allocation HostelAllocation @relation(fields: [allocationId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "hostel_session_allocation_fk")
+
+  @@unique([schoolId, allocationId, attendanceDate, session], map: "hostel_session_observations_0")
+  @@index([schoolId, hostelId, attendanceDate, session], map: "hostel_session_observations_1")
+  @@map("hostel_session_observations")
 }

@@ -1,0 +1,16 @@
+
+> @arclivo/mobile@0.1.0 test C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\mobile
+> vitest run --config vitest.config.ts
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 C:/Users/pk245/OneDrive/Desktop/f-school/SCHOOL/apps/mobile
+
+
+ Test Files  44 passed (44)
+      Tests  449 passed (449)
+   Start at  02:10:57
+   Duration  155.78s (transform 192.00s, setup 18.03s, import 242.75s, tests 75.10s, environment 72.77s)
+

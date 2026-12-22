@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T18:55:32.544Z",
+  "generatedAt": "2026-12-20T18:28:46.507Z",
   "source": "packages/permissions/src/registry/role-registry.ts",
   "roles": [
     {
@@ -58,6 +58,14 @@
         },
         {
           "permission": "platform.system.health",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.qa.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.qa.manage",
           "scope": "DEFAULT"
         },
         {
@@ -5812,66 +5820,6 @@
           "scope": "DEFAULT"
         },
         {
-          "permission": "fees.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "fees.approve_refund",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "accounts.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "accounts.approve",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "payroll.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "payroll.approve",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.finance.dashboard.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.fees.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.fees.approve_discounts",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.fees.approve_refund",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.accounting.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.finance.expenses.approve",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.finance.reports.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.payroll.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.payroll.approve",
-          "scope": "DEFAULT"
-        },
-        {
           "permission": "school.automation.view",
           "scope": "DEFAULT"
         },
@@ -5913,10 +5861,6 @@
         },
         {
           "permission": "school.analytics.academics.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "school.analytics.finance.view",
           "scope": "DEFAULT"
         },
         {
@@ -8850,6 +8794,22 @@
         },
         {
           "permission": "school.notifications.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "attendance.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.apply",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.cancel",
           "scope": "DEFAULT"
         },
         {

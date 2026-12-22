@@ -4,7 +4,7 @@ Generated from the source role registry. It describes configured grants, not suc
 
 ## SUPER_ADMIN — Super Admin
 
-Context: PLATFORM. Configured grants: 110.
+Context: PLATFORM. Configured grants: 112.
 
 | Permission | Scope |
 | --- | --- |
@@ -21,6 +21,8 @@ Context: PLATFORM. Configured grants: 110.
 | platform.security.monitor | DEFAULT |
 | platform.security.manage | DEFAULT |
 | platform.system.health | DEFAULT |
+| platform.qa.view | DEFAULT |
+| platform.qa.manage | DEFAULT |
 | platform.domains.manage | DEFAULT |
 | platform.domains.create | DEFAULT |
 | platform.domains.verify | DEFAULT |
@@ -1333,7 +1335,7 @@ Context: SCHOOL. Configured grants: 196.
 
 ## PRINCIPAL — Principal
 
-Context: SCHOOL. Configured grants: 211.
+Context: SCHOOL. Configured grants: 195.
 
 | Permission | Scope |
 | --- | --- |
@@ -1506,21 +1508,6 @@ Context: SCHOOL. Configured grants: 211.
 | school.communication.reports.export | DEFAULT |
 | school.announcements.create | DEFAULT |
 | school.announcements.publish | DEFAULT |
-| fees.view | DEFAULT |
-| fees.approve_refund | DEFAULT |
-| accounts.view | DEFAULT |
-| accounts.approve | DEFAULT |
-| payroll.view | DEFAULT |
-| payroll.approve | DEFAULT |
-| school.finance.dashboard.view | DEFAULT |
-| school.fees.view | DEFAULT |
-| school.fees.approve_discounts | DEFAULT |
-| school.fees.approve_refund | DEFAULT |
-| school.accounting.view | DEFAULT |
-| school.finance.expenses.approve | DEFAULT |
-| school.finance.reports.view | DEFAULT |
-| school.payroll.view | DEFAULT |
-| school.payroll.approve | DEFAULT |
 | school.automation.view | DEFAULT |
 | school.automation.validate | DEFAULT |
 | school.automation.test | DEFAULT |
@@ -1532,7 +1519,6 @@ Context: SCHOOL. Configured grants: 211.
 | school.analytics.students.view | DEFAULT |
 | school.analytics.attendance.view | DEFAULT |
 | school.analytics.academics.view | DEFAULT |
-| school.analytics.finance.view | DEFAULT |
 | school.analytics.operations.view | DEFAULT |
 | school.analytics.targets.manage | DEFAULT |
 | school.analytics.insights.manage | DEFAULT |
@@ -2360,12 +2346,16 @@ Context: SCHOOL. Configured grants: 9.
 
 ## FRONT_OFFICE_STAFF — Front Office Staff
 
-Context: SCHOOL. Configured grants: 6.
+Context: SCHOOL. Configured grants: 10.
 
 | Permission | Scope |
 | --- | --- |
 | school.dashboard.view | DEFAULT |
 | school.notifications.view | DEFAULT |
+| attendance.view | DEFAULT |
+| leave.view | DEFAULT |
+| leave.apply | DEFAULT |
+| leave.cancel | DEFAULT |
 | visitors.view | DEFAULT |
 | visitors.create | DEFAULT |
 | visitors.update | DEFAULT |

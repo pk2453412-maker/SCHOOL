@@ -42,12 +42,14 @@ export function RoleWorkspaceShell({
   refreshing,
   onRefresh,
   children,
+  footer,
   showEmployeeServices = true,
 }: {
   spec: TargetRoleWorkspaceSpec;
   refreshing?: boolean;
   onRefresh?: () => void;
   children?: React.ReactNode;
+  footer?: React.ReactNode;
   showEmployeeServices?: boolean;
 }) {
   const router = useRouter();
@@ -81,6 +83,7 @@ export function RoleWorkspaceShell({
     <AppScreen
       refreshing={refreshing}
       onRefresh={onRefresh}
+      footer={footer}
       header={
         <AppHeader
           title={bootstrap?.user.fullName ?? roleLabel}

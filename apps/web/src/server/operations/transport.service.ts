@@ -7,6 +7,8 @@ import {
   allocateTransportStudentSchema,
   assertReplacementVehicleCapacity,
   assertTransportCapacity,
+  driverManifestSchema,
+  driverLocationPrefix,
   assertTransportTripTransition,
   assertVehicleCanBeScheduled,
   createRouteSchema,
@@ -27,6 +29,9 @@ import {
 } from "@arclivo/operations/transport";
 import { getEffectiveSchoolAuthorizationSummaryInTransaction } from "@arclivo/permissions/server";
 import { assertOperationsBranchAccess, lockOperationsIdempotencyKey, OperationsServiceError, runOperationsTransaction, type OperationsTransactionScope } from "./operations-auth";
+
+import { prepareDriverDeparture, requireDriverCompletion } from "./driver-workflow.service";
+import { enrichDriverWorkspaceData } from "./driver-extended.service";
 
 function dateAtUtcStart(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
@@ -58,6 +63,22 @@ async function branchVisibility(tx: Prisma.TransactionClient, scope: OperationsT
   return { branchIds: rows.map((row) => row.branchId), includeUnassigned: false };
 }
 
+async function requireFleetRead(tx: Prisma.TransactionClient, scope: OperationsTransactionScope) {
+  const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, scope.actor);
+  const allowed = summary.grants.some((grant) => grant.permissionKey === "transport.view" &&
+    (grant.scopes.includes("SCHOOL") || grant.scopes.includes("BRANCH")));
+  if (!allowed) throw new OperationsServiceError("Fleet lists require branch or school transport access.", 403, "TRANSPORT_FLEET_VIEW_FORBIDDEN");
+}
+
+export async function isAssignedTransportWorkspace() {
+  return runOperationsTransaction("transport.view", async (tx, scope) => {
+    const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, scope.actor);
+    const view = summary.grants.filter((grant) => grant.permissionKey === "transport.view");
+    return view.some((grant) => grant.scopes.includes("ASSIGNED")) &&
+      !view.some((grant) => grant.scopes.includes("SCHOOL") || grant.scopes.includes("BRANCH"));
+  });
+}
+
 function branchWhere(branchIds: string[] | null, includeUnassigned: boolean) {
   if (branchIds === null && includeUnassigned) return {};
   return { OR: [...(includeUnassigned ? [{ branchId: null }] : []), ...(branchIds ? [{ branchId: { in: branchIds } }] : [])] };
@@ -66,6 +87,7 @@ function branchWhere(branchIds: string[] | null, includeUnassigned: boolean) {
 export async function listTransportVehicles(input: { status?: "AVAILABLE" | "ASSIGNED" | "UNDER_MAINTENANCE" | "OUT_OF_SERVICE" | "RETIRED"; cursor?: string; limit?: number }) {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   return runOperationsTransaction("transport.view", async (tx, scope) => {
+    await requireFleetRead(tx, scope);
     const visibility = await branchVisibility(tx, scope, "transport.view");
     return tx.transportVehicle.findMany({
       where: { schoolId: scope.schoolId, ...branchWhere(visibility.branchIds, visibility.includeUnassigned), ...(input.status ? { status: input.status } : {}), ...(input.cursor ? { id: { lt: input.cursor } } : {}) },
@@ -166,6 +188,7 @@ export async function listTransportVehicleDocuments(rawInput: unknown = {}) {
   const input = listVehicleDocumentsQuerySchema.parse(rawInput);
   const limit = input.limit ?? 100;
   return runOperationsTransaction("transport.view", async (tx, scope) => {
+    await requireFleetRead(tx, scope);
     const visibility = await branchVisibility(tx, scope, "transport.view");
     const vehicles = await tx.transportVehicle.findMany({
       where: { schoolId: scope.schoolId, ...branchWhere(visibility.branchIds, visibility.includeUnassigned), ...(input.vehicleId ? { id: input.vehicleId } : {}) },
@@ -227,6 +250,7 @@ export async function verifyTransportVehicleDocument(documentId: string, rawInpu
 export async function listTransportRoutes(input: { cursor?: string; limit?: number }) {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   return runOperationsTransaction("transport.view", async (tx, scope) => {
+    await requireFleetRead(tx, scope);
     const visibility = await branchVisibility(tx, scope, "transport.view");
     const routes = await tx.transportRoute.findMany({
       where: { schoolId: scope.schoolId, isActive: true, ...branchWhere(visibility.branchIds, visibility.includeUnassigned), ...(input.cursor ? { id: { lt: input.cursor } } : {}) },
@@ -329,6 +353,7 @@ export async function allocateTransportStudent(rawInput: unknown) {
 export async function listTransportAllocations(input: { routeId?: string; cursor?: string; limit?: number }) {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   return runOperationsTransaction("transport.view", async (tx, scope) => {
+    await requireFleetRead(tx, scope);
     const visibility = await branchVisibility(tx, scope, "transport.view");
     return tx.studentTransportAllocation.findMany({
       where: { schoolId: scope.schoolId, ...branchWhere(visibility.branchIds, visibility.includeUnassigned), ...(input.routeId ? { routeId: input.routeId } : {}), ...(input.cursor ? { id: { lt: input.cursor } } : {}) },
@@ -396,19 +421,29 @@ export async function updateTransportTripStatus(tripId: string, rawInput: unknow
     await assertOperationsBranchAccess(tx, scope, "transport.manage_trips", trip.branchId);
     try { assertTransportTripTransition(trip.status, input.status); }
     catch { throw new OperationsServiceError(`Trip cannot transition from ${trip.status} to ${input.status}.`, 409, "TRIP_TRANSITION_INVALID"); }
+    const driverManifest = await tx.driverTripRecord.findFirst({ where: { schoolId: scope.schoolId, tripId, kind: "MANIFEST" }, select: { id: true } });
+    if (input.status === "IN_PROGRESS" && !trip.actualDepartAt && trip.driverEmployeeId && !driverManifest
+      && await tx.driverTripRecord.findFirst({ where: { schoolId: scope.schoolId, tripId, kind: "PRECHECK" }, select: { id: true } })) {
+      await tx.$queryRaw`SELECT "id" FROM "employees" WHERE "id" = ${trip.driverEmployeeId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+      await prepareDriverDeparture(tx, scope, trip);
+    }
+    if (driverManifest && input.status === "COMPLETED") await requireDriverCompletion(tx, trip);
+    if (driverManifest && trip.actualDepartAt && input.status === "CANCELLED") {
+      throw new OperationsServiceError("Resolve passenger safety checks before closing this duty.", 409, "PASSENGER_RECONCILIATION_REQUIRED");
+    }
     const now = new Date();
-    const updated = await tx.transportTrip.update({ where: { id: trip.id }, data: { status: input.status, ...(input.status === "IN_PROGRESS" ? { actualDepartAt: now } : {}), ...(input.status === "COMPLETED" ? { actualArriveAt: now } : {}) } });
+    const updated = await tx.transportTrip.update({ where: { id: trip.id }, data: { status: input.status, ...(input.status === "IN_PROGRESS" ? { actualDepartAt: trip.actualDepartAt ?? now } : {}), ...(input.status === "COMPLETED" ? { actualArriveAt: now } : {}) } });
     await recordOperationsAudit(tx, scope, { action: `TRANSPORT_TRIP_${input.status}`, entityType: "TransportTrip", entityId: trip.id, metadata: { reason: input.reason ?? null } });
     return updated;
   });
 }
 
-async function assertAssignedTripActor(tx: Prisma.TransactionClient, scope: OperationsTransactionScope, trip: { driverEmployeeId: string | null; attendantEmployeeId: string | null; branchId: string | null }): Promise<void> {
+async function assertAssignedTripActor(tx: Prisma.TransactionClient, scope: OperationsTransactionScope, trip: { driverEmployeeId: string | null; attendantEmployeeId: string | null; branchId: string | null }): Promise<"MANAGER" | "ASSIGNED"> {
   const grants = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, scope.actor);
   const canManage = grants.grants.some((grant) => grant.permissionKey === "transport.manage_trips" && (grant.scopes.includes("SCHOOL") || (scope.branchId && grant.scopes.includes("BRANCH"))));
-  if (canManage) return;
+  if (canManage) return "MANAGER";
   const activeEmployeeLinks = await tx.employeeAccountLink.findMany({ where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE" }, select: { employeeId: true } });
-  if (activeEmployeeLinks.some((link) => link.employeeId === trip.driverEmployeeId || link.employeeId === trip.attendantEmployeeId)) return;
+  if (activeEmployeeLinks.some((link) => link.employeeId === trip.driverEmployeeId || link.employeeId === trip.attendantEmployeeId)) return "ASSIGNED";
   throw new OperationsServiceError("Trip access is restricted to the assigned driver, attendant, or authorized transport manager.", 403, "TRIP_ASSIGNMENT_FORBIDDEN");
 }
 
@@ -430,14 +465,32 @@ export async function recordTransportPassengerEvent(tripId: string, rawInput: un
       const trip = await tx.transportTrip.findFirst({ where: { id: tripId, schoolId: scope.schoolId } });
       if (!trip) throw new OperationsServiceError("Trip not found.", 404, "TRIP_NOT_FOUND");
       await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
-      await assertAssignedTripActor(tx, scope, trip);
+      const access = await assertAssignedTripActor(tx, scope, trip);
       if (trip.status !== "IN_PROGRESS") throw new OperationsServiceError("Passenger events may be recorded only for an in-progress trip.", 409, "TRIP_NOT_IN_PROGRESS");
-      const allocation = await tx.studentTransportAllocation.findFirst({ where: { schoolId: scope.schoolId, studentId: input.studentId, routeId: trip.routeId, status: "ACTIVE", effectiveFrom: { lte: trip.tripDate }, OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: trip.tripDate } }] }, select: { id: true, serviceMode: true, pickupRouteStopId: true, dropRouteStopId: true } });
-      if (!allocation) throw new OperationsServiceError("Student has no active transport allocation for this trip.", 409, "STUDENT_NOT_ALLOCATED");
       const routeStop = await tx.transportRouteStop.findFirst({ where: { id: input.stopId, routeId: trip.routeId, schoolId: scope.schoolId }, select: { id: true } });
       if (!routeStop) throw new OperationsServiceError("Stop is not part of this trip route.", 409, "STOP_ROUTE_MISMATCH");
-      if (["BOARDED", "PICKUP_ABSENT"].includes(input.eventType) && allocation.pickupRouteStopId !== input.stopId) throw new OperationsServiceError("Pickup attendance must use the student's allocated pickup stop.", 409, "PICKUP_STOP_MISMATCH");
-      if (input.eventType === "DROPPED" && allocation.dropRouteStopId !== input.stopId) throw new OperationsServiceError("Drop attendance must use the student's allocated drop stop.", 409, "DROP_STOP_MISMATCH");
+      const manifest = await tx.driverTripRecord.findFirst({ where: { schoolId: scope.schoolId, tripId, kind: "MANIFEST" } });
+      if (manifest) {
+        if (trip.direction !== "PICKUP" || !["BOARDED", "PICKUP_ABSENT"].includes(input.eventType)) {
+          throw new OperationsServiceError("Use this trip's managed passenger workflow.", 409, "DRIVER_WORKFLOW_REQUIRED");
+        }
+        const passenger = driverManifestSchema.parse(manifest.payload).passengers.find((row) => row.studentId === input.studentId);
+        const stopRecords = await tx.driverTripRecord.findMany({
+          where: { schoolId: scope.schoolId, tripId, recordKey: { in: ["STOP_ARRIVED:" + input.stopId, "STOP_COMPLETED:" + input.stopId] } },
+          select: { kind: true },
+        });
+        if (passenger?.stopId !== input.stopId || stopRecords.length !== 1 || stopRecords[0]?.kind !== "STOP_ARRIVED") {
+          throw new OperationsServiceError("Attendance requires the assigned passenger and an open assigned stop.", 409, "STOP_NOT_OPEN");
+        }
+      } else {
+        if (input.eventType === "DROPPED" && access === "ASSIGNED") {
+          throw new OperationsServiceError("Drop-off requires verified handover through dispatch.", 409, "HANDOVER_REQUIRED");
+        }
+        const allocation = await tx.studentTransportAllocation.findFirst({ where: { schoolId: scope.schoolId, studentId: input.studentId, routeId: trip.routeId, status: "ACTIVE", effectiveFrom: { lte: trip.tripDate }, OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: trip.tripDate } }] }, select: { id: true, serviceMode: true, pickupRouteStopId: true, dropRouteStopId: true } });
+        if (!allocation) throw new OperationsServiceError("Student has no active transport allocation for this trip.", 409, "STUDENT_NOT_ALLOCATED");
+        if (["BOARDED", "PICKUP_ABSENT"].includes(input.eventType) && allocation.pickupRouteStopId !== input.stopId) throw new OperationsServiceError("Pickup attendance must use the student's allocated pickup stop.", 409, "PICKUP_STOP_MISMATCH");
+        if (input.eventType === "DROPPED" && allocation.dropRouteStopId !== input.stopId) throw new OperationsServiceError("Drop attendance must use the student's allocated drop stop.", 409, "DROP_STOP_MISMATCH");
+      }
       const priorPickup = await tx.transportTripEvent.findFirst({ where: { schoolId: scope.schoolId, tripId, studentId: input.studentId, eventType: { in: ["BOARDED", "PICKUP_ABSENT"] } }, select: { eventType: true } });
       if (priorPickup && ["BOARDED", "PICKUP_ABSENT"].includes(input.eventType)) throw new OperationsServiceError("Pickup attendance has already been recorded for this student.", 409, "PICKUP_EVENT_EXISTS");
       if (input.eventType === "DROPPED") {
@@ -458,10 +511,108 @@ export async function listTransportTrips(input: { date?: string; status?: "SCHED
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   return runOperationsTransaction("transport.view", async (tx, scope) => {
     const visibility = await branchVisibility(tx, scope, "transport.view");
-    const trips = await tx.transportTrip.findMany({ where: { schoolId: scope.schoolId, ...branchWhere(visibility.branchIds, visibility.includeUnassigned), ...(input.date ? { tripDate: dateAtUtcStart(input.date) } : {}), ...(input.status ? { status: input.status } : {}) }, orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }], take: limit });
+    const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, scope.actor);
+    const broadAccess = summary.grants.some((grant) => grant.permissionKey === "transport.view" &&
+      (grant.scopes.includes("SCHOOL") || grant.scopes.includes("BRANCH")));
+    const branches = branchWhere(visibility.branchIds, visibility.includeUnassigned);
+    const filters: Prisma.TransportTripWhereInput[] = [branches];
+    if (!broadAccess) {
+      const links = await tx.employeeAccountLink.findMany({
+        where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE" },
+        select: { employeeId: true },
+      });
+      const ids = links.map((link) => link.employeeId);
+      filters.push({ OR: [{ driverEmployeeId: { in: ids } }, { attendantEmployeeId: { in: ids } }] });
+    }
+    const trips = await tx.transportTrip.findMany({ where: { schoolId: scope.schoolId, AND: filters, ...(input.date ? { tripDate: dateAtUtcStart(input.date) } : {}), ...(input.status ? { status: input.status } : {}) }, orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }], take: limit });
     const tripIds = trips.map((trip) => trip.id);
     const events = tripIds.length ? await tx.transportTripEvent.findMany({ where: { schoolId: scope.schoolId, tripId: { in: tripIds } }, orderBy: { occurredAt: "asc" } }) : [];
     return trips.map((trip) => ({ ...trip, passengerEvents: events.filter((event) => event.tripId === trip.id) }));
+  });
+}
+
+/** Driver-facing data is selected by the signed-in employee link, never by a client-supplied ID. */
+export async function getDriverTransportWorkspace() {
+  return runOperationsTransaction("transport.view", async (tx, scope) => {
+    const links = await tx.employeeAccountLink.findMany({
+      where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE" },
+      select: { employeeId: true },
+    });
+    const employeeIds = links.map((link) => link.employeeId);
+    const today = dateAtUtcStart(new Date().toISOString().slice(0, 10));
+    const visibility = await branchVisibility(tx, scope, "transport.view");
+    const branches = branchWhere(visibility.branchIds, visibility.includeUnassigned);
+    const trips = employeeIds.length ? await tx.transportTrip.findMany({
+      where: { schoolId: scope.schoolId, OR: [{ driverEmployeeId: { in: employeeIds } }, { attendantEmployeeId: { in: employeeIds } }], AND: [branches, { OR: [{ tripDate: { gte: today } }, { status: "IN_PROGRESS" }, { status: "DELAYED", actualDepartAt: { not: null } }] }] },
+      orderBy: [{ tripDate: "asc" }, { scheduledDepartAt: "asc" }], take: 30,
+    }) : [];
+    const history = await tx.transportTrip.findMany({
+      where: { schoolId: scope.schoolId, OR: [{ driverEmployeeId: { in: employeeIds } }, { attendantEmployeeId: { in: employeeIds } }], ...branches, status: { in: ["COMPLETED", "CANCELLED"] } },
+      orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }],
+      take: 30,
+      select: { id: true, tripDate: true, direction: true, status: true, actualDepartAt: true, actualArriveAt: true },
+    });
+    const routeIds = [...new Set(trips.map((trip) => trip.routeId))];
+    const vehicleIds = [...new Set(trips.map((trip) => trip.vehicleId))];
+    const [routes, stops, vehicles, allocations, events, documents] = await Promise.all([
+      tx.transportRoute.findMany({ where: { schoolId: scope.schoolId, id: { in: routeIds } }, select: { id: true, code: true, name: true, vehicleId: true } }),
+      tx.transportRouteStop.findMany({ where: { schoolId: scope.schoolId, routeId: { in: routeIds } }, orderBy: { stopOrder: "asc" }, select: { id: true, routeId: true, stopOrder: true, pickupTime: true, dropTime: true, stopId: true } }),
+      tx.transportVehicle.findMany({ where: { schoolId: scope.schoolId, id: { in: vehicleIds } }, select: { id: true, vehicleNo: true, registrationNo: true, status: true, passengerCapacity: true, odometerKm: true, manufacturer: true, model: true, fuelType: true } }),
+      tx.studentTransportAllocation.findMany({ where: { schoolId: scope.schoolId, routeId: { in: routeIds }, status: "ACTIVE", AND: [branches, { OR: trips.map((trip) => ({ routeId: trip.routeId, serviceMode: { in: ["BOTH", trip.direction === "DROP" ? "DROP" : "PICKUP"] }, effectiveFrom: { lte: trip.tripDate }, OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: trip.tripDate } }] })) }] }, select: { effectiveFrom: true, effectiveUntil: true, id: true, studentId: true, routeId: true, pickupRouteStopId: true, dropRouteStopId: true, serviceMode: true } }),
+      tx.transportTripEvent.findMany({ where: { schoolId: scope.schoolId, tripId: { in: trips.map((trip) => trip.id) } }, select: { id: true, tripId: true, studentId: true, routeStopId: true, eventType: true, occurredAt: true } }),
+      tx.transportVehicleDocument.findMany({
+        where: { schoolId: scope.schoolId, vehicleId: { in: vehicleIds } },
+        orderBy: { expiresAt: "asc" },
+        select: { id: true, vehicleId: true, documentType: true, expiresAt: true, verificationStatus: true },
+      }),
+    ]);
+    const stopNames = await tx.transportStop.findMany({ where: { schoolId: scope.schoolId, id: { in: stops.map((stop) => stop.stopId) } }, select: { id: true, name: true, latitude: true, longitude: true } });
+    const students = await tx.student.findMany({ where: { schoolId: scope.schoolId, id: { in: allocations.map((allocation) => allocation.studentId) } }, select: { id: true, preferredDisplayName: true, admissionNumber: true } });
+    const locations = new Map(stopNames.map((stop) => [stop.id, stop]));
+    const extended = await enrichDriverWorkspaceData(tx, scope, {
+      employeeIds,
+      tripIds: trips.map((t) => t.id),
+      routeIds,
+      vehicleIds,
+      studentIds: students.map((s) => s.id),
+      trips,
+      documents,
+    });
+    return {
+      trips: trips.map(({ id, routeId, vehicleId, direction, status, tripDate, scheduledDepartAt }) => ({ id, routeId, vehicleId, direction, status, tripDate, scheduledDepartAt })),
+      locationSharingEnabled: process.env.TRANSPORT_DRIVER_GPS_ENABLED === "true",
+      routes, vehicles, allocations, students, events, documents, history,
+      stops: stops.map((stop) => {
+        const location = locations.get(stop.stopId);
+        return { ...stop, name: location?.name ?? "", latitude: location?.latitude?.toNumber() ?? null, longitude: location?.longitude?.toNumber() ?? null };
+      }),
+      ...extended,
+    };
+  });
+}
+
+export async function updateAssignedDriverTripStatus(tripId: string, rawInput: unknown) {
+  const input = updateTransportTripStatusSchema.parse(rawInput);
+  if (!["IN_PROGRESS", "COMPLETED", "DELAYED"].includes(input.status)) throw new OperationsServiceError("This trip transition requires a transport manager.", 403, "TRIP_STATUS_FORBIDDEN");
+  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+    await tx.$queryRaw`SELECT "id" FROM "transport_trips" WHERE "id" = ${tripId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+    const trip = await tx.transportTrip.findFirst({ where: { id: tripId, schoolId: scope.schoolId } });
+    if (!trip) throw new OperationsServiceError("Trip not found.", 404, "TRIP_NOT_FOUND");
+    await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+    const link = await tx.employeeAccountLink.findFirst({ where: { schoolId: scope.schoolId, userId: scope.actor.userId, employeeId: trip.driverEmployeeId ?? undefined, status: "ACTIVE" }, select: { id: true } });
+    if (!trip.driverEmployeeId || !link) throw new OperationsServiceError("Only the assigned driver can update this trip.", 403, "TRIP_ASSIGNMENT_FORBIDDEN");
+    if (trip.status === input.status) return trip;
+    try { assertTransportTripTransition(trip.status, input.status); }
+    catch { throw new OperationsServiceError(`Trip cannot transition from ${trip.status} to ${input.status}.`, 409, "TRIP_TRANSITION_INVALID"); }
+    if (input.status === "IN_PROGRESS" && !trip.actualDepartAt) {
+      await tx.$queryRaw`SELECT "id" FROM "employees" WHERE "id" = ${trip.driverEmployeeId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+      await prepareDriverDeparture(tx, scope, trip);
+    }
+    if (input.status === "COMPLETED") await requireDriverCompletion(tx, trip);
+    const now = new Date();
+    const updated = await tx.transportTrip.update({ where: { id: trip.id }, data: { status: input.status, ...(input.status === "IN_PROGRESS" ? { actualDepartAt: trip.actualDepartAt ?? now } : {}), ...(input.status === "COMPLETED" ? { actualArriveAt: now } : {}) } });
+    await recordOperationsAudit(tx, scope, { action: `TRANSPORT_TRIP_${input.status}`, entityType: "TransportTrip", entityId: trip.id, metadata: { reason: input.reason ?? null } });
+    return updated;
   });
 }
 
@@ -608,6 +759,9 @@ export async function recordTransportOperationalExpense(rawInput: unknown) {
 
 export async function recordVerifiedVehicleLocation(rawInput: unknown) {
   const input = transportTelemetryIngestSchema.parse(rawInput);
+  if (input.deviceId.startsWith(driverLocationPrefix)) {
+    throw new OperationsServiceError("This device namespace is reserved.", 400, "INVALID_DEVICE_ID");
+  }
   const secret = process.env.TRANSPORT_TELEMETRY_SECRET?.trim();
   if (!secret) {
     throw new OperationsServiceError("Live GPS telemetry verification secret is not configured on this server.", 503, "TELEMETRY_PROVIDER_NOT_CONFIGURED");

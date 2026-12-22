@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T18:55:32.544Z",
+  "generatedAt": "2026-12-20T18:28:46.507Z",
   "source": "packages/permissions/src/registry/role-registry.ts",
   "totals": {
     "supportedRoles": 32,
@@ -13,7 +13,7 @@
       "key": "SUPER_ADMIN",
       "displayName": "Super Admin",
       "context": "PLATFORM",
-      "permissionCount": 110,
+      "permissionCount": 112,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
@@ -76,7 +76,7 @@
       "key": "PRINCIPAL",
       "displayName": "Principal",
       "context": "SCHOOL",
-      "permissionCount": 211,
+      "permissionCount": 195,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
@@ -209,7 +209,7 @@
       "key": "FRONT_OFFICE_STAFF",
       "displayName": "Front Office Staff",
       "context": "SCHOOL",
-      "permissionCount": 6,
+      "permissionCount": 10,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {

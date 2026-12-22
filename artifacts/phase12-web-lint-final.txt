@@ -1,0 +1,7 @@
+
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\web\src\features\operations\HostelWardenWorkspace.test.tsx
+  74:12  warning  '_path' is defined but never used  @typescript-eslint/no-unused-vars
+  74:27  warning  '_init' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 2 problems (0 errors, 2 warnings)
+

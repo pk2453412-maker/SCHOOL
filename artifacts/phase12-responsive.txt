@@ -1,0 +1,11 @@
+2:25:46 am [vite] (client) Re-optimizing dependencies because vite config has changed
+2:25:48 am [vite] (client) [optimizer] scanning dependencies...
+2:26:21 am [vite] (client) Pre-transform error: Failed to load url /@hostel-fixture (resolved id: C:/Users/pk245/OneDrive/Desktop/f-school/SCHOOL/apps/web/hostel-fixture.jsx). Does the file exist?
+locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for getByText('50%', { exact: true }) to be visible
+
+    at C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\scripts\qa\hostel-phase12-responsive.mjs:82:50 {
+  log: [ "  - waiting for getByText('50%', { exact: true }) to be visible" ],
+  name: 'TimeoutError'
+}

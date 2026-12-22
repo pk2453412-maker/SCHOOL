@@ -1,170 +1,238 @@
 import React, { useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
-import { ShieldCheck, UserCheck } from "lucide-react-native";
-import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi } from "@/api/session-client";
 import {
-  ApiQueryErrorState,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  View } from "react-native";
+import { useQuery,
+  useQueryClient } from "@tanstack/react-query";
+import { BadgeCheck,
+  Phone,
+  UserCheck } from "lucide-react-native";
+import { toConciseErrorMessage } from "@/api/session-client";
+import {
+  AppButton,
   AppScreen,
   AppText,
   BottomSheet,
-  EmptyState,
-  FilterChip,
-  ICON_STROKE_WIDTH,
-  ListRow,
-  ListSkeleton,
   ScreenHeader,
-  SearchInput,
-  SectionHeader,
-  StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import type {
-  TransportCrewMember,
-  TransportManagerDashboardPayload,
+import {
+  AppInput,
+  ErrorBanner,
+  SearchBar,
+  SkeletonList,
+} from "@/features/transport-manager/TransportDesignAdapters";
+import {
+  fetchTransportStaffApi,
+  hasTransportPermission,
+  invalidateTransportManager,
+  upsertStaffVerificationApi,
 } from "@/features/transport-manager/transport-api";
 import { useTransportLocale } from "@/features/transport-manager/transport-locale";
+import { TransportStatusBadge } from "@/features/transport-manager/TransportStatusBadges";
+import { TransportUploadAndPreview } from "@/features/transport-manager/TransportUploadAndPreview";
+import { uploadTransportAsset } from "@/features/transport-manager/transport-api";
 import { useAuthStore } from "@/stores/auth.store";
 
+interface DriverDirectoryRow {
+  id: string;
+  employeeCode: string;
+  displayName: string;
+  personalPhone?: string | null;
+  employmentType: string;
+  staffRole: string;
+  attendanceTodayStatus: string;
+  onLeave: boolean;
+  assignedVehicleNo?: string | null;
+  licenceExpiryStatus?: { bucket: string; daysRemaining: number | null } | null;
+  verification?: {
+    licenceNumber?: string | null;
+    licenceCategory?: string | null;
+    licenceExpiresAt?: string | null;
+    identityVerificationStatus: string;
+    schoolVerificationStatus: string;
+    medicalFitnessStatus: string;
+    trainingCompleted: boolean;
+    dutyScheduleLabel?: string | null;
+    documentFileAssetId?: string | null;
+  } | null;
+}
+
 export default function TransportDriversScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { colors, scheme, spacing } = useAppTheme();
+  const isDark = scheme === "dark";
   const { t } = useTransportLocale();
+  const queryClient = useQueryClient();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"ALL" | "DRIVER" | "ATTENDANT" | "LEAVE_OR_DOC">("ALL");
-  const [selectedCrew, setSelectedCrew] = useState<TransportCrewMember | null>(null);
+  const [selected, setSelected] = useState<DriverDirectoryRow | null>(null);
+  const [licenceNumber, setLicenceNumber] = useState("");
+  const [licenceCategory, setLicenceCategory] = useState("HMV / Heavy Passenger");
+  const [licenceExpiresAt, setLicenceExpiresAt] = useState("");
+  const [medicalStatus, setMedicalStatus] = useState("FIT");
+  const [docAssetId, setDocAssetId] = useState<string | null>(null);
+  const [docName, setDocName] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const dashboardQ = useQuery({
-    queryKey: ["transport-manager-dashboard", bootstrap?.school.id, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<TransportManagerDashboardPayload>(
-        MOBILE_ENDPOINTS.dashboard("transport-manager"),
-        { signal },
-      ),
+  const query = useQuery({
+    queryKey: ["transport-staff-directory", bootstrap?.school.id, epoch],
+    queryFn: () => fetchTransportStaffApi(),
+    enabled: Boolean(bootstrap),
   });
 
-  const crew = useMemo(() => dashboardQ.data?.crew ?? [], [dashboardQ.data?.crew]);
-  const trips = useMemo(() => dashboardQ.data?.trips ?? [], [dashboardQ.data?.trips]);
-
-  const filteredCrew = useMemo(() => {
+  const drivers = useMemo(() => {
+    const all = (query.data?.staff ?? []) as DriverDirectoryRow[];
+    const list = all.filter((s) => s.staffRole !== "CONDUCTOR");
     const q = search.trim().toLowerCase();
-    return crew.filter((c) => {
-      if (roleFilter === "DRIVER" && c.roleTag !== "DRIVER") return false;
-      if (roleFilter === "ATTENDANT" && c.roleTag !== "ATTENDANT") return false;
-      if (
-        roleFilter === "LEAVE_OR_DOC" &&
-        !c.onApprovedLeave &&
-        !c.documents.some((d) => d.isExpiringSoon)
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return c.displayName.toLowerCase().includes(q) || c.employeeCode.toLowerCase().includes(q);
-    });
-  }, [crew, roleFilter, search]);
+    return q ? list.filter((d) => d.displayName.toLowerCase().includes(q) || d.employeeCode.toLowerCase().includes(q)) : list;
+  }, [query.data?.staff, search]);
 
-  const selectedCrewTrips = selectedCrew
-    ? trips.filter(
-        (tr) => tr.driverEmployeeId === selectedCrew.id || tr.attendantEmployeeId === selectedCrew.id,
-      )
-    : [];
+  const canManageDrivers = hasTransportPermission(bootstrap, "transport.manage_drivers");
+  const canVerifyDocs = hasTransportPermission(bootstrap, "transport.manage_documents");
+
+  const saveDriverProfile = async (verifyNow: boolean) => {
+    if (!selected) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await upsertStaffVerificationApi({
+        employeeId: selected.id,
+        staffRole: "DRIVER",
+        licenceNumber: licenceNumber.trim() || null,
+        licenceCategory: licenceCategory.trim() || null,
+        licenceExpiresAt: licenceExpiresAt.trim() || null,
+        medicalFitnessStatus: medicalStatus,
+        documentFileAssetId: docAssetId,
+        verifyNow,
+      });
+      await query.refetch();
+      invalidateTransportManager(queryClient);
+      setSelected(null);
+    } catch (err) {
+      setError(toConciseErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <AppScreen
-      refreshing={dashboardQ.isRefetching}
-      onRefresh={() => void dashboardQ.refetch()}
-      header={
-        <ScreenHeader
-          title={t("Drivers & Attendants")}
-          showBack
-          subtitle="Shared HR Employee roster (no confidential bank/salary fields)"
-        />
-      }
-    >
-      <SearchInput value={search} onChangeText={setSearch} placeholder="Search name or employee code" />
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        <FilterChip label="All" selected={roleFilter === "ALL"} onPress={() => setRoleFilter("ALL")} />
-        <FilterChip label="Drivers" selected={roleFilter === "DRIVER"} onPress={() => setRoleFilter("DRIVER")} />
-        <FilterChip label="Attendants" selected={roleFilter === "ATTENDANT"} onPress={() => setRoleFilter("ATTENDANT")} />
-        <FilterChip label="Leave / Licence Alerts" selected={roleFilter === "LEAVE_OR_DOC"} onPress={() => setRoleFilter("LEAVE_OR_DOC")} />
-      </ScrollView>
-
-      {dashboardQ.isLoading && !dashboardQ.data ? (
-        <ListSkeleton rows={4} />
-      ) : dashboardQ.isError ? (
-        <ApiQueryErrorState error={dashboardQ.error} onRetry={() => void dashboardQ.refetch()} />
-      ) : filteredCrew.length === 0 ? (
-        <EmptyState title="No transport crew records in scope" />
-      ) : (
-        <SurfaceGroup>
-          {filteredCrew.map((member, idx) => {
-            const expDocCount = member.documents.filter((d) => d.isExpiringSoon).length;
-            return (
-              <ListRow
-                key={member.id}
-                title={`${member.displayName} (${member.employeeCode})`}
-                subtitle={`${member.roleTag} • Attendance: ${member.attendanceToday}${member.onApprovedLeave ? " • ON APPROVED LEAVE" : ""}${expDocCount ? ` • ${expDocCount} doc alert` : ""}`}
-                leading={<UserCheck size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                trailing={
-                  <StatusIndicator
-                    label={member.onApprovedLeave ? "ON LEAVE" : member.roleTag}
-                    tone={member.onApprovedLeave ? "error" : "success"}
-                    showIcon={false}
-                  />
-                }
-                showChevron
-                showDivider={idx < filteredCrew.length - 1}
-                onPress={() => setSelectedCrew(member)}
-              />
-            );
-          })}
-        </SurfaceGroup>
-      )}
-
-      <BottomSheet
-        visible={Boolean(selectedCrew)}
-        title={selectedCrew ? `${selectedCrew.displayName} (${selectedCrew.employeeCode})` : ""}
-        onClose={() => setSelectedCrew(null)}
+    <AppScreen>
+      <ScreenHeader title={t("Driver Directory")} subtitle={`${drivers.length} active driver(s)`} />
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}
+        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
       >
-        {selectedCrew ? (
-          <View style={{ gap: spacing.md }}>
-            <AppText variant="bodyMedium">
-              Role: {selectedCrew.roleTag} {selectedCrew.designation ? `• ${selectedCrew.designation}` : ""}
-            </AppText>
-            <AppText variant="micro" tone="secondary">
-              Work Contact: {selectedCrew.contactPhone ?? "Protected / Not Listed"} • Today Attendance: {selectedCrew.attendanceToday}
-            </AppText>
+        <SearchBar value={search} onChangeText={setSearch} placeholder="Search driver name or employee code" />
 
-            <SectionHeader title="Driver / Employee Compliance Documents" />
-            {selectedCrew.documents.length === 0 ? (
-              <EmptyState title="No compliance documents linked in HR profile" />
-            ) : (
-              selectedCrew.documents.map((d) => (
-                <View key={d.id} style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-                  <ShieldCheck size={14} color={d.isExpiringSoon ? colors.warning : colors.success} strokeWidth={ICON_STROKE_WIDTH} />
-                  <AppText variant="micro" style={{ flex: 1 }}>
-                    {d.title} ({d.category}) • {d.verificationStatus}
+        {error ? <ErrorBanner message={error} onRetry={() => setError(null)} /> : null}
+
+        {query.isLoading ? (
+          <SkeletonList count={4} />
+        ) : (
+          drivers.map((d) => (
+            <SurfaceGroup key={d.id} style={{ padding: spacing.md, gap: 8 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="bodyMedium" color={colors.textPrimary}>
+                    {d.displayName} ({d.employeeCode})
                   </AppText>
                   <AppText variant="micro" tone="secondary">
-                    {d.expiresAt ?? "—"}
+                    {`Vehicle: ${d.assignedVehicleNo ?? "Standby"} • ${d.employmentType} • Licence: ${d.verification?.licenceNumber ?? "Pending"}`}
                   </AppText>
                 </View>
-              ))
-            )}
+                <TransportStatusBadge
+                  label={d.onLeave ? "ON LEAVE" : d.attendanceTodayStatus}
+                  status={d.onLeave ? "CRITICAL" : "AVAILABLE"}
+                  isDark={isDark}
+                />
+              </View>
 
-            <SectionHeader title={`Assigned Trips (${selectedCrewTrips.length})`} />
-            {selectedCrewTrips.slice(0, 8).map((tr) => (
-              <AppText key={tr.id} variant="micro" tone="secondary">
-                {tr.tripDate} • {tr.direction} • {tr.status}
-              </AppText>
-            ))}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                <TransportStatusBadge
+                  label={`Verification: ${d.verification?.schoolVerificationStatus ?? "PENDING"}`}
+                  status={d.verification?.schoolVerificationStatus ?? "PENDING"}
+                  isDark={isDark}
+                />
+                {d.licenceExpiryStatus ? (
+                  <TransportStatusBadge
+                    label={`Licence ${d.licenceExpiryStatus.bucket}`}
+                    tone={d.licenceExpiryStatus.bucket === "EXPIRED" ? "red" : d.licenceExpiryStatus.bucket.startsWith("REMINDER_") ? "orange" : "green"}
+                    isDark={isDark}
+                  />
+                ) : null}
+              </View>
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {d.personalPhone ? (
+                  <AppButton
+                    compact
+                    variant="outline"
+                    label={t("Call")}
+                    icon={<Phone size={14} color={colors.accent} />}
+                    onPress={() => void Linking.openURL(`tel:${d.personalPhone}`)}
+                  />
+                ) : null}
+                {(canManageDrivers || canVerifyDocs) ? (
+                  <AppButton
+                    compact
+                    variant="secondary"
+                    label="Documents & Verification"
+                    icon={<BadgeCheck size={14} color={colors.textPrimary} />}
+                    onPress={() => {
+                      setSelected(d);
+                      setLicenceNumber(d.verification?.licenceNumber ?? "");
+                      setLicenceCategory(d.verification?.licenceCategory ?? "HMV / Heavy Passenger");
+                      setLicenceExpiresAt(d.verification?.licenceExpiresAt ? String(d.verification.licenceExpiresAt).slice(0, 10) : "");
+                      setMedicalStatus(d.verification?.medicalFitnessStatus ?? "FIT");
+                      setDocAssetId(d.verification?.documentFileAssetId ?? null);
+                    }}
+                  />
+                ) : null}
+              </View>
+            </SurfaceGroup>
+          ))
+        )}
+      </ScrollView>
+
+      <BottomSheet
+        visible={Boolean(selected)}
+        title={`Driver Verification • ${selected?.displayName ?? ""}`}
+        onClose={() => setSelected(null)}
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppInput label="Driving Licence Number" value={licenceNumber} onChangeText={setLicenceNumber} placeholder="DL-0120200012345" />
+          <AppInput label="Licence Category" value={licenceCategory} onChangeText={setLicenceCategory} placeholder="HMV / Commercial Bus" />
+          <AppInput label="Licence Expiry (YYYY-MM-DD)" value={licenceExpiresAt} onChangeText={setLicenceExpiresAt} placeholder="2028-10-15" />
+          <TransportUploadAndPreview
+            bucket="driver-documents"
+            label="Licence / Medical Certificate"
+            currentFileAssetId={docAssetId}
+            currentFilename={docName}
+            uploadFileHandler={(input) => uploadTransportAsset(input)}
+            onUploaded={(asset) => {
+              setDocAssetId(asset.fileAssetId);
+              setDocName(asset.originalFilename);
+            }}
+          />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <AppButton variant="outline" loading={saving} label={t("Save")} onPress={() => void saveDriverProfile(false)} />
+            {canVerifyDocs ? (
+              <AppButton
+                variant="primary"
+                loading={saving}
+                label={t("Verify Details")}
+                icon={<UserCheck size={14} color="#FFFFFF" />}
+                onPress={() => void saveDriverProfile(true)}
+              />
+            ) : null}
           </View>
-        ) : null}
+        </View>
       </BottomSheet>
     </AppScreen>
   );

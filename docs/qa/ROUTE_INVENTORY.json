@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T18:55:32.543Z",
+  "generatedAt": "2026-12-20T18:28:46.504Z",
   "sourceRoot": "apps/web/src/app",
   "limitations": [
     "Route discovery includes App Router page.tsx/jsx and route.ts/js files only.",
@@ -9,9 +9,9 @@
     "A discovered route is not evidence that the page or handler is implemented or working."
   ],
   "totals": {
-    "all": 1304,
-    "pageRoutes": 580,
-    "apiRoutes": 724,
+    "all": 1443,
+    "pageRoutes": 625,
+    "apiRoutes": 818,
     "unresolvedApiMethods": 1
   },
   "routes": [
@@ -558,6 +558,28 @@
       "route": "/admin/profile",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/profile/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/qa",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/qa/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/qa/:section",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/qa/[section]/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -1312,6 +1334,248 @@
       ]
     },
     {
+      "route": "/api/platform/qa/artifacts/:artifactId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/artifacts/[artifactId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/bugs",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/bugs/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/bugs/:bugId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/bugs/[bugId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/bugs/:bugId/prompt",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/bugs/[bugId]/prompt/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/bugs/:bugId/verify",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/bugs/[bugId]/verify/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/code-changes",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/code-changes/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/dashboard",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/dashboard/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/manual-verification",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/manual-verification/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/notifications",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/notifications/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/notifications/:notificationId/read",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/notifications/[notificationId]/read/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/profiles",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/profiles/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/quality-trends",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/quality-trends/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/regressions",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/regressions/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/releases",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/releases/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/releases/:reportId/review",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/releases/[reportId]/review/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/reports",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/reports/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/results",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/results/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/runs",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/runs/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/runs/:runId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/runs/[runId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/runs/:runId/cancel",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/runs/[runId]/cancel/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/runs/:runId/events",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/runs/[runId]/events/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/runs/:runId/retry",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/runs/[runId]/retry/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/runs/:runId/status",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/runs/[runId]/status/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/runs/compare",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/runs/compare/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/schedules",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/schedules/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/qa/schedules/:scheduleId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/qa/schedules/[scheduleId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "DELETE",
+        "PATCH"
+      ]
+    },
+    {
       "route": "/api/platform/role-assignments/:assignmentId/revoke",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/platform/role-assignments/[assignmentId]/revoke/route.ts",
@@ -1503,6 +1767,15 @@
       "route": "/api/public/website-media/:schoolId/:assetId",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/public/website-media/[schoolId]/[assetId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/qa/mobile-ready",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/qa/mobile-ready/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -5437,6 +5710,25 @@
       ]
     },
     {
+      "route": "/api/v1/school/library/acquisitions",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/acquisitions/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/barcodes/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/barcodes/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/school/library/books",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/library/books/route.ts",
@@ -5444,6 +5736,16 @@
       "methods": [
         "GET",
         "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/books/:titleId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/books/[titleId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
       ]
     },
     {
@@ -5457,12 +5759,67 @@
       ]
     },
     {
+      "route": "/api/v1/school/library/categories/:categoryId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/categories/[categoryId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
       "route": "/api/v1/school/library/copies",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/library/copies/route.ts",
       "routeGroups": [],
       "methods": [
         "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/copies/:copyId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/copies/[copyId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/copies/bulk",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/copies/bulk/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/copies/lookup",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/copies/lookup/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/fines",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/fines/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/import",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/import/route.ts",
+      "routeGroups": [],
+      "methods": [
         "POST"
       ]
     },
@@ -5483,6 +5840,15 @@
       "routeGroups": [],
       "methods": [
         "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/loans/:loanId/mark-lost",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/loans/[loanId]/mark-lost/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
       ]
     },
     {
@@ -5513,6 +5879,15 @@
       ]
     },
     {
+      "route": "/api/v1/school/library/loans/overdue",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/loans/overdue/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/library/loans/return-by-barcode",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/library/loans/return-by-barcode/route.ts",
@@ -5522,12 +5897,39 @@
       ]
     },
     {
+      "route": "/api/v1/school/library/locations",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/locations/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/library/members",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/library/members/route.ts",
       "routeGroups": [],
       "methods": [
         "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/members/:memberId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/members/[memberId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/members/scan",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/members/scan/route.ts",
+      "routeGroups": [],
+      "methods": [
         "POST"
       ]
     },
@@ -5550,6 +5952,24 @@
       ]
     },
     {
+      "route": "/api/v1/school/library/reports",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/reports/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/reports/export",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/reports/export/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/library/reservations",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/library/reservations/route.ts",
@@ -5565,6 +5985,16 @@
       "sourceFile": "apps/web/src/app/api/v1/school/library/reservations/[reservationId]/cancel/route.ts",
       "routeGroups": [],
       "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/library/stock-verification",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/library/stock-verification/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
         "POST"
       ]
     },
@@ -6006,9 +6436,27 @@
       ]
     },
     {
+      "route": "/api/v1/school/operations/eligible-students",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/operations/eligible-students/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/payments/checkout",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/payments/checkout/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/payments/sandbox",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/payments/sandbox/route.ts",
       "routeGroups": [],
       "methods": [
         "POST"
@@ -6371,6 +6819,7 @@
       "routeGroups": [],
       "methods": [
         "GET",
+        "PATCH",
         "POST"
       ]
     },
@@ -6420,9 +6869,45 @@
       ]
     },
     {
+      "route": "/api/v1/school/self-service/parent/academics",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/academics/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/assets",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/assets/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/self-service/parent/attendance",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/attendance/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/attendance/detail",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/attendance/detail/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/calendar",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/calendar/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -6434,6 +6919,7 @@
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/documents/route.ts",
       "routeGroups": [],
       "methods": [
+        "GET",
         "POST"
       ]
     },
@@ -6441,6 +6927,42 @@
       "route": "/api/v1/school/self-service/parent/documents/:fileAssetId",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/documents/[fileAssetId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/documents/certificates/:certId/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/documents/certificates/[certId]/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/documents/id-card/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/documents/id-card/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/examinations",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/examinations/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/fees/structure",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/fees/structure/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -6456,12 +6978,49 @@
       ]
     },
     {
+      "route": "/api/v1/school/self-service/parent/homework/:id",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/homework/[id]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/hostel/leave",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/hostel/leave/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/school/self-service/parent/leave",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/leave/route.ts",
       "routeGroups": [],
       "methods": [
         "GET",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/library",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/library/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/library/loans/:loanId/renew",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/library/loans/[loanId]/renew/route.ts",
+      "routeGroups": [],
+      "methods": [
         "POST"
       ]
     },
@@ -6485,9 +7044,73 @@
       ]
     },
     {
+      "route": "/api/v1/school/self-service/parent/messages",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/messages/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/messages/:conversationId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/messages/[conversationId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/profile",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/profile/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/report-cards",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/report-cards/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/report-cards/:id/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/report-cards/[id]/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/self-service/parent/results",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/results/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/timetable",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/timetable/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/parent/transport-hostel",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/transport-hostel/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -6514,9 +7137,36 @@
       ]
     },
     {
+      "route": "/api/v1/school/self-service/student/academics",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/academics/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/self-service/student/attendance",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/attendance/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/attendance/correction",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/attendance/correction/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/certificates/:id/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/certificates/[id]/pdf/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -6541,9 +7191,108 @@
       ]
     },
     {
+      "route": "/api/v1/school/self-service/student/examinations",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/examinations/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/examinations/admit-cards/:id/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/examinations/admit-cards/[id]/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/fees",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/fees/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/self-service/student/homework",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/homework/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/homework/attachments/:fileAssetId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/homework/attachments/[fileAssetId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/id-card",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/id-card/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/id-card/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/id-card/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/lessons/:lessonId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/lessons/[lessonId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/library/loans/:loanId/renew",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/library/loans/[loanId]/renew/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/library/reserve",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/library/reserve/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/notices",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/notices/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/student/photo",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/photo/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -6604,9 +7353,66 @@
       ]
     },
     {
+      "route": "/api/v1/school/self-service/student/school-logo",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/school-logo/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/school/self-service/student/timetable",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/student/timetable/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/analytics",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/analytics/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/announcements",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/announcements/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/attendance/history",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/attendance/history/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/class-teacher",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/class-teacher/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/classes",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/classes/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -6666,6 +7472,61 @@
       "methods": [
         "GET",
         "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/messages",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/messages/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/messages/:conversationId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/messages/[conversationId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/schedule",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/schedule/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/students",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/students/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/students/:id",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/students/[id]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/self-service/teacher/tasks",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/teacher/tasks/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
       ]
     },
     {
@@ -7343,7 +8204,8 @@
       "routeGroups": [],
       "methods": [
         "DELETE",
-        "PATCH"
+        "PATCH",
+        "PUT"
       ]
     },
     {
@@ -7353,6 +8215,16 @@
       "routeGroups": [],
       "methods": [
         "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/website/overview",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/website/overview/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
       ]
     },
     {
@@ -7372,6 +8244,15 @@
       "routeGroups": [],
       "methods": [
         "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/website/pages/manage",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/website/pages/manage/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
       ]
     },
     {
@@ -7398,6 +8279,17 @@
       "sourceFile": "apps/web/src/app/api/v1/school/website/releases/route.ts",
       "routeGroups": [],
       "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/website/setup",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/website/setup/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH",
         "POST"
       ]
     },
@@ -8041,6 +8933,15 @@
       ]
     },
     {
+      "route": "/dev/librarian-portal",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/dev/librarian-portal/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/dev/lms",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/dev/lms/page.tsx",
@@ -8050,9 +8951,27 @@
       ]
     },
     {
+      "route": "/dev/parent-portal",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/dev/parent-portal/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/dev/school-dashboard",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/dev/school-dashboard/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/dev/student-portal",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/dev/student-portal/page.tsx",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -10716,9 +11635,53 @@
       ]
     },
     {
+      "route": "/portal/library/acquisition",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/acquisition/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/library/barcodes",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/barcodes/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/library/catalog",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/portal/library/catalog/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/library/catalog/:titleId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/catalog/[titleId]/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/library/categories",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/categories/page.tsx",
       "routeGroups": [
         "(portal)"
       ],
@@ -10738,9 +11701,42 @@
       ]
     },
     {
+      "route": "/portal/library/fines",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/fines/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/library/issue",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/portal/library/issue/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/library/locations",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/locations/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/library/lost-damaged",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/lost-damaged/page.tsx",
       "routeGroups": [
         "(portal)"
       ],
@@ -10760,6 +11756,17 @@
       ]
     },
     {
+      "route": "/portal/library/overdue",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/overdue/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/library/policies",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/portal/library/policies/page.tsx",
@@ -10771,9 +11778,31 @@
       ]
     },
     {
+      "route": "/portal/library/reports",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/reports/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/library/reservations",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/portal/library/reservations/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/library/stock-verification",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/library/stock-verification/page.tsx",
       "routeGroups": [
         "(portal)"
       ],
@@ -11112,9 +12141,42 @@
       ]
     },
     {
+      "route": "/portal/parent/announcements",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/announcements/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/parent/attendance",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(self-service)/portal/parent/attendance/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/calendar",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/calendar/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/children",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/children/page.tsx",
       "routeGroups": [
         "(self-service)"
       ],
@@ -11134,9 +12196,64 @@
       ]
     },
     {
+      "route": "/portal/parent/examinations",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/examinations/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/parent/fees",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(self-service)/portal/parent/fees/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/help",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/help/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/homework",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/homework/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/hostel",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/hostel/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/learning",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/learning/page.tsx",
       "routeGroups": [
         "(self-service)"
       ],
@@ -11156,6 +12273,17 @@
       ]
     },
     {
+      "route": "/portal/parent/library",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/library/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/parent/meetings",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(self-service)/portal/parent/meetings/page.tsx",
@@ -11167,9 +12295,75 @@
       ]
     },
     {
+      "route": "/portal/parent/messages",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/messages/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/parent/payments",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(self-service)/portal/parent/payments/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/profile",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/profile/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/settings",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/settings/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/subjects",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/subjects/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/timetable",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/timetable/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/parent/transport",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/parent/transport/page.tsx",
       "routeGroups": [
         "(self-service)"
       ],
@@ -11750,9 +12944,53 @@
       ]
     },
     {
+      "route": "/portal/student/calendar",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/calendar/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/student/documents",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(self-service)/portal/student/documents/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/examinations",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/examinations/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/fees",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/fees/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/help",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/help/page.tsx",
       "routeGroups": [
         "(self-service)"
       ],
@@ -11772,9 +13010,42 @@
       ]
     },
     {
+      "route": "/portal/student/hostel",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/hostel/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/student/learning",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(self-service)/portal/student/learning/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/learning/lessons/:lessonId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/learning/lessons/[lessonId]/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/library",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/library/page.tsx",
       "routeGroups": [
         "(self-service)"
       ],
@@ -11816,9 +13087,53 @@
       ]
     },
     {
+      "route": "/portal/student/settings",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/settings/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/subjects",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/subjects/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/subjects/:subjectId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/subjects/[subjectId]/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/student/timetable",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(self-service)/portal/student/timetable/page.tsx",
+      "routeGroups": [
+        "(self-service)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/student/transport",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(self-service)/portal/student/transport/page.tsx",
       "routeGroups": [
         "(self-service)"
       ],
@@ -12256,6 +13571,17 @@
       ]
     },
     {
+      "route": "/portal/website/domains",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/website/domains/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/website/media",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/portal/website/media/page.tsx",
@@ -12314,6 +13640,17 @@
       "route": "/portal/website/seo/*slug?",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/portal/website/seo/[[...slug]]/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/website/setup",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/website/setup/page.tsx",
       "routeGroups": [
         "(portal)"
       ],
@@ -12981,6 +14318,17 @@
       ]
     },
     {
+      "route": "/website/domains",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/website/domains/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/website/media",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/website/media/page.tsx",
@@ -13039,6 +14387,17 @@
       "route": "/website/seo/*slug?",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/website/seo/[[...slug]]/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/website/setup",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/website/setup/page.tsx",
       "routeGroups": [
         "(portal)"
       ],

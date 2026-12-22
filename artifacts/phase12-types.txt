@@ -1,0 +1,10 @@
+
+> @arclivo/mobile@0.1.0 typecheck C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\mobile
+> tsc --noEmit
+
+../../packages/operations/src/transport/hmac-sha256.ts(100,5): error TS2322: Type 'Uint8Array<ArrayBufferLike>' is not assignable to type 'Uint8Array<ArrayBuffer>'.
+  Type 'ArrayBufferLike' is not assignable to type 'ArrayBuffer'.
+    Type 'SharedArrayBuffer' is missing the following properties from type 'ArrayBuffer': resizable, resize, detached, transfer, transferToFixedLength
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\mobile:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @arclivo/mobile@0.1.0 typecheck: `tsc --noEmit`
+Exit status 2

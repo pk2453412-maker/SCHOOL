@@ -1,0 +1,23 @@
+2:27:32 am [vite] (client) [optimizer] bundling dependencies...
+[vite:css][postcss] @import statements must precede all other statements (besides @charset or empty @layer) and be consecutive
+1  |  @import "tailwindcss" source(none);
+2  |  @source "../features/operations/HostelWardenWorkspace.tsx";
+3  |  @import "@arclivo/ui/styles.css";
+   |  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+4  |  
+5  |  * {
+2:27:49 am [vite] (client) dependencies optimized: react-dom/client, react
+2:27:50 am [vite] (client) [optimizer] bundling dependencies...
+2:28:17 am [vite] (client) [optimizer] bundling dependencies...
+page.goto: Timeout 120000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:4198/", waiting until "domcontentloaded"
+
+    at C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\scripts\qa\hostel-phase12-responsive.mjs:82:16 {
+  log: [
+    '  - navigating to "http://127.0.0.1:4198/", waiting until "domcontentloaded"'
+  ],
+  name: 'TimeoutError'
+}
+2:29:25 am [vite] (client) dependencies optimized: @hookform/resolvers/zod, @radix-ui/react-accordion, @radix-ui/react-alert-dialog, @radix-ui/react-aspect-ratio, @radix-ui/react-avatar, @radix-ui/react-checkbox, @radix-ui/react-collapsible, @radix-ui/react-context-menu, @radix-ui/react-dialog, @radix-ui/react-dropdown-menu, @radix-ui/react-label, @radix-ui/react-popover, @radix-ui/react-progress, @radix-ui/react-radio-group, @radix-ui/react-scroll-area, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slider, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-tabs, @radix-ui/react-toggle-group, @radix-ui/react-toggle, @radix-ui/react-tooltip, @tanstack/react-table, clsx, cmdk, date-fns, lucide-react, motion/react, next-themes, next/link, react-day-picker, react-hook-form, react/jsx-dev-runtime, recharts, sonner, tailwind-merge, zod
+2:29:25 am [vite] (client) optimized dependencies changed. reloading

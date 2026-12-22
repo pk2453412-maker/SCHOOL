@@ -1,0 +1,20 @@
+
+<--- Last few GCs --->
+
+[6488:000002CF31DA0000]    49420 ms: Scavenge (interleaved) 2042.9 (2047.1) -> 2042.5 (2047.6) MB, pooled: 0 MB, 14.63 / 0.00 ms  (average mu = 0.334, current mu = 0.282) allocation failure; 
+[6488:000002CF31DA0000]    50692 ms: Mark-Compact 2048.0 (2052.1) -> 2047.7 (2057.8) MB, pooled: 0 MB, 1206.91 / 0.01 ms  (average mu = 0.213, current mu = 0.118) allocation failure; scavenge might not succeed
+
+FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 00007FF64A4197FF node::OnFatalError+1343
+ 2: 00007FF64B05DA77 v8::Function::NewInstance+423
+ 3: 00007FF64AE5E327 v8::base::AddressSpaceReservation::AddressSpaceReservation+322071
+ 4: 00007FF64AE5BFC6 v8::base::AddressSpaceReservation::AddressSpaceReservation+313014
+ 5: 00007FF64AE7667A X509_STORE_set_cleanup+5098
+ 6: 00007FF64AE82A96 uv_timer_set_repeat+20566
+ 7: 00007FF64AA55BB7 v8::String::Utf8Value::~Utf8Value+143495
+ 8: 000002CF69CF733A 
+undefined
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\web:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 134: tsc --noEmit --pretty false

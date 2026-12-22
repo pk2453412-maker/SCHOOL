@@ -1,0 +1,7 @@
+apps/mobile/src/features/hostel/HostelWorkspace.tsx 1027ms
+apps/mobile/src/features/hostel/HostelAttachments.tsx 49ms
+apps/mobile/src/features/hostel/hostel-offline.ts 60ms
+apps/web/src/server/operations/hostel-access.ts 421ms
+apps/web/src/server/operations/hostel-workspace.service.ts 411ms
+[error] No files matching the pattern were found: "apps/web/src/server/operations/hostel.integrations.service.ts".
+apps/web/src/features/operations/HostelWardenWorkspace.test.tsx 162ms

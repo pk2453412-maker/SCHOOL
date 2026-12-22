@@ -23,6 +23,7 @@ import { getAuthorizedDashboardPayload } from "@/server/dashboard/dashboard.serv
 import { listExaminations } from "@/server/examinations/exams-setup-schedule.service";
 import { getFinanceDashboardSummary, getStudentFinancialLedger } from "@/server/finance/fees.service";
 import { listSchoolStudents } from "@/server/students/student-core.service";
+import { loadExtendedTransportDashboardExtras } from "@/server/operations/transport-dashboard-enricher";
 import { canRenewLoan } from "@arclivo/library";
 import { listVerifiedOwnStudentResults, listVerifiedGuardianStudentResults } from "@/server/examinations/marks-results.service";
 import {
@@ -770,7 +771,7 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
           tx.transportTrip.findFirst({
             where: { schoolId, routeId: alloc.routeId },
             orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }],
-            select: { id: true, vehicleId: true, status: true },
+            select: { id: true, vehicleId: true, status: true, actualDepartAt: true, direction: true },
           }),
           tx.transportTripEvent.findFirst({
             where: { schoolId, studentId: activeChild.id },
@@ -778,9 +779,22 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
             select: { eventType: true, occurredAt: true },
           }),
         ]);
-        const loc = latestTrip?.vehicleId
+        const activeTrackingTrip = await tx.transportTrip.findFirst({
+          where: {
+            schoolId, routeId: alloc.routeId, status: "IN_PROGRESS",
+            actualDepartAt: { not: null },
+            ...(alloc.serviceMode !== "BOTH" ? { direction: alloc.serviceMode } : {}),
+          },
+          orderBy: { actualDepartAt: "desc" },
+          select: { id: true, vehicleId: true, actualDepartAt: true },
+        });
+        const loc = activeTrackingTrip?.actualDepartAt
           ? await tx.vehicleLocationEvent.findFirst({
-              where: { schoolId, vehicleId: latestTrip.vehicleId, expiresAt: { gt: new Date() } },
+              where: {
+                schoolId, vehicleId: activeTrackingTrip.vehicleId,
+                expiresAt: { gt: new Date() }, recordedAt: { gte: activeTrackingTrip.actualDepartAt },
+                OR: [{ deviceId: "driver-trip:" + activeTrackingTrip.id }, { deviceId: { not: { startsWith: "driver-trip:" } } }],
+              },
               orderBy: { recordedAt: "desc" },
             }).catch(() => null)
           : null;
@@ -788,7 +802,7 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
         transport = {
           routeName: route?.name ?? "Assigned route",
           serviceMode: alloc.serviceMode,
-          latestTripStatus: latestTrip?.status ?? null,
+          latestTripStatus: activeTrackingTrip ? "IN_PROGRESS" : latestTrip?.status ?? null,
           latestTripEvent: latestEvent ? `${latestEvent.eventType} (${latestEvent.occurredAt.toISOString()})` : null,
           liveLocation: loc
             ? {
@@ -2274,7 +2288,7 @@ export async function getMobileTransportManagerDashboard() {
   const localClock = getLocalClockInTimezone(timezone);
   const todayIso = localClock.dateIso;
   const todayDate = new Date(`${todayIso}T00:00:00.000Z`);
-  const gpsConfigured = Boolean(process.env.TRANSPORT_TELEMETRY_SECRET?.trim());
+  const gpsConfigured = Boolean(process.env.TRANSPORT_TELEMETRY_SECRET?.trim()) || process.env.TRANSPORT_DRIVER_GPS_ENABLED === "true";
 
   const [fleetData, pendingTasks, calendarItems] = await Promise.all([
     withTenantTransaction(
@@ -2627,6 +2641,20 @@ export async function getMobileTransportManagerDashboard() {
               })
             : [];
 
+        const extendedExtras = await loadExtendedTransportDashboardExtras(tx, schoolId, branchWhere, {
+          totalVehicles: vehicles.length,
+          availableVehicles: vehicles.filter((v) => v.status === "AVAILABLE").length,
+          underMaintenance: vehicles.filter((v) => v.status === "UNDER_MAINTENANCE").length,
+          activeRoutes: routes.filter((r) => r.isActive).length,
+          runningTrips: trips.filter((t) => t.status === "IN_PROGRESS").length,
+          delayedTrips: trips.filter((t) => t.status === "DELAYED").length,
+          assignedStudents: allocations.filter((a) => a.status === "ACTIVE").length,
+          studentsOnboard: 0,
+          availableDrivers: crewRoleAssignments.length,
+          expiringDocs: vehicleDocuments.filter((d) => d.expiresAt !== null && d.expiresAt <= new Date(Date.now() + 30 * 86_400_000)).length,
+          openComplaints: complaints.length + commThreads.length,
+        });
+
         return {
           currency: schoolMeta?.defaultCurrency ?? "INR",
           vehicles,
@@ -2650,6 +2678,7 @@ export async function getMobileTransportManagerDashboard() {
           complaints,
           commThreads,
           earlyReleases,
+          extendedExtras,
         };
       },
     ),
@@ -2971,5 +3000,8 @@ export async function getMobileTransportManagerDashboard() {
       })),
     ],
     pendingTasks: transportTasks.slice(0, 12),
+    kpiOverview: fleetData.extendedExtras.kpiOverview,
+    alertCategories: fleetData.extendedExtras.alertCategories,
+    extendedCollections: fleetData.extendedExtras.extendedCollections,
   };
 }

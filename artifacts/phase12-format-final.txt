@@ -1,0 +1,8 @@
+apps/mobile/src/features/hostel/HostelAttachments.tsx 1163ms
+apps/mobile/src/features/hostel/HostelWorkspace.tsx 2532ms
+apps/web/src/features/operations/HostelAttachments.tsx 676ms
+apps/web/src/features/operations/HostelWardenWorkspace.tsx 1255ms
+apps/web/src/features/parent-portal/views/ParentHostelConsent.tsx 402ms
+apps/web/src/server/operations/hostel-files.service.ts 169ms
+apps/web/src/app/api/v1/school/hostel/workspace/files/route.ts 162ms
+tests/qa/phase12-hostel-workspace-ui.test.tsx 274ms

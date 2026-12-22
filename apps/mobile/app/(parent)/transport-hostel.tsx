@@ -1,3 +1,4 @@
+import { ParentHostelConsent } from "@/features/hostel/ParentHostelConsent";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { toConciseErrorMessage } from "@/api/session-client";
@@ -173,6 +174,7 @@ export default function ParentTransportHostelScreen() {
             </View>
           ) : null}
 
+          {data.hostel && activeChild && <ParentHostelConsent key={activeChild.id} studentId={activeChild.id} />}
           {data.hostel ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader

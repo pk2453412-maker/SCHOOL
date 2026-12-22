@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { hexToBytesFixed, hmacSha256Bytes, timingSafeEqualBytes } from "./hmac-sha256";
 import { z } from "zod";
 
 export const transportVehicleStatuses = [
@@ -218,7 +218,7 @@ export function assertTransportTripTransition(current: string, next: string): vo
   if (!allowed[current]?.includes(next)) throw new Error(`Trip cannot transition from ${current} to ${next}.`);
 }
 
-export function assertVehicleCanBeScheduled(status: TransportVehicleStatus): void {
+export function assertVehicleCanBeScheduled(status: string): void {
   if (status !== "AVAILABLE" && status !== "ASSIGNED") {
     throw new Error(`Vehicle with status ${status} cannot be scheduled.`);
   }
@@ -269,10 +269,9 @@ export function verifyTrackingEvent(input: {
   if (!Number.isFinite(event.longitude) || event.longitude < -180 || event.longitude > 180) return false;
   if (!event.deviceId || !event.vehicleId || event.nonce.length < 12 || event.nonce.length > 128) return false;
   const canonical = [event.deviceId, event.vehicleId, event.recordedAt.toISOString(), String(event.latitude), String(event.longitude), event.nonce].join("\n");
-  const expected = createHmac("sha256", input.secret).update(canonical).digest();
-  let supplied: Buffer;
-  try { supplied = Buffer.from(input.signature, "hex"); } catch { return false; }
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  const expected = hmacSha256Bytes(input.secret, canonical);
+  const supplied = hexToBytesFixed(input.signature);
+  return supplied !== null && timingSafeEqualBytes(supplied, expected);
 }
 
 export function computeSeatOccupancy(input: { capacity: number; activeAllocations: number }) {
@@ -292,7 +291,7 @@ export function computeSeatOccupancy(input: { capacity: number; activeAllocation
 export function assertReplacementVehicleCapacity(input: {
   currentActiveAllocations: number;
   newVehicleCapacity: number;
-  newVehicleStatus: TransportVehicleStatus;
+  newVehicleStatus: string;
 }): void {
   assertVehicleCanBeScheduled(input.newVehicleStatus);
   assertTransportCapacity({
@@ -324,3 +323,10 @@ export function classifyVehicleLocationStatus(
   }
   return { status: "STALE", freshnessSeconds };
 }
+export { reconcilePickupTrip } from "./reconciliation";
+export * from "./driver-workflow";
+export * from "./driver-location";
+
+export * from "./phase10-workflows";
+
+export * from "./driver-phase11";

@@ -111,6 +111,30 @@ export const QA_CHANGE_RULES: readonly QaChangeRule[] = [
     unavailableSuites: ["qa-worker-integration", "qa-api-contracts", "schedule-lifecycle"],
   },
   {
+    id: "librarian",
+    matches: [
+      "packages/library/",
+      "apps/web/src/server/library/",
+      "apps/web/src/features/library/",
+      "apps/web/src/features/librarian-portal/",
+      "apps/web/src/features/self-service/Librarian",
+      "apps/web/src/app/(portal)/portal/library/",
+      "apps/web/src/app/api/v1/school/library/",
+      "apps/web/src/app/api/v1/school/self-service/student/library/",
+      "apps/web/src/app/api/v1/school/self-service/parent/library/",
+      "apps/mobile/app/(librarian)/",
+      "apps/mobile/src/features/librarian/",
+      "apps/mobile/src/features/operations/library-desk",
+      "apps/mobile/tests/mobile-librarian",
+      "vitest.librarian.config.ts",
+    ],
+    modules: ["library"],
+    dependencies: ["school and branch permissions", "linked readers", "physical copy and loan state"],
+    profiles: ["librarian"],
+    rationale: "Library Desk changes require the fixed web, domain, and mobile source regression suite.",
+    unavailableSuites: ["library-erp-integration", "library-browser-journey", "physical-scanner"],
+  },
+  {
     id: "mobile-student",
     matches: [
       "apps/mobile/app/(student)/",
@@ -227,6 +251,7 @@ export function planQaChanges(files: readonly string[], level: QaExecutionLevel 
 export type QaChangePlan = ReturnType<typeof planQaChanges>;
 
 const reviewedFeatureKeysByModule: Readonly<Record<string, string>> = {
+  library: "library",
   "students.directory": "student-management",
   "students.admissions": "student-management",
   "students.guardians": "student-management",

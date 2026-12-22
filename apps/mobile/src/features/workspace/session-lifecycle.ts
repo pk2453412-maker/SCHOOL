@@ -1,3 +1,4 @@
+import { purgeHostelDrafts } from "@/features/hostel/hostel-offline";
 import { Platform } from "react-native";
 import {
   MOBILE_ENDPOINTS,
@@ -188,6 +189,7 @@ export async function performSecureLogout(options?: {
   await Promise.all([
     clearPrivateMobileQueryCache(),
     purgeAllSecureSessionSecrets(),
+    purgeHostelDrafts(),
     purgeAllSafeOfflineCache(),
     clearStudentLocalWorkspaceData(),
     options?.clearTemporaryFiles ? options.clearTemporaryFiles() : Promise.resolve(),

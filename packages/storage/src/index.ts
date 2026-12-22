@@ -19,7 +19,8 @@ export type PrivateSchoolCategory =
   | "examinations"
   | "lms"
   | "communication"
-  | "reports";
+  | "reports"
+  | "transport";
 
 export type WebsiteCmsPrivateBucket =
   | "admission-applications"
@@ -118,6 +119,17 @@ export type ReportPrivateBucket =
   | "xlsx"
   | "csv";
 
+export type TransportPrivateBucket =
+  | "vehicles"
+  | "vehicle-documents"
+  | "driver-documents"
+  | "checklists"
+  | "fuel-receipts"
+  | "maintenance-invoices"
+  | "incidents"
+  | "handover"
+  | "exports";
+
 export interface StoredFileMetadata {
   id: string;
   schoolId: string;
@@ -151,6 +163,7 @@ const privateCategories = [
   "lms",
   "communication",
   "reports",
+  "transport",
 ] as const satisfies readonly PrivateSchoolCategory[];
 const websiteCmsBuckets = [
   "admission-applications",
@@ -812,6 +825,50 @@ export function resolveReportPrivateStoragePath(
   return resolveSafeStoragePath(root, "private", "schools", schoolId, "reports", bucket, fileId);
 }
 
+const transportPrivateBuckets: readonly TransportPrivateBucket[] = [
+  "vehicles",
+  "vehicle-documents",
+  "driver-documents",
+  "checklists",
+  "fuel-receipts",
+  "maintenance-invoices",
+  "incidents",
+  "handover",
+  "exports",
+];
+
+export function createTransportPrivateStorageKey(
+  schoolId: string,
+  bucket: TransportPrivateBucket,
+): { storageKey: string; fileId: string } {
+  if (!schoolIdPattern.test(schoolId)) {
+    throw new Error("A valid school UUID is required");
+  }
+  if (!transportPrivateBuckets.includes(bucket)) {
+    throw new Error("Unsupported transport private storage bucket");
+  }
+  const fileId = createRandomFileId();
+  return {
+    fileId,
+    storageKey: `private/schools/${schoolId}/transport/${bucket}/${fileId}`,
+  };
+}
+
+export function resolveTransportPrivateStoragePath(
+  root: string,
+  schoolId: string,
+  bucket: TransportPrivateBucket,
+  fileId: string,
+): string {
+  if (!schoolIdPattern.test(schoolId) || !schoolIdPattern.test(fileId)) {
+    throw new Error("Valid school and file UUIDs are required");
+  }
+  if (!transportPrivateBuckets.includes(bucket)) {
+    throw new Error("Unsupported transport private storage bucket");
+  }
+  return resolveSafeStoragePath(root, "private", "schools", schoolId, "transport", bucket, fileId);
+}
+
 /**
  * Inspects file magic bytes to verify declared MIME type and reject disguised binaries/scripts.
  */
@@ -934,6 +991,9 @@ export async function ensureSchoolStorageDirectories(
     ),
     ...reportPrivateBuckets.map((bucket) =>
       resolveSafeStoragePath(root, "private", "schools", schoolId, "reports", bucket),
+    ),
+    ...transportPrivateBuckets.map((bucket) =>
+      resolveSafeStoragePath(root, "private", "schools", schoolId, "transport", bucket),
     ),
   ];
   await Promise.all(directories.map((directory) => ensureStorageDirectory(directory, root)));

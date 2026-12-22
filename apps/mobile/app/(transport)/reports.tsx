@@ -1,167 +1,94 @@
-import React, { useMemo, useState } from "react";
-import { Share, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet } from "lucide-react-native";
-import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
+import React, { useState } from "react";
 import {
-  ApiQueryErrorState,
-  AppButton,
+  RefreshControl,
+  ScrollView,
+  View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import {
   AppScreen,
-  AppText,
-  EmptyState,
   FilterChip,
-  ICON_STROKE_WIDTH,
-  ListRow,
-  ListSkeleton,
+  MetricTile,
   ScreenHeader,
-  SectionHeader,
-  StatusIndicator,
   SurfaceGroup,
-  Toast,
   useAppTheme,
 } from "@/design-system";
 import {
-  computeSeatOccupancy,
-  hasTransportPermission,
-  type TransportManagerDashboardPayload,
-} from "@/features/transport-manager/transport-api";
+  ErrorBanner,
+  SkeletonList,
+} from "@/features/transport-manager/TransportDesignAdapters";
+import { fetchTransportReportsApi } from "@/features/transport-manager/transport-api";
 import { useTransportLocale } from "@/features/transport-manager/transport-locale";
+import {
+  TransportReportsCharts,
+  type TransportReportBundle,
+} from "@/features/transport-manager/TransportReportsCharts";
 import { useAuthStore } from "@/stores/auth.store";
 
+const REPORT_MODULES = ["FLEET", "ROUTES", "TRIPS", "STUDENTS", "STAFF", "FINANCIAL", "SAFETY"] as const;
+
 export default function TransportReportsScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { t } = useTransportLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
-  const canExport = hasTransportPermission(bootstrap, "transport.export");
-  const [selectedRouteId, setSelectedRouteId] = useState("ALL");
-  const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
+  const [moduleTab, setModuleTab] = useState<string>("FLEET");
 
-  const dashboardQ = useQuery({
-    queryKey: ["transport-manager-dashboard", bootstrap?.school.id, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<TransportManagerDashboardPayload>(
-        MOBILE_ENDPOINTS.dashboard("transport-manager"),
-        { signal },
-      ),
+  const query = useQuery({
+    queryKey: ["transport-reports-bundle", bootstrap?.school.id, epoch, bootstrap?.branch?.currentBranch?.id],
+    queryFn: () =>
+      fetchTransportReportsApi({
+        branchId: bootstrap?.branch?.currentBranch?.id,
+      }) as Promise<{
+        report: TransportReportBundle & {
+          safetySummary?: {
+            incidents: number;
+            openComplaints: number;
+            activeEmergencies: number;
+            expiredDocsCount: number;
+            completedTrips: number;
+            delayedTrips: number;
+          };
+        };
+      }>,
+    enabled: Boolean(bootstrap),
   });
 
-  const data = dashboardQ.data;
-  const routes = useMemo(() => (data?.routes ?? []).filter((r) => r.isActive), [data]);
-  const vehicles = useMemo(() => data?.vehicles ?? [], [data]);
-  const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles]);
-
-  const reportRows = useMemo(() => {
-    return routes
-      .filter((r) => selectedRouteId === "ALL" || r.id === selectedRouteId)
-      .map((r) => {
-        const veh = vehicleMap.get(r.vehicleId);
-        const occ = computeSeatOccupancy(veh?.passengerCapacity ?? 0, r.activeStudentCount);
-        const tripsForRoute = (data?.trips ?? []).filter((tr) => tr.routeId === r.id);
-        return {
-          routeCode: r.code,
-          routeName: r.name,
-          vehicleNo: veh?.vehicleNo ?? "Unassigned",
-          allocated: occ.allocatedSeats,
-          capacity: occ.totalSeats,
-          occupancyPercent: occ.occupancyPercent,
-          tripCount: tripsForRoute.length,
-          delayedCount: tripsForRoute.filter((tr) => tr.status === "DELAYED").length,
-        };
-      });
-  }, [routes, selectedRouteId, vehicleMap, data?.trips]);
-
-  const exportCsv = async () => {
-    if (!canExport) return;
-    const header = "routeCode,routeName,vehicleNo,allocatedSeats,capacity,occupancyPercent,tripCount,delayedCount";
-    const csvLines = reportRows.map((row) =>
-      [
-        row.routeCode,
-        `"${row.routeName.replace(/"/g, '""')}"`,
-        row.vehicleNo,
-        row.allocated,
-        row.capacity,
-        row.occupancyPercent,
-        row.tripCount,
-        row.delayedCount,
-      ].join(","),
-    );
-    try {
-      await Share.share({
-        title: "Arclivo Transport Operational Summary CSV",
-        message: [header, ...csvLines].join("\n"),
-      });
-      setToast({ text: "CSV summary ready for export.", tone: "success" });
-    } catch (err) {
-      setToast({ text: toConciseErrorMessage(err), tone: "error" });
-    }
-  };
+  const report = query.data?.report ?? null;
 
   return (
-    <AppScreen
-      refreshing={dashboardQ.isRefetching}
-      onRefresh={() => void dashboardQ.refetch()}
-      header={
-        <ScreenHeader
-          title={t("Reports & Export")}
-          showBack
-          subtitle="Scoped directly to transport operational permissions (403-free)"
-          rightAction={
-            canExport && reportRows.length > 0 ? (
-              <AppButton
-                label={t("Export CSV")}
-                compact
-                variant="outline"
-                icon={<FileSpreadsheet size={14} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                onPress={() => void exportCsv()}
-              />
-            ) : undefined
-          }
-        />
-      }
-    >
-      {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-        <FilterChip label="All Routes" selected={selectedRouteId === "ALL"} onPress={() => setSelectedRouteId("ALL")} />
-        {routes.map((r) => (
-          <FilterChip key={r.id} label={r.code} selected={selectedRouteId === r.id} onPress={() => setSelectedRouteId(r.id)} />
-        ))}
-      </View>
-
-      {dashboardQ.isLoading && !data ? (
-        <ListSkeleton rows={4} />
-      ) : dashboardQ.isError ? (
-        <ApiQueryErrorState error={dashboardQ.error} onRetry={() => void dashboardQ.refetch()} />
-      ) : reportRows.length === 0 ? (
-        <EmptyState title="No route capacity or trip summary rows available" />
-      ) : (
-        <View style={{ gap: spacing.md }}>
-          <SectionHeader title="Route Capacity & Trip Operations" />
-          <SurfaceGroup>
-            {reportRows.map((row, idx) => (
-              <ListRow
-                key={row.routeCode}
-                title={`${row.routeCode} • ${row.routeName}`}
-                subtitle={`${row.vehicleNo} • ${row.allocated}/${row.capacity} seats (${row.occupancyPercent}%) • Trips ${row.tripCount} (Delayed ${row.delayedCount})`}
-                trailing={
-                  <StatusIndicator
-                    label={`${row.occupancyPercent}%`}
-                    tone={row.occupancyPercent >= 95 ? "warning" : "success"}
-                    showIcon={false}
-                  />
-                }
-                showDivider={idx < reportRows.length - 1}
-              />
-            ))}
-          </SurfaceGroup>
-          <AppText variant="micro" tone="secondary">
-            Direct thermal/PDF print spooling requires native printer packages (`expo-print` not installed); CSV export uses native share sheet.
-          </AppText>
+    <AppScreen>
+      <ScreenHeader title={t("Reports")} subtitle={moduleTab} />
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}
+        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
+      >
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {REPORT_MODULES.map((mod) => (
+            <FilterChip key={mod} label={mod} selected={moduleTab === mod} onPress={() => setModuleTab(mod)} />
+          ))}
         </View>
-      )}
+
+        {query.isError ? <ErrorBanner message={query.error?.message ?? "Unable to generate transport report"} onRetry={() => void query.refetch()} /> : null}
+
+        {query.isLoading ? (
+          <SkeletonList count={4} />
+        ) : (
+          <>
+            {report?.safetySummary ? (
+              <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                  <View style={{ flex: 1, minWidth: 120 }}><MetricTile label="Completed Trips" value={report.safetySummary.completedTrips} tone="success" /></View>
+                  <View style={{ flex: 1, minWidth: 120 }}><MetricTile label="Delayed Trips" value={report.safetySummary.delayedTrips} tone="warning" /></View>
+                  <View style={{ flex: 1, minWidth: 120 }}><MetricTile label="Incidents" value={report.safetySummary.incidents} tone="error" /></View>
+                  <View style={{ flex: 1, minWidth: 120 }}><MetricTile label="Expired Docs" value={report.safetySummary.expiredDocsCount} tone="error" /></View>
+                </View>
+              </SurfaceGroup>
+            ) : null}
+            <TransportReportsCharts report={report} />
+          </>
+        )}
+      </ScrollView>
     </AppScreen>
   );
 }

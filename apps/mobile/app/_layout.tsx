@@ -1,3 +1,4 @@
+import { DriverLocationController } from "@/features/driver/DriverLocationSharing";
 import React, { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
@@ -229,6 +230,7 @@ export default function RootLayout() {
           userLanguage={userLanguage}
           schoolDefaultLanguage={bootstrap?.school.defaultLanguage}
         >
+          <DriverLocationController />
           <RootShell />
         </AppLocalizationProvider>
       </AppThemeProvider>

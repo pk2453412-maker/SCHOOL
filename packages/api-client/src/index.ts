@@ -243,7 +243,12 @@ export interface MobileBootstrapPayload {
   unreadNotificationCount: number;
 }
 
-export type MobileSyncOperationType = "HOMEWORK_DRAFT" | "TEACHER_ATTENDANCE_DRAFT";
+export type MobileSyncOperationType =
+  | "HOMEWORK_DRAFT"
+  | "TEACHER_ATTENDANCE_DRAFT"
+  | "TRANSPORT_PRETRIP_DRAFT"
+  | "TRANSPORT_PASSENGER_BATCH"
+  | "DRIVER_OFFLINE_RECORD";
 export type MobileSyncOperationState =
   | "LOCAL_DRAFT"
   | "PENDING_SYNC"
@@ -350,6 +355,47 @@ export const MOBILE_ENDPOINTS = {
   transportExpenses: "/api/v1/school/transport/expenses",
   transportTelemetry: "/api/v1/school/transport/telemetry",
   transportEligibleStudents: "/api/v1/school/operations/eligible-students",
+  transportStops: "/api/v1/school/transport/stops",
+  transportStopById: (stopId: string) =>
+    `/api/v1/school/transport/stops/${encodeURIComponent(stopId)}` as const,
+  transportRouteById: (routeId: string) =>
+    `/api/v1/school/transport/routes/${encodeURIComponent(routeId)}` as const,
+  transportRouteStops: (routeId: string) =>
+    `/api/v1/school/transport/routes/${encodeURIComponent(routeId)}/stops` as const,
+  transportAllocationById: (allocationId: string) =>
+    `/api/v1/school/transport/allocations/${encodeURIComponent(allocationId)}` as const,
+  transportTripChecklist: (tripId: string) =>
+    `/api/v1/school/transport/trips/${encodeURIComponent(tripId)}/checklist` as const,
+  transportTripDelay: (tripId: string) =>
+    `/api/v1/school/transport/trips/${encodeURIComponent(tripId)}/delay` as const,
+  transportTripReconciliation: (tripId: string) =>
+    `/api/v1/school/transport/trips/${encodeURIComponent(tripId)}/reconciliation` as const,
+  transportTripStopProgress: (tripId: string) =>
+    `/api/v1/school/transport/trips/${encodeURIComponent(tripId)}/stop-progress` as const,
+  transportFuelLogs: "/api/v1/school/transport/fuel-logs",
+  transportMaintenance: "/api/v1/school/transport/maintenance",
+  transportMaintenanceById: (recordId: string) =>
+    `/api/v1/school/transport/maintenance/${encodeURIComponent(recordId)}` as const,
+  transportStaff: "/api/v1/school/transport/staff",
+  transportSubstitutions: "/api/v1/school/transport/substitutions",
+  transportEmergencies: "/api/v1/school/transport/emergencies",
+  transportEmergencyById: (alertId: string) =>
+    `/api/v1/school/transport/emergencies/${encodeURIComponent(alertId)}` as const,
+  transportIncidents: "/api/v1/school/transport/incidents",
+  transportIncidentById: (incidentId: string) =>
+    `/api/v1/school/transport/incidents/${encodeURIComponent(incidentId)}` as const,
+  transportComplaints: "/api/v1/school/transport/complaints",
+  transportComplaintById: (complaintId: string) =>
+    `/api/v1/school/transport/complaints/${encodeURIComponent(complaintId)}` as const,
+  transportRequests: "/api/v1/school/transport/requests",
+  transportRequestById: (requestId: string) =>
+    `/api/v1/school/transport/requests/${encodeURIComponent(requestId)}` as const,
+  transportCommunication: "/api/v1/school/transport/communication",
+  transportReports: "/api/v1/school/transport/reports",
+  transportFees: "/api/v1/school/transport/fees",
+  transportFiles: "/api/v1/school/transport/files",
+  transportFileById: (fileAssetId: string) =>
+    `/api/v1/school/transport/files/${encodeURIComponent(fileAssetId)}` as const,
   studentCampus: "/api/v1/mobile/student/campus",
   studentHomeworkUpload: (assignmentId: string) =>
     `/api/v1/mobile/student/homework/${encodeURIComponent(assignmentId)}/upload` as const,
@@ -479,6 +525,25 @@ export const MOBILE_ENDPOINTS = {
   employeeDocuments: "/api/v1/school/self-service/employee/documents",
   employeeTasks: "/api/v1/school/self-service/employee/tasks",
   employeeAssets: "/api/v1/school/self-service/employee/assets",
+  // Driver Phase 11 endpoints
+  driverWorkspace: "/api/v1/school/transport/driver",
+  driverTripOperations: (tripId: string) =>
+    `/api/v1/school/transport/driver/trips/${encodeURIComponent(tripId)}/operations` as const,
+  driverTripStatus: (tripId: string) =>
+    `/api/v1/school/transport/driver/trips/${encodeURIComponent(tripId)}/status` as const,
+  driverTripLocation: (tripId: string) =>
+    `/api/v1/school/transport/driver/trips/${encodeURIComponent(tripId)}/location` as const,
+  driverTripStudentCard: (tripId: string) =>
+    `/api/v1/school/transport/driver/trips/${encodeURIComponent(tripId)}/student-card` as const,
+  driverTripDelay: (tripId: string) =>
+    `/api/v1/school/transport/driver/trips/${encodeURIComponent(tripId)}/delay` as const,
+  driverDutyLeaveOrChange: (tripId: string) =>
+    `/api/v1/school/transport/driver/duties/${encodeURIComponent(tripId)}/leave-or-change` as const,
+  driverAttendance: "/api/v1/school/transport/driver/attendance",
+  driverCommunication: "/api/v1/school/transport/driver/communication",
+  driverDocuments: "/api/v1/school/transport/driver/documents",
+  driverFiles: "/api/v1/school/transport/driver/files",
+  driverOdometer: "/api/v1/school/transport/driver/odometer",
 } as const;
 
 export function createIdempotencyKey(prefix = "mob"): string {

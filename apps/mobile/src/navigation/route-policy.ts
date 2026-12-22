@@ -274,31 +274,62 @@ export function isRouteAuthorizedForSession(
   if (normalized.startsWith("/(transport)")) {
     if (!isTransportManagerAuthorized(bootstrap)) return false;
     const perms = new Set(bootstrap.capabilities.permissions ?? []);
-    if (normalized === "/(transport)" || normalized === "/(transport)/more") {
+    if (
+      normalized === "/(transport)" ||
+      normalized === "/(transport)/more" ||
+      normalized.startsWith("/(transport)/my-workspace") ||
+      normalized.startsWith("/(transport)/settings") ||
+      normalized.startsWith("/(transport)/notifications")
+    ) {
       return true;
     }
-    if (normalized.startsWith("/(transport)/vehicles")) {
+    if (normalized.startsWith("/(transport)/fleet")) {
+      return (
+        perms.has("transport.view") ||
+        perms.has("transport.manage_vehicles") ||
+        perms.has("transport.manage_drivers") ||
+        perms.has("transport.manage_maintenance") ||
+        perms.has("transport.manage_fuel") ||
+        perms.has("transport.manage_documents")
+      );
+    }
+    if (normalized.startsWith("/(transport)/vehicles") || normalized.startsWith("/(transport)/vehicle-docs")) {
       return perms.has("transport.view") || perms.has("transport.manage_vehicles") || perms.has("transport.manage_documents");
     }
     if (normalized.startsWith("/(transport)/live-map")) {
-      return perms.has("transport.view") || perms.has("transport.manage_routes") || perms.has("transport.manage_trips");
+      return perms.has("transport.view") || perms.has("transport.track") || perms.has("transport.manage_routes") || perms.has("transport.manage_trips");
     }
     if (normalized.startsWith("/(transport)/trips")) {
       return perms.has("transport.view") || perms.has("transport.manage_trips") || perms.has("transport.record_attendance");
     }
-    if (normalized.startsWith("/(transport)/routes")) {
+    if (normalized.startsWith("/(transport)/routes") || normalized.startsWith("/(transport)/stops")) {
       return perms.has("transport.view") || perms.has("transport.manage_routes");
     }
-    if (normalized.startsWith("/(transport)/allocations")) {
+    if (normalized.startsWith("/(transport)/allocations") || normalized.startsWith("/(transport)/requests")) {
       return perms.has("transport.view") || perms.has("transport.assign_students");
     }
-    if (normalized.startsWith("/(transport)/drivers")) {
+    if (
+      normalized.startsWith("/(transport)/drivers") ||
+      normalized.startsWith("/(transport)/driver-attendance") ||
+      normalized.startsWith("/(transport)/conductors")
+    ) {
       return perms.has("transport.view") || perms.has("transport.manage_drivers");
     }
-    if (normalized.startsWith("/(transport)/maintenance-fuel")) {
+    if (normalized.startsWith("/(transport)/maintenance-fuel") || normalized.startsWith("/(transport)/maintenance")) {
       return perms.has("transport.view") || perms.has("transport.manage_maintenance") || perms.has("transport.manage_fuel");
     }
-    if (normalized.startsWith("/(transport)/complaints-alerts")) {
+    if (normalized.startsWith("/(transport)/fuel")) {
+      return perms.has("transport.view") || perms.has("transport.manage_fuel");
+    }
+    if (
+      normalized.startsWith("/(transport)/complaints-alerts") ||
+      normalized.startsWith("/(transport)/emergency") ||
+      normalized.startsWith("/(transport)/incidents") ||
+      normalized.startsWith("/(transport)/expenses") ||
+      normalized.startsWith("/(transport)/fees") ||
+      normalized.startsWith("/(transport)/events") ||
+      normalized.startsWith("/(transport)/communication")
+    ) {
       return perms.has("transport.view");
     }
     if (normalized.startsWith("/(transport)/reports")) {

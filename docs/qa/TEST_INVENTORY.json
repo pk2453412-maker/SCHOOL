@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T18:55:32.544Z",
+  "generatedAt": "2026-12-20T18:28:46.507Z",
   "totals": {
-    "files": 182,
-    "vitest": 163,
+    "files": 217,
+    "vitest": 198,
     "playwright": 2,
     "cdpCustomHarness": 16,
     "unresolvedFramework": 0,
-    "filesWithEnvironmentGates": 33,
+    "filesWithEnvironmentGates": 35,
     "filesWithSkipMarkers": 19
   },
   "baseline": {
@@ -23,7 +23,55 @@
   },
   "tests": [
     {
+      "file": "apps/mobile/src/config/environment.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/src/features/academics/attendance-submission.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/src/features/academics/marks-validation.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/mobile/src/features/school/school-discovery.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/src/features/workspace/parent-child-query-cache.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/src/features/workspace/parent-result-summary.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-api-auth-machine.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -39,9 +87,65 @@
       "skippedTests": false
     },
     {
+      "file": "apps/mobile/tests/mobile-design-system-a11y.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-librarian-scanning.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/mobile/tests/mobile-offline-sync.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-parent-workflows.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-phase5-cross-role.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-phase5-permissions.test.ts",
+      "framework": "Vitest",
+      "testType": "PERMISSION",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-phase6-departments.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-rbac-navigation-cache.test.ts",
+      "framework": "Vitest",
+      "testType": "PERMISSION",
       "requiredEnvironmentVariables": [],
       "latestResult": "NOT_RUN_IN_BASELINE",
       "skippedTests": false
@@ -55,7 +159,39 @@
       "skippedTests": false
     },
     {
+      "file": "apps/mobile/tests/mobile-student-security.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-student-workflows.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-teacher-workflows.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/mobile/tests/mobile-three-schools-journeys.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-ui-states.test.tsx",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -67,6 +203,26 @@
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/visual/capture-screens.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [
+        "ARCLIVO_CAPTURE_STAGE"
+      ],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/visual/capture-student-phase4.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [
+        "ARCLIVO_CAPTURE_STAGE"
+      ],
       "latestResult": "NOT_RUN_IN_BASELINE",
       "skippedTests": false
     },
@@ -177,6 +333,22 @@
       "skippedTests": false
     },
     {
+      "file": "apps/web/src/features/self-service/LibrarianPortalPhase2.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/features/self-service/LibrarianPortalV2.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/web/src/features/self-service/ParentAttendancePanel.test.tsx",
       "framework": "Vitest",
       "testType": "UNIT",
@@ -225,6 +397,14 @@
       "skippedTests": false
     },
     {
+      "file": "apps/web/src/features/self-service/ParentPortalV2.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/web/src/features/self-service/PersonalProfileService.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
@@ -250,6 +430,14 @@
     },
     {
       "file": "apps/web/src/features/self-service/StudentLearningPanel.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/features/self-service/StudentPortalV2.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -346,6 +534,78 @@
     },
     {
       "file": "apps/web/src/server/platform/support-api-response.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/authorization-contract.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/bug-workflow.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/change-selection.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/failure-classification.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/metrics.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/profile-registry.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/sanitization.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/control-center/schedule-registry.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/qa/visual/qa-visual.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -778,6 +1038,14 @@
       "skippedTests": false
     },
     {
+      "file": "packages/library/src/barcode/barcode.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "packages/library/tests/library-core.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
@@ -1083,6 +1351,14 @@
     },
     {
       "file": "packages/website-builder/tests/schemas-and-security.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/website-builder/tests/website-portal-v2.test.tsx",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -1551,6 +1827,14 @@
     },
     {
       "file": "tests/security/student-document-studio-security.test.ts",
+      "framework": "Vitest",
+      "testType": "PERMISSION",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "tests/security/website-portal-v2.test.ts",
       "framework": "Vitest",
       "testType": "PERMISSION",
       "requiredEnvironmentVariables": [],

@@ -108,11 +108,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         "android.permission.CAMERA",
         "android.permission.USE_BIOMETRIC",
         "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
       ],
       blockedPermissions: [
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_CONTACTS",
       ],
@@ -133,6 +133,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
     },
     plugins: [
+      ["expo-location", {
+        locationWhenInUsePermission: "Share the assigned school vehicle location during your active trip.",
+        isAndroidBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+      }],
       "expo-router",
       [
         "expo-splash-screen",

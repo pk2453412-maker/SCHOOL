@@ -10,7 +10,7 @@ Roles come from the active default role registry. No QA role accounts were creat
 
 | Role key | Display name | Context | Permission grants | QA account |
 | --- | --- | --- | --- | --- |
-| SUPER_ADMIN | Super Admin | PLATFORM | 110 | NOT_PROVISIONED |
+| SUPER_ADMIN | Super Admin | PLATFORM | 112 | NOT_PROVISIONED |
 | PLATFORM_ADMIN | Platform Admin | PLATFORM | 12 | NOT_PROVISIONED |
 | WEBSITE_DESIGNER | Website Designer | PLATFORM | 15 | NOT_PROVISIONED |
 | SUPPORT_EXECUTIVE | Support Executive | PLATFORM | 4 | NOT_PROVISIONED |
@@ -19,7 +19,7 @@ Roles come from the active default role registry. No QA role accounts were creat
 | SCHOOL_OWNER | School Owner | SCHOOL | 480 | NOT_PROVISIONED |
 | SCHOOL_ADMIN | School Admin | SCHOOL | 428 | NOT_PROVISIONED |
 | BRANCH_ADMIN | Branch Admin | SCHOOL | 196 | NOT_PROVISIONED |
-| PRINCIPAL | Principal | SCHOOL | 211 | NOT_PROVISIONED |
+| PRINCIPAL | Principal | SCHOOL | 195 | NOT_PROVISIONED |
 | VICE_PRINCIPAL | Vice Principal | SCHOOL | 56 | NOT_PROVISIONED |
 | ACADEMIC_COORDINATOR | Academic Coordinator | SCHOOL | 117 | NOT_PROVISIONED |
 | EXAMINATION_CONTROLLER | Examination Controller | SCHOOL | 61 | NOT_PROVISIONED |
@@ -38,7 +38,7 @@ Roles come from the active default role registry. No QA role accounts were creat
 | INVENTORY_CLERK | Inventory Clerk | SCHOOL | 5 | NOT_PROVISIONED |
 | PROCUREMENT_MANAGER | Procurement Manager | SCHOOL | 13 | NOT_PROVISIONED |
 | ASSET_MANAGER | Asset Manager | SCHOOL | 9 | NOT_PROVISIONED |
-| FRONT_OFFICE_STAFF | Front Office Staff | SCHOOL | 6 | NOT_PROVISIONED |
+| FRONT_OFFICE_STAFF | Front Office Staff | SCHOOL | 10 | NOT_PROVISIONED |
 | WEBSITE_MANAGER | Website Manager | SCHOOL | 43 | NOT_PROVISIONED |
 | STUDENT | Student | SCHOOL | 21 | NOT_PROVISIONED |
 | PARENT | Parent | SCHOOL | 29 | NOT_PROVISIONED |

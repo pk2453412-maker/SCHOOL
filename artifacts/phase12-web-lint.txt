@@ -1,0 +1,39 @@
+
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\web\src\features\operations\HostelAttachments.tsx
+  23:10  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\web\src\features\operations\HostelAttachments.tsx:23:10
+  21 |   useEffect(() => {
+  22 |     const controller = new AbortController();
+> 23 |     void list(controller.signal);
+     |          ^^^^ Avoid calling setState() directly within an effect
+  24 |     return () => controller.abort();
+  25 |   }, [list]);
+  26 |   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);  react-hooks/set-state-in-effect
+
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\web\src\features\parent-portal\views\ParentHostelConsent.tsx
+  44:10  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\web\src\features\parent-portal\views\ParentHostelConsent.tsx:44:10
+  42 |   useEffect(() => {
+  43 |     const controller = new AbortController();
+> 44 |     void load(controller.signal);
+     |          ^^^^ Avoid calling setState() directly within an effect
+  45 |     return () => controller.abort();
+  46 |   }, [load]);
+  47 |   async function decide(  react-hooks/set-state-in-effect
+
+✖ 2 problems (2 errors, 0 warnings)
+

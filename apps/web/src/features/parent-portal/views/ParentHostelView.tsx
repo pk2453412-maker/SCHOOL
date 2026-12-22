@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Building2, CalendarPlus } from "lucide-react";
+import { ParentHostelConsent } from "./ParentHostelConsent";
 import { portalApi } from "@arclivo/api-client";
 import { useParentContext } from "../ParentContextProvider";
 import { formatParentDate } from "../parent-portal-config";
@@ -231,6 +232,8 @@ export function ParentHostelView() {
               </div>
             </form>
           </ParentSection>
+
+          {activeChild && <ParentHostelConsent key={activeChild.id} studentId={activeChild.id} onChanged={retry} />}
 
           <ParentSection title="Leave Request History" meta={`${hostel.leaveRequests.length} requests`}>
             {hostel.leaveRequests.length === 0 ? (

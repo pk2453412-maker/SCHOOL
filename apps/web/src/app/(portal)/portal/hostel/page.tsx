@@ -1,3 +1,3 @@
-import { HostelPortalView } from "@/features/operations/HostelPortalSections";
+import { HostelWardenWorkspace } from "@/features/operations/HostelWardenWorkspace";
 export const dynamic = "force-dynamic";
-export default function Page() { return <HostelPortalView section="overview" />; }
+export default function Page() { return <HostelWardenWorkspace />; }

@@ -1,0 +1,4 @@
+2:33:14 am [vite] (client) Re-optimizing dependencies because vite config has changed
+2:33:22 am [vite] (client) [optimizer] bundling dependencies...
+2:34:17 am [vite] (client) [Unhandled error] SyntaxError: The requested module '/@fs/C:/Users/pk245/OneDrive/Desktop/f-school/SCHOOL/node_modules/.pnpm/react@19.3.1/node_modules/react/jsx-dev-runtime.js?v=ff7930af' does not provide an export named 'jsxDEV'
+

@@ -1,0 +1,5 @@
+
+> @arclivo/mobile@0.1.0 export:android C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\mobile
+> node scripts/export-android.mjs "--max-workers" "1"
+
+Expo Autolinking module resolution enabled

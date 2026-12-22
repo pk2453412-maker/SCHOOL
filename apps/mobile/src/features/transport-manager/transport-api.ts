@@ -96,7 +96,7 @@ export interface TransportAllocationRow {
   pickupRouteStopId: string | null;
   dropRouteStopId: string | null;
   serviceMode: "PICKUP" | "DROP" | "BOTH";
-  status: "ACTIVE" | "CANCELLED" | "COMPLETED";
+  status: "ACTIVE" | "SUSPENDED" | "CANCELLED" | "COMPLETED";
   effectiveFrom: string;
   effectiveUntil: string | null;
   earlyDepartureReleasedAt: string | null;
@@ -211,6 +211,53 @@ export interface TransportManagerDashboardPayload {
   };
   complaints: TransportComplaintRow[];
   pendingTasks: Array<{ id: string; category: string; title: string; subtitle?: string }>;
+  kpiOverview?: {
+    totalVehicles: number;
+    activeVehicles: number;
+    availableVehicles: number;
+    vehiclesUnderMaintenance: number;
+    unavailableVehicles: number;
+    totalDrivers: number;
+    availableDrivers: number;
+    driversOnLeave: number;
+    totalConductors: number;
+    activeRoutes: number;
+    totalTransportStudents: number;
+    scheduledTrips: number;
+    runningTrips: number;
+    completedTrips: number;
+    delayedTrips: number;
+    studentsPickedUp: number;
+    studentsDropped: number;
+    pendingAttendanceRecords: number;
+    gpsOfflineVehicles: number;
+    pendingTransportRequests: number;
+  };
+  alertCategories?: {
+    delayedBus: number;
+    gpsUnavailable: number;
+    vehicleBreakdown: number;
+    driverUnavailable: number;
+    vehicleDocExpiry: number;
+    driverDocExpiry: number;
+    maintenanceOverdue: number;
+    capacityConflict: number;
+    incompleteHandover: number;
+    unresolvedComplaint: number;
+    emergencyNotification: number;
+  };
+  extendedCollections?: {
+    stops: Array<{ id: string; code: string; name: string; landmark?: string | null; locality?: string | null; address?: string | null; latitude?: unknown; longitude?: unknown; feeCategoryCode?: string | null; isActive: boolean }>;
+    fuelLogs: Array<Record<string, unknown>>;
+    maintenanceRecords: Array<Record<string, unknown>>;
+    expenseEntries: Array<Record<string, unknown>>;
+    emergencies: Array<Record<string, unknown>>;
+    incidents: Array<Record<string, unknown>>;
+    complaints: Array<Record<string, unknown>>;
+    requests: Array<Record<string, unknown>>;
+    staffVerifications: Array<Record<string, unknown>>;
+    schoolEvents: Array<Record<string, unknown>>;
+  };
 }
 
 export function hasTransportPermission(
@@ -439,3 +486,5 @@ export function formatTransportMoney(minor: number, currency = "INR"): string {
   const major = (minor / 100).toFixed(2);
   return `${symbol}${major}`;
 }
+
+export * from "./transport-api-extended";

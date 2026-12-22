@@ -7,6 +7,11 @@ import { z } from "zod";
 import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
 import { markStudentDailyAttendanceBatch } from "@/server/attendance/attendance-student.service";
 import { submitStudentAssignment } from "@/server/lms/lms-assignments-quizzes.service";
+import {
+  recordExtendedPassengerEvent,
+  submitPreTripChecklist,
+} from "@/server/operations/transport-extended.service";
+import { recordDriverTripOperation } from "@/server/operations/driver-workflow.service";
 import { getSelfServiceHome } from "@/server/workspace/self-service.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 
@@ -112,6 +117,88 @@ const syncOperationSchema = z.discriminatedUnion("operationType", [
             )
             .min(1)
             .max(200),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("TRANSPORT_PRETRIP_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          tripId: z.string().uuid(),
+          mode: z.enum(["DRAFT", "SUBMIT", "FLAG_ISSUE"]).default("DRAFT"),
+          clearanceRemarks: z.string().trim().max(500).nullable().optional(),
+          items: z
+            .array(
+              z.object({
+                code: z.string().trim().min(1).max(48),
+                label: z.string().trim().min(2).max(160),
+                mandatory: z.boolean().default(true),
+                status: z.enum(["PASS", "FAIL", "NA"]),
+                remarks: z.string().trim().max(300).nullable().optional(),
+              }),
+            )
+            .min(1),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("TRANSPORT_PASSENGER_BATCH"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          tripId: z.string().uuid(),
+          events: z
+            .array(
+              z.object({
+                studentId: z.string().uuid(),
+                stopId: z.string().uuid(),
+                eventType: z.enum([
+                  "BOARDED",
+                  "PICKUP_ABSENT",
+                  "NOT_TRAVELLING",
+                  "PICKUP_CHANGED",
+                  "ARRIVED_AT_SCHOOL",
+                  "SCHOOL_BOARDED",
+                  "AWAITING_HANDOVER",
+                  "GUARDIAN_UNAVAILABLE",
+                  "RETURNED_TO_SCHOOL",
+                  "EXCEPTION",
+                ]),
+                reason: z.string().trim().max(300).nullable().optional(),
+                itemKey: z.string().trim().min(8).max(128),
+              }),
+            )
+            .min(1)
+            .max(100),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("DRIVER_OFFLINE_RECORD"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          tripId: z.string().uuid(),
+          action: z.record(z.string(), z.unknown()),
         })
         .strict(),
     })
@@ -904,6 +991,178 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           rejectedReason: message,
         });
       }
+      continue;
+    }
+
+    if (op.operationType === "TRANSPORT_PRETRIP_DRAFT") {
+      try {
+        await submitPreTripChecklist({
+          tripId: op.payload.tripId,
+          items: op.payload.items,
+          mode: op.payload.mode,
+          clearanceRemarks: op.payload.clearanceRemarks ?? null,
+          idempotencyKey: op.idempotencyKey,
+        });
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "transport_pre_trip_checklist",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync transport pre-trip draft.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "REJECTED",
+          serverVersion: null,
+          code: "SYNC_REJECTED",
+          message,
+          rejectedReason: message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "TRANSPORT_PASSENGER_BATCH") {
+      try {
+        for (const ev of op.payload.events) {
+          await recordExtendedPassengerEvent(op.payload.tripId, {
+            studentId: ev.studentId,
+            stopId: ev.stopId,
+            eventType: ev.eventType,
+            reason: ev.reason ?? null,
+            sourceMethod: "MANUAL",
+            idempotencyKey: ev.itemKey,
+          });
+        }
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "transport_trip_events",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync offline transport attendance.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "CONFLICT",
+          serverVersion: null,
+          code: "TRANSPORT_SYNC_CONFLICT",
+          message,
+          conflictReason: message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "DRIVER_OFFLINE_RECORD") {
+      try {
+        await recordDriverTripOperation(op.payload.tripId, op.payload.action);
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "driver_trip_records",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync offline driver record.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "CONFLICT",
+          serverVersion: null,
+          code: "DRIVER_SYNC_CONFLICT",
+          message,
+          conflictReason: message,
+        });
+      }
+      continue;
     }
   }
 

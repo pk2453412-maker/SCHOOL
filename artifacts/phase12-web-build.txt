@@ -1,0 +1,16 @@
+
+> @arclivo/web@0.1.0 build C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\web
+> next build --webpack
+
+▲ Next.js 16.5.1 (webpack)
+⚠ Warning: Next.js ignored pnpm-workspace.yaml in C:\Users\pk245 because it is outside the current Git repository (C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL).
+ To use this directory, set `outputFileTracingRoot` in your Next.js config.
+
+✓ Running next.config.ts took 4.0s
+- Experiments (use with caution):
+  · cpus: 2
+  · optimizePackageImports
+  ✓ webpackBuildWorker
+  ✓ webpackMemoryOptimizations
+
+  Creating an optimized production build ...

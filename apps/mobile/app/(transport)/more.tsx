@@ -1,227 +1,180 @@
 import React from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  AlertTriangle,
   Bell,
   Briefcase,
-  Building2,
-  Calendar,
+  Bus,
+  CalendarDays,
   CreditCard,
-  FileText,
-  LogOut,
-  Moon,
-  Route,
+  FileBarChart2,
+  FileCheck,
+  Inbox,
+  MapPin,
+  Megaphone,
+  MessageSquareWarning,
+  Receipt,
+  Route as RouteIcon,
   Settings,
-  Shield,
-  Sun,
+  ShieldAlert,
   Users,
-  Wrench,
 } from "lucide-react-native";
-import { getMobilePublicEnvironment } from "@/config/public-env";
 import {
-  AppButton,
   AppScreen,
-  AppText,
-  ICON_STROKE_WIDTH,
-  ListRow,
   ScreenHeader,
   SectionHeader,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import { ActionListRow } from "@/features/transport-manager/TransportDesignAdapters";
 import { hasTransportPermission } from "@/features/transport-manager/transport-api";
 import { useTransportLocale } from "@/features/transport-manager/transport-locale";
-import { performSecureLogout } from "@/features/workspace/session-lifecycle";
-import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
-import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
-import { usePreferencesStore } from "@/stores/preferences.store";
 
 export default function TransportMoreScreen() {
   const router = useRouter();
-  const { colors, spacing, scheme } = useAppTheme();
-  const { t, language } = useTransportLocale();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useTransportLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
-  const env = getMobilePublicEnvironment();
-  const caps = useMobileCapabilities();
-  const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
-  const setLanguage = usePreferencesStore((s) => s.setLanguage);
 
-  const hasEmployeeIdentity = Boolean(bootstrap?.workspaces.identities.employee);
-  const canCalendar = caps.canViewCalendar || hasTransportPermission(bootstrap, "school.calendar.view");
-  const canPayroll = caps.canViewTeacherPayroll || hasTransportPermission(bootstrap, "payroll.view", "school.payroll.view");
-  const showWorkspaceButton =
-    !env.brandedApp ||
-    (bootstrap?.workspaces.availableRoles.length ?? 0) > 1 ||
-    Boolean(bootstrap?.branch.canSwitchBranch);
+  const canRoutes = hasTransportPermission(bootstrap, "transport.view", "transport.manage_routes");
+  const canAssign = hasTransportPermission(bootstrap, "transport.view", "transport.assign_students");
+  const canReports = hasTransportPermission(bootstrap, "transport.view", "transport.export");
 
   return (
-    <AppScreen
-      header={
-        <ScreenHeader
-          title={t("More")}
-          subtitle={bootstrap?.user.fullName ?? t("Transport Command")}
-        />
-      }
-    >
-      <View style={{ gap: spacing.lg }}>
-        <View style={{ gap: spacing.sm }}>
-          <SectionHeader title="Fleet Operations Modules" />
-          <SurfaceGroup>
-            <ListRow
+    <AppScreen>
+      <ScreenHeader title={t("More")} subtitle={t("Transport Command")} />
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 }}>
+        <SectionHeader title={t("Routes & Student Allocation")} />
+        <SurfaceGroup>
+          {canRoutes ? (
+            <ActionListRow
               title={t("Routes")}
-              subtitle="Route versions, ordered stops & vehicle swap"
-              leading={<Route size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(transport)/routes" as never)}
+              subtitle="Route creation, versioning, diversion & stop sequence"
+              leftIcon={<RouteIcon size={18} color={colors.accent} />}
+              onPress={() => router.push("/(transport)/routes")}
             />
-            <ListRow
+          ) : null}
+          {canRoutes ? (
+            <ActionListRow
+              title={t("Bus Stops")}
+              subtitle="Landmarks, localities, GPS coordinates & waiting times"
+              leftIcon={<MapPin size={18} color={colors.accent} />}
+              onPress={() => router.push("/(transport)/stops")}
+            />
+          ) : null}
+          {canAssign ? (
+            <ActionListRow
               title={t("Student Allocation")}
-              subtitle="Search eligible students, stops, seat capacity"
-              leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(transport)/allocations" as never)}
+              subtitle="Pickup/drop enrollment, suspension, resume & capacity guard"
+              leftIcon={<Users size={18} color={colors.accent} />}
+              onPress={() => router.push("/(transport)/allocations")}
             />
-            <ListRow
-              title={t("Drivers & Attendants")}
-              subtitle="Duty schedule, approved leave, licence expiry"
-              leading={<Briefcase size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(transport)/drivers" as never)}
+          ) : null}
+          {canAssign ? (
+            <ActionListRow
+              title={t("Transport Requests")}
+              subtitle="Review 12 request categories & capacity/fee impact"
+              leftIcon={<Inbox size={18} color={colors.accent} />}
+              onPress={() => router.push("/(transport)/requests")}
             />
-            <ListRow
-              title={t("Maintenance & Fuel")}
-              subtitle="Log service/fuel expenses & odometer updates"
-              leading={<Wrench size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(transport)/maintenance-fuel" as never)}
-            />
-            <ListRow
-              title={t("Complaints & Alerts")}
-              subtitle="Breakdowns, parent requests, fee visibility"
-              leading={<AlertTriangle size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(transport)/complaints-alerts" as never)}
-            />
-            <ListRow
-              title={t("Reports & Export")}
-              subtitle="Route lists, trip history, CSV export"
-              leading={<FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              showDivider={false}
-              onPress={() => router.push("/(transport)/reports" as never)}
-            />
-          </SurfaceGroup>
-        </View>
+          ) : null}
+          <ActionListRow
+            title={t("Events & Special Trips")}
+            subtitle="Educational tours, sports, exam & special event buses"
+            leftIcon={<CalendarDays size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/events")}
+          />
+        </SurfaceGroup>
 
-        {hasEmployeeIdentity ? (
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("My Workspace")} />
-            <SurfaceGroup>
-              <ListRow
-                title="My Profile"
-                leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                showChevron
-                onPress={() => router.push("/(employee)/profile" as never)}
-              />
-              <ListRow
-                title="My Attendance & Leave"
-                leading={<Briefcase size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                showChevron
-                showDivider={canPayroll}
-                onPress={() => router.push("/(employee)/attendance" as never)}
-              />
-              {canPayroll ? (
-                <ListRow
-                  title="My Payslips"
-                  leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  showChevron
-                  showDivider={false}
-                  onPress={() => router.push("/(employee)/payslips" as never)}
-                />
-              ) : null}
-            </SurfaceGroup>
-          </View>
-        ) : null}
+        <SectionHeader title="Safety, Emergencies & Communication" />
+        <SurfaceGroup>
+          <ActionListRow
+            title={t("Emergency Center")}
+            subtitle="Active SOS alerts, breakdown dispatch & escalation"
+            leftIcon={<ShieldAlert size={18} color={colors.error} />}
+            onPress={() => router.push("/(transport)/emergency")}
+          />
+          <ActionListRow
+            title={t("Incidents")}
+            subtitle="Confidential accident & incident reporting (TRN-INC)"
+            leftIcon={<MessageSquareWarning size={18} color={colors.warningText} />}
+            onPress={() => router.push("/(transport)/incidents")}
+          />
+          <ActionListRow
+            title={t("Complaints")}
+            subtitle="Parent & route complaints linked with Reception"
+            leftIcon={<MessageSquareWarning size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/complaints-alerts")}
+          />
+          <ActionListRow
+            title={t("Communication")}
+            subtitle="14 templates for parents, drivers, conductors & admins"
+            leftIcon={<Megaphone size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/communication")}
+          />
+          <ActionListRow
+            title={t("Notifications")}
+            subtitle="19 alert categories with privacy-safe lock screen copy"
+            leftIcon={<Bell size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/notifications")}
+          />
+        </SurfaceGroup>
 
-        <View style={{ gap: spacing.sm }}>
-          <SectionHeader title="School & Settings" />
-          <SurfaceGroup>
-            {canCalendar ? (
-              <ListRow
-                title={t("School Calendar")}
-                leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                showChevron
-                onPress={() => router.push("/(leadership)/calendar" as never)}
-              />
-            ) : null}
-            <ListRow
-              title={t("Notifications")}
-              leading={<Bell size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(shared)/notifications" as never)}
+        <SectionHeader title="Expenses, Fees & Reports" />
+        <SurfaceGroup>
+          <ActionListRow
+            title={t("Expenses")}
+            subtitle="Submit operational bills synced to Accounts approval"
+            leftIcon={<Receipt size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/expenses")}
+          />
+          <ActionListRow
+            title={t("Transport Fees")}
+            subtitle="Read-only route/stop fee slabs & active fee summary"
+            leftIcon={<CreditCard size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/fees")}
+          />
+          {canReports ? (
+            <ActionListRow
+              title={t("Reports")}
+              subtitle="Fleet, route, fuel efficiency, safety charts & exports"
+              leftIcon={<FileBarChart2 size={18} color={colors.accent} />}
+              onPress={() => router.push("/(transport)/reports")}
             />
-            {showWorkspaceButton ? (
-              <ListRow
-                title="Workspaces & Context"
-                leading={<Building2 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                showChevron
-                onPress={() => router.push("/(workspace)/select" as never)}
-              />
-            ) : null}
-            <ListRow
-              title="Security"
-              leading={<Shield size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(shared)/security" as never)}
-            />
-            <ListRow
-              title={t("Settings")}
-              leading={<Settings size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(shared)/settings" as never)}
-            />
-            <ListRow
-              title={t("Sign Out")}
-              leading={<LogOut size={17} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />}
-              destructive
-              showDivider={false}
-              onPress={() => {
-                void performSecureLogout().then(() =>
-                  router.replace(getFallbackRouteForUnauthenticated()),
-                );
-              }}
-            />
-          </SurfaceGroup>
+          ) : null}
+          <ActionListRow
+            title={t("Vehicle Documents")}
+            subtitle="Certificates, 30/15/7/1d reminders & renewal uploads"
+            leftIcon={<FileCheck size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/vehicle-docs")}
+          />
+          <ActionListRow
+            title={t("Vehicles")}
+            subtitle="Full vehicle profiles, ownership & GPS references"
+            leftIcon={<Bus size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/vehicles")}
+          />
+        </SurfaceGroup>
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <AppButton
-              label={language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
-              compact
-              variant="outline"
-              onPress={() => setLanguage(language === "hi" ? "en" : "hi")}
-            />
-            <AppButton
-              label={scheme === "dark" ? "Light Mode" : "Dark Mode"}
-              compact
-              variant="outline"
-              icon={
-                scheme === "dark" ? (
-                  <Sun size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-                ) : (
-                  <Moon size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-                )
-              }
-              onPress={() => setThemeMode(scheme === "dark" ? "light" : "dark")}
-            />
-          </View>
-        </View>
+        <SectionHeader title="Personal & Preferences" />
+        <SurfaceGroup>
+          <ActionListRow
+            title={t("My Workspace")}
+            subtitle="Personal attendance, ID card, leave, tasks & gated slips"
+            leftIcon={<Briefcase size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/my-workspace")}
+          />
+          <ActionListRow
+            title={t("Settings")}
+            subtitle="School branding, EN/HI, light/dark mode, map & logout"
+            leftIcon={<Settings size={18} color={colors.accent} />}
+            onPress={() => router.push("/(transport)/settings")}
+          />
+        </SurfaceGroup>
 
-        <AppText variant="micro" tone="secondary">
-          {bootstrap?.school.name} • {bootstrap?.branch.currentBranch?.name ?? "All Branches"}
-        </AppText>
-      </View>
+        <View style={{ height: 12 }} />
+      </ScrollView>
     </AppScreen>
   );
 }

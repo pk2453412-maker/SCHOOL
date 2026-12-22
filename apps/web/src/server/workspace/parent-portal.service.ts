@@ -1810,7 +1810,7 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         tx.transportTrip.findFirst({
           where: { schoolId: ctx.schoolId, routeId: transportAlloc.routeId },
           orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }],
-          select: { id: true, vehicleId: true, status: true },
+          select: { id: true, vehicleId: true, status: true, actualDepartAt: true, direction: true },
         }),
         tx.transportTripEvent.findMany({
           where: { schoolId: ctx.schoolId, studentId: ctx.student.id },
@@ -1818,6 +1818,14 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           take: 10,
         }),
       ]);
+      const activeTrackingTrip = await tx.transportTrip.findFirst({
+        where: { schoolId: ctx.schoolId, routeId: transportAlloc.routeId, status: "IN_PROGRESS",
+          actualDepartAt: { not: null },
+          ...(transportAlloc.serviceMode !== "BOTH" ? { direction: transportAlloc.serviceMode } : {}),
+        },
+        orderBy: { actualDepartAt: "desc" },
+        select: { id: true, vehicleId: true, actualDepartAt: true },
+      });
       const vehicle = route?.vehicleId
         ? await tx.transportVehicle.findFirst({
             where: { id: route.vehicleId, schoolId: ctx.schoolId },
@@ -1835,13 +1843,15 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
       const stopNameMap = new Map(stops.map((s) => [s.id, s.name]));
       const pickupRs = routeStops.find((rs) => rs.id === transportAlloc.pickupRouteStopId);
       const dropRs = routeStops.find((rs) => rs.id === transportAlloc.dropRouteStopId);
-      const liveLoc = latestTrip?.vehicleId
+      const liveLoc = activeTrackingTrip?.actualDepartAt
         ? await tx.vehicleLocationEvent
             .findFirst({
               where: {
                 schoolId: ctx.schoolId,
-                vehicleId: latestTrip.vehicleId,
+                vehicleId: activeTrackingTrip.vehicleId,
                 expiresAt: { gt: new Date() },
+                recordedAt: { gte: activeTrackingTrip.actualDepartAt },
+                OR: [{ deviceId: "driver-trip:" + activeTrackingTrip.id }, { deviceId: { not: { startsWith: "driver-trip:" } } }],
               },
               orderBy: { recordedAt: "desc" },
             })
@@ -1859,7 +1869,7 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         dropoffPoint: dropRs ? stopNameMap.get(dropRs.stopId) ?? null : null,
         dropoffTime: dropRs?.dropTime ?? null,
         serviceMode: transportAlloc.serviceMode,
-        latestTripStatus: latestTrip?.status ?? null,
+        latestTripStatus: activeTrackingTrip ? "IN_PROGRESS" : latestTrip?.status ?? null,
         recentEvents: events.map((ev) => ({
           id: ev.id,
           eventType: ev.eventType,
@@ -1953,10 +1963,24 @@ export async function submitVerifiedGuardianHostelLeave(studentId: string, rawIn
   return runLinkedGuardianPortalTx({ studentId }, async (tx, ctx) => {
     const allocation = await tx.hostelAllocation.findFirst({
       where: { schoolId: ctx.schoolId, studentId: ctx.student.id, status: "ACTIVE" },
-      select: { id: true, branchId: true },
+      select: { id: true, branchId: true, effectiveFrom: true, effectiveUntil: true },
     });
     if (!allocation) {
       throw new WorkspaceError("No active hostel allocation for this student.", 404, "HOSTEL_NOT_ALLOCATED");
+    }
+    const departureAt = new Date(input.departureAt);
+    const returnBy = new Date(input.returnBy);
+    if (departureAt < allocation.effectiveFrom || (allocation.effectiveUntil && returnBy >= new Date(allocation.effectiveUntil.getTime() + 86400000)) || returnBy <= new Date()) {
+      throw new WorkspaceError("Leave must be within the active hostel allocation.", 409, "LEAVE_OUTSIDE_ALLOCATION");
+    }
+    await tx.$queryRaw`SELECT id FROM hostel_allocations WHERE id = ${allocation.id}::uuid AND school_id = ${ctx.schoolId}::uuid FOR UPDATE`;
+    if (!await tx.hostelAllocation.findFirst({ where: { id: allocation.id, schoolId: ctx.schoolId, status: "ACTIVE" } })) {
+      throw new WorkspaceError("This hostel allocation has ended.", 409, "HOSTEL_NOT_ALLOCATED");
+    }
+    const guardian = await tx.studentGuardianRelationship.findFirst({ where: { id: ctx.relationship.id, schoolId: ctx.schoolId, studentId: ctx.student.id, status: "ACTIVE", isAuthorizedPickup: true, verifiedAt: { not: null } } });
+    if (!guardian) throw new WorkspaceError("A verified pickup guardian must authorize hostel leave.", 403, "GUARDIAN_NOT_AUTHORIZED");
+    if (await tx.hostelLeaveRequest.findFirst({ where: { schoolId: ctx.schoolId, allocationId: allocation.id, status: { in: ["PENDING", "APPROVED"] }, departureAt: { lt: returnBy }, returnBy: { gt: departureAt } } })) {
+      throw new WorkspaceError("An overlapping hostel request already exists.", 409, "OVERLAPPING_LEAVE");
     }
     const req = await tx.hostelLeaveRequest.create({
       data: {
@@ -1967,8 +1991,8 @@ export async function submitVerifiedGuardianHostelLeave(studentId: string, rawIn
         guardianRelationshipId: ctx.relationship.id,
         reason: input.reason,
         destination: input.destination,
-        departureAt: new Date(input.departureAt),
-        returnBy: new Date(input.returnBy),
+        departureAt,
+        returnBy,
         status: "PENDING",
         guardianAuthorizedAt: new Date(),
         idempotencyKey: `hleave_${randomUUID()}`,

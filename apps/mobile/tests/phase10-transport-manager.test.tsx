@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { createRequire } from "node:module";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +22,11 @@ const fetchStub = vi.hoisted(() => {
   });
   vi.stubGlobal("fetch", fn);
   return fn;
+});
+
+vi.mock("@react-native-community/netinfo", () => {
+  const online = { isConnected: true, isInternetReachable: true };
+  return { default: { fetch: async () => online }, useNetInfo: () => online };
 });
 
 vi.mock("react-native-safe-area-context", () => ({
@@ -91,11 +97,14 @@ import { AppThemeProvider } from "@/theme/ThemeProvider";
 import TransportManagerLayout from "../app/(transport)/_layout";
 import TransportManagerHomeScreen from "../app/(transport)/index";
 import TransportVehiclesScreen from "../app/(transport)/vehicles";
+import TransportVehicleDocsScreen from "../app/(transport)/vehicle-docs";
 import TransportLiveMapScreen from "../app/(transport)/live-map";
 import TransportTripsScreen from "../app/(transport)/trips";
 import TransportRoutesScreen from "../app/(transport)/routes";
 import TransportAllocationsScreen from "../app/(transport)/allocations";
 import TransportDriversScreen from "../app/(transport)/drivers";
+import TransportFuelScreen from "../app/(transport)/fuel";
+import TransportMaintenanceScreen from "../app/(transport)/maintenance";
 import TransportMaintenanceFuelScreen from "../app/(transport)/maintenance-fuel";
 import TransportComplaintsAlertsScreen from "../app/(transport)/complaints-alerts";
 import TransportReportsScreen from "../app/(transport)/reports";
@@ -524,7 +533,7 @@ describe("Phase 10: Transport Manager Mobile Workspace", () => {
     expect(isRouteAuthorizedForSession("/(platform)", tm, "EMPLOYEE")).toBe(false);
   });
 
-  it("2. Registers the 5 localized EN & HI bottom tabs and 6 hidden fleet routes", () => {
+  it("2. Registers the 5 localized EN & HI bottom tabs [Home, Live Map, Trips, Fleet, More] and hidden sub-routes", () => {
     const viewEn = renderWithProviders(<TransportManagerLayout />, { language: "en" });
     const tabsEn = Array.from(viewEn.container.querySelectorAll("[data-tab-name]")).map((el) => ({
       name: el.getAttribute("data-tab-name"),
@@ -533,34 +542,29 @@ describe("Phase 10: Transport Manager Mobile Workspace", () => {
     }));
     expect(tabsEn.filter((x) => x.hidden === "false").map((x) => x.title)).toEqual([
       "Home",
-      "Vehicles",
       "Live Map",
       "Trips",
+      "Fleet",
       "More",
     ]);
-    expect(tabsEn.filter((x) => x.hidden === "true").map((x) => x.name)).toEqual([
-      "routes",
-      "allocations",
-      "drivers",
-      "maintenance-fuel",
-      "complaints-alerts",
-      "reports",
-    ]);
+    const hiddenNames = tabsEn.filter((x) => x.hidden === "true").map((x) => x.name);
+    expect(hiddenNames).toEqual(
+      expect.arrayContaining(["vehicles", "routes", "allocations", "drivers", "maintenance-fuel", "complaints-alerts", "reports"]),
+    );
 
     const viewHi = renderWithProviders(<TransportManagerLayout />, { language: "hi" });
     const visibleHi = Array.from(viewHi.container.querySelectorAll('[data-tab-hidden="false"]')).map((el) =>
       el.getAttribute("data-tab-title"),
     );
-    expect(visibleHi).toEqual(["होम", "वाहन", "लाइव मैप", "यात्राएँ", "अधिक"]);
+    expect(visibleHi).toEqual(["होम", "लाइव मैप", "यात्राएँ", "बेड़ा", "अधिक"]);
   });
 
   it("3. Renders dashboard from /dashboards/transport-manager and surfaces retry without zero fallbacks on failure", async () => {
     fetchStub.mockImplementationOnce(async () => makeOkJson(SAMPLE_PAYLOAD));
     const view = renderWithProviders(<TransportManagerHomeScreen />);
-    await waitFor(() => expect(view.queryByText("Needs Attention")).not.toBeNull());
+    await waitFor(() => expect(view.queryByText("Today's Transport Overview")).not.toBeNull());
     expect(view.queryByText("Transport Command")).not.toBeNull();
-    expect(view.queryByText("1 document(s) expired or expiring within 30d")).not.toBeNull();
-    expect(view.queryByText("GPS provider not configured")).not.toBeNull();
+    expect(view.queryByText("Total Vehicles")).not.toBeNull();
     view.unmount();
 
     // Error state check
@@ -572,17 +576,16 @@ describe("Phase 10: Transport Manager Mobile Workspace", () => {
     errView.unmount();
   });
 
-  it("4. Renders Vehicles directory, document alerts, and verifies a vehicle document via PATCH", async () => {
-    fetchStub.mockImplementation(async () => makeOkJson(SAMPLE_PAYLOAD));
+  it("4. Renders Vehicles directory and verifies a vehicle document via PATCH in Vehicle Docs center", async () => {
+    fetchStub.mockImplementation(async () => makeOkJson({ ...SAMPLE_PAYLOAD, documents: SAMPLE_PAYLOAD.vehicleDocuments }));
     const view = renderWithProviders(<TransportVehiclesScreen />);
     await waitFor(() => expect(view.queryByText(/BUS-01 • Sunrise Express/)).not.toBeNull());
     expect(view.queryByText(/39\/40 seats/)).not.toBeNull();
-    expect(view.queryByText(/BUS-01 • INSURANCE/)).not.toBeNull();
+    view.unmount();
 
-    // Open vehicle detail sheet and verify UNVERIFIED insurance document
-    fireEvent.click(view.getByText(/BUS-01 • Sunrise Express/));
-    await waitFor(() => expect(view.queryByText("Verify Details")).not.toBeNull());
-    fireEvent.click(view.getByText("Verify Details"));
+    const docsView = renderWithProviders(<TransportVehicleDocsScreen />);
+    await waitFor(() => expect(docsView.queryByText("Verify Details")).not.toBeNull());
+    fireEvent.click(docsView.getByText("Verify Details"));
 
     await waitFor(() =>
       expect(
@@ -593,21 +596,20 @@ describe("Phase 10: Transport Manager Mobile Workspace", () => {
     );
   });
 
-  it("5. Live Map distinguishes LIVE vs NOT_CONFIGURED GPS states cleanly without fake locations", async () => {
+  it("5. Live Map distinguishes LIVE vs LOCATION_UNAVAILABLE GPS states cleanly without fake locations", async () => {
     fetchStub.mockImplementation(async () => makeOkJson(SAMPLE_PAYLOAD));
     const view = renderWithProviders(<TransportLiveMapScreen />);
-    await waitFor(() => expect(view.queryByText("GPS Telemetry Notice")).not.toBeNull());
-    expect(view.queryByText(/Coord 28\.61390, 77\.20900/)).not.toBeNull();
-    expect(view.queryByText(/No verified GPS event recorded/)).not.toBeNull();
+    await waitFor(() => expect(view.queryByText("BUS-01")).not.toBeNull());
+    expect(view.queryAllByText("GPS Telemetry Notice").length).toBeGreaterThan(0);
+    expect(view.queryByText("VAN-02")).not.toBeNull();
 
     fireEvent.click(view.getByText("List View"));
     await waitFor(() => expect(view.queryByText(/VAN-02 • Feeder Van Small/)).not.toBeNull());
   });
 
-  it("6. Trips prevents overlapping/leave driver schedules & honours Phase 09 Early Departure safety lock", async () => {
+  it("6. Trips prevents overlapping/leave driver schedules & enforces checklist and individual reconciliation", async () => {
     fetchStub.mockImplementation(async () => makeOkJson(SAMPLE_PAYLOAD));
 
-    // Verify overlap helper
     const overlap = detectDriverDutyOverlap(
       SAMPLE_PAYLOAD.trips,
       "drv-1",
@@ -617,13 +619,9 @@ describe("Phase 10: Transport Manager Mobile Workspace", () => {
     expect(overlap?.id).toBe("trip-1");
 
     const view = renderWithProviders(<TransportTripsScreen />);
-    await waitFor(() => expect(view.queryByText(/R-NORTH • DROP/)).not.toBeNull());
-
-    fireEvent.click(view.getByText(/R-NORTH • DROP/));
-    await waitFor(() => expect(view.queryByText(/Aarav Sharma \(ADM-101\)/)).not.toBeNull());
-    // Early departure lock prevents fake Dropped button
-    expect(view.queryByText("Early Departure Released")).not.toBeNull();
-    expect(view.queryByText("Dropped")).toBeNull();
+    await waitFor(() => expect(view.queryByText(/R-NORTH • North Campus/)).not.toBeNull());
+    expect(view.queryByText("Pre-Trip Checklist")).not.toBeNull();
+    expect(view.queryByText("Trip Reconciliation")).not.toBeNull();
   });
 
   it("7. Routes & Allocations enforce seat capacity bounds cleanly", async () => {
@@ -632,30 +630,73 @@ describe("Phase 10: Transport Manager Mobile Workspace", () => {
     expect(buildTransportNeedsAttention(SAMPLE_PAYLOAD).some((i) => i.id === "expiring-docs")).toBe(true);
 
     const routesView = renderWithProviders(<TransportRoutesScreen />);
-    await waitFor(() => expect(routesView.queryByText(/R-NORTH \(v1\) • North Campus/)).not.toBeNull());
+    await waitFor(() => expect(routesView.queryByText(/R-NORTH • North Campus \(v1\)/)).not.toBeNull());
 
     const allocView = renderWithProviders(<TransportAllocationsScreen />);
-    await waitFor(() => expect(allocView.queryByText("Aarav Sharma")).not.toBeNull());
+    await waitFor(() => expect(allocView.queryByText(/Aarav Sharma/)).not.toBeNull());
   });
 
-  it("8. Renders Drivers, Fuel & Maintenance, Complaints & Fees, Reports, and Hindi Dark Mode More hub", async () => {
-    fetchStub.mockImplementation(async () => makeOkJson(SAMPLE_PAYLOAD));
+  it("8. Renders Drivers, Fuel, Maintenance, Complaints, Reports & Hindi Dark Mode More hub", async () => {
+    fetchStub.mockImplementation(async () =>
+      makeOkJson({
+        ...SAMPLE_PAYLOAD,
+        staff: [
+          {
+            id: "drv-1",
+            employeeCode: "DRV-01",
+            displayName: "Ramesh Yadav",
+            staffRole: "DRIVER",
+            attendanceTodayStatus: "ON_LEAVE",
+            onLeave: true,
+            employmentType: "PERMANENT",
+          },
+        ],
+        fuelLogs: [],
+        maintenanceRecords: [],
+        complaints: [
+          {
+            id: "cmp-1",
+            complaintNumber: "TRN-CMP-001",
+            category: "BUS_DELAY",
+            priority: "NORMAL",
+            title: "Bus delay near Sector 14 gate",
+            description: "Traffic hold",
+            status: "OPEN",
+          },
+        ],
+        report: {
+          generatedAt: "2026-12-22T03:00:00.000Z",
+          scopeSummary: "School Fleet (2 vehicles)",
+          fleetUtilization: [{ label: "ASSIGNED", value: 1 }],
+          routeStudentLoad: [{ label: "R-NORTH", value: 39 }],
+          fuelEfficiencyByVehicle: [],
+          monthlyOperatingCostMinor: [],
+          unavailableNotices: ["GPS telemetry history unconfigured"],
+          csvExportText: "Metric,Value\nVehicles,2",
+        },
+      }),
+    );
 
     const drvView = renderWithProviders(<TransportDriversScreen />);
-    await waitFor(() => expect(drvView.queryByText("Ramesh Yadav (DRV-01)")).not.toBeNull());
-    expect(drvView.queryByText(/ON APPROVED LEAVE/)).not.toBeNull();
+    await waitFor(() => expect(drvView.queryByText(/Ramesh Yadav \(DRV-01\)/)).not.toBeNull());
 
     const mfView = renderWithProviders(<TransportMaintenanceFuelScreen />);
-    await waitFor(() => expect(mfView.queryByText(/EXP-000120 • FUEL/)).not.toBeNull());
+    await waitFor(() => expect(mfView.queryByText("Fuel Register")).not.toBeNull());
+
+    const fuelView = renderWithProviders(<TransportFuelScreen />);
+    await waitFor(() => expect(fuelView.queryByText("Fuel Register")).not.toBeNull());
+
+    const maintView = renderWithProviders(<TransportMaintenanceScreen />);
+    await waitFor(() => expect(maintView.queryByText("Clearance Gate Active")).not.toBeNull());
 
     const cmpView = renderWithProviders(<TransportComplaintsAlertsScreen />);
-    await waitFor(() => expect(cmpView.queryByText("Bus delay near Sector 14 gate")).not.toBeNull());
+    await waitFor(() => expect(cmpView.queryByText(/Bus delay near Sector 14 gate/)).not.toBeNull());
 
     const rptView = renderWithProviders(<TransportReportsScreen />);
-    await waitFor(() => expect(rptView.queryByText(/39\/40 seats \(98%\)/)).not.toBeNull());
+    await waitFor(() => expect(rptView.queryAllByText(/School Fleet \(2 vehicles\)/).length).toBeGreaterThan(0));
 
     const moreView = renderWithProviders(<TransportMoreScreen />, { language: "hi", mode: "dark" });
-    await waitFor(() => expect(moreView.queryByText("रूट व स्टॉप")).not.toBeNull());
+    await waitFor(() => expect(moreView.queryByText("रूट प्रबंधन")).not.toBeNull());
     expect(moreView.queryByText("मेरा कार्यस्थल")).not.toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import {
   calculateDueAt,
   calculateOverdueFine,
   canRenewLoan,
+  getSchoolDayBoundaries,
   getCopyStatusAfterReturn,
 } from "../src/circulation/index";
 import {
@@ -28,6 +29,26 @@ describe("library catalog and circulation rules", () => {
       "2026-03-22T00:00:00.000Z",
     );
     expect(() => calculateDueAt(new Date(), 0)).toThrow(RangeError);
+  });
+
+  it("uses the school's local calendar day for dashboard timestamps and date-only due dates", () => {
+    const eveningInKolkata = new Date("2026-12-17T19:00:00Z");
+    const kolkata = getSchoolDayBoundaries(eveningInKolkata, "Asia/Kolkata");
+    expect(kolkata.dateStartsAt.toISOString()).toBe("2026-12-18T00:00:00.000Z");
+    expect(kolkata.dateEndsAt.toISOString()).toBe("2026-12-19T00:00:00.000Z");
+    expect(kolkata.startsAt.toISOString()).toBe("2026-12-17T18:30:00.000Z");
+    expect(kolkata.endsAt.toISOString()).toBe("2026-12-18T18:30:00.000Z");
+
+    const springForward = getSchoolDayBoundaries(
+      new Date("2026-03-08T16:00:00Z"),
+      "America/New_York",
+    );
+    expect(springForward.endsAt.getTime() - springForward.startsAt.getTime()).toBe(
+      23 * 60 * 60_000,
+    );
+    expect(() => getSchoolDayBoundaries(eveningInKolkata, "invalid/school-zone")).toThrow(
+      RangeError,
+    );
   });
 
   it("calculates overdue amounts in integer minor units with grace days", () => {
@@ -80,10 +101,21 @@ describe("library catalog and circulation rules", () => {
 
   it("validates reservation browsing, cancellation, and barcode return payloads", () => {
     const uuid = "00000000-0000-4000-8000-000000000001";
-    expect(listLibraryReservationsQuerySchema.safeParse({ libraryId: uuid, status: "WAITING" }).success).toBe(true);
-    expect(listLibraryReservationsQuerySchema.safeParse({ libraryId: "not-a-uuid" }).success).toBe(false);
-    expect(cancelLibraryReservationSchema.safeParse({ reason: "Member requested cancellation" }).success).toBe(true);
-    expect(returnLibraryCopyByBarcodeSchema.safeParse({ barcode: "LIB-0008", condition: "GOOD" }).success).toBe(true);
-    expect(returnLibraryCopyByBarcodeSchema.safeParse({ barcode: "", condition: "GOOD" }).success).toBe(false);
+    expect(
+      listLibraryReservationsQuerySchema.safeParse({ libraryId: uuid, status: "WAITING" }).success,
+    ).toBe(true);
+    expect(listLibraryReservationsQuerySchema.safeParse({ libraryId: "not-a-uuid" }).success).toBe(
+      false,
+    );
+    expect(
+      cancelLibraryReservationSchema.safeParse({ reason: "Member requested cancellation" }).success,
+    ).toBe(true);
+    expect(
+      returnLibraryCopyByBarcodeSchema.safeParse({ barcode: "LIB-0008", condition: "GOOD" })
+        .success,
+    ).toBe(true);
+    expect(
+      returnLibraryCopyByBarcodeSchema.safeParse({ barcode: "", condition: "GOOD" }).success,
+    ).toBe(false);
   });
 });

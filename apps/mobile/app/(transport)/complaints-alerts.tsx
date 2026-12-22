@@ -1,149 +1,174 @@
-import React, { useMemo } from "react";
-import { View } from "react-native";
-import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CreditCard, MessageSquare } from "lucide-react-native";
-import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import { mobileApi } from "@/api/session-client";
+import React, { useState } from "react";
 import {
-  ApiQueryErrorState,
+  RefreshControl,
+  ScrollView,
+  View } from "react-native";
+import { useQuery,
+  useQueryClient } from "@tanstack/react-query";
+import { MessageSquareWarning,
+  Plus } from "lucide-react-native";
+import { toConciseErrorMessage } from "@/api/session-client";
+import {
+  AppButton,
   AppScreen,
   AppText,
-  EmptyState,
-  ICON_STROKE_WIDTH,
-  ListRow,
-  ListSkeleton,
-  MetricTile,
+  BottomSheet,
+  FilterChip,
   ScreenHeader,
-  SectionHeader,
-  StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
 import {
-  buildTransportNeedsAttention,
-  formatTransportMoney,
-  type TransportManagerDashboardPayload,
+  AppInput,
+  ErrorBanner,
+  SkeletonList,
+} from "@/features/transport-manager/TransportDesignAdapters";
+import {
+  createTransportComplaintApi,
+  fetchTransportComplaintsApi,
+  invalidateTransportManager,
+  updateTransportComplaintApi,
 } from "@/features/transport-manager/transport-api";
 import { useTransportLocale } from "@/features/transport-manager/transport-locale";
+import { TransportStatusBadge } from "@/features/transport-manager/TransportStatusBadges";
 import { useAuthStore } from "@/stores/auth.store";
 
+interface ComplaintRow {
+  id: string;
+  complaintNumber: string;
+  category: string;
+  priority: string;
+  title: string;
+  description: string;
+  status: string;
+  resolutionRemarks?: string | null;
+}
+
 export default function TransportComplaintsAlertsScreen() {
-  const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, scheme, spacing } = useAppTheme();
+  const isDark = scheme === "dark";
   const { t } = useTransportLocale();
+  const queryClient = useQueryClient();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
-  const dashboardQ = useQuery({
-    queryKey: ["transport-manager-dashboard", bootstrap?.school.id, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<TransportManagerDashboardPayload>(
-        MOBILE_ENDPOINTS.dashboard("transport-manager"),
-        { signal },
-      ),
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState("BUS_DELAY");
+  const [priority, setPriority] = useState<"NORMAL" | "HIGH" | "URGENT">("NORMAL");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const query = useQuery({
+    queryKey: ["transport-complaints-list", bootstrap?.school.id, epoch],
+    queryFn: () => fetchTransportComplaintsApi(),
+    enabled: Boolean(bootstrap),
   });
 
-  const data = dashboardQ.data;
-  const alerts = useMemo(() => (data ? buildTransportNeedsAttention(data) : []), [data]);
-  const complaints = useMemo(() => data?.complaints ?? [], [data]);
+  const complaints = (query.data?.complaints ?? []) as ComplaintRow[];
+
+  const createComplaint = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await createTransportComplaintApi({
+        category,
+        priority,
+        title: title.trim(),
+        description: description.trim(),
+      });
+      await query.refetch();
+      invalidateTransportManager(queryClient);
+      setOpen(false);
+      setTitle("");
+      setDescription("");
+    } catch (err) {
+      setError(toConciseErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resolveComplaint = async (id: string, status: "ESCALATED" | "RESOLVED") => {
+    setError(null);
+    try {
+      await updateTransportComplaintApi(id, {
+        status,
+        resolutionRemarks: status === "RESOLVED" ? "Resolved by Transport Manager" : "Escalated urgent student safety concern",
+      });
+      await query.refetch();
+      invalidateTransportManager(queryClient);
+    } catch (err) {
+      setError(toConciseErrorMessage(err));
+    }
+  };
 
   return (
-    <AppScreen
-      refreshing={dashboardQ.isRefetching}
-      onRefresh={() => void dashboardQ.refetch()}
-      header={
-        <ScreenHeader
-          title={t("Complaints & Alerts")}
-          showBack
-          subtitle="Incidents, routed parent concerns & fee visibility"
-        />
-      }
-    >
-      {dashboardQ.isLoading && !data ? (
-        <ListSkeleton rows={4} />
-      ) : dashboardQ.isError ? (
-        <ApiQueryErrorState error={dashboardQ.error} onRetry={() => void dashboardQ.refetch()} />
-      ) : data ? (
-        <View style={{ gap: spacing.lg }}>
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("Transport Fees (Read Only)")} />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              <MetricTile
-                label="Allocated Students Billed"
-                value={data.feeSummary.allocatedStudentsWithInvoices}
-                hint="Read-only finance sync"
-                tone="primary"
-              />
-              <MetricTile
-                label="Billed Total"
-                value={formatTransportMoney(data.feeSummary.totalBilledMinor, data.feeSummary.currency)}
-                hint={`Outstanding ${formatTransportMoney(data.feeSummary.outstandingMinor, data.feeSummary.currency)}`}
-                tone={data.feeSummary.outstandingMinor > 0 ? "warning" : "success"}
-              />
-            </View>
-            <AppText variant="micro" tone="secondary">
-              Fee adjustments, waivers & collections remain strictly with Accountant / School Admin.
-            </AppText>
-          </View>
+    <AppScreen>
+      <ScreenHeader
+        title={t("Complaints")}
+        subtitle={`${complaints.length} complaints`}
+        rightAction={
+          <AppButton compact variant="primary" label="Log Complaint" icon={<Plus size={14} color="#FFFFFF" />} onPress={() => setOpen(true)} />
+        }
+      />
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Breakdown, Deviation & Delay Alerts" />
-            {alerts.length === 0 ? (
-              <EmptyState title="No active operational alerts" />
-            ) : (
-              <SurfaceGroup>
-                {alerts.map((al, idx) => (
-                  <ListRow
-                    key={al.id}
-                    title={al.title}
-                    subtitle={al.subtitle}
-                    leading={<AlertTriangle size={16} color={al.tone === "error" ? colors.error : colors.warning} strokeWidth={ICON_STROKE_WIDTH} />}
-                    showChevron
-                    showDivider={idx < alerts.length - 1}
-                    onPress={() => router.push(al.route as never)}
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}
+        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
+      >
+        {error ? <ErrorBanner message={error} onRetry={() => setError(null)} /> : null}
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Parent Transport Requests & Complaints" />
-            {complaints.length === 0 ? (
-              <EmptyState title="No transport complaints or inbox threads" />
-            ) : (
-              <SurfaceGroup>
-                {complaints.map((c, idx) => (
-                  <ListRow
-                    key={c.id}
-                    title={c.subject}
-                    subtitle={`${c.summary} • ${c.createdAt.slice(0, 10)}`}
-                    leading={<MessageSquare size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                    trailing={
-                      <StatusIndicator
-                        label={c.status}
-                        tone={c.priority === "URGENT" ? "error" : "info"}
-                        showIcon={false}
-                      />
-                    }
-                    showDivider={idx < complaints.length - 1}
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
+        {query.isLoading ? (
+          <SkeletonList count={4} />
+        ) : (
+          complaints.map((c) => (
+            <SurfaceGroup key={c.id} style={{ padding: spacing.md, gap: 8 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <MessageSquareWarning size={15} color={c.priority === "URGENT" ? colors.error : colors.accent} />
+                    <AppText variant="bodyMedium" color={colors.textPrimary}>
+                      {c.complaintNumber} • {c.title}
+                    </AppText>
+                  </View>
+                  <AppText variant="micro" tone="secondary">
+                    {c.category.replace(/_/g, " ")} • {c.priority}
+                  </AppText>
+                  <AppText variant="micro" color={colors.textPrimary}>{c.description}</AppText>
+                </View>
+                <TransportStatusBadge label={c.status} status={c.status === "RESOLVED" ? "COMPLETED" : c.priority === "URGENT" ? "CRITICAL" : "PENDING"} isDark={isDark} />
+              </View>
 
-          <SurfaceGroup>
-            <ListRow
-              title="Confidentiality & Emergency Protocol"
-              subtitle="Student records of other families remain hidden; no automated external SMS/911 dispatch runs during dev/QA."
-              leading={<CreditCard size={15} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
-              showDivider={false}
-            />
-          </SurfaceGroup>
+              {c.status !== "RESOLVED" && c.status !== "CLOSED" ? (
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <AppButton compact variant="outline" label={t("Escalate")} onPress={() => void resolveComplaint(c.id, "ESCALATED")} />
+                  <AppButton compact variant="primary" label={t("Resolve")} onPress={() => void resolveComplaint(c.id, "RESOLVED")} />
+                </View>
+              ) : null}
+            </SurfaceGroup>
+          ))
+        )}
+      </ScrollView>
+
+      <BottomSheet visible={open} title="Register Transport Complaint" onClose={() => setOpen(false)}>
+        <View style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {(["BUS_DELAY", "MISSED_PICKUP", "ROUTE_ISSUE", "STOP_ISSUE", "DRIVER_BEHAVIOUR", "CONDUCTOR_BEHAVIOUR", "VEHICLE_CONDITION", "FEE_ENQUIRY", "GPS_ISSUE", "PICKUP_DROP_ISSUE", "STUDENT_SAFETY"] as const).map((cat) => (
+              <FilterChip key={cat} label={cat.replace(/_/g, " ")} selected={category === cat} onPress={() => setCategory(cat)} />
+            ))}
+          </View>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {(["NORMAL", "HIGH", "URGENT"] as const).map((pr) => (
+              <FilterChip key={pr} label={pr} selected={priority === pr} onPress={() => setPriority(pr)} />
+            ))}
+          </View>
+          <AppInput label="Title" value={title} onChangeText={setTitle} />
+          <AppInput label="Complaint Description" value={description} onChangeText={setDescription} />
+          <AppButton variant="primary" loading={saving} label={t("Save")} onPress={() => void createComplaint()} />
         </View>
-      ) : null}
+      </BottomSheet>
     </AppScreen>
   );
 }

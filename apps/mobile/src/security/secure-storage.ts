@@ -7,6 +7,7 @@ const KEYS = {
   DEVICE_KEY_ID: "arclivo.mobile.device_key_id",
   SCHOOL_CODE: "arclivo.mobile.school_code",
   SCHOOL_SUMMARY: "arclivo.mobile.selected_school_summary.v1",
+  DRIVER_REPORT_DRAFT: "arclivo.mobile.driver_report_draft",
   PUSH_TOKEN: "arclivo.mobile.push_token",
 } as const;
 
@@ -180,5 +181,36 @@ export async function clearSelectedSchoolSummary(): Promise<void> {
 }
 
 export async function purgeAllSecureSessionSecrets(): Promise<void> {
-  await Promise.all([clearRefreshTokenSecurely(), clearRegisteredPushToken()]);
+  await Promise.all([clearRefreshTokenSecurely(), clearRegisteredPushToken(), clearDriverReportDraft()]);
+}
+
+export interface DriverReportDraft {
+  schoolId: string;
+  userId: string;
+  tripId: string;
+  savedAt: number;
+  operation: { kind: string; [key: string]: string | number | boolean };
+}
+
+export async function readDriverReportDraft(): Promise<DriverReportDraft | null> {
+  if (!isNativeSecureStoreAvailable()) return null;
+  const raw = await safeGet(KEYS.DRIVER_REPORT_DRAFT);
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as DriverReportDraft;
+    if (Date.now() - value.savedAt <= 24 * 60 * 60_000) return value;
+  } catch {
+    // A damaged draft cannot be submitted.
+  }
+  await clearDriverReportDraft();
+  return null;
+}
+
+export async function saveDriverReportDraft(value: DriverReportDraft): Promise<void> {
+  if (!isNativeSecureStoreAvailable()) throw new Error("Protected offline storage is unavailable.");
+  await safeSet(KEYS.DRIVER_REPORT_DRAFT, JSON.stringify(value));
+}
+
+export function clearDriverReportDraft(): Promise<void> {
+  return safeDelete(KEYS.DRIVER_REPORT_DRAFT);
 }

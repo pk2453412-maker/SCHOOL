@@ -83,6 +83,7 @@ export default defineConfig({
       "tests/qa/**/*.test.{ts,tsx}",
       "packages/**/*.test.{ts,tsx}",
       "apps/web/src/features/self-service/**/*.test.{ts,tsx}",
+      "apps/web/src/features/operations/HostelWardenWorkspace.test.tsx",
       "apps/web/src/features/platform/**/*.test.{ts,tsx}",
       "apps/web/src/features/mobile-app-management/**/*.test.{ts,tsx}",
       "apps/web/src/features/marketing/**/*.test.{ts,tsx}",

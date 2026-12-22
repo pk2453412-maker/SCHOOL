@@ -200,7 +200,7 @@ const modules: readonly ModuleDefinition[] = [
   { module: "school.payroll.payslips", actions: ["view_own"], featureKey: "payroll", scopes: ["OWN"] },
   { module: "library", actions: ["view", "manage_books", "issue", "return", "manage_fines", "export"], featureKey: "library" },
   { module: "transport", actions: ["view", "manage_vehicles", "manage_routes", "manage_drivers", "manage_trips", "record_attendance", "assign_students", "manage_documents", "manage_maintenance", "manage_fuel", "track", "export"], featureKey: "transport", scopes: ["SCHOOL", "BRANCH", "ASSIGNED", "LINKED"] },
-  { module: "hostel", actions: ["view", "manage_rooms", "assign_beds", "manage_residents", "mark_attendance", "authorize_leave", "export"], featureKey: "hostel", scopes: ["SCHOOL", "BRANCH", "LINKED"] },
+  { module: "hostel", actions: ["view", "manage_rooms", "assign_beds", "manage_residents", "mark_attendance", "authorize_leave", "manage_assignments", "manage_mess", "manage_operations", "manage_inventory", "manage_complaints", "manage_sensitive", "communicate", "view_fees", "export"], featureKey: "hostel", scopes: ["SCHOOL", "BRANCH", "LINKED"] },
   { module: "inventory", actions: ["view", "create", "update", "issue", "receive", "transfer", "approve_transfers", "approve_issues", "stocktake", "export"], featureKey: "inventory", scopes: ["SCHOOL", "BRANCH", "ASSIGNED"] },
   { module: "procurement", actions: ["view", "create", "approve", "manage_quotes", "issue_order", "receive", "return", "export"], scopes: ["SCHOOL", "BRANCH"] },
   { module: "assets", actions: ["view", "create", "update", "archive", "assign", "manage_work_orders", "export"], scopes: ["SCHOOL", "BRANCH", "ASSIGNED"] },
@@ -388,6 +388,7 @@ const riskFor = (module: string, action: string): PermissionRisk => {
     (module === "roles" && ["assign", "revoke", "archive", "manage_permissions", "update"].includes(action)) ||
     module.includes("billing")
   ) return "HIGH";
+  if (module === "hostel" && ["manage_assignments", "manage_sensitive", "manage_complaints", "view_fees"].includes(action)) return "HIGH";
   if (module === "users" && ["invite", "update"].includes(action)) return "MEDIUM";
   if (action.includes("archive") || action.includes("delete") || action.includes("process")) return "MEDIUM";
   return "LOW";
@@ -927,16 +928,31 @@ export const permissionRegistry: readonly PermissionDefinition[] = modules.flatM
       "transport.view",
       "transport.manage_vehicles",
       "transport.manage_routes",
+      "transport.manage_drivers",
       "transport.manage_documents",
       "transport.manage_trips",
       "transport.record_attendance",
       "transport.assign_students",
+      "transport.manage_maintenance",
+      "transport.manage_fuel",
+      "transport.track",
+      "transport.export",
       "hostel.view",
       "hostel.manage_rooms",
       "hostel.assign_beds",
       "hostel.manage_residents",
       "hostel.mark_attendance",
       "hostel.authorize_leave",
+      "hostel.manage_assignments",
+      "hostel.manage_mess",
+      "hostel.manage_operations",
+      "hostel.manage_inventory",
+      "hostel.manage_complaints",
+      "hostel.manage_sensitive",
+      "hostel.communicate",
+      "hostel.view_fees",
+      "hostel.export",
+
       "inventory.view",
       "inventory.create",
       "inventory.update",

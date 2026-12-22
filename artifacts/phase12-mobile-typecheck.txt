@@ -1,0 +1,15 @@
+
+> @arclivo/mobile@0.1.0 typecheck C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\mobile
+> tsc --noEmit
+
+src/features/hostel/HostelAttachments.tsx(33,9): error TS2322: Type 'ImagePickerAsset | undefined' is not assignable to type '{ uri: string; mimeType?: string | undefined; name?: string | undefined; fileName?: string | undefined; size?: number | undefined; fileSize?: number | undefined; } | undefined'.
+  Type 'ImagePickerAsset' is not assignable to type '{ uri: string; mimeType?: string | undefined; name?: string | undefined; fileName?: string | undefined; size?: number | undefined; fileSize?: number | undefined; }'.
+    Types of property 'fileName' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | undefined'.
+        Type 'null' is not assignable to type 'string | undefined'.
+../../packages/operations/src/transport/hmac-sha256.ts(100,5): error TS2322: Type 'Uint8Array<ArrayBufferLike>' is not assignable to type 'Uint8Array<ArrayBuffer>'.
+  Type 'ArrayBufferLike' is not assignable to type 'ArrayBuffer'.
+    Type 'SharedArrayBuffer' is missing the following properties from type 'ArrayBuffer': resizable, resize, detached, transfer, transferToFixedLength
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\apps\mobile:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @arclivo/mobile@0.1.0 typecheck: `tsc --noEmit`
+Exit status 2

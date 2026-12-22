@@ -28,6 +28,8 @@ export const listHostelGatePassQuerySchema = z.object({
 export const createHostelRoomSchema = z.object({
   branchId: z.string().uuid().nullable().optional(),
   hostelId: z.string().uuid(),
+  buildingId: z.string().uuid().optional(),
+  floorId: z.string().uuid().optional(),
   buildingName: z.string().trim().min(2).max(100).default("Main Building"),
   code: z.string().trim().min(1).max(32),
   floor: z.string().trim().max(32).optional(),
@@ -121,3 +123,7 @@ export function assertStudentReleaseAuthorized(input: {
     throw new Error("Student release requires a verified guardian authorization, pickup identity, and staff-approved gate pass.");
   }
 }
+
+export * from "./hostel-phase12";
+export * from "./workspace";
+export * from "./catalog";

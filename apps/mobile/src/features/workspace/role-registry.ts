@@ -422,9 +422,9 @@ export const TARGET_12_ROLE_REGISTRY: Record<PhaseTargetRoleKey, TargetRoleWorks
     operationalFlag: "transport",
     bottomTabs: [
       { id: "home", label: "Home", labelHi: "होम", route: "/(transport)" },
-      { id: "vehicles", label: "Vehicles", labelHi: "वाहन", route: "/(transport)/vehicles" },
       { id: "live-map", label: "Live Map", labelHi: "लाइव मैप", route: "/(transport)/live-map" },
       { id: "trips", label: "Trips", labelHi: "यात्राएँ", route: "/(transport)/trips" },
+      { id: "fleet", label: "Fleet", labelHi: "बेड़ा", route: "/(transport)/fleet" },
       { id: "more", label: "More", labelHi: "अधिक", route: "/(transport)/more" },
     ],
     quickActions: [
@@ -470,8 +470,11 @@ export const TARGET_12_ROLE_REGISTRY: Record<PhaseTargetRoleKey, TargetRoleWorks
     requiredAnyPermissions: ["transport.view", "transport.manage_trips"],
     operationalFlag: "transport",
     bottomTabs: [
-      { id: "trip", label: "Trips", labelHi: "यात्राएँ", route: "/(roles)/driver" },
-      { id: "my", label: "My Workspace", labelHi: "मेरा कार्यस्थल", route: "/(roles)/my-workspace" },
+      { id: "home", label: "Home", labelHi: "होम", route: "/(roles)/driver" },
+      { id: "route", label: "Route", labelHi: "मार्ग", route: "/(roles)/driver-route" },
+      { id: "trip", label: "Trip", labelHi: "यात्रा", route: "/(roles)/driver-trip" },
+      { id: "students", label: "Students", labelHi: "विद्यार्थी", route: "/(roles)/driver-students" },
+      { id: "more", label: "More", labelHi: "अधिक", route: "/(roles)/driver-more" },
     ],
     quickActions: [],
     supportsEmployeeSelfService: true,
@@ -488,8 +491,11 @@ export const TARGET_12_ROLE_REGISTRY: Record<PhaseTargetRoleKey, TargetRoleWorks
     requiredAnyPermissions: ["hostel.view", "hostel.mark_attendance", "hostel.assign_beds"],
     operationalFlag: "hostel",
     bottomTabs: [
-      { id: "hostel", label: "Hostel", labelHi: "छात्रावास", route: "/(roles)/hostel" },
-      { id: "my", label: "My Workspace", labelHi: "मेरा कार्यस्थल", route: "/(roles)/my-workspace" },
+      { id: "home", label: "Home", labelHi: "होम", route: "/(roles)/hostel" },
+      { id: "hostel", label: "Hostel", labelHi: "छात्रावास", route: "/(roles)/hostel-rooms" },
+      { id: "attendance", label: "Attendance", labelHi: "उपस्थिति", route: "/(roles)/hostel-attendance" },
+      { id: "requests", label: "Requests", labelHi: "अनुरोध", route: "/(roles)/hostel-requests" },
+      { id: "more", label: "More", labelHi: "अधिक", route: "/(roles)/hostel-more" },
     ],
     quickActions: [],
     supportsEmployeeSelfService: true,

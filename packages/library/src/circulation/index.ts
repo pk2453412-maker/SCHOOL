@@ -14,6 +14,57 @@ function utcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
+export interface SchoolDayBoundaries {
+  /** Start of this calendar day as an instant in the school's timezone. */
+  startsAt: Date;
+  /** Start of the next calendar day as an instant in the school's timezone. */
+  endsAt: Date;
+  /** The same calendar day represented as UTC-midnight dates, for date-only values. */
+  dateStartsAt: Date;
+  dateEndsAt: Date;
+}
+
+/** Resolve both timestamp and date-only boundaries for a school's local calendar day. */
+export function getSchoolDayBoundaries(reference: Date, timezone: string): SchoolDayBoundaries {
+  assertValidDate(reference, "reference");
+  const formatter = new Intl.DateTimeFormat("en-US-u-ca-gregory-nu-latn", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  function localDateEpoch(instant: number): number {
+    const parts = formatter.formatToParts(instant);
+    const field = (name: string) => Number(parts.find((part) => part.type === name)?.value);
+    return Date.UTC(field("year"), field("month") - 1, field("day"));
+  }
+
+  function firstInstantOfDate(dateEpoch: number): Date {
+    let low = dateEpoch - 36 * 60 * 60_000;
+    let high = dateEpoch + 36 * 60 * 60_000;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if (localDateEpoch(middle) >= dateEpoch) high = middle;
+      else low = middle;
+    }
+    if (localDateEpoch(high) !== dateEpoch) {
+      throw new RangeError("The local calendar day does not exist in this timezone.");
+    }
+    return new Date(high);
+  }
+
+  const dateStartsAt = new Date(localDateEpoch(reference.getTime()));
+  const dateEndsAt = new Date(dateStartsAt);
+  dateEndsAt.setUTCDate(dateEndsAt.getUTCDate() + 1);
+  return {
+    startsAt: firstInstantOfDate(dateStartsAt.getTime()),
+    endsAt: firstInstantOfDate(dateEndsAt.getTime()),
+    dateStartsAt,
+    dateEndsAt,
+  };
+}
+
 export function calculateDueAt(issuedAt: Date, loanDays: number): Date {
   assertValidDate(issuedAt, "issuedAt");
   if (!Number.isInteger(loanDays) || loanDays < 1 || loanDays > 365) {

@@ -1,0 +1,16 @@
+
+> arclivo-school-cloud@0.1.0 db:generate C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL
+> pnpm --filter @arclivo/database generate
+
+
+> @arclivo/database@0.1.0 generate C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\packages\database
+> prisma generate --config prisma.config.ts
+
+◇ injected env (103) from ..\..\.env // tip: ◈ encrypted .env [www.dotenvx.com]
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma\schema.prisma.
+C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\packages\database:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @arclivo/database@0.1.0 generate: `prisma generate --config prisma.config.ts`
+Exit status 4294967295
+ ELIFECYCLE  Command failed with exit code 4294967295.

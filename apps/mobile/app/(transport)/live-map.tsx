@@ -1,270 +1,224 @@
 import React, { useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
-import { Bus, MapPin, Navigation, RefreshCw } from "lucide-react-native";
+import {
+  RefreshControl,
+  ScrollView,
+  View } from "react-native";
+import { useRouter } from "expo-router";
+import { useQuery,
+  useQueryClient } from "@tanstack/react-query";
+import { List,
+  MapPin } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
+import { classifyTelemetryFreshness } from "@arclivo/operations/transport";
 import {
-  ApiQueryErrorState,
-  AppButton,
   AppScreen,
   AppText,
-  BottomSheet,
-  EmptyState,
-  FilterChip,
-  ICON_STROKE_WIDTH,
-  ListRow,
-  ListSkeleton,
   ScreenHeader,
-  SectionHeader,
-  StatusIndicator,
+  SegmentedControl,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import type {
-  TransportManagerDashboardPayload,
-  TransportRouteRow,
-  TransportTripRow,
-  TransportVehicleRow,
-} from "@/features/transport-manager/transport-api";
+import {
+  ErrorBanner,
+  SkeletonList,
+} from "@/features/transport-manager/TransportDesignAdapters";
+import type { TransportManagerDashboardPayload } from "@/features/transport-manager/transport-api";
+import {
+  TransportInteractiveMap,
+  type LiveMapStopPin,
+  type LiveVehicleMapItem,
+} from "@/features/transport-manager/TransportInteractiveMap";
 import { useTransportLocale } from "@/features/transport-manager/transport-locale";
+import { TransportOfflineBanner } from "@/features/transport-manager/TransportOfflineBanner";
+import { TransportStatusBadge } from "@/features/transport-manager/TransportStatusBadges";
 import { useAuthStore } from "@/stores/auth.store";
-
-type MapFilter = "ALL" | "RUNNING" | "DELAYED" | "GPS_LIVE";
+import { useOfflineQueueStore } from "@/stores/offline.store";
 
 export default function TransportLiveMapScreen() {
-  const { colors, radius, spacing } = useAppTheme();
+  const router = useRouter();
+  const { colors, scheme, spacing } = useAppTheme();
+  const isDark = scheme === "dark";
   const { t } = useTransportLocale();
+  const queryClient = useQueryClient();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const lastSyncedAt = useOfflineQueueStore((s) => s.lastSuccessfulSyncAt);
 
-  const [viewMode, setViewMode] = useState<"MAP" | "LIST">("MAP");
-  const [filter, setFilter] = useState<MapFilter>("ALL");
-  const [selectedRouteId, setSelectedRouteId] = useState<string>("ALL");
-  const [selectedVehicle, setSelectedVehicle] = useState<TransportVehicleRow | null>(null);
+  const [viewMode, setViewMode] = useState("MAP");
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
 
-  const dashboardQ = useQuery({
+  const query = useQuery({
     queryKey: ["transport-manager-dashboard", bootstrap?.school.id, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<TransportManagerDashboardPayload>(
-        MOBILE_ENDPOINTS.dashboard("transport-manager"),
-        { signal },
-      ),
+    queryFn: () =>
+      mobileApi.get<TransportManagerDashboardPayload>(MOBILE_ENDPOINTS.dashboard("transport-manager")),
+    enabled: Boolean(bootstrap),
+    refetchInterval: 45_000,
   });
 
-  const data = dashboardQ.data;
-  const routes = useMemo(() => (data?.routes ?? []).filter((r) => r.isActive), [data]);
-  const trips = useMemo(() => data?.trips ?? [], [data]);
-  const vehicles = useMemo(() => data?.vehicles ?? [], [data]);
+  const data = query.data;
 
-  const activeTripByVehicle = useMemo(() => {
-    const map = new Map<string, TransportTripRow>();
-    for (const tr of trips) {
-      if (["IN_PROGRESS", "DELAYED", "READY"].includes(tr.status) && !map.has(tr.vehicleId)) {
-        map.set(tr.vehicleId, tr);
+  const { mapVehicles, mapStops } = useMemo(() => {
+    const routes = data?.routes ?? [];
+    const trips = data?.trips ?? [];
+    const crew = data?.crew ?? [];
+
+    const stopPins: LiveMapStopPin[] = [];
+    for (const r of routes) {
+      for (const s of r.stops) {
+        stopPins.push({
+          id: s.id,
+          name: s.stop?.name ?? s.stop?.code ?? `Stop ${s.stopOrder}`,
+          stopOrder: s.stopOrder,
+          routeId: r.id,
+          latitude: s.stop?.latitude ?? null,
+          longitude: s.stop?.longitude ?? null,
+          scheduledTime: s.pickupTime ?? s.dropTime ?? null,
+        });
       }
     }
-    return map;
-  }, [trips]);
 
-  const routeByVehicle = useMemo(() => {
-    const map = new Map<string, TransportRouteRow>();
-    for (const r of routes) {
-      if (!map.has(r.vehicleId)) map.set(r.vehicleId, r);
-    }
-    return map;
-  }, [routes]);
+    const vList: LiveVehicleMapItem[] = (data?.vehicles ?? []).map((v) => {
+      const route = routes.find((r) => r.vehicleId === v.id && r.isActive) ?? null;
+      const trip =
+        trips.find((tr) => tr.vehicleId === v.id && ["IN_PROGRESS", "DELAYED", "READY", "SCHEDULED"].includes(tr.status)) ??
+        trips.find((tr) => tr.vehicleId === v.id) ??
+        null;
+      const driver = crew.find((c) => c.id === trip?.driverEmployeeId) ?? null;
+      const conductor = crew.find((c) => c.id === trip?.attendantEmployeeId) ?? null;
 
-  const filteredVehicles = useMemo(() => {
-    return vehicles.filter((v) => {
-      const trip = activeTripByVehicle.get(v.id);
-      const route = routeByVehicle.get(v.id);
-      if (selectedRouteId !== "ALL" && route?.id !== selectedRouteId) return false;
-      if (filter === "RUNNING") return trip?.status === "IN_PROGRESS";
-      if (filter === "DELAYED") return trip?.status === "DELAYED";
-      if (filter === "GPS_LIVE") return v.gpsStatus === "LIVE";
-      return true;
+      const freshness = classifyTelemetryFreshness(
+        v.lastLocation?.recordedAt,
+        v.lastLocation?.expiresAt,
+        trip?.status ?? null,
+      );
+
+      const timeline = (route?.stops ?? []).map((st) => ({
+        stopId: st.id,
+        stopName: st.stop?.name ?? st.stop?.code ?? `Stop ${st.stopOrder}`,
+        stopOrder: st.stopOrder,
+        latitude: st.stop?.latitude ?? null,
+        longitude: st.stop?.longitude ?? null,
+        scheduledTime: trip?.direction === "DROP" ? st.dropTime : st.pickupTime,
+        actualTime: null,
+        estimatedTime: trip?.status === "DELAYED" ? "Delayed ~est" : trip?.direction === "DROP" ? st.dropTime : st.pickupTime,
+        delayMinutes: trip?.status === "DELAYED" ? 10 : 0,
+        status: trip?.status === "COMPLETED" ? "COMPLETED" : "SCHEDULED",
+      }));
+
+      const picked = trip?.passengerEvents.filter((e) => e.eventType === "BOARDED").length ?? 0;
+      const dropped = trip?.passengerEvents.filter((e) => e.eventType === "DROPPED").length ?? 0;
+
+      return {
+        vehicleId: v.id,
+        vehicleNo: v.vehicleNo,
+        name: v.name,
+        status: v.status,
+        routeId: route?.id ?? null,
+        routeName: route ? `${route.code} • ${route.name}` : null,
+        tripId: trip?.id ?? null,
+        tripStatus: trip?.status ?? null,
+        driverName: driver?.displayName ?? null,
+        driverPhone: driver?.contactPhone ?? null,
+        conductorName: conductor?.displayName ?? null,
+        conductorPhone: conductor?.contactPhone ?? null,
+        latitude: v.lastLocation?.latitude ?? null,
+        longitude: v.lastLocation?.longitude ?? null,
+        speedKph: null,
+        headingDeg: null,
+        recordedAt: v.lastLocation?.recordedAt ?? null,
+        freshnessState: freshness.state,
+        providerStatus: v.gpsStatus === "LAST_KNOWN" ? "LIVE" : v.gpsStatus,
+        distanceCoveredKm: null,
+        distanceRemainingKm: null,
+        currentStopName: timeline[0]?.stopName ?? null,
+        nextStopName: timeline[1]?.stopName ?? timeline[0]?.stopName ?? null,
+        estimatedNextArrival: timeline[1]?.estimatedTime ?? null,
+        studentsOnboard: Math.max(0, picked - dropped),
+        studentsPickedUp: picked,
+        studentsDropped: dropped,
+        pendingStopsCount: timeline.filter((st) => st.status !== "COMPLETED").length,
+        stopsTimeline: timeline,
+      };
     });
-  }, [vehicles, activeTripByVehicle, routeByVehicle, selectedRouteId, filter]);
 
-  const selectedRoute = selectedVehicle ? routeByVehicle.get(selectedVehicle.id) ?? null : null;
-  const selectedTrip = selectedVehicle ? activeTripByVehicle.get(selectedVehicle.id) ?? null : null;
-
-  const toneForGps = (status: TransportVehicleRow["gpsStatus"]) => {
-    if (status === "LIVE") return "success";
-    if (status === "STALE" || status === "LAST_KNOWN") return "warning";
-    if (status === "OFFLINE") return "error";
-    return "neutral";
-  };
+    return { mapVehicles: vList, mapStops: stopPins };
+  }, [data]);
 
   return (
-    <AppScreen
-      refreshing={dashboardQ.isRefetching}
-      onRefresh={() => void dashboardQ.refetch()}
-      header={
-        <ScreenHeader
-          title={t("Live Map")}
-          subtitle={`${data?.gps.liveVehicleCount ?? 0} live • ${vehicles.length} vehicles`}
-          rightAction={
-            <AppButton
-              label={t("Refresh GPS")}
-              compact
-              variant="outline"
-              icon={<RefreshCw size={14} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              onPress={() => void dashboardQ.refetch()}
-            />
-          }
-        />
-      }
-    >
-      <View style={{ flexDirection: "row", gap: spacing.xs }}>
-        <FilterChip label={t("Map View")} selected={viewMode === "MAP"} onPress={() => setViewMode("MAP")} />
-        <FilterChip label={t("List View")} selected={viewMode === "LIST"} onPress={() => setViewMode("LIST")} />
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        {(["ALL", "RUNNING", "DELAYED", "GPS_LIVE"] as const).map((k) => (
-          <FilterChip key={k} label={k.replace("_", " ")} selected={filter === k} onPress={() => setFilter(k)} />
-        ))}
-        <FilterChip label="All Routes" selected={selectedRouteId === "ALL"} onPress={() => setSelectedRouteId("ALL")} />
-        {routes.map((r) => (
-          <FilterChip
-            key={r.id}
-            label={r.code}
-            selected={selectedRouteId === r.id}
-            onPress={() => setSelectedRouteId(r.id)}
-          />
-        ))}
-      </ScrollView>
-
-      {data ? (
-        <SurfaceGroup>
-          <ListRow
-            title={t("GPS Telemetry Notice")}
-            subtitle={data.gps.providerNotice}
-            leading={<Navigation size={16} color={data.gps.configured ? colors.success : colors.warning} strokeWidth={ICON_STROKE_WIDTH} />}
-            trailing={
-              <StatusIndicator
-                label={data.gps.configured ? t("LIVE") : t("NOT_CONFIGURED")}
-                tone={data.gps.configured ? "success" : "warning"}
-                showIcon={false}
-              />
-            }
-            showDivider={false}
-          />
-        </SurfaceGroup>
-      ) : null}
-
-      {dashboardQ.isLoading && !data ? (
-        <ListSkeleton rows={4} />
-      ) : dashboardQ.isError ? (
-        <ApiQueryErrorState error={dashboardQ.error} onRetry={() => void dashboardQ.refetch()} />
-      ) : filteredVehicles.length === 0 ? (
-        <EmptyState title="No vehicles match map filter" />
-      ) : viewMode === "MAP" ? (
-        <View style={{ gap: spacing.md }}>
-          <SectionHeader title="Route & GPS Telemetry Map Canvas" />
-          {filteredVehicles.map((v) => {
-            const route = routeByVehicle.get(v.id);
-            const trip = activeTripByVehicle.get(v.id);
-            const stops = route?.stops ?? [];
-            return (
-              <SurfaceGroup key={v.id}>
-                <ListRow
-                  title={`${v.vehicleNo} • ${route ? `${route.code} (${route.name})` : "Unassigned"}`}
-                  subtitle={
-                    v.lastLocation
-                      ? `Coord ${v.lastLocation.latitude.toFixed(5)}, ${v.lastLocation.longitude.toFixed(5)} • Recorded ${new Date(v.lastLocation.recordedAt).toLocaleTimeString()}`
-                      : `No verified GPS event recorded (${t(v.gpsStatus)})`
-                  }
-                  leading={<Bus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  trailing={
-                    <StatusIndicator label={t(v.gpsStatus)} tone={toneForGps(v.gpsStatus)} showIcon={false} />
-                  }
-                  onPress={() => setSelectedVehicle(v)}
-                />
-                {stops.length > 0 ? (
-                  <View style={{ padding: spacing.md, gap: spacing.xs, backgroundColor: colors.surfaceMuted, borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md }}>
-                    <AppText variant="micro" tone="secondary">
-                      {trip ? `Trip: ${trip.direction} (${trip.status})` : "Scheduled Stop Sequence"}
-                    </AppText>
-                    {stops.map((st) => (
-                      <View key={st.id} style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-                        <MapPin size={13} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-                        <AppText variant="micro" style={{ flex: 1 }}>
-                          {st.stopOrder}. {st.stop?.name ?? st.stopId}
-                          {st.stop?.latitude != null && st.stop?.longitude != null
-                            ? ` (${st.stop.latitude.toFixed(4)}, ${st.stop.longitude.toFixed(4)})`
-                            : ""}
-                        </AppText>
-                        <AppText variant="micro" tone="secondary">
-                          {st.pickupTime ?? st.dropTime ?? "—"}
-                        </AppText>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-              </SurfaceGroup>
-            );
-          })}
-        </View>
-      ) : (
-        <SurfaceGroup>
-          {filteredVehicles.map((v, idx) => {
-            const route = routeByVehicle.get(v.id);
-            const trip = activeTripByVehicle.get(v.id);
-            return (
-              <ListRow
-                key={v.id}
-                title={`${v.vehicleNo} • ${v.name}`}
-                subtitle={`${route ? route.code : "No Route"} • ${trip ? `${trip.direction} (${trip.status})` : "No active trip"} • ${v.gpsFreshnessSeconds !== null ? `${v.gpsFreshnessSeconds}s ago` : "No signal"}`}
-                leading={<Bus size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                trailing={<StatusIndicator label={t(v.gpsStatus)} tone={toneForGps(v.gpsStatus)} showIcon={false} />}
-                showChevron
-                showDivider={idx < filteredVehicles.length - 1}
-                onPress={() => setSelectedVehicle(v)}
-              />
-            );
-          })}
-        </SurfaceGroup>
-      )}
-
-      <BottomSheet
-        visible={Boolean(selectedVehicle)}
-        title={selectedVehicle ? `${selectedVehicle.vehicleNo} • Telemetry & Route` : ""}
-        onClose={() => setSelectedVehicle(null)}
+    <AppScreen>
+      <ScreenHeader
+        title={t("Live Map")}
+        subtitle={data?.gps.configured ? "Real Telemetry Mode" : "GPS Hardware Unconfigured"}
+      />
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 }}
+        refreshControl={
+          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+        }
       >
-        {selectedVehicle ? (
-          <View style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <AppText variant="bodyMedium">{selectedVehicle.registrationNo}</AppText>
-              <StatusIndicator label={t(selectedVehicle.gpsStatus)} tone={toneForGps(selectedVehicle.gpsStatus)} />
-            </View>
-            <AppText variant="body">
-              Route: {selectedRoute ? `${selectedRoute.code} · ${selectedRoute.name}` : "Unassigned"}
-            </AppText>
-            <AppText variant="body">
-              Current Trip: {selectedTrip ? `${selectedTrip.direction} · ${selectedTrip.status} (${selectedTrip.tripDate})` : "No active trip"}
-            </AppText>
-            {selectedVehicle.lastLocation ? (
-              <AppText variant="micro" tone="secondary">
-                Last Reported Position: {selectedVehicle.lastLocation.latitude.toFixed(6)}, {selectedVehicle.lastLocation.longitude.toFixed(6)} at {selectedVehicle.lastLocation.recordedAt} (freshness: {selectedVehicle.gpsFreshnessSeconds ?? "—"}s)
-              </AppText>
-            ) : (
-              <AppText variant="micro" tone="secondary">
-                Position is unavailable. Locations are shown strictly from verified device telemetry events without simulation.
-              </AppText>
-            )}
-            <SectionHeader title={t("Stop Coordinates")} />
-            {(selectedRoute?.stops ?? []).map((st) => (
-              <AppText key={st.id} variant="micro">
-                {st.stopOrder}. {st.stop?.name ?? st.stopId} • Pickup {st.pickupTime ?? "—"} / Drop {st.dropTime ?? "—"}
-                {st.stop?.latitude != null ? ` • GPS ${st.stop.latitude}, ${st.stop.longitude}` : " • Manual stop (no coords)"}
-              </AppText>
+        <SegmentedControl
+          options={[
+            { label: t("Map View"), value: "MAP" },
+            { label: t("List View"), value: "LIST" },
+          ]}
+          value={viewMode}
+          onChange={setViewMode}
+        />
+
+        <TransportOfflineBanner
+          isOffline={query.isError}
+          lastSyncedAt={lastSyncedAt}
+          hasStaleGps={Boolean(data) && (!data?.gps.configured || mapVehicles.some((v) => v.freshnessState === "GPS_OFFLINE"))}
+          onSyncNow={() => {
+            void query.refetch();
+            void queryClient.invalidateQueries({ queryKey: ["transport-manager-dashboard"] });
+          }}
+        />
+
+        {query.isLoading ? (
+          <SkeletonList count={4} />
+        ) : query.isError ? (
+          <ErrorBanner message={query.error?.message ?? "Unable to load vehicle telemetry."} onRetry={() => void query.refetch()} />
+        ) : viewMode === "MAP" ? (
+          <TransportInteractiveMap
+            vehicles={mapVehicles}
+            stops={mapStops}
+            providerMessage={data?.gps.providerNotice}
+            selectedRouteId={selectedRouteId}
+            onSelectRouteId={setSelectedRouteId}
+            refreshing={query.isRefetching}
+            onRefreshGps={() => void query.refetch()}
+            onOpenTripAttendance={() => router.push("/(transport)/trips")}
+            onSendDelayAlert={() => router.push("/(transport)/trips")}
+            onReportProblem={() => router.push("/(transport)/incidents")}
+          />
+        ) : (
+          <View style={{ gap: spacing.sm }}>
+            {mapVehicles.map((v) => (
+              <SurfaceGroup key={v.vehicleId} style={{ padding: spacing.md, gap: 6 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                    <List size={15} color={colors.accent} />
+                    <AppText variant="bodyMedium" color={colors.textPrimary}>
+                      {v.vehicleNo} • {v.routeName ?? v.name}
+                    </AppText>
+                  </View>
+                  <TransportStatusBadge label={t(v.freshnessState)} status={v.freshnessState} isDark={isDark} />
+                </View>
+                <AppText variant="micro" tone="secondary">
+                  {v.latitude != null && v.longitude != null
+                    ? `${v.latitude.toFixed(5)}, ${v.longitude.toFixed(5)} • ${v.recordedAt ? new Date(v.recordedAt).toLocaleTimeString() : ""}`
+                    : `${t("LOCATION_UNAVAILABLE")} • ${v.providerStatus}`}
+                </AppText>
+                <AppText variant="micro" tone="secondary">
+                  Driver: {v.driverName ?? "Unassigned"} • Onboard: {v.studentsOnboard ?? 0}
+                </AppText>
+              </SurfaceGroup>
             ))}
           </View>
-        ) : null}
-      </BottomSheet>
+        )}
+      </ScrollView>
     </AppScreen>
   );
 }

@@ -4,9 +4,9 @@ Generated from the current source tree. A route entry records a source file and 
 
 ## Counts
 
-- Total route files: 1304
-- Page routes: 580
-- API route handlers: 724
+- Total route files: 1443
+- Page routes: 625
+- API route handlers: 818
 - API files without statically discovered methods: 1
 
 ## Limitations
@@ -70,6 +70,8 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /admin/mobile-apps/settings | apps/web/src/app/(platform)/admin/mobile-apps/settings/page.tsx | (platform) |
 | PAGE | GET | /admin/operations | apps/web/src/app/(platform)/admin/operations/page.tsx | (platform) |
 | PAGE | GET | /admin/profile | apps/web/src/app/(platform)/admin/profile/page.tsx | (platform) |
+| PAGE | GET | /admin/qa | apps/web/src/app/(platform)/admin/qa/page.tsx | (platform) |
+| PAGE | GET | /admin/qa/:section | apps/web/src/app/(platform)/admin/qa/[section]/page.tsx | (platform) |
 | PAGE | GET | /admin/readiness | apps/web/src/app/(platform)/admin/readiness/page.tsx | (platform) |
 | PAGE | GET | /admin/sales | apps/web/src/app/(platform)/admin/sales/page.tsx | (platform) |
 | PAGE | GET | /admin/sales/analytics | apps/web/src/app/(platform)/admin/sales/analytics/page.tsx | (platform) |
@@ -142,6 +144,32 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET | /api/platform/branches | apps/web/src/app/api/platform/branches/route.ts | — |
 | API | GET | /api/platform/dashboard | apps/web/src/app/api/platform/dashboard/route.ts | — |
 | API | GET | /api/platform/domains | apps/web/src/app/api/platform/domains/route.ts | — |
+| API | GET | /api/platform/qa/artifacts/:artifactId | apps/web/src/app/api/platform/qa/artifacts/[artifactId]/route.ts | — |
+| API | GET, POST | /api/platform/qa/bugs | apps/web/src/app/api/platform/qa/bugs/route.ts | — |
+| API | PATCH | /api/platform/qa/bugs/:bugId | apps/web/src/app/api/platform/qa/bugs/[bugId]/route.ts | — |
+| API | POST | /api/platform/qa/bugs/:bugId/prompt | apps/web/src/app/api/platform/qa/bugs/[bugId]/prompt/route.ts | — |
+| API | POST | /api/platform/qa/bugs/:bugId/verify | apps/web/src/app/api/platform/qa/bugs/[bugId]/verify/route.ts | — |
+| API | GET, POST | /api/platform/qa/code-changes | apps/web/src/app/api/platform/qa/code-changes/route.ts | — |
+| API | GET | /api/platform/qa/dashboard | apps/web/src/app/api/platform/qa/dashboard/route.ts | — |
+| API | GET, POST | /api/platform/qa/manual-verification | apps/web/src/app/api/platform/qa/manual-verification/route.ts | — |
+| API | GET, PATCH | /api/platform/qa/notifications | apps/web/src/app/api/platform/qa/notifications/route.ts | — |
+| API | POST | /api/platform/qa/notifications/:notificationId/read | apps/web/src/app/api/platform/qa/notifications/[notificationId]/read/route.ts | — |
+| API | GET | /api/platform/qa/profiles | apps/web/src/app/api/platform/qa/profiles/route.ts | — |
+| API | GET | /api/platform/qa/quality-trends | apps/web/src/app/api/platform/qa/quality-trends/route.ts | — |
+| API | GET | /api/platform/qa/regressions | apps/web/src/app/api/platform/qa/regressions/route.ts | — |
+| API | GET, POST | /api/platform/qa/releases | apps/web/src/app/api/platform/qa/releases/route.ts | — |
+| API | POST | /api/platform/qa/releases/:reportId/review | apps/web/src/app/api/platform/qa/releases/[reportId]/review/route.ts | — |
+| API | GET | /api/platform/qa/reports | apps/web/src/app/api/platform/qa/reports/route.ts | — |
+| API | GET | /api/platform/qa/results | apps/web/src/app/api/platform/qa/results/route.ts | — |
+| API | GET, POST | /api/platform/qa/runs | apps/web/src/app/api/platform/qa/runs/route.ts | — |
+| API | GET | /api/platform/qa/runs/:runId | apps/web/src/app/api/platform/qa/runs/[runId]/route.ts | — |
+| API | POST | /api/platform/qa/runs/:runId/cancel | apps/web/src/app/api/platform/qa/runs/[runId]/cancel/route.ts | — |
+| API | GET | /api/platform/qa/runs/:runId/events | apps/web/src/app/api/platform/qa/runs/[runId]/events/route.ts | — |
+| API | POST | /api/platform/qa/runs/:runId/retry | apps/web/src/app/api/platform/qa/runs/[runId]/retry/route.ts | — |
+| API | GET | /api/platform/qa/runs/:runId/status | apps/web/src/app/api/platform/qa/runs/[runId]/status/route.ts | — |
+| API | GET | /api/platform/qa/runs/compare | apps/web/src/app/api/platform/qa/runs/compare/route.ts | — |
+| API | GET, POST | /api/platform/qa/schedules | apps/web/src/app/api/platform/qa/schedules/route.ts | — |
+| API | DELETE, PATCH | /api/platform/qa/schedules/:scheduleId | apps/web/src/app/api/platform/qa/schedules/[scheduleId]/route.ts | — |
 | API | POST | /api/platform/role-assignments/:assignmentId/revoke | apps/web/src/app/api/platform/role-assignments/[assignmentId]/revoke/route.ts | — |
 | API | GET, POST | /api/platform/roles | apps/web/src/app/api/platform/roles/route.ts | — |
 | API | GET, POST | /api/platform/schools | apps/web/src/app/api/platform/schools/route.ts | — |
@@ -163,6 +191,7 @@ Generated from the current source tree. A route entry records a source file and 
 | API | DELETE, PATCH | /api/portal/roles/:roleId | apps/web/src/app/api/portal/roles/[roleId]/route.ts | — |
 | API | GET | /api/public/status | apps/web/src/app/api/public/status/route.ts | — |
 | API | GET | /api/public/website-media/:schoolId/:assetId | apps/web/src/app/api/public/website-media/[schoolId]/[assetId]/route.ts | — |
+| API | GET | /api/qa/mobile-ready | apps/web/src/app/api/qa/mobile-ready/route.ts | — |
 | API | GET | /api/ready | apps/web/src/app/api/ready/route.ts | — |
 | API | POST | /api/v1/attendance-devices/events | apps/web/src/app/api/v1/attendance-devices/events/route.ts | — |
 | API | POST | /api/v1/guardian/front-office/pickup-requests | apps/web/src/app/api/v1/guardian/front-office/pickup-requests/route.ts | — |
@@ -585,20 +614,37 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET, POST | /api/v1/school/leave/balances | apps/web/src/app/api/v1/school/leave/balances/route.ts | — |
 | API | GET, POST | /api/v1/school/leave/policies | apps/web/src/app/api/v1/school/leave/policies/route.ts | — |
 | API | GET, POST | /api/v1/school/leave/types | apps/web/src/app/api/v1/school/leave/types/route.ts | — |
+| API | GET, POST | /api/v1/school/library/acquisitions | apps/web/src/app/api/v1/school/library/acquisitions/route.ts | — |
+| API | POST | /api/v1/school/library/barcodes/pdf | apps/web/src/app/api/v1/school/library/barcodes/pdf/route.ts | — |
 | API | GET, POST | /api/v1/school/library/books | apps/web/src/app/api/v1/school/library/books/route.ts | — |
+| API | GET, PATCH | /api/v1/school/library/books/:titleId | apps/web/src/app/api/v1/school/library/books/[titleId]/route.ts | — |
 | API | GET, POST | /api/v1/school/library/categories | apps/web/src/app/api/v1/school/library/categories/route.ts | — |
+| API | PATCH | /api/v1/school/library/categories/:categoryId | apps/web/src/app/api/v1/school/library/categories/[categoryId]/route.ts | — |
 | API | GET, POST | /api/v1/school/library/copies | apps/web/src/app/api/v1/school/library/copies/route.ts | — |
+| API | GET, PATCH | /api/v1/school/library/copies/:copyId | apps/web/src/app/api/v1/school/library/copies/[copyId]/route.ts | — |
+| API | POST | /api/v1/school/library/copies/bulk | apps/web/src/app/api/v1/school/library/copies/bulk/route.ts | — |
+| API | GET | /api/v1/school/library/copies/lookup | apps/web/src/app/api/v1/school/library/copies/lookup/route.ts | — |
+| API | GET | /api/v1/school/library/fines | apps/web/src/app/api/v1/school/library/fines/route.ts | — |
+| API | POST | /api/v1/school/library/import | apps/web/src/app/api/v1/school/library/import/route.ts | — |
 | API | GET, POST | /api/v1/school/library/libraries | apps/web/src/app/api/v1/school/library/libraries/route.ts | — |
 | API | GET | /api/v1/school/library/loans | apps/web/src/app/api/v1/school/library/loans/route.ts | — |
+| API | POST | /api/v1/school/library/loans/:loanId/mark-lost | apps/web/src/app/api/v1/school/library/loans/[loanId]/mark-lost/route.ts | — |
 | API | POST | /api/v1/school/library/loans/:loanId/renew | apps/web/src/app/api/v1/school/library/loans/[loanId]/renew/route.ts | — |
 | API | POST | /api/v1/school/library/loans/:loanId/return | apps/web/src/app/api/v1/school/library/loans/[loanId]/return/route.ts | — |
 | API | POST | /api/v1/school/library/loans/issue | apps/web/src/app/api/v1/school/library/loans/issue/route.ts | — |
+| API | GET | /api/v1/school/library/loans/overdue | apps/web/src/app/api/v1/school/library/loans/overdue/route.ts | — |
 | API | POST | /api/v1/school/library/loans/return-by-barcode | apps/web/src/app/api/v1/school/library/loans/return-by-barcode/route.ts | — |
+| API | GET | /api/v1/school/library/locations | apps/web/src/app/api/v1/school/library/locations/route.ts | — |
 | API | GET, POST | /api/v1/school/library/members | apps/web/src/app/api/v1/school/library/members/route.ts | — |
+| API | GET | /api/v1/school/library/members/:memberId | apps/web/src/app/api/v1/school/library/members/[memberId]/route.ts | — |
+| API | POST | /api/v1/school/library/members/scan | apps/web/src/app/api/v1/school/library/members/scan/route.ts | — |
 | API | GET | /api/v1/school/library/overview | apps/web/src/app/api/v1/school/library/overview/route.ts | — |
 | API | PUT | /api/v1/school/library/policies | apps/web/src/app/api/v1/school/library/policies/route.ts | — |
+| API | GET | /api/v1/school/library/reports | apps/web/src/app/api/v1/school/library/reports/route.ts | — |
+| API | GET | /api/v1/school/library/reports/export | apps/web/src/app/api/v1/school/library/reports/export/route.ts | — |
 | API | GET, POST | /api/v1/school/library/reservations | apps/web/src/app/api/v1/school/library/reservations/route.ts | — |
 | API | POST | /api/v1/school/library/reservations/:reservationId/cancel | apps/web/src/app/api/v1/school/library/reservations/[reservationId]/cancel/route.ts | — |
+| API | GET, POST | /api/v1/school/library/stock-verification | apps/web/src/app/api/v1/school/library/stock-verification/route.ts | — |
 | API | GET | /api/v1/school/lms/analytics | apps/web/src/app/api/v1/school/lms/analytics/route.ts | — |
 | API | GET, POST | /api/v1/school/lms/assignments | apps/web/src/app/api/v1/school/lms/assignments/route.ts | — |
 | API | POST | /api/v1/school/lms/assignments/:id | apps/web/src/app/api/v1/school/lms/assignments/[id]/route.ts | — |
@@ -646,7 +692,9 @@ Generated from the current source tree. A route entry records a source file and 
 | API | POST | /api/v1/school/notifications/read-all | apps/web/src/app/api/v1/school/notifications/read-all/route.ts | — |
 | API | GET | /api/v1/school/notifications/stream | apps/web/src/app/api/v1/school/notifications/stream/route.ts | — |
 | API | GET | /api/v1/school/operations/dashboard | apps/web/src/app/api/v1/school/operations/dashboard/route.ts | — |
+| API | GET | /api/v1/school/operations/eligible-students | apps/web/src/app/api/v1/school/operations/eligible-students/route.ts | — |
 | API | POST | /api/v1/school/payments/checkout | apps/web/src/app/api/v1/school/payments/checkout/route.ts | — |
+| API | POST | /api/v1/school/payments/sandbox | apps/web/src/app/api/v1/school/payments/sandbox/route.ts | — |
 | API | POST | /api/v1/school/payments/verify | apps/web/src/app/api/v1/school/payments/verify/route.ts | — |
 | API | POST | /api/v1/school/payroll/advances | apps/web/src/app/api/v1/school/payroll/advances/route.ts | — |
 | API | GET, POST | /api/v1/school/payroll/payslips | apps/web/src/app/api/v1/school/payroll/payslips/route.ts | — |
@@ -685,39 +733,84 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET | /api/v1/school/self-service/employee/attendance | apps/web/src/app/api/v1/school/self-service/employee/attendance/route.ts | — |
 | API | GET | /api/v1/school/self-service/employee/documents | apps/web/src/app/api/v1/school/self-service/employee/documents/route.ts | — |
 | API | GET | /api/v1/school/self-service/employee/documents/:documentId | apps/web/src/app/api/v1/school/self-service/employee/documents/[documentId]/route.ts | — |
-| API | GET, POST | /api/v1/school/self-service/employee/leave | apps/web/src/app/api/v1/school/self-service/employee/leave/route.ts | — |
+| API | GET, PATCH, POST | /api/v1/school/self-service/employee/leave | apps/web/src/app/api/v1/school/self-service/employee/leave/route.ts | — |
 | API | GET | /api/v1/school/self-service/employee/payslips | apps/web/src/app/api/v1/school/self-service/employee/payslips/route.ts | — |
 | API | GET | /api/v1/school/self-service/employee/payslips/:payslipId | apps/web/src/app/api/v1/school/self-service/employee/payslips/[payslipId]/route.ts | — |
 | API | GET | /api/v1/school/self-service/employee/profile | apps/web/src/app/api/v1/school/self-service/employee/profile/route.ts | — |
 | API | GET | /api/v1/school/self-service/employee/tasks | apps/web/src/app/api/v1/school/self-service/employee/tasks/route.ts | — |
 | API | PATCH | /api/v1/school/self-service/employee/tasks/:taskId | apps/web/src/app/api/v1/school/self-service/employee/tasks/[taskId]/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/academics | apps/web/src/app/api/v1/school/self-service/parent/academics/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/assets | apps/web/src/app/api/v1/school/self-service/parent/assets/route.ts | — |
 | API | GET | /api/v1/school/self-service/parent/attendance | apps/web/src/app/api/v1/school/self-service/parent/attendance/route.ts | — |
-| API | POST | /api/v1/school/self-service/parent/documents | apps/web/src/app/api/v1/school/self-service/parent/documents/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/attendance/detail | apps/web/src/app/api/v1/school/self-service/parent/attendance/detail/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/calendar | apps/web/src/app/api/v1/school/self-service/parent/calendar/route.ts | — |
+| API | GET, POST | /api/v1/school/self-service/parent/documents | apps/web/src/app/api/v1/school/self-service/parent/documents/route.ts | — |
 | API | GET | /api/v1/school/self-service/parent/documents/:fileAssetId | apps/web/src/app/api/v1/school/self-service/parent/documents/[fileAssetId]/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/documents/certificates/:certId/pdf | apps/web/src/app/api/v1/school/self-service/parent/documents/certificates/[certId]/pdf/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/documents/id-card/pdf | apps/web/src/app/api/v1/school/self-service/parent/documents/id-card/pdf/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/examinations | apps/web/src/app/api/v1/school/self-service/parent/examinations/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/fees/structure | apps/web/src/app/api/v1/school/self-service/parent/fees/structure/route.ts | — |
 | API | GET | /api/v1/school/self-service/parent/homework | apps/web/src/app/api/v1/school/self-service/parent/homework/route.ts | — |
-| API | GET, POST | /api/v1/school/self-service/parent/leave | apps/web/src/app/api/v1/school/self-service/parent/leave/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/homework/:id | apps/web/src/app/api/v1/school/self-service/parent/homework/[id]/route.ts | — |
+| API | POST | /api/v1/school/self-service/parent/hostel/leave | apps/web/src/app/api/v1/school/self-service/parent/hostel/leave/route.ts | — |
+| API | GET, PATCH, POST | /api/v1/school/self-service/parent/leave | apps/web/src/app/api/v1/school/self-service/parent/leave/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/library | apps/web/src/app/api/v1/school/self-service/parent/library/route.ts | — |
+| API | POST | /api/v1/school/self-service/parent/library/loans/:loanId/renew | apps/web/src/app/api/v1/school/self-service/parent/library/loans/[loanId]/renew/route.ts | — |
 | API | GET, POST | /api/v1/school/self-service/parent/meetings | apps/web/src/app/api/v1/school/self-service/parent/meetings/route.ts | — |
 | API | PATCH | /api/v1/school/self-service/parent/meetings/:bookingId | apps/web/src/app/api/v1/school/self-service/parent/meetings/[bookingId]/route.ts | — |
+| API | GET, POST | /api/v1/school/self-service/parent/messages | apps/web/src/app/api/v1/school/self-service/parent/messages/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/messages/:conversationId | apps/web/src/app/api/v1/school/self-service/parent/messages/[conversationId]/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/profile | apps/web/src/app/api/v1/school/self-service/parent/profile/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/report-cards | apps/web/src/app/api/v1/school/self-service/parent/report-cards/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/report-cards/:id/pdf | apps/web/src/app/api/v1/school/self-service/parent/report-cards/[id]/pdf/route.ts | — |
 | API | GET | /api/v1/school/self-service/parent/results | apps/web/src/app/api/v1/school/self-service/parent/results/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/timetable | apps/web/src/app/api/v1/school/self-service/parent/timetable/route.ts | — |
+| API | GET | /api/v1/school/self-service/parent/transport-hostel | apps/web/src/app/api/v1/school/self-service/parent/transport-hostel/route.ts | — |
 | API | GET, POST | /api/v1/school/self-service/requests | apps/web/src/app/api/v1/school/self-service/requests/route.ts | — |
 | API | GET, PATCH | /api/v1/school/self-service/requests/review | apps/web/src/app/api/v1/school/self-service/requests/review/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/academics | apps/web/src/app/api/v1/school/self-service/student/academics/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/attendance | apps/web/src/app/api/v1/school/self-service/student/attendance/route.ts | — |
+| API | POST | /api/v1/school/self-service/student/attendance/correction | apps/web/src/app/api/v1/school/self-service/student/attendance/correction/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/certificates/:id/pdf | apps/web/src/app/api/v1/school/self-service/student/certificates/[id]/pdf/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/documents | apps/web/src/app/api/v1/school/self-service/student/documents/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/documents/:fileAssetId | apps/web/src/app/api/v1/school/self-service/student/documents/[fileAssetId]/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/examinations | apps/web/src/app/api/v1/school/self-service/student/examinations/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/examinations/admit-cards/:id/pdf | apps/web/src/app/api/v1/school/self-service/student/examinations/admit-cards/[id]/pdf/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/fees | apps/web/src/app/api/v1/school/self-service/student/fees/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/homework | apps/web/src/app/api/v1/school/self-service/student/homework/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/homework/attachments/:fileAssetId | apps/web/src/app/api/v1/school/self-service/student/homework/attachments/[fileAssetId]/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/id-card | apps/web/src/app/api/v1/school/self-service/student/id-card/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/id-card/pdf | apps/web/src/app/api/v1/school/self-service/student/id-card/pdf/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/lessons/:lessonId | apps/web/src/app/api/v1/school/self-service/student/lessons/[lessonId]/route.ts | — |
+| API | POST | /api/v1/school/self-service/student/library/loans/:loanId/renew | apps/web/src/app/api/v1/school/self-service/student/library/loans/[loanId]/renew/route.ts | — |
+| API | POST | /api/v1/school/self-service/student/library/reserve | apps/web/src/app/api/v1/school/self-service/student/library/reserve/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/notices | apps/web/src/app/api/v1/school/self-service/student/notices/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/photo | apps/web/src/app/api/v1/school/self-service/student/photo/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/profile | apps/web/src/app/api/v1/school/self-service/student/profile/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/quizzes | apps/web/src/app/api/v1/school/self-service/student/quizzes/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/quizzes/attempts/:attemptId/result | apps/web/src/app/api/v1/school/self-service/student/quizzes/attempts/[attemptId]/result/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/report-cards | apps/web/src/app/api/v1/school/self-service/student/report-cards/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/report-cards/:id/pdf | apps/web/src/app/api/v1/school/self-service/student/report-cards/[id]/pdf/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/results | apps/web/src/app/api/v1/school/self-service/student/results/route.ts | — |
+| API | GET | /api/v1/school/self-service/student/school-logo | apps/web/src/app/api/v1/school/self-service/student/school-logo/route.ts | — |
 | API | GET | /api/v1/school/self-service/student/timetable | apps/web/src/app/api/v1/school/self-service/student/timetable/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/analytics | apps/web/src/app/api/v1/school/self-service/teacher/analytics/route.ts | — |
+| API | GET, POST | /api/v1/school/self-service/teacher/announcements | apps/web/src/app/api/v1/school/self-service/teacher/announcements/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/attendance/history | apps/web/src/app/api/v1/school/self-service/teacher/attendance/history/route.ts | — |
+| API | GET, PATCH, POST | /api/v1/school/self-service/teacher/class-teacher | apps/web/src/app/api/v1/school/self-service/teacher/class-teacher/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/classes | apps/web/src/app/api/v1/school/self-service/teacher/classes/route.ts | — |
 | API | GET, POST | /api/v1/school/self-service/teacher/lesson-plans | apps/web/src/app/api/v1/school/self-service/teacher/lesson-plans/route.ts | — |
 | API | POST | /api/v1/school/self-service/teacher/lesson-plans/:id/review | apps/web/src/app/api/v1/school/self-service/teacher/lesson-plans/[id]/review/route.ts | — |
 | API | GET | /api/v1/school/self-service/teacher/marks/:examinationId | apps/web/src/app/api/v1/school/self-service/teacher/marks/[examinationId]/route.ts | — |
 | API | POST | /api/v1/school/self-service/teacher/marks/:examinationId/bulk | apps/web/src/app/api/v1/school/self-service/teacher/marks/[examinationId]/bulk/route.ts | — |
 | API | GET | /api/v1/school/self-service/teacher/marks/examinations | apps/web/src/app/api/v1/school/self-service/teacher/marks/examinations/route.ts | — |
 | API | GET, PATCH | /api/v1/school/self-service/teacher/meetings | apps/web/src/app/api/v1/school/self-service/teacher/meetings/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/messages | apps/web/src/app/api/v1/school/self-service/teacher/messages/route.ts | — |
+| API | GET, POST | /api/v1/school/self-service/teacher/messages/:conversationId | apps/web/src/app/api/v1/school/self-service/teacher/messages/[conversationId]/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/schedule | apps/web/src/app/api/v1/school/self-service/teacher/schedule/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/students | apps/web/src/app/api/v1/school/self-service/teacher/students/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/students/:id | apps/web/src/app/api/v1/school/self-service/teacher/students/[id]/route.ts | — |
+| API | GET | /api/v1/school/self-service/teacher/tasks | apps/web/src/app/api/v1/school/self-service/teacher/tasks/route.ts | — |
 | API | GET, PATCH, POST | /api/v1/school/settings/academic-sessions | apps/web/src/app/api/v1/school/settings/academic-sessions/route.ts | — |
 | API | GET, POST | /api/v1/school/settings/branches | apps/web/src/app/api/v1/school/settings/branches/route.ts | — |
 | API | GET, PATCH | /api/v1/school/settings/mobile | apps/web/src/app/api/v1/school/settings/mobile/route.ts | — |
@@ -788,13 +881,16 @@ Generated from the current source tree. A route entry records a source file and 
 | API | PATCH | /api/v1/school/website/footer | apps/web/src/app/api/v1/school/website/footer/route.ts | — |
 | API | PATCH | /api/v1/school/website/header | apps/web/src/app/api/v1/school/website/header/route.ts | — |
 | API | GET, POST | /api/v1/school/website/media | apps/web/src/app/api/v1/school/website/media/route.ts | — |
-| API | DELETE, PATCH | /api/v1/school/website/media/:assetId | apps/web/src/app/api/v1/school/website/media/[assetId]/route.ts | — |
+| API | DELETE, PATCH, PUT | /api/v1/school/website/media/:assetId | apps/web/src/app/api/v1/school/website/media/[assetId]/route.ts | — |
 | API | PATCH | /api/v1/school/website/navigation | apps/web/src/app/api/v1/school/website/navigation/route.ts | — |
+| API | GET, POST | /api/v1/school/website/overview | apps/web/src/app/api/v1/school/website/overview/route.ts | — |
 | API | GET, POST | /api/v1/school/website/pages | apps/web/src/app/api/v1/school/website/pages/route.ts | — |
 | API | PATCH | /api/v1/school/website/pages/:pageId | apps/web/src/app/api/v1/school/website/pages/[pageId]/route.ts | — |
+| API | POST | /api/v1/school/website/pages/manage | apps/web/src/app/api/v1/school/website/pages/manage/route.ts | — |
 | API | POST | /api/v1/school/website/preview | apps/web/src/app/api/v1/school/website/preview/route.ts | — |
 | API | DELETE | /api/v1/school/website/preview/:tokenId | apps/web/src/app/api/v1/school/website/preview/[tokenId]/route.ts | — |
 | API | POST | /api/v1/school/website/releases | apps/web/src/app/api/v1/school/website/releases/route.ts | — |
+| API | GET, PATCH, POST | /api/v1/school/website/setup | apps/web/src/app/api/v1/school/website/setup/route.ts | — |
 | API | PATCH | /api/v1/school/website/theme | apps/web/src/app/api/v1/school/website/theme/route.ts | — |
 | API | GET, PATCH | /api/v1/school/workspace | apps/web/src/app/api/v1/school/workspace/route.ts | — |
 | API | POST | /api/v1/school/workspace/switch-branch | apps/web/src/app/api/v1/school/workspace/switch-branch/route.ts | — |
@@ -862,8 +958,11 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /dev/examinations | apps/web/src/app/dev/examinations/page.tsx | — |
 | PAGE | GET | /dev/finance | apps/web/src/app/dev/finance/page.tsx | — |
 | PAGE | GET | /dev/hrms | apps/web/src/app/dev/hrms/page.tsx | — |
+| PAGE | GET | /dev/librarian-portal | apps/web/src/app/dev/librarian-portal/page.tsx | — |
 | PAGE | GET | /dev/lms | apps/web/src/app/dev/lms/page.tsx | — |
+| PAGE | GET | /dev/parent-portal | apps/web/src/app/dev/parent-portal/page.tsx | — |
 | PAGE | GET | /dev/school-dashboard | apps/web/src/app/dev/school-dashboard/page.tsx | — |
+| PAGE | GET | /dev/student-portal | apps/web/src/app/dev/student-portal/page.tsx | — |
 | PAGE | GET | /dev/students | apps/web/src/app/dev/students/page.tsx | — |
 | PAGE | GET | /dev/ui | apps/web/src/app/dev/ui/page.tsx | — |
 | PAGE | GET | /dev/ui/charts | apps/web/src/app/dev/ui/charts/page.tsx | — |
@@ -1109,12 +1208,22 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /portal/leave | apps/web/src/app/(portal)/portal/leave/page.tsx | (portal) |
 | PAGE | GET | /portal/leave/apply | apps/web/src/app/(portal)/portal/leave/apply/page.tsx | (portal) |
 | PAGE | GET | /portal/library | apps/web/src/app/(portal)/portal/library/page.tsx | (portal) |
+| PAGE | GET | /portal/library/acquisition | apps/web/src/app/(portal)/portal/library/acquisition/page.tsx | (portal) |
+| PAGE | GET | /portal/library/barcodes | apps/web/src/app/(portal)/portal/library/barcodes/page.tsx | (portal) |
 | PAGE | GET | /portal/library/catalog | apps/web/src/app/(portal)/portal/library/catalog/page.tsx | (portal) |
+| PAGE | GET | /portal/library/catalog/:titleId | apps/web/src/app/(portal)/portal/library/catalog/[titleId]/page.tsx | (portal) |
+| PAGE | GET | /portal/library/categories | apps/web/src/app/(portal)/portal/library/categories/page.tsx | (portal) |
 | PAGE | GET | /portal/library/copies | apps/web/src/app/(portal)/portal/library/copies/page.tsx | (portal) |
+| PAGE | GET | /portal/library/fines | apps/web/src/app/(portal)/portal/library/fines/page.tsx | (portal) |
 | PAGE | GET | /portal/library/issue | apps/web/src/app/(portal)/portal/library/issue/page.tsx | (portal) |
+| PAGE | GET | /portal/library/locations | apps/web/src/app/(portal)/portal/library/locations/page.tsx | (portal) |
+| PAGE | GET | /portal/library/lost-damaged | apps/web/src/app/(portal)/portal/library/lost-damaged/page.tsx | (portal) |
 | PAGE | GET | /portal/library/members | apps/web/src/app/(portal)/portal/library/members/page.tsx | (portal) |
+| PAGE | GET | /portal/library/overdue | apps/web/src/app/(portal)/portal/library/overdue/page.tsx | (portal) |
 | PAGE | GET | /portal/library/policies | apps/web/src/app/(portal)/portal/library/policies/page.tsx | (portal) |
+| PAGE | GET | /portal/library/reports | apps/web/src/app/(portal)/portal/library/reports/page.tsx | (portal) |
 | PAGE | GET | /portal/library/reservations | apps/web/src/app/(portal)/portal/library/reservations/page.tsx | (portal) |
+| PAGE | GET | /portal/library/stock-verification | apps/web/src/app/(portal)/portal/library/stock-verification/page.tsx | (portal) |
 | PAGE | GET | /portal/lms | apps/web/src/app/(portal)/portal/lms/page.tsx | (portal) |
 | PAGE | GET | /portal/lms/analytics | apps/web/src/app/(portal)/portal/lms/analytics/page.tsx | (portal) |
 | PAGE | GET | /portal/lms/assignments | apps/web/src/app/(portal)/portal/lms/assignments/page.tsx | (portal) |
@@ -1145,12 +1254,27 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /portal/outstanding-fees | apps/web/src/app/(portal)/portal/outstanding-fees/page.tsx | (portal) |
 | PAGE | GET | /portal/parent | apps/web/src/app/(self-service)/portal/parent/page.tsx | (self-service) |
 | PAGE | GET | /portal/parent/academics | apps/web/src/app/(self-service)/portal/parent/academics/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/announcements | apps/web/src/app/(self-service)/portal/parent/announcements/page.tsx | (self-service) |
 | PAGE | GET | /portal/parent/attendance | apps/web/src/app/(self-service)/portal/parent/attendance/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/calendar | apps/web/src/app/(self-service)/portal/parent/calendar/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/children | apps/web/src/app/(self-service)/portal/parent/children/page.tsx | (self-service) |
 | PAGE | GET | /portal/parent/documents | apps/web/src/app/(self-service)/portal/parent/documents/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/examinations | apps/web/src/app/(self-service)/portal/parent/examinations/page.tsx | (self-service) |
 | PAGE | GET | /portal/parent/fees | apps/web/src/app/(self-service)/portal/parent/fees/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/help | apps/web/src/app/(self-service)/portal/parent/help/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/homework | apps/web/src/app/(self-service)/portal/parent/homework/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/hostel | apps/web/src/app/(self-service)/portal/parent/hostel/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/learning | apps/web/src/app/(self-service)/portal/parent/learning/page.tsx | (self-service) |
 | PAGE | GET | /portal/parent/leave | apps/web/src/app/(self-service)/portal/parent/leave/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/library | apps/web/src/app/(self-service)/portal/parent/library/page.tsx | (self-service) |
 | PAGE | GET | /portal/parent/meetings | apps/web/src/app/(self-service)/portal/parent/meetings/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/messages | apps/web/src/app/(self-service)/portal/parent/messages/page.tsx | (self-service) |
 | PAGE | GET | /portal/parent/payments | apps/web/src/app/(self-service)/portal/parent/payments/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/profile | apps/web/src/app/(self-service)/portal/parent/profile/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/settings | apps/web/src/app/(self-service)/portal/parent/settings/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/subjects | apps/web/src/app/(self-service)/portal/parent/subjects/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/timetable | apps/web/src/app/(self-service)/portal/parent/timetable/page.tsx | (self-service) |
+| PAGE | GET | /portal/parent/transport | apps/web/src/app/(self-service)/portal/parent/transport/page.tsx | (self-service) |
 | PAGE | GET | /portal/payroll | apps/web/src/app/(portal)/portal/payroll/page.tsx | (portal) |
 | PAGE | GET | /portal/payroll/adjustments | apps/web/src/app/(portal)/portal/payroll/adjustments/page.tsx | (portal) |
 | PAGE | GET | /portal/payroll/advances | apps/web/src/app/(portal)/portal/payroll/advances/page.tsx | (portal) |
@@ -1203,13 +1327,24 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /portal/staff/requests | apps/web/src/app/(self-service)/portal/staff/requests/page.tsx | (self-service) |
 | PAGE | GET | /portal/student | apps/web/src/app/(self-service)/portal/student/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/attendance | apps/web/src/app/(self-service)/portal/student/attendance/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/calendar | apps/web/src/app/(self-service)/portal/student/calendar/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/documents | apps/web/src/app/(self-service)/portal/student/documents/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/examinations | apps/web/src/app/(self-service)/portal/student/examinations/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/fees | apps/web/src/app/(self-service)/portal/student/fees/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/help | apps/web/src/app/(self-service)/portal/student/help/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/homework | apps/web/src/app/(self-service)/portal/student/homework/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/hostel | apps/web/src/app/(self-service)/portal/student/hostel/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/learning | apps/web/src/app/(self-service)/portal/student/learning/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/learning/lessons/:lessonId | apps/web/src/app/(self-service)/portal/student/learning/lessons/[lessonId]/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/library | apps/web/src/app/(self-service)/portal/student/library/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/profile | apps/web/src/app/(self-service)/portal/student/profile/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/quizzes | apps/web/src/app/(self-service)/portal/student/quizzes/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/results | apps/web/src/app/(self-service)/portal/student/results/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/settings | apps/web/src/app/(self-service)/portal/student/settings/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/subjects | apps/web/src/app/(self-service)/portal/student/subjects/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/subjects/:subjectId | apps/web/src/app/(self-service)/portal/student/subjects/[subjectId]/page.tsx | (self-service) |
 | PAGE | GET | /portal/student/timetable | apps/web/src/app/(self-service)/portal/student/timetable/page.tsx | (self-service) |
+| PAGE | GET | /portal/student/transport | apps/web/src/app/(self-service)/portal/student/transport/page.tsx | (self-service) |
 | PAGE | GET | /portal/students | apps/web/src/app/(portal)/portal/students/page.tsx | (portal) |
 | PAGE | GET | /portal/students/:studentId | apps/web/src/app/(portal)/portal/students/[studentId]/page.tsx | (portal) |
 | PAGE | GET | /portal/students/:studentId/edit | apps/web/src/app/(portal)/portal/students/[studentId]/edit/page.tsx | (portal) |
@@ -1249,12 +1384,14 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /portal/website/builder | apps/web/src/app/(portal)/portal/website/builder/page.tsx | (portal) |
 | PAGE | GET | /portal/website/builder/:pageId | apps/web/src/app/(portal)/portal/website/builder/[pageId]/page.tsx | (portal) |
 | PAGE | GET | /portal/website/cms/*section? | apps/web/src/app/(portal)/portal/website/cms/[[...section]]/page.tsx | (portal) |
+| PAGE | GET | /portal/website/domains | apps/web/src/app/(portal)/portal/website/domains/page.tsx | (portal) |
 | PAGE | GET | /portal/website/media | apps/web/src/app/(portal)/portal/website/media/page.tsx | (portal) |
 | PAGE | GET | /portal/website/navigation | apps/web/src/app/(portal)/portal/website/navigation/page.tsx | (portal) |
 | PAGE | GET | /portal/website/pages | apps/web/src/app/(portal)/portal/website/pages/page.tsx | (portal) |
 | PAGE | GET | /portal/website/preview | apps/web/src/app/(portal)/portal/website/preview/page.tsx | (portal) |
 | PAGE | GET | /portal/website/publishing | apps/web/src/app/(portal)/portal/website/publishing/page.tsx | (portal) |
 | PAGE | GET | /portal/website/seo/*slug? | apps/web/src/app/(portal)/portal/website/seo/[[...slug]]/page.tsx | (portal) |
+| PAGE | GET | /portal/website/setup | apps/web/src/app/(portal)/portal/website/setup/page.tsx | (portal) |
 | PAGE | GET | /portal/website/templates | apps/web/src/app/(portal)/portal/website/templates/page.tsx | (portal) |
 | PAGE | GET | /portal/website/versions/*slug? | apps/web/src/app/(portal)/portal/website/versions/[[...slug]]/page.tsx | (portal) |
 | PAGE | GET | /preview/website/:token | apps/web/src/app/preview/website/[token]/page.tsx | — |
@@ -1316,12 +1453,14 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /website/builder | apps/web/src/app/(portal)/website/builder/page.tsx | (portal) |
 | PAGE | GET | /website/builder/:pageId | apps/web/src/app/(portal)/website/builder/[pageId]/page.tsx | (portal) |
 | PAGE | GET | /website/cms/*section? | apps/web/src/app/(portal)/website/cms/[[...section]]/page.tsx | (portal) |
+| PAGE | GET | /website/domains | apps/web/src/app/(portal)/website/domains/page.tsx | (portal) |
 | PAGE | GET | /website/media | apps/web/src/app/(portal)/website/media/page.tsx | (portal) |
 | PAGE | GET | /website/navigation | apps/web/src/app/(portal)/website/navigation/page.tsx | (portal) |
 | PAGE | GET | /website/pages | apps/web/src/app/(portal)/website/pages/page.tsx | (portal) |
 | PAGE | GET | /website/preview | apps/web/src/app/(portal)/website/preview/page.tsx | (portal) |
 | PAGE | GET | /website/publishing | apps/web/src/app/(portal)/website/publishing/page.tsx | (portal) |
 | PAGE | GET | /website/seo/*slug? | apps/web/src/app/(portal)/website/seo/[[...slug]]/page.tsx | (portal) |
+| PAGE | GET | /website/setup | apps/web/src/app/(portal)/website/setup/page.tsx | (portal) |
 | PAGE | GET | /website/templates | apps/web/src/app/(portal)/website/templates/page.tsx | (portal) |
 | PAGE | GET | /website/versions/*slug? | apps/web/src/app/(portal)/website/versions/[[...slug]]/page.tsx | (portal) |
 

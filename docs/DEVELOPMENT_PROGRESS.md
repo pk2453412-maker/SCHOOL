@@ -1,5 +1,11 @@
 # Development progress
 
+## Librarian Portal Phase 4 verification update
+
+**Status:** PARTIAL, release readiness NOT READY. Current source checks passed 49 focused Librarian tests in 8 files and 98 mobile tests in 23 files. Mobile and library TypeScript checks and targeted changed-file web lint passed. A source-derived matrix now lists 17 Librarian website routes, 31 library API routes, 11 mobile screens and 204 control candidates. The dashboard “today” count now uses the school's configured timezone and has a regression test.
+
+Current authenticated ERP/browser verification is blocked because the guarded QA Compose setup could not connect to Docker Desktop Engine. It stopped before migrations and seeding. Android/iPhone hardware verification is unavailable, and the full web typecheck exceeded a 1,400 MB heap cap. See [current Phase 4 evidence](librarian-portal-v2/phase-4/CURRENT_RUN_EVIDENCE.md) and the [Phase 4 release gate](librarian-portal-v2/phase-4/23_PRODUCTION_RELEASE_GATE_REPORT.md).
+
 ## Phase 3 — Visual, responsive, and document QA
 
 **Status:** QA tooling and isolated fictional student-document output are implemented; Phase 3 acceptance is blocked pending isolated app/browser verification and route/role/document coverage.

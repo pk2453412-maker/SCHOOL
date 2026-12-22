@@ -1,0 +1,13 @@
+2:29:40 am [vite] (client) [optimizer] bundling dependencies...
+2:30:42 am [vite] (client) dependency optimized: next/link
+2:30:42 am [vite] (client) [optimizer] bundling dependencies...
+page.goto: Timeout 120000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:4199/", waiting until "domcontentloaded"
+
+    at C:\Users\pk245\OneDrive\Desktop\f-school\SCHOOL\scripts\qa\hostel-phase12-responsive.mjs:82:16 {
+  log: [
+    '  - navigating to "http://127.0.0.1:4199/", waiting until "domcontentloaded"'
+  ],
+  name: 'TimeoutError'
+}

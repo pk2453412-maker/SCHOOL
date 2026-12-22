@@ -12,12 +12,31 @@ A skipped marker in a file is only a source-level indicator; consult actual test
 
 | File | Framework | Test type | Environment variables | Skip markers |
 | --- | --- | --- | --- | --- |
+| apps/mobile/src/config/environment.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/src/features/academics/attendance-submission.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/src/features/academics/marks-validation.test.ts | Vitest | UNIT | — | None detected |
 | apps/mobile/src/features/school/school-discovery.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/src/features/workspace/parent-child-query-cache.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/src/features/workspace/parent-result-summary.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-api-auth-machine.test.ts | Vitest | UNIT | — | None detected |
 | apps/mobile/tests/mobile-auth-session.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-design-system-a11y.test.tsx | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-librarian-scanning.test.ts | Vitest | UNIT | — | None detected |
 | apps/mobile/tests/mobile-offline-sync.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-parent-workflows.test.tsx | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-phase5-cross-role.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-phase5-permissions.test.ts | Vitest | PERMISSION | — | None detected |
+| apps/mobile/tests/mobile-phase6-departments.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-rbac-navigation-cache.test.ts | Vitest | PERMISSION | — | None detected |
 | apps/mobile/tests/mobile-security-isolation.test.ts | Vitest | TENANT_ISOLATION | — | None detected |
+| apps/mobile/tests/mobile-student-security.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-student-workflows.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-teacher-workflows.test.tsx | Vitest | UNIT | — | None detected |
 | apps/mobile/tests/mobile-three-schools-journeys.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/mobile-ui-states.test.tsx | Vitest | UNIT | — | None detected |
 | apps/mobile/tests/mobile-white-label-lock.test.ts | Vitest | UNIT | — | None detected |
+| apps/mobile/tests/visual/capture-screens.test.tsx | Vitest | UNIT | ARCLIVO_CAPTURE_STAGE | None detected |
+| apps/mobile/tests/visual/capture-student-phase4.test.tsx | Vitest | UNIT | ARCLIVO_CAPTURE_STAGE | None detected |
 | apps/web/src/features/marketing/tests/improvement-phase2-engines.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/features/marketing/tests/improvement-phase2-ui.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/marketing/tests/improvement-phase3-ui.test.tsx | Vitest | UNIT | — | None detected |
@@ -31,16 +50,20 @@ A skipped marker in a file is only a source-level indicator; consult actual test
 | apps/web/src/features/platform/school-provisioning-wizard.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/EmployeeSelfServiceService.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/EmployeeTasksPanel.test.tsx | Vitest | UNIT | — | None detected |
+| apps/web/src/features/self-service/LibrarianPortalPhase2.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/features/self-service/LibrarianPortalV2.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/ParentAttendancePanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/ParentDocumentsPanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/ParentFinanceCenter.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/ParentLearningPanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/ParentMeetingsPanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/ParentMeetingsService.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/features/self-service/ParentPortalV2.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/PersonalProfileService.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/ServiceRequestsPanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/StudentDocumentsPanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/StudentLearningPanel.test.tsx | Vitest | UNIT | — | None detected |
+| apps/web/src/features/self-service/StudentPortalV2.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/TeacherClassroomsPanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/TeacherHomeworkPanel.test.tsx | Vitest | UNIT | — | None detected |
 | apps/web/src/features/self-service/TeacherLessonPlansPanel.test.tsx | Vitest | UNIT | — | None detected |
@@ -53,6 +76,15 @@ A skipped marker in a file is only a source-level indicator; consult actual test
 | apps/web/src/server/mobile/mobile-core.service.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/server/platform/backup-readiness.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/server/platform/support-api-response.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/authorization-contract.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/bug-workflow.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/change-selection.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/failure-classification.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/metrics.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/profile-registry.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/sanitization.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/control-center/schedule-registry.test.ts | Vitest | UNIT | — | None detected |
+| apps/web/src/server/qa/visual/qa-visual.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/server/school/website-entitlements.test.ts | Vitest | UNIT | — | None detected |
 | apps/web/src/server/white-label/mobile-apps.service.test.ts | Vitest | UNIT | MOBILE_ASSET_ROOT, REDIS_URL, STORAGE_ROOT | None detected |
 | packages/academics/tests/academics-core.test.ts | Vitest | UNIT | — | None detected |
@@ -100,6 +132,7 @@ A skipped marker in a file is only a source-level indicator; consult actual test
 | packages/finance/src/gateways/index.test.ts | Vitest | UNIT | — | None detected |
 | packages/finance/tests/finance.test.ts | Vitest | UNIT | — | None detected |
 | packages/hrms/tests/hrms-core.test.ts | Vitest | UNIT | — | None detected |
+| packages/library/src/barcode/barcode.test.ts | Vitest | UNIT | — | None detected |
 | packages/library/tests/library-core.test.ts | Vitest | UNIT | — | None detected |
 | packages/lms/src/assignments/index.test.ts | Vitest | UNIT | — | None detected |
 | packages/lms/src/lessons/index.test.ts | Vitest | UNIT | — | None detected |
@@ -139,6 +172,7 @@ A skipped marker in a file is only a source-level indicator; consult actual test
 | packages/website-builder/tests/renderer-and-a11y.test.tsx | Vitest | UNIT | — | None detected |
 | packages/website-builder/tests/responsive-and-quality.test.tsx | Vitest | UNIT | — | None detected |
 | packages/website-builder/tests/schemas-and-security.test.ts | Vitest | UNIT | — | None detected |
+| packages/website-builder/tests/website-portal-v2.test.tsx | Vitest | UNIT | — | None detected |
 | tests/e2e/qa/application-smoke.spec.ts | Playwright | E2E | — | None detected |
 | tests/e2e/qa/foundation.spec.ts | Playwright | E2E | — | None detected |
 | tests/e2e/sales-executive/analytics.spec.ts | CDP custom harness | E2E | — | None detected |
@@ -194,5 +228,6 @@ A skipped marker in a file is only a source-level indicator; consult actual test
 | tests/qa/qa-foundation.test.ts | Vitest | UNIT | — | None detected |
 | tests/security/phase30-security-release-gates.test.ts | Vitest | PERMISSION | AUTH_SESSION_SECRET, EXAM_QR_SIGNING_SECRET, NODE_ENV | None detected |
 | tests/security/student-document-studio-security.test.ts | Vitest | PERMISSION | — | None detected |
+| tests/security/website-portal-v2.test.ts | Vitest | PERMISSION | — | None detected |
 
 Machine-readable copy: TEST_INVENTORY.json.

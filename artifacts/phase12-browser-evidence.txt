@@ -1,0 +1,14 @@
+2:34:35 am [vite] (client) Re-optimizing dependencies because vite config has changed
+2:34:41 am [vite] (client) [optimizer] bundling dependencies...
+2:35:26 am [vite] (client) [Unhandled error] ReferenceError: process is not defined
+ > ../../node_modules/.pnpm/next@16.5.1_@babel+core@7.2_871c87cac0adabceba5147ab2921e1ae/node_modules/next/dist/client/has-base-path.js:12:17
+ > node_modules/.vite/deps/rolldown-runtime-DC62tzP2.js?v=d4f33205:8:49
+ > ../../node_modules/.pnpm/next@16.5.1_@babel+core@7.2_871c87cac0adabceba5147ab2921e1ae/node_modules/next/dist/shared/lib/router/utils/is-local-url.js:12:6
+ > node_modules/.vite/deps/rolldown-runtime-DC62tzP2.js?v=d4f33205:8:49
+ > ../../node_modules/.pnpm/next@16.5.1_@babel+core@7.2_871c87cac0adabceba5147ab2921e1ae/node_modules/next/dist/client/resolve-href.js:16:6
+ > node_modules/.vite/deps/rolldown-runtime-DC62tzP2.js?v=d4f33205:8:49
+ > ../../node_modules/.pnpm/next@16.5.1_@babel+core@7.2_871c87cac0adabceba5147ab2921e1ae/node_modules/next/dist/client/link.js:27:6
+ > node_modules/.vite/deps/rolldown-runtime-DC62tzP2.js?v=d4f33205:8:49
+ > ../../node_modules/.pnpm/next@16.5.1_@babel+core@7.2_871c87cac0adabceba5147ab2921e1ae/node_modules/next/link.js:1:7
+ > node_modules/.vite/deps/rolldown-runtime-DC62tzP2.js?v=d4f33205:8:49
+

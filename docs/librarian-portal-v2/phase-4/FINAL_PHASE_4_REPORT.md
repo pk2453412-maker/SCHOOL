@@ -1,5 +1,7 @@
 # Phase 4 final verification
 
+> **Current-run update:** The latest source tests passed (49 focused Librarian tests and 98 mobile tests). A fresh QA Compose setup was blocked before migrations or seeds because Docker Desktop Engine was unavailable. See [current-run evidence](CURRENT_RUN_EVIDENCE.md) for up-to-date route, control, build, environment, and release status. Earlier results below remain historical evidence.
+
 **Phase 4 status — PARTIAL**  
 **Overall release readiness — NOT READY**
 

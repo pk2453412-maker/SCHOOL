@@ -1,0 +1,44 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 C:/Users/pk245/OneDrive/Desktop/f-school/SCHOOL
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 2 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+     Errors  2 errors
+   Start at  02:29:13
+   Duration  142.52s (transform 6.78s, setup 35.79s, import 6.34s, tests 128ms, environment 23.56s)
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files C:/Users/pk245/OneDrive/Desktop/f-school/SCHOOL/apps/web/src/features/operations/HostelWardenWorkspace.test.tsx.
+ ❯ node_modules/.pnpm/vitest@4.1.12_@types+node@2_b4499ee3e7d89a7b70a47f43761a2fa2/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:3532:94
+ ❯ runNextTicks node:internal/process/task_queues:64:5
+ ❯ listOnTimeout node:internal/timers:567:9
+ ❯ process.processTimers node:internal/timers:541:7
+ ❯ Pool.schedule node_modules/.pnpm/vitest@4.1.12_@types+node@2_b4499ee3e7d89a7b70a47f43761a2fa2/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:3532:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/.pnpm/vitest@4.1.12_@types+node@2_b4499ee3e7d89a7b70a47f43761a2fa2/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:3108:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files C:/Users/pk245/OneDrive/Desktop/f-school/SCHOOL/tests/qa/phase12-hostel-backend.test.ts.
+ ❯ node_modules/.pnpm/vitest@4.1.12_@types+node@2_b4499ee3e7d89a7b70a47f43761a2fa2/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:3532:94
+ ❯ Pool.schedule node_modules/.pnpm/vitest@4.1.12_@types+node@2_b4499ee3e7d89a7b70a47f43761a2fa2/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:3532:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/.pnpm/vitest@4.1.12_@types+node@2_b4499ee3e7d89a7b70a47f43761a2fa2/node_modules/vitest/dist/chunks/cli-api.B0Pz1_R7.js:3108:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
