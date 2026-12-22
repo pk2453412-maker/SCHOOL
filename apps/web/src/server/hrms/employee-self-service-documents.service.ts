@@ -91,7 +91,7 @@ export async function listOwnEmployeePortalDocuments() {
       INNER JOIN "file_assets" f ON f."id" = d."file_asset_id" AND f."school_id" = d."school_id"
       WHERE d."school_id" = ${scope.schoolId}::uuid AND d."employee_id" = ${scope.employeeId}::uuid
         AND d."is_archived" = false AND f."visibility" = 'PRIVATE'::"FileVisibility"
-        AND f."status" = 'READY'::"FileStatus"
+        AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
       ORDER BY d."created_at" DESC
       LIMIT 100
     `;
@@ -124,7 +124,7 @@ export async function readOwnEmployeePortalDocument(documentId: string) {
       INNER JOIN "file_assets" f ON f."id" = d."file_asset_id" AND f."school_id" = d."school_id"
       WHERE d."id" = ${documentId}::uuid AND d."school_id" = ${scope.schoolId}::uuid
         AND d."employee_id" = ${scope.employeeId}::uuid AND d."is_archived" = false
-        AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."status" = 'READY'::"FileStatus"
+        AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
       LIMIT 1
     `;
     const file = rows[0];

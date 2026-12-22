@@ -359,7 +359,7 @@ export function TeacherMarksPanel() {
             ) : (
               <>
                 <div className="space-y-3">
-                  {workspace.roster.map((row) => {
+                  {workspace.roster.map((row, rowIndex) => {
                     const draft = drafts[row.studentId] ?? getDefaultDraft(row);
                     const marksUnavailable =
                       row.isLocked || draft.attendanceStatus !== "PRESENT" || saving;
@@ -410,8 +410,20 @@ export function TeacherMarksPanel() {
                             min={0}
                             max={activeComponent ? Number(activeComponent.maxMarks) : undefined}
                             step="0.01"
+                            data-marks-row-index={rowIndex}
                             value={draft.obtainedMarks}
                             disabled={marksUnavailable}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                event.preventDefault();
+                                const delta = event.key === "ArrowUp" ? -1 : 1;
+                                const next = document.querySelector<HTMLInputElement>(
+                                  `input[data-marks-row-index="${rowIndex + delta}"]:not(:disabled)`,
+                                );
+                                next?.focus();
+                                next?.select();
+                              }
+                            }}
                             onChange={(event) =>
                               updateDraft(row.studentId, { obtainedMarks: event.target.value })
                             }

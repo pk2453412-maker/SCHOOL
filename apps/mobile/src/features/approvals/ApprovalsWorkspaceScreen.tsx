@@ -34,6 +34,12 @@ interface LeaveAppRow {
   id: string;
   applicantKind?: string;
   applicantName?: string | null;
+  leaveType?: { code?: string; name?: string } | null;
+  employee?: { employeeCode?: string; displayName?: string } | null;
+  student?: { admissionNumber?: string; preferredDisplayName?: string } | null;
+  approvals?: Array<{ stepOrder: number; decision?: string | null; comments?: string | null }>;
+  currentStep?: number;
+  totalSteps?: number;
   startDate: string;
   endDate: string;
   generalReason?: string | null;
@@ -62,7 +68,7 @@ interface PendingTaskRow {
 
 const PENDING_LEAVE_STATUSES = new Set(["PENDING_APPROVAL", "SUBMITTED", "PENDING"]);
 
-export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL" }) {
+export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL" | "VICE_PRINCIPAL" }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { spacing } = useAppTheme();
@@ -77,7 +83,7 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
   const [pendingConfirm, setPendingConfirm] = useState<{
     kind: "LEAVE" | "ATTENDANCE_CORRECTION";
     id: string;
-    action: "APPROVE" | "REJECT";
+    action: "APPROVE" | "REJECT" | "REQUEST_CHANGES";
     label: string;
     remarks?: string;
   } | null>(null);
@@ -89,6 +95,7 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
     requester: string;
     dateLabel: string;
     status: string;
+    stageLabel?: string;
     summary: string;
     canDecide: boolean;
   } | null>(null);
@@ -124,18 +131,32 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
     mutationFn: async (target: NonNullable<typeof pendingConfirm>) => {
       const cleanRemarks = target.remarks?.trim();
       if (target.kind === "LEAVE") {
-        return mobileApi.post(`/api/v1/school/leave/applications/${target.id}/decide`, {
+        return mobileApi.post<{
+          substituteRequirements?: Array<{ date: string; startTime: string; endTime: string }>;
+        }>(`/api/v1/school/leave/applications/${target.id}/decide`, {
           action: target.action,
           ...(cleanRemarks ? { comments: cleanRemarks } : {}),
         });
       }
-      return mobileApi.post(`/api/v1/school/attendance/corrections/${target.id}/decide`, {
-        action: target.action,
-        ...(cleanRemarks ? { reviewNotes: cleanRemarks } : {}),
-      });
+      return mobileApi.post<{ substituteRequirements?: never }>(
+        `/api/v1/school/attendance/corrections/${target.id}/decide`,
+        {
+          action: target.action,
+          ...(cleanRemarks ? { reviewNotes: cleanRemarks } : {}),
+        },
+      );
     },
-    onSuccess: () => {
-      setNotice({ text: "Decision recorded.", tone: "success" });
+    onSuccess: (res) => {
+      const subsCount = Array.isArray(res?.substituteRequirements)
+        ? res.substituteRequirements.length
+        : 0;
+      setNotice({
+        text:
+          subsCount > 0
+            ? `Decision recorded. ${subsCount} timetable slot(s) need substitute coverage.`
+            : "Decision recorded.",
+        tone: "success",
+      });
       setPendingConfirm(null);
       setSelectedDetail(null);
       setRemarksInput("");
@@ -144,6 +165,7 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
       void queryClient.invalidateQueries({ queryKey: ["leadership-tasks-inbox"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["principal-dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["vp-dashboard"] });
     },
     onError: (err) => {
       setNotice({ text: t(toConciseErrorMessage(err, "Could not process approval.")), tone: "error" });
@@ -156,7 +178,9 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
     // Filter out raw leave/correction duplicates shown with inline decision buttons above, and hide subscription tasks from Principal
     return raw.filter((item) => {
       if (item.category === "LEAVE_APPROVAL") return false;
-      if (mode === "PRINCIPAL" && item.category === "SUBSCRIPTION_RENEWAL") return false;
+      if ((mode === "PRINCIPAL" || mode === "VICE_PRINCIPAL") && item.category === "SUBSCRIPTION_RENEWAL") {
+        return false;
+      }
       return true;
     });
   }, [tasksQ.data, mode]);
@@ -282,60 +306,74 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
             <Toast message={t(toConciseErrorMessage(correctionsQ.error))} tone="warning" />
           ) : null}
 
-          {leaves.map((l) => (
-            <ApprovalCard
-              key={l.id}
-              category={l.applicantKind === "STUDENT" ? "Student Leave" : "Employee Leave"}
-              title={l.applicantName ?? `${l.applicantKind ?? "Member"} Leave`}
-              requesterName={`${l.startDate.slice(0, 10)} – ${l.endDate.slice(0, 10)}`}
-              submittedAt={l.status}
-              summary={l.generalReason ?? ""}
-              busy={executeDecision.isPending}
-              onPress={() => {
-                setRemarksInput("");
-                setSelectedDetail({
-                  kind: "LEAVE",
-                  id: l.id,
-                  category: l.applicantKind === "STUDENT" ? "Student Leave" : "Employee Leave",
-                  title: l.applicantName ?? `${l.applicantKind ?? "Member"} Leave`,
-                  requester: l.applicantName ?? l.applicantKind ?? "Member",
-                  dateLabel: `${l.startDate.slice(0, 10)} to ${l.endDate.slice(0, 10)}`,
-                  status: l.status,
-                  summary: l.generalReason ?? "No extra remarks provided.",
-                  canDecide: statusTab === "PENDING" && caps.canDecideLeave,
-                });
-              }}
-              onApprove={
-                statusTab === "PENDING" && caps.canDecideLeave
-                  ? () =>
-                      setPendingConfirm({
-                        kind: "LEAVE",
-                        id: l.id,
-                        action: "APPROVE",
-                        label: `Approve leave for ${l.startDate.slice(0, 10)} to ${l.endDate.slice(0, 10)}?`,
-                      })
-                  : undefined
-              }
-              onReject={
-                statusTab === "PENDING" && caps.canDecideLeave
-                  ? () => {
-                      setRemarksInput("");
-                      setSelectedDetail({
-                        kind: "LEAVE",
-                        id: l.id,
-                        category: l.applicantKind === "STUDENT" ? "Student Leave" : "Employee Leave",
-                        title: l.applicantName ?? `${l.applicantKind ?? "Member"} Leave`,
-                        requester: l.applicantName ?? l.applicantKind ?? "Member",
-                        dateLabel: `${l.startDate.slice(0, 10)} to ${l.endDate.slice(0, 10)}`,
-                        status: l.status,
-                        summary: l.generalReason ?? "No extra remarks provided.",
-                        canDecide: true,
-                      });
-                    }
-                  : undefined
-              }
-            />
-          ))}
+          {leaves.map((l) => {
+            const personName =
+              l.applicantName ??
+              l.employee?.displayName ??
+              l.student?.preferredDisplayName ??
+              `${l.applicantKind ?? "Member"} Leave`;
+            const leaveTitle = l.leaveType?.name ? `${personName} • ${l.leaveType.name}` : personName;
+            const stageLabel =
+              typeof l.currentStep === "number" && typeof l.totalSteps === "number"
+                ? `Step ${l.currentStep} of ${l.totalSteps}`
+                : undefined;
+            return (
+              <ApprovalCard
+                key={l.id}
+                category={l.applicantKind === "STUDENT" ? "Student Leave" : "Employee Leave"}
+                title={leaveTitle}
+                requesterName={`${l.startDate.slice(0, 10)} – ${l.endDate.slice(0, 10)}`}
+                submittedAt={stageLabel ? `${l.status} • ${stageLabel}` : l.status}
+                summary={l.generalReason ?? ""}
+                busy={executeDecision.isPending}
+                onPress={() => {
+                  setRemarksInput("");
+                  setSelectedDetail({
+                    kind: "LEAVE",
+                    id: l.id,
+                    category: l.applicantKind === "STUDENT" ? "Student Leave" : "Employee Leave",
+                    title: leaveTitle,
+                    requester: personName,
+                    dateLabel: `${l.startDate.slice(0, 10)} to ${l.endDate.slice(0, 10)}`,
+                    status: l.status,
+                    stageLabel,
+                    summary: l.generalReason ?? "No extra remarks provided.",
+                    canDecide: statusTab === "PENDING" && caps.canDecideLeave,
+                  });
+                }}
+                onApprove={
+                  statusTab === "PENDING" && caps.canDecideLeave
+                    ? () =>
+                        setPendingConfirm({
+                          kind: "LEAVE",
+                          id: l.id,
+                          action: "APPROVE",
+                          label: `Approve leave for ${l.startDate.slice(0, 10)} to ${l.endDate.slice(0, 10)}?`,
+                        })
+                    : undefined
+                }
+                onReject={
+                  statusTab === "PENDING" && caps.canDecideLeave
+                    ? () => {
+                        setRemarksInput("");
+                        setSelectedDetail({
+                          kind: "LEAVE",
+                          id: l.id,
+                          category: l.applicantKind === "STUDENT" ? "Student Leave" : "Employee Leave",
+                          title: leaveTitle,
+                          requester: personName,
+                          dateLabel: `${l.startDate.slice(0, 10)} to ${l.endDate.slice(0, 10)}`,
+                          status: l.status,
+                          stageLabel,
+                          summary: l.generalReason ?? "No extra remarks provided.",
+                          canDecide: true,
+                        });
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
 
           {corrections.map((c) => (
             <ApprovalCard
@@ -425,7 +463,14 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
             </View>
             <SurfaceGroup>
               <ListRow title="Requester" subtitle={selectedDetail.requester} showDivider />
-              <ListRow title="Period / Date" subtitle={selectedDetail.dateLabel} />
+              <ListRow
+                title="Period / Date"
+                subtitle={selectedDetail.dateLabel}
+                showDivider={Boolean(selectedDetail.stageLabel)}
+              />
+              {selectedDetail.stageLabel ? (
+                <ListRow title="Approval Stage" subtitle={selectedDetail.stageLabel} showDivider={false} />
+              ) : null}
             </SurfaceGroup>
             <View style={{ gap: spacing.xs }}>
               <AppText variant="meta" tone="secondary">
@@ -479,6 +524,26 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
                     />
                   </View>
                 </View>
+                {selectedDetail.kind === "LEAVE" && mode === "VICE_PRINCIPAL" ? (
+                  <AppButton
+                    label="Request Revision"
+                    variant="outline"
+                    disabled={executeDecision.isPending}
+                    onPress={() => {
+                      if (!remarksInput.trim()) {
+                        setNotice({ text: "Enter revision comments first.", tone: "error" });
+                        return;
+                      }
+                      setPendingConfirm({
+                        kind: "LEAVE",
+                        id: selectedDetail.id,
+                        action: "REQUEST_CHANGES",
+                        label: `Return "${selectedDetail.title}" for revision?`,
+                        remarks: remarksInput,
+                      });
+                    }}
+                  />
+                ) : null}
               </View>
             ) : null}
           </View>

@@ -581,12 +581,12 @@ async function main(): Promise<void> {
         select: { id: true, key: true },
       });
       const roleIdByKey = new Map(roles.map((r) => [r.key, r.id]));
-
       for (const acc of provisionedAccounts) {
         await tx.$executeRaw`SELECT set_config('app.current_actor_id', ${acc.userId}, true)`;
         for (const roleKey of acc.persona.roleKeys) {
           const roleId = roleIdByKey.get(roleKey);
           if (!roleId) continue;
+
           const exists = await tx.schoolRoleAssignment.findFirst({
             where: {
               schoolId: school.id,

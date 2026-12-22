@@ -1,19 +1,30 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { AppState } from "react-native";
 import { Tabs } from "expo-router";
-import { BarChart3, CheckSquare, Home, Menu, Users } from "lucide-react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { CheckSquare, Home, Layers, Menu, Users } from "lucide-react-native";
 import { TAB_ICON_STROKE, useMobileTabScreenOptions } from "@/design-system/layouts/AppBar";
-import { useAppLocale } from "@/localization/i18n";
+import { invalidateAdmin } from "@/features/admin/admin-api";
+import { useAdminLocale } from "@/features/admin/admin-locale";
 import { WorkspaceRouteGuard } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 
 export default function AdminTabsLayout() {
-  const { t } = useAppLocale();
+  const { t } = useAdminLocale();
   const caps = useMobileCapabilities();
+  const queryClient = useQueryClient();
   const screenOptions = useMobileTabScreenOptions();
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") invalidateAdmin(queryClient);
+    });
+    return () => sub.remove();
+  }, [queryClient]);
 
   return (
     <WorkspaceRouteGuard group="ADMIN">
-      <Tabs screenOptions={screenOptions}>
+      <Tabs backBehavior="history" screenOptions={screenOptions}>
         <Tabs.Screen
           name="index"
           options={{
@@ -34,22 +45,21 @@ export default function AdminTabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="approvals"
+          name="manage"
           options={{
-            href: caps.canViewApprovals ? undefined : null,
-            title: t("Tasks"),
+            title: t("Manage"),
             tabBarIcon: ({ color, size }) => (
-              <CheckSquare size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
+              <Layers size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
             ),
           }}
         />
         <Tabs.Screen
-          name="reports"
+          name="approvals"
           options={{
-            href: caps.canViewReports ? undefined : null,
-            title: t("Reports"),
+            href: caps.canViewApprovals ? undefined : null,
+            title: t("Approvals"),
             tabBarIcon: ({ color, size }) => (
-              <BarChart3 size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
+              <CheckSquare size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
             ),
           }}
         />
@@ -62,6 +72,7 @@ export default function AdminTabsLayout() {
             ),
           }}
         />
+        <Tabs.Screen name="reports" options={{ href: null }} />
         <Tabs.Screen name="operations" options={{ href: null }} />
         <Tabs.Screen name="role-workspace" options={{ href: null }} />
       </Tabs>

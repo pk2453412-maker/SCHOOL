@@ -37,6 +37,7 @@ function ParentShellInner({
   const { parentContext, activeChild } = useParentContext();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -63,6 +64,17 @@ function ParentShellInner({
 
   const groups = useMemo(() => resolveParentNavigationGroups(activeChild), [activeChild]);
   const effectiveLogo = parentContext?.schoolLogoUrl ?? schoolLogoUrl;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const showFeesTab = Boolean(activeChild?.permissions.fees);
   const mobileTabs = [
@@ -108,6 +120,9 @@ function ParentShellInner({
           currentPath={currentPath}
           unreadNotificationCount={unreadNotificationCount}
           onOpenMobileMenu={() => setMobileOpen(true)}
+          groups={groups}
+          searchOpen={searchOpen}
+          onSearchOpenChange={setSearchOpen}
         />
 
         <main

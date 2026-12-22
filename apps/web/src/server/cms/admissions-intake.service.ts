@@ -508,3 +508,76 @@ export async function readPrivateCmsDocumentForStaff(assetId: string) {
     return { bytes, filename: asset.originalFilename, mimeType: asset.mimeType };
   });
 }
+
+export async function createInternalAdmissionEnquiry(rawBody: unknown) {
+  const obj = (typeof rawBody === "object" && rawBody !== null ? rawBody : {}) as Record<string, unknown>;
+  const input = admissionEnquiryIntakeSchema.parse({
+    ...obj,
+    privacyAccepted: true,
+  });
+  return runSchoolCmsTransaction("school.admission_enquiries.manage", async (tx, ctx) => {
+    if (input.phone || input.email) {
+      const dup = await tx.$queryRaw<Array<{ id: string; reference_code: string }>>`
+        SELECT "id"::text, "reference_code" FROM "admission_enquiries"
+        WHERE "school_id" = ${ctx.schoolId}::uuid
+          AND "status" != 'CLOSED'::"AdmissionEnquiryStatus"
+          AND LOWER("guardian_name") = LOWER(${input.guardianName})
+          AND LOWER("interested_class") = LOWER(${input.interestedClass})
+          AND (
+            (${input.phone ?? null}::text IS NOT NULL AND "phone" = ${input.phone ?? null})
+            OR (${input.email ?? null}::text IS NOT NULL AND LOWER("email") = LOWER(${input.email ?? ""}))
+          )
+        LIMIT 1
+      `;
+      if (dup[0]) {
+        throw new CmsServiceError(
+          `Active enquiry ${dup[0].reference_code} already exists for ${input.guardianName} (${input.interestedClass}).`,
+          409,
+          "DUPLICATE_ENQUIRY",
+        );
+      }
+    }
+    const year = new Date().getUTCFullYear();
+    const ref = await nextTenantNumber(tx, { schoolId: ctx.schoolId }, { seriesKey: "ADMISSION_ENQUIRY", prefix: `ENQ-${year}-`, padding: 6 });
+    const id = randomUUID();
+    await tx.$executeRaw`
+      INSERT INTO "admission_enquiries" ("id", "school_id", "preferred_branch_id", "reference_code", "guardian_name", "email", "phone", "interested_class", "message")
+      VALUES (${id}::uuid, ${ctx.schoolId}::uuid, ${input.preferredBranchId ?? null}::uuid, ${ref}, ${input.guardianName}, ${input.email ?? null}, ${input.phone ?? null}, ${input.interestedClass}, ${input.message ?? null})
+    `;
+    await writeAuditEvent(tx, {
+      schoolId: ctx.schoolId,
+      actorId: ctx.userId,
+      action: "INTERNAL_ADMISSION_ENQUIRY_CREATED",
+      entityType: "admission_enquiries",
+      entityId: id,
+      metadata: { referenceCode: ref, interestedClass: input.interestedClass },
+    });
+    return { id, referenceCode: ref, guardianName: input.guardianName, interestedClass: input.interestedClass, status: "NEW" };
+  });
+}
+
+export async function createInternalContactEnquiry(rawBody: unknown) {
+  const obj = (typeof rawBody === "object" && rawBody !== null ? rawBody : {}) as Record<string, unknown>;
+  const input = contactEnquiryIntakeSchema.parse({
+    ...obj,
+    privacyAccepted: true,
+  });
+  return runSchoolCmsTransaction("school.contact_enquiries.manage", async (tx, ctx) => {
+    const year = new Date().getUTCFullYear();
+    const ref = await nextTenantNumber(tx, { schoolId: ctx.schoolId }, { seriesKey: "CONTACT_ENQUIRY", prefix: `CNT-${year}-`, padding: 6 });
+    const id = randomUUID();
+    await tx.$executeRaw`
+      INSERT INTO "contact_enquiries" ("id", "school_id", "reference_code", "sender_name", "email", "phone", "category", "subject", "message")
+      VALUES (${id}::uuid, ${ctx.schoolId}::uuid, ${ref}, ${input.senderName}, ${input.email ?? null}, ${input.phone ?? null}, ${input.category}, ${input.subject}, ${input.message})
+    `;
+    await writeAuditEvent(tx, {
+      schoolId: ctx.schoolId,
+      actorId: ctx.userId,
+      action: "INTERNAL_CONTACT_ENQUIRY_CREATED",
+      entityType: "contact_enquiries",
+      entityId: id,
+      metadata: { referenceCode: ref, category: input.category },
+    });
+    return { id, referenceCode: ref, senderName: input.senderName, category: input.category, status: "NEW" };
+  });
+}

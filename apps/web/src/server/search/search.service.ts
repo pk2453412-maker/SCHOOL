@@ -253,6 +253,7 @@ export async function executeGlobalErpSearch(options: {
       schoolStatus: workspace.context.schoolStatus,
       permissions: perms,
       enabledFeatures,
+      roleKeys: new Set(workspace.context.roleKeys.map((role) => role.toUpperCase())),
     });
     if (!evaluated.accessible) continue;
     const haystack = `${mod.label} ${mod.description} ${mod.groupLabel} ${(mod.keywords ?? []).join(" ")}`.toLowerCase();

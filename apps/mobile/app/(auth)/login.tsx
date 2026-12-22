@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,7 +7,7 @@ import { z } from "zod";
 import { Globe, LockKeyhole } from "lucide-react-native";
 import { MOBILE_ENDPOINTS, type MobileAuthResponse } from "@arclivo/api-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
-import { SchoolBranding } from "@/components/navigation/workspace-bars";
+import { BrandedLogoMark } from "@/components/branding/BrandedLogoMark";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import {
   AppButton,
@@ -16,6 +16,7 @@ import {
   ICON_STROKE_WIDTH,
   PasswordInput,
   ScreenHeader,
+  SurfaceGroup,
   TextButton,
   TextInputField,
   Toast,
@@ -43,8 +44,13 @@ export default function LoginScreen() {
   const selectedSchool = useAuthStore((s) => s.selectedSchool);
   const authState = useAuthStore((s) => s.authState);
   const authNotice = useAuthStore((s) => s.authNotice);
-  const brandedApp = getMobilePublicEnvironment().brandedApp;
-  const [serverError, setServerError] = useState<string | null>(null);
+  const env = getMobilePublicEnvironment();
+  const brandedApp = env.brandedApp;
+  const [serverErrorState, setServerErrorState] = useState<{ schoolCode: string; message: string } | null>(null);
+  const serverError =
+    selectedSchool && serverErrorState?.schoolCode === selectedSchool.schoolCode
+      ? serverErrorState.message
+      : null;
 
   const {
     control,
@@ -55,17 +61,13 @@ export default function LoginScreen() {
     defaultValues: { identifier: "", password: "" },
   });
 
-  useEffect(() => {
-    setServerError(null);
-  }, [selectedSchool?.schoolCode]);
-
   if (!selectedSchool) {
     return <Redirect href="/(auth)/school-select" />;
   }
 
   const onSubmit = async (values: LoginFormValues) => {
     if (isSubmitting) return;
-    setServerError(null);
+    setServerErrorState(null);
     useAuthStore.getState().setAuthState("authenticating", null);
     try {
       const deviceKeyId = await getOrCreateDeviceKeyId();
@@ -100,9 +102,10 @@ export default function LoginScreen() {
       }
     } catch (err) {
       useAuthStore.getState().setAuthState("unauthenticated");
-      setServerError(
-        t(toConciseErrorMessage(err, "Sign-in failed. Verify your credentials and try again.")),
-      );
+      setServerErrorState({
+        schoolCode: selectedSchool.schoolCode,
+        message: t(toConciseErrorMessage(err, "Sign-in failed. Verify your credentials and try again.")),
+      });
     }
   };
 
@@ -120,21 +123,15 @@ export default function LoginScreen() {
         ) : undefined
       }
     >
+      {/* Top utility bar: language toggle + optional change school for generic multi-school build only */}
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: brandedApp ? "flex-end" : "space-between",
           gap: spacing.sm,
         }}
       >
-        <View style={{ flex: 1 }}>
-          <SchoolBranding
-            schoolName={selectedSchool.schoolName}
-            schoolCode={selectedSchool.schoolCode}
-            logoUrl={selectedSchool.logoUrl}
-          />
-        </View>
         {!brandedApp ? (
           <TextButton
             label={t("Change")}
@@ -144,37 +141,85 @@ export default function LoginScreen() {
               router.replace("/(auth)/school-select");
             }}
           />
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
-            onPress={() => setLanguage(language === "hi" ? "en" : "hi")}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              minHeight: touchTargets.compactControlHeight,
-              paddingHorizontal: spacing.md,
-              borderRadius: radius.pill,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <Globe size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-            <AppText variant="micro">{language === "hi" ? "English" : "हिंदी"}</AppText>
-          </Pressable>
-        )}
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
+          onPress={() => setLanguage(language === "hi" ? "en" : "hi")}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            minHeight: touchTargets.compactControlHeight,
+            paddingHorizontal: spacing.md,
+            borderRadius: radius.pill,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Globe size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+          <AppText variant="micro">{language === "hi" ? "English" : "हिंदी"}</AppText>
+        </Pressable>
+      </View>
+
+      {/* School-owned brand hero */}
+      <View
+        style={{
+          alignItems: "center",
+          gap: spacing.sm,
+          marginTop: spacing.md,
+          marginBottom: spacing.xs,
+        }}
+      >
+        <View
+          style={{
+            padding: 4,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <BrandedLogoMark
+            schoolName={selectedSchool.schoolName}
+            logoUrl={selectedSchool.logoUrl}
+            size={68}
+            surfaceColor={env.primaryColor ?? colors.accent}
+            borderRadius={16}
+          />
+        </View>
+        <AppText
+          variant="screenTitle"
+          align="center"
+          accessibilityRole="header"
+          style={{ marginTop: spacing.xs }}
+        >
+          {selectedSchool.schoolName}
+        </AppText>
+        <View
+          style={{
+            width: 32,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: colors.accent,
+          }}
+        />
+        <AppText variant="micro" tone="secondary" tabular>
+          {brandedApp
+            ? `${t("Official school application")} · ${selectedSchool.schoolCode}`
+            : selectedSchool.schoolCode}
+        </AppText>
       </View>
 
       {authNotice && (authState === "session_expired" || authState === "session_revoked") ? (
         <Toast message={t(authNotice)} tone="warning" />
       ) : null}
 
-      <View style={{ gap: spacing.lg, marginTop: spacing.xs }}>
-        <AppText variant="screenTitle" accessibilityRole="header">
-          {t("Sign in")}
-        </AppText>
+      {/* Clean elevated credential card */}
+      <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.lg }}>
+        <AppText variant="sectionTitle">{t("Sign in")}</AppText>
 
         <Controller
           control={control}
@@ -185,7 +230,7 @@ export default function LoginScreen() {
               value={value}
               onChangeText={(nextValue) => {
                 onChange(nextValue);
-                if (serverError) setServerError(null);
+                if (serverError) setServerErrorState(null);
               }}
               onBlur={onBlur}
               autoCapitalize="none"
@@ -209,7 +254,7 @@ export default function LoginScreen() {
               value={value}
               onChangeText={(nextValue) => {
                 onChange(nextValue);
-                if (serverError) setServerError(null);
+                if (serverError) setServerErrorState(null);
               }}
               onBlur={onBlur}
               returnKeyType="done"
@@ -228,17 +273,24 @@ export default function LoginScreen() {
           loading={isSubmitting}
           icon={<LockKeyhole size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
         />
+      </SurfaceGroup>
 
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <TextButton
-            label={t("Forgot password?")}
-            onPress={() => router.push("/(auth)/forgot-password")}
-          />
-          <TextButton
-            label={t("Activate account")}
-            onPress={() => router.push("/(auth)/activate")}
-          />
-        </View>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          paddingHorizontal: spacing.xs,
+        }}
+      >
+        <TextButton
+          label={t("Forgot password?")}
+          onPress={() => router.push("/(auth)/forgot-password")}
+        />
+        <TextButton
+          label={t("Activate account")}
+          onPress={() => router.push("/(auth)/activate")}
+        />
       </View>
     </AppScreen>
   );

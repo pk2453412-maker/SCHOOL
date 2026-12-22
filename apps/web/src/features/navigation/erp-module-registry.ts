@@ -108,6 +108,20 @@ export const erpNavigationGroups: readonly ERPGroupMeta[] = [
 export const erpModuleRegistry: readonly ERPModuleDefinition[] = [
   // 1. Workspace
   {
+    key: "workspace.teacher",
+    label: "Teacher workspace",
+    route: "/portal/teacher-workspace",
+    icon: "dashboard",
+    group: "workspace",
+    groupLabel: "Workspace",
+    description: "Dedicated teacher schedule, classroom, and teaching workflow workspace.",
+    requiredPermissions: [],
+    supportedRoles: ["TEACHER", "CLASS_TEACHER", "SUBJECT_TEACHER"],
+    implementationStatus: "AVAILABLE",
+    order: 0,
+    keywords: ["teacher", "classes", "teaching", "timetable"],
+  },
+  {
     key: "workspace.overview",
     label: "Overview",
     route: "/portal/dashboard",
@@ -2246,6 +2260,7 @@ export function evaluateERPModuleAccess(
     schoolStatus: string;
     permissions: ReadonlySet<string>;
     enabledFeatures: ReadonlySet<string>;
+    roleKeys?: ReadonlySet<string>;
   },
 ): EvaluatedERPModule {
   if (mod.implementationStatus === "DISABLED") {
@@ -2281,6 +2296,21 @@ export function evaluateERPModuleAccess(
         reason: "School account is currently suspended. Contact billing or support.",
       };
     }
+  }
+
+  if (
+    mod.supportedRoles &&
+    (!ctx.roleKeys ||
+      !mod.supportedRoles.some((role) =>
+        ctx.roleKeys?.has(role.toUpperCase()),
+      ))
+  ) {
+    return {
+      ...mod,
+      availability: "PERMISSION_DENIED",
+      accessible: false,
+      reason: "This module is not available to the active role.",
+    };
   }
 
   const mode = mod.permissionMode ?? "ALL";
@@ -2394,6 +2424,7 @@ export function resolveAuthorizedERPNavigation(ctx: {
   schoolStatus: string;
   permissions: ReadonlySet<string>;
   enabledFeatures: ReadonlySet<string>;
+  roleKeys?: ReadonlySet<string>;
   includeSubscriptionRestrictedHints?: boolean;
 }): {
   sections: NavigationResolutionSection[];

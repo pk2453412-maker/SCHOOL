@@ -66,10 +66,10 @@ export default function LibrarianHomeScreen() {
       {access.view && data?.libraries !== 0 ? <>
         <AppButton label={t("Scan book")} icon={<ScanLine size={22} color={colors.accentForeground} />} onPress={() => scan()} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-          {access.issue ? <AppButton variant="outline" label={t("Issue book")} onPress={() => scan("issue")} /> : null}
-          {access.returns ? <AppButton variant="outline" label={t("Return book")} onPress={() => scan("return")} /> : null}
-          {access.issue ? <AppButton variant="outline" label={t("Renew loan")} onPress={() => scan("renew")} /> : null}
-          <AppButton variant="outline" label={t("Find member")} onPress={() => router.push("/(librarian)/members" as Href)} />
+          {access.issue ? <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 136 }}><AppButton variant="outline" label={t("Issue book")} onPress={() => scan("issue")} /></View> : null}
+          {access.returns ? <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 136 }}><AppButton variant="outline" label={t("Return book")} onPress={() => scan("return")} /></View> : null}
+          {access.issue ? <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 136 }}><AppButton variant="outline" label={t("Renew loan")} onPress={() => scan("renew")} /></View> : null}
+          <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 136 }}><AppButton variant="outline" label={t("Find member")} onPress={() => router.push("/(librarian)/members" as Href)} /></View>
         </View>
       </> : null}
       {data && data.libraries > 0 ? <>

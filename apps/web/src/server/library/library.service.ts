@@ -291,7 +291,7 @@ export async function getLibraryOverview() {
       where: { schoolId: scope.schoolId, issuedAt: { gte: today }, ...branchFilter },
     });
     const returnedToday = await transaction.libraryLoan.count({
-      where: { schoolId: scope.schoolId, returnedAt: { gte: today }, ...branchFilter },
+      where: { schoolId: scope.schoolId, status: "RETURNED", returnedAt: { gte: today }, ...branchFilter },
     });
     const readyReservations = await transaction.libraryReservation.count({
       where: { schoolId: scope.schoolId, status: "READY", ...branchFilter },

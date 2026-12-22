@@ -1,0 +1,33 @@
+{
+  "phase": "04",
+  "role": "SCHOOL_ADMIN",
+  "part": "2_OF_2_FINAL",
+  "generatedDate": "2026-12-22",
+  "sharedApp": true,
+  "separateApk": false,
+  "modules": [
+    { "module": "Dashboard & 5-Tab Nav", "phase": "3+4", "websiteRoute": "/portal/dashboard", "mobileRoute": "/(admin)", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Searchable Manage Hub (5 groups)", "phase": "4", "websiteRoute": "/portal/*", "mobileRoute": "/(admin)/manage", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Students & Lifecycle", "phase": "3", "websiteRoute": "/portal/students/*", "mobileRoute": "/(admin)/people, /(leadership)/students/*", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Admissions & Enquiries", "phase": "3", "websiteRoute": "/portal/admissions/*", "mobileRoute": "/(leadership)/admissions/*", "status": "PARTIAL" },
+    { "module": "Guardians & Siblings", "phase": "3", "websiteRoute": "/portal/guardians/*", "mobileRoute": "/(leadership)/guardians", "status": "IMPLEMENTED_UNVERIFIED" },
+    { "module": "Academics, Sessions & Allocations", "phase": "3", "websiteRoute": "/portal/academics/*, /portal/settings/academic-sessions", "mobileRoute": "/(leadership)/academics/*", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Timetable & Substitutions", "phase": "3", "websiteRoute": "/portal/timetable", "mobileRoute": "/(leadership)/academics/{timetable,substitutes}", "status": "PARTIAL" },
+    { "module": "Attendance & Corrections", "phase": "3", "websiteRoute": "/portal/attendance/*", "mobileRoute": "/(leadership)/attendance, /(admin)/approvals", "status": "IMPLEMENTED_UNVERIFIED" },
+    { "module": "ID Cards & Certificates", "phase": "3", "websiteRoute": "/portal/students/{id-cards,certificates}", "mobileRoute": "/(leadership)/documents, /(hr)/documents", "status": "IMPLEMENTED_UNVERIFIED" },
+    { "module": "Fees & Finance", "phase": "4", "websiteRoute": "/portal/finance/*, /portal/fee-collection", "mobileRoute": "/(leadership)/finance/*", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Accounting, Budgets & Reconciliation", "phase": "4", "websiteRoute": "/portal/accounts, /portal/financial-reports", "mobileRoute": "/(leadership)/finance/reports (+ /(accountant))", "status": "PARTIAL" },
+    { "module": "HR & Payroll", "phase": "4", "websiteRoute": "/portal/hr/*, /portal/payroll/*", "mobileRoute": "/(leadership)/{hr,hr-onboarding,hr-recruitment,payroll}", "status": "IMPLEMENTED_UNVERIFIED" },
+    { "module": "Examinations & Report Cards", "phase": "4", "websiteRoute": "/portal/examinations/*", "mobileRoute": "/(leadership)/examinations/*", "status": "PARTIAL" },
+    { "module": "LMS & Homework", "phase": "4", "websiteRoute": "/portal/lms/*, /portal/homework", "mobileRoute": "/(leadership)/academics/homework-plans", "status": "PARTIAL" },
+    { "module": "Library / Transport / Hostel / Inventory / Reception", "phase": "4", "websiteRoute": "/portal/{library,transport,hostel,inventory,front-office}", "mobileRoute": "/(leadership)/operations + /(shared)/scanner", "status": "EXISTING_REUSED" },
+    { "module": "Communication & Announcements", "phase": "4", "websiteRoute": "/portal/communication/*", "mobileRoute": "/(leadership)/notices, /(shared)/notifications", "status": "IMPLEMENTED_UNVERIFIED" },
+    { "module": "School Website & Media", "phase": "4", "websiteRoute": "/portal/website/*", "mobileRoute": "/(leadership)/website (Overview/Pages/Media + web builder handoff)", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "App Branding & Release Info", "phase": "4", "websiteRoute": "/portal/settings/*", "mobileRoute": "/(leadership)/branding", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "School Settings & Profile", "phase": "4", "websiteRoute": "/portal/settings/*", "mobileRoute": "/(leadership)/settings", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Users & Roles (School-scoped)", "phase": "4", "websiteRoute": "/portal/settings/users", "mobileRoute": "/(leadership)/users", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Subscription & Billing (Read-Only)", "phase": "4", "websiteRoute": "/portal/billing", "mobileRoute": "/(leadership)/subscription", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "Activity Logs (Read-Only)", "phase": "4", "websiteRoute": "/portal/activity", "mobileRoute": "/(leadership)/activity", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "module": "School Support", "phase": "4", "websiteRoute": "/portal/support/*", "mobileRoute": "/(leadership)/support", "status": "IMPLEMENTED_UNVERIFIED" }
+  ]
+}

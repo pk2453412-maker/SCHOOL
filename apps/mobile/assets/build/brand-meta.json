@@ -1,0 +1,27 @@
+{
+  "schoolSlug": "sunrise",
+  "schoolCode": "SPS-DEMO-001",
+  "appName": "Sunrise Public School",
+  "shortName": "Sunrise",
+  "packageId": "com.arclivolabs.school.sunrise",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "emblem": "sunburst",
+  "initials": "SP",
+  "primaryColor": "#B91C1C",
+  "secondaryColor": "#7F1D1D",
+  "backgroundColor": "#FFFFFF",
+  "splashBackground": "#B91C1C",
+  "darkSplashBackground": "#09090B",
+  "sourceLogoProvided": false,
+  "hashes": {
+    "iconPng": "241f9deca9ceb4f88cb881d3a882cb116fb0afe6de00f5bc7d5c494188db5b0b",
+    "adaptiveIconPng": "1c66d6bf0e425db404497d5aa3c2d1f937a5d8888101f3a202a05b95630d3e59",
+    "splashPng": "1c66d6bf0e425db404497d5aa3c2d1f937a5d8888101f3a202a05b95630d3e59",
+    "notificationIconPng": "a04c5eb403ec770ca8ec988b6e9c1ec463261cc59967baa48bf8f5f5eec10175",
+    "appleTouchIconPng": "ae4d38411a16d1dcd54f8add224f4b669dcf659d9b32406190607a9f9f9e104a",
+    "pwa192Png": "651ce491423e4f4d6f3df913c7a18b619dd508f1847cd62835fbd13e7d0c2974",
+    "pwa512Png": "f6db42e4918cf5ab697e80e7de8804afa96ada423e16a1431c44ec175505e43f"
+  },
+  "generatedAt": "2026-12-21T06:50:47.634Z"
+}

@@ -51,6 +51,15 @@ export function AcademicsHubScreen({ showBack = false }: { showBack?: boolean })
         <SurfaceGroup>
           {caps.canViewAcademics ? (
             <ListRow
+              title="Academic Sessions"
+              subtitle="Current, upcoming & locked years"
+              leading={<Calendar size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/academics/sessions" as never)}
+            />
+          ) : null}
+          {caps.canViewAcademics ? (
+            <ListRow
               title={t("Classes & Sections")}
               subtitle="Class strength and class teachers"
               leading={<Layers size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
@@ -65,6 +74,15 @@ export function AcademicsHubScreen({ showBack = false }: { showBack?: boolean })
               leading={<BookOpen size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
               showChevron
               onPress={() => router.push("/(leadership)/academics/subjects" as never)}
+            />
+          ) : null}
+          {caps.canViewAcademics ? (
+            <ListRow
+              title="Teacher Allocation"
+              subtitle="Subject & class teacher assignments"
+              leading={<UserCheck size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/academics/allocations" as never)}
             />
           ) : null}
           {caps.canViewAcademics ? (

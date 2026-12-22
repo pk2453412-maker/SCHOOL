@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, View } from "react-native";
+import { Platform } from "react-native";
 import { useRouter } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import {
   buildQueryPath,
   compareSemverVersions,
@@ -8,7 +9,6 @@ import {
   type MobileBootstrapPayload,
   type MobilePublicConfig,
 } from "@arclivo/api-client";
-import { ShieldCheck } from "lucide-react-native";
 import {
   isSessionAuthError,
   mobileApi,
@@ -16,12 +16,7 @@ import {
   refreshMobileSessionSingleFlight,
   toConciseErrorMessage,
 } from "@/api/session-client";
-import {
-  AppButton,
-  AppScreen,
-  AppText,
-  useAppTheme,
-} from "@/design-system";
+import { BrandedSplash } from "@/components/branding/BrandedSplash";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { useAppLocale } from "@/localization/i18n";
@@ -37,10 +32,19 @@ import { usePreferencesStore } from "@/stores/preferences.store";
 
 export default function BootstrapScreen() {
   const router = useRouter();
-  const { colors, radius, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const [bootError, setBootError] = useState<{ message: string; fatalConfig?: boolean } | null>(null);
   const [attemptKey, setAttemptKey] = useState(0);
+  const selectedSchool = useAuthStore((s) => s.selectedSchool);
+  const publicEnv = getMobilePublicEnvironment();
+
+  const handleFirstLayout = useCallback(() => {
+    try {
+      void SplashScreen.hideAsync();
+    } catch {
+      // Ignore outside native shell
+    }
+  }, []);
 
   const retryBootstrap = useCallback(() => {
     setBootError(null);
@@ -204,63 +208,17 @@ export default function BootstrapScreen() {
   }, [attemptKey, router, t]);
 
   return (
-    <AppScreen scrollable={false} maxWidth={440}>
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          gap: spacing.md,
-          paddingHorizontal: spacing.xl,
-        }}
-      >
-        <View
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: radius.lg,
-            backgroundColor: colors.accent,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ShieldCheck size={24} color={colors.accentForeground} />
-        </View>
-
-        <AppText variant="sectionTitle" align="center">
-          {getMobilePublicEnvironment().appName}
-        </AppText>
-
-        {bootError ? (
-          <View style={{ width: "100%", maxWidth: 320, gap: spacing.md, marginTop: spacing.xs }}>
-            <AppText variant="meta" tone="secondary" align="center">
-              {bootError.message}
-            </AppText>
-            <AppButton
-              label={t("Retry")}
-              onPress={retryBootstrap}
-              variant={bootError.fatalConfig ? "outline" : "primary"}
-            />
-            {!bootError.fatalConfig ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  router.replace(
-                    useAuthStore.getState().selectedSchool ? "/(auth)/login" : "/(auth)/school-select",
-                  )
-                }
-                style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}
-              >
-                <AppText variant="bodyMedium" color={colors.accent}>
-                  {t("Sign in")}
-                </AppText>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : (
-          <ActivityIndicator size="small" color={colors.accent} />
-        )}
-      </View>
-    </AppScreen>
+    <BrandedSplash
+      schoolName={selectedSchool?.schoolName ?? publicEnv.schoolName ?? publicEnv.appName}
+      logoUrl={selectedSchool?.logoUrl ?? null}
+      bootError={bootError}
+      onRetry={retryBootstrap}
+      onSignIn={() =>
+        router.replace(
+          useAuthStore.getState().selectedSchool ? "/(auth)/login" : "/(auth)/school-select",
+        )
+      }
+      onFirstLayout={handleFirstLayout}
+    />
   );
 }

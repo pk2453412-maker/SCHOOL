@@ -1,23 +1,30 @@
 import React, { useMemo, useState } from "react";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import { BookOpen } from "lucide-react-native";
-import { mobileApi } from "@/api/session-client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookOpen, Plus } from "lucide-react-native";
+import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import {
   ApiQueryErrorState,
+  AppButton,
   AppHeader,
   AppScreen,
+  BottomSheet,
   DirectorySkeleton,
   EmptyState,
+  FilterChip,
   ICON_STROKE_WIDTH,
+  IconButton,
   ListRow,
   PermissionDeniedState,
   SearchInput,
   StatusIndicator,
   SurfaceGroup,
+  TextInputField,
+  Toast,
   useAppTheme,
 } from "@/design-system";
-import { useAppLocale } from "@/localization/i18n";
+import { useAdminLocale } from "@/features/admin/admin-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -33,19 +40,55 @@ interface SubjectRow {
   is_active?: boolean;
 }
 
+const CATEGORIES = ["CORE", "ELECTIVE", "LANGUAGE", "CO_CURRICULAR", "VOCATIONAL"] as const;
+
 export default function AcademicsSubjectsScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
-  const { t } = useAppLocale();
-  const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
+  const queryClient = useQueryClient();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAdminLocale();
+  const bootstrap = useAuthStore((s) => s.bootstrap);
+  const schoolId = bootstrap?.school.id;
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const caps = useMobileCapabilities();
+  const perms = new Set(bootstrap?.capabilities.permissions ?? []);
+  const canCreateSubject = perms.has("subjects.create") || perms.has("subjects.manage");
   const [search, setSearch] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [shortName, setShortName] = useState("");
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("CORE");
+  const [hasPractical, setHasPractical] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   const q = useQuery({
     queryKey: ["leadership-academics-subjects", schoolId, epoch],
     queryFn: () => mobileApi.get<{ subjects?: SubjectRow[] }>("/api/v1/school/academics/subjects"),
     enabled: caps.canViewAcademics,
+  });
+
+  const createM = useMutation({
+    mutationFn: () =>
+      mobileApi.post("/api/v1/school/academics/subjects", {
+        code: code.trim().toUpperCase(),
+        name: name.trim(),
+        shortName: shortName.trim() || name.trim().slice(0, 6).toUpperCase(),
+        category,
+        hasTheory: true,
+        hasPractical,
+      }),
+    onSuccess: () => {
+      setCreateOpen(false);
+      setCode("");
+      setName("");
+      setShortName("");
+      setHasPractical(false);
+      setNotice({ text: "Subject added.", tone: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["leadership-academics-subjects"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-academics-subjects"] });
+    },
+    onError: (err) => setNotice({ text: t(toConciseErrorMessage(err, "Could not add subject.")), tone: "error" }),
   });
 
   const rows = useMemo(() => {
@@ -67,8 +110,23 @@ export default function AcademicsSubjectsScreen() {
     <AppScreen
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
-      header={<AppHeader title={t("Subjects")} showBack />}
+      header={
+        <AppHeader
+          title={t("Subjects")}
+          showBack
+          rightAction={
+            canCreateSubject ? (
+              <IconButton
+                accessibilityLabel={t("Add Subject")}
+                onPress={() => setCreateOpen(true)}
+                icon={<Plus size={20} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              />
+            ) : undefined
+          }
+        />
+      }
     >
+      {notice ? <Toast message={notice.text} tone={notice.tone} onDismiss={() => setNotice(null)} /> : null}
       <SearchInput value={search} onChangeText={setSearch} placeholder="Search subjects by name or code" />
 
       {q.isLoading ? (
@@ -95,6 +153,26 @@ export default function AcademicsSubjectsScreen() {
           ))}
         </SurfaceGroup>
       )}
+
+      <BottomSheet visible={createOpen} title={t("Add Subject")} onClose={() => setCreateOpen(false)}>
+        <View style={{ gap: spacing.md }}>
+          <TextInputField label="Subject Code *" value={code} onChangeText={setCode} placeholder="e.g. MATH" />
+          <TextInputField label="Subject Name *" value={name} onChangeText={setName} placeholder="e.g. Mathematics" />
+          <TextInputField label="Short Name" value={shortName} onChangeText={setShortName} placeholder="e.g. Maths" />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+            {CATEGORIES.map((c) => (
+              <FilterChip key={c} label={c.replace(/_/g, " ")} selected={category === c} onPress={() => setCategory(c)} />
+            ))}
+          </View>
+          <FilterChip label="Includes Practical / Lab" selected={hasPractical} onPress={() => setHasPractical((v) => !v)} />
+          <AppButton
+            label={t("Add Subject")}
+            loading={createM.isPending}
+            disabled={createM.isPending || code.trim().length < 2 || name.trim().length < 2}
+            onPress={() => createM.mutate()}
+          />
+        </View>
+      </BottomSheet>
     </AppScreen>
   );
 }

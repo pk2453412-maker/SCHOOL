@@ -384,6 +384,70 @@ export function AppBrandingEditor({ applicationId }: { applicationId: string }) 
         backgroundColor={background}
         darkThemeEnabled={darkEnabled}
       />
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">Launcher Icon, Splash &amp; Login Previews</CardTitle>
+            <Badge variant="outline">Runtime vs APK Guidance</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5 text-xs">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex flex-col items-center gap-2 rounded-lg border p-3">
+              <div
+                className="flex h-16 w-16 items-center justify-center rounded-full text-lg font-bold shadow-sm"
+                style={{ background: `linear-gradient(135deg, ${primary}, ${secondary})`, color: "#FFFFFF" }}
+              >
+                {detail.shortName.slice(0, 2).toUpperCase()}
+              </div>
+              <span className="font-medium">Android Adaptive (Circle)</span>
+            </div>
+            <div className="flex flex-col items-center gap-2 rounded-lg border p-3">
+              <div
+                className="flex h-16 w-16 items-center justify-center rounded-2xl text-lg font-bold shadow-sm"
+                style={{ background: `linear-gradient(135deg, ${primary}, ${secondary})`, color: "#FFFFFF" }}
+              >
+                {detail.shortName.slice(0, 2).toUpperCase()}
+              </div>
+              <span className="font-medium">Android Legacy / Squircle</span>
+            </div>
+            <div className="flex flex-col items-center gap-2 rounded-lg border p-3">
+              <div
+                className="flex h-16 w-16 items-center justify-center rounded-[18px] text-lg font-bold shadow-sm"
+                style={{ backgroundColor: primary, color: "#FFFFFF" }}
+              >
+                {detail.shortName.slice(0, 2).toUpperCase()}
+              </div>
+              <span className="font-medium">iPhone Home Screen (180px)</span>
+            </div>
+            <div
+              className="flex flex-col items-center justify-center gap-1.5 rounded-lg border p-3 text-center motion-safe:animate-pulse"
+              style={{ backgroundColor: primary, color: "#FFFFFF" }}
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 text-xs font-bold">
+                {detail.shortName.slice(0, 2).toUpperCase()}
+              </div>
+              <span className="max-w-full truncate text-[11px] font-semibold">{detail.applicationName}</span>
+              <span className="text-[10px] opacity-80">Splash preview</span>
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="font-semibold text-foreground">Runtime updates (no APK rebuild)</p>
+              <p className="mt-1 text-muted-foreground">
+                In-app accent colors, school logo URL on login/dashboard, support email/phone, module toggles, and iPhone PWA manifest/icons (after SW cache refresh).
+              </p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="font-semibold text-foreground">Requires new signed Android APK</p>
+              <p className="mt-1 text-muted-foreground">
+                Android home-screen launcher icon (adaptive &amp; legacy), app drawer display name, native cold-start splash background/logo, and notification icon. Keep the same package ID and signing keystore for seamless upgrades.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
       <AppIconUploader applicationId={applicationId} onUploaded={async () => { await reload(); }} />
     </div>
   );

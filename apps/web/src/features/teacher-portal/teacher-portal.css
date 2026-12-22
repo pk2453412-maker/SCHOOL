@@ -1,0 +1,28 @@
+/* Align Teacher Workspace with the shared Arclivo ERP portal theme (.erp-theme)
+ * and the mobile baseline Indigo/Slate design tokens. */
+.teacher-theme {
+  --teacher-surface-subtle: var(--muted);
+  --teacher-sidebar-bg: var(--card);
+  --teacher-sidebar-width: 16rem;
+  --teacher-sidebar-collapsed: 4.25rem;
+  --teacher-header-height: 3.5rem;
+
+  font-family: var(--font-family-sans), "Noto Sans Devanagari", "Kohinoor Devanagari", system-ui, sans-serif;
+}
+
+.teacher-theme .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.teacher-theme [data-slot="surface"] {
+  box-shadow: var(--shadow-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teacher-theme *,
+  .teacher-theme *::before,
+  .teacher-theme *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

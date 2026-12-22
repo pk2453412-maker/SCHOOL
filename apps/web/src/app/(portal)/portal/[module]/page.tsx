@@ -28,6 +28,7 @@ export default async function SchoolErpPlannedOrRestrictedModulePage({
     schoolStatus: workspace.context.schoolStatus,
     permissions: new Set(workspace.context.permissions),
     enabledFeatures: new Set(workspace.context.enabledFeatures),
+    roleKeys: new Set(workspace.context.roleKeys.map((role) => role.toUpperCase())),
   });
 
   if (access.availability === "PERMISSION_DENIED") {

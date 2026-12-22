@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import { Users } from "lucide-react-native";
 import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import {
@@ -10,15 +11,20 @@ import {
   AppHeader,
   AppScreen,
   AppText,
+  BottomSheet,
   DirectorySkeleton,
   EmptyState,
+  ICON_STROKE_WIDTH,
+  ListRow,
+  ListSkeleton,
   PermissionDeniedState,
   PersonRow,
   SearchInput,
+  StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { useAppLocale } from "@/localization/i18n";
+import { useAdminLocale } from "@/features/admin/admin-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -32,16 +38,49 @@ interface GuardianRow {
   linkedStudentCount?: number;
 }
 
+interface GuardianDetailRes {
+  guardian?: {
+    id?: string;
+    full_name?: string;
+    fullName?: string;
+    primary_phone?: string | null;
+    primaryPhone?: string | null;
+    email?: string | null;
+    occupation?: string | null;
+  };
+  linkedStudents?: Array<{
+    student_id?: string;
+    studentId?: string;
+    student_name?: string;
+    studentName?: string;
+    admission_number?: string;
+    class_name?: string | null;
+    relationship_type?: string;
+    is_primary_contact?: boolean;
+  }>;
+  students?: Array<{
+    student_id?: string;
+    studentId?: string;
+    student_name?: string;
+    studentName?: string;
+    admission_number?: string;
+    class_name?: string | null;
+    relationship_type?: string;
+    is_primary_contact?: boolean;
+  }>;
+}
+
 export default function LeadershipGuardiansScreen() {
   const router = useRouter();
-  const { spacing } = useAppTheme();
-  const { t } = useAppLocale();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAdminLocale();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const caps = useMobileCapabilities();
 
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: ["leadership-guardians-list", schoolId, search.trim(), page, epoch],
@@ -56,6 +95,12 @@ export default function LeadershipGuardiansScreen() {
     enabled: caps.canViewGuardians,
   });
 
+  const detailQ = useQuery({
+    queryKey: ["leadership-guardian-detail", schoolId, selectedId, epoch],
+    queryFn: () => mobileApi.get<GuardianDetailRes>(`/api/v1/school/guardians/${selectedId}`),
+    enabled: caps.canViewGuardians && Boolean(selectedId),
+  });
+
   if (!caps.canViewGuardians) {
     return (
       <AppScreen header={<AppHeader title={t("Guardians")} showBack />}>
@@ -65,6 +110,8 @@ export default function LeadershipGuardiansScreen() {
   }
 
   const rows = q.data?.items ?? q.data?.guardians ?? [];
+  const children = detailQ.data?.linkedStudents ?? detailQ.data?.students ?? [];
+  const gd = detailQ.data?.guardian;
 
   return (
     <AppScreen
@@ -96,12 +143,13 @@ export default function LeadershipGuardiansScreen() {
               }
               statusTone="neutral"
               showDivider={idx < rows.length - 1}
+              onPress={() => setSelectedId(g.id)}
             />
           ))}
         </SurfaceGroup>
       )}
 
-      {(page > 0 || rows.length >= 20) ? (
+      {page > 0 || rows.length >= 20 ? (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
           <View style={{ flex: 1 }}>
             <AppButton
@@ -126,6 +174,59 @@ export default function LeadershipGuardiansScreen() {
           </View>
         </View>
       ) : null}
+
+      <BottomSheet
+        visible={Boolean(selectedId)}
+        title={gd?.full_name ?? gd?.fullName ?? t("Guardians")}
+        onClose={() => setSelectedId(null)}
+      >
+        {detailQ.isLoading ? (
+          <ListSkeleton rows={3} rowHeight={48} />
+        ) : detailQ.isError ? (
+          <ApiQueryErrorState error={detailQ.error} onRetry={() => void detailQ.refetch()} />
+        ) : (
+          <View style={{ gap: spacing.md }}>
+            <SurfaceGroup>
+              <ListRow title="Phone" trailing={<AppText variant="bodyMedium" tabular>{gd?.primary_phone ?? gd?.primaryPhone ?? "—"}</AppText>} />
+              <ListRow title="Email" trailing={<AppText variant="bodyMedium">{gd?.email ?? "—"}</AppText>} showDivider={Boolean(gd?.occupation)} />
+              {gd?.occupation ? (
+                <ListRow title="Occupation" trailing={<AppText variant="bodyMedium">{gd.occupation}</AppText>} showDivider={false} />
+              ) : null}
+            </SurfaceGroup>
+            <AppText variant="micro" tone="secondary">
+              LINKED CHILDREN ({children.length})
+            </AppText>
+            {children.length === 0 ? (
+              <EmptyState title="No children linked" />
+            ) : (
+              <SurfaceGroup>
+                {children.map((ch, idx, arr) => {
+                  const sid = ch.student_id ?? ch.studentId;
+                  return (
+                    <ListRow
+                      key={sid ?? String(idx)}
+                      leading={<Users size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                      title={ch.student_name ?? ch.studentName ?? "Student"}
+                      subtitle={[ch.admission_number, ch.class_name, ch.relationship_type].filter(Boolean).join(" • ")}
+                      trailing={ch.is_primary_contact ? <StatusIndicator label="PRIMARY" tone="success" showIcon={false} /> : undefined}
+                      showChevron={Boolean(sid)}
+                      showDivider={idx < arr.length - 1}
+                      onPress={
+                        sid
+                          ? () => {
+                              setSelectedId(null);
+                              router.push({ pathname: "/(leadership)/students/[id]", params: { id: sid } } as never);
+                            }
+                          : undefined
+                      }
+                    />
+                  );
+                })}
+              </SurfaceGroup>
+            )}
+          </View>
+        )}
+      </BottomSheet>
     </AppScreen>
   );
 }

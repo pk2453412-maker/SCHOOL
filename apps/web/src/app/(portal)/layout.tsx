@@ -3,6 +3,8 @@ import { SchoolPortalLayout } from "@/features/workspace/SchoolPortalLayout";
 import { WorkspaceStateScreen } from "@/features/workspace/WorkspaceErrorStates";
 import { isLibrarianOnlyActor } from "@/features/librarian-portal/librarian-portal-config";
 import { LibrarianPortalRouteAdapter } from "@/features/librarian-portal/LibrarianPortalRouteAdapter";
+import { isTeacherOnlyActor } from "@/features/teacher-portal/teacher-portal-config";
+import { TeacherPortalRouteAdapter } from "@/features/teacher-portal/TeacherPortalRouteAdapter";
 import { isParentOnlyActor } from "@/features/parent-portal/parent-portal-config";
 import { ParentPortalRouteAdapter } from "@/features/parent-portal/ParentPortalRouteAdapter";
 import { isStudentOnlyActor } from "@/features/student-portal/student-portal-config";
@@ -104,6 +106,29 @@ export default async function PortalGroupLayout({
           >
             {children}
           </LibrarianPortalRouteAdapter>
+        </PortalLocaleProvider>
+      </QueryProvider>
+    );
+  }
+
+  const isTeacherOnly = isTeacherOnlyActor(workspace.context.roleKeys);
+
+  if (isTeacherOnly) {
+    return (
+      <QueryProvider>
+        <PortalLocaleProvider>
+          <TeacherPortalRouteAdapter
+            schoolName={workspace.branding.schoolName}
+            schoolLogoUrl={workspace.branding.logoUrl}
+            branchName={workspace.currentBranch?.name ?? null}
+            sessionName={workspace.currentSession?.name ?? null}
+            userEmail={workspace.user.email}
+            userFullName={workspace.user.fullName}
+            userInitials={workspace.user.initials}
+            unreadNotificationCount={workspace.unreadNotificationCount}
+          >
+            {children}
+          </TeacherPortalRouteAdapter>
         </PortalLocaleProvider>
       </QueryProvider>
     );

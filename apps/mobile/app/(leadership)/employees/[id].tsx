@@ -6,6 +6,7 @@ import { BookOpen, FileText, Shield } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
 import {
   ApiQueryErrorState,
+  AppButton,
   AppHeader,
   AppScreen,
   AppText,
@@ -64,6 +65,13 @@ export default function LeadershipEmployeeDetailScreen() {
   const { t } = useAppLocale();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const permissions = useAuthStore((s) => s.bootstrap?.capabilities.permissions ?? []);
+  const permSet = new Set(permissions);
+  const canManageHr =
+    permSet.has("hr.view") ||
+    permSet.has("hr.reports.view") ||
+    permSet.has("employees.manage") ||
+    permSet.has("hr.lifecycle.manage");
   const caps = useMobileCapabilities();
 
   const detailQ = useQuery({
@@ -181,6 +189,36 @@ export default function LeadershipEmployeeDetailScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Documents")} />
+            {canManageHr ? (
+              <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    label="Issue ID / Cert"
+                    compact
+                    variant="outline"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(hr)/document-issue",
+                        params: { employeeId: emp.id },
+                      } as never)
+                    }
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    label="Transfer / Exit"
+                    compact
+                    variant="outline"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(hr)/lifecycle",
+                        params: { employeeId: emp.id },
+                      } as never)
+                    }
+                  />
+                </View>
+              </View>
+            ) : null}
             {d.idCards.length === 0 && d.certificates.length === 0 ? (
               <EmptyState title="No ID cards or certificates issued" />
             ) : (

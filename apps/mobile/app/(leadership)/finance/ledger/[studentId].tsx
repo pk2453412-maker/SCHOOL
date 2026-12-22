@@ -2,9 +2,11 @@ import React from "react";
 import { Linking, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Receipt } from "lucide-react-native";
+import { ExternalLink, Receipt, RotateCcw } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
 import { getMobilePublicEnvironment } from "@/config/public-env";
+import { formatMinorMoney } from "@/features/accountant/accountant-api";
+import { useAccountantLocale } from "@/features/accountant/accountant-locale";
 import {
   ApiQueryErrorState,
   AppButton,
@@ -21,7 +23,6 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { useAppLocale } from "@/localization/i18n";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -56,7 +57,7 @@ export default function StudentFeeLedgerScreen() {
   const { studentId } = useLocalSearchParams<{ studentId: string }>();
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
-  const { t, formatCurrency } = useAppLocale();
+  const { t, language } = useAccountantLocale();
   const { portalBaseUrl } = getMobilePublicEnvironment();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -70,7 +71,7 @@ export default function StudentFeeLedgerScreen() {
 
   if (!caps.canViewFinanceDashboard) {
     return (
-      <AppScreen header={<AppHeader title="Student Fee Ledger" showBack />}>
+      <AppScreen header={<AppHeader title={t("Student Fee Ledger")} showBack />}>
         <PermissionDeniedState message={t("You don't have access.")} />
       </AppScreen>
     );
@@ -78,7 +79,7 @@ export default function StudentFeeLedgerScreen() {
 
   const d = q.data;
   const currency = d?.currency ?? "INR";
-  const fmt = (minor?: string | number | null) => formatCurrency(Number(minor ?? 0) / 100, currency);
+  const fmt = (minor?: string | number | null) => formatMinorMoney(minor, currency, language);
 
   return (
     <AppScreen
@@ -100,10 +101,10 @@ export default function StudentFeeLedgerScreen() {
         <View style={{ gap: spacing.lg }}>
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
-              <MetricTile label="Outstanding" value={fmt(d.totals.totalOutstandingMinor)} tone="warning" />
+              <MetricTile label={t("Outstanding")} value={fmt(d.totals.totalOutstandingMinor)} tone="warning" />
             </View>
             <View style={{ flex: 1 }}>
-              <MetricTile label="Collected" value={fmt(d.totals.totalCollectedMinor)} tone="success" />
+              <MetricTile label={t("Collected")} value={fmt(d.totals.totalCollectedMinor)} tone="success" />
             </View>
           </View>
 
@@ -118,9 +119,9 @@ export default function StudentFeeLedgerScreen() {
           ) : null}
 
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Invoices" />
+            <SectionHeader title={t("Invoices")} />
             {d.invoices.length === 0 ? (
-              <EmptyState title="No invoices generated" />
+              <EmptyState title={t("No invoices generated")} />
             ) : (
               <SurfaceGroup>
                 {d.invoices.map((inv, idx, arr) => (
@@ -142,32 +143,51 @@ export default function StudentFeeLedgerScreen() {
           </View>
 
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Payments & Receipts" />
+            <SectionHeader title={t("Payments & Receipts")} />
             {d.payments.length === 0 ? (
-              <EmptyState title="No payments recorded" />
+              <EmptyState title={t("No payments recorded")} />
             ) : (
               <SurfaceGroup>
-                {d.payments.map((pay, idx, arr) => (
-                  <ListRow
-                    key={pay.id}
-                    title={pay.receipt ? `Receipt ${pay.receipt.receiptNumber}` : `${pay.method} Payment`}
-                    subtitle={`${fmt(pay.amountMinor)} • ${pay.status}`}
-                    trailing={
-                      pay.receipt ? (
-                        <ExternalLink size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-                      ) : undefined
-                    }
-                    showDivider={idx < arr.length - 1}
-                    onPress={
-                      pay.receipt
-                        ? () =>
-                            void Linking.openURL(
-                              `${portalBaseUrl}/api/v1/school/fees/receipts/${pay.receipt!.id}/pdf`,
-                            )
-                        : undefined
-                    }
-                  />
-                ))}
+                {d.payments.map((pay, idx, arr) => {
+                  const refundable = pay.status === "VERIFIED" || pay.status === "COMPLETED";
+                  return (
+                    <ListRow
+                      key={pay.id}
+                      title={pay.receipt ? `Receipt ${pay.receipt.receiptNumber}` : `${pay.method} Payment`}
+                      subtitle={`${fmt(pay.amountMinor)} • ${pay.status}`}
+                      trailing={
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                          {refundable && caps.canCollectFees ? (
+                            <AppButton
+                              label={t("Refunds & Reversals").split(" ")[0]}
+                              compact
+                              variant="outline"
+                              icon={<RotateCcw size={13} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                              onPress={() =>
+                                router.push({
+                                  pathname: "/(accountant)/refunds",
+                                  params: { paymentId: pay.id },
+                                } as never)
+                              }
+                            />
+                          ) : null}
+                          {pay.receipt ? (
+                            <ExternalLink size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                          ) : null}
+                        </View>
+                      }
+                      showDivider={idx < arr.length - 1}
+                      onPress={
+                        pay.receipt
+                          ? () =>
+                              void Linking.openURL(
+                                `${portalBaseUrl}/api/v1/school/fees/receipts/${pay.receipt!.id}/pdf`,
+                              )
+                          : undefined
+                      }
+                    />
+                  );
+                })}
               </SurfaceGroup>
             )}
           </View>

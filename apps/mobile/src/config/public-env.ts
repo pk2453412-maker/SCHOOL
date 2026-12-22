@@ -23,6 +23,7 @@ export interface MobilePublicEnvironment {
   primaryColor: string | null;
   secondaryColor: string | null;
   backgroundColor: string | null;
+  splashBackgroundColor: string | null;
   brandedApp: boolean;
   isConfigured: boolean;
   configError: string | null;
@@ -39,6 +40,7 @@ type ExtraConfig = {
   primaryColor?: string | null;
   secondaryColor?: string | null;
   backgroundColor?: string | null;
+  splashBackgroundColor?: string | null;
   brandedApp?: boolean;
   eas?: { projectId?: string };
 };
@@ -169,6 +171,9 @@ export function getMobilePublicEnvironment(): MobilePublicEnvironment {
     ),
     backgroundColor: normalizeHex(
       safeTrim(process.env.EXPO_PUBLIC_BACKGROUND_COLOR) ?? extra.backgroundColor,
+    ),
+    splashBackgroundColor: normalizeHex(
+      safeTrim(process.env.EXPO_PUBLIC_SPLASH_BACKGROUND_COLOR) ?? extra.splashBackgroundColor,
     ),
     brandedApp: Boolean(schoolId) || extra.brandedApp === true,
     isConfigured,

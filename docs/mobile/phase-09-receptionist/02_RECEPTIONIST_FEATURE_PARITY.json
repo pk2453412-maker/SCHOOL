@@ -1,0 +1,22 @@
+{
+  "phase": "09",
+  "role": "RECEPTIONIST",
+  "aliases": ["FRONT_OFFICE_STAFF"],
+  "generatedDate": "2026-12-22",
+  "sharedApp": true,
+  "separateApk": false,
+  "landingRoute": "/(receptionist)",
+  "features": [
+    { "id": "REC-01", "module": "Nav & Tabs", "feature": "5-Tab Bar (Home, Visitors, Enquiries, Appointments, More) EN+HI + 4 hidden routes + /(roles)/reception redirect", "mobileRoute": "/(receptionist)/_layout.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-02", "module": "Dashboard", "feature": "Dedicated /api/v1/mobile/dashboards/receptionist with Pending Pickups spotlight, KPI tiles, Needs Attention alerts, Quick Actions", "mobileRoute": "/(receptionist)/index.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-03", "module": "Visitors & Passes", "feature": "Walk-in/host check-in, duplicate active visitor warning, opaque QR pass modal + share, checkout confirmation dialog", "mobileRoute": "/(receptionist)/visitors.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-04", "module": "QR Scanner", "feature": "expo-camera QR scan + manual pass token verification via POST /api/v1/mobile/qr/verify", "mobileRoute": "/(receptionist)/visitors.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-05", "module": "Admission & Call Enquiries", "feature": "Admission leads list, walk-in/phone POST creation with 409 duplicate check, tap-to-call dialer (no auto-complete), follow-up status PATCH, General/Call logs, conditional Inbox", "mobileRoute": "/(receptionist)/enquiries.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-06", "module": "Appointments", "feature": "Date/status filters, host slot conflict detection (30-min window), booking form, Confirm/Complete/No-Show/Cancel transitions", "mobileRoute": "/(receptionist)/appointments.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-07", "module": "Student Early Departure", "feature": "Verified guardian consent display, revoked authorization HOLD check, separation-of-duties guard, ID confirmation modal before POST /release or PATCH /decision", "mobileRoute": "/(receptionist)/pickup-releases.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-08", "module": "Lost & Found", "feature": "Log found items, claim notes, independent staff return/reject verification", "mobileRoute": "/(receptionist)/lost-found.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-09", "module": "Reception Directory", "feature": "Authorized hosts directory + /api/v1/school/search without salary/marks/private family leaks", "mobileRoute": "/(receptionist)/directory.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "REC-10", "module": "Daily Operations & More", "feature": "403-free Daily Summary + backend status disclosure, Calendar, conditional Employee My Workspace (My Payslips gated)", "mobileRoute": "/(receptionist)/reports.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "REC-11", "module": "Backend-Absent Extensions", "feature": "Courier/Incoming/Outgoing Postal Registers, Dedicated CallLog Table, Visitor Photo Binary Storage, Thermal Gate Pass Printer Driver", "mobileRoute": "N/A", "status": "NOT_IN_EXISTING_BACKEND" }
+  ]
+}

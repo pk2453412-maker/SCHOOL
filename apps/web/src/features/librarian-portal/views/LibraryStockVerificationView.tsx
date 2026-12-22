@@ -168,14 +168,14 @@ export function LibraryStockVerificationView() {
                 Session title
                 <input name="sessionTitle" required defaultValue={`Stock Check ${new Date().toISOString().slice(0, 10)}`} className="h-9 rounded-md border border-input bg-background px-3 font-normal" />
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="grid gap-1 font-medium">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="grid min-w-0 gap-1 font-medium">
                   Rack scope (optional)
-                  <input name="rackScope" placeholder="All racks" className="h-9 rounded-md border border-input bg-background px-3 font-normal" />
+                  <input name="rackScope" placeholder="All racks" className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 font-normal" />
                 </label>
-                <label className="grid gap-1 font-medium">
+                <label className="grid min-w-0 gap-1 font-medium">
                   Shelf scope (optional)
-                  <input name="shelfScope" placeholder="All shelves" className="h-9 rounded-md border border-input bg-background px-3 font-normal" />
+                  <input name="shelfScope" placeholder="All shelves" className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 font-normal" />
                 </label>
               </div>
               <label className="grid gap-1 font-medium">

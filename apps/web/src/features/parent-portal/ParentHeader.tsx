@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { HelpCircle, Languages, LogOut, Menu, Settings, ShieldCheck, UserCircle2 } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger, ThemeToggle } from "@arclivo/ui";
+import { HelpCircle, Languages, LogOut, Menu, Search, Settings, ShieldCheck, UserCircle2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, Input, Popover, PopoverContent, PopoverTrigger, ThemeToggle } from "@arclivo/ui";
 import { NotificationCenter } from "@/features/notifications/NotificationCenter";
 import { ChildSwitcher } from "./ChildSwitcher";
 import { useParentContext } from "./ParentContextProvider";
 import { resolveParentPageTitle } from "./parent-portal-config";
 import { useParentT } from "./ParentPrimitives";
+import type { ParentNavGroup } from "./parent-portal-config";
 
 export function ParentHeader({
   schoolName,
@@ -18,6 +19,9 @@ export function ParentHeader({
   currentPath,
   unreadNotificationCount,
   onOpenMobileMenu,
+  groups,
+  searchOpen,
+  onSearchOpenChange,
 }: {
   schoolName: string;
   userEmail: string;
@@ -26,10 +30,14 @@ export function ParentHeader({
   currentPath: string;
   unreadNotificationCount: number;
   onOpenMobileMenu: () => void;
+  groups: ParentNavGroup[];
+  searchOpen: boolean;
+  onSearchOpenChange: (open: boolean) => void;
 }) {
   const { t, language, setLanguage } = useParentT();
   const { parentContext, activeChild } = useParentContext();
   const [profileOpen, setProfileOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const pageTitle = t(resolveParentPageTitle(currentPath));
   const displayName = parentContext?.guardianName ?? userFullName;
@@ -74,6 +82,9 @@ export function ParentHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <button type="button" onClick={() => onSearchOpenChange(true)} aria-label={t("Search portal")} className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-w-40 sm:justify-between">
+          <span className="inline-flex items-center gap-1.5"><Search className="size-3.5" aria-hidden="true" />{t("Search portal")}</span><kbd className="hidden rounded border border-border px-1 py-0.5 text-[10px] sm:inline">⌘K</kbd>
+        </button>
         <div className="hidden max-w-44 md:block lg:hidden">
           <ChildSwitcher compact />
         </div>
@@ -181,6 +192,16 @@ export function ParentHeader({
           </PopoverContent>
         </Popover>
       </div>
+      <Dialog open={searchOpen} onOpenChange={(open) => { onSearchOpenChange(open); if (!open) setSearchQuery(""); }}>
+        <DialogContent className="parent-theme max-w-lg gap-0 p-0">
+          <DialogHeader className="border-b border-border px-4 py-3"><DialogTitle className="text-sm">{t("Search parent portal")}</DialogTitle></DialogHeader>
+          <div className="p-3"><Input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t("Search pages...")} aria-label={t("Search pages")} />
+            <nav aria-label={t("Search results")} className="mt-2 max-h-[min(55vh,28rem)] overflow-y-auto">
+              {groups.flatMap((group) => group.items.map((item) => ({ ...item, groupLabel: group.label }))).filter((item) => `${item.label} ${item.groupLabel}`.toLowerCase().includes(searchQuery.trim().toLowerCase())).slice(0, 12).map((item) => <Link key={item.key} href={item.href} onClick={() => onSearchOpenChange(false)} className="flex min-h-10 items-center justify-between rounded-md px-3 text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><span>{t(item.label)}</span><span className="text-xs text-muted-foreground">{t(item.groupLabel)}</span></Link>)}
+            </nav>
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

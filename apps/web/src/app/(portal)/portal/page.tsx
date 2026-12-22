@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AccessDeniedState } from "@arclivo/ui";
 import { SchoolDashboardWorkspace } from "@/features/school-dashboard/SchoolDashboardWorkspace";
 import { isLibrarianOnlyActor } from "@/features/librarian-portal/librarian-portal-config";
+import { isTeacherOnlyActor } from "@/features/teacher-portal/teacher-portal-config";
 import { isParentOnlyActor } from "@/features/parent-portal/parent-portal-config";
 import { isStudentOnlyActor } from "@/features/student-portal/student-portal-config";
 import {
@@ -30,6 +31,10 @@ export default async function SchoolPortalDashboardPage() {
 
   if (isLibrarianOnlyActor(workspace.context.roleKeys)) {
     redirect("/portal/library");
+  }
+
+  if (isTeacherOnlyActor(workspace.context.roleKeys)) {
+    redirect("/portal/teacher");
   }
 
   const render = await (async () => {

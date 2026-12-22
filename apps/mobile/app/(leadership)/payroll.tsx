@@ -17,6 +17,8 @@ import {
   Toast,
   useAppTheme,
 } from "@/design-system";
+import { formatMinorMoney } from "@/features/accountant/accountant-api";
+import { useHrLocale } from "@/features/hr/hr-locale";
 import { useAuthStore } from "@/stores/auth.store";
 
 interface PayrollPeriod { id: string; name?: string; startDate: string; endDate: string; status?: string; }
@@ -34,6 +36,7 @@ interface PayrollResponse { currency: string; periods: PayrollPeriod[]; runs: Pa
 
 export default function PayrollScreen() {
   const { spacing } = useAppTheme();
+  const { t, language } = useHrLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const queryClient = useQueryClient();
@@ -67,14 +70,19 @@ export default function PayrollScreen() {
   const periods = q.data?.periods ?? [];
   const runs = q.data?.runs ?? [];
   const currency = q.data?.currency ?? "INR";
-  const fmt = (minor?: string | number) => {
-    const value = Number(minor ?? 0) / 100;
-    return Number.isFinite(value) ? new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(value) : "—";
-  };
+  const fmt = (minor?: string | number | bigint | null) => formatMinorMoney(minor, currency, language);
+  const sumMinor = (entries?: PayrollEntry[]): bigint =>
+    (entries ?? []).reduce((acc, entry) => {
+      try {
+        return acc + BigInt(String(entry.netPayMinor ?? "0"));
+      } catch {
+        return acc;
+      }
+    }, 0n);
 
   return (
     <AppScreen
-      header={<ScreenHeader title="Payroll" showBack />}
+      header={<ScreenHeader title={t("Payroll")} showBack />}
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
     >
@@ -93,7 +101,7 @@ export default function PayrollScreen() {
             {runs.length === 0 ? <EmptyState title="No payroll runs yet" /> : (
               <SurfaceGroup>
                 {runs.map((run, idx, arr) => {
-                  const totalNet = run.netPayMinor ?? (run.entries ?? []).reduce((sum, entry) => sum + Number(entry.netPayMinor ?? 0), 0);
+                  const totalNet = run.netPayMinor ?? sumMinor(run.entries);
                   return (
                     <ListRow
                       key={run.id}

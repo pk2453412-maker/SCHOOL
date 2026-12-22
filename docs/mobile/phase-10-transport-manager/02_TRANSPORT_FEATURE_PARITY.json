@@ -1,0 +1,25 @@
+{
+  "phase": "10",
+  "role": "TRANSPORT_MANAGER",
+  "aliases": ["Transport Manager"],
+  "phase11PreservedRoles": ["TRANSPORT_DRIVER", "BUS_ATTENDANT"],
+  "generatedDate": "2026-12-22",
+  "sharedApp": true,
+  "separateApk": false,
+  "landingRoute": "/(transport)",
+  "features": [
+    { "id": "TM-01", "module": "Nav & Tabs", "feature": "5-Tab Bar (Home, Vehicles, Live Map, Trips, More) EN+HI + 6 hidden operational sub-routes + /(roles)/transport redirect", "mobileRoute": "/(transport)/_layout.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-02", "module": "Dashboard", "feature": "Dedicated /api/v1/mobile/dashboards/transport-manager with Fleet KPIs, Running/Delayed Trips, Needs Attention drilldowns, Error/Retry without fake zeros", "mobileRoute": "/(transport)/index.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-03", "module": "Vehicles & Docs", "feature": "Vehicle directory, add/edit/status/odometer, retire/maintenance locks, document expiry alerts + manual Verify/Reject review", "mobileRoute": "/(transport)/vehicles.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-04", "module": "Live GPS Map", "feature": "Honest Live Map + List switch, VehicleLocationEvent freshness classification (LIVE/STALE/OFFLINE/NOT_CONFIGURED), route/stop coordinate plot, vehicle bottom sheet", "mobileRoute": "/(transport)/live-map.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-05", "module": "Trips & Bus Attendance", "feature": "Daily trip create/transition (Ready/Start/Delay/Complete/Cancel with reason), stop-wise passenger manifest, Board/Absent/Drop/Exception + Phase 09 Early Departure lock", "mobileRoute": "/(transport)/trips.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-06", "module": "Routes & Stops", "feature": "Versioned route creation, add/reorder/remove stops with pickup/drop times & coordinates, replacement vehicle capacity guard", "mobileRoute": "/(transport)/routes.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-07", "module": "Student Allocation", "feature": "Search eligible students, branch/session/mode/stop picker, live seat capacity counter, transactional last-seat safety, cancellation with reason", "mobileRoute": "/(transport)/allocations.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-08", "module": "Drivers & Attendants", "feature": "Reused Employee roster, attendance & leave conflict indicators, overlapping duty prevention, driver licence expiry review", "mobileRoute": "/(transport)/drivers.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-09", "module": "Maintenance & Fuel", "feature": "Vehicle maintenance scheduling + ExpenseRecord pending approval integration, odometer tracking, honest mileage caveat", "mobileRoute": "/(transport)/maintenance-fuel.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-10", "module": "Complaints, Fees & Alerts", "feature": "Breakdown/delay/exception alerts, vehicle replacement shortcut, confidential Parent transport complaint threads, read-only Transport Fee visibility", "mobileRoute": "/(transport)/complaints-alerts.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-11", "module": "Reports & CSV", "feature": "Branch/route/vehicle/date filtered fleet, allocation, trip & doc expiry reports + Share CSV export (transport.export)", "mobileRoute": "/(transport)/reports.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-12", "module": "More & Self-Service", "feature": "Hub navigation, Calendar, conditional Employee My Workspace & payroll-gated Payslips, EN/HI, Light/Dark, Logout", "mobileRoute": "/(transport)/more.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "TM-13", "module": "Backend-Absent Extensions", "feature": "External Hardware GPS Vendor Stream & Paid Map SDK Keys, Dedicated Fuel Litre/Station Schema (km/L), Dedicated Emergency Broadcast Gateway, Native expo-print PDF Spooler", "mobileRoute": "N/A", "status": "NOT_IN_EXISTING_BACKEND" }
+  ]
+}

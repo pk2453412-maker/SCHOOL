@@ -878,7 +878,7 @@ export async function markLibraryLoanLost(loanId: string, rawInput: unknown) {
     `;
     const changed = await transaction.libraryLoan.updateMany({
       where: { id: loan.id, schoolId: scope.schoolId, status: "ACTIVE" },
-      data: { status: "LOST" },
+      data: { status: "LOST", returnedAt: new Date() },
     });
     if (changed.count !== 1) {
       throw new LibraryServiceError("Only active loans can be marked lost.", 409, "LOAN_NOT_ACTIVE");
@@ -1554,7 +1554,7 @@ export async function getLibraryReports(input: {
         popularMap.set(title.id, popular);
         memberTypeCounts[l.member.memberType] = (memberTypeCounts[l.member.memberType] ?? 0) + 1;
       }
-      if (l.returnedAt && l.returnedAt >= from && l.returnedAt <= to) {
+      if (l.status === "RETURNED" && l.returnedAt && l.returnedAt >= from && l.returnedAt <= to) {
         returnedInRange += 1;
         const rDay = l.returnedAt.toISOString().slice(0, 10);
         const rEntry = dailyMap.get(rDay) ?? { date: rDay, issued: 0, returned: 0 };

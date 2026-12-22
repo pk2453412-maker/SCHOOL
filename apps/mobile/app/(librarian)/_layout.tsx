@@ -23,7 +23,7 @@ export default function LibrarianTabsLayout() {
 
   return (
     <WorkspaceRouteGuard group="LIBRARIAN">
-      <Tabs screenOptions={screenOptions}>
+      <Tabs backBehavior="history" screenOptions={screenOptions}>
         <Tabs.Screen name="index" options={{ title: t("Home"), tabBarIcon: ({ color, size }) => <House size={size} color={color} strokeWidth={TAB_ICON_STROKE} /> }} />
         <Tabs.Screen name="catalog" options={{ title: t("Catalog"), tabBarIcon: ({ color, size }) => <BookOpen size={size} color={color} strokeWidth={TAB_ICON_STROKE} /> }} />
         <Tabs.Screen name="scan" options={{ title: t("Scan"), tabBarIcon: ({ size }) => (

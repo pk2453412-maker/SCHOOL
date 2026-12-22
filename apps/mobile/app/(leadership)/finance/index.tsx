@@ -20,6 +20,7 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import { formatMinorMoney } from "@/features/accountant/accountant-api";
 import { useAppLocale } from "@/localization/i18n";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -52,7 +53,7 @@ interface OutstandingRes {
 export default function FinanceDashboardScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
-  const { t, formatCurrency } = useAppLocale();
+  const { t, language } = useAppLocale();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
   const branchId = useAuthStore((s) => s.bootstrap?.branch.currentBranch?.id ?? "ALL");
   const epoch = useAuthStore((s) => s.workspaceEpoch);
@@ -80,7 +81,7 @@ export default function FinanceDashboardScreen() {
 
   const d = dashQ.data;
   const currency = d?.currency ?? "INR";
-  const fmtMinor = (val?: string | null) => formatCurrency(Number(val ?? 0) / 100, currency);
+  const fmtMinor = (val?: string | null) => formatMinorMoney(val, currency, language);
   const outstandingItems = outQ.data?.items ?? [];
 
   return (
@@ -156,6 +157,12 @@ export default function FinanceDashboardScreen() {
               </View>
             ) : null}
           </View>
+
+          <AppButton
+            label="Financial Reports & Statements"
+            variant="outline"
+            onPress={() => router.push("/(leadership)/finance/reports" as never)}
+          />
 
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Outstanding Fees")} />

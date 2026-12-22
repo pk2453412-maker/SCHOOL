@@ -1,13 +1,17 @@
 # Consolidated Librarian Portal report
 
-## Delivered across Phases 1–4
+## Delivered and verified across Phases 1–4
 
-The website provides catalog and inventory, circulation, reservations and quotes, acquisition, stock history, exception workflows and report exports through the existing ERP. The native desk adds dedicated Librarian routing, five tabs, camera and manual lookup, student card/member identification, operational confirmation and receipts, stock discrepancy review, and school notifications and employee services.
+The dedicated Arclivo Library Desk web portal provides 17 operational routes covering catalog and physical inventory, barcode label PDFs, circulation, reservations, quote-only fines, acquisition, stock verification, lost/damaged cases, and report exports through the existing ERP backend. The native Android/mobile workspace adds dedicated Librarian role routing, a 5-tab bar (`Home`, `Catalog`, `Scan`, `Loans`, `More`), camera and manual identifier lookup, official student ID verification, circulation confirmations and receipts, stock discrepancy review, notifications, and cleanly separated Employee Self-Service.
 
-Final QA used the dedicated QA database and named fictional accounts. The audit found and addressed incomplete student/parent membership readback, a stale renewal retry, lost/return inventory risk, an audit history read rejected by the restricted runtime, missing branch scope in Phase 2 summaries, wrong currency field selection, and layout overflow observed on the mobile website.
+Live QA against the isolated PostgreSQL database (`arclivo_qa`), Playwright (all 17 routes at 390 px), independent ZXing Code 128 decoding (6/6 symbols), and Android emulator execution (`emulator-5554`, API 37) caught and fixed:
+- `LIB-15` (P1): `markLibraryLoanLost` missing `returnedAt` (HTTP 500 from `library_loans_return_state_check`) plus missing `status: "RETURNED"` guards on daily/report return counts.
+- `LIB-16` (P2): Hidden Librarian tabs jumping to `Home` on Android Back (fixed with `backBehavior="history"` plus balanced 2×2 Home quick actions).
+- `LIB-17` (P3): `Rack scope` / `Shelf scope` inputs touching at 390 px on `/portal/library/stock-verification`.
+- Previously resolved and freshly retested PASS: `LIB-04`, `LIB-06`, `LIB-07`, `LIB-08` (emulator), `LIB-11`, `LIB-12`, and `LIB-14`.
 
 ## Release decision
 
-**NOT READY.** A successful local debug APK and local ERP verification are useful milestones. The installed device, physical scanner, iPhone and production gates still need evidence. The posted fine and dedicated digital library modules are not implemented in the existing ERP scope.
+**NOT READY.** Core ERP workflows, 17/17 web routes, 159 automated tests (98 mobile + 61 web/core/white-label/notification/portal), barcode decoding, and Android emulator login/navigation passed. Production Next.js build and `apps/web tsc --noEmit` hit the host's 4 GB Node heap limit, and signed release APK, physical Android camera/torch, printed labels, physical iPhone Safari/PWA, concurrency stress tests, and posted finance ledger / dedicated digital-resource scope decisions remain outstanding.
 
-The [Phase 4 report](FINAL_PHASE_4_REPORT.md) records the executed gate results and local demo instructions. The [Phase 3 report](../phase-3/FINAL_PHASE_3_REPORT.md) records the native workspace changes and its separate device verification status.
+See [Phase 4 final report](FINAL_PHASE_4_REPORT.md) and [Defect register](20_DEFECT_REGISTER.csv) for exact evidence and reproduction steps.

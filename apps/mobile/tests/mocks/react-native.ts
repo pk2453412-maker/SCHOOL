@@ -494,13 +494,23 @@ export const Vibration = {
   vibrate: () => undefined,
 };
 
+export const Easing = {
+  cubic: (t: number) => t * t * t,
+  out: (fn: (t: number) => number) => fn,
+  inOut: (fn: (t: number) => number) => fn,
+};
+
 export const Animated = {
   Value: class {
     constructor(public value: number) {}
+    setValue(next: number) {
+      this.value = next;
+    }
   },
   View: ({ children, style }: { children?: React.ReactNode; style?: AnyStyle }) =>
     React.createElement("div", { style: toDomStyle(style) }, children),
   loop: () => ({ start: () => undefined, stop: () => undefined }),
-  sequence: () => ({}),
-  timing: () => ({ start: (cb?: () => void) => cb?.() }),
+  parallel: () => ({ start: (cb?: () => void) => cb?.(), stop: () => undefined }),
+  sequence: () => ({ start: (cb?: () => void) => cb?.(), stop: () => undefined }),
+  timing: () => ({ start: (cb?: () => void) => cb?.(), stop: () => undefined }),
 };

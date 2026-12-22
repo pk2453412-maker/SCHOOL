@@ -1,5 +1,5 @@
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageContainer } from "@arclivo/ui";
-import type { Metadata } from "next";
+import { Button, Card, CardContent, PageContainer } from "@arclivo/ui";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { contrastTextColor } from "@arclivo/app-generator";
@@ -9,6 +9,16 @@ import { loadSchoolPwaRelease } from "@/server/school-pwa-release";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ schoolSlug: string }> };
+
+export async function generateViewport({ params }: Props): Promise<Viewport> {
+  const { schoolSlug } = await params;
+  const release = await loadSchoolPwaRelease(schoolSlug);
+  return {
+    themeColor: release?.primaryColor ?? "#4F46E5",
+    colorScheme: "light dark",
+    viewportFit: "cover",
+  };
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { schoolSlug } = await params;
@@ -50,34 +60,41 @@ export default async function SchoolPwaPage({ params }: Props) {
   const scope = release.manifest.scope;
 
   return (
-    <PageContainer className="flex min-h-dvh items-center justify-center py-8">
-      <Card
-        className="w-full max-w-md overflow-hidden border"
-        style={{ borderTopWidth: 4, borderTopColor: release.primaryColor }}
-      >
-        <CardHeader className="space-y-3">
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`${scope}icons/apple-touch-icon.png`}
-              alt={`${release.manifest.name} icon`}
-              width={52}
-              height={52}
-              className="rounded-xl border"
-            />
-            <div className="min-w-0">
-              <CardTitle className="truncate text-lg">{release.manifest.name}</CardTitle>
-              <p className="text-muted-foreground text-xs">
-                {release.schoolName} · Code {release.schoolCode}
-              </p>
-            </div>
+    <PageContainer
+      className="flex min-h-dvh items-center justify-center py-8"
+      style={{
+        backgroundColor: release.backgroundColor || undefined,
+      }}
+    >
+      <Card className="w-full max-w-md overflow-hidden border shadow-sm">
+        <div
+          className="flex flex-col items-center gap-3 px-6 pt-8 pb-6 text-center"
+          style={{ backgroundColor: release.primaryColor, color: buttonText }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`${scope}icons/apple-touch-icon.png`}
+            alt={`${release.manifest.name} icon`}
+            width={76}
+            height={76}
+            className="rounded-[20px] border border-white/25 bg-white/10 shadow-sm"
+          />
+          <div className="space-y-1">
+            <h1 className="text-xl font-bold tracking-tight">{release.manifest.name}</h1>
+            <p className="text-xs opacity-85">
+              {release.schoolName} · Code {release.schoolCode}
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="secondary">v{release.version}</Badge>
-            <Badge variant="outline">School-locked iPhone PWA</Badge>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-medium">
+              v{release.version}
+            </span>
+            <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-medium">
+              School-locked iPhone PWA
+            </span>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm">
+        </div>
+        <CardContent className="space-y-4 pt-6 text-sm">
           <p className="text-muted-foreground">
             Sign in with your authorized {release.schoolName} student, parent, teacher, employee, or administrator account.
           </p>

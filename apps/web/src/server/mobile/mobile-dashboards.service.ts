@@ -2,15 +2,27 @@ import "server-only";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import { z } from "zod";
+import { classifyVehicleLocationStatus } from "@arclivo/operations/transport";
 import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
 import { listEmployeeAttendanceRegister } from "@/server/attendance/attendance-employee.service";
 import { getAttendanceAndLeaveReportSummary } from "@/server/attendance/leave.service";
-import { getDailyTimetableSchedule } from "@/server/academics/academics-timetable.service";
-import { getTeacherWorkloadSummary, listAcademicCalendar } from "@/server/academics/academics-faculty-calendar.service";
+import { getDailyTimetableSchedule, listTimetables } from "@/server/academics/academics-timetable.service";
+import {
+  getTeacherWorkloadSummary,
+  listAcademicCalendar,
+  listTeacherAssignments,
+} from "@/server/academics/academics-faculty-calendar.service";
+import {
+  listAcademicClasses,
+  listClassSections,
+  listFacilityAndTimingConfig,
+  listSubjectsAndGroups,
+} from "@/server/academics/academics-structure.service";
 import { listSchoolAnnouncements } from "@/server/communication/inbox-announcements.service";
 import { getAuthorizedDashboardPayload } from "@/server/dashboard/dashboard.service";
 import { listExaminations } from "@/server/examinations/exams-setup-schedule.service";
 import { getFinanceDashboardSummary, getStudentFinancialLedger } from "@/server/finance/fees.service";
+import { listSchoolStudents } from "@/server/students/student-core.service";
 import { canRenewLoan } from "@arclivo/library";
 import { listVerifiedOwnStudentResults, listVerifiedGuardianStudentResults } from "@/server/examinations/marks-results.service";
 import {
@@ -37,8 +49,10 @@ import {
 import {
   listDigitalClassrooms,
   listLessonPlans,
+  listSyllabuses,
   listTeacherLessonPlans,
 } from "@/server/lms/lms-content.service";
+import { getLmsAnalyticsAndProgress, getLmsOverviewSummary } from "@/server/lms/lms-operations.service";
 import { saveLmsPrivateFile } from "@/server/lms/lms-auth";
 import { listOwnEmployeePayslips } from "@/server/payroll/payroll.service";
 import {
@@ -634,6 +648,10 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
   const selfService = await getSelfServiceHome();
   const children = selfService.identities.children;
   if (!children.length) {
+    const actorRoles = new Set((verified.actor.roleKeys ?? []).map((r) => r.toUpperCase()));
+    if (!actorRoles.has("PARENT") && !selfService.availableWorkspaces.includes("PARENT")) {
+      throw new MobileServiceError("Parent dashboard access denied.", 403, "FORBIDDEN");
+    }
     return {
       children: [],
       selectedChild: null,
@@ -1299,11 +1317,24 @@ export async function getMobileAdminDashboard() {
     throw new MobileServiceError(workspace.message, 403, workspace.status);
   }
   const perms = new Set(workspace.context.permissions);
-  if (
-    !perms.has("school.dashboard.view") &&
-    !perms.has("school.mobile.view") &&
-    !perms.has("school.tasks.view")
-  ) {
+  const hasAdminDashboardAccess =
+    perms.has("school.update") ||
+    perms.has("users.view") ||
+    perms.has("roles.view") ||
+    perms.has("leave.approve") ||
+    perms.has("attendance.approve") ||
+    perms.has("admissions.review") ||
+    perms.has("admissions.view") ||
+    perms.has("school.admission_enquiries.view") ||
+    perms.has("school.fees.collect") ||
+    perms.has("fees.collect") ||
+    perms.has("accounts.approve") ||
+    perms.has("examinations.approve_results") ||
+    perms.has("academics.assign_teachers") ||
+    perms.has("school.reports.view") ||
+    perms.has("school.cms.pages.manage") ||
+    perms.has("school.mobile.manage");
+  if (!hasAdminDashboardAccess) {
     throw new MobileServiceError("School leadership dashboard access denied.", 403, "FORBIDDEN");
   }
   const canViewFinance =
@@ -1361,11 +1392,20 @@ export async function getMobilePrincipalDashboard() {
     throw new MobileServiceError(workspace.message, 403, workspace.status);
   }
   const perms = new Set(workspace.context.permissions);
-  if (
-    !perms.has("school.dashboard.view") &&
-    !perms.has("school.mobile.view") &&
-    !perms.has("academics.view")
-  ) {
+  const roleKeys = new Set(workspace.context.roleKeys.map((r) => r.toUpperCase()));
+  const hasPrincipalLeadershipAccess =
+    roleKeys.has("PRINCIPAL") ||
+    roleKeys.has("VICE_PRINCIPAL") ||
+    roleKeys.has("SCHOOL_OWNER") ||
+    roleKeys.has("SCHOOL_ADMIN") ||
+    roleKeys.has("BRANCH_ADMIN") ||
+    roleKeys.has("ACADEMIC_COORDINATOR") ||
+    roleKeys.has("EXAMINATION_CONTROLLER") ||
+    perms.has("academics.assign_teachers") ||
+    perms.has("examinations.approve_results") ||
+    perms.has("school.lms.lesson_plans.approve") ||
+    perms.has("school.update");
+  if (!hasPrincipalLeadershipAccess) {
     throw new MobileServiceError("Principal workspace access denied.", 403, "FORBIDDEN");
   }
   const branchId =
@@ -1476,5 +1516,1460 @@ export async function getMobilePrincipalDashboard() {
     pendingApprovalsCount: academicTasks.length,
     pendingApprovals: academicTasks.slice(0, 20),
     announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
+  };
+}
+
+export async function getMobileAcademicCoordinatorDashboard() {
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+
+  const workspace = await resolveSchoolWorkspaceContext({
+    actor: verified.actor,
+    rawSessionToken: verified.rawSessionToken,
+  });
+  if (workspace.status !== "READY") {
+    throw new MobileServiceError(workspace.message, 403, workspace.status);
+  }
+
+  const perms = new Set(workspace.context.permissions);
+  const roleKeys = new Set(workspace.context.roleKeys.map((r) => r.toUpperCase()));
+  const roleNames = new Set(workspace.context.roleNames.map((n) => n.trim().toUpperCase()));
+  const hasCoordinatorAccess =
+    roleKeys.has("ACADEMIC_COORDINATOR") ||
+    roleNames.has("ACADEMIC COORDINATOR") ||
+    roleKeys.has("PRINCIPAL") ||
+    roleNames.has("PRINCIPAL") ||
+    roleKeys.has("VICE_PRINCIPAL") ||
+    roleNames.has("VICE PRINCIPAL") ||
+    roleKeys.has("SCHOOL_OWNER") ||
+    roleNames.has("SCHOOL OWNER") ||
+    roleKeys.has("SCHOOL_ADMIN") ||
+    roleNames.has("SCHOOL ADMIN");
+  if (!hasCoordinatorAccess) {
+    throw new MobileServiceError("Academic Coordinator workspace access denied.", 403, "FORBIDDEN");
+  }
+
+  const branchId =
+    workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
+  const sessionId = workspace.context.academicSessionId ?? undefined;
+  const timezone = workspace.context.timezone ?? "Asia/Kolkata";
+  const localClock = getLocalClockInTimezone(timezone);
+  const todayIso = localClock.dateIso;
+
+  const [
+    classes,
+    sections,
+    subjectsRes,
+    assignments,
+    workloads,
+    syllabuses,
+    lessonPlans,
+    lmsOverview,
+    lmsAnalytics,
+    timetables,
+    dailyTimetable,
+    exams,
+    calendarItems,
+    pendingTasks,
+  ] = await Promise.all([
+    perms.has("classes.view") || perms.has("academics.view")
+      ? listAcademicClasses({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("sections.view") || perms.has("academics.view")
+      ? listClassSections({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("subjects.view") || perms.has("academics.view")
+      ? listSubjectsAndGroups().catch(() => ({ subjects: [], subjectGroups: [] }))
+      : Promise.resolve({ subjects: [], subjectGroups: [] }),
+    perms.has("academics.view")
+      ? listTeacherAssignments({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("academics.view_workload") || perms.has("academics.view")
+      ? getTeacherWorkloadSummary({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("school.lms.view") || perms.has("curriculum.view")
+      ? listSyllabuses(sessionId).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("school.lms.view") || perms.has("school.lms.lesson_plans.approve")
+      ? listLessonPlans().catch(() => [])
+      : Promise.resolve([]),
+    perms.has("school.lms.view") || perms.has("homework.view")
+      ? getLmsOverviewSummary().catch(() => null)
+      : Promise.resolve(null),
+    perms.has("school.lms.progress.view") || perms.has("school.lms.reports.view")
+      ? getLmsAnalyticsAndProgress().catch(() => null)
+      : Promise.resolve(null),
+    perms.has("timetable.view")
+      ? listTimetables({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("timetable.view")
+      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("examinations.view") || perms.has("school.exams.view")
+      ? listExaminations({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("academics.view") || perms.has("school.calendar.view")
+      ? listAcademicCalendar({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
+  ]);
+
+  const planRows = Array.isArray(lessonPlans) ? lessonPlans : [];
+  const pendingPlans = planRows.filter(
+    (p: { status?: string }) => p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
+  );
+  const revisionPlans = planRows.filter(
+    (p: { status?: string }) => p.status === "REVISION_REQUESTED",
+  );
+
+  const syllabusList = Array.isArray(syllabuses) ? syllabuses : [];
+  const completionPcts = syllabusList
+    .map((s) => (s as { completionSummary?: { completionPercent?: number } }).completionSummary?.completionPercent)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const avgSyllabusCompletionPercent =
+    completionPcts.length > 0
+      ? Math.round(completionPcts.reduce((sum, v) => sum + v, 0) / completionPcts.length)
+      : null;
+  const behindSyllabusCount = completionPcts.filter((v) => v < 50).length;
+
+  const ttList = Array.isArray(timetables) ? timetables : [];
+  const publishedTimetablesCount = ttList.filter((t) => t.lifecycle_status === "PUBLISHED").length;
+  const draftTimetablesCount = ttList.filter((t) => t.lifecycle_status !== "PUBLISHED").length;
+
+  const dailySlots = dailyTimetable?.slots ?? [];
+  const activeSubstitutionsCount = dailySlots.filter((s) => Boolean(s.activeOverride)).length;
+
+  const workloadList = Array.isArray(workloads) ? workloads : [];
+  const overloadedTeachersCount = workloadList.filter(
+    (w) => w.exceedsPreferredLimit || w.exceedsContractualLimit || w.exceedsDailyLimit,
+  ).length;
+
+  const examList = Array.isArray(exams) ? exams : [];
+  const upcomingExams = examList
+    .filter((e) => e.status !== "ARCHIVED" && e.status !== "CANCELLED")
+    .slice(0, 6);
+
+  const academicTasks = pendingTasks.items.filter(
+    (t) => t.category !== "SUBSCRIPTION_RENEWAL",
+  );
+  const calendarItemList = Array.isArray(calendarItems)
+    ? calendarItems
+    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+
+  return {
+    timezone,
+    todayIso,
+    currentTimeMinutes: localClock.minutesOfDay,
+    counts: {
+      totalClasses: Array.isArray(classes) ? classes.length : 0,
+      activeSections: Array.isArray(sections) ? sections.length : 0,
+      totalSubjects: Array.isArray(subjectsRes?.subjects) ? subjectsRes.subjects.length : 0,
+      teacherAllocations: Array.isArray(assignments) ? assignments.length : 0,
+      assignedTeachers: workloadList.length,
+      overloadedTeachers: overloadedTeachersCount,
+      syllabusesCount: syllabusList.length,
+      avgSyllabusCompletionPercent,
+      behindSyllabusCount,
+      pendingLessonPlans: pendingPlans.length,
+      revisionRequestedPlans: revisionPlans.length,
+      publishedTimetables: publishedTimetablesCount,
+      draftTimetables: draftTimetablesCount,
+      scheduledClassesToday: dailySlots.length,
+      activeSubstitutionsToday: activeSubstitutionsCount,
+      assignmentsCount: lmsOverview?.assignmentsCount ?? 0,
+      quizzesCount: lmsOverview?.quizzesCount ?? 0,
+      materialsCount: lmsOverview?.materialsCount ?? 0,
+      pendingGradingCount: lmsAnalytics?.cohort?.pendingGradingCount ?? lmsOverview?.pendingGradingCount ?? 0,
+      upcomingExamsCount: upcomingExams.length,
+      upcomingEventsCount: calendarItemList.length,
+      pendingTasksCount: academicTasks.length,
+    },
+    pendingLessonPlans: pendingPlans.slice(0, 6),
+    dailySlots: dailySlots.slice(0, 40),
+    upcomingExams,
+    pendingTasks: academicTasks.slice(0, 12),
+    lmsAnalytics,
+  };
+}
+
+export async function getMobileVicePrincipalDashboard() {
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+
+  const workspace = await resolveSchoolWorkspaceContext({
+    actor: verified.actor,
+    rawSessionToken: verified.rawSessionToken,
+  });
+  if (workspace.status !== "READY") {
+    throw new MobileServiceError(workspace.message, 403, workspace.status);
+  }
+
+  const perms = new Set(workspace.context.permissions);
+  const roleKeys = new Set(workspace.context.roleKeys.map((r) => r.toUpperCase()));
+  const roleNames = new Set(workspace.context.roleNames.map((n) => n.trim().toUpperCase()));
+  const hasVpAccess =
+    roleKeys.has("VICE_PRINCIPAL") ||
+    roleNames.has("VICE PRINCIPAL") ||
+    roleKeys.has("PRINCIPAL") ||
+    roleNames.has("PRINCIPAL") ||
+    roleKeys.has("SCHOOL_OWNER") ||
+    roleNames.has("SCHOOL OWNER") ||
+    roleKeys.has("SCHOOL_ADMIN") ||
+    roleNames.has("SCHOOL ADMIN");
+  if (!hasVpAccess) {
+    throw new MobileServiceError("Vice Principal workspace access denied.", 403, "FORBIDDEN");
+  }
+
+  const branchId =
+    workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
+  const sessionId = workspace.context.academicSessionId ?? undefined;
+  const timezone = workspace.context.timezone ?? "Asia/Kolkata";
+  const localClock = getLocalClockInTimezone(timezone);
+  const todayIso = localClock.dateIso;
+
+  const [
+    attendanceSummary,
+    employeeRegister,
+    dailyTimetable,
+    studentPage,
+    facilityConfig,
+    lmsOverview,
+    lessonPlans,
+    exams,
+    pendingTasks,
+    workloads,
+    calendarItems,
+    announcements,
+  ] = await Promise.all([
+    perms.has("attendance.view") || perms.has("attendance.reports")
+      ? getAttendanceAndLeaveReportSummary({ branchId: branchId ?? undefined, targetDate: todayIso }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("attendance.view")
+      ? listEmployeeAttendanceRegister({ branchId: branchId ?? undefined, attendanceDate: todayIso }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("timetable.view")
+      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("students.view")
+      ? listSchoolStudents({ page: 0, pageSize: 1, branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("academics.view")
+      ? listFacilityAndTimingConfig({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("school.lms.view") || perms.has("homework.view")
+      ? getLmsOverviewSummary().catch(() => null)
+      : Promise.resolve(null),
+    perms.has("school.lms.view") || perms.has("school.lms.lesson_plans.approve")
+      ? listLessonPlans().catch(() => [])
+      : Promise.resolve([]),
+    perms.has("examinations.view") || perms.has("school.exams.view")
+      ? listExaminations({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
+    perms.has("academics.view_workload") || perms.has("academics.view")
+      ? getTeacherWorkloadSummary({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      : Promise.resolve(null),
+    perms.has("academics.view") || perms.has("school.calendar.view")
+      ? listAcademicCalendar({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      : Promise.resolve([]),
+    perms.has("school.communication.view") || perms.has("communication.view")
+      ? listSchoolAnnouncements().catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const registerRows =
+    employeeRegister && typeof employeeRegister === "object" && "rows" in employeeRegister && Array.isArray((employeeRegister as { rows?: unknown[] }).rows)
+      ? ((employeeRegister as { rows: Array<Record<string, unknown>> }).rows)
+      : [];
+  const teacherRows = registerRows.filter((r) => r.isTeacher !== false);
+  const absentTeachers = teacherRows.filter(
+    (r) => r.status === "ABSENT" || r.status === "ON_LEAVE" || r.status === "LEAVE",
+  );
+  const presentTeachersCount = teacherRows.filter(
+    (r) => r.status === "PRESENT" || r.status === "LATE",
+  ).length;
+
+  const absentTeacherNames = new Set(
+    absentTeachers.map((t) => String(t.displayName ?? t.employeeName ?? "")).filter(Boolean),
+  );
+  const scheduledSlots = dailyTimetable?.slots ?? [];
+  const activeSubstitutions = scheduledSlots.filter((slot) => Boolean(slot.activeOverride));
+  const uncoveredSlotsCount = scheduledSlots.filter(
+    (slot) => absentTeacherNames.has(slot.teacher_name) && !slot.activeOverride,
+  ).length;
+
+  const weekday = new Date(`${todayIso}T00:00:00Z`).getUTCDay();
+  const workingDayConfig = facilityConfig?.workingDays?.find((d) => d.weekday === weekday) ?? null;
+
+  const examList = Array.isArray(exams) ? exams : [];
+  const upcomingExams = examList
+    .filter((e) => e.status !== "ARCHIVED" && e.status !== "CANCELLED")
+    .slice(0, 6);
+
+  const planRows = Array.isArray(lessonPlans) ? lessonPlans : [];
+  const pendingLessonPlansCount = planRows.filter(
+    (p: { status?: string }) => p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
+  ).length;
+
+  const academicTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
+  const calendarItemList = Array.isArray(calendarItems)
+    ? calendarItems
+    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+
+  return {
+    timezone,
+    todayIso,
+    currentTimeMinutes: localClock.minutesOfDay,
+    isWorkingDay: workingDayConfig ? workingDayConfig.is_working_day : weekday !== 0,
+    shifts: facilityConfig?.shifts ?? [],
+    attendanceSummary,
+    totalStudentsCount: studentPage?.totalCount ?? null,
+    totalTeachersCount: teacherRows.length,
+    presentTeachersCount,
+    scheduledClassesToday: scheduledSlots.length,
+    activeSubstitutionsCount: activeSubstitutions.length,
+    absentTeachersCount: absentTeachers.length,
+    uncoveredSlotsCount,
+    absentTeachers: absentTeachers.slice(0, 12),
+    dailySlots: scheduledSlots.slice(0, 40),
+    upcomingExams,
+    upcomingEventsCount: calendarItemList.length,
+    homeworkCount: lmsOverview?.assignmentsCount ?? 0,
+    homeworkPendingGradingCount: lmsOverview?.pendingGradingCount ?? 0,
+    pendingLessonPlansCount,
+    workloadSummary: Array.isArray(workloads)
+      ? {
+          teacherCount: workloads.length,
+          overloadedTeachers: workloads.filter(
+            (w) => w.exceedsPreferredLimit || w.exceedsContractualLimit || w.exceedsDailyLimit,
+          ).length,
+        }
+      : { teacherCount: 0, overloadedTeachers: 0 },
+    pendingApprovalsCount: academicTasks.length,
+    pendingApprovals: academicTasks.slice(0, 20),
+    announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
+  };
+}
+
+export async function getMobileReceptionistDashboard() {
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+
+  const workspace = await resolveSchoolWorkspaceContext({
+    actor: verified.actor,
+    rawSessionToken: verified.rawSessionToken,
+  });
+  if (workspace.status !== "READY") {
+    throw new MobileServiceError(workspace.message, 403, workspace.status);
+  }
+
+  const perms = new Set(workspace.context.permissions);
+  const roleKeys = new Set(workspace.context.roleKeys.map((r) => r.toUpperCase()));
+  const roleNames = new Set(workspace.context.roleNames.map((n) => n.trim().toUpperCase()));
+  const hasReceptionAccess =
+    roleKeys.has("RECEPTIONIST") ||
+    roleKeys.has("FRONT_OFFICE_STAFF") ||
+    roleNames.has("RECEPTIONIST") ||
+    roleNames.has("FRONT OFFICE STAFF") ||
+    roleKeys.has("PRINCIPAL") ||
+    roleNames.has("PRINCIPAL") ||
+    roleKeys.has("VICE_PRINCIPAL") ||
+    roleNames.has("VICE PRINCIPAL") ||
+    roleKeys.has("BRANCH_ADMIN") ||
+    roleNames.has("BRANCH ADMIN") ||
+    roleKeys.has("SCHOOL_OWNER") ||
+    roleNames.has("SCHOOL OWNER") ||
+    roleKeys.has("SCHOOL_ADMIN") ||
+    roleNames.has("SCHOOL ADMIN") ||
+    perms.has("visitors.view") ||
+    perms.has("school.admission_enquiries.view");
+  if (!hasReceptionAccess) {
+    throw new MobileServiceError("Receptionist front-desk workspace access denied.", 403, "FORBIDDEN");
+  }
+
+  const schoolId = workspace.context.schoolId;
+  const branchId =
+    workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
+  const timezone = workspace.context.timezone ?? "Asia/Kolkata";
+  const localClock = getLocalClockInTimezone(timezone);
+  const todayIso = localClock.dateIso;
+
+  const [deskData, pendingTasks, calendarItems] = await Promise.all([
+    withTenantTransaction(
+      getPrismaClient(),
+      {
+        schoolId,
+        branchId: branchId ?? undefined,
+        actorId: verified.actor.userId,
+        actorMembershipId: verified.actor.membershipId!,
+      },
+      async (tx) => {
+        const branchWhere = branchId ? { branchId } : {};
+        const [
+          visitors,
+          appointments,
+          pickups,
+          lostFound,
+          hosts,
+          admEnqCounts,
+          cntEnqCounts,
+          openInboxCount,
+        ] = await Promise.all([
+          perms.has("visitors.view")
+            ? tx.frontOfficeVisitor.findMany({
+                where: { schoolId, ...branchWhere },
+                orderBy: [{ checkedInAt: "desc" }],
+                take: 80,
+                select: {
+                  id: true,
+                  visitorName: true,
+                  organization: true,
+                  hostEmployeeId: true,
+                  purpose: true,
+                  visitorCount: true,
+                  status: true,
+                  passToken: true,
+                  passExpiresAt: true,
+                  checkedInAt: true,
+                  checkedOutAt: true,
+                  branchId: true,
+                },
+              })
+            : Promise.resolve([]),
+          perms.has("visitors.view")
+            ? tx.frontOfficeAppointment.findMany({
+                where: { schoolId, ...branchWhere },
+                orderBy: [{ scheduledAt: "asc" }],
+                take: 80,
+                select: {
+                  id: true,
+                  visitorName: true,
+                  contactPhone: true,
+                  hostEmployeeId: true,
+                  purpose: true,
+                  scheduledAt: true,
+                  status: true,
+                  branchId: true,
+                  createdAt: true,
+                },
+              })
+            : Promise.resolve([]),
+          perms.has("visitors.view")
+            ? tx.studentPickupRelease.findMany({
+                where: { schoolId, ...branchWhere },
+                orderBy: [{ createdAt: "desc" }],
+                take: 50,
+                select: {
+                  id: true,
+                  studentId: true,
+                  guardianId: true,
+                  pickupPersonName: true,
+                  reason: true,
+                  status: true,
+                  guardianConsentAt: true,
+                  guardianUserId: true,
+                  identityVerifiedAt: true,
+                  releasedAt: true,
+                  createdAt: true,
+                  branchId: true,
+                },
+              })
+            : Promise.resolve([]),
+          perms.has("visitors.view")
+            ? tx.lostFoundItem.findMany({
+                where: { schoolId, ...branchWhere },
+                orderBy: [{ foundAt: "desc" }],
+                take: 50,
+                select: {
+                  id: true,
+                  reference: true,
+                  description: true,
+                  foundAt: true,
+                  storageLocation: true,
+                  status: true,
+                  claimedByUserId: true,
+                  claimNotes: true,
+                  returnedAt: true,
+                  branchId: true,
+                },
+              })
+            : Promise.resolve([]),
+          tx.employee.findMany({
+            where: {
+              schoolId,
+              status: "ACTIVE",
+              archivedAt: null,
+              ...(branchId ? { currentBranchId: branchId } : {}),
+            },
+            orderBy: [{ displayName: "asc" }],
+            take: 150,
+            select: {
+              id: true,
+              displayName: true,
+              isTeacher: true,
+              currentDepartment: { select: { name: true } },
+              currentDesignation: { select: { name: true } },
+            },
+          }),
+          perms.has("school.admission_enquiries.view")
+            ? tx
+                .$queryRaw<Array<{ total: bigint; pending: bigint }>>`
+                  SELECT
+                    COUNT(*)::bigint AS total,
+                    COUNT(*) FILTER (WHERE "status" IN ('NEW', 'CONTACTED', 'FOLLOW_UP', 'INTERESTED'))::bigint AS pending
+                  FROM "admission_enquiries"
+                  WHERE "school_id" = ${schoolId}::uuid
+                `
+                .catch(() => [{ total: 0n, pending: 0n }])
+            : Promise.resolve([{ total: 0n, pending: 0n }]),
+          perms.has("school.contact_enquiries.view")
+            ? tx
+                .$queryRaw<Array<{ total: bigint; open_cnt: bigint }>>`
+                  SELECT
+                    COUNT(*)::bigint AS total,
+                    COUNT(*) FILTER (WHERE "status" IN ('NEW', 'ASSIGNED', 'IN_PROGRESS'))::bigint AS open_cnt
+                  FROM "contact_enquiries"
+                  WHERE "school_id" = ${schoolId}::uuid
+                `
+                .catch(() => [{ total: 0n, open_cnt: 0n }])
+            : Promise.resolve([{ total: 0n, open_cnt: 0n }]),
+          perms.has("school.communication.inbox.view")
+            ? tx.communicationConversation
+                .count({
+                  where: {
+                    schoolId,
+                    status: { in: ["OPEN", "PENDING"] },
+                  },
+                })
+                .catch(() => 0)
+            : Promise.resolve(0),
+        ]);
+
+        const studentIds = [...new Set(pickups.map((p) => p.studentId))];
+        const relIds = [...new Set(pickups.map((p) => p.guardianId))];
+
+        const [students, enrollments, guardianRels] = await Promise.all([
+          studentIds.length > 0
+            ? tx.student.findMany({
+                where: { schoolId, id: { in: studentIds } },
+                select: { id: true, preferredDisplayName: true, admissionNumber: true },
+              })
+            : Promise.resolve([]),
+          studentIds.length > 0
+            ? tx.studentEnrollment.findMany({
+                where: { schoolId, studentId: { in: studentIds }, status: "ACTIVE" },
+                select: { studentId: true, className: true, sectionName: true },
+              })
+            : Promise.resolve([]),
+          relIds.length > 0
+            ? tx.studentGuardianRelationship.findMany({
+                where: { schoolId, id: { in: relIds } },
+                select: {
+                  id: true,
+                  relationshipType: true,
+                  isAuthorizedPickup: true,
+                  status: true,
+                  revokedAt: true,
+                  guardian: { select: { fullName: true } },
+                },
+              })
+            : Promise.resolve([]),
+        ]);
+
+        return {
+          visitors,
+          appointments,
+          pickups,
+          lostFound,
+          hosts,
+          admEnqCounts,
+          cntEnqCounts,
+          openInboxCount,
+          students,
+          enrollments,
+          guardianRels,
+        };
+      },
+    ),
+    getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
+    perms.has("school.calendar.view")
+      ? listAcademicCalendar({ branchId: branchId ?? undefined }).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const hostMap = new Map(deskData.hosts.map((h) => [h.id, h.displayName]));
+  const studentMap = new Map(deskData.students.map((s) => [s.id, s]));
+  const enrollMap = new Map(deskData.enrollments.map((e) => [e.studentId, e]));
+  const relMap = new Map(deskData.guardianRels.map((r) => [r.id, r]));
+
+  const now = new Date();
+  const activeVisitors = deskData.visitors.filter((v) => v.status === "CHECKED_IN");
+  const todaysVisitors = deskData.visitors.filter(
+    (v) => v.checkedInAt.toISOString().slice(0, 10) === todayIso,
+  );
+  const expiredPasses = activeVisitors.filter((v) => v.passExpiresAt < now);
+  const todaysAppointments = deskData.appointments.filter(
+    (a) => a.scheduledAt.toISOString().slice(0, 10) === todayIso,
+  );
+  const pendingAppointments = deskData.appointments.filter(
+    (a) => a.status === "REQUESTED" || a.status === "CONFIRMED",
+  );
+  const pendingPickups = deskData.pickups.filter((p) => p.status === "REQUESTED");
+  const openLostFound = deskData.lostFound.filter((l) => l.status !== "RETURNED");
+  const frontDeskTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
+  const calendarList = Array.isArray(calendarItems)
+    ? calendarItems
+    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+
+  return {
+    timezone,
+    todayIso,
+    currentTimeMinutes: localClock.minutesOfDay,
+    counts: {
+      todaysVisitors: todaysVisitors.length,
+      activeVisitors: activeVisitors.length,
+      expiredPasses: expiredPasses.length,
+      todaysAppointments: todaysAppointments.length,
+      pendingAppointments: pendingAppointments.length,
+      admissionEnquiriesCount: Number(deskData.admEnqCounts[0]?.total ?? 0n),
+      pendingEnquiriesCount: Number(deskData.admEnqCounts[0]?.pending ?? 0n),
+      contactEnquiriesCount: Number(deskData.cntEnqCounts[0]?.total ?? 0n),
+      openContactEnquiries: Number(deskData.cntEnqCounts[0]?.open_cnt ?? 0n),
+      pendingPickupsCount: pendingPickups.length,
+      foundItemsCount: openLostFound.length,
+      openInboxThreads: deskData.openInboxCount,
+      upcomingEventsCount: calendarList.length,
+      pendingTasksCount: frontDeskTasks.length,
+    },
+    hosts: deskData.hosts.map((h) => ({
+      id: h.id,
+      displayName: h.displayName,
+      isTeacher: h.isTeacher,
+      department: h.currentDepartment?.name ?? null,
+      designation: h.currentDesignation?.name ?? null,
+    })),
+    visitors: deskData.visitors.map((v) => ({
+      id: v.id,
+      visitorName: v.visitorName,
+      organization: v.organization,
+      hostEmployeeId: v.hostEmployeeId,
+      hostName: v.hostEmployeeId ? hostMap.get(v.hostEmployeeId) ?? null : null,
+      purpose: v.purpose,
+      visitorCount: v.visitorCount,
+      status: v.status,
+      passToken: v.passToken,
+      passExpiresAt: v.passExpiresAt.toISOString(),
+      checkedInAt: v.checkedInAt.toISOString(),
+      checkedOutAt: v.checkedOutAt ? v.checkedOutAt.toISOString() : null,
+      branchId: v.branchId,
+    })),
+    appointments: deskData.appointments.map((a) => ({
+      id: a.id,
+      visitorName: a.visitorName,
+      contactPhone: a.contactPhone,
+      hostEmployeeId: a.hostEmployeeId,
+      hostName: a.hostEmployeeId ? hostMap.get(a.hostEmployeeId) ?? null : null,
+      purpose: a.purpose,
+      scheduledAt: a.scheduledAt.toISOString(),
+      status: a.status,
+      branchId: a.branchId,
+    })),
+    pickupReleases: deskData.pickups.map((p) => {
+      const stu = studentMap.get(p.studentId);
+      const enr = enrollMap.get(p.studentId);
+      const rel = relMap.get(p.guardianId);
+      const authorizationValid = Boolean(
+        rel && rel.status === "ACTIVE" && rel.isAuthorizedPickup && !rel.revokedAt,
+      );
+      return {
+        id: p.id,
+        studentId: p.studentId,
+        studentName: stu?.preferredDisplayName ?? null,
+        admissionNumber: stu?.admissionNumber ?? null,
+        className: enr?.className ?? null,
+        sectionName: enr?.sectionName ?? null,
+        guardianId: p.guardianId,
+        guardianName: rel?.guardian?.fullName ?? null,
+        relationshipType: rel?.relationshipType ?? null,
+        authorizationValid,
+        pickupPersonName: p.pickupPersonName,
+        reason: p.reason,
+        status: p.status,
+        guardianConsentAt: p.guardianConsentAt.toISOString(),
+        identityVerifiedAt: p.identityVerifiedAt ? p.identityVerifiedAt.toISOString() : null,
+        releasedAt: p.releasedAt ? p.releasedAt.toISOString() : null,
+        canReleaseByCurrentUser: p.guardianUserId !== verified.actor.userId,
+        createdAt: p.createdAt.toISOString(),
+      };
+    }),
+    lostFound: deskData.lostFound.map((l) => ({
+      id: l.id,
+      reference: l.reference,
+      description: l.description,
+      foundAt: l.foundAt.toISOString(),
+      storageLocation: l.storageLocation,
+      status: l.status,
+      claimNotes: l.claimNotes,
+      returnedAt: l.returnedAt ? l.returnedAt.toISOString() : null,
+      canDecideByCurrentUser: l.claimedByUserId !== verified.actor.userId,
+    })),
+    pendingTasks: frontDeskTasks.slice(0, 12),
+  };
+}
+
+export async function getMobileTransportManagerDashboard() {
+  const verified = await getVerifiedSchoolActorWithSession();
+  if (!verified) throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
+
+  const workspace = await resolveSchoolWorkspaceContext({
+    actor: verified.actor,
+    rawSessionToken: verified.rawSessionToken,
+  });
+  if (workspace.status !== "READY") {
+    throw new MobileServiceError(workspace.message, 403, workspace.status);
+  }
+
+  const perms = new Set(workspace.context.permissions);
+  const roleKeys = new Set(workspace.context.roleKeys.map((r) => r.toUpperCase()));
+  const roleNames = new Set(workspace.context.roleNames.map((n) => n.trim().toUpperCase()));
+  const isPureCrewRole =
+    (roleKeys.has("TRANSPORT_DRIVER") ||
+      roleKeys.has("DRIVER") ||
+      roleKeys.has("BUS_ATTENDANT") ||
+      roleNames.has("DRIVER") ||
+      roleNames.has("TRANSPORT DRIVER") ||
+      roleNames.has("BUS ATTENDANT")) &&
+    !roleKeys.has("TRANSPORT_MANAGER") &&
+    !roleNames.has("TRANSPORT MANAGER") &&
+    !perms.has("transport.manage_vehicles") &&
+    !perms.has("transport.manage_routes") &&
+    !perms.has("transport.manage_drivers");
+
+  const hasTransportManagerAccess =
+    !isPureCrewRole &&
+    (roleKeys.has("TRANSPORT_MANAGER") ||
+      roleNames.has("TRANSPORT MANAGER") ||
+      roleKeys.has("SCHOOL_OWNER") ||
+      roleNames.has("SCHOOL OWNER") ||
+      roleKeys.has("SCHOOL_ADMIN") ||
+      roleNames.has("SCHOOL ADMIN") ||
+      roleKeys.has("BRANCH_ADMIN") ||
+      roleNames.has("BRANCH ADMIN") ||
+      roleKeys.has("PRINCIPAL") ||
+      roleNames.has("PRINCIPAL") ||
+      perms.has("transport.manage_vehicles") ||
+      perms.has("transport.manage_routes") ||
+      perms.has("transport.manage_drivers") ||
+      perms.has("transport.assign_students") ||
+      perms.has("transport.manage_trips"));
+
+  if (!hasTransportManagerAccess) {
+    throw new MobileServiceError("Transport manager workspace access denied.", 403, "FORBIDDEN");
+  }
+
+  const schoolId = workspace.context.schoolId;
+  const branchId =
+    workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
+  const timezone = workspace.context.timezone ?? "Asia/Kolkata";
+  const localClock = getLocalClockInTimezone(timezone);
+  const todayIso = localClock.dateIso;
+  const todayDate = new Date(`${todayIso}T00:00:00.000Z`);
+  const gpsConfigured = Boolean(process.env.TRANSPORT_TELEMETRY_SECRET?.trim());
+
+  const [fleetData, pendingTasks, calendarItems] = await Promise.all([
+    withTenantTransaction(
+      getPrismaClient(),
+      {
+        schoolId,
+        branchId: branchId ?? undefined,
+        actorId: verified.actor.userId,
+        actorMembershipId: verified.actor.membershipId!,
+      },
+      async (tx) => {
+        const branchWhere = branchId ? { branchId } : {};
+        const [
+          schoolMeta,
+          vehicles,
+          vehicleDocuments,
+          routes,
+          allocations,
+          trips,
+          locationEvents,
+          crewRoleAssignments,
+          transportExpenses,
+          complaints,
+          commThreads,
+          earlyReleases,
+        ] = await Promise.all([
+          tx.school.findUnique({ where: { id: schoolId }, select: { defaultCurrency: true } }),
+          tx.transportVehicle.findMany({
+            where: { schoolId, ...branchWhere },
+            orderBy: [{ vehicleNo: "asc" }],
+            take: 100,
+            select: {
+              id: true,
+              branchId: true,
+              vehicleNo: true,
+              registrationNo: true,
+              name: true,
+              vehicleType: true,
+              manufacturer: true,
+              model: true,
+              passengerCapacity: true,
+              fuelType: true,
+              odometerKm: true,
+              status: true,
+            },
+          }),
+          tx.transportVehicleDocument.findMany({
+            where: { schoolId },
+            orderBy: [{ expiresAt: "asc" }, { createdAt: "desc" }],
+            take: 200,
+          }),
+          tx.transportRoute.findMany({
+            where: { schoolId, ...branchWhere },
+            orderBy: [{ code: "asc" }, { version: "desc" }],
+            take: 120,
+            select: {
+              id: true,
+              branchId: true,
+              vehicleId: true,
+              code: true,
+              name: true,
+              version: true,
+              serviceDays: true,
+              effectiveFrom: true,
+              effectiveUntil: true,
+              isActive: true,
+              supersedesRouteId: true,
+            },
+          }),
+          tx.studentTransportAllocation.findMany({
+            where: { schoolId, ...branchWhere },
+            orderBy: [{ createdAt: "desc" }],
+            take: 250,
+            select: {
+              id: true,
+              branchId: true,
+              studentId: true,
+              academicSessionId: true,
+              routeId: true,
+              pickupRouteStopId: true,
+              dropRouteStopId: true,
+              serviceMode: true,
+              status: true,
+              effectiveFrom: true,
+              effectiveUntil: true,
+            },
+          }),
+          tx.transportTrip.findMany({
+            where: { schoolId, ...branchWhere },
+            orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "asc" }],
+            take: 100,
+          }),
+          tx.vehicleLocationEvent
+            .findMany({
+              where: { schoolId },
+              orderBy: [{ recordedAt: "desc" }],
+              take: 150,
+            })
+            .catch(() => []),
+          tx.schoolRoleAssignment
+            .findMany({
+              where: {
+                schoolId,
+                status: "ACTIVE",
+                role: { key: { in: ["TRANSPORT_DRIVER", "DRIVER", "BUS_ATTENDANT"] } },
+              },
+              select: {
+                role: { select: { key: true } },
+                membership: {
+                  select: {
+                    employeeAccountLinks: {
+                      where: { status: "ACTIVE" },
+                      select: { employeeId: true },
+                      take: 1,
+                    },
+                  },
+                },
+              },
+              take: 150,
+            })
+            .catch(() => []),
+          tx.expenseRecord
+            .findMany({
+              where: {
+                schoolId,
+                ...branchWhere,
+                sourceModule: { in: ["TRANSPORT_FUEL", "TRANSPORT_MAINTENANCE"] },
+              },
+              orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
+              take: 60,
+              select: {
+                id: true,
+                expenseNumber: true,
+                sourceModule: true,
+                sourceId: true,
+                description: true,
+                transactionDate: true,
+                currency: true,
+                amountMinor: true,
+                status: true,
+              },
+            })
+            .catch(() => []),
+          tx.portalServiceRequest
+            .findMany({
+              where: {
+                schoolId,
+                OR: [
+                  { routedDepartment: "TRANSPORT" },
+                  { subject: { contains: "bus", mode: "insensitive" } },
+                  { subject: { contains: "transport", mode: "insensitive" } },
+                ],
+              },
+              orderBy: [{ createdAt: "desc" }],
+              take: 40,
+              select: {
+                id: true,
+                requestCategory: true,
+                subject: true,
+                description: true,
+                priority: true,
+                status: true,
+                routedDepartment: true,
+                resolutionNotes: true,
+                createdAt: true,
+              },
+            })
+            .catch(() => []),
+          tx.communicationConversation
+            .findMany({
+              where: {
+                schoolId,
+                ...branchWhere,
+                assignedDepartment: "TRANSPORT",
+                status: { in: ["OPEN", "PENDING"] },
+              },
+              orderBy: [{ lastMessageAt: "desc" }],
+              take: 30,
+              select: {
+                id: true,
+                subject: true,
+                status: true,
+                channel: true,
+                lastMessageAt: true,
+                unreadCount: true,
+              },
+            })
+            .catch(() => []),
+          tx.studentPickupRelease
+            .findMany({
+              where: {
+                schoolId,
+                ...branchWhere,
+                status: "RELEASED",
+                releasedAt: { gte: todayDate },
+              },
+              select: {
+                id: true,
+                studentId: true,
+                releasedAt: true,
+              },
+              take: 100,
+            })
+            .catch(() => []),
+        ]);
+
+        const routeIds = routes.map((r) => r.id);
+        const tripIds = trips.map((t) => t.id);
+        const allocatedStudentIds = [...new Set(allocations.map((a) => a.studentId))];
+        const crewEmpIds = [
+          ...new Set([
+            ...crewRoleAssignments
+              .map((a) => a.membership.employeeAccountLinks[0]?.employeeId)
+              .filter((id): id is string => Boolean(id)),
+            ...trips
+              .map((t) => t.driverEmployeeId)
+              .filter((id): id is string => Boolean(id)),
+            ...trips
+              .map((t) => t.attendantEmployeeId)
+              .filter((id): id is string => Boolean(id)),
+          ]),
+        ];
+
+        const [
+          routeStops,
+          tripEvents,
+          students,
+          enrollments,
+          crewEmployees,
+          crewAttendance,
+          crewLeaves,
+          crewDocuments,
+          transportInvoiceItems,
+        ] = await Promise.all([
+          routeIds.length > 0
+            ? tx.transportRouteStop.findMany({
+                where: { schoolId, routeId: { in: routeIds } },
+                orderBy: [{ stopOrder: "asc" }],
+              })
+            : Promise.resolve([]),
+          tripIds.length > 0
+            ? tx.transportTripEvent.findMany({
+                where: { schoolId, tripId: { in: tripIds } },
+                orderBy: [{ occurredAt: "asc" }],
+              })
+            : Promise.resolve([]),
+          allocatedStudentIds.length > 0
+            ? tx.student.findMany({
+                where: { schoolId, id: { in: allocatedStudentIds } },
+                select: { id: true, preferredDisplayName: true, admissionNumber: true },
+              })
+            : Promise.resolve([]),
+          allocatedStudentIds.length > 0
+            ? tx.studentEnrollment.findMany({
+                where: { schoolId, studentId: { in: allocatedStudentIds }, status: "ACTIVE" },
+                select: { studentId: true, className: true, sectionName: true },
+              })
+            : Promise.resolve([]),
+          crewEmpIds.length > 0
+            ? tx.employee.findMany({
+                where: {
+                  schoolId,
+                  id: { in: crewEmpIds },
+                  status: "ACTIVE",
+                  archivedAt: null,
+                  ...(branchId ? { currentBranchId: branchId } : {}),
+                },
+                orderBy: [{ displayName: "asc" }],
+                select: {
+                  id: true,
+                  employeeCode: true,
+                  displayName: true,
+                  officialEmail: true,
+                  personalPhone: true,
+                  currentBranchId: true,
+                  currentDesignation: { select: { name: true } },
+                },
+              })
+            : Promise.resolve([]),
+          crewEmpIds.length > 0
+            ? tx.employeeDailyAttendance
+                .findMany({
+                  where: { schoolId, employeeId: { in: crewEmpIds }, attendanceDate: todayDate },
+                  select: { employeeId: true, status: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          crewEmpIds.length > 0
+            ? tx.leaveApplication
+                .findMany({
+                  where: {
+                    schoolId,
+                    applicantKind: "EMPLOYEE",
+                    employeeId: { in: crewEmpIds },
+                    status: "APPROVED",
+                    startDate: { lte: todayDate },
+                    endDate: { gte: todayDate },
+                  },
+                  select: { employeeId: true, startDate: true, endDate: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          crewEmpIds.length > 0
+            ? tx.employeeDocument
+                .findMany({
+                  where: { schoolId, employeeId: { in: crewEmpIds }, isArchived: false },
+                  select: {
+                    id: true,
+                    employeeId: true,
+                    category: true,
+                    title: true,
+                    verificationStatus: true,
+                    expiresAt: true,
+                  },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          allocatedStudentIds.length > 0
+            ? tx.studentFeeInvoiceItem
+                .findMany({
+                  where: {
+                    schoolId,
+                    feeCategory: {
+                      OR: [
+                        { code: { contains: "TRANSPORT", mode: "insensitive" } },
+                        { name: { contains: "transport", mode: "insensitive" } },
+                      ],
+                    },
+                    invoice: {
+                      studentId: { in: allocatedStudentIds },
+                      status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID", "OVERDUE"] },
+                    },
+                  },
+                  select: {
+                    amountMinor: true,
+                    invoice: { select: { status: true, studentId: true } },
+                  },
+                  take: 300,
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+        ]);
+
+        const stopIds = [...new Set(routeStops.map((s) => s.stopId))];
+        const stops =
+          stopIds.length > 0
+            ? await tx.transportStop.findMany({
+                where: { schoolId, id: { in: stopIds } },
+                select: { id: true, code: true, name: true, latitude: true, longitude: true },
+              })
+            : [];
+
+        return {
+          currency: schoolMeta?.defaultCurrency ?? "INR",
+          vehicles,
+          vehicleDocuments,
+          routes,
+          routeStops,
+          stops,
+          allocations,
+          trips,
+          tripEvents,
+          locationEvents,
+          crewRoleAssignments,
+          crewEmployees,
+          crewAttendance,
+          crewLeaves,
+          crewDocuments,
+          students,
+          enrollments,
+          transportExpenses,
+          transportInvoiceItems,
+          complaints,
+          commThreads,
+          earlyReleases,
+        };
+      },
+    ),
+    getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
+    perms.has("school.calendar.view")
+      ? listAcademicCalendar({ branchId: branchId ?? undefined }).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const now = new Date();
+  const in30Days = new Date(now.getTime() + 30 * 86_400_000);
+  const branchVehicleIds = new Set(fleetData.vehicles.map((v) => v.id));
+  const vehicleDocsInBranch = fleetData.vehicleDocuments.filter((d) =>
+    branchVehicleIds.has(d.vehicleId),
+  );
+  const stopMap = new Map(fleetData.stops.map((s) => [s.id, s]));
+  const studentMap = new Map(fleetData.students.map((s) => [s.id, s]));
+  const enrollMap = new Map(fleetData.enrollments.map((e) => [e.studentId, e]));
+  const earlyReleaseMap = new Map(
+    fleetData.earlyReleases.map((r) => [r.studentId, r.releasedAt?.toISOString() ?? null]),
+  );
+
+  const activeRoutes = fleetData.routes.filter((r) => r.isActive);
+  const activeAllocations = fleetData.allocations.filter((a) => a.status === "ACTIVE");
+  const todaysTrips = fleetData.trips.filter((t) => t.tripDate.toISOString().slice(0, 10) === todayIso);
+  const runningTrips = todaysTrips.filter((t) => t.status === "IN_PROGRESS");
+  const delayedTrips = todaysTrips.filter((t) => t.status === "DELAYED");
+  const scheduledDepartures = todaysTrips.filter((t) => t.status === "SCHEDULED" || t.status === "READY");
+
+  const onboardCount = runningTrips.reduce((sum, trip) => {
+    const evs = fleetData.tripEvents.filter((e) => e.tripId === trip.id);
+    const boarded = new Set(evs.filter((e) => e.eventType === "BOARDED").map((e) => e.studentId));
+    const dropped = new Set(evs.filter((e) => e.eventType === "DROPPED").map((e) => e.studentId));
+    let on = 0;
+    for (const sid of boarded) {
+      if (!dropped.has(sid) && !earlyReleaseMap.has(sid)) on += 1;
+    }
+    return sum + on;
+  }, 0);
+
+  const latestGpsByVehicle = new Map<string, (typeof fleetData.locationEvents)[number]>();
+  for (const ev of fleetData.locationEvents) {
+    if (!branchVehicleIds.has(ev.vehicleId)) continue;
+    if (!latestGpsByVehicle.has(ev.vehicleId)) {
+      latestGpsByVehicle.set(ev.vehicleId, ev);
+    }
+  }
+
+  const roleKeyByEmpId = new Map<string, "DRIVER" | "ATTENDANT">();
+  for (const ra of fleetData.crewRoleAssignments) {
+    const empId = ra.membership.employeeAccountLinks[0]?.employeeId;
+    if (empId) {
+      roleKeyByEmpId.set(
+        empId,
+        ra.role.key === "BUS_ATTENDANT" ? "ATTENDANT" : "DRIVER",
+      );
+    }
+  }
+  const attByEmpId = new Map(fleetData.crewAttendance.map((a) => [a.employeeId, a.status]));
+  const leaveEmpIds = new Set(
+    fleetData.crewLeaves.map((l) => l.employeeId).filter((id): id is string => Boolean(id)),
+  );
+
+  const expiringVehicleDocs = vehicleDocsInBranch.filter(
+    (d) => d.expiresAt !== null && d.expiresAt <= in30Days,
+  );
+  const expiringCrewDocs = fleetData.crewDocuments.filter(
+    (d) => d.expiresAt !== null && d.expiresAt <= in30Days,
+  );
+  const availableDrivers = fleetData.crewEmployees.filter(
+    (e) =>
+      (roleKeyByEmpId.get(e.id) ?? "DRIVER") === "DRIVER" &&
+      !leaveEmpIds.has(e.id),
+  );
+
+  const routeActiveCountMap = new Map<string, number>();
+  for (const alloc of activeAllocations) {
+    routeActiveCountMap.set(alloc.routeId, (routeActiveCountMap.get(alloc.routeId) ?? 0) + 1);
+  }
+
+  const unresolvedExceptionsCount = fleetData.tripEvents.filter(
+    (e) => e.eventType === "EXCEPTION",
+  ).length;
+  const pendingComplaintsCount =
+    fleetData.complaints.filter((c) => !["COMPLETED", "REJECTED", "CANCELLED"].includes(c.status))
+      .length + fleetData.commThreads.length;
+
+  let totalBilledMinor = 0;
+  let outstandingMinor = 0;
+  const billedStudentIds = new Set<string>();
+  for (const item of fleetData.transportInvoiceItems) {
+    const amt = Number(item.amountMinor);
+    totalBilledMinor += amt;
+    billedStudentIds.add(item.invoice.studentId);
+    if (["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(item.invoice.status)) {
+      outstandingMinor += amt;
+    }
+  }
+
+  const transportTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
+  const calendarList = Array.isArray(calendarItems)
+    ? calendarItems
+    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+
+  return {
+    timezone,
+    todayIso,
+    currency: fleetData.currency,
+    counts: {
+      totalVehicles: fleetData.vehicles.length,
+      activeVehicles: fleetData.vehicles.filter((v) => v.status === "ASSIGNED").length,
+      availableVehicles: fleetData.vehicles.filter((v) => v.status === "AVAILABLE").length,
+      maintenanceVehicles: fleetData.vehicles.filter((v) => v.status === "UNDER_MAINTENANCE").length,
+      outOfServiceVehicles: fleetData.vehicles.filter((v) => v.status === "OUT_OF_SERVICE").length,
+      activeRoutes: activeRoutes.length,
+      runningTrips: runningTrips.length,
+      delayedTrips: delayedTrips.length,
+      scheduledDepartures: scheduledDepartures.length,
+      studentsAssigned: activeAllocations.length,
+      studentsOnboard: onboardCount,
+      availableDrivers: availableDrivers.length,
+      pendingComplaints: pendingComplaintsCount,
+      expiringDocuments: expiringVehicleDocs.length + expiringCrewDocs.length,
+      unresolvedExceptions: unresolvedExceptionsCount,
+      upcomingEventsCount: calendarList.length,
+      pendingTasksCount: transportTasks.length,
+    },
+    gps: {
+      configured: gpsConfigured,
+      liveVehicleCount: [...latestGpsByVehicle.values()].filter((e) => e.expiresAt > now).length,
+      providerNotice: gpsConfigured
+        ? "GPS signature verification is active; displaying device-reported coordinates."
+        : "No external live GPS hardware provider is configured on this school server.",
+    },
+    vehicles: fleetData.vehicles.map((v) => {
+      const gpsEvent = latestGpsByVehicle.get(v.id) ?? null;
+      const gpsState = classifyVehicleLocationStatus(gpsEvent, {
+        configured: gpsConfigured,
+        now,
+      });
+      const assignedRoutes = activeRoutes.filter((r) => r.vehicleId === v.id);
+      const allocatedSeats = assignedRoutes.reduce(
+        (sum, r) => sum + (routeActiveCountMap.get(r.id) ?? 0),
+        0,
+      );
+      return {
+        id: v.id,
+        branchId: v.branchId,
+        vehicleNo: v.vehicleNo,
+        registrationNo: v.registrationNo,
+        name: v.name,
+        vehicleType: v.vehicleType,
+        manufacturer: v.manufacturer,
+        model: v.model,
+        passengerCapacity: v.passengerCapacity,
+        allocatedSeats,
+        fuelType: v.fuelType,
+        odometerKm: v.odometerKm,
+        status: v.status,
+        gpsStatus: gpsState.status,
+        gpsFreshnessSeconds: gpsState.freshnessSeconds,
+        lastLocation: gpsEvent
+          ? {
+              latitude: Number(gpsEvent.latitude),
+              longitude: Number(gpsEvent.longitude),
+              recordedAt: gpsEvent.recordedAt.toISOString(),
+              expiresAt: gpsEvent.expiresAt.toISOString(),
+            }
+          : null,
+      };
+    }),
+    vehicleDocuments: vehicleDocsInBranch.map((d) => ({
+      id: d.id,
+      vehicleId: d.vehicleId,
+      documentType: d.documentType,
+      documentNumber: d.documentNumber,
+      issuedAt: d.issuedAt ? d.issuedAt.toISOString().slice(0, 10) : null,
+      expiresAt: d.expiresAt ? d.expiresAt.toISOString().slice(0, 10) : null,
+      verificationStatus: d.verificationStatus,
+      isExpired: d.expiresAt !== null && d.expiresAt < now,
+      isExpiringSoon: d.expiresAt !== null && d.expiresAt >= now && d.expiresAt <= in30Days,
+    })),
+    routes: fleetData.routes.map((r) => ({
+      id: r.id,
+      branchId: r.branchId,
+      vehicleId: r.vehicleId,
+      code: r.code,
+      name: r.name,
+      version: r.version,
+      serviceDays: r.serviceDays,
+      effectiveFrom: r.effectiveFrom.toISOString().slice(0, 10),
+      effectiveUntil: r.effectiveUntil ? r.effectiveUntil.toISOString().slice(0, 10) : null,
+      isActive: r.isActive,
+      supersedesRouteId: r.supersedesRouteId,
+      activeStudentCount: routeActiveCountMap.get(r.id) ?? 0,
+      stops: fleetData.routeStops
+        .filter((rs) => rs.routeId === r.id)
+        .map((rs) => {
+          const st = stopMap.get(rs.stopId);
+          return {
+            id: rs.id,
+            stopId: rs.stopId,
+            stopOrder: rs.stopOrder,
+            pickupTime: rs.pickupTime,
+            dropTime: rs.dropTime,
+            stop: st
+              ? {
+                  id: st.id,
+                  code: st.code,
+                  name: st.name,
+                  latitude: st.latitude ? Number(st.latitude) : null,
+                  longitude: st.longitude ? Number(st.longitude) : null,
+                }
+              : null,
+          };
+        }),
+    })),
+    allocations: fleetData.allocations.map((a) => {
+      const stu = studentMap.get(a.studentId);
+      const enr = enrollMap.get(a.studentId);
+      return {
+        id: a.id,
+        branchId: a.branchId,
+        studentId: a.studentId,
+        studentName: stu?.preferredDisplayName ?? null,
+        admissionNumber: stu?.admissionNumber ?? null,
+        className: enr?.className ?? null,
+        sectionName: enr?.sectionName ?? null,
+        academicSessionId: a.academicSessionId,
+        routeId: a.routeId,
+        pickupRouteStopId: a.pickupRouteStopId,
+        dropRouteStopId: a.dropRouteStopId,
+        serviceMode: a.serviceMode,
+        status: a.status,
+        effectiveFrom: a.effectiveFrom.toISOString().slice(0, 10),
+        effectiveUntil: a.effectiveUntil ? a.effectiveUntil.toISOString().slice(0, 10) : null,
+        earlyDepartureReleasedAt: earlyReleaseMap.get(a.studentId) ?? null,
+      };
+    }),
+    trips: fleetData.trips.map((t) => ({
+      id: t.id,
+      branchId: t.branchId,
+      routeId: t.routeId,
+      vehicleId: t.vehicleId,
+      driverEmployeeId: t.driverEmployeeId,
+      attendantEmployeeId: t.attendantEmployeeId,
+      tripDate: t.tripDate.toISOString().slice(0, 10),
+      direction: t.direction,
+      scheduledDepartAt: t.scheduledDepartAt.toISOString(),
+      actualDepartAt: t.actualDepartAt ? t.actualDepartAt.toISOString() : null,
+      actualArriveAt: t.actualArriveAt ? t.actualArriveAt.toISOString() : null,
+      status: t.status,
+      passengerEvents: fleetData.tripEvents
+        .filter((e) => e.tripId === t.id)
+        .map((e) => ({
+          id: e.id,
+          studentId: e.studentId,
+          routeStopId: e.routeStopId,
+          eventType: e.eventType,
+          occurredAt: e.occurredAt.toISOString(),
+          reason: e.reason,
+        })),
+    })),
+    crew: fleetData.crewEmployees.map((emp) => ({
+      id: emp.id,
+      employeeCode: emp.employeeCode,
+      displayName: emp.displayName,
+      designation: emp.currentDesignation?.name ?? null,
+      roleTag: roleKeyByEmpId.get(emp.id) ?? "DRIVER",
+      contactPhone: emp.personalPhone ?? null,
+      attendanceToday: attByEmpId.get(emp.id) ?? "NOT_MARKED",
+      onApprovedLeave: leaveEmpIds.has(emp.id),
+      documents: fleetData.crewDocuments
+        .filter((d) => d.employeeId === emp.id)
+        .map((d) => ({
+          id: d.id,
+          category: d.category,
+          title: d.title,
+          verificationStatus: d.verificationStatus,
+          expiresAt: d.expiresAt ? d.expiresAt.toISOString().slice(0, 10) : null,
+          isExpiringSoon: d.expiresAt !== null && d.expiresAt <= in30Days,
+        })),
+    })),
+    expenses: fleetData.transportExpenses.map((ex) => ({
+      id: ex.id,
+      expenseNumber: ex.expenseNumber,
+      expenseType: ex.sourceModule === "TRANSPORT_FUEL" ? "FUEL" : "MAINTENANCE",
+      vehicleId: ex.sourceId?.split(":")[0] ?? null,
+      description: ex.description,
+      transactionDate: ex.transactionDate.toISOString().slice(0, 10),
+      currency: ex.currency,
+      amountMinor: Number(ex.amountMinor),
+      status: ex.status,
+    })),
+    feeSummary: {
+      allocatedStudentsWithInvoices: billedStudentIds.size,
+      totalBilledMinor,
+      outstandingMinor,
+      currency: fleetData.currency,
+    },
+    complaints: [
+      ...fleetData.complaints.map((c) => ({
+        id: c.id,
+        source: "SERVICE_REQUEST" as const,
+        subject: c.subject,
+        summary: c.description,
+        priority: c.priority,
+        status: c.status,
+        createdAt: c.createdAt.toISOString(),
+      })),
+      ...fleetData.commThreads.map((th) => ({
+        id: th.id,
+        source: "INBOX" as const,
+        subject: th.subject,
+        summary: `${th.channel} • ${th.unreadCount} unread`,
+        priority: "NORMAL",
+        status: th.status,
+        createdAt: th.lastMessageAt.toISOString(),
+      })),
+    ],
+    pendingTasks: transportTasks.slice(0, 12),
   };
 }

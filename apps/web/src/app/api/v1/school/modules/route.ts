@@ -21,6 +21,7 @@ export async function GET() {
         schoolStatus: resolved.context.schoolStatus,
         permissions,
         enabledFeatures,
+        roleKeys: new Set(resolved.context.roleKeys.map((role) => role.toUpperCase())),
       }),
     );
     return successResponse({ modules });

@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2026-12-22",
+  "totalWebsitePortalPages": 353,
+  "roles": [
+    { "roleKey": "SCHOOL_OWNER", "phase": 2, "landingRoute": "/(roles)/school-owner", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 72 },
+    { "roleKey": "SCHOOL_ADMIN", "phase": "3-4", "landingRoute": "/(admin)", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 95 },
+    { "roleKey": "BRANCH_ADMIN", "phase": 5, "landingRoute": "/(roles)/branch-admin", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 38 },
+    { "roleKey": "PRINCIPAL", "phase": 6, "landingRoute": "/(principal)", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 34 },
+    { "roleKey": "VICE_PRINCIPAL", "phase": 7, "landingRoute": "/(roles)/vice-principal", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 20 },
+    { "roleKey": "ACADEMIC_COORDINATOR", "phase": 8, "landingRoute": "/(roles)/academic-coordinator", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 35 },
+    { "roleKey": "RECEPTIONIST", "phase": 9, "landingRoute": "/(roles)/reception", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 7 },
+    { "roleKey": "TRANSPORT_MANAGER", "phase": 10, "landingRoute": "/(roles)/transport", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 5 },
+    { "roleKey": "TRANSPORT_DRIVER", "phase": 11, "landingRoute": "/(roles)/driver", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 2 },
+    { "roleKey": "HOSTEL_WARDEN", "phase": 12, "landingRoute": "/(roles)/hostel", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 7 },
+    { "roleKey": "EXAMINATION_CONTROLLER", "phase": 13, "landingRoute": "/(roles)/exams", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 31 },
+    { "roleKey": "INVENTORY_MANAGER", "phase": 14, "landingRoute": "/(roles)/inventory", "androidStatus": "PARTIAL", "pwaStatus": "PARTIAL", "backendStatus": "IMPLEMENTED_UNVERIFIED", "websitePagesHint": 8 }
+  ]
+}

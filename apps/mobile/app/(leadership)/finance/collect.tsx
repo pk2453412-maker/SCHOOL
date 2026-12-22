@@ -5,11 +5,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, createIdempotencyKey } from "@arclivo/api-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import {
+  computeSingleInvoiceAllocationMinor,
+  formatMinorMoney,
+  invalidateAccountant,
+  minorToDecimalString,
+  parseDecimalToMinorBigInt,
+} from "@/features/accountant/accountant-api";
+import {
   AppButton,
   AppHeader,
   TextInputField,
   AppScreen,
-  AppText,
   ConfirmationDialog,
   DirectorySkeleton,
   EmptyState,
@@ -46,7 +52,7 @@ export default function CollectFeeScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { spacing } = useAppTheme();
-  const { t, formatCurrency } = useAppLocale();
+  const { t, formatCurrency, language } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const schoolId = bootstrap?.school.id;
   const defaultBranchId =
@@ -95,20 +101,40 @@ export default function CollectFeeScreen() {
 
   const collectM = useMutation({
     mutationFn: () => {
-      const amtNum = Number(amountDecimal);
-      if (!Number.isFinite(amtNum) || amtNum <= 0) {
+      const amountMinor = parseDecimalToMinorBigInt(amountDecimal);
+      if (amountMinor === null || amountMinor <= 0n) {
         throw new Error("Enter a valid positive payment amount.");
       }
-      const pendingInvoice = ledgerQ.data?.invoices.find((i) => Number(i.outstandingMinor) > 0);
+      const exactDecimal = minorToDecimalString(amountMinor);
+      const pendingInvoice = ledgerQ.data?.invoices.find((i) => {
+        try {
+          return BigInt(i.outstandingMinor || "0") > 0n;
+        } catch {
+          return false;
+        }
+      });
+      const pendingOutMinor = pendingInvoice ? BigInt(pendingInvoice.outstandingMinor || "0") : 0n;
+      const allocMinor = pendingInvoice
+        ? computeSingleInvoiceAllocationMinor(amountMinor, pendingOutMinor)
+        : 0n;
       return mobileApi.post<PaymentResult>("/api/v1/school/fees/payments", {
         studentId: selectedStudentId,
         branchId: defaultBranchId,
-        amountDecimal: amtNum.toFixed(2),
+        amountDecimal: exactDecimal,
         method,
         externalReference: reference.trim() || undefined,
         idempotencyKey: idempotencyKeyRef.current,
         verifyImmediately: method === "CASH",
-        ...(pendingInvoice ? { allocations: [{ invoiceId: pendingInvoice.id, amountDecimal: amtNum.toFixed(2) }] } : {}),
+        ...(pendingInvoice && allocMinor > 0n
+          ? {
+              allocations: [
+                {
+                  invoiceId: pendingInvoice.id,
+                  amountDecimal: minorToDecimalString(allocMinor),
+                },
+              ],
+            }
+          : {}),
       });
     },
     onSuccess: (res) => {
@@ -122,9 +148,8 @@ export default function CollectFeeScreen() {
       });
       idempotencyKeyRef.current = createIdempotencyKey("fee");
       void queryClient.invalidateQueries({ queryKey: ["collect-fee-ledger"] });
-      void queryClient.invalidateQueries({ queryKey: ["leadership-finance-dash"] });
-      void queryClient.invalidateQueries({ queryKey: ["leadership-finance-outstanding"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+      invalidateAccountant(queryClient);
     },
     onError: (err) => {
       setConfirmOpen(false);
@@ -181,7 +206,10 @@ export default function CollectFeeScreen() {
               title={ledger?.student.name ?? "Loading student..."}
               subtitle={
                 ledger
-                  ? `${ledger.student.admissionNumber} • Due: ${formatCurrency(Number(ledger.totals.totalOutstandingMinor) / 100, currency)}`
+                  ? `${ledger.student.admissionNumber} • Due: ${
+                      formatMinorMoney(ledger.totals.totalOutstandingMinor, currency, language) ||
+                      formatCurrency(0, currency)
+                    }`
                   : undefined
               }
               trailing={

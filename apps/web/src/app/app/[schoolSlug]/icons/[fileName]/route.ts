@@ -26,7 +26,7 @@ export async function GET(
     ? await loadPublicWebsiteMediaBytes(release.schoolId, release.logoAssetId).catch(() => null)
     : null;
   const background = release.primaryColor || release.manifest.theme_color;
-  const padding = spec.maskable ? Math.floor(spec.size * 0.18) : 0;
+  const padding = Math.floor(spec.size * (spec.maskable ? 0.18 : 0.08));
   const image =
     logo && ["image/png", "image/jpeg", "image/webp"].includes(logo.mimeType)
       ? await sharp(logo.bytes, { limitInputPixels: 16_000_000 })

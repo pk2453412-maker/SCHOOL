@@ -5,7 +5,11 @@ export default defineConfig({
   root: __dirname,
   test: {
     environment: "node",
-    include: ["src/server/mobile/*.test.ts", "src/features/self-service/*.test.ts"],
+    include: [
+      "src/server/mobile/*.test.ts",
+      "src/features/self-service/*.test.ts",
+      "src/features/teacher-portal/*.test.ts",
+    ],
   },
   resolve: {
     alias: {

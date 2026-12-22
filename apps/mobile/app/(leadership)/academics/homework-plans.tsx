@@ -8,6 +8,7 @@ import {
   AppButton,
   AppHeader,
   AppScreen,
+  BottomSheet,
   EmptyState,
   ListRow,
   ListSkeleton,
@@ -15,6 +16,7 @@ import {
   SegmentedControl,
   StatusIndicator,
   SurfaceGroup,
+  TextInputField,
   Toast,
   useAppTheme,
 } from "@/design-system";
@@ -50,6 +52,8 @@ export default function AcademicsHomeworkAndPlansScreen() {
   const caps = useMobileCapabilities();
 
   const [tab, setTab] = useState<"PLANS" | "HOMEWORK">("PLANS");
+  const [revisionTarget, setRevisionTarget] = useState<LessonPlanRow | null>(null);
+  const [revisionNotes, setRevisionNotes] = useState("");
   const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   const plansQ = useQuery({
@@ -65,9 +69,14 @@ export default function AcademicsHomeworkAndPlansScreen() {
   });
 
   const reviewM = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "APPROVE" | "REQUEST_CHANGES" }) =>
-      mobileApi.post(`/api/v1/school/lms/lesson-plans/${id}/review`, { action }),
+    mutationFn: ({ id, action, comments }: { id: string; action: "APPROVE" | "REQUEST_CHANGES"; comments?: string }) =>
+      mobileApi.post(`/api/v1/school/lms/lesson-plans/${id}/review`, {
+        action,
+        ...(comments?.trim() ? { comments: comments.trim() } : {}),
+      }),
     onSuccess: () => {
+      setRevisionTarget(null);
+      setRevisionNotes("");
       setNotice({ text: "Lesson plan updated.", tone: "success" });
       void queryClient.invalidateQueries({ queryKey: ["leadership-lesson-plans"] });
       void queryClient.invalidateQueries({ queryKey: ["principal-dashboard"] });
@@ -129,6 +138,16 @@ export default function AcademicsHomeworkAndPlansScreen() {
                     needsReview && caps.canReviewLessonPlans ? (
                       <View style={{ flexDirection: "row", gap: spacing.xs }}>
                         <AppButton
+                          label="Revise"
+                          compact
+                          variant="outline"
+                          disabled={reviewM.isPending}
+                          onPress={() => {
+                            setRevisionNotes("");
+                            setRevisionTarget(p);
+                          }}
+                        />
+                        <AppButton
                           label={t("Approve")}
                           compact
                           disabled={reviewM.isPending}
@@ -171,6 +190,36 @@ export default function AcademicsHomeworkAndPlansScreen() {
           ))}
         </SurfaceGroup>
       )}
+
+      <BottomSheet
+        visible={Boolean(revisionTarget)}
+        title="Request Lesson Plan Revision"
+        onClose={() => setRevisionTarget(null)}
+      >
+        <View style={{ gap: spacing.md }}>
+          <TextInputField
+            label="Revision Feedback *"
+            value={revisionNotes}
+            onChangeText={setRevisionNotes}
+            placeholder="Explain adjustments needed..."
+            multiline
+          />
+          <AppButton
+            label="Send Revision Request"
+            loading={reviewM.isPending}
+            disabled={reviewM.isPending || revisionNotes.trim().length < 3}
+            onPress={() => {
+              if (revisionTarget) {
+                reviewM.mutate({
+                  id: revisionTarget.id,
+                  action: "REQUEST_CHANGES",
+                  comments: revisionNotes,
+                });
+              }
+            }}
+          />
+        </View>
+      </BottomSheet>
     </AppScreen>
   );
 }

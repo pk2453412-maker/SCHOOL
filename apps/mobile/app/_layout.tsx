@@ -50,11 +50,14 @@ function RootShell() {
   const [biometricError, setBiometricError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      void SplashScreen.hideAsync();
-    } catch {
-      // Ignore outside native shell
-    }
+    const timer = setTimeout(() => {
+      try {
+        void SplashScreen.hideAsync();
+      } catch {
+        // Ignore outside native shell
+      }
+    }, 1200);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -191,6 +194,15 @@ function RootShell() {
         <Stack.Screen name="(teacher)" />
         <Stack.Screen name="(employee)" />
         <Stack.Screen name="(librarian)" />
+        <Stack.Screen name="(accountant)" />
+        <Stack.Screen name="(hr)" />
+        <Stack.Screen name="(owner)" />
+        <Stack.Screen name="(branch)" />
+        <Stack.Screen name="(vice-principal)" />
+        <Stack.Screen name="(academic-coordinator)" />
+        <Stack.Screen name="(receptionist)" />
+        <Stack.Screen name="(transport)" />
+        <Stack.Screen name="(roles)" />
         <Stack.Screen name="(admin)" />
         <Stack.Screen name="(principal)" />
         <Stack.Screen name="(leadership)" />

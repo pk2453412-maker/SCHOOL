@@ -493,6 +493,7 @@ export function DevSchoolDashboardPlayground() {
       schoolStatus: "ACTIVE",
       permissions: perms,
       enabledFeatures,
+      roleKeys: new Set([roleSpec.key]),
       includeSubscriptionRestrictedHints: true,
     });
 

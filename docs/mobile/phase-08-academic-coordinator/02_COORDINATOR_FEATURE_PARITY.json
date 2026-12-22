@@ -1,0 +1,23 @@
+{
+  "phase": "08",
+  "role": "ACADEMIC_COORDINATOR",
+  "generatedDate": "2026-12-22",
+  "sharedApp": true,
+  "separateApk": false,
+  "landingRoute": "/(academic-coordinator)",
+  "features": [
+    { "id": "AC-01", "module": "Nav & Tabs", "feature": "5-Tab Bar (Home, Academics, Schedule, Progress, More) EN+HI + 6 hidden routes + /(roles)/academic-coordinator redirect", "mobileRoute": "/(academic-coordinator)/_layout.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-02", "module": "Dashboard", "feature": "Dedicated /api/v1/mobile/dashboards/academic-coordinator with Current/Next Period, Needs Review queue, Academic Summary KPIs, Quick Actions", "mobileRoute": "/(academic-coordinator)/index.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-03", "module": "Academics Hub", "feature": "Sessions, Classes & Sections, Subjects, Curriculum BottomSheet (/academics/curriculum), Teacher Allocation & Workload links", "mobileRoute": "/(academic-coordinator)/academics.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "AC-04", "module": "Lesson Plan Review", "feature": "Search, status filters (Pending/Approved/Revised), BottomSheet detail, comment validation, ConfirmationDialog for APPROVE & REQUEST_CHANGES", "mobileRoute": "/(academic-coordinator)/lesson-plans.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-05", "module": "Syllabus & Outcomes", "feature": "Search, status filters (Behind <50%, On Track, Completed), weighted progress computation, chapter/topic learningOutcome BottomSheet", "mobileRoute": "/(academic-coordinator)/syllabus.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-06", "module": "Timetable Master", "feature": "Master list, version/conflict inspector, solver Generate, Submit/Approve/Publish with hard-conflict guard, weekly slot weekday filter, PDF viewer", "mobileRoute": "/(academic-coordinator)/timetables.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-07", "module": "Daily Schedule & Subs", "feature": "Today/Tomorrow periods, class filter, links to Master Timetables, Substitutions, Examinations, Calendar", "mobileRoute": "/(academic-coordinator)/schedule.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "AC-08", "module": "LMS & Resources", "feature": "Segmented Submissions (grading/return BottomSheet), Homework, Courses (Publish/Unpublish with ConfirmationDialog), Study Materials streaming", "mobileRoute": "/(academic-coordinator)/lms-resources.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-09", "module": "Question Bank & Quizzes", "feature": "Question Bank with difficulty filter & server-permission answer key guard; Quizzes list with ConfirmationDialog Publish", "mobileRoute": "/(academic-coordinator)/question-bank.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-10", "module": "Progress & Workload Analytics", "feature": "ChartContainer syllabus bar chart, LMS cohort metrics, overloaded faculty list, honest Remedial gap notice", "mobileRoute": "/(academic-coordinator)/progress.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "AC-11", "module": "Operational Reports", "feature": "403-free Class Strength JSON/CSV/XLSX preview & exports, LMS analytics & CSV export, Attendance summary, Exam link", "mobileRoute": "/(academic-coordinator)/reports.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-12", "module": "More & Self-Service", "feature": "Calendar, Tasks, Search, Settings, Security, conditional My Workspace (employee identity) with My Payslips gated on payroll.view", "mobileRoute": "/(academic-coordinator)/more.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "AC-13", "module": "Backend-Absent Extensions", "feature": "Dedicated Remedial Classes models/APIs, Standalone LO Attainment Matrix, Academic Calendar PATCH/DELETE reschedule/cancel", "mobileRoute": "N/A", "status": "NOT_IN_EXISTING_BACKEND" }
+  ]
+}

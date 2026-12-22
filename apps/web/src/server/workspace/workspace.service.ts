@@ -555,6 +555,7 @@ export async function resolveSchoolWorkspaceContext(options?: {
           schoolStatus: school.status,
           permissions,
           enabledFeatures: enabledFeaturesSet,
+          roleKeys: new Set(authSummary.roleKeys.map((role) => role.toUpperCase())),
           includeSubscriptionRestrictedHints: permissions.has("school.billing.view"),
         });
 

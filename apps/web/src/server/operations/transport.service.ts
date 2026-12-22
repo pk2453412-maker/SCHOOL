@@ -1,9 +1,11 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import type { Prisma } from "@arclivo/database/client";
+import { nextTenantNumber } from "@arclivo/database/numbering";
 import {
   allocateTransportStudentSchema,
+  assertReplacementVehicleCapacity,
   assertTransportCapacity,
   assertTransportTripTransition,
   assertVehicleCanBeScheduled,
@@ -12,10 +14,15 @@ import {
   createVehicleSchema,
   cancelTransportAllocationSchema,
   listVehicleDocumentsQuerySchema,
+  replaceRouteVehicleSchema,
   sortAndValidateStops,
+  transportOperationalExpenseSchema,
+  transportTelemetryIngestSchema,
   tripPassengerEventSchema,
+  updateVehicleSchema,
   vehicleDocumentSchema,
   vehicleDocumentVerificationSchema,
+  verifyTrackingEvent,
   updateTransportTripStatusSchema,
 } from "@arclivo/operations/transport";
 import { getEffectiveSchoolAuthorizationSummaryInTransaction } from "@arclivo/permissions/server";
@@ -63,8 +70,65 @@ export async function listTransportVehicles(input: { status?: "AVAILABLE" | "ASS
     return tx.transportVehicle.findMany({
       where: { schoolId: scope.schoolId, ...branchWhere(visibility.branchIds, visibility.includeUnassigned), ...(input.status ? { status: input.status } : {}), ...(input.cursor ? { id: { lt: input.cursor } } : {}) },
       orderBy: [{ vehicleNo: "asc" }], take: limit,
-      select: { id: true, branchId: true, vehicleNo: true, registrationNo: true, name: true, vehicleType: true, passengerCapacity: true, fuelType: true, odometerKm: true, status: true },
+      select: { id: true, branchId: true, vehicleNo: true, registrationNo: true, name: true, vehicleType: true, manufacturer: true, model: true, passengerCapacity: true, fuelType: true, odometerKm: true, status: true },
     });
+  });
+}
+
+export async function updateTransportVehicle(vehicleId: string, rawInput: unknown) {
+  const input = updateVehicleSchema.parse(rawInput);
+  return runOperationsTransaction("transport.manage_vehicles", async (tx, scope) => {
+    await tx.$queryRaw`SELECT "id" FROM "transport_vehicles" WHERE "id" = ${vehicleId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+    const vehicle = await tx.transportVehicle.findFirst({ where: { id: vehicleId, schoolId: scope.schoolId } });
+    if (!vehicle) throw new OperationsServiceError("Transport vehicle was not found.", 404, "VEHICLE_NOT_FOUND");
+    await assertOperationsBranchAccess(tx, scope, "transport.manage_vehicles", vehicle.branchId);
+    if (vehicle.status === "RETIRED" && input.status && input.status !== "RETIRED") {
+      throw new OperationsServiceError("Retired vehicles cannot be reactivated directly.", 409, "VEHICLE_RETIRED");
+    }
+    if (input.status && ["UNDER_MAINTENANCE", "OUT_OF_SERVICE", "RETIRED"].includes(input.status)) {
+      const activeTripCount = await tx.transportTrip.count({
+        where: { schoolId: scope.schoolId, vehicleId: vehicle.id, status: "IN_PROGRESS" },
+      });
+      if (activeTripCount > 0) {
+        throw new OperationsServiceError("Finish or reassign the in-progress trip before removing this vehicle from service.", 409, "VEHICLE_IN_ACTIVE_TRIP");
+      }
+    }
+    if (input.passengerCapacity !== undefined && input.passengerCapacity < vehicle.passengerCapacity) {
+      const activeRoutes = await tx.transportRoute.findMany({
+        where: { schoolId: scope.schoolId, vehicleId: vehicle.id, isActive: true },
+        select: { id: true },
+      });
+      for (const route of activeRoutes) {
+        const activeAllocations = await tx.studentTransportAllocation.count({
+          where: { schoolId: scope.schoolId, routeId: route.id, status: "ACTIVE" },
+        });
+        try {
+          assertTransportCapacity({ capacity: input.passengerCapacity, activePassengers: activeAllocations, requestedSeats: 0 });
+        } catch {
+          throw new OperationsServiceError(`Cannot reduce seats below ${activeAllocations} active student allocations on assigned route.`, 409, "TRANSPORT_CAPACITY_EXCEEDED");
+        }
+      }
+    }
+    const updated = await tx.transportVehicle.update({
+      where: { id: vehicle.id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.vehicleType !== undefined ? { vehicleType: input.vehicleType } : {}),
+        ...(input.manufacturer !== undefined ? { manufacturer: input.manufacturer } : {}),
+        ...(input.model !== undefined ? { model: input.model } : {}),
+        ...(input.passengerCapacity !== undefined ? { passengerCapacity: input.passengerCapacity } : {}),
+        ...(input.fuelType !== undefined ? { fuelType: input.fuelType } : {}),
+        ...(input.odometerKm !== undefined ? { odometerKm: Math.max(vehicle.odometerKm, input.odometerKm) } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      },
+    });
+    await recordOperationsAudit(tx, scope, {
+      action: "TRANSPORT_VEHICLE_UPDATED",
+      entityType: "TransportVehicle",
+      entityId: updated.id,
+      metadata: { status: updated.status, odometerKm: updated.odometerKm, passengerCapacity: updated.passengerCapacity },
+    });
+    return updated;
   });
 }
 
@@ -399,4 +463,196 @@ export async function listTransportTrips(input: { date?: string; status?: "SCHED
     const events = tripIds.length ? await tx.transportTripEvent.findMany({ where: { schoolId: scope.schoolId, tripId: { in: tripIds } }, orderBy: { occurredAt: "asc" } }) : [];
     return trips.map((trip) => ({ ...trip, passengerEvents: events.filter((event) => event.tripId === trip.id) }));
   });
+}
+
+export async function replaceTransportRouteVehicle(routeId: string, rawInput: unknown) {
+  const input = replaceRouteVehicleSchema.parse(rawInput);
+  return runOperationsTransaction("transport.manage_routes", async (tx, scope) => {
+    await tx.$queryRaw`SELECT "id" FROM "transport_routes" WHERE "id" = ${routeId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+    const route = await tx.transportRoute.findFirst({ where: { id: routeId, schoolId: scope.schoolId, isActive: true } });
+    if (!route) throw new OperationsServiceError("Active transport route was not found.", 404, "ROUTE_NOT_FOUND");
+    await assertOperationsBranchAccess(tx, scope, "transport.manage_routes", route.branchId);
+    await tx.$queryRaw`SELECT "id" FROM "transport_vehicles" WHERE "id" = ${input.vehicleId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+    const nextVehicle = await tx.transportVehicle.findFirst({ where: { id: input.vehicleId, schoolId: scope.schoolId } });
+    if (!nextVehicle) throw new OperationsServiceError("Replacement vehicle was not found.", 404, "VEHICLE_NOT_FOUND");
+    await assertOperationsBranchAccess(tx, scope, "transport.manage_routes", nextVehicle.branchId);
+    if (route.branchId !== nextVehicle.branchId) {
+      throw new OperationsServiceError("Replacement vehicle and route must belong to the same branch.", 409, "BRANCH_MISMATCH");
+    }
+    const activeAllocations = await tx.studentTransportAllocation.count({
+      where: { schoolId: scope.schoolId, routeId: route.id, status: "ACTIVE" },
+    });
+    try {
+      assertReplacementVehicleCapacity({
+        currentActiveAllocations: activeAllocations,
+        newVehicleCapacity: nextVehicle.passengerCapacity,
+        newVehicleStatus: nextVehicle.status,
+      });
+    } catch {
+      throw new OperationsServiceError(
+        `Replacement vehicle (${nextVehicle.passengerCapacity} seats, ${nextVehicle.status}) cannot cover ${activeAllocations} active student allocations.`,
+        409,
+        "TRANSPORT_CAPACITY_EXCEEDED",
+      );
+    }
+    const updatedRoute = await tx.transportRoute.update({
+      where: { id: route.id },
+      data: { vehicleId: nextVehicle.id },
+    });
+    if (nextVehicle.status === "AVAILABLE") {
+      await tx.transportVehicle.update({ where: { id: nextVehicle.id }, data: { status: "ASSIGNED" } });
+    }
+    await recordOperationsAudit(tx, scope, {
+      action: "TRANSPORT_ROUTE_VEHICLE_REPLACED",
+      entityType: "TransportRoute",
+      entityId: route.id,
+      metadata: { previousVehicleId: route.vehicleId, nextVehicleId: nextVehicle.id, reason: input.reason },
+    });
+    return updatedRoute;
+  });
+}
+
+export async function recordTransportOperationalExpense(rawInput: unknown) {
+  const input = transportOperationalExpenseSchema.parse(rawInput);
+  const permission = input.expenseType === "FUEL" ? "transport.manage_fuel" : "transport.manage_maintenance";
+  try {
+    return await runOperationsTransaction(permission, async (tx, scope) => {
+      await lockOperationsIdempotencyKey(tx, scope, input.idempotencyKey);
+      const prior = await tx.expenseRecord.findUnique({
+        where: { schoolId_idempotencyKey: { schoolId: scope.schoolId, idempotencyKey: input.idempotencyKey } },
+      });
+      if (prior) {
+        await assertOperationsBranchAccess(tx, scope, permission, prior.branchId);
+        return {
+          ...prior,
+          amountMinor: prior.amountMinor.toString(),
+          paidMinor: prior.paidMinor.toString(),
+        };
+      }
+      await tx.$queryRaw`SELECT "id" FROM "transport_vehicles" WHERE "id" = ${input.vehicleId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+      const vehicle = await tx.transportVehicle.findFirst({ where: { id: input.vehicleId, schoolId: scope.schoolId } });
+      if (!vehicle) throw new OperationsServiceError("Transport vehicle was not found.", 404, "VEHICLE_NOT_FOUND");
+      await assertOperationsBranchAccess(tx, scope, permission, vehicle.branchId);
+      if (input.markUnderMaintenance) {
+        const activeTrip = await tx.transportTrip.count({ where: { schoolId: scope.schoolId, vehicleId: vehicle.id, status: "IN_PROGRESS" } });
+        if (activeTrip > 0) throw new OperationsServiceError("Finish the active trip before placing vehicle under maintenance.", 409, "VEHICLE_IN_ACTIVE_TRIP");
+      }
+      const categories = await tx.expenseCategory.findMany({
+        where: { schoolId: scope.schoolId, isActive: true },
+        orderBy: [{ code: "asc" }],
+        select: { id: true, code: true, name: true },
+      });
+      const preferredCode = input.expenseType === "FUEL" ? "FUEL" : "MAINTENANCE";
+      const category =
+        categories.find((c) => c.code.toUpperCase().includes(preferredCode)) ??
+        categories.find((c) => c.code.toUpperCase().includes("TRANSPORT") || c.name.toUpperCase().includes("TRANSPORT")) ??
+        categories[0];
+      if (!category) {
+        throw new OperationsServiceError("Configure an active accounting expense category before posting fuel or maintenance costs.", 409, "EXPENSE_ACCOUNTING_NOT_CONFIGURED");
+      }
+      const school = await tx.school.findUniqueOrThrow({ where: { id: scope.schoolId }, select: { defaultCurrency: true } });
+      const expenseNumber = await nextTenantNumber(
+        tx,
+        { schoolId: scope.schoolId, branchId: scope.branchId ?? undefined, actorId: scope.actor.userId, actorMembershipId: scope.actor.membershipId! },
+        { seriesKey: "FIN_EXP", prefix: "EXP-", padding: 6 },
+      );
+      const expense = await tx.expenseRecord.create({
+        data: {
+          schoolId: scope.schoolId,
+          expenseNumber,
+          categoryId: category.id,
+          branchId: vehicle.branchId,
+          description: `[${vehicle.vehicleNo}] ${input.description}`,
+          transactionDate: dateAtUtcStart(input.transactionDate),
+          currency: school.defaultCurrency,
+          amountMinor: BigInt(input.amountMinor),
+          sourceModule: input.expenseType === "FUEL" ? "TRANSPORT_FUEL" : "TRANSPORT_MAINTENANCE",
+          sourceId: `${vehicle.id}:${input.idempotencyKey}`,
+          idempotencyKey: input.idempotencyKey,
+          supportingFileId: input.supportingFileId ?? null,
+          status: "PENDING_APPROVAL",
+          createdByUserId: scope.actor.userId,
+          approvals: { create: [{ stepNumber: 1, status: "PENDING" }] },
+        },
+      });
+      const shouldUpdateOdo = input.odometerKm !== undefined && input.odometerKm > vehicle.odometerKm;
+      const shouldMarkMaint = Boolean(input.markUnderMaintenance && vehicle.status !== "RETIRED");
+      if (shouldUpdateOdo || shouldMarkMaint) {
+        await tx.transportVehicle.update({
+          where: { id: vehicle.id },
+          data: {
+            ...(shouldUpdateOdo ? { odometerKm: input.odometerKm } : {}),
+            ...(shouldMarkMaint ? { status: "UNDER_MAINTENANCE" } : {}),
+          },
+        });
+      }
+      await recordOperationsAudit(tx, scope, {
+        action: `TRANSPORT_${input.expenseType}_EXPENSE_RECORDED`,
+        entityType: "ExpenseRecord",
+        entityId: expense.id,
+        metadata: { vehicleId: vehicle.id, amountMinor: input.amountMinor },
+      });
+      return {
+        ...expense,
+        amountMinor: expense.amountMinor.toString(),
+        paidMinor: expense.paidMinor.toString(),
+      };
+    });
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new OperationsServiceError("A duplicate transport expense entry was already submitted.", 409, "DUPLICATE_EXPENSE");
+    }
+    throw error;
+  }
+}
+
+export async function recordVerifiedVehicleLocation(rawInput: unknown) {
+  const input = transportTelemetryIngestSchema.parse(rawInput);
+  const secret = process.env.TRANSPORT_TELEMETRY_SECRET?.trim();
+  if (!secret) {
+    throw new OperationsServiceError("Live GPS telemetry verification secret is not configured on this server.", 503, "TELEMETRY_PROVIDER_NOT_CONFIGURED");
+  }
+  const recordedAt = new Date(input.recordedAt);
+  const valid = verifyTrackingEvent({
+    event: {
+      deviceId: input.deviceId,
+      vehicleId: input.vehicleId,
+      recordedAt,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      nonce: input.nonce,
+    },
+    signature: input.signature,
+    secret,
+  });
+  if (!valid) {
+    throw new OperationsServiceError("GPS telemetry signature or timestamp verification failed.", 403, "INVALID_TELEMETRY_SIGNATURE");
+  }
+  const nonceHash = createHash("sha256").update(input.nonce).digest("hex");
+  const expiresAt = new Date(recordedAt.getTime() + 5 * 60_000);
+  try {
+    return await runOperationsTransaction("transport.manage_trips", async (tx, scope) => {
+      const vehicle = await tx.transportVehicle.findFirst({ where: { id: input.vehicleId, schoolId: scope.schoolId }, select: { id: true, branchId: true } });
+      if (!vehicle) throw new OperationsServiceError("Transport vehicle was not found.", 404, "VEHICLE_NOT_FOUND");
+      await assertOperationsBranchAccess(tx, scope, "transport.manage_trips", vehicle.branchId);
+      const event = await tx.vehicleLocationEvent.create({
+        data: {
+          schoolId: scope.schoolId,
+          vehicleId: vehicle.id,
+          deviceId: input.deviceId,
+          recordedAt,
+          latitude: String(input.latitude),
+          longitude: String(input.longitude),
+          nonceHash,
+          expiresAt,
+        },
+      });
+      return event;
+    });
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new OperationsServiceError("Duplicate GPS telemetry nonce rejected.", 409, "DUPLICATE_TELEMETRY_NONCE");
+    }
+    throw error;
+  }
 }

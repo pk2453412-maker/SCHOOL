@@ -1,25 +1,38 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { AppState } from "react-native";
 import { Tabs } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  BarChart2,
   BookOpen,
   CheckSquare,
   LayoutDashboard,
   MoreHorizontal,
+  Users,
 } from "lucide-react-native";
 import { TAB_ICON_STROKE, useMobileTabScreenOptions } from "@/design-system/layouts/AppBar";
-import { useAppLocale } from "@/localization/i18n";
+import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { WorkspaceRouteGuard } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 
 export default function PrincipalLayout() {
-  const { t } = useAppLocale();
+  const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
+  const queryClient = useQueryClient();
   const screenOptions = useMobileTabScreenOptions();
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void queryClient.invalidateQueries({ queryKey: ["principal-dashboard"] });
+        void queryClient.invalidateQueries({ queryKey: ["principal-syllabus"] });
+      }
+    });
+    return () => sub.remove();
+  }, [queryClient]);
 
   return (
     <WorkspaceRouteGuard group="PRINCIPAL">
-      <Tabs screenOptions={screenOptions}>
+      <Tabs backBehavior="history" screenOptions={screenOptions}>
         <Tabs.Screen
           name="index"
           options={{
@@ -40,22 +53,22 @@ export default function PrincipalLayout() {
           }}
         />
         <Tabs.Screen
+          name="people"
+          options={{
+            title: t("People"),
+            href: caps.canViewStudents || caps.canViewEmployees ? undefined : null,
+            tabBarIcon: ({ color, size }) => (
+              <Users size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="approvals"
           options={{
             title: t("Approvals"),
             href: caps.canViewApprovals ? undefined : null,
             tabBarIcon: ({ color, size }) => (
               <CheckSquare size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="reports"
-          options={{
-            title: t("Reports"),
-            href: caps.canViewReports ? undefined : null,
-            tabBarIcon: ({ color, size }) => (
-              <BarChart2 size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
             ),
           }}
         />
@@ -68,6 +81,8 @@ export default function PrincipalLayout() {
             ),
           }}
         />
+        <Tabs.Screen name="reports" options={{ href: null }} />
+        <Tabs.Screen name="syllabus" options={{ href: null }} />
       </Tabs>
     </WorkspaceRouteGuard>
   );

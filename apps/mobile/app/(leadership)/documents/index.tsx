@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { Linking } from "react-native";
+import { Linking, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CreditCard, ExternalLink, FileText } from "lucide-react-native";
+import { Briefcase, CreditCard, FileText } from "lucide-react-native";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import {
@@ -10,6 +10,7 @@ import {
   AppButton,
   AppHeader,
   AppScreen,
+  BottomSheet,
   DirectorySkeleton,
   EmptyState,
   ICON_STROKE_WIDTH,
@@ -18,10 +19,11 @@ import {
   SegmentedControl,
   StatusIndicator,
   SurfaceGroup,
+  TextInputField,
   Toast,
   useAppTheme,
 } from "@/design-system";
-import { useAppLocale } from "@/localization/i18n";
+import { useAdminLocale } from "@/features/admin/admin-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -46,14 +48,20 @@ interface CertRow {
 export default function LeadershipDocumentsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors } = useAppTheme();
-  const { t } = useAppLocale();
+  const { colors, spacing } = useAppTheme();
+  const { t } = useAdminLocale();
   const { portalBaseUrl } = getMobilePublicEnvironment();
-  const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
+  const bootstrap = useAuthStore((s) => s.bootstrap);
+  const schoolId = bootstrap?.school.id;
   const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const perms = new Set(bootstrap?.capabilities.permissions ?? []);
+  const canHrDocs =
+    perms.has("hr.view") || perms.has("hr.reports.view") || perms.has("employees.manage");
   const caps = useMobileCapabilities();
 
   const [tab, setTab] = useState<"ID_CARDS" | "CERTIFICATES">("ID_CARDS");
+  const [revokeCard, setRevokeCard] = useState<IdCardRow | null>(null);
+  const [revokeReason, setRevokeReason] = useState("");
   const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   const idCardsQ = useQuery({
@@ -81,6 +89,25 @@ export default function LeadershipDocumentsScreen() {
     },
   });
 
+  const revokeM = useMutation({
+    mutationFn: () =>
+      mobileApi.post("/api/v1/school/students/id-cards", {
+        action: "REVOKE",
+        cardId: revokeCard!.id,
+        reason: revokeReason.trim(),
+      }),
+    onSuccess: () => {
+      setRevokeCard(null);
+      setRevokeReason("");
+      setNotice({ text: "ID card revoked.", tone: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["leadership-id-cards"] });
+    },
+    onError: (err) => {
+      setRevokeCard(null);
+      setNotice({ text: t(toConciseErrorMessage(err, "Revoke failed.")), tone: "error" });
+    },
+  });
+
   if (!caps.canGenerateDocuments) {
     return (
       <AppScreen header={<AppHeader title={t("Documents")} showBack />}>
@@ -96,16 +123,42 @@ export default function LeadershipDocumentsScreen() {
     <AppScreen
       refreshing={tab === "ID_CARDS" ? idCardsQ.isRefetching : certsQ.isRefetching}
       onRefresh={() => (tab === "ID_CARDS" ? void idCardsQ.refetch() : void certsQ.refetch())}
-      header={<AppHeader title={t("ID Cards & Certificates")} showBack />}
+      header={<AppHeader title={t("Student ID Cards & Certificates")} showBack />}
     >
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "ID_CARDS", label: "ID Cards" },
-          { value: "CERTIFICATES", label: "Certificates" },
-        ]}
-      />
+      <View style={{ gap: spacing.sm }}>
+        <SegmentedControl
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "ID_CARDS", label: "ID Cards" },
+            { value: "CERTIFICATES", label: "Certificates" },
+          ]}
+        />
+
+        <View style={{ flexDirection: "row", gap: spacing.xs }}>
+          {caps.canViewStudents ? (
+            <View style={{ flex: 1 }}>
+              <AppButton
+                label="Pick Student"
+                compact
+                variant="outline"
+                onPress={() => router.push("/(admin)/people" as never)}
+              />
+            </View>
+          ) : null}
+          {canHrDocs ? (
+            <View style={{ flex: 1 }}>
+              <AppButton
+                label="Staff ID / Certs"
+                compact
+                variant="outline"
+                icon={<Briefcase size={14} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                onPress={() => router.push("/(hr)/documents" as never)}
+              />
+            </View>
+          ) : null}
+        </View>
+      </View>
 
       {notice ? <Toast message={notice.text} tone={notice.tone} onDismiss={() => setNotice(null)} /> : null}
 
@@ -122,7 +175,7 @@ export default function LeadershipDocumentsScreen() {
           <EmptyState
             title="No ID cards generated yet"
             actionLabel="Open Document Studio on Web"
-            onAction={() => void Linking.openURL(`${portalBaseUrl}/portal/students`)}
+            onAction={() => void Linking.openURL(`${portalBaseUrl}/portal/students/id-cards`)}
           />
         ) : (
           <SurfaceGroup>
@@ -132,7 +185,21 @@ export default function LeadershipDocumentsScreen() {
                 title={c.studentName ?? c.cardNumber ?? "Student ID Card"}
                 subtitle={[c.admissionNumber, c.cardNumber].filter(Boolean).join(" • ")}
                 leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                trailing={<StatusIndicator label={c.status ?? "ACTIVE"} tone={c.status === "ACTIVE" || c.status === "ISSUED" ? "success" : "neutral"} />}
+                trailing={
+                  c.status === "ACTIVE" || c.status === "ISSUED" ? (
+                    <AppButton
+                      label="Revoke"
+                      compact
+                      variant="outline"
+                      onPress={() => {
+                        setRevokeReason("");
+                        setRevokeCard(c);
+                      }}
+                    />
+                  ) : (
+                    <StatusIndicator label={c.status ?? "REVOKED"} tone="neutral" />
+                  )
+                }
                 showDivider={idx < cards.length - 1}
               />
             ))}
@@ -147,7 +214,11 @@ export default function LeadershipDocumentsScreen() {
           onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
         />
       ) : certs.length === 0 ? (
-        <EmptyState title="No student certificates queued" />
+        <EmptyState
+          title="No student certificates queued"
+          actionLabel="Open Certificates on Web"
+          onAction={() => void Linking.openURL(`${portalBaseUrl}/portal/students/certificates`)}
+        />
       ) : (
         <SurfaceGroup>
           {certs.map((cert, idx) => (
@@ -180,6 +251,28 @@ export default function LeadershipDocumentsScreen() {
           ))}
         </SurfaceGroup>
       )}
+
+      <BottomSheet
+        visible={Boolean(revokeCard)}
+        title="Revoke Student ID Card"
+        onClose={() => setRevokeCard(null)}
+      >
+        <View style={{ gap: spacing.md }}>
+          <TextInputField
+            label="Reason *"
+            value={revokeReason}
+            onChangeText={setRevokeReason}
+            placeholder="e.g. Lost card / reissued"
+          />
+          <AppButton
+            label={t("Confirm")}
+            variant="danger"
+            loading={revokeM.isPending}
+            disabled={revokeM.isPending || revokeReason.trim().length < 3}
+            onPress={() => revokeM.mutate()}
+          />
+        </View>
+      </BottomSheet>
     </AppScreen>
   );
 }

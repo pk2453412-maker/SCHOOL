@@ -4,6 +4,7 @@
 @import "../features/student-portal/student-portal.css";
 @import "../features/parent-portal/parent-portal.css";
 @import "../features/librarian-portal/librarian-portal.css";
+@import "../features/teacher-portal/teacher-portal.css";
 @source "../../../../packages/ui/src";
 @source "../../../../packages/website-builder/src";
 @source not "../../.next-audit";

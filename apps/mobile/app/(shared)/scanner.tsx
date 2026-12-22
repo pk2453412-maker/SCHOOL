@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { ScrollView, View } from "react-native";
-import { ShieldAlert } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { Receipt, ShieldAlert } from "lucide-react-native";
 import { MOBILE_ENDPOINTS, type MobileQrKind, type MobileQrVerificationResult } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import { BarcodeScanner } from "@/components/forms/media-security-widgets";
 import {
   ApiQueryErrorState,
+  AppButton,
   AppScreen,
   AppText,
   FilterChip,
@@ -16,6 +18,7 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
 
 const QR_KINDS: MobileQrKind[] = [
   "AUTO",
@@ -42,6 +45,8 @@ function formatRecordEntries(record: Record<string, unknown>): Array<{ label: st
 
 export default function QrBarcodeScannerScreen() {
   const { colors, spacing } = useAppTheme();
+  const router = useRouter();
+  const caps = useMobileCapabilities();
   const [expectedKind, setExpectedKind] = useState<MobileQrKind>("AUTO");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<MobileQrVerificationResult | null>(null);
@@ -129,6 +134,28 @@ export default function QrBarcodeScannerScreen() {
               ))}
             </SurfaceGroup>
           ) : null}
+
+          {result.verified &&
+          result.kind === "STUDENT_ID" &&
+          caps.canViewFinanceDashboard &&
+          typeof result.record === "object" &&
+          result.record !== null &&
+          (() => {
+            const rec = result.record as Record<string, unknown>;
+            const sid = typeof rec.studentId === "string" ? rec.studentId : typeof rec.id === "string" ? rec.id : null;
+            return sid ? (
+              <AppButton
+                label="Open Fee Ledger"
+                icon={<Receipt size={16} color="#FFFFFF" strokeWidth={ICON_STROKE_WIDTH} />}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(leadership)/finance/ledger/[studentId]",
+                    params: { studentId: sid },
+                  } as never)
+                }
+              />
+            ) : null;
+          })()}
         </View>
       ) : null}
     </AppScreen>

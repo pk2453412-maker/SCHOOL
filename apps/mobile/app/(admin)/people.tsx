@@ -26,7 +26,7 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { useAppLocale } from "@/localization/i18n";
+import { useAdminLocale } from "@/features/admin/admin-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -74,11 +74,14 @@ const PAGE_SIZE = 20;
 export default function AdminPeopleScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
-  const { t } = useAppLocale();
+  const { t } = useAdminLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const schoolId = bootstrap?.school.id;
   const branchId = bootstrap?.branch.currentBranch?.id ?? "ALL";
+  const perms = new Set(bootstrap?.capabilities.permissions ?? []);
+  const canAddEmployee =
+    perms.has("hr.view") || perms.has("hr.onboarding.manage") || perms.has("employees.create") || perms.has("employees.manage");
   const caps = useMobileCapabilities();
 
   const initialTab = caps.canViewStudents
@@ -86,7 +89,21 @@ export default function AdminPeopleScreen() {
     : caps.canViewEmployees
       ? "EMPLOYEES"
       : "GUARDIANS";
-  const [tab, setTab] = useState<"STUDENTS" | "EMPLOYEES" | "GUARDIANS">(initialTab);
+  const [selectedTab, setTab] = useState<"STUDENTS" | "EMPLOYEES" | "GUARDIANS">(initialTab);
+  const tab: "STUDENTS" | "EMPLOYEES" | "GUARDIANS" =
+    selectedTab === "STUDENTS" && !caps.canViewStudents
+      ? caps.canViewEmployees
+        ? "EMPLOYEES"
+        : "GUARDIANS"
+      : selectedTab === "EMPLOYEES" && !caps.canViewEmployees
+        ? caps.canViewStudents
+          ? "STUDENTS"
+          : "GUARDIANS"
+        : selectedTab === "GUARDIANS" && !caps.canViewGuardians
+          ? caps.canViewStudents
+            ? "STUDENTS"
+            : "EMPLOYEES"
+          : selectedTab;
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "ARCHIVED">("ALL");
@@ -101,16 +118,6 @@ export default function AdminPeopleScreen() {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
-
-  useEffect(() => {
-    if (tab === "STUDENTS" && !caps.canViewStudents) {
-      if (caps.canViewEmployees) setTab("EMPLOYEES");
-      else if (caps.canViewGuardians) setTab("GUARDIANS");
-    } else if (tab === "EMPLOYEES" && !caps.canViewEmployees) {
-      if (caps.canViewStudents) setTab("STUDENTS");
-      else if (caps.canViewGuardians) setTab("GUARDIANS");
-    }
-  }, [tab, caps.canViewStudents, caps.canViewEmployees, caps.canViewGuardians]);
 
   const studentsQ = useQuery({
     queryKey: ["admin-students-directory", schoolId, branchId, debouncedSearch, statusFilter, page, epoch],
@@ -244,6 +251,27 @@ export default function AdminPeopleScreen() {
           options={segmentOptions}
         />
       ) : null}
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+        {caps.canCreateStudents ? (
+          <FilterChip label={`+ ${t("Add Student")}`} selected={false} onPress={() => router.push("/(leadership)/students/create" as never)} />
+        ) : null}
+        {caps.canViewAdmissions ? (
+          <FilterChip label={t("Admissions")} selected={false} onPress={() => router.push("/(leadership)/admissions" as never)} />
+        ) : null}
+        {caps.canViewAdmissions ? (
+          <FilterChip label={t("Admission Enquiries")} selected={false} onPress={() => router.push("/(leadership)/admissions/enquiries" as never)} />
+        ) : null}
+        {canAddEmployee ? (
+          <FilterChip label={`+ ${t("Add Employee")}`} selected={false} onPress={() => router.push("/(hr)/add-employee" as never)} />
+        ) : null}
+        {caps.canViewStudents ? (
+          <FilterChip label={t("Student Promotions")} selected={false} onPress={() => router.push("/(leadership)/students/promotions" as never)} />
+        ) : null}
+        {caps.canGenerateDocuments ? (
+          <FilterChip label={t("Generate ID Card")} selected={false} onPress={() => router.push("/(leadership)/documents" as never)} />
+        ) : null}
+      </ScrollView>
 
       <SearchInput
         value={searchInput}

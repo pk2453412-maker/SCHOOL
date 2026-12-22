@@ -1,0 +1,24 @@
+{
+  "phase": "07",
+  "role": "VICE_PRINCIPAL",
+  "generatedDate": "2026-12-22",
+  "sharedApp": true,
+  "separateApk": false,
+  "landingRoute": "/(vice-principal)",
+  "features": [
+    { "id": "VP-01", "module": "Nav & Tabs", "feature": "5-Tab Bar (Home, Operations, Academics, Approvals, More) EN+HI + 7 hidden routes", "mobileRoute": "/(vice-principal)/_layout.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-02", "module": "Dashboard", "feature": "Dedicated /api/v1/mobile/dashboards/vice-principal with Current School Status, Needs Attention alerts, Live Summary, Quick Actions, multi-role WorkspaceSwitcher", "mobileRoute": "/(vice-principal)/index.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-03", "module": "Operations", "feature": "Today/Tomorrow timetable buckets, teacher + class filters, active substitutions banner, attendance summary, staff availability status filter", "mobileRoute": "/(vice-principal)/operations.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-04", "module": "Substitutions", "feature": "Absent-teacher grouping, single/multi-period & full-day cover, eligible vs conflict separation, ConfirmationDialog before POST /timetables/daily", "mobileRoute": "/(vice-principal)/substitutions.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-05", "module": "Teacher Coordination", "feature": "Directory via /teachers (teachers.view), dept filter, pagination, in-screen profile BottomSheet with workload & today's periods (no salary leaks)", "mobileRoute": "/(vice-principal)/teachers.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-06", "module": "Student Monitoring", "feature": "Paginated class-filtered student search & authorized profile with real Attendance Calendar + LMS Progress", "mobileRoute": "/(vice-principal)/students.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "VP-07", "module": "Academics Hub", "feature": "Classes, Subjects (Add gated), Allocations (teachers dropdown + permission split), Workload, Timetable, Substitutions, Attendance, Syllabus, Lesson Plans, Exams, Calendar", "mobileRoute": "/(vice-principal)/academics.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "VP-08", "module": "Syllabus", "feature": "Session syllabus completion monitoring", "mobileRoute": "/(vice-principal)/syllabus.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "VP-09", "module": "Exam Coordination", "feature": "Upcoming exams & Invigilation Duties (read-only; no unauthorized approve/publish)", "mobileRoute": "/(vice-principal)/exams.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-10", "module": "Departments", "feature": "OpsCard schema matched from /operations/dashboard; strictly gated by hr.view or operational desk capabilities", "mobileRoute": "/(vice-principal)/departments.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "VP-11", "module": "Approvals", "feature": "Leave approvals with leaveType + approval step indicator + Request Revision + substitute-coverage toast, attendance corrections & tasks inbox", "mobileRoute": "/(vice-principal)/approvals.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "VP-12", "module": "Reports", "feature": "403-free Operational Reports Center (/academics/reports JSON/CSV/XLSX, /attendance/dashboard & export, /lms/analytics & export; ReportsWorkspaceScreen gated on school.reports.view)", "mobileRoute": "/(vice-principal)/reports.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-13", "module": "More & My Workspace", "feature": "Calendar, Tasks, conditional Notices/Departments/Reports, conditional My Workspace (employee link), My Payslips gated by payroll.view", "mobileRoute": "/(vice-principal)/more.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "VP-14", "module": "Backend-Absent Extensions", "feature": "Classroom Observations, Discipline, Dedicated Parent Complaints, Leadership PTM API, Override Cancel/Reassign, School-wide Task Assignment, Facilities/Maintenance", "mobileRoute": "N/A", "status": "NOT_IN_EXISTING_BACKEND" }
+  ]
+}

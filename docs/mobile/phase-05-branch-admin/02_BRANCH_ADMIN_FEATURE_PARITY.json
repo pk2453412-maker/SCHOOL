@@ -1,0 +1,20 @@
+{
+  "phase": "05",
+  "role": "BRANCH_ADMIN",
+  "generatedDate": "2026-12-22",
+  "sharedApp": true,
+  "separateApk": false,
+  "landingRoute": "/(branch)",
+  "features": [
+    { "id": "BA-01", "module": "Auth & Scope", "feature": "Branch Admin guard, single/multi/no-branch handling & multi-role switcher", "mobileRoute": "/(branch)", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "BA-02", "module": "Navigation", "feature": "5-Tab Bar (Home, People, Operations, Reports, More) EN+HI", "mobileRoute": "/(branch)/_layout.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "BA-03", "module": "Dashboard", "feature": "Branch Overview, Financial Overview (privacy toggle, Hermes-safe), Action Required, Quick Actions, Schedule, Activity", "mobileRoute": "/(branch)/index.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "BA-04", "module": "People", "feature": "Branch-scoped Students/Employees/Guardians + Teachers filter + Quick Chips", "mobileRoute": "/(branch)/people.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "BA-05", "module": "Operations", "feature": "Searchable 3-group hub (Academics, Finance, Departments & Admin) hiding school-wide controls", "mobileRoute": "/(branch)/operations.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "BA-06", "module": "Reports", "feature": "Attendance / HR & Staff / Finance / Saved Reports tabs", "mobileRoute": "/(branch)/reports.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "BA-07", "module": "More & Self-Service", "feature": "Branch Profile, Approvals, Notifications, conditional My Workspace, Support, Security, Logout", "mobileRoute": "/(branch)/more.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "BA-08", "module": "Branch Profile", "feature": "Read-only assigned branch details & scope restriction notice", "mobileRoute": "/(branch)/profile.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "BA-09", "module": "Reused Workflows", "feature": "Students, Admissions, Guardians, Classes, Subjects, Allocations, Timetable, Substitutes, Attendance, Exams, LMS, Finance, Payroll(View), Docs, Notices, Calendar, Ops desks", "mobileRoute": "/(leadership)/*, /(admin)/approvals, /(hr)/documents", "status": "EXISTING_REUSED" },
+    { "id": "BA-10", "module": "Facilities / Maintenance", "feature": "Dedicated facilities/maintenance module", "mobileRoute": "N/A (not present in existing backend API)", "status": "NOT_IN_EXISTING_BACKEND" }
+  ]
+}

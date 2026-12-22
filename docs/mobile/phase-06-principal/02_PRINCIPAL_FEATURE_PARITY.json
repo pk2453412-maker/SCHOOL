@@ -1,0 +1,19 @@
+{
+  "phase": "06",
+  "role": "PRINCIPAL",
+  "generatedDate": "2026-12-22",
+  "sharedApp": true,
+  "separateApk": false,
+  "landingRoute": "/(principal)",
+  "features": [
+    { "id": "PRN-01", "module": "Nav & Tabs", "feature": "5-Tab Bar (Home, Academics, People, Approvals, More) EN+HI + hidden Reports/Syllabus", "mobileRoute": "/(principal)/_layout.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "PRN-02", "module": "Dashboard", "feature": "Today at School, Academic Progress, Absent Teachers, Upcoming Exams, Quick Actions, Approvals, Announcements", "mobileRoute": "/(principal)/index.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "PRN-03", "module": "People", "feature": "Students & Teachers/Staff directory (Teachers Only filter, paginated, no salary leaks)", "mobileRoute": "/(principal)/people.tsx", "status": "IMPLEMENTED_TYPECHECKED" },
+    { "id": "PRN-04", "module": "Syllabus", "feature": "Academic session syllabus progress monitoring", "mobileRoute": "/(principal)/syllabus.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "PRN-05", "module": "Lesson Plans", "feature": "Approve + Request Revision with feedback comments", "mobileRoute": "/(leadership)/academics/homework-plans.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "PRN-06", "module": "Examinations", "feature": "Marks approve/lock, calculate, approve, publish & report card PDF viewer", "mobileRoute": "/(leadership)/examinations/[id].tsx", "status": "EXISTING_REUSED" },
+    { "id": "PRN-07", "module": "Approvals", "feature": "Leave, attendance corrections & tasks inbox (mode=PRINCIPAL hides subscription tasks)", "mobileRoute": "/(principal)/approvals.tsx", "status": "EXISTING_REUSED" },
+    { "id": "PRN-08", "module": "More & Self-Service", "feature": "Reports, Syllabus, Report Cards, Docs, Campus Ops, conditional My Workspace", "mobileRoute": "/(principal)/more.tsx", "status": "IMPLEMENTED_UNIT_TESTED" },
+    { "id": "PRN-09", "module": "Backend-Absent Extensions", "feature": "Classroom Observations, Discipline, Remedial Classes, School Inspection, Parent Complaints, PTM", "mobileRoute": "N/A", "status": "NOT_IN_EXISTING_BACKEND" }
+  ]
+}

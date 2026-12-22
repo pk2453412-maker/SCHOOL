@@ -56,7 +56,7 @@ export function Code128BarcodeSvg({
           textAnchor="middle"
           fontSize="10"
           fontFamily="monospace"
-          fill="#111815"
+          fill="#101828"
         >
           {encoded.sym.value}
         </text>

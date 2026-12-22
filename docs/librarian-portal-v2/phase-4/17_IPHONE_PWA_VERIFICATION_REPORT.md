@@ -1,5 +1,7 @@
-# iPhone PWA
+# iPhone PWA verification
 
-The school PWA generator produces a standalone manifest, school identity and icon URLs. The existing install route and school service worker remain in use. Browser scanning requires a secure context, usable camera and a supported detector. Manual entry remains available.
-
-Automated manifest assertions and responsive browser captures do not prove standalone mode, installation, push delivery or camera scanning on an iPhone. Those require a physical device and a school release serving an appropriate secure origin.
+- **Manifest generator unit tests:** PASS (`packages/app-generator` white-label tests passed inside the 61-test focused suite).
+- **Root manifest (`/manifest.webmanifest`):** PASS — returned HTTP 200 (`application/manifest+json`, `display: "standalone"`, `start_url: "/portal/self-service"`).
+- **School-scoped manifest (`/app/<slug>/manifest.webmanifest`):** HTTP 404 in `arclivo_qa` because no active published iPhone PWA release row (`school_application_releases` / `active_iphone_release_id`) is seeded for the fictional school.
+- **Mobile-responsive web UI (Chromium 390×844 / 320×700):** PASS across all 17 Librarian routes with zero horizontal overflow.
+- **Physical iPhone Safari, installed standalone PWA mode, iOS camera scanning, and push delivery:** **BLOCKED / NOT TESTED** (no physical iPhone hardware available). No native iOS IPA exists or is claimed.

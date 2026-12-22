@@ -33,6 +33,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   );
   const primaryColor =
     process.env.EXPO_PUBLIC_PRIMARY_COLOR ?? "#4F46E5";
+  const splashBackgroundColor =
+    process.env.EXPO_PUBLIC_SPLASH_BACKGROUND_COLOR ?? primaryColor;
+  const darkSplashBackgroundColor =
+    process.env.EXPO_PUBLIC_DARK_SPLASH_BACKGROUND_COLOR ?? "#09090B";
   const icon = resolveBuildAsset("./assets/build/icon.png", "./assets/icons/icon.png", brandedApp);
   const adaptiveIcon = resolveBuildAsset(
     "./assets/build/adaptive-icon.png",
@@ -63,7 +67,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     splash: {
       image: splashImage,
       resizeMode: "contain",
-      backgroundColor: primaryColor,
+      backgroundColor: splashBackgroundColor,
     },
     updates: {
       fallbackToCacheTimeout: 0,
@@ -136,9 +140,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           image: splashImage,
           imageWidth: 220,
           resizeMode: "contain",
-          backgroundColor: primaryColor,
+          backgroundColor: splashBackgroundColor,
           dark: {
-            backgroundColor: "#09090B",
+            backgroundColor: darkSplashBackgroundColor,
           },
         },
       ],
@@ -191,6 +195,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ? { shortName: process.env.EXPO_PUBLIC_APP_SHORT_NAME }
         : {}),
       primaryColor,
+      splashBackgroundColor,
+      darkSplashBackgroundColor,
       secondaryColor: process.env.EXPO_PUBLIC_SECONDARY_COLOR ?? "#818CF8",
       backgroundColor: process.env.EXPO_PUBLIC_BACKGROUND_COLOR ?? "#FFFFFF",
       brandedApp,

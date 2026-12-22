@@ -264,12 +264,12 @@ export function LibraryBarcodesView() {
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {previewItems.map((item) => (
-                  <div key={item.id} className="rounded-md border border-border bg-white p-2.5 text-[#18221e]">
+                  <div key={item.id} className="rounded-md border border-border bg-white p-2.5 text-[#101828]">
                     {showTitle ? (
-                      <p className="truncate text-[10px] font-medium text-[#4b5a53]">{item.edition.title.title}</p>
+                      <p className="truncate text-[10px] font-medium text-[#334155]">{item.edition.title.title}</p>
                     ) : null}
                     <Code128BarcodeSvg value={item.barcode} height={34} className="mt-1 w-full" />
-                    <p className="truncate text-center text-[9px] text-[#58665f]">
+                    <p className="truncate text-center text-[9px] text-[#64748b]">
                       {item.accessionNumber}
                       {showLocation && (item.rack || item.shelf)
                         ? ` · ${[item.rack, item.shelf].filter(Boolean).join("/")}`

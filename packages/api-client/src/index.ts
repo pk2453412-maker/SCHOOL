@@ -317,8 +317,39 @@ export const MOBILE_ENDPOINTS = {
   verifyQr: "/api/v1/mobile/qr/verify",
   notificationsMe: "/api/v1/me/notifications",
   documentsMe: "/api/v1/me/documents",
-  dashboard: (role: "student" | "parent" | "teacher" | "employee" | "admin" | "principal") =>
-    `/api/v1/mobile/dashboards/${role}` as const,
+  dashboard: (
+    role:
+      | "student"
+      | "parent"
+      | "teacher"
+      | "employee"
+      | "admin"
+      | "principal"
+      | "vice-principal"
+      | "academic-coordinator"
+      | "receptionist"
+      | "transport-manager",
+  ) => `/api/v1/mobile/dashboards/${role}` as const,
+  transportVehicles: "/api/v1/school/transport/vehicles",
+  transportVehicleById: (vehicleId: string) =>
+    `/api/v1/school/transport/vehicles/${encodeURIComponent(vehicleId)}` as const,
+  transportVehicleDocuments: "/api/v1/school/transport/vehicle-documents",
+  transportVehicleDocumentById: (documentId: string) =>
+    `/api/v1/school/transport/vehicle-documents/${encodeURIComponent(documentId)}` as const,
+  transportRoutes: "/api/v1/school/transport/routes",
+  transportRouteReplaceVehicle: (routeId: string) =>
+    `/api/v1/school/transport/routes/${encodeURIComponent(routeId)}/replace-vehicle` as const,
+  transportAllocations: "/api/v1/school/transport/allocations",
+  transportAllocationCancel: (allocationId: string) =>
+    `/api/v1/school/transport/allocations/${encodeURIComponent(allocationId)}/cancel` as const,
+  transportTrips: "/api/v1/school/transport/trips",
+  transportTripStatus: (tripId: string) =>
+    `/api/v1/school/transport/trips/${encodeURIComponent(tripId)}/status` as const,
+  transportTripPassengers: (tripId: string) =>
+    `/api/v1/school/transport/trips/${encodeURIComponent(tripId)}/passengers` as const,
+  transportExpenses: "/api/v1/school/transport/expenses",
+  transportTelemetry: "/api/v1/school/transport/telemetry",
+  transportEligibleStudents: "/api/v1/school/operations/eligible-students",
   studentCampus: "/api/v1/mobile/student/campus",
   studentHomeworkUpload: (assignmentId: string) =>
     `/api/v1/mobile/student/homework/${encodeURIComponent(assignmentId)}/upload` as const,

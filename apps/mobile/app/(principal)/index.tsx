@@ -22,7 +22,6 @@ import { WorkspaceSwitcher, SchoolBranding } from "@/components/navigation/works
 import {
   ApiQueryErrorState,
   AppScreen,
-  AppText,
   Avatar,
   DashboardSkeleton,
   EmptyState,
@@ -37,7 +36,7 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
-import { useAppLocale } from "@/localization/i18n";
+import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -83,7 +82,7 @@ interface PrincipalDashboardResponse {
 export default function PrincipalDashboardScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
-  const { t } = useAppLocale();
+  const { t } = usePrincipalLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const activeRole = useAuthStore((s) => s.activeRole);
   const setActiveRole = useAuthStore((s) => s.setActiveRole);
@@ -187,6 +186,13 @@ export default function PrincipalDashboardScreen() {
             subtitle: `${data?.pendingLessonPlansCount ?? 0} pending review`,
             icon: <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/academics/homework-plans" as never),
+          },
+          {
+            key: "syllabus",
+            label: t("Syllabus Progress"),
+            subtitle: "Session curriculum tracking",
+            icon: <BookOpen size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(principal)/syllabus" as never),
           },
         ]
       : []),
@@ -298,6 +304,39 @@ export default function PrincipalDashboardScreen() {
                 hint="Academic & leave queue"
                 tone={(data?.pendingApprovalsCount ?? 0) > 0 ? "warning" : "primary"}
               />
+            </View>
+          </View>
+
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("Academic Progress")} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
+                <MetricTile
+                  label={t("Pending lesson plans")}
+                  value={data?.pendingLessonPlansCount ?? 0}
+                  tone={(data?.pendingLessonPlansCount ?? 0) > 0 ? "warning" : "success"}
+                />
+              </View>
+              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
+                <MetricTile
+                  label={t("Homework assigned")}
+                  value={data?.homeworkCount ?? 0}
+                  tone="accent"
+                />
+              </View>
+              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
+                <MetricTile
+                  label={t("Overloaded teachers")}
+                  value={data?.workloadSummary?.overloadedTeachers ?? 0}
+                  tone={(data?.workloadSummary?.overloadedTeachers ?? 0) > 0 ? "warning" : "success"}
+                />
+              </View>
+              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
+                <MetricTile
+                  label={t("Upcoming events")}
+                  value={data?.upcomingEventsCount ?? 0}
+                />
+              </View>
             </View>
           </View>
 

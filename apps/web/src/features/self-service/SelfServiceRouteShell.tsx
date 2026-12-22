@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { LibrarianPortalShell } from "@/features/librarian-portal/LibrarianPortalShell";
+import { TeacherPortalShell } from "@/features/teacher-portal/TeacherPortalShell";
 import { ParentPortalShell } from "@/features/parent-portal/ParentPortalShell";
 import type { ParentShellContext } from "@/features/parent-portal/parent-portal-config";
 import { StudentPortalShell } from "@/features/student-portal/StudentPortalShell";
@@ -18,6 +19,7 @@ export function SelfServiceRouteShell({
   isParentOnly = false,
   parentContext = null,
   isLibrarianOnly = false,
+  isTeacherOnly = false,
   children,
 }: {
   workspace: SelfServiceChromeWorkspace & { branding: { schoolName: string; logoUrl?: string | null } };
@@ -26,6 +28,7 @@ export function SelfServiceRouteShell({
   isParentOnly?: boolean;
   parentContext?: ParentShellContext | null;
   isLibrarianOnly?: boolean;
+  isTeacherOnly?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "/portal/self-service";
@@ -41,6 +44,12 @@ export function SelfServiceRouteShell({
     !useStudentShell &&
     !useParentShell &&
     isLibrarianOnly &&
+    (kind === "EMPLOYEE" || isAccountPath || pathname === "/portal/self-service");
+  const useTeacherShell =
+    !useStudentShell &&
+    !useParentShell &&
+    !useLibrarianShell &&
+    isTeacherOnly &&
     (kind === "EMPLOYEE" || isAccountPath || pathname === "/portal/self-service");
 
   return (
@@ -86,6 +95,20 @@ export function SelfServiceRouteShell({
         >
           {children}
         </LibrarianPortalShell>
+      ) : useTeacherShell ? (
+        <TeacherPortalShell
+          schoolName={workspace.branding.schoolName}
+          schoolLogoUrl={workspace.branding.logoUrl ?? null}
+          branchName={workspace.currentBranch?.name ?? null}
+          sessionName={workspace.currentSession?.name ?? null}
+          userEmail={workspace.user.email}
+          userFullName={workspace.user.fullName}
+          userInitials={workspace.user.initials}
+          unreadNotificationCount={workspace.unreadNotificationCount}
+          currentPath={pathname}
+        >
+          {children}
+        </TeacherPortalShell>
       ) : (
         <SelfServicePortalShell workspace={workspace} kind={kind ?? null} currentPath={pathname}>
           {children}

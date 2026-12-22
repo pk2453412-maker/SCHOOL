@@ -1,0 +1,21 @@
+# 08 — Academic, Timetable & Substitution Workflows (Phase 03)
+
+- **Academic Sessions (`app/(leadership)/academics/sessions.tsx` — NEW):**
+  - Lists current, open, locked, and archived sessions (`GET /api/v1/school/settings/academic-sessions`).
+  - Create Session sheet (`POST`) validating `code`, `name`, `YYYY-MM-DD`, and `endDate > startDate`.
+  - Lifecycle actions (`PATCH`): `SET_CURRENT`, `LOCK`, `UNLOCK`, `ARCHIVE` behind `ConfirmationDialog`.
+- **Classes & Sections (`app/(leadership)/academics/classes.tsx`):**
+  - Existing searchable class list with section count, enrollment/capacity, branch, and status (`GET /api/v1/school/academics/classes`).
+- **Subjects (`app/(leadership)/academics/subjects.tsx` — UPGRADED):**
+  - Searchable list + **`+ Add Subject` BottomSheet** (`POST /api/v1/school/academics/subjects`) with `code`, `name`, `shortName`, `category` (`CORE|ELECTIVE|LANGUAGE|CO_CURRICULAR|VOCATIONAL`), `hasTheory`, `hasPractical`.
+- **Teacher Allocation & Class Teacher (`app/(leadership)/academics/allocations.tsx` — NEW):**
+  - Lists active teacher-subject-section assignments (`GET /api/v1/school/academics/teachers`).
+  - **`+ Assign Teacher` sheet** supporting both Subject Teacher (`assignmentRole: "PRIMARY_TEACHER"`, `requiredWeeklyPeriods`) and Class Teacher (`kind: "CLASS_TEACHER"`, `role: "PRIMARY"`, `reason`) via `POST /api/v1/school/academics/teachers`.
+- **Timetable & Substitutes (`timetable.tsx`, `substitutes.tsx`, `workload.tsx`):**
+  - Existing daily schedule viewer with class filter & substitute badges (`GET /api/v1/school/timetables/daily`).
+  - Existing substitute recommendation & assignment sheet (`GET /api/v1/school/timetables/substitutes`, `POST /api/v1/school/timetables/daily`).
+  - Existing teacher workload overview (`workload.tsx`).
+- **Academic Calendar & Holidays (`app/(leadership)/calendar.tsx` — UPGRADED):**
+  - Monthly filterable schedule (`ALL`, `PUBLIC_EVENT`, `INTERNAL_ACADEMIC_CALENDAR`, `ACADEMIC_HOLIDAY`, `EMPLOYEE_LEAVE`).
+  - **`+ Add Event / Holiday` BottomSheet** (`POST /api/v1/school/academics/calendar`) supporting `HOLIDAY`, `ACTIVITY`, `PTM`, `EXAM_WINDOW`, `STAFF_MEETING`, `VACATION`, `SPECIAL_WORKING_DAY`.
+- **Not yet native on mobile:** Full weekly grid timetable builder/editor, class/section create forms (require selecting `gradeLevelId` metadata), room timetable view, recurring calendar rules.

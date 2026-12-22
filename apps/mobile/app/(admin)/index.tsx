@@ -1,26 +1,24 @@
 import React from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import {
-  Award,
+  AlertTriangle,
   BarChart2,
   Bell,
   Calendar,
   CalendarCheck,
   CheckSquare,
-  IndianRupee,
-  Megaphone,
+  Clock,
+  CreditCard,
+  Layers,
   Search,
   UserPlus,
   Users,
 } from "lucide-react-native";
-import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { clearPrivateMobileQueryCache } from "@/api/query-client";
-import { mobileApi } from "@/api/session-client";
-import { QuickActionGrid } from "@/components/cards/domain-cards";
+import { QuickActionGrid, TimetableCard } from "@/components/cards/domain-cards";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
-import { WorkspaceSwitcher, SchoolBranding } from "@/components/navigation/workspace-bars";
+import { SchoolBranding, WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
   AppScreen,
@@ -31,74 +29,43 @@ import {
   IconButton,
   ListRow,
   MetricTile,
+  NetworkStatusBanner,
   PermissionDeniedState,
   SectionHeader,
+  StatusIndicator,
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import {
+  formatMinorMoney,
+  readAdminWidgetMetric,
+  useAdminActivity,
+  useAdminAttendanceDashboard,
+  useAdminDailyTimetable,
+  useAdminDashboard,
+  useAdminHrReports,
+} from "@/features/admin/admin-api";
+import { useAdminLocale } from "@/features/admin/admin-locale";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
-import { useAppLocale } from "@/localization/i18n";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
 
-interface AdminMobileDashboard {
-  dashboard: {
-    widgets?: Array<{
-      widgetKey: string;
-      metric?: { status: string; value?: number; displayValue?: string };
-    }>;
-  } | null;
-  attendanceSummary?: {
-    studentAttendance?: {
-      presentCount?: number;
-      totalRecords?: number;
-      percentage?: { value?: number | null };
-    };
-  } | null;
-  financeSummary?: {
-    currency?: string;
-    feesCollectedThisMonthMinor?: string;
-    totalOutstandingMinor?: string;
-  } | null;
-  pendingApprovalsCount: number;
-  pendingApprovals: Array<{
-    id: string;
-    category: string;
-    title: string;
-    description: string;
-  }>;
-  announcements: Array<{ id: string; title: string; summary?: string | null }>;
-}
-
-function readWidgetMetric(
-  widgets: NonNullable<AdminMobileDashboard["dashboard"]>["widgets"] | undefined,
-  key: string,
-): number | string | null {
-  const m = widgets?.find((w) => w.widgetKey === key)?.metric;
-  if (!m || m.status !== "AVAILABLE") return null;
-  return m.displayValue ?? m.value ?? null;
-}
-
 export default function SchoolAdminOverviewScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
-  const { t, formatCurrency } = useAppLocale();
+  const { t, language } = useAdminLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const activeRole = useAuthStore((s) => s.activeRole);
   const setActiveRole = useAuthStore((s) => s.setActiveRole);
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
   const caps = useMobileCapabilities();
+  const todayIso = new Date().toISOString().slice(0, 10);
 
-  const schoolId = bootstrap?.school.id;
-  const branchId = bootstrap?.branch.currentBranch?.id ?? "ALL";
-  const sessionId = bootstrap?.academicSession.currentSession?.id ?? "NONE";
-
-  const adminQ = useQuery({
-    queryKey: ["admin-dashboard", schoolId, branchId, sessionId, epoch],
-    queryFn: () => mobileApi.get<AdminMobileDashboard>(MOBILE_ENDPOINTS.dashboard("admin")),
-    enabled: Boolean(schoolId),
-  });
+  const adminQ = useAdminDashboard(Boolean(bootstrap));
+  const attQ = useAdminAttendanceDashboard(todayIso, Boolean(bootstrap) && caps.canViewAttendance);
+  const ttQ = useAdminDailyTimetable(todayIso, Boolean(bootstrap) && caps.canViewTimetable);
+  const hrQ = useAdminHrReports(Boolean(bootstrap) && caps.canViewEmployees);
+  const actQ = useAdminActivity(Boolean(bootstrap));
 
   if (!bootstrap) return null;
 
@@ -116,25 +83,28 @@ export default function SchoolAdminOverviewScreen() {
   }
 
   const widgets = adminQ.data?.dashboard?.widgets;
-  const studentsVal = readWidgetMetric(widgets, "students.active_total");
+  const studentsVal = readAdminWidgetMetric(widgets, "students.active_total");
   const staffVal =
-    readWidgetMetric(widgets, "hr.teacher_count") ??
-    readWidgetMetric(widgets, "school.user_memberships");
-  const admissionCount = readWidgetMetric(widgets, "admissions.application_count");
+    readAdminWidgetMetric(widgets, "hr.teacher_count") ??
+    readAdminWidgetMetric(widgets, "school.user_memberships");
+  const admissionCount = readAdminWidgetMetric(widgets, "admissions.application_count");
 
-  const stuAtt = adminQ.data?.attendanceSummary?.studentAttendance;
+  const stuAtt = attQ.data?.studentAttendance ?? adminQ.data?.attendanceSummary?.studentAttendance;
+  const staffAtt = attQ.data?.staffAttendance ?? adminQ.data?.attendanceSummary?.staffAttendance;
   const attendanceDisplay =
     typeof stuAtt?.percentage?.value === "number"
       ? `${Math.round(stuAtt.percentage.value)}%`
       : stuAtt?.totalRecords
         ? `${stuAtt.presentCount ?? 0}/${stuAtt.totalRecords}`
-        : readWidgetMetric(widgets, "attendance.student_today") ?? "—";
+        : readAdminWidgetMetric(widgets, "attendance.student_today") ?? "—";
 
   const fin = adminQ.data?.financeSummary;
-  const monthCollectedMinor = fin?.feesCollectedThisMonthMinor
-    ? Number(fin.feesCollectedThisMonthMinor)
-    : null;
-  const outstandingMinor = fin?.totalOutstandingMinor ? Number(fin.totalOutstandingMinor) : null;
+  const currency = fin?.currency ?? bootstrap.school.currency ?? "INR";
+  const pendingApprovalsCount = adminQ.data?.pendingApprovalsCount ?? 0;
+  const pendingDocVerifications = hrQ.data?.pendingDocumentVerifications ?? 0;
+  const expiringContracts = hrQ.data?.expiringContracts?.length ?? 0;
+  const todaySlots = (ttQ.data?.slots ?? []).slice(0, 3);
+  const activityRows = (actQ.data?.items ?? []).slice(0, 4);
 
   const quickActions = [
     ...(caps.canCreateStudents
@@ -142,7 +112,7 @@ export default function SchoolAdminOverviewScreen() {
           {
             key: "add-student",
             label: t("Add Student"),
-            subtitle: "New enrollment admission",
+            subtitle: t("New Admission"),
             icon: <UserPlus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/students/create" as never),
           },
@@ -152,34 +122,12 @@ export default function SchoolAdminOverviewScreen() {
             {
               key: "students",
               label: t("Students"),
-              subtitle: "Student directory",
+              subtitle: t("People"),
               icon: <Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
               onPress: () => router.push("/(admin)/people"),
             },
           ]
         : []),
-    ...(caps.canViewAttendance
-      ? [
-          {
-            key: "attendance",
-            label: t("Attendance"),
-            subtitle: "Daily register & exceptions",
-            icon: <CalendarCheck size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
-            onPress: () => router.push("/(leadership)/attendance" as never),
-          },
-        ]
-      : []),
-    ...(caps.canCollectFees
-      ? [
-          {
-            key: "collect-fees",
-            label: t("Collect Fee"),
-            subtitle: "Record payment & receipt",
-            icon: <IndianRupee size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
-            onPress: () => router.push("/(leadership)/finance/collect" as never),
-          },
-        ]
-      : []),
     ...(caps.canViewAdmissions
       ? [
           {
@@ -191,36 +139,54 @@ export default function SchoolAdminOverviewScreen() {
           },
         ]
       : []),
-    ...(caps.canViewNotices
+    ...(caps.canViewAttendance
       ? [
           {
-            key: "notices",
-            label: t("Notices"),
-            subtitle: "Publish circulars",
-            icon: <Megaphone size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
-            onPress: () => router.push("/(leadership)/notices" as never),
+            key: "attendance",
+            label: t("Student Attendance"),
+            subtitle: "Daily register",
+            icon: <CalendarCheck size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(leadership)/attendance" as never),
           },
         ]
       : []),
+    ...(caps.canGenerateDocuments
+      ? [
+          {
+            key: "documents",
+            label: t("Generate ID Card"),
+            subtitle: "ID cards & certificates",
+            icon: <CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(leadership)/documents" as never),
+          },
+        ]
+      : []),
+    ...(caps.canViewTimetable
+      ? [
+          {
+            key: "timetable",
+            label: t("Timetable"),
+            subtitle: t("Substitutes"),
+            icon: <Clock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(leadership)/academics/timetable" as never),
+          },
+        ]
+      : []),
+    {
+      key: "manage",
+      label: t("Manage"),
+      subtitle: t("Classes & Sections"),
+      icon: <Layers size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      onPress: () => router.push("/(admin)/manage" as never),
+    },
     ...(caps.canViewApprovals
       ? [
           {
             key: "approvals",
-            label: t("Tasks"),
-            subtitle: `${adminQ.data?.pendingApprovalsCount ?? 0} pending`,
+            label: t("Approvals"),
+            subtitle: `${pendingApprovalsCount} pending`,
             icon: <CheckSquare size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(admin)/approvals"),
-          },
-        ]
-      : []),
-    ...(caps.canViewExams
-      ? [
-          {
-            key: "exams",
-            label: t("Examinations"),
-            subtitle: "Schedules & report cards",
-            icon: <Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
-            onPress: () => router.push("/(leadership)/examinations" as never),
           },
         ]
       : []),
@@ -229,7 +195,7 @@ export default function SchoolAdminOverviewScreen() {
           {
             key: "reports",
             label: t("Reports"),
-            subtitle: "School analytics",
+            subtitle: "Analytics & exports",
             icon: <BarChart2 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(admin)/reports"),
           },
@@ -239,8 +205,14 @@ export default function SchoolAdminOverviewScreen() {
 
   return (
     <AppScreen
-      refreshing={adminQ.isRefetching}
-      onRefresh={() => void adminQ.refetch()}
+      refreshing={adminQ.isRefetching || attQ.isRefetching || ttQ.isRefetching}
+      onRefresh={() => {
+        void adminQ.refetch();
+        if (caps.canViewAttendance) void attQ.refetch();
+        if (caps.canViewTimetable) void ttQ.refetch();
+        if (caps.canViewEmployees) void hrQ.refetch();
+        void actQ.refetch();
+      }}
       header={
         <View
           style={{
@@ -277,6 +249,7 @@ export default function SchoolAdminOverviewScreen() {
         </View>
       }
     >
+      <NetworkStatusBanner />
       <LeadershipContextBar />
 
       {bootstrap.workspaces.availableRoles.length > 1 ? (
@@ -301,69 +274,76 @@ export default function SchoolAdminOverviewScreen() {
         />
       ) : (
         <View style={{ gap: spacing.lg }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            {caps.canViewStudents ? (
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Total Students")}
-                  value={studentsVal ?? "—"}
-                  hint={t("Active enrollments")}
-                  tone="accent"
-                />
-              </View>
-            ) : null}
-            {caps.canViewEmployees ? (
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Staff & Faculty")}
-                  value={staffVal ?? "—"}
-                  hint={t("Active employees")}
-                />
-              </View>
-            ) : null}
-            {caps.canViewAttendance ? (
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Today's Attendance")}
-                  value={attendanceDisplay}
-                  hint="Daily check-in"
-                  tone="success"
-                />
-              </View>
-            ) : null}
-            {caps.canViewFinanceDashboard && monthCollectedMinor !== null ? (
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label="Monthly Collection"
-                  value={formatCurrency(monthCollectedMinor / 100, fin?.currency ?? "INR")}
-                  hint={
-                    outstandingMinor !== null
-                      ? `${formatCurrency(outstandingMinor / 100, fin?.currency ?? "INR")} due`
-                      : undefined
-                  }
-                  tone="success"
-                />
-              </View>
-            ) : caps.canViewAdmissions && admissionCount !== null ? (
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Admissions")}
-                  value={admissionCount}
-                  hint="Applications"
-                />
-              </View>
-            ) : (
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Pending approvals")}
-                  value={adminQ.data?.pendingApprovalsCount ?? 0}
-                  hint="Tasks waiting"
-                  tone={(adminQ.data?.pendingApprovalsCount ?? 0) > 0 ? "warning" : "primary"}
-                />
-              </View>
-            )}
+          {/* Today's Overview KPI Grid */}
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("Today's Overview")} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              {caps.canViewStudents ? (
+                <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
+                  <MetricTile
+                    label={t("Total Students")}
+                    value={studentsVal ?? "—"}
+                    tone="accent"
+                    onPress={() => router.push("/(admin)/people")}
+                  />
+                </View>
+              ) : null}
+              {caps.canViewEmployees ? (
+                <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
+                  <MetricTile
+                    label={t("Staff & Faculty")}
+                    value={staffVal ?? "—"}
+                    onPress={() => router.push("/(admin)/people")}
+                  />
+                </View>
+              ) : null}
+              {caps.canViewAttendance ? (
+                <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
+                  <MetricTile
+                    label={t("Today's Attendance")}
+                    value={attendanceDisplay}
+                    tone="success"
+                    onPress={() => router.push("/(leadership)/attendance" as never)}
+                  />
+                </View>
+              ) : null}
+              {caps.canViewAdmissions && admissionCount !== null ? (
+                <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
+                  <MetricTile
+                    label={t("Admissions")}
+                    value={admissionCount}
+                    onPress={() => router.push("/(leadership)/admissions" as never)}
+                  />
+                </View>
+              ) : (
+                <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
+                  <MetricTile
+                    label={t("Pending approvals")}
+                    value={pendingApprovalsCount}
+                    tone={pendingApprovalsCount > 0 ? "warning" : "success"}
+                    onPress={() => router.push("/(admin)/approvals")}
+                  />
+                </View>
+              )}
+              {caps.canViewFinanceDashboard && fin?.feesCollectedThisMonthMinor ? (
+                <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
+                  <MetricTile
+                    label={t("Monthly Collection")}
+                    value={formatMinorMoney(fin.feesCollectedThisMonthMinor, currency, language)}
+                    hint={
+                      fin.totalOutstandingMinor
+                        ? `${formatMinorMoney(fin.totalOutstandingMinor, currency, language)} due`
+                        : undefined
+                    }
+                    tone="success"
+                    onPress={() => router.push("/(leadership)/finance" as never)}
+                  />
+                </View>
+              ) : null}
+            </View>
           </View>
 
+          {/* Quick Actions */}
           {quickActions.length > 0 ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title={t("Quick Actions")} />
@@ -371,32 +351,136 @@ export default function SchoolAdminOverviewScreen() {
             </View>
           ) : null}
 
-          {adminQ.data && adminQ.data.pendingApprovals.length > 0 ? (
+          {/* Action Required */}
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Action Required")}
+              actionLabel={caps.canViewApprovals ? t("Approvals") : undefined}
+              onActionPress={caps.canViewApprovals ? () => router.push("/(admin)/approvals") : undefined}
+            />
+            <SurfaceGroup>
+              <ListRow
+                leading={<CheckSquare size={17} color={pendingApprovalsCount > 0 ? colors.warning : colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
+                title={t("Pending approvals")}
+                trailing={<StatusIndicator label={String(pendingApprovalsCount)} tone={pendingApprovalsCount > 0 ? "warning" : "success"} showIcon={false} />}
+                showChevron
+                onPress={() => router.push("/(admin)/approvals")}
+              />
+              {caps.canViewEmployees ? (
+                <ListRow
+                  leading={<AlertTriangle size={17} color={pendingDocVerifications > 0 ? colors.warning : colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
+                  title={t("Pending Documents")}
+                  trailing={<StatusIndicator label={String(pendingDocVerifications)} tone={pendingDocVerifications > 0 ? "warning" : "success"} showIcon={false} />}
+                  showChevron
+                  showDivider={expiringContracts > 0}
+                  onPress={() => router.push("/(hr)/documents" as never)}
+                />
+              ) : null}
+              {expiringContracts > 0 ? (
+                <ListRow
+                  leading={<AlertTriangle size={17} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />}
+                  title={t("Expiring Contracts")}
+                  trailing={<StatusIndicator label={String(expiringContracts)} tone="error" showIcon={false} />}
+                  showChevron
+                  showDivider={false}
+                  onPress={() => router.push("/(leadership)/hr" as never)}
+                />
+              ) : null}
+            </SurfaceGroup>
+          </View>
+
+          {/* Attendance Breakdown */}
+          {caps.canViewAttendance && (stuAtt || staffAtt) ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader
-                title={t("Pending approvals")}
-                actionLabel="View all"
-                onActionPress={() => router.push("/(admin)/approvals")}
+                title={t("Attendance Summary")}
+                actionLabel={t("Manage")}
+                onActionPress={() => router.push("/(leadership)/attendance" as never)}
               />
               <SurfaceGroup>
-                {adminQ.data.pendingApprovals.slice(0, 4).map((item, idx, arr) => (
-                  <ListRow
-                    key={item.id}
-                    title={item.title}
-                    subtitle={item.description}
-                    showChevron
-                    showDivider={idx < arr.length - 1}
-                    onPress={() => router.push("/(admin)/approvals")}
-                  />
-                ))}
+                <ListRow
+                  title={t("Students Present")}
+                  trailing={
+                    <StatusIndicator
+                      label={`${stuAtt?.presentCount ?? 0} / ${stuAtt?.totalRecords ?? 0}`}
+                      tone="success"
+                      showIcon={false}
+                    />
+                  }
+                />
+                <ListRow
+                  title={t("Students Absent")}
+                  trailing={<StatusIndicator label={String(stuAtt?.absentCount ?? 0)} tone={(stuAtt?.absentCount ?? 0) > 0 ? "error" : "neutral"} showIcon={false} />}
+                />
+                <ListRow
+                  title={t("Staff Present")}
+                  trailing={
+                    <StatusIndicator
+                      label={`${staffAtt?.presentCount ?? 0} / ${staffAtt?.totalRecords ?? 0}`}
+                      tone="accent"
+                      showIcon={false}
+                    />
+                  }
+                  showDivider={false}
+                />
               </SurfaceGroup>
             </View>
           ) : null}
 
+          {/* Today's Schedule */}
+          {caps.canViewTimetable ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title={t("Today's Schedule")}
+                actionLabel={t("Timetable")}
+                onActionPress={() => router.push("/(leadership)/academics/timetable" as never)}
+              />
+              {todaySlots.length === 0 ? (
+                <EmptyState title={t("No classes scheduled today")} />
+              ) : (
+                <View style={{ gap: spacing.xs }}>
+                  {todaySlots.map((slot) => (
+                    <TimetableCard
+                      key={slot.id}
+                      subjectName={`${slot.subject_name} • ${slot.class_name}${slot.section_name ? ` ${slot.section_name}` : ""}`}
+                      startTime={slot.start_time}
+                      endTime={slot.end_time}
+                      teacherName={slot.activeOverride?.substitute_teacher_name ?? slot.teacher_name}
+                      roomCode={slot.room_code}
+                      isSubstitute={Boolean(slot.activeOverride)}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          ) : null}
+
+          {/* Recent Activity */}
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("Recent Activity")} />
+            {activityRows.length === 0 ? (
+              <EmptyState title={t("No recent activity")} />
+            ) : (
+              <SurfaceGroup>
+                {activityRows.map((item, idx, arr) => (
+                  <ListRow
+                    key={item.id}
+                    title={item.summary || item.action}
+                    subtitle={[item.actorName, item.branchName, item.createdAt?.slice(0, 10)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    showDivider={idx < arr.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
+            )}
+          </View>
+
+          {/* Announcements */}
           <View style={{ gap: spacing.sm }}>
             <SectionHeader
               title={t("Announcements")}
-              actionLabel={caps.canViewCalendar ? t("Calendar") : undefined}
+              actionLabel={caps.canViewCalendar ? t("Academic Calendar") : undefined}
               onActionPress={
                 caps.canViewCalendar ? () => router.push("/(leadership)/calendar" as never) : undefined
               }

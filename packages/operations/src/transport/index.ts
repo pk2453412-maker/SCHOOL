@@ -159,6 +159,44 @@ export const listTransportTripsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 }).strict();
 
+export const updateVehicleSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  vehicleType: z.enum(["BUS", "VAN", "CAR", "OTHER"]).optional(),
+  manufacturer: z.string().trim().max(80).nullable().optional(),
+  model: z.string().trim().max(80).nullable().optional(),
+  passengerCapacity: z.number().int().min(1).max(200).optional(),
+  fuelType: z.enum(["DIESEL", "PETROL", "CNG", "ELECTRIC", "OTHER"]).optional(),
+  odometerKm: z.number().int().min(0).max(10_000_000).optional(),
+  status: z.enum(transportVehicleStatuses).optional(),
+}).strict();
+
+export const replaceRouteVehicleSchema = z.object({
+  vehicleId: z.string().uuid(),
+  reason: z.string().trim().min(3).max(300),
+}).strict();
+
+export const transportTelemetryIngestSchema = z.object({
+  vehicleId: z.string().uuid(),
+  deviceId: z.string().trim().min(2).max(100),
+  recordedAt: z.string().datetime(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  nonce: z.string().trim().min(12).max(128),
+  signature: z.string().trim().regex(/^[0-9a-fA-F]{64}$/),
+}).strict();
+
+export const transportOperationalExpenseSchema = z.object({
+  vehicleId: z.string().uuid(),
+  expenseType: z.enum(["FUEL", "MAINTENANCE"]),
+  amountMinor: z.number().int().positive().max(1_000_000_000),
+  transactionDate: z.string().date(),
+  odometerKm: z.number().int().min(0).max(10_000_000).optional(),
+  markUnderMaintenance: z.boolean().optional(),
+  description: z.string().trim().min(3).max(400),
+  supportingFileId: z.string().uuid().optional(),
+  idempotencyKey: z.string().trim().min(8).max(128),
+}).strict();
+
 export const updateTransportTripStatusSchema = z.object({
   status: z.enum(["READY", "IN_PROGRESS", "COMPLETED", "DELAYED", "CANCELLED"]),
   reason: z.string().trim().max(300).optional(),
@@ -235,4 +273,54 @@ export function verifyTrackingEvent(input: {
   let supplied: Buffer;
   try { supplied = Buffer.from(input.signature, "hex"); } catch { return false; }
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+export function computeSeatOccupancy(input: { capacity: number; activeAllocations: number }) {
+  const capacity = Math.max(0, input.capacity);
+  const allocatedSeats = Math.max(0, input.activeAllocations);
+  const availableSeats = Math.max(0, capacity - allocatedSeats);
+  const occupancyPercent = capacity > 0 ? Math.min(100, Math.round((allocatedSeats / capacity) * 100)) : 0;
+  return {
+    totalSeats: capacity,
+    allocatedSeats,
+    availableSeats,
+    occupancyPercent,
+    overbooked: allocatedSeats > capacity,
+  };
+}
+
+export function assertReplacementVehicleCapacity(input: {
+  currentActiveAllocations: number;
+  newVehicleCapacity: number;
+  newVehicleStatus: TransportVehicleStatus;
+}): void {
+  assertVehicleCanBeScheduled(input.newVehicleStatus);
+  assertTransportCapacity({
+    capacity: input.newVehicleCapacity,
+    activePassengers: input.currentActiveAllocations,
+    requestedSeats: 0,
+  });
+}
+
+export type TransportGpsFreshnessState =
+  | "LIVE"
+  | "STALE"
+  | "OFFLINE"
+  | "UNAVAILABLE"
+  | "NOT_CONFIGURED";
+
+export function classifyVehicleLocationStatus(
+  event: { recordedAt: Date; expiresAt: Date } | null,
+  options?: { configured?: boolean; now?: Date },
+): { status: TransportGpsFreshnessState; freshnessSeconds: number | null } {
+  const now = options?.now ?? new Date();
+  const configured = options?.configured ?? false;
+  if (!event) {
+    return { status: configured ? "OFFLINE" : "NOT_CONFIGURED", freshnessSeconds: null };
+  }
+  const freshnessSeconds = Math.max(0, Math.floor((now.getTime() - event.recordedAt.getTime()) / 1000));
+  if (event.expiresAt.getTime() > now.getTime()) {
+    return { status: "LIVE", freshnessSeconds };
+  }
+  return { status: "STALE", freshnessSeconds };
 }
