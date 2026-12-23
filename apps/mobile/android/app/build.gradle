@@ -132,7 +132,12 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (hasReleaseSigning) {
+            if ((findProperty('arclivoLocalQaApk') ?: 'false').toBoolean()) {
+                if (requireReleaseSigning) {
+                    throw new GradleException("Local QA signing is incompatible with required release signing.")
+                }
+                signingConfig signingConfigs.debug
+            } else if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
             } else if (requireReleaseSigning) {
                 throw new GradleException("Release signing credentials (ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are required when ARCLIVO_REQUIRE_RELEASE_SIGNING=true.")
@@ -156,6 +161,15 @@ android {
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+}
+
+// Expo reads these values while creating the embedded bundle. Gradle must rebuild
+// the bundle when a QA workspace is reused for a different school's settings.
+tasks.configureEach { task ->
+    if (task.name.startsWith('createBundle') && task.name.endsWith('JsAndAssets')) {
+        def publicConfig = System.getenv().findAll { key, value -> key.startsWith('EXPO_PUBLIC_') }
+        task.inputs.properties(publicConfig)
     }
 }
 

@@ -373,15 +373,12 @@ describe("Cross-Executive Assignment Scope Isolation", () => {
 
 describe("State Transitions, Lead Creation, Conversion & Onboarding Boundary", () => {
   it("forces own assignment on createSalesLead and rejects duplicate active school+email", async () => {
-    let createdData: Record<string, unknown> | null = null;
+    const createLead = vi.fn(async (args: { data: Record<string, unknown> }) => ({ id: LEAD_A_ID, ...args.data }));
     mockPrisma.$transaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => {
       const tx = {
         salesLead: {
           findFirst: vi.fn().mockResolvedValue(null),
-          create: vi.fn(async (args: { data: Record<string, unknown> }) => {
-            createdData = args.data;
-            return { id: LEAD_A_ID, ...args.data };
-          }),
+          create: createLead,
         },
         salesLeadActivity: { create: vi.fn().mockResolvedValue({}) },
       };
@@ -399,6 +396,7 @@ describe("State Transitions, Lead Creation, Conversion & Onboarding Boundary", (
       productInterests: ["school-erp"],
     });
 
+    const createdData = createLead.mock.calls[0]?.[0].data;
     expect(createdData?.assignedToUserId).toBe(EXEC_A_ID);
     expect(String(createdData?.contactName)).not.toContain("<script>");
 

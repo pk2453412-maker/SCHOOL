@@ -620,11 +620,16 @@ async function executeDatabaseSuite() {
     PLATFORM_ADMIN_DATABASE_URL: runEnvironment.QA_PLATFORM_DATABASE_URL,
     TENANT_TEST_DATABASE_URL: runEnvironment.QA_DATABASE_URL,
     PLATFORM_TEST_DATABASE_URL: runEnvironment.QA_PLATFORM_DATABASE_URL,
-    DISTRIBUTION_TEST_FIXTURE_DATABASE_URL: runEnvironment.QA_MIGRATION_DATABASE_URL,
-    DISTRIBUTION_TEST_RUNTIME_DATABASE_URL: runEnvironment.QA_DATABASE_URL,
     RUN_DB_TESTS: "1",
   };
-  return runVitest("database", "vitest.database.config.ts", [], { env: childEnv });
+  const workers = runEnvironment.QA_MAX_WORKERS ?? "1";
+  if (!/^[1-4]$/.test(workers)) {
+    const reason = "QA_MAX_WORKERS must be between 1 and 4 for database verification.";
+    resultRows.push(makeBlockedResult("database", reason));
+    suiteRows.push({ name: "database", status: "BLOCKED", tests: 0, reason });
+    return 2;
+  }
+  return runVitest("database", "vitest.database.config.ts", ["--maxWorkers", workers], { env: childEnv });
 }
 
 async function executeSmokeSuite() {
@@ -1176,14 +1181,9 @@ async function dispatch() {
     if (!validateRunSelection({ name: "seed", requireDatabase: true, requireStorage: true }))
       return 2;
     if (!(await verifyDatabase())) return 2;
-    output(
-      "BLOCKED: Idempotent fictional school and role account seeders are not implemented yet.",
-    );
-    resultRows.push(
-      makeBlockedResult("seed", "No authorized QA fixture loader exists in this checkout."),
-    );
-    suiteRows.push({ name: "seed", status: "BLOCKED", tests: 0 });
-    return 2;
+    const exitCode = await runNodeScript(resolve(workspaceRoot, "scripts/qa/seed-mobile.mjs"));
+    suiteRows.push({ name: "seed", status: exitCode === 0 ? "COMPLETED" : "FAILED", exitCode, tests: 0 });
+    return exitCode;
   }
   if (action === "roles") return executeRoleSuite();
   if (action === "module") return executeModuleSuite();

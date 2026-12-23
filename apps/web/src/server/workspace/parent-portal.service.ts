@@ -1900,10 +1900,13 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         status: string;
         decisionReason: string | null;
       }>;
+      attendanceSummary?: Array<{ date: string; session: string; status: string }>;
+      messMenu?: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+      hostelNotices?: Array<{ id: string; title: string; createdAt: string; priority: string }>;
     } | null = null;
 
     if (hostelAlloc) {
-      const [h, r, b, leaves] = await Promise.all([
+      const [h, r, b, leaves, obsRows, hostelRecs] = await Promise.all([
         tx.hostel.findFirst({ where: { id: hostelAlloc.hostelId, schoolId: ctx.schoolId } }),
         tx.hostelRoom.findFirst({ where: { id: hostelAlloc.roomId, schoolId: ctx.schoolId } }),
         tx.hostelBed.findFirst({ where: { id: hostelAlloc.bedId, schoolId: ctx.schoolId } }),
@@ -1911,6 +1914,23 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           where: { schoolId: ctx.schoolId, studentId: ctx.student.id },
           orderBy: { createdAt: "desc" },
           take: 20,
+        }),
+        tx.hostelSessionObservation.findMany({
+          where: { schoolId: ctx.schoolId, allocationId: hostelAlloc.id },
+          orderBy: [{ attendanceDate: "desc" }, { updatedAt: "desc" }],
+          take: 14,
+          select: { attendanceDate: true, session: true, status: true },
+        }),
+        tx.hostelWorkspaceRecord.findMany({
+          where: {
+            schoolId: ctx.schoolId,
+            hostelId: hostelAlloc.hostelId,
+            kind: { in: ["MENU", "NOTICE"] },
+            confidential: false,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: { id: true, kind: true, title: true, status: true, priority: true, payload: true, createdAt: true },
         }),
       ]);
       const building = r?.buildingId
@@ -1935,6 +1955,33 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           status: l.status,
           decisionReason: l.decisionReason ?? null,
         })),
+        attendanceSummary: obsRows.map((o) => ({
+          date: o.attendanceDate.toISOString().slice(0, 10),
+          session: o.session,
+          status: o.status,
+        })),
+        messMenu: hostelRecs
+          .filter((rec) => rec.kind === "MENU" && ["PUBLISHED", "APPROVED"].includes(rec.status))
+          .slice(0, 6)
+          .map((rec) => {
+            const req = ((rec.payload as { request?: { data?: Record<string, unknown> } } | null)?.request?.data) ?? {};
+            return {
+              id: rec.id,
+              title: rec.title,
+              date: typeof req.date === "string" ? req.date : null,
+              meal: typeof req.meal === "string" ? req.meal : null,
+              items: typeof req.items === "string" ? req.items : null,
+            };
+          }),
+        hostelNotices: hostelRecs
+          .filter((rec) => rec.kind === "NOTICE")
+          .slice(0, 8)
+          .map((rec) => ({
+            id: rec.id,
+            title: rec.title,
+            createdAt: rec.createdAt.toISOString(),
+            priority: rec.priority,
+          })),
       };
     }
 

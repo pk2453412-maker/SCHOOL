@@ -66,7 +66,11 @@ export function parseMinorUnits(decimalString: string, currency: CurrencyCode = 
   };
 }
 
-export function formatMinorUnits(amountMinor: bigint, currency: CurrencyCode = "INR"): string {
+export function formatMinorUnits(
+  amountMinor: bigint,
+  currency: CurrencyCode = "INR",
+  currencyDisplay: "symbol" | "code" = "symbol",
+): string {
   const exp = currencyExponent(currency);
   const divisor = 10n ** BigInt(exp);
   const negative = amountMinor < 0n;
@@ -75,7 +79,7 @@ export function formatMinorUnits(amountMinor: bigint, currency: CurrencyCode = "
   const frac = (abs % divisor).toString().padStart(exp, "0");
   const prefix = negative ? "-" : "";
   const formattedWhole = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const symbol = currency === "INR" ? "₹" : `${currency} `;
+  const symbol = currency === "INR" && currencyDisplay === "symbol" ? "₹" : `${currency} `;
   return `${prefix}${symbol}${formattedWhole}.${frac}`;
 }
 

@@ -91,8 +91,26 @@ export function AcademicsHubScreen({ showBack = false }: { showBack?: boolean })
               subtitle="Weekly period load and assignments"
               leading={<Users size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
               showChevron
-              showDivider={caps.canViewTimetable || caps.canManageSubstitutes}
               onPress={() => router.push("/(leadership)/academics/workload" as never)}
+            />
+          ) : null}
+          {caps.canViewCurriculum ? (
+            <ListRow
+              title="Curriculum & Classrooms"
+              subtitle="Class subjects, rooms, labs & timetable solver"
+              leading={<BookOpen size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/principal/academics-extended" as never)}
+            />
+          ) : null}
+          {caps.canViewHomeworkPlans ? (
+            <ListRow
+              title="LMS, Homework & Courses"
+              subtitle="Courses, syllabus, materials, quizzes & grading"
+              leading={<GraduationCap size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              showDivider={false}
+              onPress={() => router.push("/(leadership)/principal/lms" as never)}
             />
           ) : null}
         </SurfaceGroup>

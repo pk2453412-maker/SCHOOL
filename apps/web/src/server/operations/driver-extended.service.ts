@@ -28,12 +28,14 @@ import { recordEmployeePunch } from "@/server/attendance/attendance-employee.ser
 import { submitOwnEmployeeLeaveApplication } from "@/server/attendance/leave.service";
 import { getOwnEmployeeAttendance, getOwnEmployeeLeaveOverview } from "@/server/workspace/self-service.service";
 import {
-  assertOperationsBranchAccess,
   lockOperationsIdempotencyKey,
   OperationsServiceError,
-  runOperationsTransaction,
   type OperationsTransactionScope,
 } from "./operations-auth";
+import {
+  assertDriverTripBranchAccess,
+  runDriverOperationsTransaction,
+} from "./driver-auth.helper";
 import { lockDriverTrip } from "./driver-workflow.service";
 
 const DRIVER_UPLOAD_BUCKETS = [
@@ -49,7 +51,12 @@ async function getActiveEmployeeLinks(
   scope: OperationsTransactionScope,
 ) {
   return tx.employeeAccountLink.findMany({
-    where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE" },
+    where: {
+      schoolId: scope.schoolId,
+      userId: scope.actor.userId,
+      status: "ACTIVE",
+      employee: { status: "ACTIVE", archivedAt: null },
+    },
     select: { employeeId: true },
   });
 }
@@ -151,7 +158,7 @@ export async function enrichDriverWorkspaceData(
   ] = await Promise.all([
     primaryEmployeeId
       ? tx.employee.findFirst({
-          where: { schoolId: scope.schoolId, id: primaryEmployeeId },
+          where: { schoolId: scope.schoolId, id: primaryEmployeeId, status: "ACTIVE", archivedAt: null },
           select: {
             id: true,
             employeeCode: true,
@@ -159,6 +166,9 @@ export async function enrichDriverWorkspaceData(
             photoAssetId: true,
             currentBranchId: true,
             officialEmail: true,
+            personalPhone: true,
+            joiningDate: true,
+            employmentType: true,
           },
         })
       : null,
@@ -382,12 +392,22 @@ export async function enrichDriverWorkspaceData(
       : [],
     tx.school.findFirst({
       where: { id: scope.schoolId },
-      select: { name: true, schoolCode: true },
+      select: {
+        name: true,
+        schoolCode: true,
+        profile: { select: { logoAssetId: true, phone: true, email: true } },
+        schoolApplications: {
+          select: {
+            branding: { select: { primaryColor: true, secondaryColor: true, supportPhone: true, supportEmail: true, logoAssetKey: true } },
+          },
+          take: 1,
+        },
+      },
     }),
     scope.branchId
       ? tx.branch.findFirst({
           where: { schoolId: scope.schoolId, id: scope.branchId },
-          select: { id: true, name: true },
+          select: { id: true, name: true, phone: true },
         })
       : null,
     tx.academicSession.findFirst({
@@ -515,9 +535,16 @@ export async function enrichDriverWorkspaceData(
           employeeCode: driverEmp.employeeCode,
           displayName: driverEmp.displayName,
           photoAssetId: driverEmp.photoAssetId,
+          phone: driverEmp.personalPhone ?? null,
+          officialEmail: driverEmp.officialEmail ?? null,
+          joiningDate: driverEmp.joiningDate ? driverEmp.joiningDate.toISOString().slice(0, 10) : null,
+          employmentType: driverEmp.employmentType,
           schoolName: school?.name ?? "School",
           schoolCode: school?.schoolCode ?? null,
-          schoolLogoAssetId: null,
+          schoolLogoAssetId: school?.profile?.logoAssetId ?? null,
+          schoolPrimaryColor: school?.schoolApplications?.[0]?.branding?.primaryColor ?? null,
+          schoolSecondaryColor: school?.schoolApplications?.[0]?.branding?.secondaryColor ?? null,
+          schoolPhone: school?.schoolApplications?.[0]?.branding?.supportPhone ?? school?.profile?.phone ?? branch?.phone ?? null,
           branchName: branch?.name ?? null,
           academicSessionName: session?.name ?? null,
           verification,
@@ -582,7 +609,7 @@ export async function enrichDriverWorkspaceData(
     schoolContacts: managerAssignments.map((m) => ({
       roleLabel: m.role.key.replaceAll("_", " "),
       displayName: m.role.key === "TRANSPORT_MANAGER" ? "Transport Manager" : "Reception Desk",
-      phone: null as string | null,
+      phone: school?.schoolApplications?.[0]?.branding?.supportPhone ?? branch?.phone ?? school?.profile?.phone ?? null,
     })),
     lastTripTelemetry: latestLocation
       ? {
@@ -630,9 +657,9 @@ export async function performDriverAttendanceAction(rawInput: unknown) {
     .parse(rawInput);
 
   if (input.action === "CHECK_IN" || input.action === "CHECK_OUT") {
-    const context = await runOperationsTransaction("transport.view", async (tx, scope) => {
+    const context = await runDriverOperationsTransaction("transport.view", async (tx, scope) => {
       const link = await tx.employeeAccountLink.findFirst({
-        where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE" },
+        where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE", employee: { status: "ACTIVE", archivedAt: null } },
         select: { employeeId: true, employee: { select: { currentBranchId: true } } },
       });
       if (!link) throw new OperationsServiceError("No linked employee profile found.", 403, "EMPLOYEE_LINK_REQUIRED");
@@ -656,9 +683,9 @@ export async function performDriverAttendanceAction(rawInput: unknown) {
     throw new OperationsServiceError("Unsupported attendance action.", 400, "INVALID_ATTENDANCE_ACTION");
   }
   const corrInput = input;
-  return runOperationsTransaction("attendance.view", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.view", async (tx, scope) => {
     const link = await tx.employeeAccountLink.findFirst({
-      where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE" },
+      where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE", employee: { status: "ACTIVE", archivedAt: null } },
       select: { employeeId: true },
     });
     if (!link) throw new OperationsServiceError("No linked employee profile found.", 403, "EMPLOYEE_LINK_REQUIRED");
@@ -684,10 +711,10 @@ export async function performDriverAttendanceAction(rawInput: unknown) {
 
 export async function reportDriverTripDelay(tripId: string, rawInput: unknown) {
   const input = driverDelayReportSchema.parse(rawInput);
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     await lockOperationsIdempotencyKey(tx, scope, input.idempotencyKey);
     const trip = await lockDriverTrip(tx, scope, tripId);
-    await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+    await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
     await assertTripDriverOrConductor(tx, scope, trip);
 
     const recentDelayNotification = await tx.schoolNotification.findFirst({
@@ -835,7 +862,7 @@ export async function reportDriverTripDelay(tripId: string, rawInput: unknown) {
 
 export async function sendDriverTemplatedCommunication(rawInput: unknown) {
   const input = driverCommunicationSchema.parse(rawInput);
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     await lockOperationsIdempotencyKey(tx, scope, input.idempotencyKey);
     const links = await getActiveEmployeeLinks(tx, scope);
     const employeeIds = links.map((l) => l.employeeId);
@@ -966,7 +993,7 @@ export async function sendDriverTemplatedCommunication(rawInput: unknown) {
 
 export async function recordDriverOdometerLog(rawInput: unknown) {
   const input = driverOdometerLogSchema.parse(rawInput);
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     await lockOperationsIdempotencyKey(tx, scope, input.idempotencyKey);
     const links = await getActiveEmployeeLinks(tx, scope);
     const employeeIds = links.map((l) => l.employeeId);
@@ -1051,10 +1078,10 @@ export async function requestDriverDutyOrLeaveChange(tripId: string, rawInput: u
     });
   }
 
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     await lockOperationsIdempotencyKey(tx, scope, input.idempotencyKey);
     const trip = await lockDriverTrip(tx, scope, tripId);
-    await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+    await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
     await assertTripDriverOrConductor(tx, scope, trip);
 
     const requestNumber = await nextTenantNumber(
@@ -1113,7 +1140,7 @@ export async function requestDriverDutyOrLeaveChange(tripId: string, rawInput: u
 }
 
 export async function getDriverPersonalDocuments() {
-  return runOperationsTransaction("transport.view", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.view", async (tx, scope) => {
     const links = await getActiveEmployeeLinks(tx, scope);
     const employeeIds = links.map((l) => l.employeeId);
     const trips = employeeIds.length
@@ -1157,7 +1184,7 @@ export async function submitDriverRenewalDocument(rawInput: unknown) {
     .strict()
     .parse(rawInput);
 
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     await lockOperationsIdempotencyKey(tx, scope, input.idempotencyKey);
     const links = await getActiveEmployeeLinks(tx, scope);
     const employeeId = links[0]?.employeeId;
@@ -1235,7 +1262,7 @@ export async function uploadDriverPrivateFile(rawInput: {
     throw new OperationsServiceError(sig.reason ?? "Invalid uploaded file signature.", 400, "INVALID_FILE_SIGNATURE");
   }
 
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     const links = await getActiveEmployeeLinks(tx, scope);
     if (links.length === 0) {
       throw new OperationsServiceError("Assigned driver or conductor link required.", 403, "EMPLOYEE_LINK_REQUIRED");

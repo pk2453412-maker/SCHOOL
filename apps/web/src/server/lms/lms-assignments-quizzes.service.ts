@@ -1459,7 +1459,7 @@ export async function listAndCreateQuestionBank(rawInput?: unknown) {
     async (tx, scope) => {
       await assertTeacherAssignedToLmsScope(tx, scope, { subjectId: input.subjectId });
       const bank = await tx.questionBank.findFirst({
-        where: { id: input.questionBankId, schoolId: scope.schoolId },
+        where: { id: input.questionBankId, schoolId: scope.schoolId, subjectId: input.subjectId },
       });
       if (!bank) throw new LmsServiceError("Question bank not found.", 404, "BANK_NOT_FOUND");
 

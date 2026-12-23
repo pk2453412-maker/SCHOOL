@@ -142,7 +142,11 @@ export default function LeadershipDocumentsScreen() {
                 label="Pick Student"
                 compact
                 variant="outline"
-                onPress={() => router.push("/(admin)/people" as never)}
+                onPress={() =>
+                  router.push(
+                    (caps.isPrincipalProfile ? "/(principal)/people" : "/(admin)/people") as never,
+                  )
+                }
               />
             </View>
           ) : null}
@@ -174,8 +178,12 @@ export default function LeadershipDocumentsScreen() {
         ) : cards.length === 0 ? (
           <EmptyState
             title="No ID cards generated yet"
-            actionLabel="Open Document Studio on Web"
-            onAction={() => void Linking.openURL(`${portalBaseUrl}/portal/students/id-cards`)}
+            actionLabel="Select Student"
+            onAction={() =>
+              router.push(
+                (caps.isPrincipalProfile ? "/(principal)/people" : "/(admin)/people") as never,
+              )
+            }
           />
         ) : (
           <SurfaceGroup>
@@ -216,8 +224,12 @@ export default function LeadershipDocumentsScreen() {
       ) : certs.length === 0 ? (
         <EmptyState
           title="No student certificates queued"
-          actionLabel="Open Certificates on Web"
-          onAction={() => void Linking.openURL(`${portalBaseUrl}/portal/students/certificates`)}
+          actionLabel="Select Student"
+          onAction={() =>
+            router.push(
+              (caps.isPrincipalProfile ? "/(principal)/people" : "/(admin)/people") as never,
+            )
+          }
         />
       ) : (
         <SurfaceGroup>

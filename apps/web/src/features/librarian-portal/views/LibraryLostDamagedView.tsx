@@ -176,7 +176,7 @@ export function LibraryLostDamagedView() {
                     <td className="py-2.5 pr-3">
                       <LibraryStatusIndicator
                         label={copy.status.replace("_", " ")}
-                        tone={copy.status === "LOST" ? "error" : copy.status === "WITHDRAWN" ? "muted" : "warning"}
+                        tone={copy.status === "LOST" ? "error" : copy.status === "WITHDRAWN" ? "neutral" : "warning"}
                       />
                     </td>
                     <td className="py-2.5 text-right">
@@ -186,7 +186,7 @@ export function LibraryLostDamagedView() {
                             Send to repair
                           </button>
                         ) : null}
-                        {copy.status !== "WITHDRAWN" && copy.status !== "AVAILABLE" ? (
+                        {copy.status !== "WITHDRAWN" ? (
                           <button type="button" disabled={busyId === copy.id} onClick={() => void transition(copy, "AVAILABLE", "FAIR")} className="h-7 rounded border border-border bg-background px-2 text-[11px] text-[var(--success)] hover:bg-muted">
                             Restore available
                           </button>

@@ -14,6 +14,10 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { AppText, Badge, Button, Card } from "./DriverUiAdapters";
+import {
+  TransportUploadAndPreview,
+  type TransportUploadedAsset,
+} from "@/features/transport-manager/TransportUploadAndPreview";
 import { mobileApi } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
 import { DriverLocationControls } from "./DriverLocationSharing";
@@ -40,6 +44,8 @@ export function DriverTripView() {
   const [equipCheck, setEquipCheck] = useState<"PASS" | "ISSUE">("PASS");
   const [fuelCheck, setFuelCheck] = useState<"PASS" | "ISSUE">("PASS");
   const [checkNote, setCheckNote] = useState("");
+  const [precheckPhotoId, setPrecheckPhotoId] = useState<string | null>(null);
+  const [precheckPhotoName, setPrecheckPhotoName] = useState<string | null>(null);
   const [delayMinutes, setDelayMinutes] = useState(10);
   const [customDelay, setCustomDelay] = useState("");
   const [delayReason, setDelayReason] = useState<string>(driverDelayReasons[0]);
@@ -230,17 +236,19 @@ export function DriverTripView() {
             <View style={{ gap: spacing.xs }}>
               {(
                 [
-                  ["Vehicle Roadworthiness", vehicleCheck, setVehicleCheck],
-                  ["Vehicle & Driver Documents", docsCheck, setDocsCheck],
-                  ["Safety Kit & First Aid", equipCheck, setEquipCheck],
-                  ["Fuel Level Ready", fuelCheck, setFuelCheck],
+                  ["Vehicle Roadworthiness (Brakes, Tyres, Lights, Horn)", vehicleCheck, setVehicleCheck],
+                  ["Vehicle & Driver Documents (RC, Insurance, DL)", docsCheck, setDocsCheck],
+                  ["Safety Kit, Fire Extinguisher, CCTV & GPS", equipCheck, setEquipCheck],
+                  ["Fuel Level & Cleanliness Ready", fuelCheck, setFuelCheck],
                 ] as const
               ).map(([label, val, setter]) => (
                 <View
                   key={label}
-                  style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+                  style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.xs }}
                 >
-                  <AppText variant="bodySmall">{label}</AppText>
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="bodySmall">{label}</AppText>
+                  </View>
                   <View style={{ flexDirection: "row", gap: spacing.xs }}>
                     <Button
                       label="PASS"
@@ -270,6 +278,32 @@ export function DriverTripView() {
                 onChangeText={setCheckNote}
                 placeholder="Optional inspection notes..."
               />
+              <TransportUploadAndPreview
+                bucket="checklists"
+                label="Pre-Trip Vehicle Photo (optional)"
+                currentFileAssetId={precheckPhotoId}
+                currentFilename={precheckPhotoName}
+                uploadFileHandler={async (file) => {
+                  const res = await mobileApi.post<{
+                    asset?: TransportUploadedAsset;
+                    fileAssetId?: string;
+                    originalFilename?: string;
+                    mimeType?: string;
+                  }>(MOBILE_ENDPOINTS.driverFiles, file);
+                  return (
+                    res.asset ?? {
+                      fileAssetId: res.fileAssetId ?? "",
+                      originalFilename: res.originalFilename ?? file.fileName,
+                      mimeType: res.mimeType ?? file.mimeType,
+                      bucket: file.bucket,
+                    }
+                  );
+                }}
+                onUploaded={(asset) => {
+                  setPrecheckPhotoId(asset.fileAssetId);
+                  setPrecheckPhotoName(asset.originalFilename);
+                }}
+              />
 
               <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
                 <Button
@@ -288,7 +322,7 @@ export function DriverTripView() {
                       documents: docsCheck,
                       equipment: equipCheck,
                       fuel: fuelCheck,
-                      note: checkNote.trim() || undefined,
+                      note: [checkNote.trim(), precheckPhotoId ? `photo:${precheckPhotoId}` : ""].filter(Boolean).join(" | ") || undefined,
                       operationId: createIdempotencyKey("chk").slice(0, 48),
                     })
                   }
@@ -472,6 +506,12 @@ export function DriverTripView() {
                   onPress={() => void updateTripStatus("COMPLETED")}
                 />
               ) : null}
+              <Button
+                label={strings.more.logLostFoundItem}
+                size="sm"
+                variant="outline"
+                onPress={() => router.push("/(roles)/driver-lost-found" as never)}
+              />
             </View>
           </Card>
         </>

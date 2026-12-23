@@ -33,7 +33,8 @@
     "./policies": "./src/policies/index.ts",
     "./jobs": "./src/jobs/index.ts",
     "./services": "./src/services/index.ts",
-    "./repositories": "./src/repositories/index.ts"
+    "./repositories": "./src/repositories/index.ts",
+    "./controller": "./src/controller-phase13.ts"
   },
   "scripts": {
     "test": "vitest run --config vitest.config.ts",

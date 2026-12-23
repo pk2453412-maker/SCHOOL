@@ -698,6 +698,9 @@ export interface StudentCampusResponse {
       departureAt: string;
       returnBy: string;
     }>;
+    attendanceSummary?: Array<{ date: string; session: string; status: string }>;
+    messMenu?: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+    hostelNotices?: Array<{ id: string; title: string; createdAt: string; priority: string }>;
   } | null;
 }
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Linking, Pressable, Share, View } from "react-native";
 import { router } from "expo-router";
 import { createIdempotencyKey, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import {
@@ -8,15 +8,16 @@ import {
   computeDriverPersonalStats,
   driverCommunicationTemplates,
 } from "@arclivo/operations/transport";
-import { clearPrivateMobileQueryCache } from "@/api/query-client";
 import { mobileApi } from "@/api/session-client";
 import {
+  ConfirmationDialog,
   EmptyState,
   ErrorState,
   ListSkeleton,
   TextInputField,
   useAppTheme,
 } from "@/design-system";
+import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import { AppText, Badge, Button, Card } from "./DriverUiAdapters";
 import {
   TransportUploadAndPreview,
@@ -34,8 +35,11 @@ import {
   useDriverCommunicationMutation,
   useDriverDutyChangeMutation,
   useDriverOdometerMutation,
+  useDriverProfileQuery,
   useDriverRenewalMutation,
   useDriverWorkspaceQuery,
+  useMarkDriverNotificationsReadMutation,
+  useUpdateDriverProfileMutation,
 } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
 
@@ -512,6 +516,7 @@ export function DriverEmergencyScreen() {
   const strings = useDriverStrings(language);
   const { data, isLoading, error, refetch } = useDriverWorkspaceQuery();
   const [sosState, setSosState] = useState<"IDLE" | "SENDING" | "SENT" | "FAILED">("IDLE");
+  const [confirmSosOpen, setConfirmSosOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   if (isLoading) return <DriverShell activeTab="more" showBack data={data}><ListSkeleton rows={3} /></DriverShell>;
@@ -520,6 +525,7 @@ export function DriverEmergencyScreen() {
   const activeTrip = data.trips.find((t) => t.status === "IN_PROGRESS" || t.status === "DELAYED") ?? data.trips[0] ?? null;
 
   const triggerSos = async () => {
+    setConfirmSosOpen(false);
     if (!activeTrip) {
       setSosState("FAILED");
       setStatusMsg("No assigned trip active — call school emergency phone directly below.");
@@ -545,6 +551,13 @@ export function DriverEmergencyScreen() {
 
   return (
     <DriverShell activeTab="more" title={strings.more.emergencySos} showBack data={data}>
+      <ConfirmationDialog
+        visible={confirmSosOpen}
+        title="Confirm Emergency SOS Alert"
+        message="This will alert Transport Dispatch and School Leadership with your latest location. Send now?"
+        onCancel={() => setConfirmSosOpen(false)}
+        onConfirm={() => void triggerSos()}
+      />
       <Card variant="elevated">
         <AppText variant="titleMedium" weight="700" color={colors.error}>
           Emergency SOS Center
@@ -568,7 +581,7 @@ export function DriverEmergencyScreen() {
             size="lg"
             variant="danger"
             loading={sosState === "SENDING"}
-            onPress={() => void triggerSos()}
+            onPress={() => setConfirmSosOpen(true)}
           />
         </View>
       </Card>
@@ -761,12 +774,25 @@ export function DriverHistoryScreen() {
   const { language } = useAppLocale();
   const strings = useDriverStrings(language);
   const { data, isLoading, error, refetch } = useDriverWorkspaceQuery();
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "COMPLETED" | "DELAYED" | "CANCELLED">("ALL");
 
   if (isLoading) return <DriverShell activeTab="more" showBack data={data}><ListSkeleton rows={4} /></DriverShell>;
   if (error || !data) return <DriverShell activeTab="more" showBack data={data}><ErrorState message={error instanceof Error ? error.message : "Unable to load history"} onRetry={() => void refetch()} /></DriverShell>;
 
-  const rows = data.historyDetailed ?? data.history.map((h) => ({ ...h, tripNumber: null, delayMinutes: 0 }));
+  const allRows = data.historyDetailed ?? data.history.map((h) => ({ ...h, tripNumber: null, delayMinutes: 0 }));
+  const rows = statusFilter === "ALL" ? allRows : allRows.filter((r) => r.status === statusFilter);
   const stats = computeDriverPersonalStats(rows);
+
+  const exportCsvSummary = async () => {
+    const header = "Trip,Date,Direction,Status,DelayMinutes";
+    const lines = rows.map(
+      (r) => `${r.tripNumber ?? r.id},${r.tripDate.slice(0, 10)},${r.direction},${r.status},${r.delayMinutes ?? 0}`,
+    );
+    await Share.share({
+      title: "Driver Trip Report",
+      message: [header, ...lines].join("\n"),
+    });
+  };
 
   return (
     <DriverShell activeTab="more" title={strings.more.history} showBack data={data}>
@@ -778,7 +804,15 @@ export function DriverHistoryScreen() {
         <AppText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 4 }}>
           On-Time Rate: {stats.onTimeRatePercent !== null ? `${stats.onTimeRatePercent}%` : "Insufficient data"} • Verified Odometer Distance: {stats.totalValidOdometerKm} km
         </AppText>
+        <View style={{ marginTop: spacing.xs }}>
+          <Button label="Export / Share Report (CSV)" size="sm" variant="secondary" disabled={rows.length === 0} onPress={() => void exportCsvSummary()} />
+        </View>
       </Card>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+        {(["ALL", "COMPLETED", "DELAYED", "CANCELLED"] as const).map((f) => (
+          <Button key={f} label={f} size="sm" variant={statusFilter === f ? "primary" : "outline"} onPress={() => setStatusFilter(f)} />
+        ))}
+      </View>
 
       {rows.length === 0 ? (
         <EmptyState title="No historical trips" description="Completed trips will appear here." />
@@ -876,18 +910,29 @@ export function DriverNotificationsScreen() {
   const { language } = useAppLocale();
   const strings = useDriverStrings(language);
   const { data, isLoading, error, refetch } = useDriverWorkspaceQuery();
+  const markReadMut = useMarkDriverNotificationsReadMutation();
   const [unreadOnly, setUnreadOnly] = useState(false);
 
   if (isLoading) return <DriverShell activeTab="more" showBack data={data}><ListSkeleton rows={4} /></DriverShell>;
   if (error || !data) return <DriverShell activeTab="more" showBack data={data}><ErrorState message={error instanceof Error ? error.message : "Unable to load notifications"} onRetry={() => void refetch()} /></DriverShell>;
 
   const rows = (data.notifications ?? []).filter((n) => !unreadOnly || !n.readAt);
+  const hasUnread = (data.notifications ?? []).some((n) => !n.readAt);
 
   return (
     <DriverShell activeTab="more" title={strings.more.notifications} showBack data={data}>
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
         <Button label="All" size="sm" variant={!unreadOnly ? "primary" : "outline"} onPress={() => setUnreadOnly(false)} />
         <Button label="Unread Only" size="sm" variant={unreadOnly ? "primary" : "outline"} onPress={() => setUnreadOnly(true)} />
+        {hasUnread ? (
+          <Button
+            label="Mark All Read"
+            size="sm"
+            variant="secondary"
+            loading={markReadMut.isPending}
+            onPress={() => void markReadMut.mutateAsync({ markAll: true })}
+          />
+        ) : null}
       </View>
       {rows.length === 0 ? (
         <EmptyState title="No notifications" description="Transport alerts and duty updates will appear here." />
@@ -899,6 +944,16 @@ export function DriverNotificationsScreen() {
               <Badge label={n.severity} tone={n.severity === "WARNING" ? "warning" : "neutral"} />
             </View>
             <AppText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 4 }}>{n.body}</AppText>
+            {!n.readAt ? (
+              <View style={{ marginTop: spacing.xs }}>
+                <Button
+                  label="Mark Read"
+                  size="sm"
+                  variant="outline"
+                  onPress={() => void markReadMut.mutateAsync({ notificationId: n.id })}
+                />
+              </View>
+            ) : null}
           </Card>
         ))
       )}
@@ -911,20 +966,90 @@ export function DriverMyWorkspaceScreen() {
   const { language } = useAppLocale();
   const strings = useDriverStrings(language);
   const { data, isLoading, error, refetch } = useDriverWorkspaceQuery();
+  const { data: profileRes } = useDriverProfileQuery();
+  const updateProfileMut = useUpdateDriverProfileMutation();
+
+  const [phoneInput, setPhoneInput] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [emergencyNoteInput, setEmergencyNoteInput] = useState("");
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
   if (isLoading) return <DriverShell activeTab="more" showBack data={data}><ListSkeleton rows={4} /></DriverShell>;
   if (error || !data) return <DriverShell activeTab="more" showBack data={data}><ErrorState message={error instanceof Error ? error.message : "Unable to load employee workspace"} onRetry={() => void refetch()} /></DriverShell>;
 
   const p = data.driverProfile;
+  const ver = profileRes?.verification ?? p?.verification;
+
+  const saveContactUpdates = async () => {
+    setProfileMsg(null);
+    const payload: { personalPhone?: string; personalEmail?: string; emergencyContactNote?: string } = {};
+    if (phoneInput.trim()) payload.personalPhone = phoneInput.trim();
+    if (emailInput.trim()) payload.personalEmail = emailInput.trim();
+    if (emergencyNoteInput.trim()) payload.emergencyContactNote = emergencyNoteInput.trim();
+    if (Object.keys(payload).length === 0) {
+      setProfileMsg("Enter a phone, email, or emergency contact note to update.");
+      return;
+    }
+    try {
+      await updateProfileMut.mutateAsync(payload);
+      setProfileMsg("Profile contact details updated.");
+      setPhoneInput("");
+      setEmailInput("");
+      setEmergencyNoteInput("");
+    } catch (e) {
+      setProfileMsg(e instanceof Error ? e.message : "Unable to update profile.");
+    }
+  };
 
   return (
     <DriverShell activeTab="more" title={strings.more.myWorkspace} showBack data={data}>
       <Card variant="elevated">
         <AppText variant="titleMedium" weight="700">{p?.displayName ?? "Driver"}</AppText>
         <AppText variant="bodySmall" color={colors.textSecondary}>
-          ID: {p?.employeeCode ?? "—"} • {p?.schoolName ?? "School"} ({p?.branchName ?? "Branch"})
+          Employee ID: {p?.employeeCode ?? "—"} • {p?.schoolName ?? "School"} ({p?.branchName ?? "Branch"})
+        </AppText>
+        <AppText variant="bodySmall" color={colors.textMuted} style={{ marginTop: 4 }}>
+          Phone: {profileRes?.profile?.personalPhone ?? p?.phone ?? "Not recorded"} • Email: {profileRes?.profile?.personalEmail ?? p?.officialEmail ?? "—"}
+        </AppText>
+        <AppText variant="bodySmall" color={colors.textMuted}>
+          Licence: {ver?.licenceNumber ?? "—"} (Expires {ver?.licenceExpiresAt ? ver.licenceExpiresAt.slice(0, 10) : "—"}) • Joining: {p?.joiningDate ?? "—"}
         </AppText>
       </Card>
+
+      <Card variant="outlined">
+        <AppText variant="titleSmall" weight="700" style={{ marginBottom: spacing.xs }}>
+          Update Permitted Contact Info
+        </AppText>
+        {profileMsg ? (
+          <AppText variant="bodySmall" color={colors.accent} style={{ marginBottom: spacing.xs }}>
+            {profileMsg}
+          </AppText>
+        ) : null}
+        <TextInputField
+          label="Personal Phone"
+          keyboardType="phone-pad"
+          value={phoneInput}
+          onChangeText={setPhoneInput}
+          placeholder={profileRes?.profile?.personalPhone ?? "Enter mobile number"}
+        />
+        <TextInputField
+          label="Personal Email"
+          keyboardType="email-address"
+          value={emailInput}
+          onChangeText={setEmailInput}
+          placeholder={profileRes?.profile?.personalEmail ?? "driver@example.com"}
+        />
+        <TextInputField
+          label="Emergency Contact Note"
+          value={emergencyNoteInput}
+          onChangeText={setEmergencyNoteInput}
+          placeholder={profileRes?.verification?.operationalNotes ?? "Spouse / Alternate emergency number..."}
+        />
+        <View style={{ marginTop: spacing.xs }}>
+          <Button label={strings.common.save} size="md" variant="primary" loading={updateProfileMut.isPending} onPress={() => void saveContactUpdates()} />
+        </View>
+      </Card>
+
       <Card variant="outlined">
         <AppText variant="titleSmall" weight="700" style={{ marginBottom: spacing.xs }}>Leave Balances</AppText>
         {(data.leaveOverview?.balances.length ?? 0) === 0 ? (
@@ -947,7 +1072,6 @@ export function DriverSettingsScreen() {
   const themeMode = usePreferencesStore((s) => s.themeMode);
   const setLanguage = usePreferencesStore((s) => s.setLanguage);
   const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
-  const resetAll = useAuthStore((s) => s.resetAll);
   const { data } = useDriverWorkspaceQuery();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
   const allOperations = useOfflineQueueStore((s) => s.operations);
@@ -956,17 +1080,23 @@ export function DriverSettingsScreen() {
     [allOperations, schoolId],
   );
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const activeTripRunning = hasActiveDriverTrip(data);
 
-  const handleSafeLogout = () => {
+  const handleSafeLogout = async () => {
     if (activeTripRunning) {
       setLogoutError(strings.more.logoutActiveTripBlocked);
       return;
     }
-    resetAll();
-    clearPrivateMobileQueryCache();
-    router.replace("/(auth)/sign-in" as never);
+    setSigningOut(true);
+    try {
+      await performSecureLogout({
+        onNavigate: (fallback) => router.replace(fallback as never),
+      });
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -1007,6 +1137,9 @@ export function DriverSettingsScreen() {
             );
           })
         )}
+        <View style={{ marginTop: spacing.xs }}>
+          <Button label={strings.more.offlineQueue} size="sm" variant="outline" onPress={() => router.push("/(roles)/driver-offline-queue" as never)} />
+        </View>
       </Card>
 
       {logoutError ? (
@@ -1015,7 +1148,7 @@ export function DriverSettingsScreen() {
         </Card>
       ) : null}
 
-      <Button label={strings.more.logout} size="lg" variant="danger" onPress={handleSafeLogout} />
+      <Button label={strings.more.logout} size="lg" variant="danger" loading={signingOut} onPress={() => void handleSafeLogout()} />
     </DriverShell>
   );
 }

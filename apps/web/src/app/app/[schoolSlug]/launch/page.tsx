@@ -1,2 +1,2 @@
-export { default, generateMetadata } from "../page";
+export { default, generateMetadata, generateViewport } from "../page";
 export const dynamic = "force-dynamic";

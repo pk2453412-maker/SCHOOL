@@ -93,21 +93,44 @@ describe.skipIf(!databaseUrl)("Phase 14 CMS & Intake Applications PostgreSQL RLS
 
   it("prevents public website resolution from reading DRAFT notices or private applications", async () => {
     const noticeDraftId = randomUUID();
+    const approvedNoticeId = randomUUID();
+    const applicationId = randomUUID();
     await prisma.$transaction(async (tx) => {
       await applyTenantContext(tx, { schoolId: schoolAId, requestId: "notice-draft" });
       await tx.$executeRaw`
         INSERT INTO "school_notices" ("id", "school_id", "title", "slug", "summary", "content", "category", "status")
-        VALUES (${noticeDraftId}::uuid, ${schoolAId}::uuid, 'Unpublished Draft Circular', 'draft-circular', 'Summary', '{}'::jsonb, 'GENERAL', 'DRAFT'::"CmsContentStatus")
+        VALUES
+          (${noticeDraftId}::uuid, ${schoolAId}::uuid, 'Unpublished Draft Circular', 'draft-circular', 'Summary', '{}'::jsonb, 'GENERAL', 'DRAFT'::"CmsContentStatus"),
+          (${approvedNoticeId}::uuid, ${schoolAId}::uuid, 'Published Circular', 'approved-circular', 'Summary', '{}'::jsonb, 'GENERAL', 'APPROVED'::"CmsContentStatus")
       `;
+      await tx.$executeRaw`
+        INSERT INTO "admission_applications" (
+          "id", "school_id", "reference_number", "tracking_token_hash", "tracking_expires_at",
+          "idempotency_hash", "academic_session", "applying_class", "student_name",
+          "guardian_name", "relationship", "guardian_phone", "address_summary"
+        ) VALUES (
+          ${applicationId}::uuid, ${schoolAId}::uuid, 'APP-QA-PUBLIC-01', ${"c".repeat(64)},
+          CURRENT_TIMESTAMP + interval '30 days', ${"d".repeat(64)},
+          '2027-2028', 'Grade 1', 'Fictional Student', 'Fictional Guardian', 'Parent', '5550102', '20 Elm St'
+        )
+      `;
+      const internalApplications = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "admission_applications" WHERE "id" = ${applicationId}::uuid
+      `;
+      expect(internalApplications).toEqual([{ id: applicationId }]);
     });
 
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.current_school_id', ${schoolAId}::text, true)`;
       await tx.$executeRaw`SELECT set_config('app.public_website_resolution', 'enabled', true)`;
-      const visibleDrafts = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "school_notices" WHERE "id" = ${noticeDraftId}::uuid
+      const visibleNotices = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "school_notices" WHERE "id" IN (${noticeDraftId}::uuid, ${approvedNoticeId}::uuid)
       `;
-      expect(visibleDrafts).toHaveLength(0);
+      expect(visibleNotices).toEqual([{ id: approvedNoticeId }]);
+      const visibleApplications = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "admission_applications" WHERE "id" = ${applicationId}::uuid
+      `;
+      expect(visibleApplications).toHaveLength(0);
     });
   });
 });

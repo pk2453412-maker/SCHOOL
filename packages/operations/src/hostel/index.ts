@@ -33,6 +33,8 @@ export const createHostelRoomSchema = z.object({
   buildingName: z.string().trim().min(2).max(100).default("Main Building"),
   code: z.string().trim().min(1).max(32),
   floor: z.string().trim().max(32).optional(),
+  roomType: z.string().trim().min(2).max(32).default("STANDARD"),
+  facilities: z.array(z.string().trim().min(1).max(60)).max(25).default([]),
   capacity: z.number().int().min(1).max(100),
   bedCodes: z.array(z.string().trim().min(1).max(32)).min(1).max(100),
 }).strict().superRefine((room, context) => {

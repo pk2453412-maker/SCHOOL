@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openIsolatedFixtureClient } from "./test-support/isolated-fixtures";
 
 const databaseUrl = process.env.TENANT_TEST_DATABASE_URL;
 
@@ -7,7 +8,7 @@ describe.skipIf(!databaseUrl)("Phase 29 mobile policies, sync operations & secur
   let prisma: import("../generated/client/client").PrismaClient;
   let pool: import("pg").Pool;
   let applyTenantContext: typeof import("./tenant/tenant-transaction").applyTenantContext;
-  let withTenantTransaction: typeof import("./tenant/tenant-transaction").withTenantTransaction;
+  let fixtures: Awaited<ReturnType<typeof openIsolatedFixtureClient>> | undefined;
 
   let schoolAId = "";
   let schoolBId = "";
@@ -27,7 +28,7 @@ describe.skipIf(!databaseUrl)("Phase 29 mobile policies, sync operations & secur
     pool = new Pool({ connectionString: databaseUrl, max: 5, connectionTimeoutMillis: 1500 });
     prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
     applyTenantContext = tenant.applyTenantContext;
-    withTenantTransaction = tenant.withTenantTransaction;
+    fixtures = await openIsolatedFixtureClient(databaseUrl);
 
     const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
     schoolAId = randomUUID();
@@ -37,25 +38,16 @@ describe.skipIf(!databaseUrl)("Phase 29 mobile policies, sync operations & secur
     membershipAId = randomUUID();
     membershipBId = randomUUID();
 
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.current_platform_membership_id', ${randomUUID()}::text, true)`;
+    await fixtures.client.$transaction(async (tx) => {
       await tx.school.create({ data: { id: schoolAId, schoolCode: `P29A-${suffix}`, slug: `p29-a-${suffix}`, name: "Mobile School A", status: "ACTIVE" } });
       await tx.school.create({ data: { id: schoolBId, schoolCode: `P29B-${suffix}`, slug: `p29-b-${suffix}`, name: "Mobile School B", status: "ACTIVE" } });
-      await tx.$executeRaw`
-        INSERT INTO "users" ("id", "email", "normalized_email", "display_name", "status")
-        VALUES
-          (${userAId}::uuid, ${`p29-a-${suffix}@example.test`}, ${`p29-a-${suffix}@example.test`}, 'Mobile User A', 'ACTIVE'),
-          (${userBId}::uuid, ${`p29-b-${suffix}@example.test`}, ${`p29-b-${suffix}@example.test`}, 'Mobile User B', 'ACTIVE')
-      `;
-    });
-
-    await withTenantTransaction(prisma, { schoolId: schoolAId }, async (tx) => {
+      await tx.user.createMany({ data: [
+        { id: userAId, email: `p29-a-${suffix}@example.test`, normalizedEmail: `p29-a-${suffix}@example.test`, displayName: "Mobile User A", status: "ACTIVE" },
+        { id: userBId, email: `p29-b-${suffix}@example.test`, normalizedEmail: `p29-b-${suffix}@example.test`, displayName: "Mobile User B", status: "ACTIVE" },
+      ] });
       await tx.schoolMembership.create({
         data: { id: membershipAId, userId: userAId, schoolId: schoolAId, membershipType: "SCHOOL_OWNER", status: "ACTIVE" },
       });
-    });
-
-    await withTenantTransaction(prisma, { schoolId: schoolBId }, async (tx) => {
       await tx.schoolMembership.create({
         data: { id: membershipBId, userId: userBId, schoolId: schoolBId, membershipType: "SCHOOL_OWNER", status: "ACTIVE" },
       });
@@ -63,21 +55,21 @@ describe.skipIf(!databaseUrl)("Phase 29 mobile policies, sync operations & secur
   });
 
   afterAll(async () => {
-    if (!prisma) return;
-    for (const schoolId of [schoolAId, schoolBId]) {
-      if (!schoolId) continue;
-      await withTenantTransaction(prisma, { schoolId }, async (tx) => {
-        await tx.$executeRaw`DELETE FROM "mobile_sync_operations" WHERE "school_id" = ${schoolId}::uuid`;
-        await tx.$executeRaw`DELETE FROM "mobile_push_delivery_attempts" WHERE "school_id" = ${schoolId}::uuid`;
-        await tx.$executeRaw`DELETE FROM "comm_mobile_device_registrations" WHERE "school_id" = ${schoolId}::uuid`;
-        await tx.$executeRaw`DELETE FROM "mobile_school_policies" WHERE "school_id" = ${schoolId}::uuid`;
-        await tx.$executeRaw`DELETE FROM "mobile_security_events" WHERE "school_id" = ${schoolId}::uuid`;
-        await tx.schoolMembership.deleteMany({ where: { schoolId } });
-        await tx.school.delete({ where: { id: schoolId } });
-      });
+    try {
+      for (const schoolId of [schoolAId, schoolBId].filter(Boolean)) {
+        await fixtures?.client.$transaction(async (tx) => {
+          await tx.$executeRaw`DELETE FROM "mobile_sync_operations" WHERE "school_id" = ${schoolId}::uuid`;
+          await tx.$executeRaw`DELETE FROM "mobile_school_policies" WHERE "school_id" = ${schoolId}::uuid`;
+          await tx.schoolMembership.deleteMany({ where: { schoolId } });
+          await tx.school.deleteMany({ where: { id: schoolId } });
+        });
+      }
+      await fixtures?.client.user.deleteMany({ where: { id: { in: [userAId, userBId].filter(Boolean) } } });
+    } finally {
+      await prisma?.$disconnect();
+      await pool?.end();
+      await fixtures?.close();
     }
-    await prisma.$disconnect();
-    await pool.end();
   });
 
   it("isolates mobile school policies and offline sync operations across tenants", async () => {

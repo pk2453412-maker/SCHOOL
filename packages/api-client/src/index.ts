@@ -248,7 +248,13 @@ export type MobileSyncOperationType =
   | "TEACHER_ATTENDANCE_DRAFT"
   | "TRANSPORT_PRETRIP_DRAFT"
   | "TRANSPORT_PASSENGER_BATCH"
-  | "DRIVER_OFFLINE_RECORD";
+  | "DRIVER_OFFLINE_RECORD"
+  | "EXAM_ATTENDANCE_DRAFT"
+  | "EXAM_MARKS_DRAFT"
+  | "EXAM_CONTROLLER_DRAFT"
+  | "INVENTORY_COUNT_DRAFT"
+  | "INVENTORY_MAINTENANCE_DRAFT"
+  | "INVENTORY_MANAGER_DRAFT";
 export type MobileSyncOperationState =
   | "LOCAL_DRAFT"
   | "PENDING_SYNC"
@@ -544,6 +550,137 @@ export const MOBILE_ENDPOINTS = {
   driverDocuments: "/api/v1/school/transport/driver/documents",
   driverFiles: "/api/v1/school/transport/driver/files",
   driverOdometer: "/api/v1/school/transport/driver/odometer",
+  driverNotificationsRead: "/api/v1/school/transport/driver/notifications/read",
+  driverProfile: "/api/v1/school/transport/driver/profile",
+  driverLostFound: "/api/v1/school/transport/driver/lost-found",
+  driverSafetyTraining: "/api/v1/school/transport/driver/safety-training",
+  mobileSync: "/api/v1/mobile/sync",
+  // Hostel Warden Phase 12 endpoints
+  hostelWorkspace: "/api/v1/school/hostel/workspace",
+  hostelHostels: "/api/v1/school/hostel/hostels",
+  hostelRooms: "/api/v1/school/hostel/rooms",
+  hostelAllocations: "/api/v1/school/hostel/allocations",
+  hostelAllocationComplete: (allocationId: string) =>
+    `/api/v1/school/hostel/allocations/${encodeURIComponent(allocationId)}/complete` as const,
+  hostelAttendance: "/api/v1/school/hostel/attendance",
+  hostelWorkspaceAttendance: "/api/v1/school/hostel/workspace/attendance",
+  hostelLeaveRequests: "/api/v1/school/hostel/leave-requests",
+  hostelLeaveDecision: (requestId: string) =>
+    `/api/v1/school/hostel/leave-requests/${encodeURIComponent(requestId)}/decision` as const,
+  hostelGatePasses: "/api/v1/school/hostel/gate-passes",
+  hostelGatePassRelease: (passId: string) =>
+    `/api/v1/school/hostel/gate-passes/${encodeURIComponent(passId)}/release` as const,
+  hostelGatePassReturn: (passId: string) =>
+    `/api/v1/school/hostel/gate-passes/${encodeURIComponent(passId)}/return` as const,
+  hostelBuilding: "/api/v1/school/hostel/workspace/building",
+  hostelBuildingUpdate: "/api/v1/school/hostel/workspace/building-update",
+  hostelFloor: "/api/v1/school/hostel/workspace/floor",
+  hostelFloorUpdate: "/api/v1/school/hostel/workspace/floor-update",
+  hostelRoomUpdate: "/api/v1/school/hostel/workspace/room-update",
+  hostelAddBed: "/api/v1/school/hostel/workspace/add-bed",
+  hostelBedStatus: "/api/v1/school/hostel/workspace/bed-status",
+  hostelCheckIn: "/api/v1/school/hostel/workspace/check-in",
+  hostelCheckout: "/api/v1/school/hostel/workspace/checkout",
+  hostelTransfer: "/api/v1/school/hostel/workspace/transfer",
+  hostelTransferReturn: "/api/v1/school/hostel/workspace/transfer-return",
+  hostelConsentRequest: "/api/v1/school/hostel/workspace/consent-request",
+  hostelStudentCard: "/api/v1/school/hostel/workspace/student-card",
+  hostelIntegrations: "/api/v1/school/hostel/workspace/integrations",
+  hostelFiles: "/api/v1/school/hostel/workspace/files",
+  hostelAssignments: "/api/v1/school/hostel/workspace/assignments",
+  parentHostelConsent: "/api/v1/school/self-service/parent/hostel/consent",
+  examController: "/api/v1/school/examinations/controller",
+  examDashboard: "/api/v1/school/examinations/analytics",
+  examCreationOptions: "/api/v1/school/examinations/creation-options",
+  examinations: "/api/v1/school/examinations",
+  examinationDetail: (examId: string) => `/api/v1/school/examinations/${encodeURIComponent(examId)}` as const,
+  examSchedule: (examId: string) => `/api/v1/school/examinations/${encodeURIComponent(examId)}/schedule` as const,
+  examPublishSchedule: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/publish-schedule` as const,
+  examEligibility: "/api/v1/school/examinations/eligibility",
+  examHalls: "/api/v1/school/examinations/halls",
+  examSeating: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/generate-seating` as const,
+  examInvigilators: "/api/v1/school/examinations/invigilators",
+  examAdmitCardsGenerate: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/generate-admit-cards` as const,
+  examAdmitCardPdf: (cardId: string) =>
+    `/api/v1/school/examinations/admit-cards/${encodeURIComponent(cardId)}/pdf` as const,
+  examAttendance: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/attendance` as const,
+  examMarks: (examId: string) => `/api/v1/school/examinations/${encodeURIComponent(examId)}/marks` as const,
+  examMarksBulk: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/marks/bulk` as const,
+  examMarksImport: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/marks/import` as const,
+  examMarksSubmit: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/marks/submit` as const,
+  examCorrections: "/api/v1/school/examinations/corrections",
+  examCorrectionApprove: (id: string) =>
+    `/api/v1/school/examinations/corrections/${encodeURIComponent(id)}/approve` as const,
+  examGraceMarks: "/api/v1/school/examinations/grace-marks",
+  examGradingScales: "/api/v1/school/examinations/grading-scales",
+  examTerms: "/api/v1/school/examinations/terms",
+  examTypes: "/api/v1/school/examinations/types",
+  examResultsCalculate: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/results/calculate` as const,
+  examResultsApprove: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/results/approve` as const,
+  examResultsPublish: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/results/publish` as const,
+  examReportCards: "/api/v1/school/examinations/report-cards",
+  examReportCardsGenerate: (examId: string) =>
+    `/api/v1/school/examinations/${encodeURIComponent(examId)}/report-cards/generate` as const,
+  examReportCardTemplates: "/api/v1/school/examinations/report-cards/templates",
+  examReportCardPdf: (cardId: string) =>
+    `/api/v1/school/examinations/report-cards/${encodeURIComponent(cardId)}/pdf` as const,
+  examRechecking: "/api/v1/school/examinations/rechecking",
+  examSupplementary: "/api/v1/school/examinations/supplementary",
+  examPromotions: "/api/v1/school/examinations/promotions",
+  examAnalytics: "/api/v1/school/examinations/analytics",
+  examReports: "/api/v1/school/examinations/reports",
+  questionBank: "/api/v1/school/lms/question-bank",
+  inventoryWorkspace: "/api/v1/school/inventory/workspace",
+  inventoryItems: "/api/v1/school/inventory/items",
+  inventoryWarehouses: "/api/v1/school/inventory/warehouses",
+  inventoryBalances: "/api/v1/school/inventory/balances",
+  inventoryMovements: "/api/v1/school/inventory/movements",
+  inventoryBatches: "/api/v1/school/inventory/batches",
+  inventoryIssueRequests: "/api/v1/school/inventory/issue-requests",
+  inventoryIssueDecision: (requestId: string) =>
+    `/api/v1/school/inventory/issue-requests/${encodeURIComponent(requestId)}/decision` as const,
+  inventoryIssueLine: (requestId: string, lineId: string) =>
+    `/api/v1/school/inventory/issue-requests/${encodeURIComponent(requestId)}/lines/${encodeURIComponent(lineId)}/issue` as const,
+  inventoryTransfers: "/api/v1/school/inventory/transfers",
+  inventoryTransferDecision: (transferId: string) =>
+    `/api/v1/school/inventory/transfers/${encodeURIComponent(transferId)}/decision` as const,
+  inventoryTransferDispatch: (transferId: string) =>
+    `/api/v1/school/inventory/transfers/${encodeURIComponent(transferId)}/dispatch` as const,
+  inventoryTransferReceive: (transferId: string) =>
+    `/api/v1/school/inventory/transfers/${encodeURIComponent(transferId)}/receive` as const,
+  inventoryStocktakes: "/api/v1/school/inventory/stocktakes",
+  inventoryStocktakeCount: (stocktakeId: string, itemId: string) =>
+    `/api/v1/school/inventory/stocktakes/${encodeURIComponent(stocktakeId)}/items/${encodeURIComponent(itemId)}/count` as const,
+  inventoryStocktakeDecision: (stocktakeId: string) =>
+    `/api/v1/school/inventory/stocktakes/${encodeURIComponent(stocktakeId)}/decision` as const,
+  inventoryReorderRules: "/api/v1/school/inventory/reorder-rules",
+  inventoryExpiring: "/api/v1/school/inventory/reports/expiring",
+  procurementRequisitions: "/api/v1/school/procurement/requisitions",
+  procurementRequisitionDecision: (requisitionId: string) =>
+    `/api/v1/school/procurement/requisitions/${encodeURIComponent(requisitionId)}/decision` as const,
+  procurementQuotations: "/api/v1/school/procurement/quotations",
+  procurementOrders: "/api/v1/school/procurement/purchase-orders",
+  procurementReceipts: "/api/v1/school/procurement/goods-receipts",
+  procurementReturns: "/api/v1/school/procurement/purchase-returns",
+  procurementReturnDecision: (returnId: string) =>
+    `/api/v1/school/procurement/purchase-returns/${encodeURIComponent(returnId)}/decision` as const,
+  assets: "/api/v1/school/assets",
+  assetAssignments: "/api/v1/school/assets/assignments",
+  assetReturn: (assignmentId: string) =>
+    `/api/v1/school/assets/assignments/${encodeURIComponent(assignmentId)}/return` as const,
+  assetWorkOrders: "/api/v1/school/assets/work-orders",
+  assetWorkOrderUpdate: (workOrderId: string) =>
+    `/api/v1/school/assets/work-orders/${encodeURIComponent(workOrderId)}` as const,
 } as const;
 
 export function createIdempotencyKey(prefix = "mob"): string {

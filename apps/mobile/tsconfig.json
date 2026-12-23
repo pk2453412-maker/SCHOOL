@@ -7,7 +7,11 @@
     "paths": {
       "@/*": ["./src/*"],
       "@arclivo/api-client": ["../../packages/api-client/src/index.ts"],
-      "@arclivo/portal-core": ["../../packages/portal-core/src/index.ts"]
+      "@arclivo/portal-core": ["../../packages/portal-core/src/index.ts"],
+      "@arclivo/examinations/*": ["../../packages/examinations/src/*/index.ts"],
+      "@arclivo/examinations/controller": ["../../packages/examinations/src/controller-phase13.ts"],
+      "@arclivo/operations": ["../../packages/operations/src/index.ts"],
+      "@arclivo/operations/*": ["../../packages/operations/src/*/index.ts"]
     }
   },
   "include": [

@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostelWardenWorkspace } from "./HostelWardenWorkspace";
@@ -96,11 +97,11 @@ describe("Hostel Warden responsive portal workflows", () => {
     const request = stubWorkspace(fixture);
     render(<HostelWardenWorkspace />);
     await screen.findByText("50%");
-    fireEvent.click(screen.getByRole("button", { name: "Attendance", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Attendance$/ }));
     fireEvent.change(screen.getByLabelText("Record observation"), { target: { value: "PRESENT" } });
     expect(screen.getByRole("alertdialog")).toBeVisible();
     expect(request.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Confirm$/ }));
     await waitFor(() => {
       const submission = request.mock.calls.find(
         ([path, options]) => path.endsWith("/workspace/attendance") && options?.method === "POST",
@@ -118,7 +119,7 @@ describe("Hostel Warden responsive portal workflows", () => {
     stubWorkspace({ ...fixture, permissions: ["hostel.view"] });
     render(<HostelWardenWorkspace />);
     await screen.findByText("50%");
-    fireEvent.click(screen.getByRole("button", { name: "Attendance", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Attendance$/ }));
     expect(screen.getByText(/Test Resident/)).toBeVisible();
     expect(screen.queryByLabelText("Record observation")).toBeNull();
   });

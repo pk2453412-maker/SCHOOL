@@ -8,6 +8,12 @@ import {
 } from "./core.mjs";
 
 const env = { ...process.env, ...await readQaConfigFiles(workspaceRoot) };
+const qaSchoolCode = env.QA_MOBILE_FIXTURE_SCHOOL_CODE ?? "SPS-DEMO-001";
+const identityOnly = process.argv.includes("--identity-only");
+assert(/^[A-Z0-9][A-Z0-9-]{1,31}$/.test(qaSchoolCode));
+assert(qaSchoolCode === "SPS-DEMO-001" || identityOnly, "Use --identity-only for named school fixtures.");
+const accountPrefix = qaSchoolCode === "SPS-DEMO-001" ? "SUNRISE_" : `QA_${qaSchoolCode.replaceAll("-", "_")}_`;
+const emailSuffix = qaSchoolCode === "SPS-DEMO-001" ? "@sunrise-demo.local" : `@${qaSchoolCode.toLowerCase()}.arclivo.invalid`;
 process.loadEnvFile(resolve(workspaceRoot, ".env.test.mobile-accounts"));
 const credentials = process.env;
 const config = validateQaEnvironment(env, {
@@ -57,7 +63,7 @@ const output = resolve(workspaceRoot, "artifacts/qa/mobile-v2-phase5-6");
 await mkdir(output, { recursive: true });
 const report = resolve(output, `api-${new Date().toISOString().replaceAll(":", "-")}.json`);
 const writeReport = (status) => writeFile(report, JSON.stringify({
-  status, database: database.databaseName, results, libraryCheckpoints,
+  status, database: database.databaseName, schoolCode: qaSchoolCode, results, libraryCheckpoints,
 }, null, 2));
 await writeReport("IN_PROGRESS");
 console.log(`Writing ${report}`);
@@ -113,7 +119,7 @@ const libraryResume = process.argv.find((argument) => argument.startsWith("--lib
 assert(!libraryResume || /^[A-F0-9]{8}$/.test(libraryResume), "Resume requires the eight character fictional fixture code");
 const libraryDeskOnly = Boolean(libraryResume) || process.argv.includes("--library-desk-only");
 const selection = process.argv.slice(2).filter((argument) =>
-  argument !== "--library-desk-only" && !argument.startsWith("--library-resume="));
+  argument !== "--library-desk-only" && argument !== "--identity-only" && !argument.startsWith("--library-resume="));
 assert(selection.every((key) => personas.some(([persona]) => persona === key)), "Unknown mobile QA persona");
 const selectedPersonas = libraryDeskOnly
   ? personas.filter(([key]) => ["PARENT", "STUDENT", "LIBRARIAN"].includes(key))
@@ -121,11 +127,11 @@ const selectedPersonas = libraryDeskOnly
 const sessions = new Map();
 for (const [persona, role, dashboard] of selectedPersonas) {
   await check(`${persona} mobile login and bootstrap`, async () => {
-    const prefix = `SUNRISE_${persona}`;
+    const prefix = accountPrefix + persona;
     const identifier = credentials[`${prefix}_EMAIL`];
     const password = credentials[`${prefix}_PASSWORD`];
     const schoolCode = credentials[`${prefix}_CODE`];
-    assert(identifier?.endsWith("@sunrise-demo.local") && password && schoolCode === "SPS-DEMO-001",
+    assert(identifier?.endsWith(emailSuffix) && password && schoolCode === qaSchoolCode,
       "Fictional mobile QA credential is missing");
     const auth = data(await request("/api/v1/mobile/auth/login", {
       method: "POST",
@@ -139,7 +145,7 @@ for (const [persona, role, dashboard] of selectedPersonas) {
     assert.equal(bootstrap.school.code, schoolCode);
     assert(bootstrap.workspaces.availableRoles.includes(role), `Expected ${role} workspace is missing`);
     session.bootstrap = bootstrap;
-    return { workspace: role, roleKeys: bootstrap.workspaces.roleKeys };
+    return { workspace: role, roleKeys: bootstrap.workspaces.roleKeys, schoolId: bootstrap.school.id };
   });
 }
 
@@ -152,6 +158,42 @@ for (const [persona, session] of sessions) {
   });
 }
 
+async function finish() {
+  for (const [persona, session] of sessions) {
+    await check(`${persona} logout revokes session`, async () => {
+      data(await request("/api/v1/mobile/auth/logout", { ...session, method: "POST", body: {} }));
+      const result = await request("/api/v1/mobile/me", session);
+      assert.equal(result.status, 401);
+      return { protectedStatus: result.status };
+    });
+  }
+  const failed = results.some(({ status }) => status === "FAIL");
+  await writeReport(failed ? "FAIL" : "PASS");
+  console.log(`Wrote ${report}`);
+  return failed ? 1 : 0;
+}
+
+if (identityOnly) {
+  const otherSchool = ["GVPS001", "SIS002", "RAS003"].find((code) => code !== qaSchoolCode);
+  if (otherSchool && qaSchoolCode !== "SPS-DEMO-001" && sessions.has("SCHOOL_OWNER")) {
+    await check("School Owner credentials stay scoped to their own school", async () => {
+      const response = await request("/api/v1/mobile/auth/login", {
+        method: "POST",
+        body: {
+          context: "school", schoolCode: otherSchool,
+          identifier: credentials[`${accountPrefix}SCHOOL_OWNER_EMAIL`],
+          password: credentials[`${accountPrefix}SCHOOL_OWNER_PASSWORD`],
+          deviceType: "ANDROID", deviceName: "QA API client", deviceKeyId: randomUUID(),
+        },
+      });
+      assert([401, 403].includes(response.status), `Expected scope rejection, received ${response.status}`);
+      assert(!response.payload?.data?.tokens?.accessToken);
+      return { rejectedStatus: response.status };
+    });
+  }
+  process.exit(await finish());
+}
+
 const parent = sessions.get("PARENT");
 const teacher = sessions.get("TEACHER");
 const student = sessions.get("STUDENT");
@@ -159,6 +201,17 @@ const dateIn = (days) => new Date(Date.now() + days * 86_400_000).toISOString().
 const fixtureCode = randomUUID().slice(0, 8).toUpperCase();
 const schoolApi = async (session, path, body, expected = body === undefined ? 200 : 201) =>
   data(await request(`/api/v1/school${path}`, body === undefined ? session : { ...session, method: "POST", body }), expected);
+
+const examinationController = sessions.get("EXAMINATION_CONTROLLER");
+if (examinationController?.bootstrap) {
+  await check("Examination Controller reads the examination workspace", async () => {
+    const workspace = await schoolApi(examinationController, "/examinations/controller");
+    assert(Array.isArray(workspace.examinations));
+    assert(Array.isArray(workspace.records));
+    assert.equal(workspace.overview.totalExaminations, workspace.examinations.length);
+    return { examinations: workspace.examinations.length, records: workspace.records.length };
+  });
+}
 
 if (teacher?.bootstrap && student?.bootstrap) {
   await check("Teacher publishes homework, Student submits, Teacher returns feedback", async () => {
@@ -213,7 +266,19 @@ if (employee?.bootstrap && hr?.bootstrap) {
     const overview = await schoolApi(employee, path);
     const category = overview.leaveTypes.find((type) => type.code === "CASUAL") ?? overview.leaveTypes[0];
     assert(category, "No fictional leave category is available");
-    const day = dateIn(10);
+    let day = dateIn(1);
+    for (let offset = 2; [0, 6].includes(new Date(day).getUTCDay()); offset++) day = dateIn(offset);
+    const employeeId = employee.bootstrap.workspaces.identities.employee?.id;
+    assert(employeeId, "The fictional employee account has no employee record.");
+    const yearCycle = new Date(day).getUTCFullYear();
+    const balances = await schoolApi(hr, `/leave/balances?employeeId=${employeeId}&yearCycle=${yearCycle}`);
+    const balance = balances.items.find((item) => item.leaveTypeId === category.id);
+    if ((balance?.availableHundredths ?? 0) < 100) {
+      await schoolApi(hr, "/leave/balances", {
+        employeeId, leaveTypeId: category.id, yearCycle, txType: "ADJUSTMENT", deltaHundredths: 200,
+        idempotencyKey: `leave-fixture-${fixtureCode}`, reason: "Isolated QA opening leave allocation",
+      });
+    }
     const { application } = await schoolApi(employee, path, {
       leaveTypeId: category.id,
       startDate: day,
@@ -471,10 +536,10 @@ if (libraryDeskOnly) {
 
 const transport = sessions.get("TRANSPORT_MANAGER");
 const hostel = sessions.get("HOSTEL_WARDEN");
-async function eligibleStudent(session, purpose) {
+async function eligibleStudent(session, purpose, admissionNumber = "SPS-STU-001") {
   const academicSessionId = session.bootstrap.academicSession.currentSession.id;
   const { students } = await schoolApi(session, `/operations/eligible-students?${new URLSearchParams({
-    purpose, academicSessionId, search: "SPS-STU-001",
+    purpose, academicSessionId, search: admissionNumber,
   })}`);
   assert.equal(students.length, 1);
   return { academicSessionId, studentId: students[0].id };
@@ -509,12 +574,17 @@ if (transport?.bootstrap) {
   });
 }
 
-if (hostel?.bootstrap) {
+const hostelAdministrator = sessions.get("SCHOOL_ADMIN");
+if (hostel?.bootstrap && hostelAdministrator?.bootstrap) {
   await check("Hostel manager allocates and releases a fictional room", async () => {
-    const identity = await eligibleStudent(hostel, "hostel");
-    const created = await schoolApi(hostel, "/hostel/hostels", {
+    const identity = await eligibleStudent(hostel, "hostel", "SPS-STU-002");
+    const created = await schoolApi(hostelAdministrator, "/hostel/hostels", {
+      branchId: hostel.bootstrap.branch.currentBranch?.id,
       code: `QA-${fixtureCode}`, name: "Fictional QA Hostel", approvedCapacity: 4,
     });
+    await schoolApi(hostelAdministrator, "/hostel/workspace/assignments", {
+      hostelId: created.hostel.id, userId: hostel.bootstrap.user.id,
+    }, 200);
     const { room } = await schoolApi(hostel, "/hostel/rooms", {
       hostelId: created.hostel.id, code: `QA-${fixtureCode}`, capacity: 1, bedCodes: ["BED-01"],
     });
@@ -526,7 +596,13 @@ if (hostel?.bootstrap) {
     });
     const { allocations } = await schoolApi(hostel, `/hostel/allocations?hostelId=${created.hostel.id}`);
     assert(allocations.some(({ id, status }) => id === allocation.id && status === "ACTIVE"));
-    await schoolApi(hostel, `/hostel/allocations/${allocation.id}/complete`, {}, 200);
+    await schoolApi(hostel, "/hostel/workspace/checkout", {
+      allocationId: allocation.id, category: "ACCOMMODATION_CHANGE", roomInspected: true,
+      bedConditionOk: true, keysReturned: true, itemsReturned: true, messCleared: true,
+      accountsCleared: true, idempotencyKey: randomUUID(),
+    }, 200);
+    const after = await schoolApi(hostel, `/hostel/allocations?hostelId=${created.hostel.id}`);
+    assert(after.allocations.some(({ id, status }) => id === allocation.id && status === "COMPLETED"));
     return { active: true, completedAfterReadBack: true };
   });
 }
@@ -550,6 +626,28 @@ if (inventory?.bootstrap) {
     const { balances } = await schoolApi(inventory, `/inventory/balances?itemId=${item.id}&warehouseId=${warehouse.id}`);
     assert.equal(balances[0]?.quantityMilli, "3000");
     return { movement: movement.movementType, quantity: 3, idempotent: true };
+  });
+}
+
+const assetManager = sessions.get("ASSET_MANAGER");
+if (assetManager?.bootstrap) {
+  await check("Asset Manager registers an asset and verifies its QR label", async () => {
+    const { asset } = await schoolApi(assetManager, "/assets", {
+      assetCode: `QA-ASSET-${fixtureCode}`,
+      name: "Fictional QA Projector",
+    });
+    for (const identifier of [asset.assetCode, asset.assetLabelToken]) {
+      assert(identifier);
+      const scan = data(await request("/api/v1/mobile/qr/verify", {
+        token: assetManager.token,
+        method: "POST",
+        body: { rawContent: `ASSET:${identifier}`, expectedKind: "AUTO" },
+      }));
+      assert.equal(scan.kind, "ASSET");
+      assert.equal(scan.verified, true);
+      assert.equal(scan.record.id, asset.id);
+    }
+    return { verifiedByCode: true, verifiedByLabel: true };
   });
 }
 
@@ -723,16 +821,4 @@ if (receptionist?.bootstrap) {
   });
 }
 
-for (const [persona, session] of sessions) {
-  await check(`${persona} logout revokes session`, async () => {
-    data(await request("/api/v1/mobile/auth/logout", { ...session, method: "POST", body: {} }));
-    const result = await request("/api/v1/mobile/me", session);
-    assert.equal(result.status, 401);
-    return { protectedStatus: result.status };
-  });
-}
-
-const failed = results.some(({ status }) => status === "FAIL");
-await writeReport(failed ? "FAIL" : "PASS");
-console.log(`Wrote ${report}`);
-if (failed) process.exitCode = 1;
+process.exitCode = await finish();

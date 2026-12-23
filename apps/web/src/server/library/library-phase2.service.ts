@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { writeAuditEvent } from "@arclivo/database/audit";
-import type { LibraryCopyStatus, Prisma } from "@arclivo/database/client";
+import type { $Enums, Prisma } from "@arclivo/database/client";
 import {
   formatAccessionNumber,
   isValidIsbn10,
@@ -145,7 +145,7 @@ async function nextCopyIdentifiers(
   return allocated;
 }
 
-const ALLOWED_COPY_STATUS_TRANSITIONS: Readonly<Record<LibraryCopyStatus, readonly LibraryCopyStatus[]>> = {
+const ALLOWED_COPY_STATUS_TRANSITIONS: Readonly<Record<$Enums.LibraryCopyStatus, readonly $Enums.LibraryCopyStatus[]>> = {
   AVAILABLE: ["AVAILABLE", "DAMAGED", "UNDER_REPAIR", "LOST", "WITHDRAWN"],
   ON_LOAN: ["ON_LOAN"], // Must go through return or mark-lost workflow!
   RESERVED: ["RESERVED", "DAMAGED", "UNDER_REPAIR", "LOST", "WITHDRAWN"],

@@ -479,6 +479,26 @@ export interface EvaluatedMobileCapabilities {
   canViewSupport: boolean;
   canCreateSupport: boolean;
   canSwitchBranch: boolean;
+  canViewTasks: boolean;
+  canViewSetup: boolean;
+  canViewCurriculum: boolean;
+  canManageClassrooms: boolean;
+  canViewAcademicReports: boolean;
+  canManageAttendancePolicies: boolean;
+  canFinalizeAttendance: boolean;
+  canViewAutomation: boolean;
+  canManageAutomation: boolean;
+  canViewAnalytics: boolean;
+  canManageAnalyticsDashboards: boolean;
+  canCreateReports: boolean;
+  canViewWebsite: boolean;
+  canPublishWebsite: boolean;
+  canManageCmsContent: boolean;
+  canManageSchoolSettings: boolean;
+  canManageBranches: boolean;
+  canViewHrOrg: boolean;
+  canViewHrPerformance: boolean;
+  canManageCommunication: boolean;
   // Student capability flags (strictly OWN scope & active student link)
   canViewOwnStudentProfile: boolean;
   canViewOwnTimetable: boolean;
@@ -694,6 +714,67 @@ export function evaluateMobileCapabilities(
   const canUseUniversalSearch = perms.has("school.search.use") || canViewStudents || canViewEmployees;
   const canViewSupport = perms.has("school.support.view_own") || perms.has("school.support.view_school");
   const canCreateSupport = perms.has("school.support.create");
+  const canViewTasks = perms.has("school.tasks.view") || isPrincipalProfile;
+  const canViewSetup =
+    perms.has("settings.view") || perms.has("school.activity.view") || isPrincipalProfile;
+  const canViewCurriculum = perms.has("curriculum.view") || perms.has("curriculum.manage") || canViewAcademics;
+  const canManageClassrooms = perms.has("academics.manage_classrooms") || canViewAcademics;
+  const canViewAcademicReports = perms.has("academics.reports") || canViewReports;
+  const canManageAttendancePolicies =
+    perms.has("attendance.manage_policies") || perms.has("attendance.manage_shifts") || perms.has("attendance.manage_qr");
+  const canFinalizeAttendance = perms.has("attendance.finalize") || perms.has("attendance.reopen") || perms.has("attendance.approve");
+  const canViewAutomation =
+    hasFeature("automation") &&
+    (perms.has("school.automation.view") || perms.has("automation.view"));
+  const canManageAutomation =
+    canViewAutomation &&
+    (perms.has("school.automation.activate") ||
+      perms.has("school.automation.pause") ||
+      perms.has("school.automation.publish") ||
+      perms.has("school.automation.test"));
+  const canViewAnalytics =
+    perms.has("school.analytics.view") ||
+    perms.has("school.dashboards.view") ||
+    perms.has("school.analytics.insights.manage") ||
+    canViewReports;
+  const canManageAnalyticsDashboards =
+    perms.has("school.dashboards.create") ||
+    perms.has("school.dashboards.publish") ||
+    perms.has("school.analytics.targets.manage");
+  const canCreateReports = perms.has("school.reports.create") || perms.has("school.reports.edit");
+  const canViewWebsite =
+    hasFeature("website-builder") &&
+    (perms.has("school.website.view") ||
+      perms.has("school.website.view_versions") ||
+      perms.has("school.website.view_analytics") ||
+      perms.has("school.cms.view"));
+  const canPublishWebsite =
+    canViewWebsite &&
+    (perms.has("school.website.publish") ||
+      perms.has("school.website.approve_publication") ||
+      perms.has("school.website.rollback") ||
+      perms.has("school.website.schedule_publication"));
+  const canManageCmsContent =
+    perms.has("school.cms.content.approve") ||
+    perms.has("school.cms.content.review") ||
+    perms.has("school.cms.notices.manage") ||
+    perms.has("school.cms.events.manage");
+  const canManageSchoolSettings =
+    perms.has("school.update") ||
+    perms.has("settings.update") ||
+    perms.has("school.view") ||
+    perms.has("settings.view");
+  const canManageBranches = perms.has("branches.view") || perms.has("branches.create") || perms.has("school.workspace.switch_branch");
+  const canViewHrOrg =
+    perms.has("hr.view") || perms.has("employees.view") || perms.has("hr.departments.manage");
+  const canViewHrPerformance =
+    perms.has("hr.performance.view") || perms.has("hr.performance.review");
+  const canManageCommunication =
+    perms.has("communication.manage") ||
+    perms.has("communication.send") ||
+    perms.has("school.communication.send") ||
+    perms.has("school.communication.approve") ||
+    perms.has("school.communication.inbox.view");
 
   const hasLinkedStudentRecord =
     Boolean(bootstrap?.workspaces.identities.student?.id) && availableWorkspaces.has("STUDENT");
@@ -906,6 +987,26 @@ export function evaluateMobileCapabilities(
     canViewSupport,
     canCreateSupport,
     canSwitchBranch: Boolean(bootstrap?.branch.canSwitchBranch),
+    canViewTasks,
+    canViewSetup,
+    canViewCurriculum,
+    canManageClassrooms,
+    canViewAcademicReports,
+    canManageAttendancePolicies,
+    canFinalizeAttendance,
+    canViewAutomation,
+    canManageAutomation,
+    canViewAnalytics,
+    canManageAnalyticsDashboards,
+    canCreateReports,
+    canViewWebsite,
+    canPublishWebsite,
+    canManageCmsContent,
+    canManageSchoolSettings,
+    canManageBranches,
+    canViewHrOrg,
+    canViewHrPerformance,
+    canManageCommunication,
     canViewOwnStudentProfile,
     canViewOwnTimetable,
     canViewOwnHomework,

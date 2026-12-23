@@ -46,10 +46,16 @@ export interface DriverStrings {
     pendingTrips: string;
     boarded: string;
     dropped: string;
+    absent: string;
+    handoverPending: string;
     onboard: string;
     pendingAttendance: string;
     stopsDone: string;
     stopsRemaining: string;
+    todaysSchedule: string;
+    fatigueWarning: string;
+    routeDeviation: string;
+    geofenceNearby: string;
   };
   quickActions: {
     attendance: string;
@@ -114,6 +120,11 @@ export interface DriverStrings {
     history: string;
     notifications: string;
     myWorkspace: string;
+    lostFound: string;
+    logLostFoundItem: string;
+    safetyTraining: string;
+    offlineQueue: string;
+    helpSupport: string;
     settings: string;
     logout: string;
     logoutActiveTripBlocked: string;
@@ -169,10 +180,16 @@ export const DRIVER_STRINGS: Record<"en" | "hi", DriverStrings> = {
       pendingTrips: "Pending",
       boarded: "Picked Up",
       dropped: "Dropped",
+      absent: "Absent",
+      handoverPending: "Handover Hold",
       onboard: "Onboard",
       pendingAttendance: "Pending",
       stopsDone: "Stops Done",
       stopsRemaining: "Stops Left",
+      todaysSchedule: "Today's Scheduled Duties",
+      fatigueWarning: "Long continuous driving duration — plan a safe rest break after current trip.",
+      routeDeviation: "Vehicle GPS appears away from assigned route corridor.",
+      geofenceNearby: "You are near an assigned stop. Confirm parked safely to update arrival.",
     },
     quickActions: {
       attendance: "My Attendance",
@@ -234,9 +251,14 @@ export const DRIVER_STRINGS: Record<"en" | "hi", DriverStrings> = {
       emergencySos: "Emergency SOS Center",
       communication: "Quick Messages",
       documents: "My Documents",
-      history: "Trip History & Stats",
+      history: "Trip History & Reports",
       notifications: "Notifications",
-      myWorkspace: "My Employee Workspace",
+      myWorkspace: "Profile & Employee Desk",
+      lostFound: "Lost & Found Register",
+      logLostFoundItem: "Log Found Bus Item",
+      safetyTraining: "Safety Guidelines & Training",
+      offlineQueue: "Offline Sync Queue",
+      helpSupport: "Help & Support",
       settings: "App Settings",
       logout: "Sign Out",
       logoutActiveTripBlocked: "Finish or pause your active trip reconciliation before signing out.",
@@ -290,10 +312,16 @@ export const DRIVER_STRINGS: Record<"en" | "hi", DriverStrings> = {
       pendingTrips: "लंबित",
       boarded: "पिकअप हुए",
       dropped: "ड्रॉप हुए",
+      absent: "अनुपस्थित",
+      handoverPending: "हैंडओवर रोक",
       onboard: "बस में",
       pendingAttendance: "लंबित",
       stopsDone: "पूर्ण स्टॉप",
       stopsRemaining: "शेष स्टॉप",
+      todaysSchedule: "आज के निर्धारित ट्रिप",
+      fatigueWarning: "लंबे समय से लगातार ड्राइविंग — इस ट्रिप के बाद सुरक्षित विश्राम लें।",
+      routeDeviation: "वाहन का स्थान निर्धारित रूट से बाहर प्रतीत होता है।",
+      geofenceNearby: "आप आवंटित स्टॉप के पास हैं। सुरक्षित रूप से रुककर आगमन दर्ज करें।",
     },
     quickActions: {
       attendance: "मेरी उपस्थिति",
@@ -357,7 +385,12 @@ export const DRIVER_STRINGS: Record<"en" | "hi", DriverStrings> = {
       documents: "मेरे दस्तावेज़",
       history: "ट्रिप इतिहास व रिपोर्ट",
       notifications: "सूचनाएं",
-      myWorkspace: "मेरा कर्मचारी कार्यक्षेत्र",
+      myWorkspace: "प्रोफ़ाइल व कर्मचारी डेस्क",
+      lostFound: "खोया-पाया रजिस्टर",
+      logLostFoundItem: "बस में मिली वस्तु दर्ज करें",
+      safetyTraining: "सुरक्षा निर्देश व प्रशिक्षण",
+      offlineQueue: "ऑफ़लाइन सिंक कतार",
+      helpSupport: "सहायता व समर्थन",
       settings: "ऐप सेटिंग्स",
       logout: "साइन आउट",
       logoutActiveTripBlocked: "साइन आउट करने से पहले सक्रिय ट्रिप को पूरा करें।",

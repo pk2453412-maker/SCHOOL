@@ -50,7 +50,9 @@ export function renderSafeTemplate(input: {
       missingVariables.push(key);
       return "";
     }
-    const strVal = String(rawVal).replace(/[\r\n]+/g, " ").trim();
+    const strVal = String(rawVal)
+      .replace(/[\r\n]+/g, " ")
+      .trim();
     return input.htmlEscapeValues ? escapeHtmlForTemplate(strVal) : strVal;
   });
 
@@ -67,7 +69,10 @@ export function renderResponsiveEmailHtml(input: {
   const safeSubject = escapeHtmlForTemplate(input.subject);
   const safeBodyParagraphs = input.bodyText
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 12px;line-height:1.55;color:#1e293b;">${escapeHtmlForTemplate(p).replace(/\n/g, "<br/>")}</p>`)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 12px;line-height:1.55;color:#1e293b;">${escapeHtmlForTemplate(p).replace(/\n/g, "<br/>")}</p>`,
+    )
     .join("");
   const safeFooter = escapeHtmlForTemplate(
     input.footerText ?? `Sent securely by ${input.schoolName} via Arclivo School Cloud.`,
@@ -98,7 +103,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "GENERAL_SUPPORT",
     language: "en",
     subject: "Admission Enquiry Received - {{school_name}}",
-    bodyText: "Dear {{guardian_name}}, thank you for submitting an admission enquiry ({{enquiry_ref}}) for {{applicant_name}}. Our admissions desk will contact you shortly.",
+    bodyText:
+      "Dear {{guardian_name}}, thank you for submitting an admission enquiry ({{enquiry_ref}}) for {{applicant_name}}. Our admissions desk will contact you shortly.",
     variables: ["guardian_name", "school_name", "enquiry_ref", "applicant_name"],
   },
   {
@@ -107,7 +113,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "ANNOUNCEMENT",
     language: "en",
-    bodyText: "Welcome to {{school_name}}! Admission for {{student_name}} (Admission No: {{admission_no}}, Class {{class_name}}) is confirmed.",
+    bodyText:
+      "Welcome to {{school_name}}! Admission for {{student_name}} (Admission No: {{admission_no}}, Class {{class_name}}) is confirmed.",
     variables: ["school_name", "student_name", "admission_no", "class_name"],
     whatsappCategory: "UTILITY",
   },
@@ -117,7 +124,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "ANNOUNCEMENT",
     language: "hi",
-    bodyText: "{{school_name}} में आपका स्वागत है! {{student_name}} (प्रवेश संख्या: {{admission_no}}, कक्षा {{class_name}}) का प्रवेश पक्का हो गया है।",
+    bodyText:
+      "{{school_name}} में आपका स्वागत है! {{student_name}} (प्रवेश संख्या: {{admission_no}}, कक्षा {{class_name}}) का प्रवेश पक्का हो गया है।",
     variables: ["school_name", "student_name", "admission_no", "class_name"],
     whatsappCategory: "UTILITY",
   },
@@ -128,7 +136,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "ATTENDANCE",
     language: "en",
-    bodyText: "{{school_name}}: {{student_name}} ({{class_name}}) was marked ABSENT on {{attendance_date}} in finalized attendance. Contact the school office if needed.",
+    bodyText:
+      "{{school_name}}: {{student_name}} ({{class_name}}) was marked ABSENT on {{attendance_date}} in finalized attendance. Contact the school office if needed.",
     variables: ["school_name", "student_name", "class_name", "attendance_date"],
     whatsappCategory: "UTILITY",
   },
@@ -138,7 +147,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "ATTENDANCE",
     language: "hi",
-    bodyText: "{{school_name}}: {{student_name}} (कक्षा {{class_name}}) दिनांक {{attendance_date}} को विद्यालय में अनुपस्थित दर्ज किए गए हैं।",
+    bodyText:
+      "{{school_name}}: {{student_name}} (कक्षा {{class_name}}) दिनांक {{attendance_date}} को विद्यालय में अनुपस्थित दर्ज किए गए हैं।",
     variables: ["school_name", "student_name", "class_name", "attendance_date"],
     whatsappCategory: "UTILITY",
   },
@@ -148,7 +158,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "ATTENDANCE",
     language: "en",
-    bodyText: "{{school_name}}: Attendance status for {{student_name}} on {{attendance_date}} has been corrected to {{corrected_status}}.",
+    bodyText:
+      "{{school_name}}: Attendance status for {{student_name}} on {{attendance_date}} has been corrected to {{corrected_status}}.",
     variables: ["school_name", "student_name", "attendance_date", "corrected_status"],
     whatsappCategory: "UTILITY",
   },
@@ -159,7 +170,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "ATTENDANCE",
     language: "en",
     subject: "Late Arrival Recorded for {{student_name}}",
-    bodyText: "{{student_name}} arrived at {{arrival_time}} on {{attendance_date}} at {{school_name}}.",
+    bodyText:
+      "{{student_name}} arrived at {{arrival_time}} on {{attendance_date}} at {{school_name}}.",
     variables: ["student_name", "arrival_time", "attendance_date", "school_name"],
   },
   {
@@ -169,8 +181,16 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "ATTENDANCE",
     language: "en",
     subject: "{{month_name}} Attendance Summary - {{student_name}}",
-    bodyText: "Dear {{guardian_name}}, {{student_name}} attended {{present_days}} of {{working_days}} school days in {{month_name}} at {{school_name}}.",
-    variables: ["guardian_name", "student_name", "present_days", "working_days", "month_name", "school_name"],
+    bodyText:
+      "Dear {{guardian_name}}, {{student_name}} attended {{present_days}} of {{working_days}} school days in {{month_name}} at {{school_name}}.",
+    variables: [
+      "guardian_name",
+      "student_name",
+      "present_days",
+      "working_days",
+      "month_name",
+      "school_name",
+    ],
   },
   // 9-16: Fees & Payroll
   {
@@ -180,7 +200,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "FEE_FINANCE",
     language: "en",
     subject: "Fee Invoice {{invoice_no}} Issued - {{student_name}}",
-    bodyText: "Dear {{guardian_name}}, fee invoice {{invoice_no}} of {{currency}} {{amount}} for {{student_name}} is due on {{due_date}}.",
+    bodyText:
+      "Dear {{guardian_name}}, fee invoice {{invoice_no}} of {{currency}} {{amount}} for {{student_name}} is due on {{due_date}}.",
     variables: ["guardian_name", "invoice_no", "currency", "amount", "student_name", "due_date"],
   },
   {
@@ -189,7 +210,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "FEE_FINANCE",
     language: "hi",
-    bodyText: "{{school_name}}: {{student_name}} के लिए शुल्क चालान {{invoice_no}} राशि {{currency}} {{amount}} अंतिम तिथि {{due_date}} तक देय है।",
+    bodyText:
+      "{{school_name}}: {{student_name}} के लिए शुल्क चालान {{invoice_no}} राशि {{currency}} {{amount}} अंतिम तिथि {{due_date}} तक देय है।",
     variables: ["school_name", "student_name", "invoice_no", "currency", "amount", "due_date"],
     whatsappCategory: "UTILITY",
   },
@@ -199,7 +221,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "FEE_FINANCE",
     language: "en",
-    bodyText: "Reminder from {{school_name}}: Fee invoice {{invoice_no}} of {{currency}} {{amount}} for {{student_name}} is due on {{due_date}}.",
+    bodyText:
+      "Reminder from {{school_name}}: Fee invoice {{invoice_no}} of {{currency}} {{amount}} for {{student_name}} is due on {{due_date}}.",
     variables: ["school_name", "invoice_no", "currency", "amount", "student_name", "due_date"],
     whatsappCategory: "UTILITY",
   },
@@ -209,7 +232,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "FEE_FINANCE",
     language: "hi",
-    bodyText: "{{school_name}} अनुस्मारक: {{student_name}} का शुल्क {{currency}} {{amount}} (चालान {{invoice_no}}) {{due_date}} तक जमा करें।",
+    bodyText:
+      "{{school_name}} अनुस्मारक: {{student_name}} का शुल्क {{currency}} {{amount}} (चालान {{invoice_no}}) {{due_date}} तक जमा करें।",
     variables: ["school_name", "student_name", "currency", "amount", "invoice_no", "due_date"],
     whatsappCategory: "UTILITY",
   },
@@ -220,7 +244,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "FEE_FINANCE",
     language: "en",
     subject: "Overdue Fee Reminder ({{invoice_no}}) - {{student_name}}",
-    bodyText: "Dear {{guardian_name}}, balance {{currency}} {{amount}} on invoice {{invoice_no}} for {{student_name}} became overdue after {{due_date}}.",
+    bodyText:
+      "Dear {{guardian_name}}, balance {{currency}} {{amount}} on invoice {{invoice_no}} for {{student_name}} became overdue after {{due_date}}.",
     variables: ["guardian_name", "currency", "amount", "invoice_no", "student_name", "due_date"],
   },
   {
@@ -229,7 +254,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "FEE_FINANCE",
     language: "en",
-    bodyText: "Thank you! {{school_name}} confirmed payment of {{currency}} {{amount}} for {{student_name}} (Receipt {{receipt_no}}). View details safely in the parent portal.",
+    bodyText:
+      "Thank you! {{school_name}} confirmed payment of {{currency}} {{amount}} for {{student_name}} (Receipt {{receipt_no}}). View details safely in the parent portal.",
     variables: ["school_name", "currency", "amount", "student_name", "receipt_no"],
     whatsappCategory: "UTILITY",
   },
@@ -239,7 +265,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "FEE_FINANCE",
     language: "hi",
-    bodyText: "धन्यवाद! {{school_name}} ने {{student_name}} हेतु {{currency}} {{amount}} (रसीद {{receipt_no}}) का भुगतान प्राप्त किया है।",
+    bodyText:
+      "धन्यवाद! {{school_name}} ने {{student_name}} हेतु {{currency}} {{amount}} (रसीद {{receipt_no}}) का भुगतान प्राप्त किया है।",
     variables: ["school_name", "student_name", "currency", "amount", "receipt_no"],
     whatsappCategory: "UTILITY",
   },
@@ -250,7 +277,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "FEE_FINANCE",
     language: "en",
     subject: "Payslip Available for {{period_label}} - {{school_name}}",
-    bodyText: "Dear {{employee_name}}, your approved payslip for {{period_label}} at {{school_name}} is ready in the Employee Portal.",
+    bodyText:
+      "Dear {{employee_name}}, your approved payslip for {{period_label}} at {{school_name}} is ready in the Employee Portal.",
     variables: ["employee_name", "period_label", "school_name"],
   },
   // 17-22: Examinations
@@ -260,7 +288,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "EXAM_RESULT",
     language: "en",
-    bodyText: "{{school_name}}: The approved timetable for {{exam_name}} ({{class_name}}) is now published in the portal.",
+    bodyText:
+      "{{school_name}}: The approved timetable for {{exam_name}} ({{class_name}}) is now published in the portal.",
     variables: ["school_name", "exam_name", "class_name"],
     whatsappCategory: "UTILITY",
   },
@@ -270,7 +299,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "EXAM_RESULT",
     language: "hi",
-    bodyText: "{{school_name}}: {{exam_name}} (कक्षा {{class_name}}) की परीक्षा समय-सारणी पोर्टल पर प्रकाशित कर दी गई है।",
+    bodyText:
+      "{{school_name}}: {{exam_name}} (कक्षा {{class_name}}) की परीक्षा समय-सारणी पोर्टल पर प्रकाशित कर दी गई है।",
     variables: ["school_name", "exam_name", "class_name"],
     whatsappCategory: "UTILITY",
   },
@@ -281,7 +311,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "EXAM_RESULT",
     language: "en",
     subject: "Admit Card Ready - {{exam_name}}",
-    bodyText: "Admit card for {{student_name}} ({{exam_name}}) is available for download inside the portal.",
+    bodyText:
+      "Admit card for {{student_name}} ({{exam_name}}) is available for download inside the portal.",
     variables: ["student_name", "exam_name"],
   },
   {
@@ -291,7 +322,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "EXAM_RESULT",
     language: "en",
     subject: "Result Published: {{exam_name}} - {{student_name}}",
-    bodyText: "Dear {{guardian_name}}, verified results for {{student_name}} in {{exam_name}} are now published. Sign in to view the official report card.",
+    bodyText:
+      "Dear {{guardian_name}}, verified results for {{student_name}} in {{exam_name}} are now published. Sign in to view the official report card.",
     variables: ["guardian_name", "student_name", "exam_name"],
   },
   {
@@ -300,7 +332,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "EXAM_RESULT",
     language: "hi",
-    bodyText: "{{school_name}}: {{student_name}} का {{exam_name}} परिणाम पोर्टल पर घोषित कर दिया गया है।",
+    bodyText:
+      "{{school_name}}: {{student_name}} का {{exam_name}} परिणाम पोर्टल पर घोषित कर दिया गया है।",
     variables: ["school_name", "student_name", "exam_name"],
     whatsappCategory: "UTILITY",
   },
@@ -311,7 +344,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "EXAM_RESULT",
     language: "en",
     subject: "Supplementary Examination Window - {{exam_name}}",
-    bodyText: "Dear {{guardian_name}}, supplementary examination schedule details for {{student_name}} are available via {{school_name}} examination desk.",
+    bodyText:
+      "Dear {{guardian_name}}, supplementary examination schedule details for {{student_name}} are available via {{school_name}} examination desk.",
     variables: ["guardian_name", "student_name", "exam_name", "school_name"],
   },
   // 23-28: Homework & LMS
@@ -321,7 +355,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "LMS_HOMEWORK",
     language: "en",
-    bodyText: "{{school_name}}: New {{subject_name}} homework '{{homework_title}}' assigned for {{student_name}}, due {{due_date}}.",
+    bodyText:
+      "{{school_name}}: New {{subject_name}} homework '{{homework_title}}' assigned for {{student_name}}, due {{due_date}}.",
     variables: ["school_name", "subject_name", "homework_title", "student_name", "due_date"],
     whatsappCategory: "UTILITY",
   },
@@ -331,7 +366,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "LMS_HOMEWORK",
     language: "hi",
-    bodyText: "{{school_name}}: {{subject_name}} में नया गृहकार्य '{{homework_title}}' {{due_date}} तक जमा करने के लिए दिया गया है।",
+    bodyText:
+      "{{school_name}}: {{subject_name}} में नया गृहकार्य '{{homework_title}}' {{due_date}} तक जमा करने के लिए दिया गया है।",
     variables: ["school_name", "subject_name", "homework_title", "due_date"],
     whatsappCategory: "UTILITY",
   },
@@ -382,7 +418,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "OPERATIONS_TRANSPORT",
     language: "en",
-    bodyText: "{{school_name}} Transport: {{student_name}} boarded route {{route_code}} at {{event_time}}.",
+    bodyText:
+      "{{school_name}} Transport: {{student_name}} boarded route {{route_code}} at {{event_time}}.",
     variables: ["school_name", "student_name", "route_code", "event_time"],
     whatsappCategory: "UTILITY",
   },
@@ -392,7 +429,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "OPERATIONS_TRANSPORT",
     language: "en",
-    bodyText: "{{school_name}} Transport: {{student_name}} dropped at {{stop_name}} on route {{route_code}} at {{event_time}}.",
+    bodyText:
+      "{{school_name}} Transport: {{student_name}} dropped at {{stop_name}} on route {{route_code}} at {{event_time}}.",
     variables: ["school_name", "student_name", "stop_name", "route_code", "event_time"],
     whatsappCategory: "UTILITY",
   },
@@ -402,7 +440,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "OPERATIONS_TRANSPORT",
     language: "en",
-    bodyText: "{{school_name}} Transport Update: Route {{route_code}} is delayed by approximately {{delay_minutes}} minutes due to {{reason}}.",
+    bodyText:
+      "{{school_name}} Transport Update: Route {{route_code}} is delayed by approximately {{delay_minutes}} minutes due to {{reason}}.",
     variables: ["school_name", "route_code", "delay_minutes", "reason"],
     whatsappCategory: "UTILITY",
   },
@@ -412,7 +451,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "OPERATIONS_TRANSPORT",
     language: "en",
-    bodyText: "{{school_name}} Hostel: Out-pass for {{student_name}} from {{from_date}} to {{to_date}} has been approved.",
+    bodyText:
+      "{{school_name}} Hostel: Out-pass for {{student_name}} from {{from_date}} to {{to_date}} has been approved.",
     variables: ["school_name", "student_name", "from_date", "to_date"],
     whatsappCategory: "UTILITY",
   },
@@ -433,7 +473,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "OPERATIONS_TRANSPORT",
     language: "en",
     subject: "Library Book Due on {{due_date}} - {{book_title}}",
-    bodyText: "Reminder: '{{book_title}}' borrowed by {{student_name}} is due for return on {{due_date}}.",
+    bodyText:
+      "Reminder: '{{book_title}}' borrowed by {{student_name}} is due for return on {{due_date}}.",
     variables: ["book_title", "student_name", "due_date"],
   },
   {
@@ -442,7 +483,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "OPERATIONS_TRANSPORT",
     language: "en",
-    bodyText: "{{school_name}} Library: '{{book_title}}' issued to {{student_name}} was due on {{due_date}}. Please return it promptly.",
+    bodyText:
+      "{{school_name}} Library: '{{book_title}}' issued to {{student_name}} was due on {{due_date}}. Please return it promptly.",
     variables: ["school_name", "book_title", "student_name", "due_date"],
     whatsappCategory: "UTILITY",
   },
@@ -454,7 +496,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "GENERAL_SUPPORT",
     language: "en",
     subject: "Welcome to {{school_name}} - Activate Staff Account",
-    bodyText: "Hello {{employee_name}}, your staff account at {{school_name}} is ready. Please sign in through the official school portal.",
+    bodyText:
+      "Hello {{employee_name}}, your staff account at {{school_name}} is ready. Please sign in through the official school portal.",
     variables: ["employee_name", "school_name"],
   },
   {
@@ -468,12 +511,24 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     variables: ["decision", "from_date", "to_date"],
   },
   {
+    code: "inventory.stocktake_approved.en",
+    name: "Inventory Stocktake Approval (EN)",
+    channel: "IN_APP",
+    purpose: "GENERAL_SUPPORT",
+    language: "en",
+    subject: "Inventory stocktake approved",
+    bodyText:
+      "Your inventory stocktake {{stocktake_reference}} has been approved. Open the inventory workspace to review the posted count.",
+    variables: ["stocktake_reference"],
+  },
+  {
     code: "ptm.schedule_invite.en",
     name: "Parent-Teacher Meeting Invitation (EN)",
     channel: "WHATSAPP",
     purpose: "ANNOUNCEMENT",
     language: "en",
-    bodyText: "{{school_name}}: You are invited to Parent-Teacher Meeting for {{class_name}} on {{ptm_date}} ({{time_window}}).",
+    bodyText:
+      "{{school_name}}: You are invited to Parent-Teacher Meeting for {{class_name}} on {{ptm_date}} ({{time_window}}).",
     variables: ["school_name", "class_name", "ptm_date", "time_window"],
     whatsappCategory: "UTILITY",
   },
@@ -484,7 +539,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "ANNOUNCEMENT",
     language: "en",
     subject: "PTM Today at {{school_name}}",
-    bodyText: "Reminder: Parent-Teacher Meeting for {{class_name}} is scheduled today ({{time_window}}).",
+    bodyText:
+      "Reminder: Parent-Teacher Meeting for {{class_name}} is scheduled today ({{time_window}}).",
     variables: ["school_name", "class_name", "time_window"],
   },
   {
@@ -494,7 +550,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "ANNOUNCEMENT",
     language: "en",
     subject: "{{circular_title}} - {{school_name}}",
-    bodyText: "Dear Parents and Staff, {{summary}} Please review the full circular inside {{school_name}} portal.",
+    bodyText:
+      "Dear Parents and Staff, {{summary}} Please review the full circular inside {{school_name}} portal.",
     variables: ["circular_title", "school_name", "summary"],
   },
   {
@@ -503,7 +560,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "ANNOUNCEMENT",
     language: "en",
-    bodyText: "{{school_name}} Notice: School will remain closed on {{holiday_date}} on account of {{occasion}}. Classes resume {{reopen_date}}.",
+    bodyText:
+      "{{school_name}} Notice: School will remain closed on {{holiday_date}} on account of {{occasion}}. Classes resume {{reopen_date}}.",
     variables: ["school_name", "holiday_date", "occasion", "reopen_date"],
     whatsappCategory: "UTILITY",
   },
@@ -513,7 +571,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "ANNOUNCEMENT",
     language: "hi",
-    bodyText: "{{school_name}} सूचना: {{occasion}} के अवसर पर दिनांक {{holiday_date}} को विद्यालय बंद रहेगा। नियमित कक्षाएं {{reopen_date}} से प्रारंभ होंगी।",
+    bodyText:
+      "{{school_name}} सूचना: {{occasion}} के अवसर पर दिनांक {{holiday_date}} को विद्यालय बंद रहेगा। नियमित कक्षाएं {{reopen_date}} से प्रारंभ होंगी।",
     variables: ["school_name", "occasion", "holiday_date", "reopen_date"],
     whatsappCategory: "UTILITY",
   },
@@ -523,7 +582,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     channel: "WHATSAPP",
     purpose: "EMERGENCY",
     language: "en",
-    bodyText: "URGENT {{school_name}} ALERT: {{emergency_message}} Follow instructions from {{school_name}} administration.",
+    bodyText:
+      "URGENT {{school_name}} ALERT: {{emergency_message}} Follow instructions from {{school_name}} administration.",
     variables: ["school_name", "emergency_message"],
     whatsappCategory: "UTILITY",
   },
@@ -534,7 +594,8 @@ export const BUILT_IN_COMMUNICATION_TEMPLATES: readonly BuiltInTemplateDefinitio
     purpose: "EMERGENCY",
     language: "en",
     subject: "Security Notice for your {{school_name}} Account",
-    bodyText: "A security event ({{event_summary}}) was recorded at {{event_time}}. If this was not you, update your password immediately.",
+    bodyText:
+      "A security event ({{event_summary}}) was recorded at {{event_time}}. If this was not you, update your password immediately.",
     variables: ["school_name", "event_summary", "event_time"],
   },
 ];

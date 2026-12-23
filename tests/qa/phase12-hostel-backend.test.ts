@@ -310,4 +310,62 @@ describe("Phase 12 server workflow safeguards", () => {
     ).rejects.toThrow("active allocation");
     expect(mocks.tx.hostelBed.update).not.toHaveBeenCalled();
   });
+
+  it("supports authorized floor-update and room-update configuration safely", async () => {
+    mocks.tx.hostelFloor.findFirst.mockResolvedValue({ id: recordId, hostelId, name: "Floor 1", sortOrder: 1 });
+    mocks.tx.hostelFloor.update.mockResolvedValue({ id: recordId, name: "Updated Floor 1", sortOrder: 2 });
+    await manageHostelFacility("floor-update", {
+      id: recordId,
+      name: "Updated Floor 1",
+      sortOrder: 2,
+      status: "ACTIVE",
+      reason: "Rename and reorder floor",
+    });
+    expect(mocks.tx.hostelFloor.update).toHaveBeenCalledTimes(1);
+
+    mocks.tx.hostelRoom.findFirst.mockResolvedValue({ id: roomId, hostelId, roomNumber: "101", approvedOccupancy: 1 });
+    mocks.tx.hostelAllocation.count.mockResolvedValue(1);
+    mocks.tx.hostelRoom.aggregate.mockResolvedValue({ _sum: { approvedOccupancy: 0 } });
+    mocks.tx.hostelRoom.update.mockResolvedValue({ id: roomId, roomType: "DOUBLE_SHARING" });
+    await manageHostelFacility("room-update", {
+      id: roomId,
+      roomType: "DOUBLE_SHARING",
+      facilities: ["Wi-Fi", "Study Table"],
+      approvedOccupancy: 2,
+      status: "ACTIVE",
+      reason: "Update room amenities and occupancy",
+    });
+    expect(mocks.tx.hostelRoom.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks room occupancy reduction below currently active residents", async () => {
+    mocks.tx.hostelRoom.findFirst.mockResolvedValue({ id: roomId, hostelId, roomNumber: "101", approvedOccupancy: 4 });
+    mocks.tx.hostelAllocation.count.mockResolvedValue(4);
+    await expect(
+      manageHostelFacility("room-update", {
+        id: roomId,
+        status: "ACTIVE",
+        approvedOccupancy: 2,
+        reason: "Reduce capacity",
+      }),
+    ).rejects.toThrow("currently active residents");
+    expect(mocks.tx.hostelRoom.update).not.toHaveBeenCalled();
+  });
+
+  it("queues in-app notice and captures open record snapshot on shift handover", async () => {
+    mocks.tx.hostelStaffAssignment.findFirst.mockResolvedValue({ id: "asgn-1", userId: recordId, active: true });
+    mocks.tx.hostelWorkspaceRecord.findMany.mockResolvedValue([{ id: "open-1", kind: "MAINTENANCE", status: "SUBMITTED" }]);
+    mocks.tx.hostelWorkspaceRecord.create.mockResolvedValue({ id: "hnd-1", kind: "HANDOVER" });
+    await createHostelWorkspaceRecord({
+      hostelId,
+      kind: "HANDOVER",
+      title: "Night to Morning Handover",
+      description: "Active leave and maintenance summary for incoming warden",
+      assignedUserId: recordId,
+      priority: "NORMAL",
+      idempotencyKey: "handover-1",
+    });
+    expect(mocks.tx.hostelWorkspaceRecord.findMany).toHaveBeenCalledTimes(1);
+    expect(mocks.tx.hostelWorkspaceRecord.create).toHaveBeenCalledTimes(1);
+  });
 });

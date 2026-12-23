@@ -109,6 +109,10 @@ import DriverIncidentsRoute from "../app/(roles)/driver-incidents";
 import DriverCommunicationRoute from "../app/(roles)/driver-communication";
 import DriverNotificationsRoute from "../app/(roles)/driver-notifications";
 import DriverWorkspaceRoute from "../app/(roles)/driver-workspace";
+import DriverLostFoundRoute from "../app/(roles)/driver-lost-found";
+import DriverSafetyRoute from "../app/(roles)/driver-safety";
+import DriverOfflineQueueRoute from "../app/(roles)/driver-offline-queue";
+import DriverSupportRoute from "../app/(roles)/driver-support";
 
 const SCHOOL_ID = "11111111-1111-4111-8111-111111111111";
 const USER_ID = "22222222-2222-4222-8222-222222222222";
@@ -418,7 +422,7 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
   it("renders DriverHomeView with Duty Card, 10 overview cards, conductor, alerts, and Hindi switch", async () => {
     const ui = renderScreen(React.createElement(DriverHomeRoute));
     await waitFor(() => expect(ui.getByText(/DL-1PC-4410/i)).toBeTruthy());
-    expect(ui.getByText(/North Sector Express/i)).toBeTruthy();
+    expect(ui.getAllByText(/North Sector Express/i).length).toBeGreaterThanOrEqual(1);
     expect(ui.getByText(/Suresh Yadav/i)).toBeTruthy();
     expect(ui.getByText(/Early campus releases today/i)).toBeTruthy();
 
@@ -477,6 +481,9 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     const sosUi = renderScreen(React.createElement(DriverEmergencyRoute));
     await waitFor(() => expect(sosUi.getByText(/SEND EMERGENCY SOS ALERT/i)).toBeTruthy());
     fireEvent.click(sosUi.getByText(/SEND EMERGENCY SOS ALERT/i));
+    await waitFor(() => expect(container.textContent).toContain("Confirm Emergency SOS Alert"));
+    const confirmBtns = sosUi.getAllByText(/Confirm/i);
+    fireEvent.click(confirmBtns[confirmBtns.length - 1]);
     await waitFor(() => expect(mockApiPost).toHaveBeenCalledWith(expect.stringContaining("/operations"), expect.objectContaining({ kind: "SOS" })));
     act(() => root.unmount());
 
@@ -508,7 +515,7 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     const settingsUi = renderScreen(React.createElement(DriverSettingsRoute));
     await waitFor(() => expect(settingsUi.getByText(/Sign Out/i)).toBeTruthy());
     fireEvent.click(settingsUi.getByText(/Sign Out/i));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/(auth)/sign-in");
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/(auth)/login"));
   });
 
   it("renders DriverVehicleRoute with maintenance records and capacity", async () => {
@@ -548,5 +555,49 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
 
     const wsUi = renderScreen(React.createElement(DriverWorkspaceRoute));
     await waitFor(() => expect(wsUi.getByText(/Casual Leave/i)).toBeTruthy());
+  });
+
+  it("renders Zero-Trip empty state cleanly and new Phase 15+ Lost & Found, Safety, Offline Queue, and Support screens", async () => {
+    mockApiGet.mockImplementation(async (url: string) => {
+      if (url.includes("/lost-found")) return { items: [] };
+      if (url.includes("/safety-training")) {
+        return {
+          guidelines: [{ id: "G1", version: "2026.1", titleEn: "Walkaround Check", titleHi: "निरीक्षण" }],
+          verification: { trainingCompleted: false, trainingCompletedAt: null, medicalFitnessStatus: "PENDING", medicalExpiresAt: null, schoolVerificationStatus: "VERIFIED" },
+          acknowledgements: [],
+        };
+      }
+      if (url.includes("/profile")) {
+        return {
+          profile: { employeeId: "emp-1", employeeCode: "DRV-09", displayName: "Ramesh Kumar", officialEmail: null, personalEmail: null, personalPhone: "9876543210", joiningDate: "2025-01-01", employmentType: "PERMANENT", photoAssetId: null, schoolName: "Arclivo Public School", schoolCode: "APS01", branchName: "Main Campus", schoolEmergencyPhone: "9111000222" },
+          verification: null,
+        };
+      }
+      return makeDriverWorkspacePayload({ trips: [] });
+    });
+
+    const emptyHome = renderScreen(React.createElement(DriverHomeRoute));
+    await waitFor(() => expect(emptyHome.getByText(/No trips assigned for today/i)).toBeTruthy());
+    act(() => root.unmount());
+
+    expect(isRouteAuthorizedForSession("/(roles)/driver-lost-found", driverBootstrap, "EMPLOYEE")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(roles)/driver-safety", driverBootstrap, "EMPLOYEE")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(roles)/driver-offline-queue", driverBootstrap, "EMPLOYEE")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(roles)/driver-support", driverBootstrap, "EMPLOYEE")).toBe(true);
+
+    const lfUi = renderScreen(React.createElement(DriverLostFoundRoute));
+    await waitFor(() => expect(lfUi.getByText(/Log Found Bus Item/i)).toBeTruthy());
+    act(() => root.unmount());
+
+    const safetyUi = renderScreen(React.createElement(DriverSafetyRoute));
+    await waitFor(() => expect(safetyUi.getByText(/Walkaround Check/i)).toBeTruthy());
+    act(() => root.unmount());
+
+    const queueUi = renderScreen(React.createElement(DriverOfflineQueueRoute));
+    await waitFor(() => expect(queueUi.getByText(/All driver actions synchronized/i)).toBeTruthy());
+    act(() => root.unmount());
+
+    const supUi = renderScreen(React.createElement(DriverSupportRoute));
+    await waitFor(() => expect(supUi.getByText(/Driver Operations FAQ/i)).toBeTruthy());
   });
 });

@@ -12,12 +12,15 @@ import {
   nextHostelRecordStatus,
   hostelSessionSchema,
   hostelOccupancy,
+  computeMessMealForecast,
+  computeStudentPresenceState,
   createHostelBuildingSchema,
   createHostelFloorSchema,
   updateHostelBedStatusSchema,
   hostelCheckInSchema,
   hostelCheckoutClearanceSchema,
   hostelTransferSchema,
+  type HostelAlertItem,
   type HostelRecordKind,
 } from "@arclivo/operations/hostel";
 import { queueHostelInAppNotice } from "./hostel-notifications";
@@ -143,8 +146,27 @@ export async function getHostelWorkspace(raw: unknown) {
     });
     const students = await tx.student.findMany({
       where: { schoolId: s.schoolId, id: { in: allocations.map((a) => a.studentId) } },
-      select: { id: true, firstName: true, lastName: true, admissionNumber: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        preferredDisplayName: true,
+        admissionNumber: true,
+        gender: true,
+        photoAssetId: true,
+      },
     });
+    const currentEnrollments = allocations.length
+      ? await tx.studentEnrollment.findMany({
+          where: {
+            schoolId: s.schoolId,
+            studentId: { in: allocations.map((a) => a.studentId) },
+            academicSessionId: { in: allocations.map((a) => a.academicSessionId) },
+            status: "ACTIVE",
+          },
+          select: { studentId: true, academicSessionId: true, className: true, sectionName: true },
+        })
+      : [];
     const beds = await tx.hostelBed.findMany({
       where: { schoolId: s.schoolId, roomId: { in: roomIds } },
       orderBy: { code: "asc" },
@@ -212,10 +234,16 @@ export async function getHostelWorkspace(raw: unknown) {
             schoolId: s.schoolId,
             studentId: { in: allocations.map((a) => a.studentId) },
             status: "ACTIVE",
-            isAuthorizedPickup: true,
             verifiedAt: { not: null },
           },
-          select: { id: true, studentId: true, guardian: { select: { fullName: true } } },
+          select: {
+            id: true,
+            studentId: true,
+            relationshipType: true,
+            isPrimaryContact: true,
+            isAuthorizedPickup: true,
+            guardian: { select: { fullName: true, phone: true } },
+          },
         })
       : [];
     const wholeHostels = access.restricted
@@ -262,6 +290,475 @@ export async function getHostelWorkspace(raw: unknown) {
       },
       select: { allocationId: true },
     });
+
+    // Staff directory with HR attendance & leave context
+    const staffUserIds = [...new Set(staffAssignments.map((a) => a.userId))];
+    const staffLinks = staffUserIds.length
+      ? await tx.employeeAccountLink.findMany({
+          where: { schoolId: s.schoolId, userId: { in: staffUserIds }, status: "ACTIVE" },
+          include: {
+            employee: {
+              select: {
+                id: true,
+                employeeCode: true,
+                displayName: true,
+                personalPhone: true,
+                currentDesignation: { select: { name: true } },
+              },
+            },
+          },
+        })
+      : [];
+    const staffEmployeeIds = staffLinks.map((l) => l.employee.id);
+    const todayDateOnly = day(new Date().toISOString().slice(0, 10));
+    const [staffAttendanceToday, staffApprovedLeaves] = staffEmployeeIds.length
+      ? await Promise.all([
+          tx.employeeDailyAttendance.findMany({
+            where: {
+              schoolId: s.schoolId,
+              employeeId: { in: staffEmployeeIds },
+              attendanceDate: todayDateOnly,
+            },
+            select: { employeeId: true, status: true },
+          }),
+          tx.leaveApplication.findMany({
+            where: {
+              schoolId: s.schoolId,
+              employeeId: { in: staffEmployeeIds },
+              status: "APPROVED",
+              startDate: { lte: todayDateOnly },
+              endDate: { gte: todayDateOnly },
+            },
+            select: { employeeId: true },
+          }),
+        ])
+      : [[], []];
+
+    const staffDirectory = staffAssignments.map((assignment) => {
+      const link = staffLinks.find((l) => l.userId === assignment.userId);
+      const emp = link?.employee;
+      const att = emp ? staffAttendanceToday.find((a) => a.employeeId === emp.id) : null;
+      const onLeave = emp ? staffApprovedLeaves.some((l) => l.employeeId === emp.id) : false;
+      return {
+        userId: assignment.userId,
+        employeeId: emp?.id ?? null,
+        employeeCode: emp?.employeeCode ?? null,
+        displayName: emp?.displayName ?? `Staff ${assignment.userId.slice(0, 8)}`,
+        designation: emp?.currentDesignation?.name ?? null,
+        phone: emp?.personalPhone ?? null,
+        hostelId: assignment.hostelId,
+        buildingId: assignment.buildingId,
+        floorId: assignment.floorId,
+        attendanceToday: att?.status ?? (onLeave ? "ON_LEAVE" : null),
+        onApprovedLeave: onLeave,
+      };
+    });
+
+    // Warden & school branding profile + personal HR summary
+    const [schoolRow, branchRow, currentSessionRow, selfEmpLink] = await Promise.all([
+      tx.school.findFirst({
+        where: { id: s.schoolId },
+        select: {
+          name: true,
+          schoolCode: true,
+          profile: { select: { legalName: true, logoAssetId: true } },
+        },
+      }),
+      selectedHostel?.branchId || s.branchId
+        ? tx.branch.findFirst({
+            where: { id: (selectedHostel?.branchId ?? s.branchId)!, schoolId: s.schoolId },
+            select: { name: true },
+          })
+        : Promise.resolve(null),
+      tx.academicSession.findFirst({
+        where: { schoolId: s.schoolId, isCurrent: true },
+        select: { name: true },
+      }),
+      tx.employeeAccountLink.findFirst({
+        where: { schoolId: s.schoolId, userId: s.actor.userId, status: "ACTIVE" },
+        include: {
+          employee: {
+            select: {
+              id: true,
+              employeeCode: true,
+              displayName: true,
+              photoAssetId: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    const selfEmployee = selfEmpLink?.employee ?? null;
+    const [selfAttendance, selfLeaveBalances] = selfEmployee
+      ? await Promise.all([
+          tx.employeeDailyAttendance.findFirst({
+            where: {
+              schoolId: s.schoolId,
+              employeeId: selfEmployee.id,
+              attendanceDate: todayDateOnly,
+            },
+            select: { status: true, firstCheckInAt: true, lastCheckOutAt: true },
+          }),
+          tx.leaveBalance.findMany({
+            where: { schoolId: s.schoolId, employeeId: selfEmployee.id },
+            include: { leaveType: { select: { code: true, name: true } } },
+            take: 10,
+          }),
+        ])
+      : [null, []];
+
+    const wardenProfile = {
+      employeeId: selfEmployee?.id ?? null,
+      employeeCode: selfEmployee?.employeeCode ?? null,
+      displayName: selfEmployee?.displayName ?? "Hostel Warden",
+      photoAssetId: selfEmployee?.photoAssetId ?? null,
+      schoolName: schoolRow?.name ?? "School",
+      schoolShortName: schoolRow?.profile?.legalName ?? null,
+      schoolCode: schoolRow?.schoolCode ?? "",
+      schoolLogoUrl: schoolRow?.profile?.logoAssetId
+        ? `/api/v1/school/files/${schoolRow.profile.logoAssetId}`
+        : null,
+      branchName: branchRow?.name ?? null,
+      academicSessionName: currentSessionRow?.name ?? null,
+    };
+
+    // Attendance history summary (last 14 days for selected hostel)
+    const twoWeeksAgo = new Date(date.getTime() - 13 * 86_400_000);
+    const historyObs = permissions.includes("hostel.mark_attendance") && hostelIds.length
+      ? await tx.hostelSessionObservation.findMany({
+          where: {
+            schoolId: s.schoolId,
+            hostelId: { in: hostelIds },
+            attendanceDate: { gte: twoWeeksAgo, lte: date },
+          },
+          select: { attendanceDate: true, session: true, status: true, locked: true },
+          take: 2000,
+        })
+      : [];
+    const historyBuckets = new Map<
+      string,
+      {
+        date: string;
+        session: string;
+        total: number;
+        present: number;
+        absent: number;
+        onLeave: number;
+        outpass: number;
+        pending: number;
+        locked: boolean;
+      }
+    >();
+    for (const row of historyObs) {
+      const d = row.attendanceDate.toISOString().slice(0, 10);
+      const key = `${d}:${row.session}`;
+      const bucket = historyBuckets.get(key) ?? {
+        date: d,
+        session: row.session,
+        total: 0,
+        present: 0,
+        absent: 0,
+        onLeave: 0,
+        outpass: 0,
+        pending: 0,
+        locked: false,
+      };
+      bucket.total += 1;
+      if (row.status === "PRESENT") bucket.present += 1;
+      else if (row.status === "ABSENT") bucket.absent += 1;
+      else if (row.status === "ON_LEAVE") bucket.onLeave += 1;
+      else if (row.status === "OUTPASS_ACTIVE") bucket.outpass += 1;
+      else bucket.pending += 1;
+      if (row.locked) bucket.locked = true;
+      historyBuckets.set(key, bucket);
+    }
+    const attendanceHistory = [...historyBuckets.values()].sort((a, b) =>
+      `${b.date}:${b.session}`.localeCompare(`${a.date}:${a.session}`),
+    );
+
+    // Hostel in-app notifications for signed-in staff
+    const hostelNotifications = await tx.schoolNotification.findMany({
+      where: { schoolId: s.schoolId, recipientUserId: s.actor.userId, category: "hostel" },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+      select: {
+        id: true,
+        category: true,
+        severity: true,
+        title: true,
+        body: true,
+        createdAt: true,
+        readAt: true,
+        actionHref: true,
+        entityId: true,
+      },
+    });
+
+    // Compute accurate Today Summary, Important Alerts & Mess Summary
+    const now = new Date();
+    const activeSession = input.session || "NIGHT";
+    const activeLeaveIds = new Set(
+      leaves
+        .filter(
+          (l) =>
+            l.status === "APPROVED" &&
+            l.guardianAuthorizedAt &&
+            l.departureAt <= now &&
+            l.returnBy > now,
+        )
+        .map((l) => l.allocationId),
+    );
+    const releasedPasses = passes.filter((p) => p.status === "RELEASED");
+    const activeOutpassLeaveIds = new Set(releasedPasses.map((p) => p.leaveRequestId));
+    const activeOutpassAllocIds = new Set(
+      leaves.filter((l) => activeOutpassLeaveIds.has(l.id)).map((l) => l.allocationId),
+    );
+    const overduePasses = releasedPasses.filter((p) => p.validUntil < now);
+    const overdueAllocIds = new Set(
+      leaves
+        .filter((l) => overduePasses.some((p) => p.leaveRequestId === l.id))
+        .map((l) => l.allocationId),
+    );
+    const returnedTodayCount = passes.filter(
+      (p) => p.status === "RETURNED" && p.returnedAt && p.returnedAt.toISOString().slice(0, 10) === date.toISOString().slice(0, 10),
+    ).length;
+
+    let confirmedPresent = 0;
+    let onApprovedLeave = 0;
+    let activeOutpass = 0;
+    let unresolvedAbsences = 0;
+    let pendingAttendance = 0;
+    for (const a of allocations) {
+      const obs = observations.find((o) => o.allocationId === a.id && o.session === activeSession);
+      const state = computeStudentPresenceState({
+        observationStatus: obs?.status,
+        hasActiveLeave: activeLeaveIds.has(a.id),
+        hasActiveOutpass: activeOutpassAllocIds.has(a.id),
+        hasOverdueReturn: overdueAllocIds.has(a.id),
+      });
+      if (state === "PRESENT") confirmedPresent += 1;
+      else if (state === "ON_LEAVE") onApprovedLeave += 1;
+      else if (state === "OUTPASS_ACTIVE") activeOutpass += 1;
+      else if (state === "EXCEPTION") unresolvedAbsences += 1;
+      else pendingAttendance += 1;
+    }
+
+    const openRecords = await tx.hostelWorkspaceRecord.findMany({
+      where: {
+        schoolId: s.schoolId,
+        hostelId: { in: hostelIds },
+        status: { notIn: ["CLOSED", "COMPLETED", "RESOLVED", "REJECTED", "CLEARED", "CHECKED_OUT", "RETURNED"] },
+      },
+      select: { id: true, kind: true, status: true, priority: true, assignedUserId: true },
+      take: 300,
+    });
+
+    const pendingLeaves = leaves.filter((l) => l.status === "PENDING").length;
+    const pendingParentConsent = leaves.filter((l) => l.status === "PENDING" && !l.guardianAuthorizedAt).length;
+    const pendingOutpassesToIssue = leaves.filter(
+      (l) => l.status === "APPROVED" && !passes.some((p) => p.leaveRequestId === l.id),
+    ).length;
+    const unverifiedVisitors = openRecords.filter((r) => r.kind === "VISITOR" && r.status === "SUBMITTED").length;
+    const urgentMaintenance = openRecords.filter((r) => r.kind === "MAINTENANCE" && ["HIGH", "URGENT"].includes(r.priority)).length;
+    const openComplaints = openRecords.filter((r) => r.kind === "COMPLAINT").length;
+    const criticalComplaints = openRecords.filter((r) => r.kind === "COMPLAINT" && ["HIGH", "URGENT"].includes(r.priority)).length;
+    const activeEmergencies = openRecords.filter((r) => r.kind === "EMERGENCY").length;
+    const pendingWelfare = openRecords.filter((r) => ["WELFARE", "MEDICAL"].includes(r.kind)).length;
+    const pendingInspections = openRecords.filter((r) => r.kind === "INSPECTION").length;
+    const pendingExceptions = openRecords.filter((r) => r.kind === "EXCEPTION").length;
+    const pendingMaintenance = openRecords.filter((r) => r.kind === "MAINTENANCE").length;
+    const pendingVisitors = openRecords.filter((r) => r.kind === "VISITOR").length;
+    const pendingTransfers = openRecords.filter((r) => r.kind === "TRANSFER").length;
+    const roomsUnderMaintenance = rooms.filter((r) => r.status !== "ACTIVE").length;
+
+    const capacityConflicts = rooms.filter(
+      (r) => allocations.filter((a) => a.roomId === r.id).length > r.approvedOccupancy,
+    ).length;
+
+    const importantAlerts: HostelAlertItem[] = [];
+    if (activeEmergencies > 0) {
+      importantAlerts.push({
+        id: "alert-emergency",
+        code: "EMERGENCY_ACTIVE",
+        severity: "CRITICAL",
+        titleEn: "Active Emergency Report",
+        titleHi: "सक्रिय आपातकाल रिपोर्ट",
+        detailEn: `${activeEmergencies} active emergency alert(s) require immediate verification.`,
+        detailHi: `${activeEmergencies} सक्रिय आपातकाल सूचनाओं की तुरंत जाँच आवश्यक है।`,
+        targetTab: "more",
+        targetScreen: "/(roles)/hostel-emergency",
+        count: activeEmergencies,
+      });
+    }
+    if (overduePasses.length > 0) {
+      importantAlerts.push({
+        id: "alert-overdue",
+        code: "OVERDUE_RETURN",
+        severity: "CRITICAL",
+        titleEn: "Student Return Overdue",
+        titleHi: "विद्यार्थी वापसी में देरी",
+        detailEn: `${overduePasses.length} resident(s) have not returned within outpass validity.`,
+        detailHi: `${overduePasses.length} विद्यार्थी निर्धारित समय पर वापस नहीं लौटे हैं।`,
+        targetTab: "attendance",
+        targetScreen: "/(roles)/hostel-exceptions",
+        filterKey: "OVERDUE",
+        count: overduePasses.length,
+      });
+    }
+    if (unresolvedAbsences > 0 || pendingExceptions > 0) {
+      importantAlerts.push({
+        id: "alert-absence",
+        code: "ATTENDANCE_EXCEPTION",
+        severity: "HIGH",
+        titleEn: "Unresolved Attendance Exceptions",
+        titleHi: "अनसुलझे उपस्थिति अपवाद",
+        detailEn: `${unresolvedAbsences + pendingExceptions} resident exception(s) require follow-up.`,
+        detailHi: `${unresolvedAbsences + pendingExceptions} उपस्थिति अपवादों पर अनुवर्ती आवश्यक है।`,
+        targetTab: "attendance",
+        targetScreen: "/(roles)/hostel-exceptions",
+        count: unresolvedAbsences + pendingExceptions,
+      });
+    }
+    if (pendingAttendance > 0) {
+      importantAlerts.push({
+        id: "alert-missing-rollcall",
+        code: "MISSING_ATTENDANCE",
+        severity: "MEDIUM",
+        titleEn: `${activeSession} Attendance Pending`,
+        titleHi: "उपस्थिति दर्ज करना बाकी",
+        detailEn: `${pendingAttendance} resident(s) pending verification for ${activeSession.toLowerCase()} roll call.`,
+        detailHi: `${pendingAttendance} निवासियों की उपस्थिति अभी दर्ज नहीं हुई है।`,
+        targetTab: "attendance",
+        targetScreen: "/(roles)/hostel-night-rollcall",
+        count: pendingAttendance,
+      });
+    }
+    if (unverifiedVisitors > 0) {
+      importantAlerts.push({
+        id: "alert-visitor",
+        code: "UNVERIFIED_VISITOR",
+        severity: "MEDIUM",
+        titleEn: "Unverified Visitors Awaiting Check-in",
+        titleHi: "असत्यापित आगंतुक प्रतीक्षित",
+        detailEn: `${unverifiedVisitors} visitor request(s) require identity check.`,
+        detailHi: `${unverifiedVisitors} आगंतुक अनुरोध पहचान सत्यापन की प्रतीक्षा में हैं।`,
+        targetTab: "requests",
+        targetScreen: "/(roles)/hostel-visitors",
+        count: unverifiedVisitors,
+      });
+    }
+    if (pendingParentConsent > 0) {
+      importantAlerts.push({
+        id: "alert-parent-consent",
+        code: "PENDING_GUARDIAN_CONSENT",
+        severity: "INFO",
+        titleEn: "Pending Guardian Confirmations",
+        titleHi: "अभिभावक सहमति लंबित",
+        detailEn: `${pendingParentConsent} leave request(s) awaiting parent consent.`,
+        detailHi: `${pendingParentConsent} छुट्टी अनुरोध अभिभावक सहमति की प्रतीक्षा में हैं।`,
+        targetTab: "requests",
+        targetScreen: "/(roles)/hostel-requests",
+        count: pendingParentConsent,
+      });
+    }
+    if (capacityConflicts > 0) {
+      importantAlerts.push({
+        id: "alert-capacity",
+        code: "CAPACITY_CONFLICT",
+        severity: "HIGH",
+        titleEn: "Room Capacity Conflict",
+        titleHi: "कमरा क्षमता विवाद",
+        detailEn: `${capacityConflicts} room(s) exceed approved occupancy.`,
+        detailHi: `${capacityConflicts} कमरों में स्वीकृत क्षमता से अधिक आवंटन है।`,
+        targetTab: "hostel",
+        targetScreen: "/(roles)/hostel-rooms",
+        count: capacityConflicts,
+      });
+    }
+    if (urgentMaintenance > 0) {
+      importantAlerts.push({
+        id: "alert-maintenance",
+        code: "URGENT_MAINTENANCE",
+        severity: "HIGH",
+        titleEn: "Urgent Maintenance Issues",
+        titleHi: "अत्यावश्यक रखरखाव समस्याएँ",
+        detailEn: `${urgentMaintenance} urgent repair ticket(s) open.`,
+        detailHi: `${urgentMaintenance} अत्यावश्यक मरम्मत टिकट खुले हैं।`,
+        targetTab: "requests",
+        targetScreen: "/(roles)/hostel-maintenance",
+        count: urgentMaintenance,
+      });
+    }
+    if (pendingWelfare > 0) {
+      importantAlerts.push({
+        id: "alert-welfare",
+        code: "PENDING_WELFARE",
+        severity: "MEDIUM",
+        titleEn: "Pending Welfare Follow-ups",
+        titleHi: "कल्याण अनुवर्ती लंबित",
+        detailEn: `${pendingWelfare} authorized welfare follow-up(s) active.`,
+        detailHi: `${pendingWelfare} विद्यार्थी कल्याण अनुवर्ती सक्रिय हैं।`,
+        targetTab: "more",
+        targetScreen: "/(roles)/hostel-welfare",
+        count: pendingWelfare,
+      });
+    }
+    if (criticalComplaints > 0) {
+      importantAlerts.push({
+        id: "alert-complaints",
+        code: "CRITICAL_COMPLAINT",
+        severity: "HIGH",
+        titleEn: "Unresolved Critical Complaints",
+        titleHi: "गंभीर शिकायतें लंबित",
+        detailEn: `${criticalComplaints} high/urgent complaint(s) require action.`,
+        detailHi: `${criticalComplaints} गंभीर शिकायतों पर कार्रवाई बाकी है।`,
+        targetTab: "requests",
+        targetScreen: "/(roles)/hostel-complaints",
+        count: criticalComplaints,
+      });
+    }
+
+    const messExclusions = openRecords.filter((r) => r.kind === "MESS_ENROLLMENT" && r.status === "SUBMITTED").length;
+    const messForecast = computeMessMealForecast({
+      totalEnrolledStudents: allocations.length,
+      studentsOnApprovedLeave: onApprovedLeave,
+      studentsOnActiveOutpass: activeOutpass,
+      temporaryExclusions: messExclusions,
+    });
+    const pendingMessComplaints = openRecords.filter(
+      (r) => r.kind === "COMPLAINT",
+    ).length;
+
+    const studentDetails = allocations.map((a) => {
+      const st = students.find((row) => row.id === a.studentId);
+      const enr = currentEnrollments.find(
+        (e) => e.studentId === a.studentId && e.academicSessionId === a.academicSessionId,
+      );
+      const guardians = guardianRelationships
+        .filter((g) => g.studentId === a.studentId)
+        .map((g) => ({
+          relationshipId: g.id,
+          fullName: g.guardian.fullName,
+          relationshipType: g.relationshipType,
+          phone: g.guardian.phone ?? null,
+          isPrimary: g.isPrimaryContact,
+          isAuthorizedPickup: g.isAuthorizedPickup,
+        }));
+      return {
+        studentId: a.studentId,
+        firstName: st?.firstName ?? "",
+        lastName: st?.lastName ?? "",
+        displayName: st?.preferredDisplayName ?? `${st?.firstName ?? ""} ${st?.lastName ?? ""}`.trim(),
+        admissionNumber: st?.admissionNumber ?? "",
+        className: enr?.className ?? null,
+        sectionName: enr?.sectionName ?? null,
+        gender: st?.gender ?? null,
+        photoAssetId: st?.photoAssetId ?? null,
+        guardians,
+      };
+    });
+
     return {
       hostels: access.hostels,
       rooms,
@@ -284,11 +781,69 @@ export async function getHostelWorkspace(raw: unknown) {
       nextCursor: records.length > input.limit ? page.at(-1)!.id : null,
       asOf: new Date().toISOString(),
       assignments: staffAssignments,
-      guardians: guardianRelationships.map((g) => ({
-        id: g.id,
-        studentId: g.studentId,
-        name: g.guardian.fullName,
+      guardians: guardianRelationships
+        .filter((g) => g.isAuthorizedPickup)
+        .map((g) => ({
+          id: g.id,
+          studentId: g.studentId,
+          name: g.guardian.fullName,
+        })),
+      wardenProfile,
+      staffDirectory,
+      studentDetails,
+      todaySummary: {
+        totalResidents: allocations.length,
+        totalBuildings: buildings.length,
+        totalFloors: floors.length,
+        totalRooms: rooms.length,
+        roomsUnderMaintenance,
+        confirmedPresent,
+        onApprovedLeave,
+        activeOutpass,
+        temporarilyOutside: releasedPasses.length,
+        returnedToday: returnedTodayCount,
+        expectedArrivals: allocations.filter((a) => !checkedIn.some((c) => c.allocationId === a.id)).length,
+        pendingAttendance,
+        unresolvedAbsences,
+        requiringFollowUp: overduePasses.length + unresolvedAbsences + pendingExceptions,
+        pendingLeaves,
+        pendingParentConsent,
+        pendingOutpassesToIssue,
+        pendingTransfers,
+        pendingVisitors,
+        pendingMaintenance,
+        openComplaints,
+        pendingInspections,
+      },
+      importantAlerts,
+      messSummary: {
+        enrolledCount: allocations.length,
+        approvedLeaveCount: onApprovedLeave,
+        activeOutpassCount: activeOutpass,
+        temporaryExclusions: messExclusions,
+        expectedMealCount: messForecast.expectedMealCount,
+        pendingMessComplaints,
+      },
+      attendanceHistory,
+      hostelNotifications: hostelNotifications.map((n) => ({
+        ...n,
+        createdAt: n.createdAt.toISOString(),
+        readAt: n.readAt ? n.readAt.toISOString() : null,
       })),
+      employeeSelfSummary: selfEmployee
+        ? {
+            attendanceToday: selfAttendance?.status ?? null,
+            firstCheckInAt: selfAttendance?.firstCheckInAt?.toISOString() ?? null,
+            lastCheckOutAt: selfAttendance?.lastCheckOutAt?.toISOString() ?? null,
+            leaveBalances: selfLeaveBalances.map((lb) => ({
+              id: lb.id,
+              code: lb.leaveType.code,
+              name: lb.leaveType.name,
+              availableDays: Math.round(lb.availableHundredths / 10) / 10,
+            })),
+            pendingTasksCount: openRecords.filter((r) => r.assignedUserId === s.actor.userId).length,
+          }
+        : null,
     };
   });
 }
@@ -392,14 +947,23 @@ export async function createHostelWorkspaceRecord(raw: unknown) {
       input.kind === "EMERGENCY" || (input.kind === "COMPLAINT" && input.concernsAssignedWarden);
     const assignedDuty =
       (input.kind === "DUTY" || input.kind === "HANDOVER") && input.assignedUserId;
-    if (immediateEscalation || assignedDuty) {
+    const isStaffNotice = input.kind === "NOTICE" || input.kind === "WELFARE";
+    if (immediateEscalation || assignedDuty || isStaffNotice) {
+      const noticeStaffIds = isStaffNotice
+        ? (
+            await tx.hostelStaffAssignment.findMany({
+              where: { schoolId: s.schoolId, hostelId: input.hostelId, active: true },
+              select: { userId: true },
+            })
+          ).map((a) => a.userId)
+        : [];
       const queued = await queueHostelInAppNotice(tx, {
         schoolId: s.schoolId,
         branchId: access.hostels.find((hostel) => hostel.id === input.hostelId)!.branchId,
         entityId: record.id,
         event: input.kind.toLowerCase(),
         audience: immediateEscalation ? "administrators" : "staff",
-        userIds: assignedDuty ? [assignedDuty] : [],
+        userIds: assignedDuty ? [assignedDuty] : noticeStaffIds,
         urgent: input.kind === "EMERGENCY",
       });
       if (queued > 0)
@@ -571,7 +1135,7 @@ export async function saveHostelSession(raw: unknown) {
             returnBy: { gte: date },
           },
         });
-        if (!leave) fail("No approved leave exists for this attendance date.");
+        if (!leave) return fail("No approved leave exists for this attendance date.");
         if (
           observation.status === "OUTPASS_ACTIVE" &&
           !(await tx.hostelGatePass.findFirst({
@@ -855,6 +1419,19 @@ export async function returnTemporaryHostelTransfer(raw: unknown) {
   });
 }
 
+const facilityStatus = {
+  ACTIVE: "ACTIVE",
+  MAINTENANCE: "UNDER_MAINTENANCE",
+  INACTIVE: "CLOSED",
+} as const;
+
+const bedAvailability = {
+  AVAILABLE: "AVAILABLE",
+  RESERVED: "RESERVED",
+  MAINTENANCE: "UNDER_MAINTENANCE",
+  INACTIVE: "OUT_OF_SERVICE",
+} as const;
+
 export async function manageHostelFacility(action: string, raw: unknown) {
   return runOperationsTransaction("hostel.manage_rooms", async (tx, s) => {
     if (action === "building") {
@@ -870,6 +1447,7 @@ export async function manageHostelFacility(action: string, raw: unknown) {
       const result = await tx.hostelBuilding.create({
         data: {
           ...input,
+          status: facilityStatus[input.status],
           schoolId: s.schoolId,
           branchId: access.hostels.find((h) => h.id === input.hostelId)!.branchId,
         },
@@ -901,6 +1479,7 @@ export async function manageHostelFacility(action: string, raw: unknown) {
       const result = await tx.hostelFloor.create({
         data: {
           ...input,
+          status: facilityStatus[input.status],
           schoolId: s.schoolId,
           branchId: access.hostels.find((h) => h.id === input.hostelId)!.branchId,
         },
@@ -962,7 +1541,7 @@ export async function manageHostelFacility(action: string, raw: unknown) {
         fail("This bed is reserved for a temporary transfer return.");
       const result = await tx.hostelBed.update({
         where: { id: bed.id },
-        data: { status: input.status },
+        data: { status: bedAvailability[input.status] },
       });
       await audit(tx, s, "HOSTEL_BED_STATUS_CHANGED", result.id);
       return result;
@@ -972,6 +1551,10 @@ export async function manageHostelFacility(action: string, raw: unknown) {
         id: z.string().uuid(),
         status: z.enum(["ACTIVE", "MAINTENANCE", "INACTIVE"]),
         name: z.string().min(1).max(100).optional(),
+        sortOrder: z.number().int().min(-5).max(50).optional(),
+        roomType: z.string().trim().min(2).max(32).optional(),
+        facilities: z.array(z.string().trim().min(1).max(60)).max(25).optional(),
+        approvedOccupancy: z.number().int().min(1).max(100).optional(),
         reason: z.string().min(3).max(400),
       })
       .strict()
@@ -1008,20 +1591,47 @@ export async function manageHostelFacility(action: string, raw: unknown) {
       }))
     )
       fail("Transfer active residents before closing this facility.");
+    if (action === "room-update" && input.approvedOccupancy !== undefined) {
+      const currentActive = await tx.hostelAllocation.count({
+        where: { schoolId: s.schoolId, roomId: entity.id, status: "ACTIVE" },
+      });
+      if (input.approvedOccupancy < currentActive) {
+        fail("Approved occupancy cannot be lower than currently active residents.");
+      }
+      const hostel = access.hostels.find((h) => h.id === entity.hostelId);
+      const totals = await tx.hostelRoom.aggregate({
+        where: { schoolId: s.schoolId, hostelId: entity.hostelId, id: { not: entity.id } },
+        _sum: { approvedOccupancy: true },
+      });
+      if (hostel && (totals._sum.approvedOccupancy ?? 0) + input.approvedOccupancy > hostel.approvedCapacity) {
+        fail("Room occupancy would exceed this hostel's approved capacity.", "HOSTEL_CAPACITY_EXCEEDED");
+      }
+    }
     const result =
       action === "building-update"
         ? await tx.hostelBuilding.update({
             where: { id: entity.id },
-            data: { status: input.status, ...(input.name ? { name: input.name } : {}) },
+            data: { status: facilityStatus[input.status], ...(input.name ? { name: input.name } : {}) },
           })
         : action === "floor-update"
           ? await tx.hostelFloor.update({
               where: { id: entity.id },
-              data: { status: input.status, ...(input.name ? { name: input.name } : {}) },
+              data: {
+                status: facilityStatus[input.status],
+                ...(input.name ? { name: input.name } : {}),
+                ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
+              },
             })
           : await tx.hostelRoom.update({
               where: { id: entity.id },
-              data: { status: input.status },
+              data: {
+                status: facilityStatus[input.status],
+                ...(input.roomType ? { roomType: input.roomType } : {}),
+                ...(input.facilities ? { facilities: input.facilities } : {}),
+                ...(input.approvedOccupancy !== undefined
+                  ? { approvedOccupancy: input.approvedOccupancy }
+                  : {}),
+              },
             });
     await audit(tx, s, "HOSTEL_FACILITY_UPDATED", entity.id);
     return result;
@@ -1065,7 +1675,29 @@ export async function resolveHostelStudentCard(raw: unknown) {
         "CARD_NOT_AUTHORIZED",
         403,
       );
-    return { allocationId: a!.id, studentId: a!.studentId };
+    const [student, room, bed] = await Promise.all([
+      tx.student.findFirst({
+        where: { id: a!.studentId, schoolId: s.schoolId },
+        select: { preferredDisplayName: true, admissionNumber: true },
+      }),
+      tx.hostelRoom.findFirst({
+        where: { id: a!.roomId, schoolId: s.schoolId },
+        select: { roomNumber: true, buildingName: true },
+      }),
+      tx.hostelBed.findFirst({
+        where: { id: a!.bedId, schoolId: s.schoolId },
+        select: { code: true },
+      }),
+    ]);
+    return {
+      allocationId: a!.id,
+      studentId: a!.studentId,
+      displayName: student?.preferredDisplayName ?? null,
+      admissionNumber: student?.admissionNumber ?? null,
+      roomNumber: room?.roomNumber ?? null,
+      buildingName: room?.buildingName ?? null,
+      bedCode: bed?.code ?? null,
+    };
   });
 }
 

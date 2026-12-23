@@ -1,4 +1,5 @@
 import type { HostelRecordKind } from "./workspace";
+
 export const hostelModules: {
   kind: HostelRecordKind;
   en: string;
@@ -58,6 +59,7 @@ export const hostelModules: {
     student: true,
   },
 ];
+
 export const hostelLabels: Record<string, [string, string]> = {
   home: ["Home", "होम"],
   hostel: ["Hostel", "छात्रावास"],
@@ -69,10 +71,13 @@ export const hostelLabels: Record<string, [string, string]> = {
   RESERVED: ["Reserved", "आरक्षित"],
   MAINTENANCE: ["Maintenance", "रखरखाव"],
   INACTIVE: ["Inactive", "निष्क्रिय"],
+  ACTIVE: ["Active", "सक्रिय"],
   PRESENT: ["Present", "उपस्थित"],
   ABSENT: ["Absent", "अनुपस्थित"],
   ON_LEAVE: ["Approved leave", "स्वीकृत छुट्टी"],
   OUTPASS_ACTIVE: ["Active outpass", "सक्रिय अनुमति"],
+  EXCEPTION: ["Attendance exception", "उपस्थिति अपवाद"],
+  PENDING: ["Attendance pending", "उपस्थिति बाकी"],
   UNKNOWN: ["Verification pending", "सत्यापन बाकी"],
   MORNING: ["Morning", "सुबह"],
   AFTERNOON: ["Afternoon", "दोपहर"],
@@ -84,6 +89,7 @@ export const hostelLabels: Record<string, [string, string]> = {
   ACKNOWLEDGED: ["Acknowledged", "प्राप्ति की पुष्टि"],
   ASSIGNED: ["Assigned", "सौंपा गया"],
   IN_PROGRESS: ["In progress", "कार्य जारी"],
+  AWAITING_MATERIAL: ["Awaiting material", "सामग्री प्रतीक्षित"],
   COMPLETED: ["Completed", "पूर्ण"],
   RESOLVED: ["Resolved", "समाधान हुआ"],
   CLOSED: ["Closed", "बंद"],
@@ -93,11 +99,16 @@ export const hostelLabels: Record<string, [string, string]> = {
   PUBLISHED: ["Published", "प्रकाशित"],
   CHECKED_IN: ["Checked in", "प्रवेश दर्ज"],
   CHECKED_OUT: ["Checked out", "प्रस्थान दर्ज"],
+  RELEASED: ["Checked out", "बाहर प्रस्थान दर्ज"],
+  RETURNED: ["Returned", "वापसी दर्ज"],
+  EXPIRED: ["Expired", "समाप्त"],
+  CANCELLED: ["Cancelled", "रद्द"],
   ESCALATED: ["Escalated", "उच्च अधिकारी को भेजा"],
   CLEARED: ["Cleared", "स्वीकृत"],
   ACKNOWLEDGE: ["Acknowledge", "प्राप्ति की पुष्टि करें"],
   ASSIGN: ["Assign", "सौंपें"],
   START: ["Start work", "काम शुरू करें"],
+  WAIT_MATERIAL: ["Await material", "सामग्री प्रतीक्षा"],
   COMPLETE: ["Complete", "पूर्ण करें"],
   RESOLVE: ["Resolve", "समाधान दर्ज करें"],
   CLOSE: ["Close", "बंद करें"],
@@ -115,18 +126,123 @@ export const hostelLabels: Record<string, [string, string]> = {
   HIGH: ["High", "उच्च"],
   URGENT: ["Urgent", "अत्यावश्यक"],
   BREAKFAST: ["Breakfast", "नाश्ता"],
+  MID_MORNING: ["Mid-morning snack", "पूर्वाह्न नाश्ता"],
   LUNCH: ["Lunch", "दोपहर का भोजन"],
   EVENING_SNACK: ["Evening snack", "शाम का नाश्ता"],
   DINNER: ["Dinner", "रात्रि भोजन"],
+  WEEKEND: ["Weekend", "सप्ताहांत"],
+  SINGLE: ["Single room", "एकल कमरा"],
+  DOUBLE_SHARING: ["Double sharing", "दो बिस्तर कमरा"],
+  TRIPLE_SHARING: ["Triple sharing", "तीन बिस्तर कमरा"],
+  MULTI_SHARING: ["Multi-sharing", "बहु-साझा कमरा"],
+  DORMITORY: ["Dormitory", "शयनकक्ष"],
+  SPECIAL_ACCOMMODATION: ["Special accommodation", "विशेष आवास"],
+  STANDARD: ["Standard room", "मानक कमरा"],
+  BED_CHANGE: ["Bed change", "बिस्तर बदलना"],
+  ROOM_CHANGE: ["Room change", "कमरा बदलना"],
+  FLOOR_CHANGE: ["Floor change", "मंजिल बदलना"],
+  BUILDING_CHANGE: ["Building change", "भवन बदलना"],
+  TEMPORARY_ACCOMMODATION: ["Temporary accommodation", "अस्थायी आवास"],
+  MAINTENANCE_TRANSFER: ["Maintenance transfer", "रखरखाव स्थानांतरण"],
 };
+
 export function hostelLabel(key: string, language: string) {
   return hostelLabels[key]?.[language === "hi" ? 1 : 0] ?? key;
 }
 
+export type HostelAlertItem = {
+  id: string;
+  code: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "INFO";
+  titleEn: string;
+  titleHi: string;
+  detailEn: string;
+  detailHi: string;
+  targetTab: "home" | "hostel" | "attendance" | "requests" | "more";
+  targetScreen: string;
+  filterKey?: string;
+  count: number;
+};
+
+export type HostelTodaySummary = {
+  totalResidents: number;
+  totalBuildings: number;
+  totalFloors: number;
+  totalRooms: number;
+  roomsUnderMaintenance: number;
+  confirmedPresent: number;
+  onApprovedLeave: number;
+  activeOutpass: number;
+  temporarilyOutside: number;
+  returnedToday: number;
+  expectedArrivals: number;
+  pendingAttendance: number;
+  unresolvedAbsences: number;
+  requiringFollowUp: number;
+  pendingLeaves: number;
+  pendingParentConsent: number;
+  pendingOutpassesToIssue: number;
+  pendingTransfers: number;
+  pendingVisitors: number;
+  pendingMaintenance: number;
+  openComplaints: number;
+  pendingInspections: number;
+};
+
+export type HostelStaffDirectoryEntry = {
+  userId: string;
+  employeeId: string | null;
+  employeeCode: string | null;
+  displayName: string;
+  designation: string | null;
+  phone: string | null;
+  hostelId: string;
+  buildingId: string | null;
+  floorId: string | null;
+  attendanceToday: string | null;
+  onApprovedLeave: boolean;
+};
+
+export type HostelStudentDetail = {
+  studentId: string;
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  admissionNumber: string;
+  className: string | null;
+  sectionName: string | null;
+  gender: string | null;
+  photoAssetId: string | null;
+  guardians: {
+    relationshipId: string;
+    fullName: string;
+    relationshipType: string;
+    phone: string | null;
+    isPrimary: boolean;
+    isAuthorizedPickup: boolean;
+  }[];
+};
+
 export type HostelWorkspaceData = {
-  hostels: { id: string; name: string; branchId: string | null; code: string }[];
+  hostels: {
+    id: string;
+    name: string;
+    branchId: string | null;
+    code: string;
+    accommodationCategory?: string;
+    genderPolicy?: string;
+    approvedCapacity?: number;
+    status?: string;
+  }[];
   buildings: { id: string; hostelId: string; name: string; code: string; status: string }[];
-  floors: { id: string; hostelId: string; buildingId: string; name: string; status: string }[];
+  floors: {
+    id: string;
+    hostelId: string;
+    buildingId: string;
+    name: string;
+    sortOrder?: number;
+    status: string;
+  }[];
   rooms: {
     id: string;
     hostelId: string;
@@ -135,6 +251,8 @@ export type HostelWorkspaceData = {
     roomNumber: string;
     buildingName: string;
     floorName: string | null;
+    roomType?: string;
+    facilities?: string[];
     approvedOccupancy: number;
     status: string;
   }[];
@@ -162,6 +280,7 @@ export type HostelWorkspaceData = {
     destination: string;
     departureAt: string;
     returnBy: string;
+    decisionReason?: string | null;
   }[];
   passes: {
     id: string;
@@ -169,6 +288,7 @@ export type HostelWorkspaceData = {
     passNumber: string;
     status: string;
     pickupPersonName: string;
+    purpose?: string;
     validUntil: string;
     releasedAt: string | null;
     returnedAt: string | null;
@@ -188,6 +308,7 @@ export type HostelWorkspaceData = {
     hostelId: string;
     roomId: string | null;
     studentId: string | null;
+    allocationId?: string | null;
     title: string;
     status: string;
     priority: string;
@@ -195,13 +316,17 @@ export type HostelWorkspaceData = {
     dueAt: string | null;
     assignedUserId: string | null;
     createdAt: string;
+    confidential?: boolean;
+    independentReview?: boolean;
     payload: {
       request?: {
         description?: string;
+        category?: string;
         data?: Record<string, unknown>;
         checklist?: { label: string; checked: boolean }[];
         isTemporary?: boolean;
       };
+      result?: Record<string, unknown>;
       notificationStatus?: string;
     };
   }[];
@@ -233,6 +358,59 @@ export type HostelWorkspaceData = {
     buildingId: string | null;
     floorId: string | null;
   }[];
+  wardenProfile?: {
+    employeeId: string | null;
+    employeeCode: string | null;
+    displayName: string;
+    photoAssetId: string | null;
+    schoolName: string;
+    schoolShortName: string | null;
+    schoolCode: string;
+    schoolLogoUrl: string | null;
+    branchName: string | null;
+    academicSessionName: string | null;
+  } | null;
+  staffDirectory?: HostelStaffDirectoryEntry[];
+  studentDetails?: HostelStudentDetail[];
+  todaySummary?: HostelTodaySummary;
+  importantAlerts?: HostelAlertItem[];
+  messSummary?: {
+    enrolledCount: number;
+    approvedLeaveCount: number;
+    activeOutpassCount: number;
+    temporaryExclusions: number;
+    expectedMealCount: number;
+    pendingMessComplaints: number;
+  };
+  attendanceHistory?: {
+    date: string;
+    session: string;
+    total: number;
+    present: number;
+    absent: number;
+    onLeave: number;
+    outpass: number;
+    pending: number;
+    locked: boolean;
+  }[];
+  hostelNotifications?: {
+    id: string;
+    category: string;
+    severity: string;
+    title: string;
+    body: string;
+    createdAt: string;
+    readAt: string | null;
+    actionHref: string | null;
+    entityId: string | null;
+  }[];
+  employeeSelfSummary?: {
+    attendanceToday: string | null;
+    firstCheckInAt: string | null;
+    lastCheckOutAt: string | null;
+    leaveBalances: { id: string; code: string; name: string; availableDays: number }[];
+    pendingTasksCount: number;
+  } | null;
 };
 
 export type HostelIntegrations = {
@@ -272,5 +450,11 @@ export type GuardianHostelOverview = {
         data?: { date?: string; meal?: string; servingTime?: string; allergens?: string };
       };
     };
+  }[];
+  attendanceSummary?: {
+    date: string;
+    session: string;
+    status: string;
+    remarks: string;
   }[];
 };

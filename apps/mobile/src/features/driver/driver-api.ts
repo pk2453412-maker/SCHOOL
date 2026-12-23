@@ -74,15 +74,22 @@ export interface DriverWorkspaceData {
     latitude: number | null;
     longitude: number | null;
   }>;
-  // Additive Phase 11 fields
+  // Additive Phase 11 & Phase 15+ fields
   driverProfile?: {
     employeeId: string;
     employeeCode: string;
     displayName: string;
     photoAssetId: string | null;
+    phone?: string | null;
+    officialEmail?: string | null;
+    joiningDate?: string | null;
+    employmentType?: string | null;
     schoolName: string;
     schoolCode: string | null;
     schoolLogoAssetId: string | null;
+    schoolPrimaryColor?: string | null;
+    schoolSecondaryColor?: string | null;
+    schoolPhone?: string | null;
     branchName: string | null;
     academicSessionName: string | null;
     verification?: {
@@ -487,4 +494,214 @@ export async function dispatchDriverActionWithOfflineFallback(
     }
     throw err;
   }
+}
+
+export interface DriverTripOperationsData {
+  departureCleared: boolean;
+  reconciled: boolean;
+  records: Array<{
+    id: string;
+    recordKey: string;
+    kind: string;
+    recordedAt: string;
+    payload: Record<string, unknown>;
+  }>;
+  guardians: Array<{
+    studentId: string;
+    relationshipId: string;
+    guardianName: string;
+    relationship: string;
+  }>;
+  verifiedRecipients: string[];
+}
+
+export function useDriverTripOperationsQuery(tripId: string | null | undefined) {
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useQuery<DriverTripOperationsData>({
+    queryKey: ["driver-trip-ops", schoolId, epoch, tripId],
+    queryFn: () =>
+      mobileApi.get<DriverTripOperationsData>(MOBILE_ENDPOINTS.driverTripOperations(tripId!)),
+    enabled: Boolean(schoolId && tripId),
+  });
+}
+
+export interface DriverProfileResponse {
+  profile: {
+    employeeId: string;
+    employeeCode: string;
+    displayName: string;
+    officialEmail: string | null;
+    personalEmail: string | null;
+    personalPhone: string | null;
+    joiningDate: string;
+    employmentType: string;
+    photoAssetId: string | null;
+    schoolName: string;
+    schoolCode: string | null;
+    branchName: string | null;
+    schoolEmergencyPhone: string | null;
+  };
+  verification: {
+    staffRole: string;
+    licenceNumber: string | null;
+    licenceCategory: string | null;
+    licenceExpiresAt: string | null;
+    schoolVerificationStatus: string;
+    medicalFitnessStatus: string;
+    medicalExpiresAt: string | null;
+    trainingCompleted: boolean;
+    trainingCompletedAt: string | null;
+    operationalNotes: string | null;
+  } | null;
+}
+
+export function useDriverProfileQuery() {
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useQuery<DriverProfileResponse>({
+    queryKey: ["driver-profile", schoolId, epoch],
+    queryFn: () => mobileApi.get<DriverProfileResponse>(MOBILE_ENDPOINTS.driverProfile),
+    enabled: Boolean(schoolId),
+  });
+}
+
+export function useUpdateDriverProfileMutation() {
+  const qc = useQueryClient();
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useMutation({
+    mutationFn: (input: {
+      personalPhone?: string;
+      personalEmail?: string;
+      emergencyContactNote?: string;
+    }) => mobileApi.patch(MOBILE_ENDPOINTS.driverProfile, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["driver-profile", schoolId, epoch] });
+      void qc.invalidateQueries({ queryKey: driverWorkspaceQueryKey(schoolId, epoch) });
+    },
+  });
+}
+
+export function useMarkDriverNotificationsReadMutation() {
+  const qc = useQueryClient();
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useMutation({
+    mutationFn: (input: { notificationId?: string; markAll?: boolean }) =>
+      mobileApi.post(MOBILE_ENDPOINTS.driverNotificationsRead, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: driverWorkspaceQueryKey(schoolId, epoch) });
+    },
+  });
+}
+
+export interface DriverLostFoundResponse {
+  items: Array<{
+    id: string;
+    tripId: string;
+    recordedAt: string;
+    payload: {
+      itemName?: string;
+      category?: string;
+      seatOrArea?: string | null;
+      description?: string;
+      photoFileAssetId?: string | null;
+      status?: string;
+    };
+  }>;
+}
+
+export function useDriverLostFoundQuery(tripId?: string) {
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useQuery<DriverLostFoundResponse>({
+    queryKey: ["driver-lost-found", schoolId, epoch, tripId ?? "all"],
+    queryFn: () =>
+      mobileApi.get<DriverLostFoundResponse>(
+        tripId
+          ? `${MOBILE_ENDPOINTS.driverLostFound}?tripId=${encodeURIComponent(tripId)}`
+          : MOBILE_ENDPOINTS.driverLostFound,
+      ),
+    enabled: Boolean(schoolId),
+  });
+}
+
+export function useReportDriverLostFoundMutation() {
+  const qc = useQueryClient();
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useMutation({
+    mutationFn: (input: {
+      tripId: string;
+      itemName: string;
+      category:
+        | "BOOK_STATIONERY"
+        | "UNIFORM_BAG"
+        | "ELECTRONICS"
+        | "ID_CARD_KEYS"
+        | "BOTTLE_LUNCHBOX"
+        | "OTHER";
+      seatOrArea?: string;
+      description: string;
+      photoFileAssetId?: string | null;
+      handedToDesk?: boolean;
+    }) =>
+      mobileApi.post(MOBILE_ENDPOINTS.driverLostFound, {
+        ...input,
+        idempotencyKey: createIdempotencyKey("drv_lf"),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["driver-lost-found", schoolId, epoch] });
+      void qc.invalidateQueries({ queryKey: driverWorkspaceQueryKey(schoolId, epoch) });
+    },
+  });
+}
+
+export interface DriverSafetyTrainingResponse {
+  guidelines: Array<{
+    id: string;
+    version: string;
+    titleEn: string;
+    titleHi: string;
+  }>;
+  verification: {
+    trainingCompleted: boolean;
+    trainingCompletedAt: string | null;
+    medicalFitnessStatus: string;
+    medicalExpiresAt: string | null;
+    schoolVerificationStatus: string;
+  } | null;
+  acknowledgements: Array<{
+    id: string;
+    acknowledgedAt: string;
+    metadata: Record<string, unknown> | null;
+  }>;
+}
+
+export function useDriverSafetyTrainingQuery() {
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useQuery<DriverSafetyTrainingResponse>({
+    queryKey: ["driver-safety-training", schoolId, epoch],
+    queryFn: () => mobileApi.get<DriverSafetyTrainingResponse>(MOBILE_ENDPOINTS.driverSafetyTraining),
+    enabled: Boolean(schoolId),
+  });
+}
+
+export function useAcknowledgeDriverSafetyMutation() {
+  const qc = useQueryClient();
+  const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return useMutation({
+    mutationFn: (input: { guidelineVersion: string; acknowledgedRuleIds: string[]; notes?: string }) =>
+      mobileApi.post(MOBILE_ENDPOINTS.driverSafetyTraining, {
+        ...input,
+        idempotencyKey: createIdempotencyKey("drv_safety"),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["driver-safety-training", schoolId, epoch] });
+      void qc.invalidateQueries({ queryKey: driverWorkspaceQueryKey(schoolId, epoch) });
+    },
+  });
 }

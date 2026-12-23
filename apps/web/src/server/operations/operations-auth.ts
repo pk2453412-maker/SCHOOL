@@ -37,13 +37,19 @@ export async function assertOperationsBranchAccess(
   scope: OperationsTransactionScope,
   permission: string,
   branchId: string | null,
+  verifyAssignment?: (transaction: Prisma.TransactionClient, scope: OperationsTransactionScope) => Promise<boolean>,
 ): Promise<void> {
   if (branchId === scope.branchId && branchId !== null) return;
   if (branchId === null) {
     const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(transaction, scope.actor);
     if (summary.grants.some((grant) => grant.permissionKey === permission && grant.scopes.includes("SCHOOL"))) return;
   } else {
-    const decision = await authorizeSchoolPermissionInTransaction(transaction, { actor: scope.actor, permission, branchId });
+    const decision = await authorizeSchoolPermissionInTransaction(transaction, {
+      actor: scope.actor,
+      permission,
+      branchId,
+      ...(verifyAssignment ? { verifyAssignment: () => verifyAssignment(transaction, scope) } : {}),
+    });
     if (decision.allowed) return;
   }
   throw new OperationsServiceError("You are not authorized for this operational branch.", 403, "BRANCH_FORBIDDEN");
@@ -52,7 +58,11 @@ export async function assertOperationsBranchAccess(
 export async function runOperationsTransaction<Result>(
   permission: string,
   operation: (transaction: Prisma.TransactionClient, scope: OperationsTransactionScope) => Promise<Result>,
-  options?: { requestedBranchId?: string | null; allowSuspendedSchoolReadOnly?: boolean },
+  options?: {
+    requestedBranchId?: string | null;
+    allowSuspendedSchoolReadOnly?: boolean;
+    verifyAssignment?: (transaction: Prisma.TransactionClient, scope: OperationsTransactionScope) => Promise<boolean>;
+  },
 ): Promise<Result> {
   const actor = await getVerifiedSchoolActor();
   if (!actor?.schoolId || !actor.membershipId) throw new OperationsServiceError("A verified school workspace session is required.", 401, "UNAUTHENTICATED");
@@ -66,8 +76,13 @@ export async function runOperationsTransaction<Result>(
     actorId: actor.userId,
     actorMembershipId: actor.membershipId,
   }, async (transaction) => {
-    const decision = await authorizeSchoolPermissionInTransaction(transaction, { actor, permission, branchId: branchId ?? undefined });
+    const scope = { actor, schoolId: actor.schoolId!, branchId: branchId ?? null };
+    const verifyAssignment = options?.verifyAssignment;
+    const decision = await authorizeSchoolPermissionInTransaction(transaction, {
+      actor, permission, branchId: branchId ?? undefined,
+      ...(verifyAssignment ? { verifyAssignment: () => verifyAssignment(transaction, scope) } : {}),
+    });
     if (!decision.allowed) throw new OperationsServiceError("You do not have permission to access this operations resource.", decision.reason === "inactive_membership" ? 401 : 403, decision.reason === "feature_disabled" ? "FEATURE_NOT_ENTITLED" : "FORBIDDEN");
-    return operation(transaction, { actor, schoolId: actor.schoolId!, branchId: branchId ?? null });
+    return operation(transaction, scope);
   });
 }

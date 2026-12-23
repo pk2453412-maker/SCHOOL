@@ -70,6 +70,9 @@ importers:
       '@arclivo/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@arclivo/examinations':
+        specifier: workspace:*
+        version: link:../../packages/examinations
       '@arclivo/operations':
         specifier: workspace:*
         version: link:../../packages/operations

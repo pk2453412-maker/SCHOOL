@@ -83,6 +83,9 @@ interface CampusPayload {
       departureAt: string;
       returnBy: string;
     }>;
+    attendanceSummary?: Array<{ date: string; session: string; status: string }>;
+    messMenu?: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+    hostelNotices?: Array<{ id: string; title: string; createdAt: string; priority: string }>;
   } | null;
 }
 
@@ -460,6 +463,52 @@ export function StudentCampusServiceView({
                       label={lv.status.replaceAll("_", " ").toLowerCase()}
                       tone={lv.status === "APPROVED" ? "success" : lv.status === "REJECTED" ? "error" : "warning"}
                     />
+                  </li>
+                ))}
+              </ul>
+            </StudentSection>
+          ) : null}
+
+          {data?.hostel?.attendanceSummary && data.hostel.attendanceSummary.length > 0 ? (
+            <StudentSection title="Hostel attendance log">
+              <ul className="divide-y divide-border">
+                {data.hostel.attendanceSummary.slice(0, 7).map((obs, idx) => (
+                  <li key={`${obs.date}-${obs.session}-${idx}`} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-sm">
+                    <span className="tabular-nums text-foreground">
+                      {formatShortDate(obs.date, locale)} · {obs.session}
+                    </span>
+                    <StatusIndicator
+                      label={obs.status.replaceAll("_", " ").toLowerCase()}
+                      tone={obs.status === "PRESENT" ? "success" : obs.status === "ABSENT" ? "error" : "neutral"}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </StudentSection>
+          ) : null}
+
+          {data?.hostel?.messMenu && data.hostel.messMenu.length > 0 ? (
+            <StudentSection title="Published mess menu">
+              <ul className="divide-y divide-border">
+                {data.hostel.messMenu.map((menu) => (
+                  <li key={menu.id} className="py-2.5 first:pt-0 last:pb-0 text-sm">
+                    <p className="font-medium text-foreground">
+                      {menu.meal ?? menu.title} {menu.date ? `· ${formatShortDate(menu.date, locale)}` : ""}
+                    </p>
+                    {menu.items ? <p className="text-xs text-muted-foreground">{menu.items}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </StudentSection>
+          ) : null}
+
+          {data?.hostel?.hostelNotices && data.hostel.hostelNotices.length > 0 ? (
+            <StudentSection title="Hostel announcements">
+              <ul className="divide-y divide-border">
+                {data.hostel.hostelNotices.map((nt) => (
+                  <li key={nt.id} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-sm">
+                    <span className="font-medium text-foreground">{nt.title}</span>
+                    <span className="text-xs text-muted-foreground">{formatShortDate(nt.createdAt, locale)}</span>
                   </li>
                 ))}
               </ul>

@@ -2,6 +2,7 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { runInNewContext } from "node:vm";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   buildApplicationPreviews,
@@ -60,6 +61,35 @@ const THREE_SCHOOLS = [
 ] as const;
 
 describe("Phase 1 White-Label App Generator", () => {
+  it("keeps another school's cache when its slug extends the current school's slug", async () => {
+    const current = "arclivo-pwa-green-valley-v2";
+    const previous = "arclivo-pwa-green-valley-v1";
+    const neighbor = "arclivo-pwa-green-valley-east-v1";
+    const keys = new Set([current, previous, neighbor]);
+    type Listener = (event: { waitUntil: (work: Promise<unknown>) => void; data?: unknown }) => void;
+    const handlers = new Map<string, Listener>();
+    runInNewContext(generateSchoolServiceWorkerScript({ schoolSlug: "green-valley", assetVersion: 2 }), {
+      caches: {
+        keys: async () => [...keys],
+        delete: async (key: string) => keys.delete(key),
+      },
+      self: {
+        addEventListener: (name: string, handler: Listener) => handlers.set(name, handler),
+        clients: { claim: async () => undefined },
+      },
+    });
+
+    let work: Promise<unknown> | undefined;
+    const waitUntil = (promise: Promise<unknown>) => { work = promise; };
+    handlers.get("activate")?.({ waitUntil });
+    await work;
+    expect([...keys]).toEqual([current, neighbor]);
+
+    handlers.get("message")?.({ data: { type: "CLEAR_SCHOOL_CACHE" }, waitUntil });
+    await work;
+    expect([...keys]).toEqual([neighbor]);
+  });
+
   it("generates distinct Android package IDs, Expo env, and isolated PWAs for Sunrise, Oxford, and Green Valley", () => {
     const packages = new Set<string>();
     const pwaScopes = new Set<string>();
@@ -133,6 +163,8 @@ describe("Phase 1 White-Label App Generator", () => {
       expect(sw).toContain('"/api/"');
       expect(sw).toContain('"/portal/"');
       expect(sw).toContain("CLEAR_SCHOOL_CACHE");
+      expect(sw).toContain("cache.match(OFFLINE_URL)");
+      expect(sw).not.toContain("caches.match(OFFLINE_URL)");
     }
 
     expect(packages.size).toBe(3);

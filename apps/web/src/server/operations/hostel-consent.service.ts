@@ -161,6 +161,14 @@ export async function getGuardianHostelRequests(studentId: string) {
           select: { id: true, kind: true, title: true, payload: true, dueAt: true },
         })
       : [];
+    const attendanceRows = allocation
+      ? await tx.hostelSessionObservation.findMany({
+          where: { schoolId: ctx.schoolId, allocationId: allocation.id },
+          orderBy: [{ attendanceDate: "desc" }],
+          take: 14,
+          select: { attendanceDate: true, session: true, status: true, remarks: true },
+        })
+      : [];
     return {
       requests: requests.map(
         ({ id, destination, reason, departureAt, returnBy, status, guardianAuthorizedAt }) => ({
@@ -173,6 +181,12 @@ export async function getGuardianHostelRequests(studentId: string) {
           guardianAuthorizedAt,
         }),
       ),
+      attendanceSummary: attendanceRows.map((row) => ({
+        date: row.attendanceDate.toISOString().slice(0, 10),
+        session: row.session,
+        status: row.status,
+        remarks: row.remarks,
+      })),
       notices: notices.flatMap((notice) => {
         const payload = notice.payload as {
           request?: {

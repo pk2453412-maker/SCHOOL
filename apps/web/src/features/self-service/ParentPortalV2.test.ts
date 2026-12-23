@@ -55,7 +55,7 @@ describe("Parent Portal V2 Phase 1", () => {
     expect(preset?.label).toBe("Parent Family Workspace");
     expect(preset?.label.toLowerCase()).not.toContain("preview");
     expect(preset?.description).toContain("/portal/parent");
-    expect(preset?.widgets.some((w) => w.key === "school.profile_overview")).toBe(false);
+    expect(preset?.widgets.some((w) => w.widgetKey === "school.profile_overview")).toBe(false);
   });
 
   it("gates navigation strictly by per-child guardian permissions and hides empty groups", () => {

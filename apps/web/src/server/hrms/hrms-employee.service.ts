@@ -166,7 +166,13 @@ export async function listEmployeesDirectory(params: {
       ];
 
       // Notice: directory rows intentionally NEVER expose salary structures or bank account details
-      const items = await tx.$queryRawUnsafe<Array<Record<string, unknown>>>(
+      const items = await tx.$queryRawUnsafe<Array<Record<string, unknown> & {
+        id: string;
+        employee_code: string;
+        display_name: string;
+        designation_name: string | null;
+        branch_name: string | null;
+      }>>(
         `SELECT
           e."id"::text, e."employee_code", e."display_name", e."category_key", e."is_teacher",
           e."employment_type"::text, e."joining_date"::text, e."status"::text,

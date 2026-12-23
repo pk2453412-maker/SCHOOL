@@ -134,7 +134,7 @@ export async function renderFeeReceiptPdfBuffer(
     const rowY = doc.y;
     doc.font("Helvetica").fontSize(isCompact ? 7.5 : 9.5).fillColor("#1e293b");
     doc.text(`${item.categoryName} (${item.categoryCode})`, left, rowY, { width: width * 0.65 });
-    doc.text(formatMinorUnits(item.amountMinor, snapshot.currency), left + width * 0.65, rowY, {
+    doc.text(formatMinorUnits(item.amountMinor, snapshot.currency, "code"), left + width * 0.65, rowY, {
       width: width * 0.35,
       align: "right",
     });
@@ -146,7 +146,7 @@ export async function renderFeeReceiptPdfBuffer(
     doc.font("Helvetica").fontSize(isCompact ? 7.5 : 9.5).fillColor("#0f172a");
     doc.text("Advance Credit Balance Retained", left, rowY, { width: width * 0.65 });
     doc.text(
-      formatMinorUnits(snapshot.unappliedCreditMinor, snapshot.currency),
+      formatMinorUnits(snapshot.unappliedCreditMinor, snapshot.currency, "code"),
       left + width * 0.65,
       rowY,
       { width: width * 0.35, align: "right" },
@@ -166,7 +166,7 @@ export async function renderFeeReceiptPdfBuffer(
   doc.font("Helvetica-Bold").fontSize(isCompact ? 9 : 11).fillColor("#0f172a");
   doc.text("Total Paid", left, totalY, { width: width * 0.6 });
   doc.text(
-    formatMinorUnits(snapshot.paymentAmountMinor, snapshot.currency),
+    formatMinorUnits(snapshot.paymentAmountMinor, snapshot.currency, "code"),
     left + width * 0.6,
     totalY,
     { width: width * 0.4, align: "right" },
@@ -177,7 +177,7 @@ export async function renderFeeReceiptPdfBuffer(
   doc.font("Helvetica").fontSize(isCompact ? 7.5 : 9).fillColor("#475569");
   doc.text("Remaining Student Balance", left, remY, { width: width * 0.6 });
   doc.text(
-    formatMinorUnits(snapshot.remainingBalanceMinor, snapshot.currency),
+    formatMinorUnits(snapshot.remainingBalanceMinor, snapshot.currency, "code"),
     left + width * 0.6,
     remY,
     { width: width * 0.4, align: "right" },

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openIsolatedFixtureClient } from "./test-support/isolated-fixtures";
 
 const databaseUrl = process.env.TENANT_TEST_DATABASE_URL;
 
@@ -8,6 +9,8 @@ describe.skipIf(!databaseUrl)("Website rendering PostgreSQL RLS & tenant isolati
   let pool: import("pg").Pool;
   let applyTenantContext: typeof import("./tenant/tenant-transaction").applyTenantContext;
   let withTenantTransaction: typeof import("./tenant/tenant-transaction").withTenantTransaction;
+  let fixtures: Awaited<ReturnType<typeof openIsolatedFixtureClient>> | undefined;
+  const fixtureUserId = randomUUID();
 
   let schoolAId = "";
   let schoolBId = "";
@@ -28,6 +31,7 @@ describe.skipIf(!databaseUrl)("Website rendering PostgreSQL RLS & tenant isolati
     prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
     applyTenantContext = tenant.applyTenantContext;
     withTenantTransaction = tenant.withTenantTransaction;
+    fixtures = await openIsolatedFixtureClient(databaseUrl);
 
     const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
     schoolAId = randomUUID();
@@ -101,29 +105,34 @@ describe.skipIf(!databaseUrl)("Website rendering PostgreSQL RLS & tenant isolati
   });
 
   afterAll(async () => {
-    if (!prisma) return;
-    for (const schoolId of [schoolAId, schoolBId]) {
-      if (!schoolId) continue;
-      await withTenantTransaction(prisma, { schoolId }, async (tx) => {
-        await tx.websiteEditorCheckpoint.deleteMany({ where: { schoolId } });
-        await tx.savedWebsiteSection.deleteMany({ where: { schoolId } });
-        await tx.websiteEditorPreference.deleteMany({ where: { schoolId } });
-        await tx.websitePreviewToken.deleteMany({ where: { schoolId } });
-        await tx.websiteMediaReference.deleteMany({ where: { schoolId } });
-        await tx.websitePublication.deleteMany({ where: { schoolId } });
-        await tx.website.updateMany({
-          where: { schoolId },
-          data: { currentDraftReleaseId: null, publishedReleaseId: null },
+    try {
+      for (const schoolId of [schoolAId, schoolBId].filter(Boolean)) {
+        await fixtures?.client.$transaction(async (tx) => {
+          await tx.websiteComponentFavorite.deleteMany({ where: { schoolId } });
+          await tx.websiteComponentEntitlement.deleteMany({ where: { schoolId } });
+          await tx.websiteEditorCheckpoint.deleteMany({ where: { schoolId } });
+          await tx.savedWebsiteSection.deleteMany({ where: { schoolId } });
+          await tx.websiteEditorPreference.deleteMany({ where: { schoolId } });
+          await tx.websitePreviewToken.deleteMany({ where: { schoolId } });
+          await tx.websiteMediaReference.deleteMany({ where: { schoolId } });
+          await tx.websitePublication.deleteMany({ where: { schoolId } });
+          await tx.website.updateMany({
+            where: { schoolId },
+            data: { currentDraftReleaseId: null, publishedReleaseId: null },
+          });
+          await tx.websiteRelease.deleteMany({ where: { schoolId } });
+          await tx.websitePage.deleteMany({ where: { schoolId } });
+          await tx.website.deleteMany({ where: { schoolId } });
+          await tx.fileAsset.deleteMany({ where: { schoolId } });
+          await tx.school.deleteMany({ where: { id: schoolId } });
         });
-        await tx.websiteRelease.deleteMany({ where: { schoolId } });
-        await tx.websitePage.deleteMany({ where: { schoolId } });
-        await tx.website.deleteMany({ where: { schoolId } });
-        await tx.fileAsset.deleteMany({ where: { schoolId } });
-        await tx.school.delete({ where: { id: schoolId } });
-      });
+      }
+      await fixtures?.client.user.deleteMany({ where: { id: fixtureUserId } });
+    } finally {
+      await prisma?.$disconnect();
+      await pool?.end();
+      await fixtures?.close();
     }
-    await prisma.$disconnect();
-    await pool.end();
   });
 
   it("blocks School B from reading School A websites, draft pages, releases, or preview tokens", async () => {
@@ -212,15 +221,13 @@ describe.skipIf(!databaseUrl)("Website rendering PostgreSQL RLS & tenant isolati
 
   it("isolates tenant component entitlements and user/school component favorites under PostgreSQL RLS", async () => {
     const entitlementId = randomUUID();
-    const userId = randomUUID();
+    const userId = fixtureUserId;
     const favoriteId = randomUUID();
 
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.current_platform_membership_id', ${randomUUID()}::text, true)`;
-      await tx.$executeRaw`
-        INSERT INTO "users" ("id", "email", "display_name", "status")
-        VALUES (${userId}::uuid, ${`fav-${favoriteId.slice(0, 8)}@example.test`}, 'Website Tester', 'ACTIVE')
-      `;
+    if (!fixtures) throw new Error("Missing isolated website test fixtures.");
+    await fixtures.client.$transaction(async (tx) => {
+      const email = `fav-${favoriteId.slice(0, 8)}@example.test`;
+      await tx.user.create({ data: { id: userId, email, normalizedEmail: email, displayName: "Website Tester", status: "ACTIVE" } });
       await tx.$executeRaw`
         INSERT INTO "website_component_entitlements" ("id", "school_id", "resource_type", "resource_key", "is_allowed")
         VALUES (${entitlementId}::uuid, ${schoolAId}::uuid, 'COMPONENT', 'hero.bento-grid', true)
@@ -234,6 +241,8 @@ describe.skipIf(!databaseUrl)("Website rendering PostgreSQL RLS & tenant isolati
         INSERT INTO "website_component_favorites" ("id", "user_id", "school_id", "component_key", "sort_order")
         VALUES (${favoriteId}::uuid, ${userId}::uuid, ${schoolAId}::uuid, 'hero.bento-grid', 0)
       `;
+      expect(await tx.$queryRaw`SELECT "id" FROM "website_component_entitlements" WHERE "id" = ${entitlementId}::uuid`).toEqual([{ id: entitlementId }]);
+      expect(await tx.$queryRaw`SELECT "id" FROM "website_component_favorites" WHERE "id" = ${favoriteId}::uuid`).toEqual([{ id: favoriteId }]);
     });
 
     await prisma.$transaction(async (tx) => {

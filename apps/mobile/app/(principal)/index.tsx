@@ -207,7 +207,7 @@ export default function PrincipalDashboardScreen() {
           },
         ]
       : []),
-    ...(caps.canViewCalendar
+      ...(caps.canViewCalendar
       ? [
           {
             key: "cal",
@@ -215,6 +215,39 @@ export default function PrincipalDashboardScreen() {
             subtitle: "School events and exams",
             icon: <Calendar size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/calendar" as never),
+          },
+        ]
+      : []),
+    ...(caps.canViewTasks
+      ? [
+          {
+            key: "tasks",
+            label: t("My Tasks"),
+            subtitle: "Pending operational actions",
+            icon: <CheckSquare size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(leadership)/principal/tasks" as never),
+          },
+        ]
+      : []),
+    ...(caps.canViewAnalytics
+      ? [
+          {
+            key: "bi",
+            label: t("Analytics & BI"),
+            subtitle: "KPI targets, dashboards & insights",
+            icon: <Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(leadership)/principal/analytics" as never),
+          },
+        ]
+      : []),
+    ...(caps.canViewReports
+      ? [
+          {
+            key: "reports",
+            label: t("Reports"),
+            subtitle: "Templates, builder & CSV exports",
+            icon: <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(principal)/reports" as never),
           },
         ]
       : []),
@@ -275,6 +308,7 @@ export default function PrincipalDashboardScreen() {
                 value={attValue}
                 hint={stuAtt?.totalRecords ? `${stuAtt.presentCount ?? 0} present` : "Student check-in"}
                 tone="success"
+                onPress={() => router.push("/(leadership)/attendance" as never)}
               />
             </View>
             <View style={{ flexBasis: "48%", flexGrow: 1 }}>
@@ -287,6 +321,7 @@ export default function PrincipalDashboardScreen() {
                     : "Coverage stable"
                 }
                 tone={(data?.uncoveredSlotsCount ?? 0) > 0 ? "warning" : "primary"}
+                onPress={() => router.push("/(leadership)/academics/substitutes" as never)}
               />
             </View>
             <View style={{ flexBasis: "48%", flexGrow: 1 }}>
@@ -295,6 +330,7 @@ export default function PrincipalDashboardScreen() {
                 value={data?.scheduledClassesToday ?? 0}
                 hint="Today's periods"
                 tone="accent"
+                onPress={() => router.push("/(leadership)/academics/timetable" as never)}
               />
             </View>
             <View style={{ flexBasis: "48%", flexGrow: 1 }}>
@@ -303,6 +339,7 @@ export default function PrincipalDashboardScreen() {
                 value={data?.pendingApprovalsCount ?? 0}
                 hint="Academic & leave queue"
                 tone={(data?.pendingApprovalsCount ?? 0) > 0 ? "warning" : "primary"}
+                onPress={() => router.push("/(principal)/approvals" as never)}
               />
             </View>
           </View>
@@ -315,6 +352,7 @@ export default function PrincipalDashboardScreen() {
                   label={t("Pending lesson plans")}
                   value={data?.pendingLessonPlansCount ?? 0}
                   tone={(data?.pendingLessonPlansCount ?? 0) > 0 ? "warning" : "success"}
+                  onPress={() => router.push("/(leadership)/academics/homework-plans" as never)}
                 />
               </View>
               <View style={{ flexBasis: "48%", flexGrow: 1 }}>
@@ -322,6 +360,7 @@ export default function PrincipalDashboardScreen() {
                   label={t("Homework assigned")}
                   value={data?.homeworkCount ?? 0}
                   tone="accent"
+                  onPress={() => router.push("/(leadership)/principal/lms" as never)}
                 />
               </View>
               <View style={{ flexBasis: "48%", flexGrow: 1 }}>
@@ -329,12 +368,14 @@ export default function PrincipalDashboardScreen() {
                   label={t("Overloaded teachers")}
                   value={data?.workloadSummary?.overloadedTeachers ?? 0}
                   tone={(data?.workloadSummary?.overloadedTeachers ?? 0) > 0 ? "warning" : "success"}
+                  onPress={() => router.push("/(leadership)/academics/workload" as never)}
                 />
               </View>
               <View style={{ flexBasis: "48%", flexGrow: 1 }}>
                 <MetricTile
                   label={t("Upcoming events")}
                   value={data?.upcomingEventsCount ?? 0}
+                  onPress={() => router.push("/(leadership)/calendar" as never)}
                 />
               </View>
             </View>

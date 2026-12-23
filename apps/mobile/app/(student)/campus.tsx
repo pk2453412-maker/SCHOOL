@@ -319,6 +319,56 @@ export default function StudentCampusServicesScreen() {
               </SurfaceGroup>
             </View>
           ) : null}
+          {data.hostel.attendanceSummary && data.hostel.attendanceSummary.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Recent Hostel Attendance")} />
+              <SurfaceGroup>
+                {data.hostel.attendanceSummary.slice(0, 7).map((obs, idx, arr) => (
+                  <ListRow
+                    key={`${obs.date}-${obs.session}-${idx}`}
+                    title={`${formatDate(obs.date)} · ${obs.session}`}
+                    trailing={
+                      <StatusIndicator
+                        label={obs.status}
+                        tone={obs.status === "PRESENT" ? "success" : obs.status === "ABSENT" ? "error" : "info"}
+                      />
+                    }
+                    showDivider={idx < arr.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+          {data.hostel.messMenu && data.hostel.messMenu.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Mess Menu")} />
+              <SurfaceGroup>
+                {data.hostel.messMenu.map((m, idx, arr) => (
+                  <ListRow
+                    key={m.id}
+                    title={`${m.meal ?? m.title}${m.date ? ` · ${formatDate(m.date)}` : ""}`}
+                    subtitle={m.items ?? undefined}
+                    showDivider={idx < arr.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+          {data.hostel.hostelNotices && data.hostel.hostelNotices.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("Hostel Notices")} />
+              <SurfaceGroup>
+                {data.hostel.hostelNotices.map((nt, idx, arr) => (
+                  <ListRow
+                    key={nt.id}
+                    title={nt.title}
+                    subtitle={formatDate(nt.createdAt)}
+                    showDivider={idx < arr.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
         </View>
       ) : (
         <View style={{ gap: spacing.sm }}>

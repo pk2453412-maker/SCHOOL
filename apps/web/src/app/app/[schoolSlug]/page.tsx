@@ -51,21 +51,18 @@ export default async function SchoolPwaPage({ params }: Props) {
 
   const headerStore = await headers();
   const host = headerStore.get("x-arclivo-public-hostname") ?? headerStore.get("host");
-  const portalHost = process.env.PORTAL_DOMAIN ?? host ?? "portal.school.arclivolabs.com";
-  const protocol = portalHost.startsWith("localhost") || portalHost.startsWith("127.") ? "http" : "https";
-  const login = new URL("/login", `${protocol}://${portalHost}`);
+  const localRequest = (process.env.NODE_ENV === "development" || process.env.QA_ENVIRONMENT === "isolated-test") &&
+    Boolean(host && /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host));
+  const portalHost = localRequest ? host : process.env.PORTAL_DOMAIN ?? host ?? "portal.school.arclivolabs.com";
+  const login = new URL("/login", `${localRequest ? "http" : "https"}://${portalHost}`);
   login.searchParams.set("schoolCode", release.schoolCode);
 
   const buttonText = contrastTextColor(release.primaryColor);
   const scope = release.manifest.scope;
 
   return (
-    <PageContainer
-      className="flex min-h-dvh items-center justify-center py-8"
-      style={{
-        backgroundColor: release.backgroundColor || undefined,
-      }}
-    >
+    <main style={{ backgroundColor: release.backgroundColor || undefined }}>
+      <PageContainer className="flex min-h-dvh items-center justify-center py-8">
       <Card className="w-full max-w-md overflow-hidden border shadow-sm">
         <div
           className="flex flex-col items-center gap-3 px-6 pt-8 pb-6 text-center"
@@ -119,6 +116,7 @@ export default async function SchoolPwaPage({ params }: Props) {
           <SchoolPwaUpdate scope={scope} />
         </CardContent>
       </Card>
-    </PageContainer>
+      </PageContainer>
+    </main>
   );
 }

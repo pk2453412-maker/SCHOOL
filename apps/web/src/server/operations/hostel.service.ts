@@ -10,9 +10,11 @@ import {
   hostelGatePassSchema,
   hostelLeaveDecisionSchema,
   hostelLeaveRequestSchema,
+  isParentConsentStaleAfterEdit,
   markHostelAttendanceSchema,
   releaseHostelGatePassSchema,
 } from "@arclivo/operations/hostel";
+import { queueHostelInAppNotice } from "./hostel-notifications";
 import { getEffectiveSchoolAuthorizationSummaryInTransaction } from "@arclivo/permissions/server";
 import {
   assertOperationsBranchAccess,
@@ -256,6 +258,8 @@ export async function createHostelRoom(rawInput: unknown) {
           buildingName,
           floorName: floor?.name.slice(0, 32),
           roomNumber: input.code,
+          roomType: input.roomType,
+          facilities: input.facilities,
           approvedOccupancy: input.capacity,
         },
       });
@@ -900,7 +904,83 @@ export async function approveHostelLeaveRequest(requestId: string, rawInput: unk
       entityType: "HostelLeaveRequest",
       entityId: request.id,
     });
+    const rel = await tx.studentGuardianRelationship.findFirst({
+      where: { id: request.guardianRelationshipId, schoolId: scope.schoolId },
+      select: { guardianId: true },
+    });
+    if (rel) {
+      const link = await tx.guardianAccountLink.findFirst({
+        where: { schoolId: scope.schoolId, guardianId: rel.guardianId, status: "ACTIVE" },
+        select: { userId: true },
+      });
+      if (link) {
+        await queueHostelInAppNotice(tx, {
+          schoolId: scope.schoolId,
+          branchId: request.branchId,
+          entityId: request.id,
+          event: `leave-${input.decision.toLowerCase()}`,
+          audience: "guardian",
+          userIds: [link.userId],
+        });
+      }
+    }
     return updated;
+  });
+}
+
+export async function reviseHostelLeaveRequest(
+  requestId: string,
+  rawInput: { destination: string; reason: string; departureAt: string; returnBy: string },
+) {
+  const departureAt = new Date(rawInput.departureAt);
+  const returnBy = new Date(rawInput.returnBy);
+  if (!(returnBy > departureAt)) {
+    throw new OperationsServiceError("Return time must follow departure time.", 400, "INVALID_DATES");
+  }
+  return runOperationsTransaction("hostel.manage_residents", async (tx, scope) => {
+    await tx.$queryRaw`SELECT "id" FROM "hostel_leave_requests" WHERE "id" = ${requestId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
+    const request = await tx.hostelLeaveRequest.findFirst({
+      where: { id: requestId, schoolId: scope.schoolId },
+    });
+    if (!request) {
+      throw new OperationsServiceError("Hostel leave request was not found.", 404, "LEAVE_REQUEST_NOT_FOUND");
+    }
+    if (request.status !== "PENDING") {
+      throw new OperationsServiceError("Only pending leave requests can be revised.", 409, "LEAVE_REQUEST_NOT_PENDING");
+    }
+    const allocation = await tx.hostelAllocation.findFirst({
+      where: { id: request.allocationId, schoolId: scope.schoolId, status: "ACTIVE" },
+    });
+    if (!allocation) {
+      throw new OperationsServiceError("Active allocation required.", 409, "ALLOCATION_NOT_ACTIVE");
+    }
+    await assertHostelAccess(tx, scope, "hostel.manage_residents", allocation.hostelId, allocation.roomId);
+
+    const stale = isParentConsentStaleAfterEdit({
+      originalDepartureIso: request.departureAt.toISOString(),
+      originalReturnIso: request.returnBy.toISOString(),
+      originalDestination: request.destination,
+      updatedDepartureIso: departureAt.toISOString(),
+      updatedReturnIso: returnBy.toISOString(),
+      updatedDestination: rawInput.destination,
+    });
+    const updated = await tx.hostelLeaveRequest.update({
+      where: { id: request.id },
+      data: {
+        destination: rawInput.destination.trim(),
+        reason: rawInput.reason.trim(),
+        departureAt,
+        returnBy,
+        ...(stale ? { guardianAuthorizedAt: null } : {}),
+      },
+    });
+    await recordHostelAudit(tx, scope, {
+      action: "HOSTEL_LEAVE_REVISED",
+      entityType: "HostelLeaveRequest",
+      entityId: request.id,
+      metadata: { consentInvalidated: stale },
+    });
+    return { leaveRequest: updated, consentInvalidated: stale };
   });
 }
 
@@ -1153,6 +1233,22 @@ export async function releaseHostelGatePass(passId: string, rawInput: unknown) {
       entityType: "HostelGatePass",
       entityId: pass.id,
     });
+    if (guardian) {
+      const link = await tx.guardianAccountLink.findFirst({
+        where: { schoolId: scope.schoolId, guardianId: guardian.guardianId, status: "ACTIVE" },
+        select: { userId: true },
+      });
+      if (link) {
+        await queueHostelInAppNotice(tx, {
+          schoolId: scope.schoolId,
+          branchId: allocation.branchId,
+          entityId: pass.id,
+          event: "gate-pass-released",
+          audience: "guardian",
+          userIds: [link.userId],
+        });
+      }
+    }
     return updated;
   });
 }
@@ -1222,6 +1318,29 @@ export async function returnHostelGatePass(passId: string) {
       entityType: "HostelGatePass",
       entityId: pass.id,
     });
+    const guardian = await tx.studentGuardianRelationship.findFirst({
+      where: {
+        id: pass.pickupGuardianRelationshipId ?? leave.guardianRelationshipId,
+        schoolId: scope.schoolId,
+      },
+      select: { guardianId: true },
+    });
+    if (guardian) {
+      const link = await tx.guardianAccountLink.findFirst({
+        where: { schoolId: scope.schoolId, guardianId: guardian.guardianId, status: "ACTIVE" },
+        select: { userId: true },
+      });
+      if (link) {
+        await queueHostelInAppNotice(tx, {
+          schoolId: scope.schoolId,
+          branchId: allocation.branchId,
+          entityId: pass.id,
+          event: "gate-pass-returned",
+          audience: "guardian",
+          userIds: [link.userId],
+        });
+      }
+    }
     return updated;
   });
 }

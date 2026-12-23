@@ -28,6 +28,7 @@ import {
   MetricCard,
 } from "@arclivo/ui";
 import { statusBadgeVariant } from "./formatters";
+import { ExamControllerExtras } from "./ExamControllerExtras";
 
 export interface ExaminationDashboardSummaryData {
   upcomingExaminations: number;
@@ -228,6 +229,8 @@ export function ExaminationDashboard({ summary }: { summary: ExaminationDashboar
           );
         })}
       </div>
+
+      <ExamControllerExtras />
     </div>
   );
 }

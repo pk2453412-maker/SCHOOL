@@ -2,8 +2,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { HostelAttachments } from "./HostelAttachments";
-import { BedDouble, ClipboardCheck, Home, Inbox, MoreHorizontal, RefreshCw } from "lucide-react";
+import { BedDouble, ClipboardCheck, Home, Inbox, MoreHorizontal, RefreshCw, ShieldAlert } from "lucide-react";
 import {
+  buildHostelReportCsv,
+  computeNightRollCallSummary,
   hostelModules,
   hostelLabel,
   hostelRecordPermissions,
@@ -53,6 +55,7 @@ export function HostelWardenWorkspace() {
     null,
   );
   const [selected, setSelected] = useState<HostelWorkspaceData["records"][number] | null>(null);
+  const [studentProfileId, setStudentProfileId] = useState<string>("");
   const [integration, setIntegration] = useState<"fees" | "inventory" | "">("");
   const [ledger, setLedger] = useState<HostelIntegrations | null>(null);
   const [pending, setPending] = useState<{
@@ -750,6 +753,91 @@ export function HostelWardenWorkspace() {
                   </button>
                 </CardContent>
               </Card>
+
+              {data.todaySummary ? (
+                <Card>
+                  <CardContent className="grid gap-3 p-5">
+                    <h2 className="font-semibold">
+                      {tr("Today's student overview", "आज की विद्यार्थी स्थिति")}
+                    </h2>
+                    <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                      <div className="rounded-xl border p-3">
+                        <strong className="block text-xl">{data.todaySummary.confirmedPresent}</strong>
+                        <span className="text-muted-foreground">{tr("Confirmed present", "उपस्थित पुष्ट")}</span>
+                      </div>
+                      <div className="rounded-xl border p-3">
+                        <strong className="block text-xl">{data.todaySummary.onApprovedLeave}</strong>
+                        <span className="text-muted-foreground">{tr("Approved leave", "स्वीकृत छुट्टी")}</span>
+                      </div>
+                      <div className="rounded-xl border p-3">
+                        <strong className="block text-xl">{data.todaySummary.activeOutpass}</strong>
+                        <span className="text-muted-foreground">{tr("Active outpass", "सक्रिय आउटपास")}</span>
+                      </div>
+                      <div className="rounded-xl border p-3">
+                        <strong className="block text-xl">{data.todaySummary.returnedToday}</strong>
+                        <span className="text-muted-foreground">{tr("Returned today", "आज लौटे")}</span>
+                      </div>
+                      <div className="rounded-xl border p-3">
+                        <strong className="block text-xl">{data.todaySummary.pendingAttendance}</strong>
+                        <span className="text-muted-foreground">{tr("Pending attendance", "उपस्थिति बाकी")}</span>
+                      </div>
+                      <div className="rounded-xl border p-3">
+                        <strong className="block text-xl">{data.todaySummary.unresolvedAbsences}</strong>
+                        <span className="text-muted-foreground">{tr("Unresolved exceptions", "अनसुलझे अपवाद")}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
+
+              {data.messSummary ? (
+                <Card>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
+                    <div>
+                      <h2 className="font-semibold">{tr("Mess meal forecast", "भोजनालय अनुमान")}</h2>
+                      <p className="text-muted-foreground text-sm">
+                        {tr("Expected meals today", "आज अपेक्षित भोजन")}: {data.messSummary.expectedMealCount} ·{" "}
+                        {tr("Leave exclusions", "छुट्टी कटौती")}: {data.messSummary.approvedLeaveCount}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setTab("more");
+                        setKind("MENU");
+                      }}
+                    >
+                      {tr("Open Mess", "मेस खोलें")}
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : null}
+
+              {(data.importantAlerts ?? []).length > 0 ? (
+                <Card>
+                  <CardContent className="grid gap-2 p-5">
+                    <h2 className="flex items-center gap-2 font-semibold">
+                      <ShieldAlert size={17} />
+                      {tr("Important operational alerts", "महत्वपूर्ण चेतावनियाँ")}
+                    </h2>
+                    {data.importantAlerts!.map((al) => (
+                      <button
+                        key={al.id}
+                        className="flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm"
+                        onClick={() => {
+                          setTab(al.targetTab);
+                          if (al.targetScreen === "EMERGENCY" || al.targetScreen === "COMPLAINT" || al.targetScreen === "MAINTENANCE" || al.targetScreen === "WELFARE") {
+                            setKind(al.targetScreen as HostelRecordKind);
+                          }
+                        }}
+                      >
+                        <span>{language === "hi" ? al.titleHi : al.titleEn}</span>
+                        <span className="font-semibold">{al.severity} ({al.count})</span>
+                      </button>
+                    ))}
+                  </CardContent>
+                </Card>
+              ) : null}
             </>
           )}
           {tab === "hostel" && (
@@ -856,6 +944,12 @@ export function HostelWardenWorkspace() {
                             {tr("Final clearance", "अंतिम निकासी")}
                           </Button>
                         )}
+                        <Button
+                          variant="outline"
+                          onClick={() => setStudentProfileId(a.studentId)}
+                        >
+                          {tr("View profile", "प्रोफ़ाइल देखें")}
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -899,6 +993,38 @@ export function HostelWardenWorkspace() {
                   </select>
                 </label>
               </div>
+              {session === "NIGHT" && data.rooms.length > 0 ? (() => {
+                const mapObs: Record<string, string> = {};
+                for (const ob of data.observations) mapObs[ob.allocationId] = ob.status;
+                const activeLeaveAlloc = new Set(
+                  data.leaves.filter((l) => l.status === "APPROVED").map((l) => l.allocationId),
+                );
+                const relLeave = new Set(
+                  data.passes.filter((p) => p.status === "RELEASED").map((p) => p.leaveRequestId),
+                );
+                const activePassAlloc = new Set(
+                  data.leaves.filter((l) => relLeave.has(l.id)).map((l) => l.allocationId),
+                );
+                const rc = computeNightRollCallSummary({
+                  rooms: rooms.map((rm) => ({
+                    id: rm.id,
+                    residentAllocationIds: residents
+                      .filter((al) => al.roomId === rm.id)
+                      .map((al) => al.id),
+                  })),
+                  attendanceByAllocationId: mapObs,
+                  activeLeaveAllocationIds: activeLeaveAlloc,
+                  activeOutpassAllocationIds: activePassAlloc,
+                });
+                return (
+                  <p className="text-muted-foreground rounded-xl border p-3 text-sm">
+                    {tr("Night Roll Call progress", "रात्रि हाजिरी प्रगति")}: {rc.roomsCompleted}/
+                    {rc.roomsCompleted + rc.roomsRemaining} {tr("rooms completed", "कमरे पूर्ण")} ·{" "}
+                    {tr("Expected", "अपेक्षित")}: {rc.totalExpected} ·{" "}
+                    {tr("Pending", "बाकी")}: {rc.pendingVerification}
+                  </p>
+                );
+              })() : null}
               <p>
                 {tr("Confirmed present", "उपस्थित की पुष्टि")}:{" "}
                 {data.observations.filter((o) => o.status === "PRESENT").length} ·{" "}
@@ -981,10 +1107,14 @@ export function HostelWardenWorkspace() {
                     <h3 className="font-semibold">
                       {p.passNumber} · {p.pickupPersonName}
                     </h3>
-                    <p>
-                      {p.status} ·{" "}
+                    <p className="text-muted-foreground text-xs">
+                      QR: GATEPASS:{p.passNumber} · {p.status} ·{" "}
                       {new Date(p.validUntil).toLocaleString(language === "hi" ? "hi-IN" : "en-IN")}
                     </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="outline" onClick={() => window.print?.()}>
+                        {tr("Print pass", "पास प्रिंट")}
+                      </Button>
                     {p.status === "APPROVED" && can("hostel.manage_residents") && (
                       <Button onClick={() => setForm({ action: "release", id: p.id })}>
                         {tr("Verify handover & departure", "सुपुर्दगी और प्रस्थान सत्यापित करें")}
@@ -1002,6 +1132,7 @@ export function HostelWardenWorkspace() {
                         {tr("Confirm physical return", "वास्तविक वापसी की पुष्टि")}
                       </Button>
                     )}
+                    </div>
                   </CardContent>
                 </Card>
               ))}
@@ -1135,6 +1266,33 @@ export function HostelWardenWorkspace() {
                   >
                     {tr("Export occupancy CSV", "आवंटन CSV निर्यात")}
                   </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      const csv = buildHostelReportCsv({
+                        headers: ["Date", "Session", "Total", "Present", "Absent", "On Leave", "Outpass"],
+                        rows: (data.attendanceHistory ?? []).map((h) => [
+                          h.date,
+                          h.session,
+                          h.total,
+                          h.present,
+                          h.absent,
+                          h.onLeave,
+                          h.outpass,
+                        ]),
+                      });
+                      const url = URL.createObjectURL(
+                        new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }),
+                      );
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "hostel-attendance-report.csv";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    {tr("Export attendance CSV", "उपस्थिति CSV निर्यात")}
+                  </Button>
                 </div>
               )}
             </>
@@ -1199,6 +1357,60 @@ export function HostelWardenWorkspace() {
           </button>
         ))}
       </nav>
+      {studentProfileId && data ? (() => {
+        const detail = (data.studentDetails ?? []).find((d) => d.studentId === studentProfileId);
+        const alloc = data.allocations.find((a) => a.studentId === studentProfileId);
+        const stuLeaves = data.leaves.filter((l) => l.studentId === studentProfileId);
+        return (
+          <div
+            className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-2 sm:items-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label={tr("Student hostel profile", "विद्यार्थी छात्रावास प्रोफ़ाइल")}
+          >
+            <section className="bg-background max-h-[90dvh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border p-5 shadow-xl">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold">{detail?.displayName ?? name(studentProfileId)}</h2>
+                  <p className="text-muted-foreground text-sm">
+                    {detail?.admissionNumber ?? ""}
+                    {detail?.className ? ` · ${detail.className} ${detail.sectionName ?? ""}` : ""}
+                  </p>
+                </div>
+                <Button variant="outline" onClick={() => setStudentProfileId("")}>
+                  {tr("Close", "बंद करें")}
+                </Button>
+              </div>
+              {alloc ? (
+                <p className="rounded-xl border p-3 text-sm">
+                  Room {rooms.find((r) => r.id === alloc.roomId)?.roomNumber ?? "-"} · Bed{" "}
+                  {data.beds.find((b) => b.id === alloc.bedId)?.code ?? "-"}
+                </p>
+              ) : null}
+              {detail?.guardians.length ? (
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold">{tr("Authorized guardians", "अधिकृत अभिभावक")}</h3>
+                  {detail.guardians.map((g) => (
+                    <p key={g.relationshipId} className="text-sm">
+                      {g.fullName} ({g.relationshipType}) {g.phone ? `· ${g.phone}` : ""}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold">
+                  {tr("Recent leave history", "छुट्टी इतिहास")} ({stuLeaves.length})
+                </h3>
+                {stuLeaves.slice(0, 5).map((l) => (
+                  <p key={l.id} className="text-muted-foreground text-sm">
+                    {l.destination} · {l.departureAt.slice(0, 10)} → {l.returnBy.slice(0, 10)} · {l.status}
+                  </p>
+                ))}
+              </div>
+            </section>
+          </div>
+        );
+      })() : null}
       {(form || selected) && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-2 sm:items-center"

@@ -23,7 +23,8 @@ export async function GET(request: Request) {
   const media = logoId ? await loadPublicWebsiteMediaBytes(settings.schoolId, logoId) : null;
   const logo = media && ["image/png", "image/jpeg", "image/webp"].includes(media.mimeType) ?
     await sharp(media.bytes, { limitInputPixels: 16_000_000 }).resize(180, 180, { fit: "inside" }).png().toBuffer().catch(() => undefined) : undefined;
-  const bytes = format === "pdf" ? await createInstallationPoster({ name: settings.app.school.name, url, logo,
+  const bytes = format === "pdf" ? await createInstallationPoster({ name: settings.app.school.name,
+    applicationName: settings.published.applicationName, brandColor: settings.published.theme?.primary, url, logo,
     contact: settings.published.supportEmail ?? settings.published.supportPhone }) :
     await QRCode.toBuffer(url, { width: 600, errorCorrectionLevel: "Q", margin: 4 });
   return new Response(new Uint8Array(bytes), { headers: { ...headers, "Content-Type": format === "pdf" ? "application/pdf" : "image/png" } });

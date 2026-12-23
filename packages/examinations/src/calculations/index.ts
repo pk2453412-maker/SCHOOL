@@ -7,26 +7,9 @@ import type {
 } from "../types/index";
 import { interpretExamAttendanceForScoring } from "../attendance/index";
 import { resolveGradeForPercentage } from "../grading/index";
+import { applyRoundingRatio, fromScaledHundredths, toScaledHundredths } from "./rounding";
 
-/** Converts a decimal score to integer hundredths (1.25 -> 125n) to avoid binary float drift. */
-export function toScaledHundredths(value: number): bigint {
-  return BigInt(Math.round(value * 100));
-}
-
-export function fromScaledHundredths(scaled: bigint): number {
-  return Number(scaled) / 100;
-}
-
-export function applyRoundingRatio(numerator: bigint, denominator: bigint, mode: RoundingMode = "HALF_UP"): bigint {
-  if (denominator <= 0n) return 0n;
-  const q = numerator / denominator;
-  const r = numerator % denominator;
-  if (r === 0n) return q;
-  if (mode === "FLOOR") return q;
-  if (mode === "CEIL") return numerator > 0n ? q + 1n : q;
-  // HALF_UP
-  return r * 2n >= denominator ? q + 1n : q;
-}
+export { applyRoundingRatio, fromScaledHundredths, toScaledHundredths } from "./rounding";
 
 export interface CalculatedComponentBreakdown {
   componentId: string;

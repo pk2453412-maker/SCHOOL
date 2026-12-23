@@ -1,14 +1,23 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { escapeCsvFormulaCell } from "@arclivo/communication/analytics";
-import { estimateBatchCostMinor, tryReserveCommunicationBudget } from "@arclivo/communication/billing";
+import {
+  estimateBatchCostMinor,
+  tryReserveCommunicationBudget,
+} from "@arclivo/communication/billing";
 import {
   assertValidCampaignTransition,
   buildCampaignSnapshotHash,
   requiresCampaignApproval,
 } from "@arclivo/communication/campaigns";
-import { evaluateRetryPolicy, resolveMonotonicDeliveryStatus } from "@arclivo/communication/delivery";
-import { assertErpEventSafeToNotify, type ErpOutboxEventType } from "@arclivo/communication/policies";
+import {
+  evaluateRetryPolicy,
+  resolveMonotonicDeliveryStatus,
+} from "@arclivo/communication/delivery";
+import {
+  assertErpEventSafeToNotify,
+  type ErpOutboxEventType,
+} from "@arclivo/communication/policies";
 import { evaluateQuietHoursWindow } from "@arclivo/communication/scheduling";
 import { budgetConfigSchema, createCampaignSchema } from "@arclivo/communication/schemas";
 import { renderResponsiveEmailHtml, renderSafeTemplate } from "@arclivo/communication/templates";
@@ -35,11 +44,12 @@ import {
   toPrismaProviderType,
   toPrismaPurpose,
 } from "./communication-auth";
-import {
-  loadRuntimeProviderAdapterInTx,
-} from "./provider-adapters.service";
+import { loadRuntimeProviderAdapterInTx } from "./provider-adapters.service";
 export { enqueueCommunicationOutboxEventInTx } from "./outbox-writer";
-import { resolveAudienceEligibilityInTx, seedBuiltInTemplatesInTx } from "./templates-consent.service";
+import {
+  resolveAudienceEligibilityInTx,
+  seedBuiltInTemplatesInTx,
+} from "./templates-consent.service";
 
 function serializeBigIntFields<T>(value: T): T {
   return JSON.parse(
@@ -79,14 +89,23 @@ export async function getCommunicationDashboardMetrics() {
         }),
         tx.communicationCampaign.count({ where: { schoolId: scope.schoolId } }),
         tx.communicationConversation.aggregate({
-          where: { schoolId: scope.schoolId, status: { in: ["OPEN", "AWAITING_REPLY", "PENDING"] } },
+          where: {
+            schoolId: scope.schoolId,
+            status: { in: ["OPEN", "AWAITING_REPLY", "PENDING"] },
+          },
           _sum: { unreadCount: true },
           _count: { _all: true },
         }),
         tx.schoolAnnouncement.count({ where: { schoolId: scope.schoolId, status: "PUBLISHED" } }),
         tx.communicationProviderAccount.findMany({
           where: { schoolId: scope.schoolId, isActive: true },
-          select: { id: true, channel: true, provider: true, healthStatus: true, accountLabel: true },
+          select: {
+            id: true,
+            channel: true,
+            provider: true,
+            healthStatus: true,
+            accountLabel: true,
+          },
         }),
         tx.communicationBudget.findMany({
           where: { schoolId: scope.schoolId, billingPeriod: periodKey },
@@ -106,7 +125,10 @@ export async function getCommunicationDashboardMetrics() {
       const failedCount = countByStatus.get("FAILED") ?? 0;
 
       const totalMonthlyCapMinor = budgets.reduce((s, b) => s + b.monthlyLimitMinor, 0n);
-      const totalSpentMinor = usage.reduce((s, u) => s + u.actualCostMinor + u.reservedCostMinor, 0n);
+      const totalSpentMinor = usage.reduce(
+        (s, u) => s + u.actualCostMinor + u.reservedCostMinor,
+        0n,
+      );
 
       return serializeBigIntFields({
         totalOutbound,
@@ -198,7 +220,11 @@ export async function reserveCommunicationBudgetInTx(
       where: { schoolId: input.schoolId, billingPeriod: period, channel: null },
     }),
     tx.communicationUsage.findFirst({
-      where: { schoolId: input.schoolId, channel: toPrismaChannel(input.channel), billingPeriod: period },
+      where: {
+        schoolId: input.schoolId,
+        channel: toPrismaChannel(input.channel),
+        billingPeriod: period,
+      },
     }),
   ]);
 
@@ -273,7 +299,9 @@ export async function dispatchSingleOutboundInTx(
   },
 ) {
   const existing = await tx.outboundMessage.findUnique({
-    where: { schoolId_idempotencyKey: { schoolId: input.schoolId, idempotencyKey: input.idempotencyKey } },
+    where: {
+      schoolId_idempotencyKey: { schoolId: input.schoolId, idempotencyKey: input.idempotencyKey },
+    },
   });
   if (existing) {
     return serializeBigIntFields(existing);
@@ -490,7 +518,9 @@ export async function dispatchSingleOutboundInTx(
       provider: toPrismaProviderType(adapter.providerType),
       costStatus: sendRes.simulated ? "SIMULATED" : sendRes.accepted ? "ESTIMATED" : "NONE",
       estimatedMinor: BigInt(est.unitCostMinor),
-      confirmedMinor: BigInt(sendRes.accepted ? (sendRes.estimatedCostMinor ?? est.unitCostMinor) : 0),
+      confirmedMinor: BigInt(
+        sendRes.accepted ? (sendRes.estimatedCostMinor ?? est.unitCostMinor) : 0,
+      ),
       currency: sendRes.currency ?? "INR",
     },
   });
@@ -823,14 +853,17 @@ export async function dispatchCampaignNow(campaignId: string) {
         else sent += 1;
       }
 
-      const finalStatus =
-        failed === 0 ? "COMPLETED" : sent > 0 ? "PARTIALLY_COMPLETED" : "FAILED";
+      const finalStatus = failed === 0 ? "COMPLETED" : sent > 0 ? "PARTIALLY_COMPLETED" : "FAILED";
       const completed = await tx.communicationCampaign.update({
         where: { id: campaign.id },
         data: { status: finalStatus },
       });
 
-      return serializeBigIntFields({ campaign: completed, dispatchedCount: sent, failedCount: failed });
+      return serializeBigIntFields({
+        campaign: completed,
+        dispatchedCount: sent,
+        failedCount: failed,
+      });
     },
     { requireFeatureKey: "communication", allowTeacherAssignedScope: true },
   );
@@ -930,6 +963,12 @@ const EVENT_TEMPLATE_MAP: Record<
     templateCode: "hr.leave_approved.en",
     subject: "Employee Leave Decision",
   },
+  "inventory.stocktake.approved": {
+    channel: "IN_APP",
+    purpose: "GENERAL_SUPPORT",
+    templateCode: "inventory.stocktake_approved.en",
+    subject: "Inventory stocktake approved",
+  },
   "admission.confirmed": {
     channel: "WHATSAPP",
     purpose: "ANNOUNCEMENT",
@@ -978,11 +1017,19 @@ export async function processOutboxEventsForSchoolInTx(
       }
 
       const rule = EVENT_TEMPLATE_MAP[eventName];
-      const dest = String(payload.recipientAddress ?? payload.recipientPhone ?? payload.recipientEmail ?? "");
+      const dest = String(
+        payload.recipientAddress ?? payload.recipientPhone ?? payload.recipientEmail ?? "",
+      );
       if (rule && dest) {
         const template = await tx.messageTemplate.findFirst({
           where: { schoolId, code: rule.templateCode },
-          include: { versions: { where: { status: "APPROVED" }, orderBy: { versionNumber: "desc" }, take: 1 } },
+          include: {
+            versions: {
+              where: { status: "APPROVED" },
+              orderBy: { versionNumber: "desc" },
+              take: 1,
+            },
+          },
         });
         const tplBody = template?.versions[0]?.bodyTemplate ?? rule.subject;
         const stringVars: Record<string, string> = {};
@@ -996,7 +1043,8 @@ export async function processOutboxEventsForSchoolInTx(
           channel: (payload.channel as CommChannelType) ?? rule.channel,
           purpose: rule.purpose,
           recipientAddress: dest,
-          recipientUserId: typeof payload.recipientUserId === "string" ? payload.recipientUserId : undefined,
+          recipientUserId:
+            typeof payload.recipientUserId === "string" ? payload.recipientUserId : undefined,
           studentId: typeof payload.studentId === "string" ? payload.studentId : undefined,
           subject: rule.subject,
           bodyText: rendered.rendered,
@@ -1083,7 +1131,11 @@ export async function retryFailedOutboundMessage(outboundMessageId: string) {
         include: { attempts: { orderBy: { attemptNumber: "desc" }, take: 1 } },
       });
       if (!msg) {
-        throw new CommunicationServiceError("Outbound message not found.", 404, "MESSAGE_NOT_FOUND");
+        throw new CommunicationServiceError(
+          "Outbound message not found.",
+          404,
+          "MESSAGE_NOT_FOUND",
+        );
       }
       const lastAttempt = msg.attempts[0];
       const retryEval = evaluateRetryPolicy({
@@ -1161,7 +1213,16 @@ export async function exportDeliveryReportCsv() {
         orderBy: { createdAt: "desc" },
         take: 1000,
       });
-      const header = ["Message ID", "Channel", "Purpose", "Recipient", "Subject", "Status", "Simulated", "Created At"]
+      const header = [
+        "Message ID",
+        "Channel",
+        "Purpose",
+        "Recipient",
+        "Subject",
+        "Status",
+        "Simulated",
+        "Created At",
+      ]
         .map(escapeCsvFormulaCell)
         .join(",");
       const body = rows.map((r) =>

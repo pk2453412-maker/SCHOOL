@@ -167,6 +167,7 @@ export function LibrarySection({
   meta,
   actionLabel,
   actionHref,
+  onAction,
   action,
   children,
   className = "",
@@ -175,6 +176,7 @@ export function LibrarySection({
   meta?: string;
   actionLabel?: string;
   actionHref?: string;
+  onAction?: () => void;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -193,6 +195,14 @@ export function LibrarySection({
         </div>
         {action ? (
           <div className="shrink-0">{action}</div>
+        ) : onAction && actionLabel ? (
+          <button
+            type="button"
+            onClick={onAction}
+            className="min-h-9 shrink-0 rounded-sm px-2 text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {actionLabel}
+          </button>
         ) : actionHref && actionLabel ? (
           <Link
             href={actionHref}

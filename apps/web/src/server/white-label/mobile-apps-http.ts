@@ -20,6 +20,9 @@ export function handleMobileAppApiError(error: unknown, fallbackCode: string, fa
             : status === 409
               ? "CONFLICT"
               : fallbackCode;
+    if (status >= 500 && process.env.NODE_ENV === "development") {
+      console.error("White-label mobile API failure", { operation: fallbackCode, code, name: error.name });
+    }
     return errorResponse(code, status >= 500 ? fallbackMessage : error.message, status);
   }
   return errorResponse(fallbackCode, fallbackMessage, 500);

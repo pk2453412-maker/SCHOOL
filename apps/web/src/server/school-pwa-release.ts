@@ -52,18 +52,21 @@ export async function loadSchoolPwaRelease(schoolSlug: string): Promise<Resolved
   const domain = hostname ? await resolveDistributionDomain(hostname).catch(() => null) : null;
 
   // Prevent cross-school manifest leakage when accessed from a different school's verified domain.
-  if (domain && domain.schoolSlug !== cleanSlug) {
+  if (hostname && (!domain || domain.schoolSlug !== cleanSlug)) {
     return null;
   }
 
   const prisma = getPrismaClient();
   let schoolId = domain?.schoolId ?? null;
   if (!schoolId) {
-    const school = await prisma.school.findUnique({
-      where: { slug: cleanSlug },
-      select: { id: true, status: true },
+    const school = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.public_domain_resolution', 'enabled', true)`;
+      return tx.school.findFirst({
+        where: { slug: cleanSlug, status: { in: ["ACTIVE", "TRIAL"] } },
+        select: { id: true },
+      });
     });
-    if (!school || !["ACTIVE", "TRIAL"].includes(school.status)) return null;
+    if (!school) return null;
     schoolId = school.id;
   }
 
@@ -171,7 +174,8 @@ export async function loadSchoolPwaRelease(schoolSlug: string): Promise<Resolved
     const parsed = manifestSchema.safeParse(app.pwaManifest.manifestJson);
     const scope = `/app/${cleanSlug}/`;
     const validManifest =
-      parsed.success && parsed.data.scope === scope && parsed.data.start_url === `${scope}launch`
+      parsed.success && parsed.data.id === app.pwaManifest.stableId && parsed.data.scope === scope && parsed.data.start_url === `${scope}launch` &&
+      parsed.data.icons.every(({ src }) => generated.icons.some((icon) => icon.src === src))
         ? parsed.data
         : generated;
 

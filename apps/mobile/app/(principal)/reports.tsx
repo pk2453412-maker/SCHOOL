@@ -1,6 +1,6 @@
 import React from "react";
-import { ReportsWorkspaceScreen } from "@/features/reports/ReportsWorkspaceScreen";
+import { PrincipalReportsCenterScreen } from "@/features/reports/PrincipalReportsCenterScreen";
 
-export default function PrincipalReportsScreen() {
-  return <ReportsWorkspaceScreen />;
+export default function PrincipalReportsRoute() {
+  return <PrincipalReportsCenterScreen showBack={true} />;
 }

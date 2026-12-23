@@ -12,7 +12,8 @@ import { encryptTotpSecret } from "../src/services/two-factor.service";
 import { hashPassword } from "../src/services/password.service";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-loadEnv({ path: resolve(projectRoot, ".env") });
+const qa = process.env.QA_ENVIRONMENT === "isolated-test";
+if (!qa) loadEnv({ path: resolve(projectRoot, ".env") });
 
 if (process.env.NODE_ENV !== "development" || process.env.ALLOW_DEVELOPMENT_SEED !== "true") {
   throw new Error("Local platform role demos require NODE_ENV=development and ALLOW_DEVELOPMENT_SEED=true");
@@ -29,11 +30,16 @@ const connectionUrl = new URL(databaseUrl);
 if (!["localhost", "127.0.0.1", "::1"].includes(connectionUrl.hostname)) {
   throw new Error("Local role demos only connect to a localhost database.");
 }
+if (qa && (connectionUrl.hostname !== "127.0.0.1" ||
+    connectionUrl.pathname !== "/arclivo_qa" || connectionUrl.port !== process.env.QA_DATABASE_PORT ||
+    databaseAdmin !== "arclivo_qa_bootstrap")) {
+  throw new Error("QA role fixtures require the dedicated QA database.");
+}
 connectionUrl.hostname = "127.0.0.1";
 connectionUrl.username = databaseAdmin;
 connectionUrl.password = databaseAdminPassword;
 
-const accounts = [
+const localAccounts = [
   {
     roleKey: "SUPER_ADMIN",
     firstName: "Demo",
@@ -75,6 +81,22 @@ const accounts = [
     requiresTwoFactor: false,
   },
 ] as const;
+const accounts = qa
+  ? [
+      ...localAccounts.map((account) => ({
+        ...account,
+        email: `phase15-${account.roleKey.toLowerCase().replaceAll("_", "-")}@arclivo.invalid`,
+      })),
+      {
+        roleKey: "WEBSITE_DESIGNER" as const,
+        firstName: "Demo",
+        lastName: "Website Designer",
+        displayName: "Demo Website Designer",
+        email: "phase15-website-designer@arclivo.invalid",
+        requiresTwoFactor: false,
+      },
+    ]
+  : localAccounts;
 
 if (accounts.some(({ email }) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) || new Set(accounts.map(({ email }) => email)).size !== accounts.length) {
   throw new Error("The local platform demo emails are invalid or duplicated.");
@@ -82,7 +104,7 @@ if (accounts.some(({ email }) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) || n
 
 const pool = new Pool({ connectionString: connectionUrl.toString(), max: 1, connectionTimeoutMillis: 2000 });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
-const credentialsFile = resolve(projectRoot, ".env.local-demo-accounts");
+const credentialsFile = resolve(projectRoot, qa ? ".env.test.platform-accounts" : ".env.local-demo-accounts");
 const now = new Date();
 
 function setEnvValue(contents: string, name: string, value: string): string {
@@ -103,6 +125,14 @@ function getEnvValue(contents: string, name: string): string | undefined {
 }
 
 try {
+  if (qa) {
+    const [identity] = await prisma.$queryRaw<Array<{ marker: string; instance_id: string }>>`
+      SELECT marker, instance_id FROM qa_control.environment_marker WHERE marker_name = 'environment'
+    `;
+    if (identity?.marker !== "ARCLIVO_QA_ISOLATED_V1" || identity.instance_id !== process.env.QA_DATABASE_INSTANCE_ID) {
+      throw new Error("The fixture database does not match the isolated QA instance.");
+    }
+  }
   const adminCheck = await prisma.$queryRaw<Array<{ is_superuser: boolean }>>`
     SELECT rolsuper AS is_superuser FROM pg_roles WHERE rolname = current_user
   `;
@@ -260,7 +290,8 @@ try {
   }
 
   await writeFile(credentialsFile, contents, { encoding: "utf8", mode: 0o600 });
-  console.info(JSON.stringify({ accounts: prepared }, null, 2));
+  if (qa) console.info(`${prepared.length} fictional QA platform accounts are ready.`);
+  else console.info(JSON.stringify({ accounts: prepared }, null, 2));
 } finally {
   await prisma.$disconnect();
   await pool.end();

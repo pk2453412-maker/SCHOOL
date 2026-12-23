@@ -27,3 +27,4 @@ export * from "./policies/index";
 export * from "./jobs/index";
 export * from "./services/index";
 export * from "./repositories/index";
+export * from "./controller-phase13";

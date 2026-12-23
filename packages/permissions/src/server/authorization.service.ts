@@ -262,6 +262,8 @@ export async function authorizeSchoolPermissionInTransaction(
     permission: string;
     branchId?: string;
     requestId?: string;
+    /** Server-side check for endpoints that restrict every record to the actor's assignment. */
+    verifyAssignment?: () => Promise<boolean>;
   },
 ): Promise<AuthorizationDecision> {
   const requestId = input.requestId ?? randomUUID();
@@ -279,7 +281,7 @@ export async function authorizeSchoolPermissionInTransaction(
     where: { id: membershipId, schoolId, userId: input.actor.userId, status: "ACTIVE" },
     select: { id: true, user: { select: { status: true } } },
   });
-  if (!membership || membership.user.status !== "ACTIVE") {
+  if (membership?.user?.status !== "ACTIVE") {
     return denied(input.permission, "inactive_membership", requestId);
   }
   const school = await transaction.school.findFirst({
@@ -332,6 +334,9 @@ export async function authorizeSchoolPermissionInTransaction(
         actorMembershipId: membershipId,
       })).some((feature) => feature.key === definition.featureKey && feature.enabled)
     : undefined;
+  const assigned = input.verifyAssignment && definition.allowedScopes.includes("ASSIGNED")
+    ? await input.verifyAssignment()
+    : false;
 
   return evaluateAuthorization({
     permission: input.permission,
@@ -349,12 +354,24 @@ export async function authorizeSchoolPermissionInTransaction(
         input.actor.twoFactorVerifiedAt.getTime() <= now.getTime() &&
         now.getTime() - input.actor.twoFactorVerifiedAt.getTime() <= recentTwoFactorWindowMs,
       twoFactorRequired: snapshot.requiresTwoFactor,
-      grants: snapshot.grants,
-      denies: snapshot.denies,
+      grants: assigned
+        ? snapshot.grants.map((grant) => grant.branchId && grant.branchId !== verifiedBranchId
+          ? { ...grant, scopes: grant.scopes.filter((scope) => scope !== "ASSIGNED") }
+          : grant)
+        : snapshot.grants,
+      denies: assigned
+        ? snapshot.denies.map((deny) => deny.branchId && deny.branchId !== verifiedBranchId
+          ? { ...deny, scopes: deny.scopes.filter((scope) => scope !== "ASSIGNED") }
+          : deny)
+        : snapshot.denies,
     },
-    ...(verifiedBranchId
+    ...(verifiedBranchId || assigned
       ? {
-          resource: { schoolId, branchId: verifiedBranchId },
+          resource: {
+            schoolId,
+            branchId: verifiedBranchId,
+            ...(assigned ? { assignedMembershipIds: [membershipId] } : {}),
+          },
           resourcePolicyVerified: true,
         }
       : {}),

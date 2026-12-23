@@ -42,6 +42,9 @@ const password = `Test-${randomBytes(24).toString("base64url")}!`;
 const now = new Date();
 const credentialsFileName = qa ? ".env.test.mobile-accounts" : ".env.local-demo-accounts";
 const credentialsFile = resolve(dirname(fileURLToPath(import.meta.url)), "../../..", credentialsFileName);
+const credentialPrefix = qa && schoolCode !== "SPS-DEMO-001"
+  ? `QA_${schoolCode.replace(/[^A-Z0-9]/g, "_")}_ADMIN_`
+  : "SUNRISE_SCHOOL_ADMIN_";
 
 try {
   if (qa) {
@@ -217,14 +220,14 @@ try {
   }
   const existingLines = existing
     .split(/\r?\n/)
-    .filter((line) => !line.startsWith("SUNRISE_SCHOOL_ADMIN_"));
+    .filter((line) => !line.startsWith(credentialPrefix));
   writeFileSync(
     credentialsFile,
     `${existingLines.join("\n").replace(/\n+$/, "")}\n` +
-      `SUNRISE_SCHOOL_ADMIN_EMAIL=${email}\n` +
-      `SUNRISE_SCHOOL_ADMIN_USERNAME=${username}\n` +
-      `SUNRISE_SCHOOL_ADMIN_PASSWORD=${password}\n` +
-      `SUNRISE_SCHOOL_ADMIN_CODE=${schoolCode}\n`,
+      `${credentialPrefix}EMAIL=${email}\n` +
+      `${credentialPrefix}USERNAME=${username}\n` +
+      `${credentialPrefix}PASSWORD=${password}\n` +
+      `${credentialPrefix}CODE=${schoolCode}\n`,
     { encoding: "utf8", mode: 0o600 },
   );
   console.info(`Development school administrator credentials were stored in the ignored ${credentialsFileName} file.`);

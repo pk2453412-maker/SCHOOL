@@ -217,3 +217,5 @@ export function createBalancedTransfer(input: { sourceWarehouseId: string; desti
   if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) throw new RangeError("Transfer quantity must be a positive safe integer.");
   return [{ movementType: "TRANSFER_OUT", quantity: input.quantity }, { movementType: "TRANSFER_IN", quantity: input.quantity }];
 }
+
+export * from "./inventory-phase14";

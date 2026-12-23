@@ -77,6 +77,10 @@ const SENSITIVE_PATH_PREFIXES = [
   "/verify-email"
 ];
 
+function isSchoolCache(key) {
+  return key.startsWith(CACHE_PREFIX) && /^v[0-9]+$/.test(key.slice(CACHE_PREFIX.length));
+}
+
 function isCacheableStaticRequest(request, url) {
   if (request.method !== "GET") return false;
   if (url.origin !== self.location.origin) return false;
@@ -106,7 +110,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .filter((key) => isSchoolCache(key) && key !== CACHE_NAME)
             .map((oldKey) => caches.delete(oldKey))
         )
       )
@@ -123,7 +127,7 @@ self.addEventListener("message", (event) => {
   if (event.data.type === "CLEAR_SCHOOL_CACHE") {
     event.waitUntil(
       caches.keys().then((keys) =>
-        Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX)).map((key) => caches.delete(key)))
+        Promise.all(keys.filter(isSchoolCache).map((key) => caches.delete(key)))
       )
     );
   }
@@ -142,7 +146,8 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(async () => {
-        const cached = await caches.match(OFFLINE_URL);
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(OFFLINE_URL);
         return cached || new Response("Offline — please check your internet connection.", {
           status: 503,
           headers: { "content-type": "text/plain; charset=utf-8" }

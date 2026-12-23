@@ -100,7 +100,11 @@ export function isRouteAuthorizedForSession(
     ) {
       return false;
     }
-    if (normalized === "/(principal)" || normalized === "/(principal)/more") return true;
+    if (
+      normalized === "/(principal)" ||
+      normalized === "/(principal)/more" ||
+      normalized === "/(principal)/portal-pages"
+    ) return true;
     if (normalized.startsWith("/(principal)/academics") || normalized.startsWith("/(principal)/syllabus")) {
       return caps.canViewAcademics || caps.canViewHomeworkPlans;
     }
@@ -388,6 +392,48 @@ export function isRouteAuthorizedForSession(
     if (normalized.startsWith("/(leadership)/documents")) return caps.canGenerateDocuments;
     if (normalized.startsWith("/(leadership)/search")) return caps.canUseUniversalSearch;
     if (normalized.startsWith("/(leadership)/support")) return caps.canViewSupport;
+    if (normalized.startsWith("/(leadership)/principal/tasks")) return caps.canViewTasks;
+    if (normalized.startsWith("/(leadership)/principal/setup")) return caps.canViewSetup;
+    if (normalized.startsWith("/(leadership)/principal/analytics")) return caps.canViewAnalytics;
+    if (
+      normalized.startsWith("/(leadership)/principal/transfers") ||
+      normalized.startsWith("/(leadership)/principal/student-reports")
+    ) {
+      return caps.canViewStudents;
+    }
+    if (
+      normalized.startsWith("/(leadership)/principal/hr-org") ||
+      normalized.startsWith("/(leadership)/principal/hr-teachers")
+    ) {
+      return caps.canViewEmployees || caps.canViewHrOrg;
+    }
+    if (normalized.startsWith("/(leadership)/principal/hr-performance")) {
+      return caps.canViewHrPerformance || caps.canViewEmployees;
+    }
+    if (normalized.startsWith("/(leadership)/principal/academics-extended")) {
+      return caps.canViewAcademics || caps.canViewCurriculum || caps.canViewAcademicReports;
+    }
+    if (normalized.startsWith("/(leadership)/principal/lms")) {
+      return caps.canViewHomeworkPlans || caps.canViewAcademics;
+    }
+    if (normalized.startsWith("/(leadership)/principal/attendance-ops")) {
+      return caps.canViewAttendance || caps.canViewAttendanceCorrections || caps.canManageAttendancePolicies;
+    }
+    if (normalized.startsWith("/(leadership)/principal/exams-center")) {
+      return caps.canViewExams;
+    }
+    if (normalized.startsWith("/(leadership)/principal/communication")) {
+      return caps.canViewNotices || caps.canManageCommunication || caps.canViewCommInbox;
+    }
+    if (normalized.startsWith("/(leadership)/principal/automation")) {
+      return caps.canViewAutomation;
+    }
+    if (normalized.startsWith("/(leadership)/principal/website-cms")) {
+      return caps.canViewWebsite;
+    }
+    if (normalized.startsWith("/(leadership)/principal/school-settings")) {
+      return caps.canManageSchoolSettings || caps.canManageBranches || caps.canViewSupport;
+    }
     if (normalized.startsWith("/(leadership)/approvals")) return caps.canViewApprovals;
     if (normalized.startsWith("/(leadership)/operations")) return caps.canUseOperationsDesk;
     return true;
@@ -453,12 +499,12 @@ export function isRouteAuthorizedForSession(
     if (normalized.startsWith("/(roles)/vice-principal")) return roles.has("ADMIN");
     if (normalized.startsWith("/(roles)/academic-coordinator")) return roles.has("ADMIN");
     if (normalized.startsWith("/(roles)/exams")) {
+      if (isPureVicePrincipalRole(bootstrap) || isPureAcademicCoordinatorRole(bootstrap)) {
+        return false;
+      }
       return (
-        roles.has("ADMIN") &&
-        (perms.has("examinations.view") ||
-          (isPrincipal &&
-            !isPureVicePrincipalRole(bootstrap) &&
-            !isPureAcademicCoordinatorRole(bootstrap)))
+        (roles.has("ADMIN") || roles.has("EMPLOYEE")) &&
+        (perms.has("examinations.view") || perms.has("school.exams.view") || isPrincipal)
       );
     }
     if (normalized.startsWith("/(roles)/reception")) {
@@ -471,7 +517,13 @@ export function isRouteAuthorizedForSession(
       return Boolean(bootstrap.workspaces.operationalRoles.hostel) || perms.has("hostel.view") || perms.has("hostel.mark_attendance");
     }
     if (normalized.startsWith("/(roles)/inventory")) {
-      return Boolean(bootstrap.workspaces.operationalRoles.inventory) || perms.has("inventory.view") || perms.has("inventory.issue");
+      return (
+        Boolean(bootstrap.workspaces.operationalRoles.inventory) ||
+        perms.has("inventory.view") ||
+        perms.has("inventory.issue") ||
+        perms.has("procurement.view") ||
+        perms.has("assets.view")
+      );
     }
     return false;
   }

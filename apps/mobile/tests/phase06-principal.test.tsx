@@ -223,12 +223,14 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
     expect(homeRouteForRole("ADMIN", pr)).toBe("/(principal)");
     expect(isRouteAuthorizedForSession("/(principal)/people", pr, "ADMIN")).toBe(true);
     expect(isRouteAuthorizedForSession("/(principal)/syllabus", pr, "ADMIN")).toBe(true);
+    expect(isRouteAuthorizedForSession("/(principal)/portal-pages", pr, "ADMIN")).toBe(true);
 
     const teacher = makePrincipalBootstrap();
     teacher.workspaces.availableRoles = ["TEACHER"];
     teacher.workspaces.roleKeys = ["TEACHER"];
     expect(isRouteAuthorizedForSession("/(principal)/people", teacher, "TEACHER")).toBe(false);
     expect(isRouteAuthorizedForSession("/(principal)/syllabus", teacher, "TEACHER")).toBe(false);
+    expect(isRouteAuthorizedForSession("/(principal)/portal-pages", teacher, "TEACHER")).toBe(false);
   });
 
   it("renders exactly 5 bottom tabs (Home, Academics, People, Approvals, More) in EN and HI", () => {
@@ -242,7 +244,7 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
       Array.from(en.container.querySelectorAll("[data-tab-hidden='true']")).map((el) =>
         el.getAttribute("data-tab-name"),
       ),
-    ).toEqual(["reports", "syllabus"]);
+    ).toEqual(["reports", "syllabus", "portal-pages"]);
 
     const hi = renderPrincipal(<PrincipalLayout />, "hi");
     expect(

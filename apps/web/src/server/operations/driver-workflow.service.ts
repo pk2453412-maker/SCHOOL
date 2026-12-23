@@ -15,11 +15,13 @@ import {
 } from "@arclivo/operations/transport";
 import { z } from "zod";
 import {
-  assertOperationsBranchAccess,
   OperationsServiceError,
-  runOperationsTransaction,
   type OperationsTransactionScope,
 } from "./operations-auth";
+import {
+  assertDriverTripBranchAccess,
+  runDriverOperationsTransaction,
+} from "./driver-auth.helper";
 
 const managerActions = new Set(["PRECHECK_APPROVED", "FINAL_APPROVED", "HANDOVER_APPROVED"]);
 const preDepartureActions = new Set(["DUTY_ACK", "PRECHECK", "PRECHECK_APPROVED"]);
@@ -58,6 +60,7 @@ async function requireAssignedDriver(
         userId: scope.actor.userId,
         employeeId: trip.driverEmployeeId,
         status: "ACTIVE",
+        employee: { status: "ACTIVE", archivedAt: null },
       },
       select: { id: true },
     }));
@@ -187,12 +190,12 @@ function publicRecord(record: Awaited<ReturnType<typeof appendRecord>>) {
 export async function getDriverTripOperations(rawTripId: string, manager: boolean) {
   const tripId = z.string().uuid().parse(rawTripId);
   const permission = manager ? "transport.manage_trips" : "transport.record_attendance";
-  return runOperationsTransaction(permission, async (tx, scope) => {
+  return runDriverOperationsTransaction(permission, async (tx, scope) => {
     const trip = await tx.transportTrip.findFirst({
       where: { schoolId: scope.schoolId, id: tripId },
     });
     if (!trip) throw new OperationsServiceError("Trip not found.", 404, "TRIP_NOT_FOUND");
-    await assertOperationsBranchAccess(tx, scope, permission, trip.branchId);
+    await assertDriverTripBranchAccess(tx, scope, permission, trip.branchId);
     if (!manager) await requireAssignedDriver(tx, scope, trip);
     const [records, events] = await Promise.all([tripRecords(tx, trip), passengerEvents(tx, trip)]);
     const manifestRecord = records.find((record) => record.kind === "MANIFEST");
@@ -363,9 +366,9 @@ export async function recordDriverTripOperation(tripId: string, rawInput: unknow
   const input = driverActionSchema.parse(rawInput);
   const manager = managerActions.has(input.kind);
   const permission = manager ? "transport.manage_trips" : "transport.record_attendance";
-  return runOperationsTransaction(permission, async (tx, scope) => {
+  return runDriverOperationsTransaction(permission, async (tx, scope) => {
     const trip = await lockDriverTrip(tx, scope, tripId);
-    await assertOperationsBranchAccess(tx, scope, permission, trip.branchId);
+    await assertDriverTripBranchAccess(tx, scope, permission, trip.branchId);
     if (!manager) await requireAssignedDriver(tx, scope, trip);
     const records = await tripRecords(tx, trip);
     const manifestRecord = records.find((record) => record.kind === "MANIFEST");
@@ -789,12 +792,12 @@ export async function resolveDriverStudentCard(rawTripId: string, rawInput: unkn
     })
     .strict()
     .parse(rawInput);
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     const trip = await tx.transportTrip.findFirst({
       where: { schoolId: scope.schoolId, id: tripId },
     });
     if (!trip) throw new OperationsServiceError("Trip not found.", 404, "TRIP_NOT_FOUND");
-    await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+    await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
     await requireAssignedDriver(tx, scope, trip);
     requireState(
       trip.status === "IN_PROGRESS" && trip.direction === "PICKUP",
@@ -840,9 +843,9 @@ export async function shareDriverTripLocation(tripId: string, rawInput: unknown)
       "DRIVER_LOCATION_DISABLED",
     );
   }
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     const trip = await lockDriverTrip(tx, scope, tripId);
-    await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+    await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
     await requireAssignedDriver(tx, scope, trip);
     requireState(
       trip.actualDepartAt && trip.status === "IN_PROGRESS",

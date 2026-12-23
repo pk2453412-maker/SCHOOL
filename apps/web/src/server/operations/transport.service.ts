@@ -32,6 +32,11 @@ import { assertOperationsBranchAccess, lockOperationsIdempotencyKey, OperationsS
 
 import { prepareDriverDeparture, requireDriverCompletion } from "./driver-workflow.service";
 import { enrichDriverWorkspaceData } from "./driver-extended.service";
+import {
+  assertDriverTripBranchAccess,
+  getActiveDriverEmployeeLinks,
+  runDriverOperationsTransaction,
+} from "./driver-auth.helper";
 
 function dateAtUtcStart(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
@@ -57,10 +62,16 @@ async function recordOperationsAudit(
 async function branchVisibility(tx: Prisma.TransactionClient, scope: OperationsTransactionScope, permission: string) {
   const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, scope.actor);
   const hasSchoolScope = summary.grants.some((grant) => grant.permissionKey === permission && grant.scopes.includes("SCHOOL"));
-  if (scope.branchId) return { branchIds: [scope.branchId], includeUnassigned: hasSchoolScope };
+  const hasUnscopedAssigned = (summary.scopedGrants ?? []).some(
+    (grant) => grant.permissionKey === permission && grant.scopes.includes("ASSIGNED") && grant.branchId === null,
+  );
+  if (scope.branchId) return { branchIds: [scope.branchId], includeUnassigned: hasSchoolScope || hasUnscopedAssigned };
   if (hasSchoolScope) return { branchIds: null as string[] | null, includeUnassigned: true };
   const rows = await tx.branchMembership.findMany({ where: { schoolId: scope.schoolId, membershipId: scope.actor.membershipId!, isActive: true }, select: { branchId: true } });
-  return { branchIds: rows.map((row) => row.branchId), includeUnassigned: false };
+  if (rows.length === 0 && hasUnscopedAssigned) {
+    return { branchIds: null as string[] | null, includeUnassigned: true };
+  }
+  return { branchIds: rows.map((row) => row.branchId), includeUnassigned: hasUnscopedAssigned };
 }
 
 async function requireFleetRead(tx: Prisma.TransactionClient, scope: OperationsTransactionScope) {
@@ -71,11 +82,10 @@ async function requireFleetRead(tx: Prisma.TransactionClient, scope: OperationsT
 }
 
 export async function isAssignedTransportWorkspace() {
-  return runOperationsTransaction("transport.view", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.view", async (tx, scope) => {
     const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, scope.actor);
-    const view = summary.grants.filter((grant) => grant.permissionKey === "transport.view");
-    return view.some((grant) => grant.scopes.includes("ASSIGNED")) &&
-      !view.some((grant) => grant.scopes.includes("SCHOOL") || grant.scopes.includes("BRANCH"));
+    return (summary.scopedGrants ?? []).some((grant) => grant.permissionKey === "transport.view" && grant.scopes.includes("ASSIGNED")) &&
+      !summary.grants.some((grant) => grant.permissionKey === "transport.view");
   });
 }
 
@@ -450,13 +460,13 @@ async function assertAssignedTripActor(tx: Prisma.TransactionClient, scope: Oper
 export async function recordTransportPassengerEvent(tripId: string, rawInput: unknown) {
   const input = tripPassengerEventSchema.parse(rawInput);
   try {
-    return await runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+    return await runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
       await lockOperationsIdempotencyKey(tx, scope, input.idempotencyKey);
       const prior = await tx.transportTripEvent.findUnique({ where: { schoolId_idempotencyKey: { schoolId: scope.schoolId, idempotencyKey: input.idempotencyKey } } });
       if (prior) {
         const trip = await tx.transportTrip.findFirst({ where: { id: prior.tripId, schoolId: scope.schoolId }, select: { branchId: true, driverEmployeeId: true, attendantEmployeeId: true } });
         if (!trip) throw new OperationsServiceError("The trip for this passenger event is unavailable.", 404, "TRIP_NOT_FOUND");
-        await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+        await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
         await assertAssignedTripActor(tx, scope, trip);
         if (prior.tripId !== tripId || prior.studentId !== input.studentId || prior.routeStopId !== input.stopId || prior.eventType !== input.eventType || prior.reason !== (input.reason ?? null)) throw new OperationsServiceError("Idempotency key was used for a different trip event.", 409, "IDEMPOTENCY_CONFLICT");
         return prior;
@@ -464,7 +474,7 @@ export async function recordTransportPassengerEvent(tripId: string, rawInput: un
       await tx.$queryRaw`SELECT "id" FROM "transport_trips" WHERE "id" = ${tripId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
       const trip = await tx.transportTrip.findFirst({ where: { id: tripId, schoolId: scope.schoolId } });
       if (!trip) throw new OperationsServiceError("Trip not found.", 404, "TRIP_NOT_FOUND");
-      await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+      await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
       const access = await assertAssignedTripActor(tx, scope, trip);
       if (trip.status !== "IN_PROGRESS") throw new OperationsServiceError("Passenger events may be recorded only for an in-progress trip.", 409, "TRIP_NOT_IN_PROGRESS");
       const routeStop = await tx.transportRouteStop.findFirst({ where: { id: input.stopId, routeId: trip.routeId, schoolId: scope.schoolId }, select: { id: true } });
@@ -533,12 +543,8 @@ export async function listTransportTrips(input: { date?: string; status?: "SCHED
 
 /** Driver-facing data is selected by the signed-in employee link, never by a client-supplied ID. */
 export async function getDriverTransportWorkspace() {
-  return runOperationsTransaction("transport.view", async (tx, scope) => {
-    const links = await tx.employeeAccountLink.findMany({
-      where: { schoolId: scope.schoolId, userId: scope.actor.userId, status: "ACTIVE" },
-      select: { employeeId: true },
-    });
-    const employeeIds = links.map((link) => link.employeeId);
+  return runDriverOperationsTransaction("transport.view", async (tx, scope) => {
+    const { activeEmployeeIds: employeeIds } = await getActiveDriverEmployeeLinks(tx, scope);
     const today = dateAtUtcStart(new Date().toISOString().slice(0, 10));
     const visibility = await branchVisibility(tx, scope, "transport.view");
     const branches = branchWhere(visibility.branchIds, visibility.includeUnassigned);
@@ -594,12 +600,12 @@ export async function getDriverTransportWorkspace() {
 export async function updateAssignedDriverTripStatus(tripId: string, rawInput: unknown) {
   const input = updateTransportTripStatusSchema.parse(rawInput);
   if (!["IN_PROGRESS", "COMPLETED", "DELAYED"].includes(input.status)) throw new OperationsServiceError("This trip transition requires a transport manager.", 403, "TRIP_STATUS_FORBIDDEN");
-  return runOperationsTransaction("transport.record_attendance", async (tx, scope) => {
+  return runDriverOperationsTransaction("transport.record_attendance", async (tx, scope) => {
     await tx.$queryRaw`SELECT "id" FROM "transport_trips" WHERE "id" = ${tripId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
     const trip = await tx.transportTrip.findFirst({ where: { id: tripId, schoolId: scope.schoolId } });
     if (!trip) throw new OperationsServiceError("Trip not found.", 404, "TRIP_NOT_FOUND");
-    await assertOperationsBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
-    const link = await tx.employeeAccountLink.findFirst({ where: { schoolId: scope.schoolId, userId: scope.actor.userId, employeeId: trip.driverEmployeeId ?? undefined, status: "ACTIVE" }, select: { id: true } });
+    await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
+    const link = await tx.employeeAccountLink.findFirst({ where: { schoolId: scope.schoolId, userId: scope.actor.userId, employeeId: trip.driverEmployeeId ?? undefined, status: "ACTIVE", employee: { status: "ACTIVE", archivedAt: null } }, select: { id: true } });
     if (!trip.driverEmployeeId || !link) throw new OperationsServiceError("Only the assigned driver can update this trip.", 403, "TRIP_ASSIGNMENT_FORBIDDEN");
     if (trip.status === input.status) return trip;
     try { assertTransportTripTransition(trip.status, input.status); }

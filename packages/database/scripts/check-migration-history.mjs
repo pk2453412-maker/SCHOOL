@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import pg from "pg";
 
-config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)), quiet: true });
+if (process.env.QA_ENVIRONMENT !== "isolated-test") {
+  config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)), quiet: true });
+}
 const connectionString = process.env.DATABASE_MIGRATION_URL;
 if (!connectionString) throw new Error("DATABASE_MIGRATION_URL is required.");
 const schema = new URL(connectionString).searchParams.get("schema") ?? "public";

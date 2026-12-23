@@ -12,6 +12,15 @@ import {
   submitPreTripChecklist,
 } from "@/server/operations/transport-extended.service";
 import { recordDriverTripOperation } from "@/server/operations/driver-workflow.service";
+import {
+  createHostelWorkspaceRecord,
+  saveHostelSession,
+} from "@/server/operations/hostel-workspace.service";
+import { listAndSaveExamAttendance, saveBulkMarksEntries } from "@/server/examinations/marks-results.service";
+import { createOrUpdateControllerWorkspace } from "@/server/examinations/controller-workspace.service";
+import { countInventoryStocktakeItem } from "@/server/operations/inventory.service";
+import { createAssetWorkOrder } from "@/server/operations/assets.service";
+import { mutateInventoryManagerWorkspace } from "@/server/operations/inventory-manager-workspace.service";
 import { getSelfServiceHome } from "@/server/workspace/self-service.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 
@@ -203,6 +212,183 @@ const syncOperationSchema = z.discriminatedUnion("operationType", [
         .strict(),
     })
     .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("HOSTEL_ATTENDANCE_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          hostelId: z.string().uuid(),
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          session: z.enum(["MORNING", "AFTERNOON", "EVENING", "NIGHT", "STUDY", "MESS", "SPECIAL"]),
+          observations: z
+            .array(
+              z.object({
+                allocationId: z.string().uuid(),
+                status: z.enum([
+                  "PRESENT",
+                  "ABSENT",
+                  "ON_LEAVE",
+                  "OUTPASS_ACTIVE",
+                  "AUTHORIZED_ACTIVITY",
+                  "TEMP_OUTSIDE",
+                  "VERIFICATION_PENDING",
+                ]),
+                expectedVersion: z.number().int().min(0).default(0),
+                remarks: z.string().max(300).optional(),
+              }),
+            )
+            .min(1)
+            .max(120),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("HOSTEL_RECORD_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          hostelId: z.string().uuid(),
+          kind: z.enum(["INSPECTION", "HOUSEKEEPING", "MAINTENANCE", "MEAL", "HANDOVER"]),
+          title: z.string().trim().min(2).max(160),
+          priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
+          roomId: z.string().uuid().optional(),
+          studentId: z.string().uuid().optional(),
+          allocationId: z.string().uuid().optional(),
+          assignedUserId: z.string().uuid().optional(),
+          data: z.record(z.string(), z.unknown()).default({}),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("EXAM_ATTENDANCE_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          examinationId: z.string().uuid(),
+          scheduleId: z.string().uuid(),
+          records: z
+            .array(
+              z.object({
+                studentId: z.string().uuid(),
+                status: z.enum(["NOT_MARKED", "PRESENT", "ABSENT", "EXEMPTED", "DEFERRED"]),
+                remarks: z.string().max(300).optional(),
+              }),
+            )
+            .min(1)
+            .max(120),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("EXAM_MARKS_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          examinationId: z.string().uuid(),
+          entries: z.array(z.record(z.string(), z.unknown())).min(1).max(120),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("EXAM_CONTROLLER_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          examinationId: z.string().uuid().optional().nullable(),
+          kind: z.enum(["EXAM_INCIDENT", "EXAM_TASK", "EXAM_NOTICE"]),
+          title: z.string().trim().min(3).max(160),
+          description: z.string().trim().min(3).max(1000).default("Offline examination field draft"),
+          priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
+          data: z.record(z.string(), z.unknown()).default({}),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("INVENTORY_COUNT_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          stocktakeId: z.string().uuid(),
+          lineId: z.string().uuid(),
+          countedQuantity: z.string().trim().regex(/^(0|[1-9]\d{0,11})(\.\d{1,3})?$/),
+          reason: z.string().trim().max(300).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("INVENTORY_MAINTENANCE_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          assetId: z.string().uuid(),
+          title: z.string().trim().min(2).max(160),
+          description: z.string().trim().min(3).max(800),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      localOperationId: z.string().trim().min(4).max(120),
+      idempotencyKey: z.string().trim().min(8).max(120),
+      operationType: z.literal("INVENTORY_MANAGER_DRAFT"),
+      resourceId: z.string().uuid(),
+      expectedVersion: z.number().int().min(0).max(100_000),
+      clientCreatedAt: z.string().datetime(),
+      payload: z
+        .object({
+          warehouseId: z.string().uuid().optional().nullable(),
+          itemId: z.string().uuid().optional().nullable(),
+          kind: z.enum(["DAMAGED_LOST", "CLASSROOM_INVENTORY", "INVENTORY_TASK"]),
+          title: z.string().trim().min(3).max(160),
+          description: z.string().trim().min(2).max(1500).default("Offline inventory draft"),
+          priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
+          data: z.record(z.string(), z.unknown()).default({}),
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
 
 const syncBatchSchema = z
@@ -229,7 +415,18 @@ const qrVerifySchema = z
   .object({
     rawContent: z.string().trim().min(1).max(400),
     expectedKind: z
-      .enum(["AUTO", "LIBRARY_COPY", "ASSET", "STUDENT_ID", "EMPLOYEE_ID", "VISITOR_PASS", "GATE_PASS"])
+      .enum([
+        "AUTO",
+        "LIBRARY_COPY",
+        "ASSET",
+        "INVENTORY_ITEM",
+        "STORAGE_LOCATION",
+        "STUDENT_ID",
+        "EMPLOYEE_ID",
+        "VISITOR_PASS",
+        "GATE_PASS",
+        "ADMIT_CARD",
+      ])
       .default("AUTO"),
   })
   .strict();
@@ -1164,6 +1361,400 @@ export async function processMobileOfflineSync(rawInput: unknown) {
       }
       continue;
     }
+
+    if (op.operationType === "HOSTEL_ATTENDANCE_DRAFT") {
+      try {
+        await saveHostelSession({
+          hostelId: op.payload.hostelId,
+          date: op.payload.date,
+          session: op.payload.session,
+          observations: op.payload.observations,
+          idempotencyKey: op.idempotencyKey,
+        });
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: {
+                schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey },
+              },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "hostel_session_observations",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync offline hostel attendance.";
+        const isConflict = /conflict|changed|locked/i.test(message);
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: isConflict ? "CONFLICT" : "REJECTED",
+          serverVersion: null,
+          code: isConflict ? "HOSTEL_ATTENDANCE_CONFLICT" : "SYNC_REJECTED",
+          message,
+          ...(isConflict ? { conflictReason: message } : { rejectedReason: message }),
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "HOSTEL_RECORD_DRAFT") {
+      try {
+        await createHostelWorkspaceRecord({
+          hostelId: op.payload.hostelId,
+          kind: op.payload.kind,
+          title: op.payload.title,
+          priority: op.payload.priority,
+          roomId: op.payload.roomId,
+          studentId: op.payload.studentId,
+          allocationId: op.payload.allocationId,
+          assignedUserId: op.payload.assignedUserId,
+          data: op.payload.data,
+          idempotencyKey: op.idempotencyKey,
+        });
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: {
+                schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey },
+              },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "hostel_workspace_records",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync offline hostel draft.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "REJECTED",
+          serverVersion: null,
+          code: "SYNC_REJECTED",
+          message,
+          rejectedReason: message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "EXAM_ATTENDANCE_DRAFT") {
+      try {
+        await listAndSaveExamAttendance(op.payload.examinationId, {
+          scheduleId: op.payload.scheduleId,
+          records: op.payload.records,
+        });
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "examination_attendance",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync examination attendance.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: /locked|conflict/i.test(message) ? "CONFLICT" : "REJECTED",
+          serverVersion: null,
+          code: "EXAM_ATTENDANCE_SYNC_CONFLICT",
+          message,
+          conflictReason: message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "EXAM_MARKS_DRAFT") {
+      try {
+        await saveBulkMarksEntries(op.payload.examinationId, { entries: op.payload.entries });
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "marks_entries",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync examination marks draft.";
+        const isConflict = /locked|approved|submitted|conflict|exceed/i.test(message);
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: isConflict ? "CONFLICT" : "REJECTED",
+          serverVersion: null,
+          code: isConflict ? "EXAM_MARKS_CONFLICT" : "SYNC_REJECTED",
+          message,
+          ...(isConflict ? { conflictReason: message } : { rejectedReason: message }),
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "EXAM_CONTROLLER_DRAFT") {
+      try {
+        await createOrUpdateControllerWorkspace({
+          operation: "CREATE_RECORD",
+          record: {
+            examinationId: op.payload.examinationId ?? null,
+            kind: op.payload.kind,
+            title: op.payload.title,
+            description: op.payload.description,
+            priority: op.payload.priority,
+            confidential: op.payload.kind === "EXAM_INCIDENT",
+            data: op.payload.data,
+            idempotencyKey: op.idempotencyKey,
+          },
+        });
+        await withTenantTransaction(
+          getPrismaClient(),
+          { schoolId, actorId: userId, actorMembershipId: membershipId },
+          async (tx) => {
+            await tx.mobileSyncOperation.upsert({
+              where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+              create: {
+                id: randomUUID(),
+                schoolId,
+                userId,
+                membershipId,
+                deviceKeyId: input.deviceKeyId,
+                localOperationId: op.localOperationId,
+                idempotencyKey: op.idempotencyKey,
+                operationType: op.operationType,
+                resourceType: "examination_controller_records",
+                resourceId: op.resourceId,
+                expectedVersion: op.expectedVersion,
+                serverVersion: op.expectedVersion + 1,
+                status: "SYNCED",
+                clientCreatedAt: new Date(op.clientCreatedAt),
+                syncedAt: new Date(),
+              },
+              update: { status: "SYNCED", serverVersion: op.expectedVersion + 1, syncedAt: new Date() },
+            });
+          },
+        );
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync examination controller record.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "CONFLICT",
+          serverVersion: null,
+          code: "EXAM_CONTROLLER_SYNC_CONFLICT",
+          message,
+          conflictReason: message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "INVENTORY_COUNT_DRAFT") {
+      try {
+        await countInventoryStocktakeItem(op.payload.stocktakeId, op.payload.lineId, {
+          countedQuantity: op.payload.countedQuantity,
+          reason: op.payload.reason,
+        });
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync inventory physical count.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: /conflict|submitted|approved|locked/i.test(message) ? "CONFLICT" : "REJECTED",
+          serverVersion: null,
+          code: "INVENTORY_COUNT_CONFLICT",
+          message,
+          conflictReason: message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "INVENTORY_MAINTENANCE_DRAFT") {
+      try {
+        await createAssetWorkOrder({
+          assetId: op.payload.assetId,
+          title: op.payload.title,
+          description: op.payload.description,
+          idempotencyKey: op.idempotencyKey,
+        });
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync offline maintenance draft.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "CONFLICT",
+          serverVersion: null,
+          code: "INVENTORY_MAINTENANCE_CONFLICT",
+          message,
+          conflictReason: message,
+        });
+      }
+      continue;
+    }
+
+    if (op.operationType === "INVENTORY_MANAGER_DRAFT") {
+      try {
+        await mutateInventoryManagerWorkspace({
+          operation: "CREATE_RECORD",
+          record: {
+            warehouseId: op.payload.warehouseId ?? null,
+            itemId: op.payload.itemId ?? null,
+            kind: op.payload.kind,
+            title: op.payload.title,
+            description: op.payload.description,
+            priority: op.payload.priority,
+            confidential: false,
+            data: op.payload.data,
+            idempotencyKey: op.idempotencyKey,
+          },
+        });
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "SYNCED",
+          serverVersion: op.expectedVersion + 1,
+          syncedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to sync inventory draft record.";
+        results.push({
+          localOperationId: op.localOperationId,
+          idempotencyKey: op.idempotencyKey,
+          status: "CONFLICT",
+          serverVersion: null,
+          code: "INVENTORY_RECORD_CONFLICT",
+          message,
+          conflictReason: message,
+        });
+      }
+      continue;
+    }
   }
 
   const nowIso = new Date().toISOString();
@@ -1274,8 +1865,117 @@ export async function verifyMobileScannedCode(rawInput: unknown) {
         : workspace.context.authorizedBranchIds;
       const today = new Date(new Date().toISOString().slice(0, 10));
 
-      const cleanCode = raw.replace(/^(LIB|ASSET|STUDENT|EMP|VISITOR|GATEPASS):/i, "").trim();
+      const cleanCode = raw.replace(/^(LIB|ASSET|INV|LOC|STUDENT|EMP|VISITOR|GATEPASS|ADMIT):/i, "").trim();
       const prefix = raw.includes(":") ? raw.split(":")[0]!.toUpperCase() : null;
+
+      if (input.expectedKind === "ASSET" || prefix === "ASSET") {
+        const asset = perms.has("assets.view")
+          ? await tx.schoolAsset.findFirst({
+              where: {
+                schoolId,
+                ...(schoolWidePermissions.has("assets.view") ? {} : { branchId: { in: branchIds } }),
+                OR: [
+                  { assetCode: cleanCode },
+                  ...(z.uuid().safeParse(cleanCode).success ? [{ tagToken: cleanCode }] : []),
+                ],
+              },
+              select: { id: true, assetCode: true, name: true },
+            })
+          : null;
+        return {
+          kind: "ASSET" as const,
+          verified: Boolean(asset),
+          requiresStaffIdentityCheck: false,
+          record: asset,
+        };
+      }
+
+      if (
+        input.expectedKind === "INVENTORY_ITEM" ||
+        prefix === "INV" ||
+        (input.expectedKind === "AUTO" && !prefix && perms.has("inventory.view"))
+      ) {
+        if (perms.has("inventory.view")) {
+          const item = await tx.inventoryItem.findFirst({
+            where: {
+              schoolId,
+              status: "ACTIVE",
+              OR: [{ sku: cleanCode }, ...(z.uuid().safeParse(cleanCode).success ? [{ id: cleanCode }] : [])],
+            },
+            select: { id: true, sku: true, name: true, unitCode: true, trackingType: true, reorderLevelMilli: true },
+          });
+          if (item) {
+            return {
+              kind: "INVENTORY_ITEM" as const,
+              verified: true,
+              requiresStaffIdentityCheck: false,
+              record: {
+                itemId: item.id,
+                sku: item.sku,
+                name: item.name,
+                unitCode: item.unitCode,
+                trackingType: item.trackingType,
+                reorderLevel: String(Number(item.reorderLevelMilli) / 1000),
+              },
+            };
+          }
+        }
+      }
+
+      if (
+        input.expectedKind === "STORAGE_LOCATION" ||
+        prefix === "LOC" ||
+        (input.expectedKind === "AUTO" && perms.has("inventory.view"))
+      ) {
+        if (perms.has("inventory.view")) {
+          const loc = await tx.inventoryStorageLocation.findFirst({
+            where: { schoolId, isActive: true, code: cleanCode.toUpperCase() },
+            select: { id: true, code: true, name: true, warehouseId: true },
+          });
+          if (loc) {
+            return {
+              kind: "STORAGE_LOCATION" as const,
+              verified: true,
+              requiresStaffIdentityCheck: false,
+              record: loc,
+            };
+          }
+        }
+      }
+
+      if (
+        input.expectedKind === "ADMIT_CARD" ||
+        prefix === "ADMIT" ||
+        (input.expectedKind === "AUTO" && (perms.has("examinations.view") || perms.has("school.exams.view")))
+      ) {
+        if (perms.has("examinations.view") || perms.has("school.exams.view")) {
+          const card = await tx.examinationAdmitCard.findFirst({
+            where: { schoolId, OR: [{ cardNumber: cleanCode }, { qrVerifyHash: cleanCode }] },
+            include: {
+              examination: { select: { id: true, name: true } },
+              candidate: { select: { examRollNumber: true } },
+              student: { select: { preferredDisplayName: true, admissionNumber: true } },
+            },
+          });
+          if (card) {
+            return {
+              kind: "ADMIT_CARD" as const,
+              verified: !card.revokedAt,
+              requiresStaffIdentityCheck: Boolean(card.revokedAt),
+              record: {
+                admitCardId: card.id,
+                cardNumber: card.cardNumber,
+                examinationId: card.examinationId,
+                examinationName: card.examination.name,
+                examRollNumber: card.candidate.examRollNumber,
+                studentName: card.student.preferredDisplayName,
+                admissionNumber: card.student.admissionNumber,
+                revokedAt: card.revokedAt?.toISOString() ?? null,
+              },
+            };
+          }
+        }
+      }
 
       if (
         input.expectedKind === "LIBRARY_COPY" ||

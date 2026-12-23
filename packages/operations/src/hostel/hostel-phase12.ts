@@ -29,6 +29,17 @@ export const hostelAttendanceSessionTypes = [
 ] as const;
 export type HostelAttendanceSessionType = (typeof hostelAttendanceSessionTypes)[number];
 
+export const hostelRoomTypes = [
+  "SINGLE",
+  "DOUBLE_SHARING",
+  "TRIPLE_SHARING",
+  "MULTI_SHARING",
+  "DORMITORY",
+  "SPECIAL_ACCOMMODATION",
+  "STANDARD",
+] as const;
+export type HostelRoomType = (typeof hostelRoomTypes)[number];
+
 export const hostelTransferCategories = [
   "BED_CHANGE",
   "ROOM_CHANGE",
@@ -37,6 +48,36 @@ export const hostelTransferCategories = [
   "TEMPORARY_ACCOMMODATION",
   "MAINTENANCE_TRANSFER",
   "SPECIAL_ACCOMMODATION",
+] as const;
+
+export const hostelLeaveCategories = [
+  "HOME_LEAVE",
+  "WEEKEND_LEAVE",
+  "FESTIVAL_LEAVE",
+  "FAMILY_FUNCTION",
+  "EMERGENCY_LEAVE",
+  "MEDICAL_LEAVE",
+  "SCHOOL_VACATION",
+  "OTHER",
+] as const;
+
+export const hostelOutpassCategories = [
+  "LOCAL_OUTING",
+  "WEEKEND_OUTING",
+  "PARENT_PICKUP",
+  "MEDICAL_APPOINTMENT",
+  "ACADEMIC_ACTIVITY",
+  "SPORTS_ACTIVITY",
+  "EMERGENCY_DEPARTURE",
+  "OTHER",
+] as const;
+
+export const hostelHandoverVerificationMethods = [
+  "GUARDIAN_ID_CARD",
+  "GUARDIAN_QR",
+  "OTP_VERIFICATION",
+  "PICKUP_PIN",
+  "SCHOOL_CONFIRMATION",
 ] as const;
 
 export const createHostelBuildingSchema = z
@@ -315,6 +356,27 @@ export function mapStudentPresenceColor(state: HostelStudentPresenceState): "suc
   }
 }
 
+export function computeStudentPresenceState(input: {
+  observationStatus?: string | null;
+  hasActiveLeave: boolean;
+  hasActiveOutpass: boolean;
+  hasOverdueReturn: boolean;
+}): HostelStudentPresenceState {
+  if (input.hasOverdueReturn || input.observationStatus === "ABSENT") {
+    return "EXCEPTION";
+  }
+  if (input.hasActiveOutpass || input.observationStatus === "OUTPASS_ACTIVE") {
+    return "OUTPASS_ACTIVE";
+  }
+  if (input.hasActiveLeave || input.observationStatus === "ON_LEAVE") {
+    return "ON_LEAVE";
+  }
+  if (input.observationStatus === "PRESENT") {
+    return "PRESENT";
+  }
+  return "PENDING";
+}
+
 export function assertBuildingArchivable(activeAllocationsCount: number): void {
   if (activeAllocationsCount > 0) {
     throw new Error("Cannot archive an occupied building before resolving active student allocations.");
@@ -347,6 +409,60 @@ export function validateHostelTransfer(input: {
     return { valid: false, error: "Expected return date cannot precede the transfer effective date." };
   }
   return { valid: true, error: null };
+}
+
+export function validateOutpassEligibility(input: {
+  leaveStatus: string;
+  guardianAuthorizedAt: string | null;
+  returnByIso: string;
+  hasExistingActivePass: boolean;
+  nowMs?: number;
+}): { eligible: boolean; reason: string | null } {
+  const now = input.nowMs ?? Date.now();
+  if (input.hasExistingActivePass) {
+    return { eligible: false, reason: "An active or already issued outpass exists for this resident." };
+  }
+  if (input.leaveStatus !== "APPROVED") {
+    return { eligible: false, reason: "Leave request must be school-approved before issuing an outpass." };
+  }
+  if (!input.guardianAuthorizedAt) {
+    return { eligible: false, reason: "Parent or verified guardian consent is required first." };
+  }
+  if (Date.parse(input.returnByIso) <= now) {
+    return { eligible: false, reason: "The approved leave window has expired." };
+  }
+  return { eligible: true, reason: null };
+}
+
+export function validateGuardianHandover(input: {
+  passStatus: string;
+  validUntilIso: string;
+  expectedPickupPersonName: string;
+  verifiedPickupPersonName: string;
+  verificationMethod: string;
+  identityConfirmed: boolean;
+  nowMs?: number;
+}): { valid: boolean; reason: string | null } {
+  const now = input.nowMs ?? Date.now();
+  if (input.passStatus !== "APPROVED") {
+    return { valid: false, reason: "Only an approved, unconsumed outpass can be released." };
+  }
+  if (Date.parse(input.validUntilIso) <= now) {
+    return { valid: false, reason: "Outpass has expired and cannot be reused." };
+  }
+  if (input.verificationMethod === "PHONE_ONLY") {
+    return { valid: false, reason: "Phone number matching alone is insufficient for student handover." };
+  }
+  if (!input.identityConfirmed) {
+    return { valid: false, reason: "Physical identity verification confirmation is required." };
+  }
+  if (
+    input.expectedPickupPersonName.trim().toLowerCase() !==
+    input.verifiedPickupPersonName.trim().toLowerCase()
+  ) {
+    return { valid: false, reason: "Collecting person does not match the authorized guardian on the pass." };
+  }
+  return { valid: true, reason: null };
 }
 
 export function computeNightRollCallSummary(input: {
@@ -454,7 +570,7 @@ export function sanitizeHostelLockScreenNotification(input: {
   title: string;
   body: string;
 }): { title: string; body: string } {
-  if (input.category === "WELFARE" || input.category === "DISCIPLINE") {
+  if (input.category === "WELFARE" || input.category === "DISCIPLINE" || input.category === "MEDICAL") {
     return {
       title: "Hostel Operational Update",
       body: "An authorized student welfare or pastoral follow-up requires review inside the signed-in portal.",
@@ -483,4 +599,20 @@ export function isHostelActionAllowedOffline(
     "ISSUE_OUTPASS",
     "RELEASE_STUDENT",
   ].includes(action);
+}
+
+export function sanitizeCsvCell(value: unknown): string {
+  const raw = String(value ?? "");
+  const safe = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+export function buildHostelReportCsv(input: {
+  headers: string[];
+  rows: Array<Array<string | number | null | undefined>>;
+}): string {
+  return [
+    input.headers.map(sanitizeCsvCell).join(","),
+    ...input.rows.map((row) => row.map(sanitizeCsvCell).join(",")),
+  ].join("\r\n");
 }

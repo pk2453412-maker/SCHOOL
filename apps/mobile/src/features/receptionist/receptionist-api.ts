@@ -95,6 +95,20 @@ export interface ReceptionistDashboardPayload {
   appointments?: ReceptionAppointmentRow[];
   pickupReleases?: PickupReleaseRow[];
   lostFound?: LostFoundRow[];
+  hostelGatePasses?: Array<{
+    id: string;
+    passNumber: string;
+    studentName?: string | null;
+    admissionNumber?: string | null;
+    hostelName?: string | null;
+    pickupPersonName: string;
+    purpose: string;
+    status: string;
+    validUntil: string;
+    releasedAt?: string | null;
+    pickupVerified?: boolean;
+    returnedAt?: string | null;
+  }>;
   pendingTasks?: Array<{
     id: string;
     category: string;

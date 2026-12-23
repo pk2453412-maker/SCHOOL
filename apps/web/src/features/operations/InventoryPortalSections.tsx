@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, InlineAlert, Input } from "@arclivo/ui";
+import { InventoryManagerExtras } from "./InventoryManagerExtras";
 
 type Item = { id: string; sku: string; name: string; unitCode: string; trackingType: string; batchTracked: boolean; reorderLevel: string; status: string };
 type Warehouse = { id: string; code: string; name: string; branchId: string | null; responsibleEmployeeId: string | null };
@@ -194,6 +195,8 @@ export function InventoryPortalView({ section }: { section: InventorySection }) 
         <Card><CardHeader><CardTitle>Start stocktake</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={(event) => void submit(event, "/api/v1/school/inventory/stocktakes", "POST", (data) => ({ warehouseId: data.get("warehouseId"), reference: data.get("reference"), idempotencyKey: key() }), "Stocktake started with a frozen expected-count snapshot.")}><label className="grid gap-1 text-sm">Warehouse<select name="warehouseId" required defaultValue="" className="h-10 rounded-md border bg-background px-3"><option value="" disabled>Select warehouse</option>{warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label><Input name="reference" required placeholder="Count reference" aria-label="Count reference" /><Button type="submit" disabled={busy || warehouses.length === 0}>Start count</Button></form></CardContent></Card></div>
         {stocktakes.filter((take) => take.status === "IN_PROGRESS").map((take) => <Card key={take.id}><CardHeader><CardTitle>{take.reference} · Count entries</CardTitle></CardHeader><CardContent><div className="grid gap-3 md:grid-cols-2">{take.items.map((line) => <form key={line.id} className="rounded-md border p-3" onSubmit={(event) => { event.preventDefault(); void countStocktakeItem(take, line, event.currentTarget); }}><p className="font-medium">{items.find((item) => item.id === line.itemId)?.name ?? line.itemId}</p><p className="text-sm text-muted-foreground">Expected {line.systemQuantity} · {line.batchKey === "UNTRACKED" ? "untracked" : `batch ${line.batchKey}`}</p><div className="mt-2 flex gap-2"><Input name="countedQuantity" type="number" min="0" step="0.001" defaultValue={line.countedQuantity ?? ""} required aria-label="Counted quantity" /><Input name="reason" placeholder="Variance reason" aria-label="Variance reason" /><Button size="sm" type="submit" disabled={busy}>Save count</Button></div></form>)}</div></CardContent></Card>)}
       </div>}
+
+      <InventoryManagerExtras />
     </div>
   );
 }

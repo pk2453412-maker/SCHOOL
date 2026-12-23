@@ -36,7 +36,12 @@ export async function runSchoolCmsTransaction<T>(
 
   return withTenantTransaction(
     getPrismaClient(),
-    { schoolId: actor.schoolId, requestId: randomUUID() },
+    {
+      schoolId: actor.schoolId,
+      actorId: actor.userId,
+      actorMembershipId: actor.membershipId,
+      requestId: randomUUID(),
+    },
     async (tx) => {
       const decision = await authorizeSchoolPermissionInTransaction(tx, {
         actor,

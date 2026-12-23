@@ -20,6 +20,7 @@ import { DriverShell } from "./DriverShell";
 import { DriverStudentScanner } from "./DriverStudentScanner";
 import {
   dispatchDriverActionWithOfflineFallback,
+  useDriverTripOperationsQuery,
   useDriverWorkspaceQuery,
 } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
@@ -51,6 +52,7 @@ export function DriverStudentsView() {
       null,
     [data],
   );
+  const { data: tripOps } = useDriverTripOperationsQuery(trip?.direction === "DROP" ? trip.id : null);
 
   const routeStops = useMemo(() => {
     if (!data || !trip) return [];
@@ -402,7 +404,10 @@ export function DriverStudentsView() {
             />
           ) : (
             <View style={{ gap: spacing.sm }}>
-              {filteredStudents.map((stu) => (
+              {filteredStudents.map((stu) => {
+                const studentGuardians =
+                  tripOps?.guardians?.filter((g) => g.studentId === stu.studentId) ?? [];
+                return (
                 <Card key={stu.studentId} variant="outlined">
                   <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
                     <View style={{ flex: 1 }}>
@@ -412,6 +417,18 @@ export function DriverStudentsView() {
                       <AppText variant="bodySmall" color={colors.textSecondary}>
                         {stu.admissionNumber} • {stu.classLabel} • Stop {stu.stopOrder}: {stu.stopName}
                       </AppText>
+                      {trip.direction === "DROP" && studentGuardians.length > 0 ? (
+                        <AppText variant="labelSmall" color={colors.accent} style={{ marginTop: 2 }}>
+                          Authorized Pickup:{" "}
+                          {studentGuardians
+                            .map((g) => `${g.guardianName} (${g.relationship})`)
+                            .join(", ")}
+                        </AppText>
+                      ) : trip.direction === "DROP" ? (
+                        <AppText variant="labelSmall" color={colors.textMuted} style={{ marginTop: 2 }}>
+                          {strings.students.noGuardianBypass}
+                        </AppText>
+                      ) : null}
                     </View>
                     <Badge
                       label={stu.latestEvent ?? "EXPECTED"}
@@ -524,7 +541,8 @@ export function DriverStudentsView() {
                     )}
                   </View>
                 </Card>
-              ))}
+                );
+              })}
             </View>
           )}
         </>

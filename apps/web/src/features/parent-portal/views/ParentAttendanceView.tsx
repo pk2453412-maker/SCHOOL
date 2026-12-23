@@ -174,6 +174,7 @@ export function ParentAttendanceView() {
       timeZone: "UTC",
     }).format(new Date(Date.UTC(y || 2026, (m || 1) - 1, 1)));
   }, [locale, month]);
+  const todayStatus = data ? statusMeta(data.todayStatus) : null;
 
   if (!activeChild || !activeChild.permissions.attendance) {
     return (
@@ -244,9 +245,9 @@ export function ParentAttendanceView() {
         />
         <ParentMetric
           label="Today's Status"
-          value={data ? statusMeta(data.todayStatus).label : null}
+          value={todayStatus?.label ?? null}
           meta={data?.todayDate ? formatParentDate(data.todayDate, locale) : undefined}
-          tone={data ? (statusMeta(data.todayStatus).tone === "neutral" ? "default" : statusMeta(data.todayStatus).tone) : "default"}
+          tone={todayStatus?.tone === "neutral" ? "default" : todayStatus?.tone ?? "default"}
           loading={loading}
           error={error}
           onRetry={retry}

@@ -8,7 +8,14 @@ export const installPath = {
   iphone: "/download-app/iphone",
 } as const;
 
-export async function createInstallationPoster(input: { name: string; url: string; contact: string | null; logo?: Buffer }) {
+export async function createInstallationPoster(input: {
+  name: string;
+  applicationName?: string;
+  brandColor?: string;
+  url: string;
+  contact: string | null;
+  logo?: Buffer;
+}) {
   const png = await QRCode.toBuffer(input.url, { errorCorrectionLevel: "Q", width: 600, margin: 4 });
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: "Download Our School App" } });
@@ -20,8 +27,12 @@ export async function createInstallationPoster(input: { name: string; url: strin
       doc.image(input.logo, (doc.page.width - 58) / 2, doc.y, { fit: [58, 58], align: "center", valign: "center" });
       doc.y += 64;
     }
-    doc.fontSize(19).text(input.name, { align: "center" });
-    doc.moveDown().fontSize(27).text("Download Our School App", { align: "center" });
+    const color = /^#[0-9a-f]{6}$/i.test(input.brandColor ?? "") ? input.brandColor! : "#172554";
+    doc.fillColor(color).fontSize(19).text(input.name, { align: "center" });
+    doc.moveDown().fillColor("#0f172a").fontSize(27).text("Download Our School App", { align: "center" });
+    if (input.applicationName && input.applicationName !== input.name) {
+      doc.moveDown(0.25).fontSize(15).text(input.applicationName, { align: "center" });
+    }
     doc.moveDown().fontSize(12).text("Scan with your phone to open the school download page.", { align: "center" });
     const imageSize = 235;
     const imageY = doc.y + 16;

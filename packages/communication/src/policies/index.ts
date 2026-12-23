@@ -14,6 +14,7 @@ export type ErpOutboxEventType =
   | "library.loan.overdue"
   | "hostel.leave.approved"
   | "employee.leave.approved"
+  | "inventory.stocktake.approved"
   | "admission.confirmed";
 
 export interface ErpTriggerSafetyCheck {
@@ -36,18 +37,25 @@ export function assertErpEventSafeToNotify(input: ErpTriggerSafetyCheck): void {
       input.eventType === "student.attendance.corrected") &&
     input.isAttendanceFinalized === false
   ) {
-    throw new Error("Attendance alerts require finalized attendance; draft marks must not trigger parent alerts.");
+    throw new Error(
+      "Attendance alerts require finalized attendance; draft marks must not trigger parent alerts.",
+    );
   }
   if (input.eventType === "exam.result.published" && input.isResultPublished === false) {
-    throw new Error("Unpublished examination results must never be dispatched via communication notifications.");
+    throw new Error(
+      "Unpublished examination results must never be dispatched via communication notifications.",
+    );
   }
   if (input.eventType === "finance.payment.verified" && input.isPaymentVerified === false) {
     throw new Error("Unverified payment claims must never dispatch confirmed fee receipts.");
   }
   if (
-    (input.eventType === "lms.homework.published" || input.eventType === "lms.assignment.published") &&
+    (input.eventType === "lms.homework.published" ||
+      input.eventType === "lms.assignment.published") &&
     input.isAssignmentPublished === false
   ) {
-    throw new Error("Draft homework or assignments must not dispatch student/parent notifications.");
+    throw new Error(
+      "Draft homework or assignments must not dispatch student/parent notifications.",
+    );
   }
 }

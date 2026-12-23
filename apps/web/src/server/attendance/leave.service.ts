@@ -968,6 +968,7 @@ async function submitLeaveApplicationInternal(
           : undefined,
       requireFeatureKey: "attendance",
       forceGuardianStudentAccess: accessMode === "GUARDIAN_STUDENT",
+      allowEmployeeSelfAccess: accessMode === "EMPLOYEE_SELF",
     },
   );
 

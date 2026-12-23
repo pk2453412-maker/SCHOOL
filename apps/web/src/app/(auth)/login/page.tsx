@@ -2,10 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Blocks, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { use, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from "@arclivo/ui";
+import { readMobilePortalSelection, mobilePortalQuery } from "@/features/navigation/mobile-portal-entry";
 
 const loginSchema = z
   .object({
@@ -18,7 +19,13 @@ const loginSchema = z
 
 type LoginInput = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ schoolCode?: string | string[]; portalModule?: string | string[] }>;
+}) {
+  const { schoolCode, portalModule } = use(searchParams);
+  const selection = readMobilePortalSelection(schoolCode, portalModule);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [emailCodeSent, setEmailCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +34,17 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: {
       context: "school",
-      schoolCode: "",
+      schoolCode: typeof schoolCode === "string" && /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(schoolCode) ? schoolCode : "",
       identifier: "",
       password: "",
     },
   });
+
+  function schoolDestination(signedInSchoolCode?: string) {
+    return selection && selection.schoolCode === signedInSchoolCode?.trim().toUpperCase()
+      ? `/school-portal?${mobilePortalQuery(selection)}`
+      : "/portal";
+  }
 
   async function submit(values: LoginInput) {
     setLoading(true);
@@ -56,7 +69,7 @@ export default function LoginPage() {
         setError(body.error ?? "Sign-in is unavailable");
         return;
       }
-      window.location.assign(values.context === "platform" ? "/admin" : "/portal");
+      window.location.assign(values.context === "platform" ? "/admin" : schoolDestination(values.schoolCode));
     } catch {
       setError("Sign-in is unavailable");
     } finally {
@@ -81,7 +94,7 @@ export default function LoginPage() {
         setError(body.error ?? "Verification failed");
         return;
       }
-      window.location.assign(body.session?.schoolId ? "/portal" : "/admin");
+      window.location.assign(body.session?.schoolId ? schoolDestination(form.getValues("schoolCode")) : "/admin");
     } catch {
       setError("Two-factor verification is unavailable");
     } finally {

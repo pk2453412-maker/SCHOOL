@@ -5,7 +5,7 @@ import type { Prisma } from "@arclivo/database/client";
 
 /**
  * Dependency-light transactional outbox writer for ERP domain services
- * (Attendance, Fees, Examinations, LMS, Transport, Hostel, Library, Admissions).
+ * (Attendance, Fees, Examinations, Inventory, LMS, Transport, Hostel, Library, Admissions).
  * Uses only runtime Prisma types so earlier module test harnesses remain isolated.
  */
 export async function enqueueCommunicationOutboxEventInTx(

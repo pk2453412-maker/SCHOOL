@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { classifyPlatformHostname } from "@arclivo/domains";
+import { readMobilePortalSelection } from "@/features/navigation/mobile-portal-entry";
 
 export const config = {
   // Next's optimizer fetches these public files internally without a Host header.
@@ -22,10 +23,18 @@ function isPrivateIpv4Hostname(hostname: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
-  // The login form does not consume query parameters. Strip them before rendering so
-  // credentials pasted into a login URL cannot linger in the address bar or referrer.
+  // Preserve validated PWA and mobile portal fields only.
   if (request.nextUrl.pathname === "/login" && request.nextUrl.search) {
-    return NextResponse.redirect(new URL("/login", request.url), 307);
+    const login = new URL("/login", request.url);
+    const schoolCodes = request.nextUrl.searchParams.getAll("schoolCode");
+    if (schoolCodes.length === 1 && /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(schoolCodes[0]!)) {
+      login.searchParams.set("schoolCode", schoolCodes[0]!);
+      const modules = request.nextUrl.searchParams.getAll("portalModule");
+      if (modules.length === 1 && readMobilePortalSelection(schoolCodes[0], modules[0])) {
+        login.searchParams.set("portalModule", modules[0]!);
+      }
+    }
+    if (login.search !== request.nextUrl.search) return NextResponse.redirect(login, 307);
   }
 
   const rawHost = request.headers.get("host") ?? "";

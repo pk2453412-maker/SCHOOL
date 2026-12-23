@@ -20,6 +20,7 @@ export function buildPayslipSnapshot(payload: PayslipSnapshotPayload): PayslipSn
 }
 
 export async function renderPayslipPdfBuffer(payload: PayslipSnapshotPayload): Promise<Buffer> {
+  const formatAmount = (amount: bigint) => formatMinorUnits(amount, payload.currency, "code");
   return renderStructuredFinancePdfBuffer({
     title: `${payload.schoolName} — Official Salary Payslip`,
     subtitle: `${payload.branchName} • ${payload.schoolAddress} • Payslip ${payload.payslipNumber}`,
@@ -38,9 +39,9 @@ export async function renderPayslipPdfBuffer(payload: PayslipSnapshotPayload): P
         rows: [
           ...payload.earnings.map((e) => ({
             label: `${e.name} (${e.code})`,
-            value: formatMinorUnits(e.amountMinor, payload.currency),
+            value: formatAmount(e.amountMinor),
           })),
-          { label: "Gross Earnings", value: formatMinorUnits(payload.grossEarningsMinor, payload.currency) },
+          { label: "Gross Earnings", value: formatAmount(payload.grossEarningsMinor) },
         ],
       },
       {
@@ -48,18 +49,18 @@ export async function renderPayslipPdfBuffer(payload: PayslipSnapshotPayload): P
         rows: [
           ...payload.deductions.map((d) => ({
             label: `${d.name} (${d.code})`,
-            value: formatMinorUnits(d.amountMinor, payload.currency),
+            value: formatAmount(d.amountMinor),
           })),
-          { label: "Total Deductions", value: formatMinorUnits(payload.totalDeductionsMinor, payload.currency) },
+          { label: "Total Deductions", value: formatAmount(payload.totalDeductionsMinor) },
         ],
       },
       {
         heading: "Net Salary & Employer Contributions",
         rows: [
-          { label: "Net Payable Salary", value: formatMinorUnits(payload.netSalaryMinor, payload.currency) },
+          { label: "Net Payable Salary", value: formatAmount(payload.netSalaryMinor) },
           ...payload.employerContributions.map((c) => ({
             label: `Employer Contribution — ${c.name}`,
-            value: formatMinorUnits(c.amountMinor, payload.currency),
+            value: formatAmount(c.amountMinor),
           })),
         ],
       },

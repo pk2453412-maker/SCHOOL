@@ -172,7 +172,7 @@ export function LibraryFinesView() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="tabular-nums font-semibold text-foreground">{formatMinorCurrency(row.amountMinor, data.currencyCode, locale)}</p>
-                    <LibraryStatusIndicator label="Quoted" tone="muted" />
+                    <LibraryStatusIndicator label="Quoted" tone="neutral" />
                   </div>
                 </li>
               ))}

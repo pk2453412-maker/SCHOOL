@@ -330,3 +330,4 @@ export * from "./driver-location";
 export * from "./phase10-workflows";
 
 export * from "./driver-phase11";
+export * from "./driver-intelligence";

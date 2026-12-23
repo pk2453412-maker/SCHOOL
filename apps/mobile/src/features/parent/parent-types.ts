@@ -657,6 +657,9 @@ export interface ParentTransportHostelResponse {
       status: string;
       decisionReason: string | null;
     }>;
+    attendanceSummary?: Array<{ date: string; session: string; status: string }>;
+    messMenu?: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+    hostelNotices?: Array<{ id: string; title: string; createdAt: string; priority: string }>;
   } | null;
 }
 

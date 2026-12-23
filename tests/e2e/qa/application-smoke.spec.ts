@@ -17,3 +17,13 @@ test("[SMOKE-HOME-001] public homepage returns a document and renders its shell"
   expect(pageErrors).toEqual([]);
   expect(unexpectedRequests).toEqual([]);
 });
+
+test("[SMOKE-LOGIN-001] PWA sign-in preserves only the school code", async ({ page }) => {
+  await page.goto("/login?schoolCode=GVPS001&unrelated=discarded");
+  await expect(page).toHaveURL(/\/login\?schoolCode=GVPS001$/);
+  await expect(page.getByLabel("School code")).toHaveValue("GVPS001");
+
+  await page.goto("/login?schoolCode=GVPS001&schoolCode=SIS002");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("School code")).toHaveValue("");
+});

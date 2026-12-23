@@ -24,7 +24,17 @@ export async function GET() {
         roleKeys: new Set(resolved.context.roleKeys.map((role) => role.toUpperCase())),
       }),
     );
-    return successResponse({ modules });
+    const navigation = resolved.navigationSections
+      .map(({ id, label, items }) => ({
+        id,
+        label,
+        items: items.filter((item) => item.accessible)
+          .map(({ key, label, keywords }) => ({ key, label, keywords })),
+      }))
+      .filter((section) => section.items.length > 0);
+    const response = successResponse({ modules, navigation });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   } catch (error) {
     return handleSchoolApiError(error);
   }

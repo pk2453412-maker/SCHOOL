@@ -250,6 +250,36 @@ export default function ReceptionistPickupReleasesScreen() {
         </View>
       )}
 
+      {(dashQ.data?.hostelGatePasses ?? []).length > 0 ? (
+        <View style={{ gap: spacing.sm }}>
+          <SectionHeader title={`${t("Authorized Hostel Gate Passes")} (${dashQ.data!.hostelGatePasses!.length})`} />
+          <SurfaceGroup>
+            {dashQ.data!.hostelGatePasses!.map((gp, idx, arr) => (
+              <ListRow
+                key={gp.id}
+                title={`${gp.studentName ?? gp.passNumber} · #${gp.passNumber}`}
+                subtitle={[
+                  gp.hostelName ?? "Hostel",
+                  `Pickup: ${gp.pickupPersonName}`,
+                  gp.purpose,
+                  `Valid until ${new Date(gp.validUntil).toLocaleString()}`,
+                ]
+                  .filter(Boolean)
+                  .join(" • ")}
+                trailing={
+                  <StatusIndicator
+                    label={gp.status}
+                    tone={gp.status === "RELEASED" ? "warning" : gp.status === "RETURNED" ? "success" : "info"}
+                    showIcon={false}
+                  />
+                }
+                showDivider={idx < arr.length - 1}
+              />
+            ))}
+          </SurfaceGroup>
+        </View>
+      ) : null}
+
       <BottomSheet
         visible={Boolean(selected) && !confirmKind}
         title={selected?.studentName ?? t("Student Early Departure")}

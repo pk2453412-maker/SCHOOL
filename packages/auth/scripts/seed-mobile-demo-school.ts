@@ -15,6 +15,12 @@ const repoRoot = path.resolve(__dirname, "../../..");
 const qa = process.env.QA_ENVIRONMENT === "isolated-test";
 if (!qa) loadEnv();
 const credentialsFile = qa ? ".env.test.mobile-accounts" : ".env.local-demo-accounts";
+const defaultSchoolCode = "SPS-DEMO-001";
+const fixtureSchoolCode = qa ? process.env.QA_MOBILE_FIXTURE_SCHOOL_CODE ?? defaultSchoolCode : defaultSchoolCode;
+if (!/^[A-Z0-9][A-Z0-9-]{1,31}$/.test(fixtureSchoolCode)) throw new Error("Invalid fictional school code.");
+const isolatedSchool = fixtureSchoolCode !== defaultSchoolCode;
+const fixtureDomain = isolatedSchool ? `${fixtureSchoolCode.toLowerCase()}.arclivo.invalid` : "sunrise-demo.local";
+const parentEmail = `parent@${fixtureDomain}`;
 
 function assertDevelopmentSafety(): void {
   if (process.env.NODE_ENV !== "development" || process.env.ALLOW_DEVELOPMENT_SEED !== "true") {
@@ -88,7 +94,7 @@ function writeEnvAdditions(filePath: string, updates: Record<string, string>): v
     if (nextLines.length > 0 && nextLines[nextLines.length - 1] !== "") {
       nextLines.push("");
     }
-    nextLines.push("# Sunrise Public School (SPS-DEMO-001) fictional multi-role mobile accounts");
+    nextLines.push(`# ${fixtureSchoolCode} fictional multi-role mobile accounts`);
     for (const [k, v] of missingEntries) {
       nextLines.push(`${k}=${v}`);
     }
@@ -271,6 +277,7 @@ const QA_STAFF_ROLES = [
   ["INVENTORY_CLERK", "Inventory Clerk"],
   ["PROCUREMENT_MANAGER", "Procurement Manager"],
   ["ASSET_MANAGER", "Asset Manager"],
+  ...isolatedSchool ? [["SCHOOL_ADMIN", "School Administrator"] as const] : [],
 ] as const;
 
 const qaPersonas: PersonaSpec[] = QA_STAFF_ROLES.map(([role, title], index) => {
@@ -356,11 +363,11 @@ async function main(): Promise<void> {
     }
 
     const school = await authPrisma.school.findUnique({
-      where: { schoolCode: "SPS-DEMO-001" },
-      select: { id: true, name: true, schoolCode: true },
+      where: { schoolCode: fixtureSchoolCode },
+      select: { id: true, name: true, schoolCode: true, slug: true },
     });
     if (!school) {
-      throw new Error("School SPS-DEMO-001 was not found. Run pnpm db:seed first.");
+      throw new Error(`Fictional school ${fixtureSchoolCode} was not found.`);
     }
 
     // 2. Enable full ERP features for SPS-DEMO-001 (dev showcase & mobile integration)
@@ -405,11 +412,13 @@ async function main(): Promise<void> {
       membershipId: string;
     }> = [];
 
-    for (const persona of qa ? [...DEMO_PERSONAS, ...qaPersonas] : DEMO_PERSONAS) {
-      const emailKey = `${persona.envPrefix}_EMAIL`;
-      const usernameKey = `${persona.envPrefix}_USERNAME`;
-      const passwordKey = `${persona.envPrefix}_PASSWORD`;
-      const codeKey = `${persona.envPrefix}_CODE`;
+    for (const sample of qa ? [...DEMO_PERSONAS, ...qaPersonas] : DEMO_PERSONAS) {
+      const persona = { ...sample, email: `${sample.email.split("@")[0]}@${fixtureDomain}` };
+      const accountPrefix = isolatedSchool ? `QA_${fixtureSchoolCode.replaceAll("-", "_")}_${persona.envPrefix.slice("SUNRISE_".length)}` : persona.envPrefix;
+      const emailKey = `${accountPrefix}_EMAIL`;
+      const usernameKey = `${accountPrefix}_USERNAME`;
+      const passwordKey = `${accountPrefix}_PASSWORD`;
+      const codeKey = `${accountPrefix}_CODE`;
 
       const passphrase = parsedCreds.map[passwordKey] || generateLocalDemoPassphrase();
       credUpdates[emailKey] = persona.email;
@@ -526,7 +535,7 @@ async function main(): Promise<void> {
 
     // 4. Seed linked tenant ERP entities inside withTenantTransaction RLS context
     const adminUser = await authPrisma.user.findFirst({
-      where: { normalizedEmail: "school-admin@sunrise-demo.local" },
+      where: { normalizedEmail: isolatedSchool ? `owner@${school.slug}.invalid` : "school-admin@sunrise-demo.local" },
       select: { id: true },
     });
     const adminMembership = adminUser
@@ -548,7 +557,7 @@ async function main(): Promise<void> {
         orderBy: { startDate: "desc" },
       });
       if (!branch || !session) {
-        throw new Error("Sunrise Public School missing primary branch or active academic session.");
+        throw new Error("Fictional school is missing a primary branch or active academic session.");
       }
 
       const actorUserId = adminUser?.id ?? provisionedAccounts[0].userId;
@@ -973,7 +982,7 @@ async function main(): Promise<void> {
 
       // Guardian + Links for both Aarav and Ananya
       let guardian = await tx.studentGuardian.findFirst({
-        where: { schoolId: school.id, normalizedEmail: "parent@sunrise-demo.local" },
+        where: { schoolId: school.id, normalizedEmail: parentEmail },
       });
       if (!guardian) {
         guardian = await tx.studentGuardian.create({
@@ -984,8 +993,8 @@ async function main(): Promise<void> {
             normalizedName: "priya sharma",
             phone: "+91-9800000101",
             normalizedPhone: "919800000101",
-            email: "parent@sunrise-demo.local",
-            normalizedEmail: "parent@sunrise-demo.local",
+            email: parentEmail,
+            normalizedEmail: parentEmail,
             preferredContactMethod: "EMAIL",
             status: "ACTIVE",
           },

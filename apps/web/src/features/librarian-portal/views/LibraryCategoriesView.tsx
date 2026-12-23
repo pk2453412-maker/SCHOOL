@@ -198,7 +198,7 @@ export function LibraryCategoriesView() {
                         <td className="tabular-nums py-2.5 pr-3 font-mono text-[11px] text-muted-foreground">{cat.code}</td>
                         <td className="py-2.5 pr-3 text-muted-foreground">{cat.parentId ? nameById.get(cat.parentId) ?? "—" : "Root"}</td>
                         <td className="py-2.5 pr-3">
-                          <LibraryStatusIndicator label={cat.isActive ? "Active" : "Archived"} tone={cat.isActive ? "success" : "muted"} />
+                          <LibraryStatusIndicator label={cat.isActive ? "Active" : "Archived"} tone={cat.isActive ? "success" : "neutral"} />
                         </td>
                         <td className="py-2.5 text-right">
                           <div className="inline-flex items-center gap-1">

@@ -2,6 +2,10 @@ import React, { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import {
+  computeStopSmartEtaMinutes,
+  evaluateDriverFatigueReminder,
+} from "@arclivo/operations/transport";
+import {
   AlertTriangle,
   Bus,
   CalendarCheck,
@@ -9,9 +13,11 @@ import {
   Fuel,
   MapPin,
   Navigation,
+  PackageSearch,
   Phone,
   Play,
   ShieldAlert,
+  ShieldCheck,
   Users,
   Wrench,
 } from "lucide-react-native";
@@ -73,6 +79,12 @@ export function DriverHomeView() {
 
   const pickedUpCount = tripEvents.filter((e) => e.eventType === "BOARDED").length;
   const droppedCount = tripEvents.filter((e) => e.eventType === "DROPPED" || e.eventType === "HANDED_OVER").length;
+  const absentCount = tripEvents.filter((e) =>
+    ["PICKUP_ABSENT", "NOT_TRAVELLING", "CAMPUS_ABSENT"].includes(e.eventType),
+  ).length;
+  const handoverHoldCount = tripEvents.filter((e) =>
+    ["AWAITING_HANDOVER", "GUARDIAN_UNAVAILABLE"].includes(e.eventType),
+  ).length;
   const schoolBoardedCount = tripEvents.filter((e) => e.eventType === "SCHOOL_BOARDED").length;
   const arrivedAtSchoolCount = tripEvents.filter((e) => e.eventType === "ARRIVED_AT_SCHOOL").length;
   const onboardCount =
@@ -98,6 +110,14 @@ export function DriverHomeView() {
     routeStops[0] ??
     null;
 
+  const etaSummary = computeStopSmartEtaMinutes(
+    data.lastTripTelemetry
+      ? { latitude: data.lastTripTelemetry.latitude, longitude: data.lastTripTelemetry.longitude }
+      : null,
+    nextStop,
+  );
+  const fatigueCheck = evaluateDriverFatigueReminder(activeMeta?.actualDepartAt ?? null);
+
   const managerContact = data.schoolContacts?.find((c) => c.phone) ?? null;
 
   const overviewCards = [
@@ -107,6 +127,8 @@ export function DriverHomeView() {
     { label: strings.home.studentsStops.split(" / ")[0] ?? "Students", value: activeAllocations.length, route: "/(roles)/driver-students" },
     { label: strings.home.boarded, value: pickedUpCount + schoolBoardedCount, route: "/(roles)/driver-students" },
     { label: strings.home.dropped, value: droppedCount, route: "/(roles)/driver-students" },
+    { label: strings.home.absent, value: absentCount, route: "/(roles)/driver-students" },
+    { label: strings.home.handoverPending, value: handoverHoldCount, route: "/(roles)/driver-students" },
     { label: strings.home.onboard, value: onboardCount, route: "/(roles)/driver-students" },
     { label: strings.home.pendingAttendance, value: pendingAttendance, route: "/(roles)/driver-students" },
     { label: strings.home.stopsDone, value: doneStops, route: "/(roles)/driver-route" },
@@ -122,6 +144,8 @@ export function DriverHomeView() {
     { label: strings.quickActions.reportDelay, Icon: Clock, route: "/(roles)/driver-trip" },
     { label: strings.quickActions.reportIssue, Icon: Wrench, route: "/(roles)/driver-incidents" },
     { label: strings.quickActions.fuelEntry, Icon: Fuel, route: "/(roles)/driver-fuel" },
+    { label: strings.more.lostFound, Icon: PackageSearch, route: "/(roles)/driver-lost-found" },
+    { label: strings.more.safetyTraining, Icon: ShieldCheck, route: "/(roles)/driver-safety" },
     { label: strings.quickActions.emergencySos, Icon: ShieldAlert, route: "/(roles)/driver-emergency" },
   ];
 
@@ -214,7 +238,17 @@ export function DriverHomeView() {
           <AppText variant="bodySmall" color={colors.textSecondary} style={{ marginBottom: spacing.sm }}>
             {strings.home.scheduledStart}: {new Date(activeTrip.scheduledDepartAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             {nextStop ? ` • Next: ${nextStop.name}` : ""}
+            {etaSummary.etaMinutes !== null && etaSummary.distanceKm !== null
+              ? ` • ETA ~${etaSummary.etaMinutes}m (${etaSummary.distanceKm} km)`
+              : ""}
           </AppText>
+          {fatigueCheck.reminderRequired ? (
+            <Card variant="subtle">
+              <AppText variant="bodySmall" color={colors.warningText}>
+                {strings.home.fatigueWarning} ({fatigueCheck.continuousMinutes}m)
+              </AppText>
+            </Card>
+          ) : null}
           {navNotice ? (
             <AppText variant="bodySmall" color={colors.accent} style={{ marginBottom: spacing.xs }}>
               {navNotice}
@@ -251,7 +285,7 @@ export function DriverHomeView() {
         </Card>
       ) : null}
 
-      {/* Today's 10 Overview Metrics */}
+      {/* Today's 12 Overview Metrics */}
       <View>
         <AppText variant="titleMedium" weight="700" style={{ marginBottom: spacing.xs }}>
           {strings.home.overview}
@@ -281,6 +315,41 @@ export function DriverHomeView() {
           ))}
         </View>
       </View>
+
+      {/* Today's Schedule Breakdown */}
+      {data.trips.length > 0 ? (
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="titleMedium" weight="700">
+            {strings.home.todaysSchedule} ({data.trips.length})
+          </AppText>
+          {data.trips.map((t) => {
+            const r = data.routes.find((rt) => rt.id === t.routeId);
+            const tMeta = data.tripMetadata?.find((m) => m.id === t.id);
+            return (
+              <Pressable key={t.id} onPress={() => router.push("/(roles)/driver-trip" as never)}>
+                <Card variant="outlined">
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                    <View style={{ flex: 1 }}>
+                      <AppText variant="titleSmall" weight="700">
+                        {t.direction === "DROP" ? strings.home.directionDrop : strings.home.directionPickup} — {r?.name ?? "Route"}
+                      </AppText>
+                      <AppText variant="bodySmall" color={colors.textSecondary}>
+                        {new Date(t.scheduledDepartAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {tMeta?.tripCategory ? ` • ${tMeta.tripCategory}` : ""}
+                        {tMeta?.tripNumber ? ` • ${tMeta.tripNumber}` : ""}
+                      </AppText>
+                    </View>
+                    <Badge
+                      label={t.status}
+                      tone={t.status === "COMPLETED" ? "success" : t.status === "DELAYED" || t.status === "CANCELLED" ? "warning" : "accent"}
+                    />
+                  </View>
+                </Card>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
 
       {/* Quick Actions Grid */}
       <View>

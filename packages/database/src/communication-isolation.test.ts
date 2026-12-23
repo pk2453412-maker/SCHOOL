@@ -52,7 +52,7 @@ describe.skipIf(!databaseUrl)("Phase 25 Communication, Credentials, Outbox & Inb
       await applyTenantContext(tx, { schoolId: schoolAId, requestId: "comm-write-a" });
       await tx.$executeRaw`
         INSERT INTO "comm_provider_accounts" ("id", "school_id", "channel", "provider", "account_label", "webhook_endpoint_id", "updated_at")
-        VALUES (${acctAId}::uuid, ${schoolAId}::uuid, 'WHATSAPP', 'SANDBOX_SIMULATED', 'School A WA', 'wa-a-ep', CURRENT_TIMESTAMP)
+        VALUES (${acctAId}::uuid, ${schoolAId}::uuid, 'WHATSAPP', 'SANDBOX_SIMULATED', 'School A WA', ${`wa-${acctAId}`}, CURRENT_TIMESTAMP)
       `;
       await tx.$executeRaw`
         INSERT INTO "comm_credentials" ("id", "school_id", "provider_account_id", "credential_kind", "encrypted_envelope", "masked_hint")

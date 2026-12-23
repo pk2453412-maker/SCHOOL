@@ -83,6 +83,7 @@ export default function PrincipalLayout() {
         />
         <Tabs.Screen name="reports" options={{ href: null }} />
         <Tabs.Screen name="syllabus" options={{ href: null }} />
+        <Tabs.Screen name="portal-pages" options={{ href: null }} />
       </Tabs>
     </WorkspaceRouteGuard>
   );

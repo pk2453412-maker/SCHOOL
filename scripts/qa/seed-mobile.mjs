@@ -6,6 +6,11 @@ import { resolve } from "node:path";
 import { readQaConfigFiles, verifyPostgresIsolation, workspaceRoot } from "./core.mjs";
 
 const env = { ...process.env, ...(await readQaConfigFiles(workspaceRoot)) };
+const schoolCode = env.QA_MOBILE_FIXTURE_SCHOOL_CODE ?? "SPS-DEMO-001";
+if (!/^[A-Z0-9][A-Z0-9-]{1,31}$/.test(schoolCode)) throw new Error("Invalid fictional school code.");
+if (schoolCode !== "SPS-DEMO-001" && !process.argv.includes("--personas-only")) {
+  throw new Error("Create the QA school and its owner before loading its personas with --personas-only.");
+}
 const isolation = await verifyPostgresIsolation(env);
 if (!isolation.safe) throw new Error(isolation.errors.join(" "));
 
@@ -78,8 +83,10 @@ for (const [pkg, entry, overrides] of selectedStages) {
 }
 
 const fixtureAccounts = parseEnv(await readFile(resolve(workspaceRoot, ".env.test.mobile-accounts"), "utf8"));
+const accountPrefix = schoolCode === "SPS-DEMO-001" ? "SUNRISE_" : `QA_${schoolCode.replaceAll("-", "_")}_`;
+const emailSuffix = schoolCode === "SPS-DEMO-001" ? "@sunrise-demo.local" : `@${schoolCode.toLowerCase()}.arclivo.invalid`;
 const fixtureEmails = Object.entries(fixtureAccounts)
-  .filter(([key, value]) => /^SUNRISE_[A-Z_]+_EMAIL$/.test(key) && value.endsWith("@sunrise-demo.local"))
+  .filter(([key, value]) => key.startsWith(accountPrefix) && key.endsWith("_EMAIL") && value.endsWith(emailSuffix))
   .map(([, value]) => value);
 const branchRoleKeys = [
   "BRANCH_ADMIN", "RECEPTIONIST", "FRONT_OFFICE_STAFF", "ADMISSION_MANAGER",
@@ -92,9 +99,19 @@ try {
   await fixtureDb.query("BEGIN");
   const { rows: [branch] } = await fixtureDb.query(
     "SELECT b.id, b.school_id FROM branches b JOIN schools s ON s.id = b.school_id " +
-    "WHERE s.school_code = 'SPS-DEMO-001' AND b.code = 'MAIN' AND b.is_active",
+    "WHERE s.school_code = $1 AND b.code = 'MAIN' AND b.is_active",
+    [schoolCode],
   );
   if (!branch) throw new Error("The fictional QA school has no active main branch.");
+  if (schoolCode !== "SPS-DEMO-001") {
+    await fixtureDb.query(`INSERT INTO academic_sessions
+      (id, school_id, name, code, start_date, end_date, is_current, status, created_at, updated_at)
+      SELECT gen_random_uuid(), school_id, 'Previous academic session', 'QA-HISTORY',
+        (start_date - interval '1 year')::date, (start_date - interval '1 day')::date,
+        false, 'ARCHIVED', now(), now()
+      FROM academic_sessions WHERE school_id = $1 AND is_current
+      ON CONFLICT (school_id, code) DO NOTHING`, [branch.school_id]);
+  }
   const memberships = await fixtureDb.query(
     "INSERT INTO branch_memberships (id, user_id, school_id, membership_id, branch_id, is_primary, is_active, created_at, updated_at) " +
     "SELECT gen_random_uuid(), m.user_id, m.school_id, m.id, $1, true, true, now(), now() " +

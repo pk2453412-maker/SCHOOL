@@ -226,6 +226,42 @@ export default function ParentTransportHostelScreen() {
                   />
                 ))}
               </SurfaceGroup>
+              {data.hostel.attendanceSummary && data.hostel.attendanceSummary.length > 0 ? (
+                <>
+                  <SectionHeader title={t("Recent Hostel Attendance")} />
+                  <SurfaceGroup>
+                    {data.hostel.attendanceSummary.slice(0, 7).map((obs, idx, arr) => (
+                      <ListRow
+                        key={`${obs.date}-${obs.session}-${idx}`}
+                        title={`${obs.date} · ${obs.session}`}
+                        trailing={
+                          <StatusIndicator
+                            label={obs.status}
+                            tone={obs.status === "PRESENT" ? "success" : obs.status === "ABSENT" ? "error" : "info"}
+                            showIcon={false}
+                          />
+                        }
+                        showDivider={idx < arr.length - 1}
+                      />
+                    ))}
+                  </SurfaceGroup>
+                </>
+              ) : null}
+              {data.hostel.messMenu && data.hostel.messMenu.length > 0 ? (
+                <>
+                  <SectionHeader title={t("Hostel Mess Menu")} />
+                  <SurfaceGroup>
+                    {data.hostel.messMenu.map((m, idx, arr) => (
+                      <ListRow
+                        key={m.id}
+                        title={`${m.meal ?? m.title}${m.date ? ` · ${m.date}` : ""}`}
+                        subtitle={m.items ?? undefined}
+                        showDivider={idx < arr.length - 1}
+                      />
+                    ))}
+                  </SurfaceGroup>
+                </>
+              ) : null}
             </View>
           ) : null}
         </View>

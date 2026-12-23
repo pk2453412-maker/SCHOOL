@@ -8,18 +8,23 @@ import {
   Bus,
   CalendarCheck,
   Clock,
+  CloudUpload,
   FileText,
   Fuel,
+  HelpCircle,
   History,
   MessageSquare,
+  PackageSearch,
   Receipt,
   Settings,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react-native";
 import { ListRow, useAppTheme } from "@/design-system";
 import { AppText, Badge, Card } from "./DriverUiAdapters";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
+import { useOfflineQueueStore } from "@/stores/offline.store";
 import { DriverShell } from "./DriverShell";
 import { useDriverWorkspaceQuery } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
@@ -30,6 +35,9 @@ export function DriverMoreView() {
   const strings = useDriverStrings(language);
   const { data } = useDriverWorkspaceQuery();
   const bootstrap = useAuthStore((s) => s.bootstrap);
+  const schoolId = bootstrap?.school.id ?? null;
+  const allOps = useOfflineQueueStore((s) => s.operations);
+  const pendingQueueCount = allOps.filter((op) => !schoolId || op.schoolId === schoolId).length;
   const perms = new Set(bootstrap?.capabilities?.permissions ?? []);
 
   const unreadNotifs = data?.notifications?.filter((n) => !n.readAt).length ?? 0;
@@ -135,11 +143,46 @@ export function DriverMoreView() {
       visible: perms.has("school.notifications.view") || true,
     },
     {
+      key: "lostFound",
+      label: strings.more.lostFound,
+      subtitle: "Log & review unclaimed items left on bus",
+      route: "/(roles)/driver-lost-found",
+      Icon: PackageSearch,
+      visible: true,
+    },
+    {
+      key: "safety",
+      label: strings.more.safetyTraining,
+      subtitle: data?.driverProfile?.verification?.trainingCompleted
+        ? "Safety SOP training acknowledged"
+        : "Review & acknowledge transport SOPs",
+      route: "/(roles)/driver-safety",
+      Icon: ShieldCheck,
+      visible: true,
+    },
+    {
+      key: "offlineQueue",
+      label: strings.more.offlineQueue,
+      subtitle: `${pendingQueueCount} pending / conflicted offline operations`,
+      route: "/(roles)/driver-offline-queue",
+      Icon: CloudUpload,
+      badge: pendingQueueCount > 0 ? String(pendingQueueCount) : undefined,
+      visible: true,
+    },
+    {
       key: "workspace",
       label: strings.more.myWorkspace,
-      subtitle: "Employee ID card, leave balances & payslips",
+      subtitle: "Profile editor, leave balances & payslips",
       route: "/(roles)/driver-workspace",
       Icon: Briefcase,
+      visible: true,
+    },
+    {
+      key: "support",
+      label: strings.more.helpSupport,
+      subtitle: "Transport FAQ & dispatch contact desk",
+      route: "/(roles)/driver-support",
+      Icon: HelpCircle,
       visible: true,
     },
     {

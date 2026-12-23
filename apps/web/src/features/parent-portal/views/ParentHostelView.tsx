@@ -34,6 +34,9 @@ type HostelPayload = {
       status: string;
       decisionReason: string | null;
     }>;
+    attendanceSummary?: Array<{ date: string; session: string; status: string }>;
+    messMenu?: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+    hostelNotices?: Array<{ id: string; title: string; createdAt: string; priority: string }>;
   } | null;
 };
 
@@ -261,6 +264,39 @@ export function ParentHostelView() {
               </ul>
             )}
           </ParentSection>
+
+          {hostel.attendanceSummary && hostel.attendanceSummary.length > 0 ? (
+            <ParentSection title="Recent Hostel Attendance" meta={`${hostel.attendanceSummary.length} sessions`}>
+              <ul className="divide-y divide-border">
+                {hostel.attendanceSummary.slice(0, 7).map((obs, idx) => (
+                  <li key={`${obs.date}-${obs.session}-${idx}`} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-sm">
+                    <span className="tabular-nums text-foreground">
+                      {formatParentDate(obs.date, locale)} · {obs.session}
+                    </span>
+                    <ParentStatusIndicator
+                      label={obs.status.replace(/_/g, " ")}
+                      tone={obs.status === "PRESENT" ? "success" : obs.status === "ABSENT" ? "error" : "neutral"}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </ParentSection>
+          ) : null}
+
+          {hostel.messMenu && hostel.messMenu.length > 0 ? (
+            <ParentSection title="Hostel Mess Menu">
+              <ul className="divide-y divide-border">
+                {hostel.messMenu.map((m) => (
+                  <li key={m.id} className="py-2.5 first:pt-0 last:pb-0 text-sm">
+                    <p className="font-medium text-foreground">
+                      {m.meal ?? m.title} {m.date ? `· ${formatParentDate(m.date, locale)}` : ""}
+                    </p>
+                    {m.items ? <p className="text-xs text-muted-foreground">{m.items}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </ParentSection>
+          ) : null}
         </div>
       )}
     </div>

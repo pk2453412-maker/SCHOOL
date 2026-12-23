@@ -65,6 +65,8 @@ for (const file of localEnvFiles) {
   }
 }
 
+const qaHostname = new URL(env.QA_APP_ORIGIN).hostname;
+const serveAndroidEmulator = process.argv.includes("--android-emulator") || env.QA_ANDROID_EMULATOR === "1";
 const appEnvironment = {
   ...env,
   DATABASE_URL: env.QA_DATABASE_URL,
@@ -75,7 +77,15 @@ const appEnvironment = {
   AUTH_RESOLVER_DATABASE_URL: env.QA_AUTH_DATABASE_URL,
   REDIS_URL: env.QA_REDIS_URL,
   APP_URL: env.QA_APP_ORIGIN,
+  PLATFORM_MARKETING_DOMAIN: qaHostname,
+  ...(serveAndroidEmulator ? { API_DOMAIN: "10.0.2.2" } : {}),
+  EXPO_PUBLIC_API_BASE_URL: env.QA_APP_ORIGIN,
   STORAGE_ROOT: resolve(workspaceRoot, env.QA_STORAGE_ROOT),
+  MOBILE_ASSET_ROOT: resolve(workspaceRoot, env.QA_STORAGE_ROOT, "app-assets"),
+  MOBILE_BUILD_ROOT: resolve(workspaceRoot, env.QA_STORAGE_ROOT, "app-builds"),
+  MOBILE_ARTIFACT_ROOT: resolve(workspaceRoot, env.QA_STORAGE_ROOT, "app-artifacts"),
+  MOBILE_TEMP_BUILD_ROOT: resolve(workspaceRoot, env.QA_STORAGE_ROOT, "temporary-builds"),
+  SIGNING_KEYSTORE_ROOT: resolve(workspaceRoot, env.QA_STORAGE_ROOT, "signing-keys"),
   AUTH_SECRET: env.QA_AUTH_SECRET,
   BILLING_MODE: "test",
   BILLING_GATEWAY_ENABLED: "false",
@@ -111,16 +121,18 @@ const nextCli = resolve(
   "bin",
   "next",
 );
+const build = process.argv.includes("--build");
+const serve = process.argv.includes("--serve");
 const child = spawn(
   process.execPath,
-  process.argv.includes("--build")
+  build
     ? [nextCli, "build", "--webpack"]
-    : [nextCli, "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3001"],
+    : [nextCli, serve ? "start" : "dev", ...(!serve ? ["--webpack"] : []), "--hostname", "127.0.0.1", "--port", "3001"],
   {
     cwd: resolve(workspaceRoot, "apps", "web"),
     env: {
       ...appEnvironment,
-      NEXT_DIST_DIR: process.argv.includes("--build") ? ".next-qa-build" : appEnvironment.NEXT_DIST_DIR,
+      NEXT_DIST_DIR: build || serve ? ".next-qa-build" : appEnvironment.NEXT_DIST_DIR,
     },
     stdio: "inherit",
     windowsHide: true,

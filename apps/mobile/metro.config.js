@@ -15,6 +15,8 @@ config.resolver.nodeModulesPaths = [
 config.resolver.extraNodeModules = {
   "@arclivo/api-client": path.resolve(monorepoRoot, "packages/api-client"),
   "@arclivo/portal-core": path.resolve(monorepoRoot, "packages/portal-core"),
+  "@arclivo/examinations": path.resolve(monorepoRoot, "packages/examinations"),
+  "@arclivo/operations": path.resolve(monorepoRoot, "packages/operations"),
 };
 config.resolver.disableHierarchicalLookup = false;
 

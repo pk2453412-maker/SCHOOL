@@ -448,9 +448,12 @@ export async function getStudentLibraryAndTransportOverview() {
         roomNumber: string;
         bedCode: string;
         leaveRequests: Array<{ id: string; reason: string; status: string; departureAt: string; returnBy: string }>;
+        attendanceSummary: Array<{ date: string; session: string; status: string }>;
+        messMenu: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+        hostelNotices: Array<{ id: string; title: string; createdAt: string; priority: string }>;
       } | null = null;
       if (hostelAlloc) {
-        const [hostel, room, bed, leaves] = await Promise.all([
+        const [hostel, room, bed, leaves, obsRows, hostelRecs] = await Promise.all([
           tx.hostel.findFirst({ where: { id: hostelAlloc.hostelId, schoolId }, select: { name: true } }),
           tx.hostelRoom.findFirst({ where: { id: hostelAlloc.roomId, schoolId }, select: { roomNumber: true } }),
           tx.hostelBed.findFirst({ where: { id: hostelAlloc.bedId, schoolId }, select: { code: true } }),
@@ -459,7 +462,46 @@ export async function getStudentLibraryAndTransportOverview() {
             orderBy: { createdAt: "desc" },
             take: 10,
           }),
+          tx.hostelSessionObservation.findMany({
+            where: { schoolId, allocationId: hostelAlloc.id },
+            orderBy: [{ attendanceDate: "desc" }, { updatedAt: "desc" }],
+            take: 14,
+            select: { attendanceDate: true, session: true, status: true },
+          }),
+          tx.hostelWorkspaceRecord.findMany({
+            where: {
+              schoolId,
+              hostelId: hostelAlloc.hostelId,
+              kind: { in: ["MENU", "NOTICE", "ACTIVITY"] },
+              confidential: false,
+            },
+            orderBy: { createdAt: "desc" },
+            take: 25,
+            select: { id: true, kind: true, title: true, status: true, priority: true, payload: true, createdAt: true },
+          }),
         ]);
+        const pubMenus = hostelRecs
+          .filter((r) => r.kind === "MENU" && ["PUBLISHED", "APPROVED"].includes(r.status))
+          .slice(0, 6)
+          .map((r) => {
+            const req = ((r.payload as { request?: { data?: Record<string, unknown> } } | null)?.request?.data) ?? {};
+            return {
+              id: r.id,
+              title: r.title,
+              date: typeof req.date === "string" ? req.date : null,
+              meal: typeof req.meal === "string" ? req.meal : null,
+              items: typeof req.items === "string" ? req.items : null,
+            };
+          });
+        const pubNotices = hostelRecs
+          .filter((r) => r.kind === "NOTICE" || r.kind === "ACTIVITY")
+          .slice(0, 8)
+          .map((r) => ({
+            id: r.id,
+            title: r.title,
+            createdAt: r.createdAt.toISOString(),
+            priority: r.priority,
+          }));
         hostelDetails = {
           hostelName: hostel?.name ?? "Hostel",
           roomNumber: room?.roomNumber ?? "-",
@@ -471,6 +513,13 @@ export async function getStudentLibraryAndTransportOverview() {
             departureAt: l.departureAt.toISOString(),
             returnBy: l.returnBy.toISOString(),
           })),
+          attendanceSummary: obsRows.map((o) => ({
+            date: o.attendanceDate.toISOString().slice(0, 10),
+            session: o.session,
+            status: o.status,
+          })),
+          messMenu: pubMenus,
+          hostelNotices: pubNotices,
         };
       }
 
@@ -649,8 +698,7 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
   const selfService = await getSelfServiceHome();
   const children = selfService.identities.children;
   if (!children.length) {
-    const actorRoles = new Set((verified.actor.roleKeys ?? []).map((r) => r.toUpperCase()));
-    if (!actorRoles.has("PARENT") && !selfService.availableWorkspaces.includes("PARENT")) {
+    if (!selfService.availableWorkspaces.includes("PARENT")) {
       throw new MobileServiceError("Parent dashboard access denied.", 403, "FORBIDDEN");
     }
     return {
@@ -1928,6 +1976,7 @@ export async function getMobileReceptionistDashboard() {
           admEnqCounts,
           cntEnqCounts,
           openInboxCount,
+          hostelPasses,
         ] = await Promise.all([
           perms.has("visitors.view")
             ? tx.frontOfficeVisitor.findMany({
@@ -2057,12 +2106,50 @@ export async function getMobileReceptionistDashboard() {
                 })
                 .catch(() => 0)
             : Promise.resolve(0),
+          perms.has("visitors.view")
+            ? tx.hostelGatePass.findMany({
+                where: { schoolId, ...branchWhere, status: { in: ["APPROVED", "RELEASED"] } },
+                orderBy: { createdAt: "desc" },
+                take: 30,
+                select: {
+                  id: true,
+                  leaveRequestId: true,
+                  passNumber: true,
+                  pickupPersonName: true,
+                  purpose: true,
+                  status: true,
+                  validUntil: true,
+                  releasedAt: true,
+                  pickupIdentityVerifiedAt: true,
+                  returnedAt: true,
+                },
+              })
+            : Promise.resolve([]),
         ]);
 
-        const studentIds = [...new Set(pickups.map((p) => p.studentId))];
+        const gatePassLeaveIds = [...new Set(hostelPasses.map((p) => p.leaveRequestId))];
+        const gatePassLeaves =
+          gatePassLeaveIds.length > 0
+            ? await tx.hostelLeaveRequest.findMany({
+                where: { schoolId, id: { in: gatePassLeaveIds } },
+                select: { id: true, studentId: true, allocationId: true, departureAt: true, returnBy: true },
+              })
+            : [];
+        const hostelStudentIds = [...new Set(gatePassLeaves.map((l) => l.studentId))];
+        const gatePassAllocIds = [...new Set(gatePassLeaves.map((l) => l.allocationId))];
+        const gatePassAllocs =
+          gatePassAllocIds.length > 0
+            ? await tx.hostelAllocation.findMany({
+                where: { schoolId, id: { in: gatePassAllocIds } },
+                select: { id: true, hostelId: true },
+              })
+            : [];
+        const hostelIds = [...new Set(gatePassAllocs.map((a) => a.hostelId))];
+
+        const studentIds = [...new Set([...pickups.map((p) => p.studentId), ...hostelStudentIds])];
         const relIds = [...new Set(pickups.map((p) => p.guardianId))];
 
-        const [students, enrollments, guardianRels] = await Promise.all([
+        const [students, enrollments, guardianRels, passHostels] = await Promise.all([
           studentIds.length > 0
             ? tx.student.findMany({
                 where: { schoolId, id: { in: studentIds } },
@@ -2088,6 +2175,12 @@ export async function getMobileReceptionistDashboard() {
                 },
               })
             : Promise.resolve([]),
+          hostelIds.length > 0
+            ? tx.hostel.findMany({
+                where: { schoolId, id: { in: hostelIds } },
+                select: { id: true, name: true },
+              })
+            : Promise.resolve([]),
         ]);
 
         return {
@@ -2102,6 +2195,10 @@ export async function getMobileReceptionistDashboard() {
           students,
           enrollments,
           guardianRels,
+          hostelPasses,
+          gatePassLeaves,
+          gatePassAllocs,
+          passHostels,
         };
       },
     ),
@@ -2115,6 +2212,9 @@ export async function getMobileReceptionistDashboard() {
   const studentMap = new Map(deskData.students.map((s) => [s.id, s]));
   const enrollMap = new Map(deskData.enrollments.map((e) => [e.studentId, e]));
   const relMap = new Map(deskData.guardianRels.map((r) => [r.id, r]));
+  const passLeaveMap = new Map(deskData.gatePassLeaves.map((l) => [l.id, l]));
+  const passHostelMap = new Map(deskData.passHostels.map((h) => [h.id, h.name]));
+  const passAllocHostelMap = new Map(deskData.gatePassAllocs.map((a) => [a.id, passHostelMap.get(a.hostelId) ?? null]));
 
   const now = new Date();
   const activeVisitors = deskData.visitors.filter((v) => v.status === "CHECKED_IN");
@@ -2227,6 +2327,24 @@ export async function getMobileReceptionistDashboard() {
       returnedAt: l.returnedAt ? l.returnedAt.toISOString() : null,
       canDecideByCurrentUser: l.claimedByUserId !== verified.actor.userId,
     })),
+    hostelGatePasses: deskData.hostelPasses.map((gp) => {
+      const lv = passLeaveMap.get(gp.leaveRequestId);
+      const stu = lv ? studentMap.get(lv.studentId) : undefined;
+      return {
+        id: gp.id,
+        passNumber: gp.passNumber,
+        studentName: stu?.preferredDisplayName ?? null,
+        admissionNumber: stu?.admissionNumber ?? null,
+        hostelName: lv ? passAllocHostelMap.get(lv.allocationId) ?? null : null,
+        pickupPersonName: gp.pickupPersonName,
+        purpose: gp.purpose,
+        status: gp.status,
+        validUntil: gp.validUntil.toISOString(),
+        releasedAt: gp.releasedAt ? gp.releasedAt.toISOString() : null,
+        pickupVerified: Boolean(gp.pickupIdentityVerifiedAt),
+        returnedAt: gp.returnedAt ? gp.returnedAt.toISOString() : null,
+      };
+    }),
     pendingTasks: frontDeskTasks.slice(0, 12),
   };
 }

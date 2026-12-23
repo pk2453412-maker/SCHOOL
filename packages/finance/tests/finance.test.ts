@@ -63,6 +63,7 @@ describe("@arclivo/finance enterprise suite", () => {
     const annual = parseMinorUnits("35000.00", "INR");
     expect(annual.amountMinor).toBe(3_500_000n);
     expect(formatMinorUnits(annual.amountMinor, "INR")).toBe("₹35,000.00");
+    expect(formatMinorUnits(annual.amountMinor, "INR", "code")).toBe("INR 35,000.00");
 
     const threeTerms = splitInstallments(100_000n, [1n, 1n, 1n]);
     expect(threeTerms).toEqual([33_333n, 33_333n, 33_334n]);

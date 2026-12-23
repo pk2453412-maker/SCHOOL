@@ -17669,7 +17669,7 @@ model ApplicationBuildJob {
   schoolId      String   @map("school_id") @db.Uuid
   applicationId String   @map("application_id") @db.Uuid
   androidBuildId String? @map("android_build_id") @db.Uuid
-  buildType     ApplicationBuildType @default(ANDROID)
+  buildType     ApplicationBuildType @default(ANDROID) @map("build_type")
   queueName     String   @map("queue_name") @db.VarChar(80)
   bullJobId     String?  @map("bull_job_id") @db.VarChar(120)
   status        ApplicationBuildStatus @default(QUEUED)
@@ -18901,4 +18901,97 @@ model HostelSessionObservation {
   @@unique([schoolId, allocationId, attendanceDate, session], map: "hostel_session_observations_0")
   @@index([schoolId, hostelId, attendanceDate, session], map: "hostel_session_observations_1")
   @@map("hostel_session_observations")
+}
+
+model ExaminationControllerRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  branchId       String?  @map("branch_id") @db.Uuid
+  examinationId  String?  @map("examination_id") @db.Uuid
+  academicClassId String? @map("academic_class_id") @db.Uuid
+  subjectId      String?  @map("subject_id") @db.Uuid
+  roomId         String?  @map("room_id") @db.Uuid
+  kind           String   @db.VarChar(40)
+  title          String   @db.VarChar(160)
+  status         String   @default("SUBMITTED") @db.VarChar(32)
+  priority       String   @default("NORMAL") @db.VarChar(16)
+  confidential   Boolean  @default(false)
+  assignedUserId String?  @map("assigned_user_id") @db.Uuid
+  dueAt          DateTime? @map("due_at") @db.Timestamptz(3)
+  payload        Json
+  version        Int      @default(1)
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  events ExaminationControllerEvent[]
+
+  @@unique([id, schoolId], map: "exam_controller_records_0")
+  @@unique([schoolId, idempotencyKey], map: "exam_controller_records_1")
+  @@index([schoolId, examinationId, kind, status, createdAt], map: "exam_controller_records_2")
+  @@index([schoolId, branchId, kind], map: "exam_controller_records_3")
+  @@map("examination_controller_records")
+}
+
+model ExaminationControllerEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  recordId       String   @map("record_id") @db.Uuid
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  action         String   @db.VarChar(40)
+  payload        Json
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  record ExaminationControllerRecord @relation(fields: [recordId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "exam_controller_events_record_fk")
+
+  @@unique([schoolId, idempotencyKey], map: "exam_controller_events_0")
+  @@index([schoolId, recordId, createdAt], map: "exam_controller_events_1")
+  @@map("examination_controller_events")
+}
+
+model InventoryManagerRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  branchId       String?  @map("branch_id") @db.Uuid
+  warehouseId    String?  @map("warehouse_id") @db.Uuid
+  itemId         String?  @map("item_id") @db.Uuid
+  assetId        String?  @map("asset_id") @db.Uuid
+  kind           String   @db.VarChar(40)
+  title          String   @db.VarChar(160)
+  status         String   @default("SUBMITTED") @db.VarChar(32)
+  priority       String   @default("NORMAL") @db.VarChar(16)
+  confidential   Boolean  @default(false)
+  payload        Json
+  version        Int      @default(1)
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  events InventoryManagerEvent[]
+
+  @@unique([id, schoolId], map: "inventory_manager_records_0")
+  @@unique([schoolId, idempotencyKey], map: "inventory_manager_records_1")
+  @@index([schoolId, warehouseId, kind, status, createdAt], map: "inventory_manager_records_2")
+  @@index([schoolId, branchId, kind], map: "inventory_manager_records_3")
+  @@map("inventory_manager_records")
+}
+
+model InventoryManagerEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  recordId       String   @map("record_id") @db.Uuid
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  action         String   @db.VarChar(40)
+  payload        Json
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  record InventoryManagerRecord @relation(fields: [recordId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade, map: "inventory_manager_events_record_fk")
+
+  @@unique([schoolId, idempotencyKey], map: "inventory_manager_events_0")
+  @@index([schoolId, recordId, createdAt], map: "inventory_manager_events_1")
+  @@map("inventory_manager_events")
 }
