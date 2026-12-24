@@ -5,16 +5,18 @@
 Plan local changes:
 
 ```powershell
-pnpm qa:changed -- --level CHANGED_MODULE
+pnpm qa:changed --level CHANGED_MODULE
 ```
 
-Plan a GitHub range:
+Compare the latest commit with its parent in PowerShell. For a larger range, set `$BASE_SHA` to the earlier commit.
 
 ```powershell
-pnpm qa:changed -- --base-sha <base-commit> --head-sha <head-commit> --level CHANGED_MODULE
+$BASE_SHA = git rev-parse HEAD~1
+$HEAD_SHA = git rev-parse HEAD
+pnpm qa:changed --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --level CHANGED_MODULE
 ```
 
-The command emits JSON only; it never runs tests. To execute, review the plan in `/admin/qa/code-changes` and queue only listed profile IDs after environment status is `VERIFIED`.
+Pass flags directly after `qa:changed`, without an extra `--`. The command prints a JSON plan and does not run tests. To execute, review the plan in `/admin/qa/code-changes` and queue only listed profile IDs after environment status is `VERIFIED`.
 
 ## Levels and current availability
 
