@@ -26,6 +26,20 @@ async function resolveSchoolWebsiteId(actor: NonNullable<Awaited<ReturnType<type
   );
 }
 
+async function resolveSchoolTimezone(actor: NonNullable<Awaited<ReturnType<typeof getVerifiedSchoolActor>>>) {
+  return withTenantTransaction(
+    getPrismaClient(),
+    { schoolId: actor.schoolId, actorId: actor.userId, actorMembershipId: actor.membershipId },
+    async (tx) => {
+      const school = await tx.school.findUnique({
+        where: { id: actor.schoolId },
+        select: { defaultTimezone: true },
+      });
+      return school?.defaultTimezone ?? "UTC";
+    },
+  );
+}
+
 export async function GET() {
   const actor = await getVerifiedSchoolActor();
   if (!actor) {
@@ -71,6 +85,7 @@ export async function POST(request: Request) {
       pageSlug?: string;
       comment?: string;
       scheduledPublishAt?: string;
+      timezone?: string;
       reason?: string;
     };
 
@@ -95,8 +110,10 @@ export async function POST(request: Request) {
           data: await decideReleaseApproval(
             ws.id,
             releaseId,
-            body.action === "APPROVE" ? "APPROVE" : "REJECT",
-            body.comment ?? undefined,
+            {
+              decision: body.action === "APPROVE" ? "APPROVED" : "CHANGES_REQUESTED",
+              ...(body.comment ? { comment: body.comment } : {}),
+            },
           ),
         });
       }
@@ -104,11 +121,15 @@ export async function POST(request: Request) {
         return NextResponse.json({ data: await publishSchoolWebsiteRelease(actor, releaseId) });
       }
       if (body.action === "SCHEDULE") {
+        const timezone = body.timezone ?? (await resolveSchoolTimezone(actor));
         return NextResponse.json({
           data: await scheduleWebsiteReleasePublication(
             ws.id,
             releaseId,
-            new Date(body.scheduledPublishAt ?? ""),
+            {
+              scheduledForIso: body.scheduledPublishAt ?? "",
+              timezone,
+            },
           ),
         });
       }

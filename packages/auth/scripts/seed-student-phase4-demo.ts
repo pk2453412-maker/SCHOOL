@@ -12,7 +12,7 @@ import {
   resolveExaminationsPrivateStoragePath,
   resolveLmsPrivateStoragePath,
   resolveStudentPrivateStoragePath,
-} from "../../storage/src/index.ts";
+} from "../../storage/src/index";
 import { hashPassword, verifyPassword } from "../src/services/password.service";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

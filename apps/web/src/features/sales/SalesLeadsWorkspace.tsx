@@ -155,7 +155,7 @@ export function SalesLeadsWorkspace() {
   );
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   function resetFilters() {
