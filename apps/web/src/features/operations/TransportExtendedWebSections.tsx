@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 
 type ExtendedPanelTab =
   | "fleet-ops"
@@ -54,7 +55,7 @@ export function TransportExtendedWebSections() {
   };
 
   useEffect(() => {
-    void loadAll();
+    void Promise.resolve().then(loadAll);
   }, []);
 
   return (
@@ -264,13 +265,13 @@ export function TransportExtendedWebSections() {
           { href: "/portal/transport/trips", label: "Trips" },
           { href: "/portal/transport/allocations", label: "Students" },
         ].map((nav) => (
-          <a
+          <Link
             key={nav.href}
             href={nav.href}
             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             {nav.label}
-          </a>
+          </Link>
         ))}
       </nav>
     </section>

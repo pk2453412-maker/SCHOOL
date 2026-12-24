@@ -198,7 +198,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
   }, [leadId]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   if (loading && !data) {

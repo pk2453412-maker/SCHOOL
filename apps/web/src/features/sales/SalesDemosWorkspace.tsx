@@ -126,7 +126,7 @@ export function SalesDemosWorkspace() {
   }, [demoType, page, pageSize, q, status, viewMode]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   async function openBookModal() {

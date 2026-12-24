@@ -120,7 +120,7 @@ export function SalesProspectsWorkspace() {
   }, [page, pageSize, q, sortBy, sortDir, stage, viewMode]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   const handleStageChange = useCallback(

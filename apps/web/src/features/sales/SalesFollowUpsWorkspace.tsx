@@ -128,7 +128,7 @@ export function SalesFollowUpsWorkspace() {
   }, [priority, q]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   async function openCreateModal() {

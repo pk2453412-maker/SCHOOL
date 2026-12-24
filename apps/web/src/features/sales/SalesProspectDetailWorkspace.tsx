@@ -126,7 +126,7 @@ export function SalesProspectDetailWorkspace({ prospectId }: { prospectId: strin
   }, [prospectId]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   if (loading && !data) return <PageSkeleton />;

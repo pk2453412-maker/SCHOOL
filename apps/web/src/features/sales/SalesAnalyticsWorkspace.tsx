@@ -112,7 +112,7 @@ export function SalesAnalyticsWorkspace() {
 
   useEffect(() => {
     if (preset === "custom" && (!dateFrom || !dateTo)) return;
-    void load();
+    void Promise.resolve().then(load);
   }, [dateFrom, dateTo, load, preset]);
 
   function resetFilters() {

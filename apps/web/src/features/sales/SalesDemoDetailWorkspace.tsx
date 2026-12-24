@@ -102,7 +102,7 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
   }, [demoId]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   if (loading && !data) return <PageSkeleton />;

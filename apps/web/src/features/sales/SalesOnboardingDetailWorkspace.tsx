@@ -148,7 +148,7 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
   }, [onboardingId]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   if (loading && !data) return <PageSkeleton />;

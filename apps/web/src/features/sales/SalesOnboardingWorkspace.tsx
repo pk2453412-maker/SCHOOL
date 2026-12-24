@@ -99,7 +99,7 @@ export function SalesOnboardingWorkspace() {
   }, [q, stage]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   async function openStartModal() {

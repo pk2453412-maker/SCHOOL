@@ -110,18 +110,17 @@ export function DriverWebWorkspace() {
     setOps({ tripId, data });
   }, [tripId, tripPath]);
   useEffect(() => {
-    void refresh();
+    void Promise.resolve().then(refresh);
     const timer = setInterval(() => void refresh(), 30_000);
     return () => clearInterval(timer);
   }, [refresh]);
   useEffect(() => {
-    setOps(undefined);
     const load = () =>
       void refreshOperations().catch((cause) => {
         setOps(undefined);
         setMessage(String(cause instanceof Error ? cause.message : cause));
       });
-    load();
+    void Promise.resolve().then(load);
     const timer = setInterval(load, 25_000);
     return () => clearInterval(timer);
   }, [refreshOperations]);
