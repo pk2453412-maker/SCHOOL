@@ -25,19 +25,21 @@ type DashboardData = {
   };
 };
 
-export function MobileAppsDashboard({ canCreate }: { canCreate: boolean }) {
+export function MobileAppsDashboard({ canCreate, schoolId }: { canCreate: boolean; schoolId?: string }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetch("/api/v1/platform/mobile-apps")
+    const controller = new AbortController();
+    void fetch("/api/v1/platform/mobile-apps" + (schoolId ? "?schoolId=" + encodeURIComponent(schoolId) : ""), { signal: controller.signal })
       .then(async (response) => {
         const json = (await response.json()) as { data?: DashboardData; error?: { message: string } };
         if (!response.ok) throw new Error(json.error?.message ?? "Failed to load mobile applications.");
         setData(json.data ?? null);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load mobile applications."));
-  }, []);
+      .catch((err) => { if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load mobile applications."); });
+    return () => controller.abort();
+  }, [schoolId]);
 
   if (error) return <InlineAlert variant="error">{error}</InlineAlert>;
   if (!data) return <InlineAlert>Loading mobile applications...</InlineAlert>;
@@ -86,6 +88,7 @@ export function MobileAppsDashboard({ canCreate }: { canCreate: boolean }) {
           </Card>
         ))}
       </div>
+      {schoolId && <Link className="text-sm text-primary hover:underline" href="/admin/mobile-apps">Show applications for all schools</Link>}
       <SchoolAppTable applications={data.applications} />
     </div>
   );

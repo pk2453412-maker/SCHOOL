@@ -11,6 +11,7 @@ export interface PublicPublishedPlanView {
   pricing:
     | { model: "FIXED"; currency: string; prices: Record<string, string | undefined> }
     | { model: "PER_STUDENT"; currency: string; pricePerStudentPerMonthMinor: string; minimumBillableStudents?: number; minimumMonthlyChargeMinor?: string }
+    | { model: "TIERED"; currency: string; method: "VOLUME" | "GRADUATED" | "FIXED_RANGE"; tiers: ReadonlyArray<{ upTo: number | null; monthlyMinor: string }> }
     | { model: "HYBRID"; currency: string; basePricePerCycle: Record<string, string | undefined>; includedStudents: number; additionalStudentPerMonthMinor: string };
   billingCycles: readonly string[];
   trialDays: number;

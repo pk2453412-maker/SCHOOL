@@ -1,10 +1,12 @@
 import "server-only";
+import { cache } from "react";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
 import {
   authorizePlatformPermissionInTransaction,
   type VerifiedPlatformActor,
 } from "@arclivo/permissions/server";
+import { activePlatformRoleKeys, platformAdminRoleKey, salesPartnerRoleKey } from "@arclivo/permissions";
 import { z } from "zod";
 
 const pageInputSchema = z.object({
@@ -23,6 +25,7 @@ const schoolStatusSchema = z.enum([
   "ARCHIVED",
 ]);
 const schoolInputSchema = pageInputSchema.extend({
+  sort: z.enum(["recent", "name"]).default("recent"),
   status: z.preprocess((value) => value === "" ? undefined : value, schoolStatusSchema.optional()),
 }).strict();
 const branchInputSchema = pageInputSchema.extend({
@@ -269,14 +272,15 @@ type SchoolDirectoryRow = {
 
 async function loadSchoolDirectoryPage(
   transaction: Prisma.TransactionClient,
-  input: { search: string | null; status: string | null; page: number; pageSize: number },
+  input: { search: string | null; status: string | null; page: number; pageSize: number; sort: "recent" | "name" },
 ): Promise<SchoolDirectoryRow[]> {
   return transaction.$queryRaw<SchoolDirectoryRow[]>`
     SELECT * FROM public.platform_school_directory(
       ${input.search},
       ${input.status},
       ${input.page},
-      ${input.pageSize}
+      ${input.pageSize},
+      ${input.sort}
     )
   `;
 }
@@ -307,6 +311,7 @@ export async function getPlatformSchools(
     const rows = await loadSchoolDirectoryPage(transaction, {
       search: parsed.data.search ?? null,
       status: parsed.data.status ?? null,
+      sort: parsed.data.sort,
       page: parsed.data.page,
       pageSize: parsed.data.pageSize,
     });
@@ -314,6 +319,7 @@ export async function getPlatformSchools(
       ? await loadSchoolDirectoryPage(transaction, {
           search: parsed.data.search ?? null,
           status: parsed.data.status ?? null,
+          sort: parsed.data.sort,
           page: 0,
           pageSize: 1,
         })
@@ -659,7 +665,7 @@ export async function getPlatformDomains(
   });
 }
 
-export async function getPlatformProfile(actor: VerifiedPlatformActor) {
+export const getPlatformProfile = cache(async (actor: VerifiedPlatformActor) => {
   const platformMembershipId = actor.platformMembershipId;
   if (!platformMembershipId) {
     throw new PlatformReportingError("A verified platform context is required.", "FORBIDDEN");
@@ -681,21 +687,22 @@ export async function getPlatformProfile(actor: VerifiedPlatformActor) {
             revokedAt: null,
             startsAt: { lte: now },
             OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-            role: { context: "PLATFORM", isActive: true, archivedAt: null },
+            role: { key: { in: [...activePlatformRoleKeys] }, context: "PLATFORM", schoolId: null, isSystem: true, isActive: true, archivedAt: null },
           },
-          select: { role: { select: { displayName: true } } },
+          select: { role: { select: { key: true } } },
         },
       },
     });
     if (!membership) {
       throw new PlatformReportingError("A verified platform profile is unavailable.", "FORBIDDEN");
     }
+    const roleKeys = new Set(membership.roleAssignments.map(({ role }) => role.key));
     return {
       name: membership.user.displayName,
-      role: membership.roleAssignments.map(({ role }) => role.displayName).join(", ") || "Platform member",
+      role: roleKeys.has(platformAdminRoleKey) ? "Admin" : roleKeys.has(salesPartnerRoleKey) ? "Sales Partner" : "Platform member",
     };
   });
-}
+});
 
 export async function getPlatformAccountDetails(actor: VerifiedPlatformActor) {
   const platformMembershipId = actor.platformMembershipId;
@@ -722,6 +729,7 @@ export async function getPlatformAccountDetails(actor: VerifiedPlatformActor) {
             email: true,
             status: true,
             lastLoginAt: true,
+            phone: true,
           },
         },
         roleAssignments: {
@@ -730,7 +738,7 @@ export async function getPlatformAccountDetails(actor: VerifiedPlatformActor) {
             revokedAt: null,
             startsAt: { lte: now },
             OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-            role: { context: "PLATFORM", isActive: true, archivedAt: null },
+            role: { key: { in: [...activePlatformRoleKeys] }, context: "PLATFORM", schoolId: null, isSystem: true, isActive: true, archivedAt: null },
           },
           select: {
             id: true,

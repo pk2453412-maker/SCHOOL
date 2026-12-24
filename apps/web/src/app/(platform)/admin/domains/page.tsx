@@ -5,6 +5,8 @@ import { DirectorySelect, PlatformDirectoryFilters } from "@/features/platform/p
 import { PlatformDirectoryTable } from "@/features/platform/platform-directory-table";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getPlatformDomains } from "@/server/platform/platform-reporting.service";
+import { listPlatformDomainSchools } from "@/server/platform/platform-domain.service";
+import { PlatformDomainConnectForm } from "@/features/platform/PlatformDomainConnectForm";
 
 export default async function PlatformDomainsPage({
   searchParams,
@@ -18,6 +20,10 @@ export default async function PlatformDomainsPage({
   if (!decision.allowed || decision.scope !== "PLATFORM") {
     return <PageContainer><AccessDeniedState /></PageContainer>;
   }
+  const createDecision = await authorizePlatformPermission({ actor, permission: "platform.domains.create" });
+  const creationSchools = createDecision.allowed && createDecision.scope === "PLATFORM"
+    ? await listPlatformDomainSchools(actor)
+    : [];
   const input = getPlatformQueryInput(params, ["search", "verificationStatus", "type", "page", "pageSize"]);
   const result = await getPlatformDomains(actor, input);
 
@@ -25,8 +31,9 @@ export default async function PlatformDomainsPage({
     <PageContainer className="space-y-5">
       <PageHeader
         title="Domain registry"
-        description="Stored domain metadata only. Certificate state is not a live TLS check; DNS and activation changes are not available."
+        description="Manage school domain ownership challenges, DNS readiness, and guarded routing activation. DNS and certificate provisioning remain provider-dependent."
       />
+      {createDecision.allowed && createDecision.scope === "PLATFORM" && <PlatformDomainConnectForm initialSchools={creationSchools} />}
       <PlatformDirectoryFilters search={queryStringValue(params, "search")}>
         <DirectorySelect
           id="domain-verification"

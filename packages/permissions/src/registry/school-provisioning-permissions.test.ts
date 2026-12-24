@@ -27,7 +27,7 @@ describe("platform school provisioning permission", () => {
       expect(
         role?.permissions.some(
           (permission) => permission.permissionKey === "platform.schools.create",
-        ),
+        ) ?? false,
       ).toBe(false);
     }
   });

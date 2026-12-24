@@ -33,7 +33,6 @@ import {
   computeConfigurationSnapshotHash,
   filterAllowedAppFeaturesByEntitlements,
 } from "@arclivo/app-generator/repositories";
-import { generateProvisionedSigningReference } from "@arclivo/app-generator/signing";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { getSchoolFeatureEntitlements } from "@arclivo/database/features";
 import { withPlatformTransaction, withTenantTransaction } from "@arclivo/database/tenant";
@@ -184,9 +183,58 @@ async function enqueueAndroidBuildJob(payload: {
     });
     return true;
   } finally {
-    await queue.close();
-    await connection.quit();
+    await queue.close().catch(() => undefined);
+    await connection.quit().catch(() => undefined);
   }
+}
+
+async function dispatchQueuedAndroidBuild(actor: VerifiedPlatformActor, payload: {
+  schoolId: string;
+  applicationId: string;
+  buildId: string;
+  versionId: string;
+  jobId: string;
+}): Promise<"ENQUEUED" | "FAILED_DEPENDENCY"> {
+  try {
+    if (await enqueueAndroidBuildJob(payload)) return "ENQUEUED";
+  } catch {
+    // Keep the failure detail sanitized; the database build log records the actionable dependency.
+  }
+
+  const failureReason = process.env.REDIS_URL
+    ? "The Android build queue is unavailable. The build request was saved, but APK compilation did not start. Verify Redis connectivity and retry."
+    : "REDIS_URL is not configured. The build request was saved, but APK compilation did not start. Configure the Redis build queue and retry.";
+  await withPlatformTransaction(
+    getPrismaClient(),
+    { userId: actor.userId, platformMembershipId: actor.platformMembershipId! },
+    async (tx) => {
+      await enableDirectoryRead(tx);
+      await tx.androidBuild.updateMany({
+        where: { id: payload.buildId, schoolId: payload.schoolId, status: "QUEUED" },
+        data: { status: "FAILED", failureReason, buildCompletedAt: new Date() },
+      });
+      await tx.applicationBuildJob.updateMany({
+        where: { id: payload.jobId, schoolId: payload.schoolId, status: "QUEUED" },
+        data: { status: "FAILED", completedAt: new Date() },
+      });
+      await tx.schoolApplication.updateMany({
+        where: { id: payload.applicationId, schoolId: payload.schoolId, status: "BUILDING" },
+        data: { status: "READY" },
+      });
+      await tx.applicationBuildLog.create({
+        data: {
+          id: randomUUID(),
+          schoolId: payload.schoolId,
+          applicationId: payload.applicationId,
+          buildId: payload.buildId,
+          stage: "QUEUE_UNAVAILABLE",
+          level: "WARN",
+          message: failureReason,
+        },
+      });
+    },
+  );
+  return "FAILED_DEPENDENCY";
 }
 
 async function checkSchoolEntitlements(
@@ -373,7 +421,7 @@ export async function listMobileAppSchools(actor: VerifiedPlatformActor) {
   );
 }
 
-export async function listMobileAppsOverview(actor: VerifiedPlatformActor) {
+export async function listMobileAppsOverview(actor: VerifiedPlatformActor, schoolId?: string) {
   return withPlatformTransaction(
     getPrismaClient(),
     { userId: actor.userId, platformMembershipId: actor.platformMembershipId! },
@@ -384,6 +432,7 @@ export async function listMobileAppsOverview(actor: VerifiedPlatformActor) {
       const [applications, pendingJobs, activeJobs, androidBuildCount, failedBuildCount] =
         await Promise.all([
           tx.schoolApplication.findMany({
+            where: schoolId ? { schoolId } : undefined,
             include: {
               school: { select: { id: true, name: true, schoolCode: true, slug: true, status: true } },
               identifier: true,
@@ -606,24 +655,6 @@ export async function createSchoolMobileApp(actor: VerifiedPlatformActor, rawInp
         })),
       });
 
-      const signingRef = generateProvisionedSigningReference({
-        schoolId: school.id,
-        applicationId,
-        androidPackage,
-        provider: "LOCAL_VPS",
-      });
-      await tx.androidSigningKeyReference.create({
-        data: {
-          id: randomUUID(),
-          schoolId: school.id,
-          applicationId,
-          provider: signingRef.provider,
-          encryptedSecretKeyRef: signingRef.encryptedSecretKeyRef,
-          certificateFingerprint: signingRef.certificateFingerprint,
-          ownershipDocumented: true,
-        },
-      });
-
       await syncGeneratedAssetsAndPreviews(tx, {
         schoolId: school.id,
         schoolName: school.name,
@@ -689,7 +720,15 @@ export async function getSchoolMobileAppDetail(actor: VerifiedPlatformActor, sch
               status: true,
               domains: {
                 where: { isActive: true },
-                select: { id: true, normalizedHostname: true, verificationStatus: true, certificateStatus: true },
+                select: {
+                  id: true,
+                  normalizedHostname: true,
+                  isPrimary: true,
+                  lifecycleStatus: true,
+                  routingStatus: true,
+                  verificationStatus: true,
+                  certificateStatus: true,
+                },
               },
             },
           },
@@ -1209,6 +1248,16 @@ export async function validateSchoolMobileApp(actor: VerifiedPlatformActor, scho
         entitlementReason = err instanceof Error ? err.message : "Subscription entitlement check failed.";
       }
 
+      const signingVariables = [
+        ["MOBILE_SIGNING_ROOT", process.env.MOBILE_SIGNING_ROOT],
+        ["MOBILE_BRANDING_ROOT", process.env.MOBILE_BRANDING_ROOT],
+        ["ANDROID_KEYSTORE_PASSWORD", process.env.ANDROID_KEYSTORE_PASSWORD],
+        ["ANDROID_KEY_ALIAS", process.env.ANDROID_KEY_ALIAS],
+        ["ANDROID_KEY_PASSWORD", process.env.ANDROID_KEY_PASSWORD],
+      ] as const;
+      const missingSigningConfiguration = signingVariables.filter(([, value]) => !value).map(([name]) => name);
+      const signingProviderReady = preflight.signingReady && missingSigningConfiguration.length === 0;
+
       const checks = [
         {
           key: "school_active",
@@ -1235,13 +1284,12 @@ export async function validateSchoolMobileApp(actor: VerifiedPlatformActor, scho
           detail: entitlementReason,
         },
         {
-          key: "signing_key_reference",
-          label: "Dedicated signing key reference",
-          passed: app.signingKeys.length > 0 && app.signingKeys.every((k) => k.ownershipDocumented),
-          detail:
-            app.signingKeys.length > 0
-              ? `Signing fingerprint ${app.signingKeys[0]!.certificateFingerprint}`
-              : "Signing identity has not been provisioned yet.",
+          key: "signing_provider",
+          label: "Configured Android signing provider",
+          passed: signingProviderReady,
+          detail: signingProviderReady
+            ? "Signing environment is configured. The worker still verifies the real keystore certificate before recording an identity."
+            : `Signing configuration is incomplete: ${[...missingSigningConfiguration, ...(!preflight.signingReady ? ["keytool/apksigner"] : [])].join(", ") || "provider unavailable"}.`,
         },
         {
           key: "android_build_host",
@@ -1257,6 +1305,14 @@ export async function validateSchoolMobileApp(actor: VerifiedPlatformActor, scho
           passed: Boolean(app.pwaManifest),
           detail: app.pwaManifest ? `Scope ${app.pwaManifest.scope} v${app.pwaManifest.assetVersion}` : "Run Generate PWA first.",
         },
+        {
+          key: "signing_identity",
+          label: "Verified signing certificate identity",
+          passed: app.signingKeys.length > 0 && app.signingKeys.every((key) => key.ownershipDocumented),
+          detail: app.signingKeys.length > 0
+            ? `Verified certificate ${app.signingKeys[0]!.certificateFingerprint}; ownership ${app.signingKeys[0]!.ownershipDocumented ? "confirmed" : "awaiting authorized confirmation"}.`
+            : "No artifact has established a verified certificate identity yet; the first successful signed build records it.",
+        },
       ];
 
       await recordAudit(tx, {
@@ -1271,7 +1327,7 @@ export async function validateSchoolMobileApp(actor: VerifiedPlatformActor, scho
 
       return {
         configReady: checks.slice(0, 4).every((c) => c.passed),
-        androidReady: checks.slice(0, 6).every((c) => c.passed),
+        androidReady: checks.filter((check) => ["school_active", "android_identifier", "branding_contrast", "subscription_entitlements", "signing_provider", "android_build_host"].includes(check.key)).every((check) => check.passed),
         pwaReady: checks.filter((c) => ["school_active", "branding_contrast", "subscription_entitlements", "pwa_manifest_generated"].includes(c.key)).every((c) => c.passed),
         checks,
         contrast,
@@ -1287,7 +1343,7 @@ export async function triggerAndroidAppBuild(
   rawInput?: unknown,
 ) {
   const input = rawInput ? androidBuildTriggerSchema.parse(rawInput) : {};
-  return withPlatformTransaction(
+  const queued = await withPlatformTransaction(
     getPrismaClient(),
     { userId: actor.userId, platformMembershipId: actor.platformMembershipId! },
     async (tx) => {
@@ -1296,29 +1352,10 @@ export async function triggerAndroidAppBuild(
 
       const application = await tx.schoolApplication.findUnique({
         where: { id: schoolAppId },
-        include: { identifier: true, configuration: true, branding: true, school: true, features: true, signingKeys: true },
+        include: { identifier: true, configuration: true, branding: true, school: true, features: true },
       });
       if (!application?.identifier || !application.configuration) {
         throw httpError("Application identity and configuration must be complete.", 409, "PRECONDITION_FAILED");
-      }
-
-      if (application.signingKeys.length === 0) {
-        const signingRef = generateProvisionedSigningReference({
-          schoolId: application.schoolId,
-          applicationId: application.id,
-          androidPackage: application.identifier.androidPackage,
-        });
-        await tx.androidSigningKeyReference.create({
-          data: {
-            id: randomUUID(),
-            schoolId: application.schoolId,
-            applicationId: application.id,
-            provider: signingRef.provider,
-            encryptedSecretKeyRef: signingRef.encryptedSecretKeyRef,
-            certificateFingerprint: signingRef.certificateFingerprint,
-            ownershipDocumented: true,
-          },
-        });
       }
 
       if (input.incrementVersionCode || input.bumpVersionName) {
@@ -1367,7 +1404,18 @@ export async function triggerAndroidAppBuild(
         where: { idempotencyKey },
         include: { androidBuild: true },
       });
-      if (existingJob?.androidBuild) return existingJob.androidBuild;
+      if (existingJob?.androidBuild) {
+        const dispatch = existingJob.status === "QUEUED" && existingJob.androidBuild.status === "QUEUED"
+          ? {
+              schoolId: application.schoolId,
+              applicationId: application.id,
+              buildId: existingJob.androidBuild.id,
+              versionId: latestVersion.id,
+              jobId: existingJob.id,
+            }
+          : null;
+        return { build: existingJob.androidBuild, dispatch };
+      }
 
       const buildId = randomUUID();
       const jobId = randomUUID();
@@ -1415,13 +1463,13 @@ export async function triggerAndroidAppBuild(
         data: { status: "BUILDING" },
       });
 
-      await enqueueAndroidBuildJob({
+      const dispatch = {
         schoolId: application.schoolId,
         applicationId: application.id,
         buildId,
         versionId: latestVersion.id,
         jobId,
-      });
+      };
 
       await recordAudit(tx, {
         schoolId: application.schoolId,
@@ -1433,9 +1481,24 @@ export async function triggerAndroidAppBuild(
         metadata: { versionCode: latestVersion.versionCode, snapshotHash },
       });
 
-      return build;
+      return { build, dispatch };
     },
   );
+  const dispatchStatus = queued.dispatch
+    ? await dispatchQueuedAndroidBuild(actor, queued.dispatch)
+    : "ALREADY_PROCESSED";
+  return {
+    ...queued.build,
+    ...(dispatchStatus === "FAILED_DEPENDENCY"
+      ? {
+          status: "FAILED" as const,
+          failureReason: process.env.REDIS_URL
+            ? "The Android build queue is unavailable. The build request was saved, but APK compilation did not start. Verify Redis connectivity and retry."
+            : "REDIS_URL is not configured. The build request was saved, but APK compilation did not start. Configure the Redis build queue and retry.",
+        }
+      : {}),
+    dispatchStatus,
+  };
 }
 
 export async function generateSchoolPwaPackage(actor: VerifiedPlatformActor, schoolAppId: string) {
@@ -1703,7 +1766,7 @@ export async function cancelAndroidBuild(actor: VerifiedPlatformActor, buildId: 
 }
 
 export async function retryAndroidBuild(actor: VerifiedPlatformActor, buildId: string) {
-  return withPlatformTransaction(
+  const queued = await withPlatformTransaction(
     getPrismaClient(),
     { userId: actor.userId, platformMembershipId: actor.platformMembershipId! },
     async (tx) => {
@@ -1752,14 +1815,15 @@ export async function retryAndroidBuild(actor: VerifiedPlatformActor, buildId: s
           level: "INFO",
         },
       });
+      await tx.schoolApplication.update({ where: { id: build.applicationId }, data: { status: "BUILDING" } });
 
-      await enqueueAndroidBuildJob({
+      const dispatch = {
         schoolId: build.schoolId,
         applicationId: build.applicationId,
         buildId,
         versionId: build.versionId,
         jobId,
-      });
+      };
 
       await recordAudit(tx, {
         schoolId: build.schoolId,
@@ -1770,9 +1834,22 @@ export async function retryAndroidBuild(actor: VerifiedPlatformActor, buildId: s
         entityId: buildId,
       });
 
-      return job;
+      return { job, dispatch };
     },
   );
+  const dispatchStatus = await dispatchQueuedAndroidBuild(actor, queued.dispatch);
+  return {
+    ...queued.job,
+    ...(dispatchStatus === "FAILED_DEPENDENCY"
+      ? {
+          status: "FAILED" as const,
+          failureReason: process.env.REDIS_URL
+            ? "The Android build queue is unavailable. The build request was saved, but APK compilation did not start. Verify Redis connectivity and retry."
+            : "REDIS_URL is not configured. The build request was saved, but APK compilation did not start. Configure the Redis build queue and retry.",
+        }
+      : {}),
+    dispatchStatus,
+  };
 }
 
 export async function getOrProvisionSigningKey(
@@ -1814,79 +1891,41 @@ export async function getOrProvisionSigningKey(
 
       const input = signingKeyProvisionSchema.parse(rawInput);
       const existing = app.signingKeys[0] ?? null;
-      if (existing && !input.rotate) {
-        return {
-          applicationId: app.id,
-          androidPackage: app.identifier.androidPackage,
-          signingKey: {
-            id: existing.id,
-            provider: existing.provider,
-            certificateFingerprint: existing.certificateFingerprint,
-            ownershipDocumented: existing.ownershipDocumented,
-            maskedKeyRef: maskKeyRef(existing.encryptedSecretKeyRef),
-            createdAt: existing.createdAt.toISOString(),
-            rotatedAt: existing.rotatedAt?.toISOString() ?? null,
-          },
-        };
+      if (input.rotate) {
+        throw httpError("Signing key rotation requires a replacement keystore and a verified signed build; no key material or identity was changed.", 409, "VERIFIED_REPLACEMENT_REQUIRED");
       }
-
-      const nextRevision = app.signingKeys.length + 1;
-      const provisioned = generateProvisionedSigningReference({
-        schoolId: app.schoolId,
-        applicationId: app.id,
-        androidPackage: app.identifier.androidPackage,
-        provider: input.provider,
-        revision: nextRevision,
-      });
-
-      const saved = existing
-        ? await tx.androidSigningKeyReference.update({
-            where: { id: existing.id },
-            data: {
-              provider: provisioned.provider,
-              encryptedSecretKeyRef: provisioned.encryptedSecretKeyRef,
-              certificateFingerprint: provisioned.certificateFingerprint,
-              ownershipDocumented: input.ownershipConfirmed,
-              rotatedAt: new Date(),
-            },
-          })
-        : await tx.androidSigningKeyReference.create({
-            data: {
-              id: randomUUID(),
-              schoolId: app.schoolId,
-              applicationId: app.id,
-              provider: provisioned.provider,
-              encryptedSecretKeyRef: provisioned.encryptedSecretKeyRef,
-              certificateFingerprint: provisioned.certificateFingerprint,
-              ownershipDocumented: input.ownershipConfirmed,
-            },
-          });
-
-      await recordAudit(tx, {
-        schoolId: app.schoolId,
-        applicationId: app.id,
-        actorId: actor.userId,
-        action: existing ? "ANDROID_SIGNING_KEY_ROTATED" : "ANDROID_SIGNING_KEY_PROVISIONED",
-        entityType: "AndroidSigningKeyReference",
-        entityId: saved.id,
-        metadata: {
-          provider: saved.provider,
-          certificateFingerprint: saved.certificateFingerprint,
-          reason: input.reason ?? null,
-        },
-      });
+      if (!existing) {
+        throw httpError("No verified signing identity is recorded. It is recorded only after the configured signer produces an APK whose certificate is verified.", 409, "SIGNING_IDENTITY_UNVERIFIED");
+      }
+      if (existing.encryptedSecretKeyRef.startsWith("vps-keystore://") || existing.encryptedSecretKeyRef.startsWith("hsm://arclivo-signing/")) {
+        throw httpError("The stored signing reference is not a verified keystore identity yet. Complete a signed build before confirming or rotating it.", 409, "SIGNING_IDENTITY_UNVERIFIED");
+      }
+      const signingKey = input.ownershipConfirmed && !existing.ownershipDocumented
+        ? await tx.androidSigningKeyReference.update({ where: { id: existing.id }, data: { ownershipDocumented: true } })
+        : existing;
+      if (input.ownershipConfirmed && !existing.ownershipDocumented) {
+        await recordAudit(tx, {
+          schoolId: app.schoolId,
+          applicationId: app.id,
+          actorId: actor.userId,
+          action: "ANDROID_SIGNING_OWNERSHIP_CONFIRMED",
+          entityType: "AndroidSigningKeyReference",
+          entityId: signingKey.id,
+          metadata: { certificateFingerprint: signingKey.certificateFingerprint, reason: input.reason ?? null },
+        });
+      }
 
       return {
         applicationId: app.id,
         androidPackage: app.identifier.androidPackage,
         signingKey: {
-          id: saved.id,
-          provider: saved.provider,
-          certificateFingerprint: saved.certificateFingerprint,
-          ownershipDocumented: saved.ownershipDocumented,
-          maskedKeyRef: maskKeyRef(saved.encryptedSecretKeyRef),
-          createdAt: saved.createdAt.toISOString(),
-          rotatedAt: saved.rotatedAt?.toISOString() ?? null,
+          id: signingKey.id,
+          provider: signingKey.provider,
+          certificateFingerprint: signingKey.certificateFingerprint,
+          ownershipDocumented: signingKey.ownershipDocumented,
+          maskedKeyRef: maskKeyRef(signingKey.encryptedSecretKeyRef),
+          createdAt: signingKey.createdAt.toISOString(),
+          rotatedAt: signingKey.rotatedAt?.toISOString() ?? null,
         },
       };
     },

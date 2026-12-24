@@ -63,7 +63,7 @@ export function ParentMetric({
   value: string | number | null | undefined;
   meta?: string;
   href?: string;
-  tone?: "default" | "success" | "warning" | "error";
+  tone?: "default" | "neutral" | "success" | "warning" | "error";
   loading?: boolean;
   error?: boolean;
   onRetry?: () => void;

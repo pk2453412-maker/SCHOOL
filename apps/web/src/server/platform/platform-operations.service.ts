@@ -72,6 +72,98 @@ export async function publishPlatformIncident(actor: VerifiedPlatformActor, inci
   });
 }
 
+export async function listPlatformMaintenanceSchedules(actor: VerifiedPlatformActor) {
+  return transaction(actor, async (tx) => {
+    await requirePermission(tx, actor, "platform.incidents.manage");
+    return tx.maintenanceSchedule.findMany({ orderBy: [{ plannedStart: "desc" }, { createdAt: "desc" }], take: 100 });
+  });
+}
+
+export async function createPlatformMaintenanceSchedule(actor: VerifiedPlatformActor, rawInput: unknown) {
+  const parsed = z.object({
+    title: z.string().trim().min(3).max(200),
+    description: z.string().trim().min(10).max(10_000),
+    affectedServices: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
+    plannedStart: z.coerce.date(),
+    plannedEnd: z.coerce.date(),
+    expectedImpact: z.string().trim().min(3).max(500),
+  }).strict().safeParse(rawInput);
+  if (!parsed.success || parsed.data.plannedStart >= parsed.data.plannedEnd)
+    throw new PlatformOperationsError("Enter a valid maintenance window and affected services.", 400, "INVALID_INPUT");
+  return transaction(actor, async (tx) => {
+    await requirePermission(tx, actor, "platform.incidents.manage");
+    const schedule = await tx.maintenanceSchedule.create({
+      data: {
+        id: randomUUID(),
+        title: parsed.data.title,
+        description: sanitizeSupportText(parsed.data.description, 10_000),
+        affectedServices: [...new Set(parsed.data.affectedServices)],
+        plannedStart: parsed.data.plannedStart,
+        plannedEnd: parsed.data.plannedEnd,
+        expectedImpact: sanitizeSupportText(parsed.data.expectedImpact, 500),
+        publicVisible: false,
+        status: "SCHEDULED",
+      },
+    });
+    await writePlatformAuditEvent(tx, { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! }, {
+      action: "maintenance.schedule.created",
+      entityType: "MaintenanceSchedule",
+      entityId: schedule.id,
+      metadata: { affectedServiceCount: schedule.affectedServices.length, published: false },
+    });
+    return schedule;
+  });
+}
+
+export async function publishPlatformMaintenanceSchedule(actor: VerifiedPlatformActor, scheduleId: string) {
+  if (!z.uuid().safeParse(scheduleId).success) throw new PlatformOperationsError("Invalid maintenance identifier.", 400, "INVALID_INPUT");
+  return transaction(actor, async (tx) => {
+    await requirePermission(tx, actor, "platform.incidents.publish");
+    const schedule = await tx.maintenanceSchedule.findUnique({ where: { id: scheduleId } });
+    if (!schedule) throw new PlatformOperationsError("Maintenance schedule not found.", 404, "NOT_FOUND");
+    if (schedule.status === "CANCELLED" || schedule.status === "COMPLETED")
+      throw new PlatformOperationsError("This maintenance schedule cannot be published.", 409, "CONFLICT");
+    const updated = await tx.maintenanceSchedule.update({
+      where: { id: schedule.id },
+      data: { publicVisible: true, publishedAt: schedule.publishedAt ?? new Date() },
+    });
+    await writePlatformAuditEvent(tx, { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! }, {
+      action: "maintenance.schedule.published",
+      entityType: "MaintenanceSchedule",
+      entityId: schedule.id,
+      metadata: { affectedServiceCount: schedule.affectedServices.length },
+    });
+    return updated;
+  });
+}
+
+export async function updatePlatformMaintenanceScheduleStatus(actor: VerifiedPlatformActor, scheduleId: string, rawInput: unknown) {
+  if (!z.uuid().safeParse(scheduleId).success) throw new PlatformOperationsError("Invalid maintenance identifier.", 400, "INVALID_INPUT");
+  const parsed = z.object({ status: z.enum(["IN_PROGRESS", "COMPLETED", "CANCELLED"]) }).strict().safeParse(rawInput);
+  if (!parsed.success) throw new PlatformOperationsError("Choose a valid maintenance status.", 400, "INVALID_INPUT");
+  return transaction(actor, async (tx) => {
+    await requirePermission(tx, actor, "platform.incidents.manage");
+    const schedule = await tx.maintenanceSchedule.findUnique({ where: { id: scheduleId } });
+    if (!schedule) throw new PlatformOperationsError("Maintenance schedule not found.", 404, "NOT_FOUND");
+    if (schedule.status === "CANCELLED" || schedule.status === "COMPLETED")
+      throw new PlatformOperationsError("A completed or cancelled schedule is final.", 409, "CONFLICT");
+    const updated = await tx.maintenanceSchedule.update({
+      where: { id: schedule.id },
+      data: {
+        status: parsed.data.status,
+        ...(parsed.data.status === "CANCELLED" ? { publicVisible: false } : {}),
+      },
+    });
+    await writePlatformAuditEvent(tx, { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! }, {
+      action: "maintenance.schedule.status_changed",
+      entityType: "MaintenanceSchedule",
+      entityId: schedule.id,
+      metadata: { fromStatus: schedule.status, toStatus: parsed.data.status },
+    });
+    return updated;
+  });
+}
+
 export async function listOperationalAlerts(actor: VerifiedPlatformActor) {
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.operations.manage_alerts");

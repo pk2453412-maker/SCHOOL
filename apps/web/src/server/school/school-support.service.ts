@@ -1,4 +1,5 @@
 import "server-only";
+import { recordSupportTicket } from "@/server/support/record-support-ticket";
 import { randomUUID, createHash } from "node:crypto";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { nextTenantNumber } from "@arclivo/database/numbering";
@@ -14,8 +15,6 @@ import {
   ticketFeedbackSchema,
   sanitizeSupportText,
   assertTicketTransition,
-  calculateSlaDeadline,
-  defaultSlaTargets,
   canTransitionTicket,
   featureRequestInputSchema,
   bugReportInputSchema,
@@ -121,61 +120,7 @@ export async function createSchoolSupportTicket(actor: VerifiedSchoolActor, inpu
       prefix: "TKT-",
       padding: 6,
     });
-    const now = new Date();
-    const target = defaultSlaTargets[parsed.data.priority];
-    const ticketId = randomUUID();
-    const ticket = await tx.supportTicket.create({
-      data: {
-        id: ticketId,
-        schoolId: context.schoolId,
-        branchId: parsed.data.branchId,
-        ticketNumber,
-        createdByUserId: context.actorId,
-        subject: parsed.data.subject,
-        description: sanitizeSupportText(parsed.data.description),
-        categoryId: category.id,
-        priority: parsed.data.priority,
-        status: "NEW",
-        source: "SCHOOL_PORTAL",
-        relatedResourceRef: idempotencyKey,
-        lastActivityAt: now,
-      },
-    });
-    await tx.ticketMessage.create({
-      data: {
-        id: randomUUID(),
-        ticketId,
-        schoolId: context.schoolId,
-        authorId: context.actorId,
-        authorType: "CUSTOMER",
-        visibility: "PUBLIC",
-        body: sanitizeSupportText(parsed.data.description),
-      },
-    });
-    await tx.ticketStatusHistory.create({
-      data: {
-        id: randomUUID(),
-        ticketId,
-        schoolId: context.schoolId,
-        actorId: context.actorId,
-        toStatus: "NEW",
-        reason: "Ticket created",
-      },
-    });
-    await tx.ticketSLA.create({
-      data: {
-        ticketId,
-        schoolId: context.schoolId,
-        policySnapshot: {
-          priority: parsed.data.priority,
-          firstResponseMinutes: target.firstResponseMinutes,
-          resolutionMinutes: target.resolutionMinutes,
-          calendar: "UTC",
-        },
-        firstResponseDue: calculateSlaDeadline(now, target.firstResponseMinutes),
-        resolutionDue: calculateSlaDeadline(now, target.resolutionMinutes),
-      },
-    });
+    const ticket = await recordSupportTicket(tx, { ...context, ticketNumber, idempotencyKey, source: "SCHOOL_PORTAL" }, parsed.data);
     await writeAuditEvent(tx, context, {
       action: "support.ticket.created",
       entityType: "SupportTicket",
@@ -201,6 +146,8 @@ export async function getSchoolSupportTicket(actor: VerifiedSchoolActor, ticketI
       include: {
         category: true,
         sla: true,
+        feedback: { select: { id: true } },
+        attachments: { where: { visibility: "PUBLIC" }, orderBy: { createdAt: "asc" } },
         statusHistory: { orderBy: { createdAt: "desc" }, take: 20 },
         messages: {
           where: { visibility: "PUBLIC" },
@@ -226,6 +173,17 @@ export async function replySchoolSupportTicket(actor: VerifiedSchoolActor, ticke
     });
     if (!ticket) throw new SchoolSupportError("Ticket not found.", 404, "NOT_FOUND");
     if (["CLOSED","CANCELLED"].includes(ticket.status)) throw new SchoolSupportError("This ticket cannot receive replies.", 409, "CONFLICT");
+    const nextStatus = ticket.status === "RESOLVED"
+      ? "REOPENED"
+      : ticket.status === "WAITING_FOR_CUSTOMER"
+        ? "IN_PROGRESS"
+        : ticket.status === "NEW"
+          ? "OPEN"
+          : ticket.status;
+    if (nextStatus !== ticket.status) {
+      try { assertTicketTransition(ticket.status, nextStatus); }
+      catch { throw new SchoolSupportError("This ticket cannot move to the next status.", 409, "CONFLICT"); }
+    }
     const now = new Date();
     await tx.ticketMessage.create({
       data: {
@@ -240,19 +198,29 @@ export async function replySchoolSupportTicket(actor: VerifiedSchoolActor, ticke
     });
     await tx.supportTicket.update({
       where: { id: ticket.id },
-      data: { status: "OPEN", lastActivityAt: now, updatedAt: now },
-    });
-    await tx.ticketStatusHistory.create({
       data: {
-        id: randomUUID(),
-        ticketId,
-        schoolId: context.schoolId,
-        fromStatus: ticket.status,
-        toStatus: "OPEN",
-        actorId: context.actorId,
-        reason: "Customer reply",
+        status: nextStatus,
+        ...(nextStatus === "REOPENED" ? { resolutionAt: null, closedAt: null } : {}),
+        lastActivityAt: now,
+        updatedAt: now,
       },
     });
+    if (nextStatus !== ticket.status) {
+      await tx.ticketStatusHistory.create({
+        data: {
+          id: randomUUID(),
+          ticketId,
+          schoolId: context.schoolId,
+          fromStatus: ticket.status,
+          toStatus: nextStatus,
+          actorId: context.actorId,
+          reason: "Customer reply",
+        },
+      });
+      if (nextStatus === "REOPENED") {
+        await tx.ticketSLA.updateMany({ where: { ticketId, schoolId: context.schoolId }, data: { resolutionAt: null, resolutionBreached: false } });
+      }
+    }
     await writeAuditEvent(tx, context, {
       action: "support.ticket.reply",
       entityType: "SupportTicket",
@@ -275,8 +243,9 @@ export async function reopenSchoolSupportTicket(actor: VerifiedSchoolActor, tick
     if (!canTransitionTicket(ticket.status, "REOPENED")) throw new SchoolSupportError("This ticket cannot be reopened.", 409, "CONFLICT");
     await tx.supportTicket.update({
       where: { id: ticket.id },
-      data: { status: "REOPENED", lastActivityAt: new Date(), cancelledAt: null },
+      data: { status: "REOPENED", lastActivityAt: new Date(), cancelledAt: null, resolutionAt: null, closedAt: null },
     });
+    await tx.ticketSLA.updateMany({ where: { ticketId, schoolId: context.schoolId }, data: { resolutionAt: null, resolutionBreached: false } });
     await tx.ticketStatusHistory.create({
       data: {
         id: randomUUID(),

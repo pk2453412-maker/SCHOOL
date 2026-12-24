@@ -2,10 +2,10 @@
 
 Coverage is partial and route discovery alone does not count as coverage. The baseline reports only aggregate suite totals, so no individual feature is marked passed.
 
-- Source route files discovered: 1443
-- Feature registry entries: 1468
+- Source route files discovered: 1767
+- Feature registry entries: 1792
 - Curated features mapped to test files: 27
-- Features without mapped tests: 1441
+- Features without mapped tests: 1765
 
 | Feature ID | Module | Mapped test files | Route mapping | Coverage status |
 | --- | --- | --- | --- | --- |

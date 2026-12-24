@@ -199,9 +199,10 @@ export function LibrarySection({
           <button
             type="button"
             onClick={onAction}
-            className="min-h-9 shrink-0 rounded-sm px-2 text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-sm px-2 text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {actionLabel}
+            <ChevronRight className="size-3.5" aria-hidden="true" />
           </button>
         ) : actionHref && actionLabel ? (
           <Link

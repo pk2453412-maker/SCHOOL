@@ -1,12 +1,15 @@
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, EmptyState, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
 import { getSchoolBillingOverview, SchoolBillingError } from "@/server/school/school-billing.service";
+import { SchoolInvoiceCheckout } from "@/features/platform/school-invoice-checkout";
+import { authorizeSchoolPermission } from "@arclivo/permissions/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function SchoolBillingPage() {
   const actor = await getVerifiedSchoolActor();
   if (!actor) return <AccessDeniedState />;
+  const canPay = await authorizeSchoolPermission({ actor, permission: "school.billing.pay" });
   let overview;
   try {
     overview = await getSchoolBillingOverview(actor);
@@ -45,9 +48,16 @@ export default async function SchoolBillingPage() {
                 <div key={invoice.id} className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0">
                   <div>
                     <p className="font-medium">{invoice.invoiceNumber}</p>
+                    {invoice.issueDate && <a className="text-sm text-primary hover:underline"
+                      href={"/api/v1/school/billing/invoices/" + invoice.id + "/pdf"}>Invoice PDF</a>}
                     <p className="text-sm text-muted-foreground">{invoice.currency} {invoice.totalMinor}</p>
                   </div>
-                  <Badge variant={invoice.status === "PAID" ? "success" : "secondary"}>{invoice.status}</Badge>
+                  <div className="flex items-center gap-3">
+                    <Badge variant={invoice.status === "PAID" ? "success" : "secondary"}>{invoice.status}</Badge>
+                    {["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status) &&
+                      BigInt(invoice.totalMinor) > BigInt(invoice.paidMinor) && canPay.allowed &&
+                      <SchoolInvoiceCheckout invoiceId={invoice.id} />}
+                  </div>
                 </div>
               ))}
             </div>

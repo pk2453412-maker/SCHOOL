@@ -20,7 +20,7 @@ export default async function HrCompensationPage({
 
   const sp = await searchParams;
   const dir = await listEmployeesDirectory({ page: 0, pageSize: 10 });
-  const targetId = sp.employeeId ?? (dir.items as Array<{ id: string }>)[0]?.id;
+  const targetId = sp.employeeId ?? dir.items[0]?.id;
   const bankRecord = targetId && canViewBank ? await getMaskedEmployeeBankDetails(targetId, false).catch(() => null) : null;
 
   return (

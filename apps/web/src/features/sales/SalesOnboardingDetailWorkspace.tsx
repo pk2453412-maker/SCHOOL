@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -55,12 +55,12 @@ interface OnboardingDetailResponse {
     lead: {
       id: string;
       referenceCode: string;
-      contactName: string;
-      contactRole: string;
-      email: string;
+      contactName: string | null;
+      contactRole: string | null;
+      email: string | null;
       phone: string;
       city: string;
-      stateProvince: string;
+      stateProvince: string | null;
       activities: Array<{
         id: string;
         activityType: string;
@@ -148,7 +148,9 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
   }, [onboardingId]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   if (loading && !data) return <PageSkeleton />;

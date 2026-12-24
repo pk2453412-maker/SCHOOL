@@ -61,10 +61,11 @@ export async function consumeVerification(
     ) {
       throw new Error("This verification link is invalid or has expired");
     }
-    await prisma.authVerification.update({
-      where: { id: verification.id },
+    const consumed = await prisma.authVerification.updateMany({
+      where: { id: verification.id, status: "PENDING", expiresAt: { gt: new Date() } },
       data: { status: "VERIFIED", verifiedAt: new Date() },
     });
+    if (consumed.count !== 1) throw new Error("This verification link is invalid or has expired");
     return { userId: verification.userId, identifier: verification.identifier };
   } finally {
     await prisma.$disconnect();

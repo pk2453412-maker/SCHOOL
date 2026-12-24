@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import {
   AreaChartWidget,
   Badge,
@@ -111,8 +111,10 @@ export function SalesAnalyticsWorkspace() {
   }, [dateFrom, dateTo, leadSource, preset, status]);
 
   useEffect(() => {
-    if (preset === "custom" && (!dateFrom || !dateTo)) return;
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      if (preset === "custom" && (!dateFrom || !dateTo)) return;
+      void load();
+    });
   }, [dateFrom, dateTo, load, preset]);
 
   function resetFilters() {

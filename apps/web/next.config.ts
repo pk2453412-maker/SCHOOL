@@ -7,7 +7,9 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["@arclivo/ui"],
     webpackMemoryOptimizations: true,
-    webpackBuildWorker: true,
+    // Keep the large workspace compilation in-process. The Next worker IPC
+    // cannot serialize its multi-gigabyte build result on Windows.
+    webpackBuildWorker: false,
     cpus: 2,
   },
   serverExternalPackages: ["pdfkit", "sharp", "qrcode", "bullmq", "ioredis", "@node-rs/argon2", "@node-rs/argon2-win32-x64-msvc"],
@@ -36,7 +38,15 @@ const nextConfig: NextConfig = {
     "@arclivo/ui",
     "@arclivo/website-builder",
   ],
-  webpack(config, { isServer }) {
+  webpack(config, { isServer, dev }) {
+    // The monorepo's generated Prisma client creates multi-gigabyte production
+    // packfiles. Next's build worker then cannot serialize the build result on
+    // Windows (RangeError: Invalid string length), so use a fresh in-memory
+    // compilation and keep the unstable filesystem cache out of production builds.
+    if (!dev) {
+      config.cache = false;
+    }
+
     config.resolve.extensionAlias = {
       ...config.resolve.extensionAlias,
       ".js": [".ts", ".tsx", ".js"],

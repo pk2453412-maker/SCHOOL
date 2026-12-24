@@ -4,7 +4,7 @@ import {
   getPermissionDefinition,
   getRoleTemplate,
 } from "@arclivo/permissions";
-import { platformNavigation } from "@/features/platform/platform-navigation";
+import { partnerNavigation } from "@/features/platform/platform-navigation";
 import {
   assertSafeSalesDemoSeedEnvironment,
   buildSalesDemoFixtures,
@@ -107,7 +107,7 @@ beforeEach(() => {
   mockSalesExecutivePermissions();
 });
 
-describe("Sales Executive Permission Matrix & Navigation", () => {
+describe("Sales Partner Permission Matrix & Navigation", () => {
   it("grants only authorized sales capabilities and excludes privileged platform operations", () => {
     const role = getRoleTemplate("SALES_EXECUTIVE");
     expect(role).toBeDefined();
@@ -142,25 +142,38 @@ describe("Sales Executive Permission Matrix & Navigation", () => {
     }
   });
 
-  it("renders Workspace (7 routes) and Account (My Profile, Settings, Logout) without admin sections", () => {
+  it("renders only Sales Partner workspace routes without platform admin sections", () => {
     const role = getRoleTemplate("SALES_EXECUTIVE")!;
     const keys = role.permissions.map((p) => p.permissionKey);
-    const filtered = filterNavigationByPermissions(platformNavigation, new Set(keys));
+    const filtered = filterNavigationByPermissions(partnerNavigation, new Set(keys));
 
-    expect(filtered.map((s) => s.id)).toEqual(["sales-workspace", "account"]);
+    expect(filtered.map((s) => s.id)).toEqual(["sales"]);
     expect(filtered[0]!.items.map((i) => i.href)).toEqual([
-      "/admin/sales",
-      "/admin/sales/leads",
-      "/admin/sales/prospects",
-      "/admin/sales/demos",
-      "/admin/sales/follow-ups",
-      "/admin/sales/onboarding",
-      "/admin/sales/analytics",
-    ]);
-    expect(filtered[1]!.items.map((i) => i.id)).toEqual([
-      "account-profile",
-      "account-settings",
-      "account-logout",
+      "/partner/dashboard",
+      "/partner/leads",
+      "/partner/prospects",
+      "/partner/follow-ups",
+      "/partner/demos",
+      "/partner/onboarding",
+      "/partner/analytics",
+      "/partner/schools",
+      "/partner/wallet",
+      "/partner/commissions",
+      "/partner/transactions",
+      "/partner/renewals",
+      "/partner/statements",
+      "/partner/bonuses",
+      "/partner/school-earnings",
+      "/partner/withdrawals",
+      "/partner/payment-methods",
+      "/partner/commission-calculator",
+      "/partner/referrals",
+      "/partner/notifications",
+      "/partner/targets",
+      "/partner/id-card",
+      "/partner/toolkit",
+      "/partner/training",
+      "/partner/support",
     ]);
   });
 });
@@ -173,6 +186,7 @@ describe("Cross-Executive Assignment Scope Isolation", () => {
         capturedWheres.push(args?.where);
       };
       const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         salesLead: {
           groupBy: vi.fn(async (a: { where?: unknown }) => {
             recordWhere(a);
@@ -273,6 +287,7 @@ describe("Cross-Executive Assignment Scope Isolation", () => {
   it("forbids Executive A from viewing or mutating any Executive B records", async () => {
     mockPrisma.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         salesLead: {
           findUnique: vi.fn().mockResolvedValue({
             id: LEAD_B_ID,
@@ -376,6 +391,7 @@ describe("State Transitions, Lead Creation, Conversion & Onboarding Boundary", (
     const createLead = vi.fn(async (args: { data: Record<string, unknown> }) => ({ id: LEAD_A_ID, ...args.data }));
     mockPrisma.$transaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         salesLead: {
           findFirst: vi.fn().mockResolvedValue(null),
           create: createLead,
@@ -402,6 +418,7 @@ describe("State Transitions, Lead Creation, Conversion & Onboarding Boundary", (
 
     mockPrisma.$transaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         salesLead: {
           findFirst: vi.fn().mockResolvedValue({
             id: LEAD_A_ID,

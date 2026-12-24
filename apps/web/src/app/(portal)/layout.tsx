@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SchoolPortalLayout } from "@/features/workspace/SchoolPortalLayout";
 import { WorkspaceStateScreen } from "@/features/workspace/WorkspaceErrorStates";
@@ -14,6 +15,11 @@ import { resolveStudentShellContext } from "@/server/workspace/student-navigatio
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 import { PortalLocaleProvider } from "@/features/self-service/PortalLocaleProvider";
 import { QueryProvider } from "@/providers/query-provider";
+
+export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Arclivo", statusBarStyle: "default" },
+};
 
 export const dynamic = "force-dynamic";
 

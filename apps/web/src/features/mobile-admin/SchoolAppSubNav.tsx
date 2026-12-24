@@ -13,6 +13,7 @@ const tabs = [
   { key: "builds", label: "Builds", suffix: "/builds" },
   { key: "distribution", label: "Distribution", suffix: "/distribution" },
   { key: "download-links", label: "Download Links", suffix: "/download-links" },
+  { key: "posters", label: "QR & Posters", suffix: "/posters" },
   { key: "updates", label: "Updates", suffix: "/updates" },
   { key: "analytics", label: "Analytics", suffix: "/analytics" },
   { key: "release-history", label: "Release History", suffix: "/release-history" },

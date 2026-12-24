@@ -3,6 +3,7 @@ import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
+import { PlatformDomainWorkflow } from "@/features/platform/PlatformDomainWorkflow";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function PlatformDomainDetailPage({ params }: { params: Pro
       where: { id: domainId },
       include: {
         school: { select: { id: true, name: true, slug: true } },
+        challenges: { where: { status: "PENDING" }, orderBy: { createdAt: "desc" }, take: 1, select: { recordName: true } },
         certificates: true,
         healthSnapshots: { orderBy: { checkedAt: "desc" }, take: 20 },
         lifecycleEvents: { orderBy: { createdAt: "desc" }, take: 20 },
@@ -37,6 +39,15 @@ export default async function PlatformDomainDetailPage({ params }: { params: Pro
           <p>Primary: {domain.isPrimary ? "Yes" : "No"}</p><p>Last checked: {domain.lastCheckedAt?.toISOString() ?? "Not checked"}</p>
         </CardContent>
       </Card>
+      <PlatformDomainWorkflow domain={{
+        id: domain.id,
+        hostname: domain.hostname,
+        verificationStatus: domain.verificationStatus,
+        dnsStatus: domain.dnsStatus,
+        routingStatus: domain.routingStatus,
+        certificateStatus: domain.certificateStatus,
+        pendingChallengeRecordName: domain.challenges[0]?.recordName ?? null,
+      }} />
       <Card>
         <CardHeader><CardTitle>Recent health</CardTitle></CardHeader>
         <CardContent>{domain.healthSnapshots.length === 0 ? <p className="text-sm text-muted-foreground">No health snapshots.</p> : (

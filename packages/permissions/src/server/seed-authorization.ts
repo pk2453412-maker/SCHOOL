@@ -88,6 +88,11 @@ try {
             templateVersion: 1,
           },
         });
+      } else if (template.context === "PLATFORM") {
+        await transaction.role.update({
+          where: { id: roleId },
+          data: { displayName: template.displayName, description: template.description },
+        });
       }
 
       const grants = template.permissions

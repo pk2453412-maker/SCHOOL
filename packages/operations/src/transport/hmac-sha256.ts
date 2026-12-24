@@ -95,8 +95,10 @@ function sha256Bytes(message: Uint8Array): Uint8Array {
 
 export function hmacSha256Bytes(secret: string, canonical: string): Uint8Array {
   const encoder = new TextEncoder();
-  const encodedSecret = encoder.encode(secret);
-  const key = encodedSecret.length > 64 ? sha256Bytes(encodedSecret) : encodedSecret;
+  let key: Uint8Array<ArrayBufferLike> = encoder.encode(secret);
+  if (key.length > 64) {
+    key = sha256Bytes(key);
+  }
   const blockKey = new Uint8Array(64);
   blockKey.set(key);
 

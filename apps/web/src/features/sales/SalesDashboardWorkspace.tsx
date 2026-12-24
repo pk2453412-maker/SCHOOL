@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import {
   AreaChartWidget,
   BarChartWidget,
@@ -70,9 +70,9 @@ interface DashboardResponse {
       id: string;
       referenceCode: string;
       schoolName: string;
-      contactName: string;
+      contactName: string | null;
       city: string;
-      stateProvince: string;
+      stateProvince: string | null;
       status: string;
       leadSource: string;
       followUpAt: string | null;
@@ -84,7 +84,7 @@ interface DashboardResponse {
       followUpType: string;
       priority: string;
       dueAt: string;
-      lead: { id: string; schoolName: string; contactName: string; referenceCode: string };
+      lead: { id: string; schoolName: string; contactName: string | null; referenceCode: string };
     }>;
     overdueFollowUps: Array<{
       id: string;
@@ -92,7 +92,7 @@ interface DashboardResponse {
       followUpType: string;
       priority: string;
       dueAt: string;
-      lead: { id: string; schoolName: string; contactName: string; referenceCode: string };
+      lead: { id: string; schoolName: string; contactName: string | null; referenceCode: string };
     }>;
     upcomingDemos: Array<{
       id: string;
@@ -102,7 +102,7 @@ interface DashboardResponse {
       requestedDate: string | null;
       confirmedAt: string | null;
       preferredTimeSlot: string | null;
-      lead: { id: string; schoolName: string; contactName: string; city: string };
+      lead: { id: string; schoolName: string; contactName: string | null; city: string };
     }>;
     recentProspects: Array<{
       id: string;
@@ -143,7 +143,9 @@ export function SalesDashboardWorkspace() {
   }, []);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   if (loading && !data) {
@@ -445,7 +447,7 @@ export function SalesDashboardWorkspace() {
                         {lead.schoolName}
                       </Link>
                       <p className="text-xs text-muted-foreground">
-                        {lead.contactName} · {lead.city}, {lead.stateProvince} · {lead.referenceCode}
+                        {lead.contactName || "Contact not added"} · {[lead.city, lead.stateProvince].filter(Boolean).join(", ")} · {lead.referenceCode}
                       </p>
                     </div>
                     <SalesStatusBadge status={lead.status} />

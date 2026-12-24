@@ -7,6 +7,8 @@ describe("website entitlements", () => {
       schoolSubscription: {
         findFirst: vi.fn().mockResolvedValue({
           status: "TRIALING",
+          currentPeriodStart: new Date(Date.now() - 60_000),
+          trialEndsAt: new Date(Date.now() + 86_400_000),
           planVersion: {
             configuration: {
               features: ["website-builder"],

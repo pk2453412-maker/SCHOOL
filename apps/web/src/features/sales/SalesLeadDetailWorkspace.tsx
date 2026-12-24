@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -39,13 +39,13 @@ interface LeadDetailResponse {
     referenceCode: string;
     inquiryType: string;
     status: string;
-    contactName: string;
-    email: string;
+    contactName: string | null;
+    email: string | null;
     phone: string;
-    contactRole: string;
+    contactRole: string | null;
     schoolName: string;
     city: string;
-    stateProvince: string;
+    stateProvince: string | null;
     schoolType: string | null;
     estimatedStudentCount: number | null;
     estimatedBranches: number;
@@ -139,6 +139,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
   const [savingEdit, setSavingEdit] = useState(false);
   const [editForm, setEditForm] = useState({
     contactName: "",
+    email: "",
     phone: "",
     contactRole: "",
     city: "",
@@ -177,11 +178,12 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
       setNextStatus(res.lead.status);
       setLostReason(res.lead.lostReason ?? "");
       setEditForm({
-        contactName: res.lead.contactName,
+        contactName: res.lead.contactName ?? "",
+        email: res.lead.email ?? "",
         phone: res.lead.phone,
-        contactRole: res.lead.contactRole,
+        contactRole: res.lead.contactRole ?? "",
         city: res.lead.city,
-        stateProvince: res.lead.stateProvince,
+        stateProvince: res.lead.stateProvince ?? "",
         schoolType: res.lead.schoolType ?? "",
         estimatedStudentCount: res.lead.estimatedStudentCount ? String(res.lead.estimatedStudentCount) : "",
         estimatedBranches: String(res.lead.estimatedBranches),
@@ -198,7 +200,9 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
   }, [leadId]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   if (loading && !data) {
@@ -257,6 +261,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
         method: "PATCH",
         body: JSON.stringify({
           contactName: editForm.contactName,
+          email: editForm.email,
           phone: editForm.phone,
           contactRole: editForm.contactRole,
           city: editForm.city,
@@ -431,17 +436,17 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
           <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
               <p className="text-xs text-muted-foreground">Contact person</p>
-              <p className="font-medium">{lead.contactName}</p>
-              <p className="text-xs text-muted-foreground">{lead.contactRole}</p>
+              <p className="font-medium">{lead.contactName || "Contact not added"}</p>
+              {lead.contactRole && <p className="text-xs text-muted-foreground">{lead.contactRole}</p>}
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Email &amp; phone</p>
-              <p className="break-all">{lead.email}</p>
+              <p className="break-all">{lead.email || "Email not added"}</p>
               <p className="text-xs text-muted-foreground">{lead.phone} ({lead.preferredContactMethod})</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Location</p>
-              <p>{lead.city}, {lead.stateProvince}</p>
+              <p>{[lead.city, lead.stateProvince].filter(Boolean).join(", ")}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Institution scale</p>
@@ -781,6 +786,10 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
               <div className="space-y-1">
                 <Label htmlFor="el-role">Contact role</Label>
                 <Input id="el-role" required value={editForm.contactRole} onChange={(e) => setEditForm({ ...editForm, contactRole: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="el-email">Contact email</Label>
+                <Input id="el-email" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="el-phone">Phone</Label>

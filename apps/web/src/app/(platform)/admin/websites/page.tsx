@@ -26,9 +26,6 @@ export default async function PlatformWebsitesPage({
   const render = await (async () => {
     try {
       const result = await listPlatformWebsiteProjects(actor, { search, page, pageSize });
-      const publishedCount = result.items.filter((w) => w.publicationStatus === "PUBLISHED").length;
-      const draftOnlyCount = result.items.length - publishedCount;
-      const totalConfiguredPages = result.items.reduce((acc, w) => acc + w._count.pages, 0);
 
       return function renderView() { return (
         <PageContainer className="space-y-6">
@@ -38,6 +35,12 @@ export default async function PlatformWebsitesPage({
             description="Authorized multi-tenant website studio for templates, responsive layouts, visual page building, and release readiness."
             actions={
               <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/admin/websites/new"
+                  className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                >
+                  Create Website
+                </Link>
                 <Link
                   href="/admin/websites/components"
                   className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
@@ -60,16 +63,17 @@ export default async function PlatformWebsitesPage({
               <CardContent><p className="text-2xl font-bold">{result.total}</p></CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Live Published / Draft</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Published / Unpublished</CardTitle></CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold">
-                  {publishedCount} <span className="text-sm font-normal text-muted-foreground">/ {draftOnlyCount} draft</span>
+                  {result.statusCounts.published} <span className="text-sm font-normal text-muted-foreground">/ {result.statusCounts.unpublished} unpublished</span>
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">{result.statusCounts.suspended} suspended</p>
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Configured Pages (Page)</CardTitle></CardHeader>
-              <CardContent><p className="text-2xl font-bold">{totalConfiguredPages}</p></CardContent>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Configured pages</CardTitle></CardHeader>
+              <CardContent><p className="text-2xl font-bold">{result.totalConfiguredPages}</p></CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Design Assets Catalog</CardTitle></CardHeader>

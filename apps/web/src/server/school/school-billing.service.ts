@@ -1,4 +1,5 @@
 import "server-only";
+import { renderIssuedInvoice } from "@/server/billing/invoice-document";
 import { randomUUID } from "node:crypto";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
@@ -44,12 +45,12 @@ export async function getSchoolBillingOverview(actor: VerifiedSchoolActor) {
       tx.schoolSubscription.findFirst({
         where: {
           schoolId: context.schoolId,
-          status: { in: ["TRIALING", "PENDING_PAYMENT", "ACTIVE", "PAST_DUE", "GRACE_PERIOD", "SUSPENDED"] },
+          status: { in: ["TRIALING", "PENDING_PAYMENT", "ACTIVE", "PAST_DUE", "GRACE_PERIOD", "SUSPENDED", "EXPIRED", "CANCELLED"] },
         },
         orderBy: { createdAt: "desc" },
       }),
       tx.billingInvoice.findMany({
-        where: { schoolId: context.schoolId },
+        where: { schoolId: context.schoolId, status: { not: "DRAFT" } },
         orderBy: { createdAt: "desc" },
         take: 20,
         include: { items: true },
@@ -208,4 +209,17 @@ export async function resolveSchoolUsageReservation(
       },
     });
   });
+}
+
+export async function getSchoolInvoicePdf(actor: VerifiedSchoolActor, invoiceId: string) {
+  const context = tenant(actor);
+  if (!z.uuid().safeParse(invoiceId).success) throw new SchoolBillingError("Invalid invoice.", 400, "INVALID_INPUT");
+  const result = await withTenantTransaction(getPrismaClient(), context, async (tx) => {
+    await requirePermission(tx, actor, "school.billing.view");
+    const invoice = await tx.billingInvoice.findFirst({ where: { id: invoiceId, schoolId: context.schoolId },
+      include: { items: { orderBy: { id: "asc" } }, school: { select: { name: true } } } });
+    if (!invoice?.issueDate || invoice.status === "DRAFT") throw new SchoolBillingError("Issued invoice not found.", 404, "NOT_FOUND");
+    return { ...invoice, issueDate: invoice.issueDate };
+  });
+  return { number: result.invoiceNumber, bytes: await renderIssuedInvoice(result, result.school.name) };
 }

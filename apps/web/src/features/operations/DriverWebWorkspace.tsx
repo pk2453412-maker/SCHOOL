@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { DriverWebExtendedPanels } from "./DriverWebExtendedPanels";
 
 type Trip = {
@@ -110,11 +110,14 @@ export function DriverWebWorkspace() {
     setOps({ tripId, data });
   }, [tripId, tripPath]);
   useEffect(() => {
-    void Promise.resolve().then(refresh);
-    const timer = setInterval(() => void refresh(), 30_000);
+    startTransition(() => {
+      void refresh();
+    });
+    const timer = setInterval(() => startTransition(() => { void refresh(); }), 30_000);
     return () => clearInterval(timer);
   }, [refresh]);
   useEffect(() => {
+    startTransition(() => setOps(undefined));
     const load = () =>
       void refreshOperations().catch((cause) => {
         setOps(undefined);

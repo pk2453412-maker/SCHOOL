@@ -777,14 +777,20 @@ export function getWebsiteTemplate(key: string): WebsiteTemplateDefinition | und
 export function buildTemplatePagesForWebsite(
   templateKey: WebsiteTemplateKey,
   schoolName: string,
+  options: { includeIllustrativeContent?: boolean } = {},
 ): WebsiteTemplatePageBlueprint[] {
   const template = getWebsiteTemplate(templateKey) ?? websiteTemplateRegistry[0]!;
   return template.pages.map((page) => ({
     ...page,
     title: page.kind === "HOME" ? `${schoolName}` : page.title,
-    sections: page.sections.map((section, idx) => ({
-      ...section,
-      id: deterministicUuid(`${schoolName}:${template.key}:${page.slug}:${idx}`),
-    })),
+    sections: page.sections.map((section, idx) => {
+      const component = section.component ?? section.componentId ?? "";
+      const requiresSchoolApproval = /achievement|testimonial|alumni|principal|chairman|faculty|result|statistic|management|gallery|video|news|notice|event|announcement|affiliation|history|facility|transport|fee|curriculum|program|contact|download|school-app/i.test(component);
+      return {
+        ...section,
+        id: deterministicUuid(`${schoolName}:${template.key}:${page.slug}:${idx}`),
+        ...(!options.includeIllustrativeContent && requiresSchoolApproval ? { enabled: false } : {}),
+      };
+    }),
   }));
 }

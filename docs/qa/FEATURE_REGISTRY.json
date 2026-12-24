@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T18:28:46.504Z",
-  "count": 1468,
+  "generatedAt": "2026-12-24T07:06:10.710Z",
+  "count": 1792,
   "features": [
     {
       "featureId": "API_API__AUTH__BRANCH",
@@ -139,6 +139,21 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__AUTH__SCHOOL_INVITATION",
+      "title": "/api/auth/school-invitation",
+      "module": "API",
+      "routes": [
+        "/api/auth/school-invitation"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__AUTH__TWO_FACTOR",
       "title": "/api/auth/two-factor",
       "module": "API",
@@ -169,11 +184,71 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__PARTNER__APPLICATION",
+      "title": "/api/partner/application",
+      "module": "API",
+      "routes": [
+        "/api/partner/application"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__ADD_ONS",
+      "title": "/api/platform/billing/add-ons",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/add-ons"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__PLATFORM__BILLING__ANALYTICS",
       "title": "/api/platform/billing/analytics",
       "module": "API",
       "routes": [
         "/api/platform/billing/analytics"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__COMMISSION_POLICY",
+      "title": "/api/platform/billing/commission-policy",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/commission-policy"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__COUPONS",
+      "title": "/api/platform/billing/coupons",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/coupons"
       ],
       "testFiles": [],
       "testType": [
@@ -214,6 +289,36 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__PLATFORM__BILLING__INVOICES__PARAM_INVOICE_ID__PDF",
+      "title": "/api/platform/billing/invoices/:invoiceId/pdf",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/invoices/:invoiceId/pdf"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__INVOICES__VOID",
+      "title": "/api/platform/billing/invoices/void",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/invoices/void"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__PLATFORM__BILLING__MANUAL_PAYMENTS",
       "title": "/api/platform/billing/manual-payments",
       "module": "API",
@@ -244,11 +349,56 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__PLATFORM__BILLING__PAYMENT_LINKS",
+      "title": "/api/platform/billing/payment-links",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/payment-links"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__PAYMENT_LINKS__PARAM_PAYMENT_LINK_ID__CANCEL",
+      "title": "/api/platform/billing/payment-links/:paymentLinkId/cancel",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/payment-links/:paymentLinkId/cancel"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__PLATFORM__BILLING__PAYMENTS",
       "title": "/api/platform/billing/payments",
       "module": "API",
       "routes": [
         "/api/platform/billing/payments"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__PAYMENTS__PARAM_PAYMENT_ID__RECEIPT",
+      "title": "/api/platform/billing/payments/:paymentId/receipt",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/payments/:paymentId/receipt"
       ],
       "testFiles": [],
       "testType": [
@@ -319,11 +469,116 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__PLATFORM__BILLING__REFUNDS__SETTLE",
+      "title": "/api/platform/billing/refunds/settle",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/refunds/settle"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__REPORTS__COLLECTIONS",
+      "title": "/api/platform/billing/reports/collections",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/reports/collections"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__PLATFORM__BILLING__SUBSCRIPTIONS",
       "title": "/api/platform/billing/subscriptions",
       "module": "API",
       "routes": [
         "/api/platform/billing/subscriptions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__SUBSCRIPTIONS__CANCELLATION",
+      "title": "/api/platform/billing/subscriptions/cancellation",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/subscriptions/cancellation"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__SUBSCRIPTIONS__EXPIRY",
+      "title": "/api/platform/billing/subscriptions/expiry",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/subscriptions/expiry"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__SUBSCRIPTIONS__PLAN_PREVIEW",
+      "title": "/api/platform/billing/subscriptions/plan-preview",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/subscriptions/plan-preview"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__SUBSCRIPTIONS__RENEWAL",
+      "title": "/api/platform/billing/subscriptions/renewal",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/subscriptions/renewal"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__BILLING__TAX_SETTINGS",
+      "title": "/api/platform/billing/tax-settings",
+      "module": "API",
+      "routes": [
+        "/api/platform/billing/tax-settings"
       ],
       "testFiles": [],
       "testType": [
@@ -369,6 +624,561 @@
       "module": "API",
       "routes": [
         "/api/platform/domains"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__BONUS_GRANTS",
+      "title": "/api/platform/finance/bonus-grants",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/bonus-grants"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__BONUSES",
+      "title": "/api/platform/finance/bonuses",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/bonuses"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__BONUSES__PARAM_PROGRAM_ID",
+      "title": "/api/platform/finance/bonuses/:programId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/bonuses/:programId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY",
+      "title": "/api/platform/finance/company",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_ACCOUNTS",
+      "title": "/api/platform/finance/company-accounts",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-accounts"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_BREAK_EVEN",
+      "title": "/api/platform/finance/company-break-even",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-break-even"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_BUDGETS",
+      "title": "/api/platform/finance/company-budgets",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-budgets"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_EMPLOYEES",
+      "title": "/api/platform/finance/company-employees",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-employees"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_EXPENSES__PARAM_EXPENSE_ID__PAY",
+      "title": "/api/platform/finance/company-expenses/:expenseId/pay",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-expenses/:expenseId/pay"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_PERIODS",
+      "title": "/api/platform/finance/company-periods",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-periods"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_PERIODS__PARAM_PERIOD_ID",
+      "title": "/api/platform/finance/company-periods/:periodId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-periods/:periodId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_RECONCILIATIONS",
+      "title": "/api/platform/finance/company-reconciliations",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-reconciliations"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_RECONCILIATIONS__PARAM_STATEMENT_ID",
+      "title": "/api/platform/finance/company-reconciliations/:statementId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-reconciliations/:statementId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_RECORDS",
+      "title": "/api/platform/finance/company-records",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-records"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_RECURRING_EXPENSES",
+      "title": "/api/platform/finance/company-recurring-expenses",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-recurring-expenses"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_REVENUE_FORECASTS",
+      "title": "/api/platform/finance/company-revenue-forecasts",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-revenue-forecasts"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_TAX_RECORDS",
+      "title": "/api/platform/finance/company-tax-records",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-tax-records"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_TAX_RECORDS__PARAM_TAX_RECORD_ID",
+      "title": "/api/platform/finance/company-tax-records/:taxRecordId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-tax-records/:taxRecordId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_TRANSFERS",
+      "title": "/api/platform/finance/company-transfers",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-transfers"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_VENDOR_BILLS",
+      "title": "/api/platform/finance/company-vendor-bills",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-vendor-bills"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_VENDOR_BILLS__PARAM_BILL_ID__PAY",
+      "title": "/api/platform/finance/company-vendor-bills/:billId/pay",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-vendor-bills/:billId/pay"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__COMPANY_VENDORS",
+      "title": "/api/platform/finance/company-vendors",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/company-vendors"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__DISPUTES",
+      "title": "/api/platform/finance/disputes",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/disputes"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__DISPUTES__PARAM_DISPUTE_ID",
+      "title": "/api/platform/finance/disputes/:disputeId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/disputes/:disputeId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__PAYMENT_METHODS",
+      "title": "/api/platform/finance/payment-methods",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/payment-methods"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__PAYMENT_METHODS__PARAM_METHOD_ID",
+      "title": "/api/platform/finance/payment-methods/:methodId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/payment-methods/:methodId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__PAYOUT_BATCHES",
+      "title": "/api/platform/finance/payout-batches",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/payout-batches"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__PAYOUT_BATCHES__PARAM_BATCH_ID",
+      "title": "/api/platform/finance/payout-batches/:batchId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/payout-batches/:batchId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__PAYOUT_BATCHES__PARAM_BATCH_ID__INSTRUCTIONS",
+      "title": "/api/platform/finance/payout-batches/:batchId/instructions",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/payout-batches/:batchId/instructions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__PAYOUT_BATCHES__PARAM_BATCH_ID__ITEMS__PARAM_ITEM_ID",
+      "title": "/api/platform/finance/payout-batches/:batchId/items/:itemId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/payout-batches/:batchId/items/:itemId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__REPORTS__JOURNAL_REGISTER",
+      "title": "/api/platform/finance/reports/journal-register",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/reports/journal-register"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__SALARIES",
+      "title": "/api/platform/finance/salaries",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/salaries"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__SALARIES__PARAM_PAYROLL_ID__APPROVE",
+      "title": "/api/platform/finance/salaries/:payrollId/approve",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/salaries/:payrollId/approve"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__SALARY_PAYMENTS__PARAM_SALARY_PAYMENT_ID__PAY",
+      "title": "/api/platform/finance/salary-payments/:salaryPaymentId/pay",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/salary-payments/:salaryPaymentId/pay"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__SUMMARY",
+      "title": "/api/platform/finance/summary",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/summary"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__WITHDRAWALS",
+      "title": "/api/platform/finance/withdrawals",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/withdrawals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__FINANCE__WITHDRAWALS__PARAM_WITHDRAWAL_ID",
+      "title": "/api/platform/finance/withdrawals/:withdrawalId",
+      "module": "API",
+      "routes": [
+        "/api/platform/finance/withdrawals/:withdrawalId"
       ],
       "testFiles": [],
       "testType": [
@@ -814,6 +1624,66 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__PLATFORM__SCHOOLS__CATALOG",
+      "title": "/api/platform/schools/catalog",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/catalog"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__SCHOOLS__DEMO",
+      "title": "/api/platform/schools/demo",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/demo"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__SCHOOLS__DRAFT",
+      "title": "/api/platform/schools/draft",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/draft"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__SCHOOLS__DUPLICATES",
+      "title": "/api/platform/schools/duplicates",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/duplicates"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__PLATFORM__SCHOOLS__PARAM_SCHOOL_ID",
       "title": "/api/platform/schools/:schoolId",
       "module": "API",
@@ -844,11 +1714,71 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__PLATFORM__SCHOOLS__PARAM_SCHOOL_ID__CONTROL__PARAM_ACTION",
+      "title": "/api/platform/schools/:schoolId/control/:action",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/:schoolId/control/:action"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__SCHOOLS__PARAM_SCHOOL_ID__DOCUMENTS",
+      "title": "/api/platform/schools/:schoolId/documents",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/:schoolId/documents"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__SCHOOLS__PARAM_SCHOOL_ID__DOCUMENTS__PARAM_DOCUMENT_ID",
+      "title": "/api/platform/schools/:schoolId/documents/:documentId",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/:schoolId/documents/:documentId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__PLATFORM__SCHOOLS__PARAM_SCHOOL_ID__FEATURES__APPLY_PLAN",
       "title": "/api/platform/schools/:schoolId/features/apply-plan",
       "module": "API",
       "routes": [
         "/api/platform/schools/:schoolId/features/apply-plan"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__PLATFORM__SCHOOLS__PARAM_SCHOOL_ID__PROFILE",
+      "title": "/api/platform/schools/:schoolId/profile",
+      "module": "API",
+      "routes": [
+        "/api/platform/schools/:schoolId/profile"
       ],
       "testFiles": [],
       "testType": [
@@ -1534,6 +2464,351 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__PARTNER__BONUSES",
+      "title": "/api/v1/partner/bonuses",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/bonuses"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__COMMISSIONS",
+      "title": "/api/v1/partner/commissions",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/commissions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__COMMISSIONS__PARAM_COMMISSION_ID",
+      "title": "/api/v1/partner/commissions/:commissionId",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/commissions/:commissionId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__DISPUTES",
+      "title": "/api/v1/partner/disputes",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/disputes"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__DISPUTES__PARAM_DISPUTE_ID",
+      "title": "/api/v1/partner/disputes/:disputeId",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/disputes/:disputeId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__ID_CARD__IMAGE",
+      "title": "/api/v1/partner/id-card/image",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/id-card/image"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__ID_CARD__PDF",
+      "title": "/api/v1/partner/id-card/pdf",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/id-card/pdf"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__NOTIFICATIONS",
+      "title": "/api/v1/partner/notifications",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/notifications"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__PAYMENT_METHODS",
+      "title": "/api/v1/partner/payment-methods",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/payment-methods"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__PAYMENT_METHODS__PARAM_METHOD_ID",
+      "title": "/api/v1/partner/payment-methods/:methodId",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/payment-methods/:methodId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__PROFILE",
+      "title": "/api/v1/partner/profile",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/profile"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__REFERRALS",
+      "title": "/api/v1/partner/referrals",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/referrals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__RENEWALS",
+      "title": "/api/v1/partner/renewals",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/renewals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__SCHOOL_EARNINGS",
+      "title": "/api/v1/partner/school-earnings",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/school-earnings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__STATEMENTS",
+      "title": "/api/v1/partner/statements",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/statements"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__SUPPORT",
+      "title": "/api/v1/partner/support",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/support"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__SUPPORT__PARAM_TICKET_ID",
+      "title": "/api/v1/partner/support/:ticketId",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/support/:ticketId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__TARGETS",
+      "title": "/api/v1/partner/targets",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/targets"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__TRANSACTIONS",
+      "title": "/api/v1/partner/transactions",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/transactions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__WALLET",
+      "title": "/api/v1/partner/wallet",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/wallet"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__WITHDRAWALS",
+      "title": "/api/v1/partner/withdrawals",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/withdrawals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__WITHDRAWALS__PARAM_WITHDRAWAL_ID",
+      "title": "/api/v1/partner/withdrawals/:withdrawalId",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/withdrawals/:withdrawalId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PARTNER__WITHDRAWALS__PARAM_WITHDRAWAL_ID__RECEIPT",
+      "title": "/api/v1/partner/withdrawals/:withdrawalId/receipt",
+      "module": "API",
+      "routes": [
+        "/api/v1/partner/withdrawals/:withdrawalId/receipt"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__PAYMENT_WEBHOOKS__PARAM_PROVIDER__PARAM_ENDPOINT_ID",
       "title": "/api/v1/payment-webhooks/:provider/:endpointId",
       "module": "API",
@@ -1609,11 +2884,176 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__ACTIVITY",
+      "title": "/api/v1/platform/company/activity",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/activity"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__ANNOUNCEMENTS",
+      "title": "/api/v1/platform/company/announcements",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/announcements"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__BRANCHES",
+      "title": "/api/v1/platform/company/branches",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/branches"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__DASHBOARD",
+      "title": "/api/v1/platform/company/dashboard",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/dashboard"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__NOTIFICATIONS",
+      "title": "/api/v1/platform/company/notifications",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/notifications"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__SCHOOLS__PARAM_SCHOOL_ID__PARAM_OPERATION",
+      "title": "/api/v1/platform/company/schools/:schoolId/:operation",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/schools/:schoolId/:operation"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__SEARCH",
+      "title": "/api/v1/platform/company/search",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/search"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__SETTINGS",
+      "title": "/api/v1/platform/company/settings",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/settings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__COMPANY__TWO_FACTOR",
+      "title": "/api/v1/platform/company/two-factor",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/company/two-factor"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__DOMAINS",
+      "title": "/api/v1/platform/domains",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/domains"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__PLATFORM__DOMAINS__PARAM_DOMAIN_ID__ACTIVATE",
       "title": "/api/v1/platform/domains/:domainId/activate",
       "module": "API",
       "routes": [
         "/api/v1/platform/domains/:domainId/activate"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__DOMAINS__PARAM_DOMAIN_ID__CHECK_DNS",
+      "title": "/api/v1/platform/domains/:domainId/check-dns",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/domains/:domainId/check-dns"
       ],
       "testFiles": [],
       "testType": [
@@ -1669,11 +3109,101 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__PLATFORM__DOMAINS__PARAM_DOMAIN_ID__REGENERATE_CHALLENGE",
+      "title": "/api/v1/platform/domains/:domainId/regenerate-challenge",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/domains/:domainId/regenerate-challenge"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__DOMAINS__PARAM_DOMAIN_ID__VERIFY_OWNERSHIP",
+      "title": "/api/v1/platform/domains/:domainId/verify-ownership",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/domains/:domainId/verify-ownership"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__DOMAINS__SCHOOLS",
+      "title": "/api/v1/platform/domains/schools",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/domains/schools"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__PLATFORM__INCIDENTS",
       "title": "/api/v1/platform/incidents",
       "module": "API",
       "routes": [
         "/api/v1/platform/incidents"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__MAINTENANCE",
+      "title": "/api/v1/platform/maintenance",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/maintenance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__MAINTENANCE__PARAM_SCHEDULE_ID__PUBLISH",
+      "title": "/api/v1/platform/maintenance/:scheduleId/publish",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/maintenance/:scheduleId/publish"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__MAINTENANCE__PARAM_SCHEDULE_ID__STATUS",
+      "title": "/api/v1/platform/maintenance/:scheduleId/status",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/maintenance/:scheduleId/status"
       ],
       "testFiles": [],
       "testType": [
@@ -1989,6 +3519,21 @@
       "module": "API",
       "routes": [
         "/api/v1/platform/mobile-apps/:schoolAppId/generate-pwa"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__MOBILE_APPS__PARAM_SCHOOL_APP_ID__PRINT",
+      "title": "/api/v1/platform/mobile-apps/:schoolAppId/print",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/mobile-apps/:schoolAppId/print"
       ],
       "testFiles": [],
       "testType": [
@@ -2419,6 +3964,96 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__PLATFORM__SALES__PARTNER_APPLICATIONS",
+      "title": "/api/v1/platform/sales/partner-applications",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/sales/partner-applications"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SALES__PARTNER_APPLICATIONS__PARAM_APPLICATION_ID",
+      "title": "/api/v1/platform/sales/partner-applications/:applicationId",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/sales/partner-applications/:applicationId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SALES__PARTNER_SUPPORT",
+      "title": "/api/v1/platform/sales/partner-support",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/sales/partner-support"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SALES__PARTNER_SUPPORT__PARAM_TICKET_ID",
+      "title": "/api/v1/platform/sales/partner-support/:ticketId",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/sales/partner-support/:ticketId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SALES__PARTNER_TARGETS",
+      "title": "/api/v1/platform/sales/partner-targets",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/sales/partner-targets"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SALES__PARTNERS",
+      "title": "/api/v1/platform/sales/partners",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/sales/partners"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__PLATFORM__SALES__PROSPECTS",
       "title": "/api/v1/platform/sales/prospects",
       "module": "API",
@@ -2469,6 +4104,21 @@
       "module": "API",
       "routes": [
         "/api/v1/platform/support/knowledge-base"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SUPPORT__SLA_POLICIES",
+      "title": "/api/v1/platform/support/sla-policies",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/support/sla-policies"
       ],
       "testFiles": [],
       "testType": [
@@ -2614,6 +4264,141 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__PLATFORM__SUPPORT__TICKETS__PARAM_TICKET_ID__STATUS",
+      "title": "/api/v1/platform/support/tickets/:ticketId/status",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/support/tickets/:ticketId/status"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM",
+      "title": "/api/v1/platform/system",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM__ALERTS",
+      "title": "/api/v1/platform/system/alerts",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system/alerts"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM__BACKUPS",
+      "title": "/api/v1/platform/system/backups",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system/backups"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM__ERRORS",
+      "title": "/api/v1/platform/system/errors",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system/errors"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM__INTEGRATIONS",
+      "title": "/api/v1/platform/system/integrations",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system/integrations"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM__RELEASES",
+      "title": "/api/v1/platform/system/releases",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system/releases"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM__RESTORE",
+      "title": "/api/v1/platform/system/restore",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system/restore"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__SYSTEM__SETTINGS",
+      "title": "/api/v1/platform/system/settings",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/system/settings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__PLATFORM__WEBSITE_TEMPLATES",
       "title": "/api/v1/platform/website-templates",
       "module": "API",
@@ -2634,6 +4419,21 @@
       "module": "API",
       "routes": [
         "/api/v1/platform/websites"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PLATFORM__WEBSITES__ELIGIBLE_SCHOOLS",
+      "title": "/api/v1/platform/websites/eligible-schools",
+      "module": "API",
+      "routes": [
+        "/api/v1/platform/websites/eligible-schools"
       ],
       "testFiles": [],
       "testType": [
@@ -3039,6 +4839,21 @@
       "module": "API",
       "routes": [
         "/api/v1/public/knowledge-base"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__PUBLIC__PARTNER__PARAM_PARTNER_ID",
+      "title": "/api/v1/public/partner/:partnerId",
+      "module": "API",
+      "routes": [
+        "/api/v1/public/partner/:partnerId"
       ],
       "testFiles": [],
       "testType": [
@@ -4434,6 +6249,51 @@
       "module": "API",
       "routes": [
         "/api/v1/school/automation/workflows/:id/validate"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__BILLING__INVOICES__CHECKOUT__VERIFY",
+      "title": "/api/v1/school/billing/invoices/checkout/verify",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/billing/invoices/checkout/verify"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__BILLING__INVOICES__PARAM_INVOICE_ID__CHECKOUT",
+      "title": "/api/v1/school/billing/invoices/:invoiceId/checkout",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/billing/invoices/:invoiceId/checkout"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__BILLING__INVOICES__PARAM_INVOICE_ID__PDF",
+      "title": "/api/v1/school/billing/invoices/:invoiceId/pdf",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/billing/invoices/:invoiceId/pdf"
       ],
       "testFiles": [],
       "testType": [
@@ -6879,6 +8739,276 @@
       "module": "API",
       "routes": [
         "/api/v1/school/hostel/rooms"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE",
+      "title": "/api/v1/school/hostel/workspace",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__ADD_BED",
+      "title": "/api/v1/school/hostel/workspace/add-bed",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/add-bed"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__ASSIGNMENTS",
+      "title": "/api/v1/school/hostel/workspace/assignments",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/assignments"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__ATTENDANCE",
+      "title": "/api/v1/school/hostel/workspace/attendance",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/attendance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__BED_STATUS",
+      "title": "/api/v1/school/hostel/workspace/bed-status",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/bed-status"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__BUILDING",
+      "title": "/api/v1/school/hostel/workspace/building",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/building"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__BUILDING_UPDATE",
+      "title": "/api/v1/school/hostel/workspace/building-update",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/building-update"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__CHECK_IN",
+      "title": "/api/v1/school/hostel/workspace/check-in",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/check-in"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__CHECKOUT",
+      "title": "/api/v1/school/hostel/workspace/checkout",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/checkout"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__CONSENT_REQUEST",
+      "title": "/api/v1/school/hostel/workspace/consent-request",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/consent-request"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__FILES",
+      "title": "/api/v1/school/hostel/workspace/files",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/files"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__FLOOR",
+      "title": "/api/v1/school/hostel/workspace/floor",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/floor"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__FLOOR_UPDATE",
+      "title": "/api/v1/school/hostel/workspace/floor-update",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/floor-update"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__INTEGRATIONS",
+      "title": "/api/v1/school/hostel/workspace/integrations",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/integrations"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__ROOM_UPDATE",
+      "title": "/api/v1/school/hostel/workspace/room-update",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/room-update"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__STUDENT_CARD",
+      "title": "/api/v1/school/hostel/workspace/student-card",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/student-card"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__TRANSFER",
+      "title": "/api/v1/school/hostel/workspace/transfer",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/transfer"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__HOSTEL__WORKSPACE__TRANSFER_RETURN",
+      "title": "/api/v1/school/hostel/workspace/transfer-return",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/hostel/workspace/transfer-return"
       ],
       "testFiles": [],
       "testType": [
@@ -9499,6 +11629,21 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__SCHOOL__SELF_SERVICE__PARENT__HOSTEL__CONSENT",
+      "title": "/api/v1/school/self-service/parent/hostel/consent",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/self-service/parent/hostel/consent"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__SCHOOL__SELF_SERVICE__PARENT__HOSTEL__LEAVE",
       "title": "/api/v1/school/self-service/parent/hostel/leave",
       "module": "API",
@@ -11224,11 +13369,461 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__ALLOCATIONS__PARAM_ALLOCATION_ID",
+      "title": "/api/v1/school/transport/allocations/:allocationId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/allocations/:allocationId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__SCHOOL__TRANSPORT__ALLOCATIONS__PARAM_ALLOCATION_ID__CANCEL",
       "title": "/api/v1/school/transport/allocations/:allocationId/cancel",
       "module": "API",
       "routes": [
         "/api/v1/school/transport/allocations/:allocationId/cancel"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__COMMUNICATION",
+      "title": "/api/v1/school/transport/communication",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/communication"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__COMPLAINTS",
+      "title": "/api/v1/school/transport/complaints",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/complaints"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__COMPLAINTS__PARAM_COMPLAINT_ID",
+      "title": "/api/v1/school/transport/complaints/:complaintId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/complaints/:complaintId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER",
+      "title": "/api/v1/school/transport/driver",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__ATTENDANCE",
+      "title": "/api/v1/school/transport/driver/attendance",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/attendance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__COMMUNICATION",
+      "title": "/api/v1/school/transport/driver/communication",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/communication"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__DOCUMENTS",
+      "title": "/api/v1/school/transport/driver/documents",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/documents"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__DUTIES__PARAM_TRIP_ID__LEAVE_OR_CHANGE",
+      "title": "/api/v1/school/transport/driver/duties/:tripId/leave-or-change",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/duties/:tripId/leave-or-change"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__FILES",
+      "title": "/api/v1/school/transport/driver/files",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/files"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__ODOMETER",
+      "title": "/api/v1/school/transport/driver/odometer",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/odometer"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__TRIPS__PARAM_TRIP_ID__DELAY",
+      "title": "/api/v1/school/transport/driver/trips/:tripId/delay",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/trips/:tripId/delay"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__TRIPS__PARAM_TRIP_ID__LOCATION",
+      "title": "/api/v1/school/transport/driver/trips/:tripId/location",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/trips/:tripId/location"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__TRIPS__PARAM_TRIP_ID__OPERATIONS",
+      "title": "/api/v1/school/transport/driver/trips/:tripId/operations",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/trips/:tripId/operations"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__TRIPS__PARAM_TRIP_ID__STATUS",
+      "title": "/api/v1/school/transport/driver/trips/:tripId/status",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/trips/:tripId/status"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__DRIVER__TRIPS__PARAM_TRIP_ID__STUDENT_CARD",
+      "title": "/api/v1/school/transport/driver/trips/:tripId/student-card",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/driver/trips/:tripId/student-card"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__EMERGENCIES",
+      "title": "/api/v1/school/transport/emergencies",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/emergencies"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__EMERGENCIES__PARAM_ALERT_ID",
+      "title": "/api/v1/school/transport/emergencies/:alertId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/emergencies/:alertId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__EXPENSES",
+      "title": "/api/v1/school/transport/expenses",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/expenses"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__FEES",
+      "title": "/api/v1/school/transport/fees",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/fees"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__FILES",
+      "title": "/api/v1/school/transport/files",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/files"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__FILES__PARAM_FILE_ASSET_ID",
+      "title": "/api/v1/school/transport/files/:fileAssetId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/files/:fileAssetId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__FUEL_LOGS",
+      "title": "/api/v1/school/transport/fuel-logs",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/fuel-logs"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__INCIDENTS",
+      "title": "/api/v1/school/transport/incidents",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/incidents"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__INCIDENTS__PARAM_INCIDENT_ID",
+      "title": "/api/v1/school/transport/incidents/:incidentId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/incidents/:incidentId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__MAINTENANCE",
+      "title": "/api/v1/school/transport/maintenance",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/maintenance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__MAINTENANCE__PARAM_RECORD_ID",
+      "title": "/api/v1/school/transport/maintenance/:recordId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/maintenance/:recordId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__REPORTS",
+      "title": "/api/v1/school/transport/reports",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/reports"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__REQUESTS",
+      "title": "/api/v1/school/transport/requests",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/requests"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__REQUESTS__PARAM_REQUEST_ID",
+      "title": "/api/v1/school/transport/requests/:requestId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/requests/:requestId"
       ],
       "testFiles": [],
       "testType": [
@@ -11254,11 +13849,131 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__ROUTES__PARAM_ROUTE_ID__REPLACE_VEHICLE",
+      "title": "/api/v1/school/transport/routes/:routeId/replace-vehicle",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/routes/:routeId/replace-vehicle"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__ROUTES__PARAM_ROUTE_ID__STOPS",
+      "title": "/api/v1/school/transport/routes/:routeId/stops",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/routes/:routeId/stops"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__STAFF",
+      "title": "/api/v1/school/transport/staff",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/staff"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__STOPS",
+      "title": "/api/v1/school/transport/stops",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/stops"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__SUBSTITUTIONS",
+      "title": "/api/v1/school/transport/substitutions",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/substitutions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__TELEMETRY",
+      "title": "/api/v1/school/transport/telemetry",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/telemetry"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__SCHOOL__TRANSPORT__TRIPS",
       "title": "/api/v1/school/transport/trips",
       "module": "API",
       "routes": [
         "/api/v1/school/transport/trips"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__TRIPS__PARAM_TRIP_ID__CHECKLIST",
+      "title": "/api/v1/school/transport/trips/:tripId/checklist",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/trips/:tripId/checklist"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__TRIPS__PARAM_TRIP_ID__DELAY",
+      "title": "/api/v1/school/transport/trips/:tripId/delay",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/trips/:tripId/delay"
       ],
       "testFiles": [],
       "testType": [
@@ -11284,11 +13999,41 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__TRIPS__PARAM_TRIP_ID__RECONCILIATION",
+      "title": "/api/v1/school/transport/trips/:tripId/reconciliation",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/trips/:tripId/reconciliation"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_API__V1__SCHOOL__TRANSPORT__TRIPS__PARAM_TRIP_ID__STATUS",
       "title": "/api/v1/school/transport/trips/:tripId/status",
       "module": "API",
       "routes": [
         "/api/v1/school/transport/trips/:tripId/status"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__TRIPS__PARAM_TRIP_ID__STOP_PROGRESS",
+      "title": "/api/v1/school/transport/trips/:tripId/stop-progress",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/trips/:tripId/stop-progress"
       ],
       "testFiles": [],
       "testType": [
@@ -11334,6 +14079,21 @@
       "module": "API",
       "routes": [
         "/api/v1/school/transport/vehicles"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_API__V1__SCHOOL__TRANSPORT__VEHICLES__PARAM_VEHICLE_ID",
+      "title": "/api/v1/school/transport/vehicles/:vehicleId",
+      "module": "API",
+      "routes": [
+        "/api/v1/school/transport/vehicles/:vehicleId"
       ],
       "testFiles": [],
       "testType": [
@@ -12244,6 +15004,66 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "API_MANIFEST_WEBMANIFEST",
+      "title": "/manifest.webmanifest",
+      "module": "API",
+      "routes": [
+        "/manifest.webmanifest"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_PARTNER__ICONS__PARAM_SIZE",
+      "title": "/partner/icons/:size",
+      "module": "API",
+      "routes": [
+        "/partner/icons/:size"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_PARTNER__MANIFEST_WEBMANIFEST",
+      "title": "/partner/manifest.webmanifest",
+      "module": "API",
+      "routes": [
+        "/partner/manifest.webmanifest"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "API_PARTNER__SW_JS",
+      "title": "/partner/sw.js",
+      "module": "API",
+      "routes": [
+        "/partner/sw.js"
+      ],
+      "testFiles": [],
+      "testType": [
+        "API"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "API_ROBOTS_TXT",
       "title": "/robots.txt",
       "module": "API",
@@ -12879,11 +15699,41 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ACCEPT_SCHOOL_INVITATION",
+      "title": "/accept-school-invitation",
+      "module": "auth",
+      "routes": [
+        "/accept-school-invitation"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN",
       "title": "/admin",
       "module": "platform",
       "routes": [
         "/admin"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__ACTIVITY",
+      "title": "/admin/activity",
+      "module": "platform",
+      "routes": [
+        "/admin/activity"
       ],
       "testFiles": [],
       "testType": [
@@ -12969,6 +15819,21 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__ANNOUNCEMENTS",
+      "title": "/admin/announcements",
+      "module": "platform",
+      "routes": [
+        "/admin/announcements"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__AUTOMATION",
       "title": "/admin/automation",
       "module": "platform",
@@ -13029,11 +15894,71 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__BILLING__ADD_ONS",
+      "title": "/admin/billing/add-ons",
+      "module": "platform",
+      "routes": [
+        "/admin/billing/add-ons"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__BILLING__COUPONS",
+      "title": "/admin/billing/coupons",
+      "module": "platform",
+      "routes": [
+        "/admin/billing/coupons"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__BILLING__CREDIT_NOTES",
+      "title": "/admin/billing/credit-notes",
+      "module": "platform",
+      "routes": [
+        "/admin/billing/credit-notes"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__BILLING__INVOICES",
       "title": "/admin/billing/invoices",
       "module": "platform",
       "routes": [
         "/admin/billing/invoices"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__BILLING__PAYMENT_LINKS",
+      "title": "/admin/billing/payment-links",
+      "module": "platform",
+      "routes": [
+        "/admin/billing/payment-links"
       ],
       "testFiles": [],
       "testType": [
@@ -13089,6 +16014,51 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__BILLING__REPORTS",
+      "title": "/admin/billing/reports",
+      "module": "platform",
+      "routes": [
+        "/admin/billing/reports"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__BILLING__SETTINGS",
+      "title": "/admin/billing/settings",
+      "module": "platform",
+      "routes": [
+        "/admin/billing/settings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__BILLING__WORKFLOWS__PARAM_OPERATION",
+      "title": "/admin/billing/workflows/:operation",
+      "module": "platform",
+      "routes": [
+        "/admin/billing/workflows/:operation"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__BRANCHES",
       "title": "/admin/branches",
       "module": "platform",
@@ -13104,11 +16074,71 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__BRANDING",
+      "title": "/admin/branding",
+      "module": "platform",
+      "routes": [
+        "/admin/branding"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__COMMISSIONS",
+      "title": "/admin/commissions",
+      "module": "platform",
+      "routes": [
+        "/admin/commissions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__COMMISSIONS__DISPUTES",
+      "title": "/admin/commissions/disputes",
+      "module": "platform",
+      "routes": [
+        "/admin/commissions/disputes"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__COMMUNICATION",
       "title": "/admin/communication",
       "module": "platform",
       "routes": [
         "/admin/communication"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__CREATE__PARAM_KIND",
+      "title": "/admin/create/:kind",
+      "module": "platform",
+      "routes": [
+        "/admin/create/:kind"
       ],
       "testFiles": [],
       "testType": [
@@ -13139,6 +16169,456 @@
       "module": "platform",
       "routes": [
         "/admin/domains/:domainId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FEEDBACK",
+      "title": "/admin/feedback",
+      "module": "platform",
+      "routes": [
+        "/admin/feedback"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE",
+      "title": "/admin/finance",
+      "module": "platform",
+      "routes": [
+        "/admin/finance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__ACCOUNTS",
+      "title": "/admin/finance/accounts",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/accounts"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__ANALYTICS",
+      "title": "/admin/finance/analytics",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/analytics"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__AUDIT",
+      "title": "/admin/finance/audit",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/audit"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__BALANCE_SHEET",
+      "title": "/admin/finance/balance-sheet",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/balance-sheet"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__BUDGETS",
+      "title": "/admin/finance/budgets",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/budgets"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__CALENDAR",
+      "title": "/admin/finance/calendar",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/calendar"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__CASH_FLOW",
+      "title": "/admin/finance/cash-flow",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/cash-flow"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__COMMISSIONS",
+      "title": "/admin/finance/commissions",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/commissions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__EMPLOYEES",
+      "title": "/admin/finance/employees",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/employees"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__EXPENSES",
+      "title": "/admin/finance/expenses",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/expenses"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__FORECAST",
+      "title": "/admin/finance/forecast",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/forecast"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__INCOME",
+      "title": "/admin/finance/income",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/income"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__PAYABLES",
+      "title": "/admin/finance/payables",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/payables"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__PERIODS",
+      "title": "/admin/finance/periods",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/periods"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__PROFIT_LOSS",
+      "title": "/admin/finance/profit-loss",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/profit-loss"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__RECEIVABLES",
+      "title": "/admin/finance/receivables",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/receivables"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__RECONCILIATION",
+      "title": "/admin/finance/reconciliation",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/reconciliation"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__RECONCILIATION__PARAM_STATEMENT_ID",
+      "title": "/admin/finance/reconciliation/:statementId",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/reconciliation/:statementId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__RECURRING",
+      "title": "/admin/finance/recurring",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/recurring"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__REPORTS",
+      "title": "/admin/finance/reports",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/reports"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__REVENUE",
+      "title": "/admin/finance/revenue",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/revenue"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__SALARIES",
+      "title": "/admin/finance/salaries",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/salaries"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__SCHOOLS",
+      "title": "/admin/finance/schools",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/schools"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__TAX",
+      "title": "/admin/finance/tax",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/tax"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__TAXES",
+      "title": "/admin/finance/taxes",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/taxes"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__TRANSACTIONS",
+      "title": "/admin/finance/transactions",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/transactions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__FINANCE__VENDORS",
+      "title": "/admin/finance/vendors",
+      "module": "platform",
+      "routes": [
+        "/admin/finance/vendors"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__MAINTENANCE",
+      "title": "/admin/maintenance",
+      "module": "platform",
+      "routes": [
+        "/admin/maintenance"
       ],
       "testFiles": [],
       "testType": [
@@ -13419,6 +16899,21 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__MOBILE_APPS__PARAM_SCHOOL_APP_ID__POSTERS",
+      "title": "/admin/mobile-apps/:schoolAppId/posters",
+      "module": "platform",
+      "routes": [
+        "/admin/mobile-apps/:schoolAppId/posters"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__MOBILE_APPS__PARAM_SCHOOL_APP_ID__PREVIEW",
       "title": "/admin/mobile-apps/:schoolAppId/preview",
       "module": "platform",
@@ -13469,6 +16964,21 @@
       "module": "platform",
       "routes": [
         "/admin/mobile-apps/:schoolAppId/updates"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__MOBILE_APPS__POSTERS",
+      "title": "/admin/mobile-apps/posters",
+      "module": "platform",
+      "routes": [
+        "/admin/mobile-apps/posters"
       ],
       "testFiles": [],
       "testType": [
@@ -13539,11 +17049,41 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__NOTIFICATIONS",
+      "title": "/admin/notifications",
+      "module": "platform",
+      "routes": [
+        "/admin/notifications"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__OPERATIONS",
       "title": "/admin/operations",
       "module": "platform",
       "routes": [
         "/admin/operations"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__PAYOUTS__BATCHES",
+      "title": "/admin/payouts/batches",
+      "module": "platform",
+      "routes": [
+        "/admin/payouts/batches"
       ],
       "testFiles": [],
       "testType": [
@@ -13749,6 +17289,66 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__SALES__PARTNERS",
+      "title": "/admin/sales/partners",
+      "module": "platform",
+      "routes": [
+        "/admin/sales/partners"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SALES__PARTNERS__APPLICATIONS",
+      "title": "/admin/sales/partners/applications",
+      "module": "platform",
+      "routes": [
+        "/admin/sales/partners/applications"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SALES__PARTNERS__SUPPORT",
+      "title": "/admin/sales/partners/support",
+      "module": "platform",
+      "routes": [
+        "/admin/sales/partners/support"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SALES__PARTNERS__TARGETS",
+      "title": "/admin/sales/partners/targets",
+      "module": "platform",
+      "routes": [
+        "/admin/sales/partners/targets"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__SALES__PROSPECTS",
       "title": "/admin/sales/prospects",
       "module": "platform",
@@ -13794,11 +17394,86 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__SCHOOLS__ADMINISTRATORS",
+      "title": "/admin/schools/administrators",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/administrators"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SCHOOLS__DEMO",
+      "title": "/admin/schools/demo",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/demo"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__SCHOOLS__NEW",
       "title": "/admin/schools/new",
       "module": "platform",
       "routes": [
         "/admin/schools/new"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SCHOOLS__ONBOARDING",
+      "title": "/admin/schools/onboarding",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/onboarding"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SCHOOLS__OVERVIEW",
+      "title": "/admin/schools/overview",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/overview"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SCHOOLS__OWNERS",
+      "title": "/admin/schools/owners",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/owners"
       ],
       "testFiles": [],
       "testType": [
@@ -13824,6 +17499,51 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__SCHOOLS__PARAM_SCHOOL_ID__PARAM_SECTION",
+      "title": "/admin/schools/:schoolId/:section",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/:schoolId/:section"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SCHOOLS__REPORTS",
+      "title": "/admin/schools/reports",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/reports"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SCHOOLS__REVIEW",
+      "title": "/admin/schools/review",
+      "module": "platform",
+      "routes": [
+        "/admin/schools/review"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__SETTINGS",
       "title": "/admin/settings",
       "module": "platform",
@@ -13839,11 +17559,101 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__SETTINGS__COMPANY",
+      "title": "/admin/settings/company",
+      "module": "platform",
+      "routes": [
+        "/admin/settings/company"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SETTINGS__LOGIN_ACTIVITY",
+      "title": "/admin/settings/login-activity",
+      "module": "platform",
+      "routes": [
+        "/admin/settings/login-activity"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SETTINGS__MASTER",
+      "title": "/admin/settings/master",
+      "module": "platform",
+      "routes": [
+        "/admin/settings/master"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__SUBSCRIPTIONS",
       "title": "/admin/subscriptions",
       "module": "platform",
       "routes": [
         "/admin/subscriptions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SUPPORT",
+      "title": "/admin/support",
+      "module": "platform",
+      "routes": [
+        "/admin/support"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SUPPORT__COMPLAINTS",
+      "title": "/admin/support/complaints",
+      "module": "platform",
+      "routes": [
+        "/admin/support/complaints"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SUPPORT__INBOX",
+      "title": "/admin/support/inbox",
+      "module": "platform",
+      "routes": [
+        "/admin/support/inbox"
       ],
       "testFiles": [],
       "testType": [
@@ -13899,6 +17709,51 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__SUPPORT__PARTNERS",
+      "title": "/admin/support/partners",
+      "module": "platform",
+      "routes": [
+        "/admin/support/partners"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SUPPORT__SCHOOLS",
+      "title": "/admin/support/schools",
+      "module": "platform",
+      "routes": [
+        "/admin/support/schools"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SUPPORT__SETTINGS",
+      "title": "/admin/support/settings",
+      "module": "platform",
+      "routes": [
+        "/admin/support/settings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__SUPPORT__TICKETS",
       "title": "/admin/support/tickets",
       "module": "platform",
@@ -13914,11 +17769,41 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_ADMIN__SUPPORT__TICKETS__PARAM_TICKET_ID",
+      "title": "/admin/support/tickets/:ticketId",
+      "module": "platform",
+      "routes": [
+        "/admin/support/tickets/:ticketId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_ADMIN__SYSTEM",
       "title": "/admin/system",
       "module": "platform",
       "routes": [
         "/admin/system"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__SYSTEM__PARAM_SECTION",
+      "title": "/admin/system/:section",
+      "module": "platform",
+      "routes": [
+        "/admin/system/:section"
       ],
       "testFiles": [],
       "testType": [
@@ -13979,6 +17864,21 @@
       "module": "platform",
       "routes": [
         "/admin/websites/components/:componentKey"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__WEBSITES__NEW",
+      "title": "/admin/websites/new",
+      "module": "platform",
+      "routes": [
+        "/admin/websites/new"
       ],
       "testFiles": [],
       "testType": [
@@ -14294,6 +18194,36 @@
       "module": "platform",
       "routes": [
         "/admin/websites/templates/:templateId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN__WITHDRAWALS",
+      "title": "/admin/withdrawals",
+      "module": "platform",
+      "routes": [
+        "/admin/withdrawals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_ADMIN_LOGIN",
+      "title": "/admin-login",
+      "module": "auth",
+      "routes": [
+        "/admin-login"
       ],
       "testFiles": [],
       "testType": [
@@ -15179,6 +19109,726 @@
       "module": "auth",
       "routes": [
         "/login"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER",
+      "title": "/partner",
+      "module": "partner",
+      "routes": [
+        "/partner"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__ANALYTICS",
+      "title": "/partner/analytics",
+      "module": "workspace",
+      "routes": [
+        "/partner/analytics"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__APPLICATION_STATUS",
+      "title": "/partner/application-status",
+      "module": "partner",
+      "routes": [
+        "/partner/application-status"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__APPLY",
+      "title": "/partner/apply",
+      "module": "partner",
+      "routes": [
+        "/partner/apply"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__BONUSES",
+      "title": "/partner/bonuses",
+      "module": "workspace",
+      "routes": [
+        "/partner/bonuses"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__COMMISSION_CALCULATOR",
+      "title": "/partner/commission-calculator",
+      "module": "workspace",
+      "routes": [
+        "/partner/commission-calculator"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__COMMISSIONS",
+      "title": "/partner/commissions",
+      "module": "workspace",
+      "routes": [
+        "/partner/commissions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__COMMISSIONS__PARAM_COMMISSION_ID",
+      "title": "/partner/commissions/:commissionId",
+      "module": "workspace",
+      "routes": [
+        "/partner/commissions/:commissionId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__DASHBOARD",
+      "title": "/partner/dashboard",
+      "module": "workspace",
+      "routes": [
+        "/partner/dashboard"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__DEALS",
+      "title": "/partner/deals",
+      "module": "partner",
+      "routes": [
+        "/partner/deals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__DEMOS",
+      "title": "/partner/demos",
+      "module": "workspace",
+      "routes": [
+        "/partner/demos"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__DEMOS__PARAM_ID",
+      "title": "/partner/demos/:id",
+      "module": "workspace",
+      "routes": [
+        "/partner/demos/:id"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__DISPUTES",
+      "title": "/partner/disputes",
+      "module": "workspace",
+      "routes": [
+        "/partner/disputes"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__EARNINGS",
+      "title": "/partner/earnings",
+      "module": "workspace",
+      "routes": [
+        "/partner/earnings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__FOLLOW_UPS",
+      "title": "/partner/follow-ups",
+      "module": "workspace",
+      "routes": [
+        "/partner/follow-ups"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__ID_CARD",
+      "title": "/partner/id-card",
+      "module": "workspace",
+      "routes": [
+        "/partner/id-card"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__INSTALL",
+      "title": "/partner/install",
+      "module": "partner",
+      "routes": [
+        "/partner/install"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__LEADS",
+      "title": "/partner/leads",
+      "module": "workspace",
+      "routes": [
+        "/partner/leads"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__LEADS__NEW",
+      "title": "/partner/leads/new",
+      "module": "workspace",
+      "routes": [
+        "/partner/leads/new"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__LEADS__PARAM_ID",
+      "title": "/partner/leads/:id",
+      "module": "workspace",
+      "routes": [
+        "/partner/leads/:id"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__LOGIN",
+      "title": "/partner/login",
+      "module": "partner",
+      "routes": [
+        "/partner/login"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__NOTIFICATIONS",
+      "title": "/partner/notifications",
+      "module": "workspace",
+      "routes": [
+        "/partner/notifications"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__OFFLINE",
+      "title": "/partner/offline",
+      "module": "partner",
+      "routes": [
+        "/partner/offline"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__ONBOARDING",
+      "title": "/partner/onboarding",
+      "module": "workspace",
+      "routes": [
+        "/partner/onboarding"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__ONBOARDING__PARAM_ID",
+      "title": "/partner/onboarding/:id",
+      "module": "workspace",
+      "routes": [
+        "/partner/onboarding/:id"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__PAYMENT_METHODS",
+      "title": "/partner/payment-methods",
+      "module": "workspace",
+      "routes": [
+        "/partner/payment-methods"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__PERFORMANCE",
+      "title": "/partner/performance",
+      "module": "partner",
+      "routes": [
+        "/partner/performance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__PROFILE",
+      "title": "/partner/profile",
+      "module": "workspace",
+      "routes": [
+        "/partner/profile"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__PROSPECTS",
+      "title": "/partner/prospects",
+      "module": "workspace",
+      "routes": [
+        "/partner/prospects"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__PROSPECTS__PARAM_ID",
+      "title": "/partner/prospects/:id",
+      "module": "workspace",
+      "routes": [
+        "/partner/prospects/:id"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__REFERRALS",
+      "title": "/partner/referrals",
+      "module": "workspace",
+      "routes": [
+        "/partner/referrals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__REGISTER",
+      "title": "/partner/register",
+      "module": "partner",
+      "routes": [
+        "/partner/register"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__RENEWALS",
+      "title": "/partner/renewals",
+      "module": "workspace",
+      "routes": [
+        "/partner/renewals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__SCHOOL_EARNINGS",
+      "title": "/partner/school-earnings",
+      "module": "workspace",
+      "routes": [
+        "/partner/school-earnings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__SCHOOLS",
+      "title": "/partner/schools",
+      "module": "workspace",
+      "routes": [
+        "/partner/schools"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__SCHOOLS__PARAM_SCHOOL_ID",
+      "title": "/partner/schools/:schoolId",
+      "module": "workspace",
+      "routes": [
+        "/partner/schools/:schoolId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__SIGN_IN",
+      "title": "/partner/sign-in",
+      "module": "partner",
+      "routes": [
+        "/partner/sign-in"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__STATEMENTS",
+      "title": "/partner/statements",
+      "module": "workspace",
+      "routes": [
+        "/partner/statements"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__SUPPORT",
+      "title": "/partner/support",
+      "module": "workspace",
+      "routes": [
+        "/partner/support"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__TARGETS",
+      "title": "/partner/targets",
+      "module": "workspace",
+      "routes": [
+        "/partner/targets"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__TOOLKIT",
+      "title": "/partner/toolkit",
+      "module": "workspace",
+      "routes": [
+        "/partner/toolkit"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__TRAINING",
+      "title": "/partner/training",
+      "module": "workspace",
+      "routes": [
+        "/partner/training"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__TRANSACTIONS",
+      "title": "/partner/transactions",
+      "module": "workspace",
+      "routes": [
+        "/partner/transactions"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__VERIFY__PARAM_PARTNER_ID",
+      "title": "/partner/verify/:partnerId",
+      "module": "partner",
+      "routes": [
+        "/partner/verify/:partnerId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__WALLET",
+      "title": "/partner/wallet",
+      "module": "workspace",
+      "routes": [
+        "/partner/wallet"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__WITHDRAWALS",
+      "title": "/partner/withdrawals",
+      "module": "workspace",
+      "routes": [
+        "/partner/withdrawals"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER__WITHDRAWALS__PARAM_WITHDRAWAL_ID",
+      "title": "/partner/withdrawals/:withdrawalId",
+      "module": "workspace",
+      "routes": [
+        "/partner/withdrawals/:withdrawalId"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PARTNER_LOGIN",
+      "title": "/partner-login",
+      "module": "auth",
+      "routes": [
+        "/partner-login"
       ],
       "testFiles": [],
       "testType": [
@@ -20696,7 +25346,7 @@
     {
       "featureId": "WEB_PORTAL__TEACHER",
       "title": "/portal/teacher",
-      "module": "self-service",
+      "module": "portal",
       "routes": [
         "/portal/teacher"
       ],
@@ -20709,9 +25359,69 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_PORTAL__TEACHER__ANALYTICS",
+      "title": "/portal/teacher/analytics",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/analytics"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__ANNOUNCEMENTS",
+      "title": "/portal/teacher/announcements",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/announcements"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__ATTENDANCE",
+      "title": "/portal/teacher/attendance",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/attendance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__CLASS_TEACHER",
+      "title": "/portal/teacher/class-teacher",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/class-teacher"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_PORTAL__TEACHER__CLASSES",
       "title": "/portal/teacher/classes",
-      "module": "self-service",
+      "module": "portal",
       "routes": [
         "/portal/teacher/classes"
       ],
@@ -20724,9 +25434,39 @@
       "latestResult": "NO_FEATURE_LEVEL_RESULT"
     },
     {
+      "featureId": "WEB_PORTAL__TEACHER__CLASSES__PARAM_ID",
+      "title": "/portal/teacher/classes/:id",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/classes/:id"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__EXAMINATIONS",
+      "title": "/portal/teacher/examinations",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/examinations"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
       "featureId": "WEB_PORTAL__TEACHER__HOMEWORK",
       "title": "/portal/teacher/homework",
-      "module": "self-service",
+      "module": "portal",
       "routes": [
         "/portal/teacher/homework"
       ],
@@ -20741,7 +25481,7 @@
     {
       "featureId": "WEB_PORTAL__TEACHER__LESSON_PLANS",
       "title": "/portal/teacher/lesson-plans",
-      "module": "self-service",
+      "module": "portal",
       "routes": [
         "/portal/teacher/lesson-plans"
       ],
@@ -20756,7 +25496,7 @@
     {
       "featureId": "WEB_PORTAL__TEACHER__MARKS",
       "title": "/portal/teacher/marks",
-      "module": "self-service",
+      "module": "portal",
       "routes": [
         "/portal/teacher/marks"
       ],
@@ -20771,9 +25511,99 @@
     {
       "featureId": "WEB_PORTAL__TEACHER__MEETINGS",
       "title": "/portal/teacher/meetings",
-      "module": "self-service",
+      "module": "portal",
       "routes": [
         "/portal/teacher/meetings"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__MESSAGES",
+      "title": "/portal/teacher/messages",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/messages"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__SCHEDULE",
+      "title": "/portal/teacher/schedule",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/schedule"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__SEARCH",
+      "title": "/portal/teacher/search",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/search"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__STUDENTS",
+      "title": "/portal/teacher/students",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/students"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__STUDENTS__PARAM_ID",
+      "title": "/portal/teacher/students/:id",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/students/:id"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER__TASKS",
+      "title": "/portal/teacher/tasks",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher/tasks"
       ],
       "testFiles": [],
       "testType": [
@@ -20789,6 +25619,21 @@
       "module": "portal",
       "routes": [
         "/portal/teacher-attendance"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TEACHER_WORKSPACE",
+      "title": "/portal/teacher-workspace",
+      "module": "portal",
+      "routes": [
+        "/portal/teacher-workspace"
       ],
       "testFiles": [],
       "testType": [
@@ -20864,6 +25709,21 @@
       "module": "portal",
       "routes": [
         "/portal/transport/allocations"
+      ],
+      "testFiles": [],
+      "testType": [
+        "SMOKE"
+      ],
+      "coverageStatus": "UNTESTED",
+      "missingTestFiles": [],
+      "latestResult": "NO_FEATURE_LEVEL_RESULT"
+    },
+    {
+      "featureId": "WEB_PORTAL__TRANSPORT__DRIVER",
+      "title": "/portal/transport/driver",
+      "module": "portal",
+      "routes": [
+        "/portal/transport/driver"
       ],
       "testFiles": [],
       "testType": [

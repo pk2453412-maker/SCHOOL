@@ -11,7 +11,7 @@ export default async function HrIdCardsPage() {
   if (!workspace.context.permissions.includes("hr.id_cards.generate")) return <AccessDeniedState />;
 
   const dir = await listEmployeesDirectory({ page: 0, pageSize: 5 });
-  const emp = (dir.items as Array<{ id: string; display_name: string; employee_code: string; designation_name: string | null; branch_name: string | null }>)[0];
+  const emp = dir.items[0];
 
   return (
     <PageContainer className="space-y-5 py-5">

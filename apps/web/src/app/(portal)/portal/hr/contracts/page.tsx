@@ -16,7 +16,7 @@ export default async function HrContractsPage() {
     getHrReportsAndAnalytics("CONTRACTS").catch(() => ({ expiringContracts: [] })),
     listEmployeesDirectory({ page: 0, pageSize: 10 }),
   ]);
-  const firstEmp = (empDir.items as Array<{ id: string; display_name: string }>)[0];
+  const firstEmp = empDir.items[0];
 
   return (
     <PageContainer className="space-y-5 py-5">

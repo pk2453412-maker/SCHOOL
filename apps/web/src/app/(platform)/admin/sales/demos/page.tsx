@@ -7,7 +7,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminSalesDemosPage() {
+export default async function AdminSalesDemosPage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
   const access = await checkSalesPageAuthorization(["platform.sales.book_demos"]);
   if (!access.allowed) return renderSalesAccessDenied();
 
@@ -17,7 +17,7 @@ export default async function AdminSalesDemosPage() {
         title="Demo Requests"
         description="Coordinate requested and confirmed school platform demonstrations with clear status tracking."
       />
-      <SalesDemosWorkspace />
+      <SalesDemosWorkspace initialCreate={(await searchParams).create === "1"} />
     </PageContainer>
   );
 }

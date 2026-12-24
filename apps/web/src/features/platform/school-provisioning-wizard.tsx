@@ -1,623 +1,232 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, School, ShieldCheck } from "lucide-react";
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Input,
-  PageContainer,
-  PageHeader,
-} from "@arclivo/ui";
+import { useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Button, Card, CardContent, CardHeader, CardTitle, Input, NativeSelect, PageContainer, PageHeader } from "@arclivo/ui";
+import { type SchoolDraft } from "@/server/platform/school-onboarding.service";
 
-type SchoolForm = {
-  name: string;
-  schoolCode: string;
-  slug: string;
-  schoolType: "PRIVATE" | "PUBLIC" | "CHARTER" | "INTERNATIONAL" | "OTHER";
-  legalName: string;
-  email: string;
-  phone: string;
-  addressLine1: string;
-  city: string;
-  stateProvince: string;
-  postalCode: string;
-  tagline: string;
-  primaryColor: string;
-  secondaryColor: string;
-  accentColor: string;
-  branchName: string;
-  branchCode: string;
-  additionalBranchName: string;
-  additionalBranchCode: string;
-  sessionName: string;
-  sessionCode: string;
-  startDate: string;
-  endDate: string;
+type Field = { name: string; label: string; required?: boolean; type?: string; choices?: readonly string[] };
+const stages: { label: string; fields: Field[] }[] = [
+  { label: "School information", fields: [
+    { name: "name", label: "School name", required: true }, { name: "shortName", label: "Short name" },
+    { name: "schoolCode", label: "School code" }, { name: "slug", label: "Tenant slug" },
+    { name: "schoolType", label: "School type", choices: ["PRIVATE", "PUBLIC", "CHARTER", "INTERNATIONAL", "OTHER"] },
+    { name: "legalName", label: "Legal name" }, { name: "educationBoard", label: "Education board" },
+    { name: "establishmentYear", label: "Establishment year", type: "number" },
+    { name: "registrationNumber", label: "Registration number" }, { name: "affiliationNumber", label: "Affiliation number" },
+    { name: "udise", label: "UDISE code" }, { name: "medium", label: "Medium of instruction" },
+  ] },
+  { label: "Contact and location", fields: [
+    { name: "email", label: "Official email", type: "email" }, { name: "phone", label: "Official phone", type: "tel" },
+    { name: "addressLine1", label: "Street address" }, { name: "addressLine2", label: "Locality or block" },
+    { name: "city", label: "City" }, { name: "district", label: "District" }, { name: "stateProvince", label: "State or province" },
+    { name: "postalCode", label: "PIN or postal code" }, { name: "countryCode", label: "Two-letter country code", required: true },
+    { name: "timezone", label: "IANA time zone", required: true },
+  ] },
+  { label: "Owner and administrator", fields: [
+    { name: "ownerName", label: "Proposed school owner" }, { name: "ownerEmail", label: "Owner email", type: "email" },
+    { name: "adminName", label: "Proposed school administrator" }, { name: "adminEmail", label: "Administrator email", type: "email" },
+  ] },
+  { label: "Branding", fields: [
+    { name: "tagline", label: "School tagline" }, { name: "primaryColor", label: "Primary color", type: "color" },
+    { name: "secondaryColor", label: "Secondary color", type: "color" }, { name: "accentColor", label: "Accent color", type: "color" },
+  ] },
+  { label: "Branches and academics", fields: [
+    { name: "branchName", label: "Main branch name", required: true }, { name: "branchCode", label: "Main branch code", required: true },
+    { name: "additionalBranchName", label: "Additional branch name" }, { name: "additionalBranchCode", label: "Additional branch code" },
+    { name: "sessionName", label: "Academic session", required: true }, { name: "sessionCode", label: "Academic session code", required: true },
+    { name: "startDate", label: "Session start", type: "date", required: true },
+    { name: "endDate", label: "Session end", type: "date", required: true },
+  ] },
+  { label: "Subscription and trial", fields: [
+    { name: "billingIntent", label: "Intended setup", choices: ["Review later", "Trial", "Paid"] },
+    { name: "planPreference", label: "Plan code to review" }, { name: "trialDays", label: "Proposed trial days", type: "number" },
+  ] },
+  { label: "Modules", fields: [{ name: "moduleNotes", label: "Module requirements for review" }] },
+  { label: "Website and applications", fields: [
+    { name: "existingSite", label: "Existing website", type: "url" },
+    { name: "applicationName", label: "Proposed school application name" },
+  ] },
+  { label: "Acquisition", fields: [
+    { name: "acquisition", label: "Reported acquisition source", choices: ["DIRECT", "SALES_ENQUIRY", "DEMO", "PARTNER", "CAMPAIGN", "REFERRAL", "OTHER"] },
+    { name: "salesReference", label: "Existing CRM or referral reference" },
+  ] },
+  { label: "Review", fields: [] },
+];
+
+const initial: Record<string, string> = {
+  schoolType: "PRIVATE", countryCode: "IN", timezone: "Asia/Kolkata", branchCode: "MAIN", branchName: "Main Campus",
+  primaryColor: "#172554", secondaryColor: "#2563EB", accentColor: "#D4A853", billingIntent: "Review later", acquisition: "DIRECT",
 };
 
-type CreatedSchool = { schoolId: string; schoolCode: string; slug: string; hostname: string };
-
-const steps = ["Identity", "Contact", "Branding", "Campuses", "Academic year", "Review"];
-const initialForm: SchoolForm = {
-  name: "Sunrise Public School",
-  schoolCode: "SPS-DEMO-001",
-  slug: "sunrise-demo",
-  schoolType: "PRIVATE",
-  legalName: "Sunrise Public School",
-  email: "",
-  phone: "",
-  addressLine1: "Demo Campus Road",
-  city: "Patna",
-  stateProvince: "Bihar",
-  postalCode: "800001",
-  tagline: "Learn Today. Lead Tomorrow.",
-  primaryColor: "#172554",
-  secondaryColor: "#3156D8",
-  accentColor: "#D4A853",
-  branchName: "Main Campus",
-  branchCode: "MAIN",
-  additionalBranchName: "East Campus",
-  additionalBranchCode: "EAST",
-  sessionName: "2026–2027",
-  sessionCode: "2026-27",
-  startDate: "2026-04-01",
-  endDate: "2027-03-31",
+const hints: Record<number, string> = {
+  0: "Leave the school code empty to allocate one during provisioning. Existing codes and slugs stay reserved.",
+  2: "Contacts are saved for account review. This form does not send an invitation or grant school access.",
+  5: "Create the actual trial or subscription after provisioning, using a published billing plan.",
+  6: "Module configuration is applied after a subscription provides the relevant entitlement.",
+  7: "Provisioning creates an unpublished website draft. Application builds and publication are separate actions.",
+  8: "A reported source is an onboarding note. Verified attribution requires linking the existing sales record.",
 };
 
-function Field({
-  label,
-  name,
-  value,
-  onChange,
-  required = false,
-  type = "text",
-  placeholder,
-}: {
-  label: string;
-  name: keyof SchoolForm;
-  value: string;
-  onChange: (name: keyof SchoolForm, value: string) => void;
-  required?: boolean;
-  type?: string;
-  placeholder?: string;
+type Result = { schoolId: string; schoolCode: string; slug: string; hostname: string };
+
+export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [] }: {
+  initialDraft?: SchoolDraft | null; moduleOptions?: Array<{ key: string; name: string }>;
 }) {
-  return (
-    <label className="block space-y-1.5 text-sm font-medium">
-      <span>
-        {label}
-        {required ? (
-          <span className="text-destructive ml-1" aria-hidden="true">
-            *
-          </span>
-        ) : null}
-      </span>
-      <Input
-        name={name}
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        required={required}
-        onChange={(event) => onChange(name, event.target.value)}
-      />
-    </label>
-  );
-}
-
-export function SchoolProvisioningWizard() {
-  const router = useRouter();
-  const [form, setForm] = useState(initialForm);
-  const [step, setStep] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [values, setValues] = useState({ ...initial, ...initialDraft?.form });
+  const [step, setStep] = useState(Math.min(initialDraft?.step ?? 0, stages.length - 1));
+  const [requestKey, setRequestKey] = useState(initialDraft?.key ?? "");
+  const [pending, setPending] = useState<"save" | "create" | "duplicates" | null>(null);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
-  const [created, setCreated] = useState<CreatedSchool | null>(null);
+  const [created, setCreated] = useState<Result | null>(null);
+  const [matches, setMatches] = useState<{ id: string; name: string; code: string; match: string }[] | null>(null);
 
-  function update(name: keyof SchoolForm, value: string) {
-    setForm((current) => ({ ...current, [name]: value }));
-    setIdempotencyKey(null);
+  function change(name: string, value: string) {
+    setValues((previous) => ({ ...previous, [name]: value }));
     setError("");
+    setMessage("");
+    setMatches(null);
+  }
+  const value = (name: string) => values[name]?.trim() || undefined;
+  const requestedModules = moduleOptions.filter((option) => values["module:" + option.key] === "yes");
+
+  function key() {
+    if (requestKey) return requestKey;
+    const id = crypto.randomUUID();
+    setRequestKey(id);
+    return id;
   }
 
-  function advance() {
-    setError("");
-    if (step === 0 && (!form.name.trim() || !form.schoolCode.trim() || !form.slug.trim())) {
-      setError("Enter a school name, code, and tenant slug to continue.");
-      return;
-    }
-    if (
-      step === 3 &&
-      (!form.branchName.trim() ||
-        !form.branchCode.trim() ||
-        !form.additionalBranchName.trim() ||
-        !form.additionalBranchCode.trim())
-    ) {
-      setError("Enter a name and code for both campuses.");
-      return;
-    }
-    if (
-      step === 4 &&
-      (!form.sessionName.trim() ||
-        !form.sessionCode.trim() ||
-        !form.startDate ||
-        !form.endDate ||
-        form.startDate >= form.endDate)
-    ) {
-      setError("Provide a valid academic session with an end date after its start date.");
-      return;
-    }
-    setStep((current) => Math.min(current + 1, steps.length - 1));
+  function suggestCode() {
+    const words = (value("name") ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[a-zA-Z0-9]+/g) ?? [];
+    const base = (words.length === 1 ? words[0].slice(0, 5) : words.map((word) => word[0]).slice(0, 6).join("")).toUpperCase();
+    if (base) change("schoolCode", base + "001");
   }
 
-  async function createSchool() {
-    setLoading(true);
-    setError("");
-    const requestKey = idempotencyKey ?? crypto.randomUUID();
-    setIdempotencyKey(requestKey);
-    const optional = (value: string) => value.trim() || undefined;
-    const body = {
-      idempotencyKey: requestKey,
-      school: {
-        name: form.name,
-        schoolCode: form.schoolCode,
-        slug: form.slug,
-        legalName: optional(form.legalName),
-        schoolType: form.schoolType,
-        email: optional(form.email),
-        phone: optional(form.phone),
-        addressLine1: optional(form.addressLine1),
-        city: optional(form.city),
-        stateProvince: optional(form.stateProvince),
-        postalCode: optional(form.postalCode),
-        countryCode: "IN",
-        timezone: "Asia/Kolkata",
-        language: "en",
-        currency: "INR",
-        tagline: optional(form.tagline),
-        brandColors: {
-          primary: form.primaryColor,
-          secondary: form.secondaryColor,
-          accent: form.accentColor,
-        },
-        branchName: form.branchName,
-        branchCode: form.branchCode,
-        additionalBranches: [{ name: form.additionalBranchName, code: form.additionalBranchCode }],
-      },
-      academicSession: {
-        name: form.sessionName,
-        code: form.sessionCode,
-        startDate: form.startDate,
-        endDate: form.endDate,
-      },
-    };
-
+  async function saveDraft() {
+    setPending("save"); setError(""); setMessage("");
     try {
-      const response = await fetch("/api/platform/schools", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify(body),
+      const response = await fetch("/api/platform/schools/draft", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ form: values, step, key: key() }),
       });
-      const result = (await response.json()) as {
-        data: CreatedSchool | null;
-        error: { message: string } | null;
-      };
-      if (!response.ok || !result.data) {
-        setError(result.error?.message ?? "School setup failed. Review the details and try again.");
+      if (!response.ok) throw new Error();
+      setMessage("Draft saved to your Admin account.");
+    } catch { setError("Unable to save the draft. Please retry."); }
+    finally { setPending(null); }
+  }
+
+  async function reviewDuplicates() {
+    if (!value("name")) { setError("Enter the school name to review matches."); return; }
+    setPending("duplicates"); setError(""); setMessage("");
+    try {
+      const input = Object.fromEntries(
+        ["name","schoolCode","slug","email","phone","registrationNumber","udise","addressLine1"].flatMap((field) => value(field) ? [[field, value(field)!]] : []),
+      );
+      const response = await fetch("/api/platform/schools/duplicates", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify(input),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error?.message);
+      setMatches(body.data);
+    } catch (cause) { setError(cause instanceof Error && cause.message ? cause.message : "Duplicate review is unavailable."); }
+    finally { setPending(null); }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step < stages.length - 1) {
+      if (step === 4 && (values.startDate >= values.endDate || Boolean(value("additionalBranchName")) !== Boolean(value("additionalBranchCode")))) {
+        setError("Use an end date after the start date and provide both fields for an additional branch.");
         return;
       }
-      setCreated(result.data);
-      setIdempotencyKey(null);
-      router.refresh();
-    } catch {
-      setError(
-        "The request could not reach the local server. You can retry safely without creating a duplicate.",
-      );
-    } finally {
-      setLoading(false);
+      setStep(step + 1); setError(""); return;
     }
+
+    const missing = stages.findIndex((stage) => stage.fields.some((field) => field.required && !value(field.name)));
+    if (missing !== -1) { setStep(missing); setError("Complete the required fields before creating the school."); return; }
+
+    const optionalFields = ["schoolCode","slug","schoolType","legalName","educationBoard","registrationNumber","affiliationNumber","email","phone","addressLine1","addressLine2","city","stateProvince","postalCode","countryCode","timezone","tagline","branchName","branchCode"];
+    const school = {
+      ...Object.fromEntries(optionalFields.map((field) => [field, value(field)])), name: value("name"), language: "en", currency: "INR",
+      establishmentYear: value("establishmentYear") ? Number(value("establishmentYear")) : undefined,
+      brandColors: { primary: values.primaryColor, secondary: values.secondaryColor, accent: values.accentColor },
+      additionalBranches: value("additionalBranchCode") ? [{ code: value("additionalBranchCode"), name: value("additionalBranchName") }] : [],
+    };
+    const setup = Object.fromEntries(["district","udise","medium","shortName","ownerName","ownerEmail","adminName","adminEmail",
+      "billingIntent","planPreference","trialDays","moduleNotes","existingSite","applicationName","acquisition","salesReference"]
+      .flatMap((field) => value(field) ? [[field, value(field)]] : []));
+    setPending("create"); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/platform/schools", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idempotencyKey: key(), school, setup, academicSession: {
+          name: values.sessionName, code: values.sessionCode, startDate: values.startDate, endDate: values.endDate,
+        } }),
+      });
+      const body = await response.json();
+      if (!response.ok || !body.data) { setError(body.error?.message ?? "School setup failed."); return; }
+      setCreated(body.data);
+    } catch { setError("The response was interrupted. Retry with the same details to recover the result safely."); }
+    finally { setPending(null); }
   }
 
-  const onChange = (name: keyof SchoolForm, value: string) => update(name, value);
+  if (created) return <PageContainer width="content">
+    <PageHeader title="School created" description="The school is pending activation." />
+    <Card><CardContent className="grid gap-4"><p className="flex items-center gap-2"><CheckCircle2 className="text-primary" size={18} />{values.name} · {created.schoolCode}</p>
+      <Button asChild><Link href={"/admin/schools/" + created.schoolId + "/onboarding"}>Continue onboarding</Link></Button>
+      <Link className="text-sm text-primary hover:underline" href="/admin/schools">Back to schools</Link>
+    </CardContent></Card>
+  </PageContainer>;
 
-  if (created) {
-    return (
-      <PageContainer className="space-y-6">
-        <PageHeader
-          title="School created"
-          description="The school record, two campuses, current academic session, regional settings, and an unpublished website are ready."
-        />
-        <Card className="border-primary/30 mx-auto max-w-3xl">
-          <CardHeader>
-            <div className="bg-primary/10 text-primary mb-2 flex size-11 items-center justify-center rounded-xl">
-              <CheckCircle2 aria-hidden="true" />
-            </div>
-            <CardTitle>{form.name}</CardTitle>
-            <p className="text-muted-foreground text-sm">
-              {created.schoolCode} · {created.slug} · setup status: pending
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-muted-foreground text-sm">
-              The tenant website is configured locally and remains unpublished. School administrator
-              invitation, subscription, module entitlements, and school activation are separate
-              guarded setup steps.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild>
-                <Link href={`/admin/schools/${created.schoolId}`}>Open school record</Link>
-              </Button>
-              <Button variant="outline" asChild>
-                <Link href={`/sites/${created.slug}`}>Preview local website</Link>
-              </Button>
-              <Button variant="ghost" asChild>
-                <Link href="/admin/schools">Back to directory</Link>
-              </Button>
-            </div>
-            <p className="text-muted-foreground text-xs">
-              Local hostname record: {created.hostname}. DNS and TLS have not been requested.
-            </p>
-          </CardContent>
-        </Card>
-      </PageContainer>
-    );
-  }
-
-  return (
-    <PageContainer className="space-y-6">
-      <div className="text-muted-foreground flex items-center gap-2 text-sm">
-        <Link
-          href="/admin/schools"
-          className="hover:text-foreground inline-flex items-center gap-2"
-        >
-          <ArrowLeft size={16} aria-hidden="true" /> All schools
-        </Link>
-      </div>
-      <PageHeader
-        title="Set up a school"
-        description="Create a tenant workspace with regional settings, campus structure, academic session, and a private website draft."
-      />
-      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">Setup stages</CardTitle>
-            <p className="text-muted-foreground text-sm">
-              School creation is recorded as pending until its operational setup is complete.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {steps.map((label, index) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => index < step && setStep(index)}
-                aria-current={step === index ? "step" : undefined}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${step === index ? "bg-primary/10 text-primary font-semibold" : index < step ? "text-foreground hover:bg-muted" : "text-muted-foreground"}`}
-              >
-                <span
-                  className={`flex size-6 items-center justify-center rounded-full border text-xs ${step === index ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
-                >
-                  {index + 1}
-                </span>
-                {label}
-              </button>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="bg-primary/10 text-primary mb-1 flex size-10 items-center justify-center rounded-xl">
-              <School size={20} aria-hidden="true" />
-            </div>
-            <p className="text-primary text-xs font-semibold tracking-wide uppercase">
-              Step {step + 1} of {steps.length}
-            </p>
-            <CardTitle>{steps[step]}</CardTitle>
-            <p className="text-muted-foreground text-sm">
-              {step === 5
-                ? "Confirm the values that will be saved in one transaction."
-                : "Enter the details for this part of the school setup."}
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {step === 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="School name"
-                  name="name"
-                  value={form.name}
-                  onChange={onChange}
-                  required
-                />
-                <Field
-                  label="Legal name"
-                  name="legalName"
-                  value={form.legalName}
-                  onChange={onChange}
-                />
-                <Field
-                  label="School code"
-                  name="schoolCode"
-                  value={form.schoolCode}
-                  onChange={onChange}
-                  required
-                />
-                <Field
-                  label="Tenant slug"
-                  name="slug"
-                  value={form.slug}
-                  onChange={onChange}
-                  required
-                />
-                <label className="block space-y-1.5 text-sm font-medium">
-                  <span>School type</span>
-                  <select
-                    className="border-input bg-card h-9 w-full rounded-md border px-3 text-sm"
-                    value={form.schoolType}
-                    onChange={(event) =>
-                      update("schoolType", event.target.value as SchoolForm["schoolType"])
-                    }
-                  >
-                    <option value="PRIVATE">Private</option>
-                    <option value="PUBLIC">Public</option>
-                    <option value="CHARTER">Charter</option>
-                    <option value="INTERNATIONAL">International</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                </label>
-                <p className="text-muted-foreground flex items-center gap-2 text-xs sm:col-span-2">
-                  <ShieldCheck size={15} aria-hidden="true" /> School codes and tenant slugs must be
-                  unique. The server checks both before commit.
-                </p>
-              </div>
-            ) : null}
-            {step === 1 ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="Contact email"
-                  name="email"
-                  value={form.email}
-                  onChange={onChange}
-                  type="email"
-                />
-                <Field label="Phone" name="phone" value={form.phone} onChange={onChange} />
-                <Field
-                  label="Address"
-                  name="addressLine1"
-                  value={form.addressLine1}
-                  onChange={onChange}
-                />
-                <Field label="City" name="city" value={form.city} onChange={onChange} required />
-                <Field
-                  label="State / province"
-                  name="stateProvince"
-                  value={form.stateProvince}
-                  onChange={onChange}
-                  required
-                />
-                <Field
-                  label="Postal code"
-                  name="postalCode"
-                  value={form.postalCode}
-                  onChange={onChange}
-                />
-                <div className="bg-muted/50 text-muted-foreground rounded-lg p-3 text-xs sm:col-span-2">
-                  India · INR · Asia/Kolkata
-                </div>
-              </div>
-            ) : null}
-            {step === 2 ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <Field label="Tagline" name="tagline" value={form.tagline} onChange={onChange} />
-                </div>
-                <Field
-                  label="Primary brand color"
-                  name="primaryColor"
-                  value={form.primaryColor}
-                  onChange={onChange}
-                  placeholder="#172554"
-                />
-                <Field
-                  label="Secondary brand color"
-                  name="secondaryColor"
-                  value={form.secondaryColor}
-                  onChange={onChange}
-                  placeholder="#3156D8"
-                />
-                <Field
-                  label="Accent color"
-                  name="accentColor"
-                  value={form.accentColor}
-                  onChange={onChange}
-                  placeholder="#D4A853"
-                />
-                <div className="flex items-center gap-3 rounded-lg border p-3 sm:col-span-2">
-                  <span
-                    className="size-8 rounded-full"
-                    style={{ backgroundColor: form.primaryColor }}
-                  />
-                  <span
-                    className="size-8 rounded-full"
-                    style={{ backgroundColor: form.secondaryColor }}
-                  />
-                  <span
-                    className="size-8 rounded-full"
-                    style={{ backgroundColor: form.accentColor }}
-                  />
-                  <span className="text-muted-foreground text-xs">
-                    A website theme is created with these colors.
-                  </span>
-                </div>
-              </div>
-            ) : null}
-            {step === 3 ? (
-              <div className="grid gap-6 sm:grid-cols-2">
-                <section className="space-y-4 rounded-xl border p-4">
-                  <h3 className="font-semibold">Primary campus</h3>
-                  <Field
-                    label="Campus name"
-                    name="branchName"
-                    value={form.branchName}
-                    onChange={onChange}
-                    required
-                  />
-                  <Field
-                    label="Campus code"
-                    name="branchCode"
-                    value={form.branchCode}
-                    onChange={onChange}
-                    required
-                  />
-                </section>
-                <section className="space-y-4 rounded-xl border p-4">
-                  <h3 className="font-semibold">Additional campus</h3>
-                  <Field
-                    label="Campus name"
-                    name="additionalBranchName"
-                    value={form.additionalBranchName}
-                    onChange={onChange}
-                    required
-                  />
-                  <Field
-                    label="Campus code"
-                    name="additionalBranchCode"
-                    value={form.additionalBranchCode}
-                    onChange={onChange}
-                    required
-                  />
-                </section>
-                <p className="text-muted-foreground text-xs sm:col-span-2">
-                  Both campuses inherit the school’s regional contact location. Branch records are
-                  created in the same transaction as the school.
-                </p>
-              </div>
-            ) : null}
-            {step === 4 ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="Session name"
-                  name="sessionName"
-                  value={form.sessionName}
-                  onChange={onChange}
-                  required
-                />
-                <Field
-                  label="Session code"
-                  name="sessionCode"
-                  value={form.sessionCode}
-                  onChange={onChange}
-                  required
-                />
-                <Field
-                  label="Start date"
-                  name="startDate"
-                  value={form.startDate}
-                  onChange={onChange}
-                  type="date"
-                  required
-                />
-                <Field
-                  label="End date"
-                  name="endDate"
-                  value={form.endDate}
-                  onChange={onChange}
-                  type="date"
-                  required
-                />
-                <p className="text-muted-foreground text-xs sm:col-span-2">
-                  Dates use the calendar date you enter and are stored as UTC date boundaries.
-                </p>
-              </div>
-            ) : null}
-            {step === 5 ? (
-              <div className="space-y-5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Summary label="School" value={`${form.name} · ${form.schoolCode}`} />
-                  <Summary label="Tenant slug" value={form.slug} />
-                  <Summary label="Location" value={`${form.city}, ${form.stateProvince}, India`} />
-                  <Summary label="Regional defaults" value="INR · Asia/Kolkata · English" />
-                  <Summary
-                    label="Campuses"
-                    value={`${form.branchName} (${form.branchCode}), ${form.additionalBranchName} (${form.additionalBranchCode})`}
-                  />
-                  <Summary
-                    label="Academic session"
-                    value={`${form.sessionName} · ${form.startDate} to ${form.endDate}`}
-                  />
-                  <Summary
-                    label="Website draft"
-                    value="20 starter pages · unpublished · local hostname"
-                  />
-                  <Summary
-                    label="Branding"
-                    value={`${form.primaryColor} · ${form.secondaryColor} · ${form.accentColor}`}
-                  />
-                </div>
-                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-                  <p className="font-semibold">After creation</p>
-                  <p className="text-muted-foreground mt-1">
-                    School administrator access, subscription assignment, and module entitlements
-                    are not part of this transaction. The school stays pending until those existing
-                    guarded workflows are completed.
-                  </p>
-                </div>
-              </div>
-            ) : null}
-            {error ? (
-              <div
-                role="alert"
-                className="border-destructive/30 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm"
-              >
-                {error}
-              </div>
-            ) : null}
-            <div className="flex items-center justify-between border-t pt-4">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setError("");
-                  setStep((current) => Math.max(0, current - 1));
-                }}
-                disabled={step === 0 || loading}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                Back
-              </Button>
-              {step < steps.length - 1 ? (
-                <Button onClick={advance}>
-                  Continue
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Button>
-              ) : (
-                <Button
-                  onClick={createSchool}
-                  loading={loading}
-                  loadingLabel="Creating school..."
-                  leadingIcon={<CheckCircle2 size={16} aria-hidden="true" />}
-                >
-                  Create school
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </PageContainer>
-  );
-}
-
-function Summary({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-card rounded-lg border p-3">
-      <p className="text-muted-foreground text-xs font-medium">{label}</p>
-      <p className="mt-1 text-sm font-medium break-words">{value}</p>
+  return <PageContainer className="space-y-5">
+    <Link href="/admin/schools" className="inline-flex items-center gap-2 text-sm text-primary hover:underline"><ArrowLeft size={16} />All schools</Link>
+    <PageHeader title="Add school" description={initialDraft ? "Continue your saved onboarding draft." : "Set up a new school and review remaining activation requirements."} />
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <Card><CardContent><ol className="grid gap-1">{stages.map(({ label }, index) => <li key={label}>
+        <button type="button" disabled={index > step || !!pending} onClick={() => setStep(index)} aria-current={step === index ? "step" : undefined}
+          className={"w-full rounded-md px-3 py-2 text-left text-sm disabled:opacity-50 " + (index === step ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{index + 1}. {label}</button>
+      </li>)}</ol></CardContent></Card>
+      <Card><CardHeader><CardTitle>{stages[step].label}</CardTitle><p className="text-sm text-muted-foreground">Step {step + 1} of {stages.length}</p></CardHeader>
+        <CardContent><form className="grid gap-4" onSubmit={submit}>
+          {hints[step] && <p className="text-sm text-muted-foreground">{hints[step]}</p>}
+          {step < stages.length - 1 ? <div className="grid gap-4 sm:grid-cols-2">{stages[step].fields.map((field) => <label key={field.name} className="grid gap-1.5 text-sm font-medium">
+            {field.label}
+            {field.choices ? <NativeSelect value={values[field.name] ?? ""} onChange={(e) => change(field.name,e.currentTarget.value)}>
+              <option value="">Choose an option</option>{field.choices.map((option) => <option key={option}>{option}</option>)}
+            </NativeSelect> : <Input type={field.type ?? "text"} required={field.required} maxLength={field.name === "moduleNotes" ? 500 : 240}
+              value={values[field.name] ?? ""} onChange={(e) => change(field.name,e.currentTarget.value)} />}
+          </label>)}</div> : <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            {stages.flatMap(({ fields }) => fields.filter((field) => !!value(field.name)).map((field) => <div key={field.name}>
+              <dt className="text-xs text-muted-foreground">{field.label}</dt><dd className="break-words font-medium">{value(field.name)}</dd>
+            </div>))}
+            {requestedModules.length > 0 && <div><dt className="text-xs text-muted-foreground">Requested modules</dt>
+              <dd className="font-medium">{requestedModules.map(({ name }) => name).join(", ")}</dd></div>}
+          </dl>}
+          {step === 6 && moduleOptions.length > 0 && <fieldset className="grid gap-2 sm:grid-cols-2">
+            <legend className="mb-2 text-sm font-medium">Requested modules</legend>
+            {moduleOptions.map((option) => <label className="flex gap-2 text-sm" key={option.key}>
+              <input type="checkbox" checked={values["module:" + option.key] === "yes"}
+                onChange={(event) => change("module:" + option.key, event.target.checked ? "yes" : "")} />{option.name}
+            </label>)}
+          </fieldset>}
+          {(step === 0 || step === stages.length - 1) && <div className="flex flex-wrap gap-2">
+            {step === 0 && <Button type="button" variant="outline" disabled={!!pending} onClick={suggestCode}>Suggest school code</Button>}
+            <Button type="button" variant="outline" loading={pending === "duplicates"} disabled={!!pending} onClick={() => void reviewDuplicates()}>Review possible duplicates</Button>
+          </div>}
+          {matches && <div className="rounded-md border p-3 text-sm" role="status">{matches.length ? <ul className="grid gap-1">{matches.map((match) =>
+            <li key={match.id}><Link className="text-primary hover:underline" href={"/admin/schools/" + match.id}>{match.name} · {match.code}</Link> <span className="text-muted-foreground">({match.match})</span></li>)}</ul> : "No matching records."}</div>}
+          {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+          {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
+          <div className="flex flex-wrap gap-2 border-t pt-3">
+            {step > 0 && <Button type="button" variant="outline" disabled={!!pending} onClick={() => setStep(step - 1)}>Previous</Button>}
+            <Button type="button" variant="outline" loading={pending === "save"} disabled={!!pending} onClick={() => void saveDraft()}>Save draft</Button>
+            <Button type="submit" loading={pending === "create"} disabled={!!pending}>{step === stages.length - 1 ? "Create school" : "Next"} <ArrowRight size={16} /></Button>
+          </div>
+        </form></CardContent>
+      </Card>
     </div>
-  );
+  </PageContainer>;
 }

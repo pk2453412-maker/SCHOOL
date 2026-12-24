@@ -11,7 +11,7 @@ export default async function HrCertificatesPage() {
   if (!workspace.context.permissions.includes("hr.certificates.issue")) return <AccessDeniedState />;
 
   const dir = await listEmployeesDirectory({ page: 0, pageSize: 5 });
-  const emp = (dir.items as Array<{ id: string; display_name: string; employee_code: string }>)[0];
+  const emp = dir.items[0];
 
   return (
     <PageContainer className="space-y-5 py-5">

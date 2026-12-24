@@ -65,7 +65,7 @@ export interface AutomationJobExecutionResult {
   schoolId: string;
   handled: true;
   processedAtIso: string;
-  mode: "POSTGRES_BACKED" | "VALIDATED_NOOP";
+  mode: "POSTGRES_BACKED";
   summary: string;
 }
 
@@ -97,13 +97,5 @@ export async function executeAutomationBackgroundJob(
   if (customHandler) {
     return customHandler(parsed);
   }
-
-  return {
-    jobName: typedName,
-    schoolId: parsed.schoolId,
-    handled: true,
-    processedAtIso: new Date().toISOString(),
-    mode: "VALIDATED_NOOP",
-    summary: `Validated bounded automation job ${typedName} for tenant ${parsed.schoolId}.`,
-  };
+  throw new Error(`No automation runtime handler is registered for ${typedName}; the execution remains failed instead of being marked complete.`);
 }

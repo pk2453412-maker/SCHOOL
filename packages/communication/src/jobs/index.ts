@@ -68,7 +68,7 @@ export interface CommunicationJobExecutionResult {
   schoolId: string;
   handled: true;
   processedAtIso: string;
-  mode: "POSTGRES_BACKED" | "VALIDATED_NOOP";
+  mode: "POSTGRES_BACKED";
   summary: string;
 }
 
@@ -100,13 +100,5 @@ export async function executeCommunicationBackgroundJob(
   if (customHandler) {
     return customHandler(parsed);
   }
-
-  return {
-    jobName: typedName,
-    schoolId: parsed.schoolId,
-    handled: true,
-    processedAtIso: new Date().toISOString(),
-    mode: "VALIDATED_NOOP",
-    summary: `Validated bounded communication job ${typedName} for tenant ${parsed.schoolId}.`,
-  };
+  throw new Error(`No communication runtime handler is registered for ${typedName}; the job remains failed instead of being marked delivered.`);
 }

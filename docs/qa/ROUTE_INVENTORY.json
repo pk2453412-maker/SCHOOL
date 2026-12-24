@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T18:28:46.504Z",
+  "generatedAt": "2026-12-24T07:06:10.710Z",
   "sourceRoot": "apps/web/src/app",
   "limitations": [
     "Route discovery includes App Router page.tsx/jsx and route.ts/js files only.",
@@ -9,9 +9,9 @@
     "A discovered route is not evidence that the page or handler is implemented or working."
   ],
   "totals": {
-    "all": 1443,
-    "pageRoutes": 625,
-    "apiRoutes": 818,
+    "all": 1767,
+    "pageRoutes": 761,
+    "apiRoutes": 1006,
     "unresolvedApiMethods": 1
   },
   "routes": [
@@ -60,9 +60,42 @@
       ]
     },
     {
+      "route": "/accept-school-invitation",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(auth)/accept-school-invitation/page.tsx",
+      "routeGroups": [
+        "(auth)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin-login",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(auth)/admin-login/page.tsx",
+      "routeGroups": [
+        "(auth)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/activity",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/activity/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -126,6 +159,17 @@
       ]
     },
     {
+      "route": "/admin/announcements",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/announcements/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/automation",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/automation/page.tsx",
@@ -170,9 +214,53 @@
       ]
     },
     {
+      "route": "/admin/billing/add-ons",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/billing/add-ons/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/billing/coupons",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/billing/coupons/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/billing/credit-notes",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/billing/credit-notes/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/billing/invoices",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/billing/invoices/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/billing/payment-links",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/billing/payment-links/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -214,6 +302,39 @@
       ]
     },
     {
+      "route": "/admin/billing/reports",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/billing/reports/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/billing/settings",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/billing/settings/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/billing/workflows/:operation",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/billing/workflows/[operation]/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/branches",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/branches/page.tsx",
@@ -225,9 +346,53 @@
       ]
     },
     {
+      "route": "/admin/branding",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/branding/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/commissions",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/commissions/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/commissions/disputes",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/commissions/disputes/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/communication",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/communication/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/create/:kind",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/create/[kind]/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -250,6 +415,336 @@
       "route": "/admin/domains/:domainId",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/domains/[domainId]/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/feedback",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/feedback/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/accounts",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/accounts/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/analytics",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/analytics/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/audit",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/audit/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/balance-sheet",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/balance-sheet/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/budgets",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/budgets/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/calendar",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/calendar/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/cash-flow",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/cash-flow/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/commissions",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/commissions/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/employees",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/employees/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/expenses",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/expenses/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/forecast",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/forecast/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/income",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/income/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/payables",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/payables/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/periods",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/periods/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/profit-loss",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/profit-loss/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/receivables",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/receivables/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/reconciliation",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/reconciliation/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/reconciliation/:statementId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/reconciliation/[statementId]/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/recurring",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/recurring/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/reports",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/reports/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/revenue",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/revenue/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/salaries",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/salaries/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/schools",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/schools/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/tax",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/tax/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/taxes",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/taxes/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/transactions",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/transactions/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/finance/vendors",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/finance/vendors/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/maintenance",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/maintenance/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -390,6 +885,17 @@
       ]
     },
     {
+      "route": "/admin/mobile-apps/:schoolAppId/posters",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/posters/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/mobile-apps/:schoolAppId/preview",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/preview/page.tsx",
@@ -500,6 +1006,17 @@
       ]
     },
     {
+      "route": "/admin/mobile-apps/posters",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/mobile-apps/posters/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/mobile-apps/releases",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/mobile-apps/releases/page.tsx",
@@ -544,9 +1061,31 @@
       ]
     },
     {
+      "route": "/admin/notifications",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/notifications/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/operations",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/operations/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/payouts/batches",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/payouts/batches/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -698,6 +1237,50 @@
       ]
     },
     {
+      "route": "/admin/sales/partners",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/sales/partners/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/sales/partners/applications",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/sales/partners/applications/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/sales/partners/support",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/sales/partners/support/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/sales/partners/targets",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/sales/partners/targets/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/sales/prospects",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/sales/prospects/page.tsx",
@@ -742,9 +1325,97 @@
       ]
     },
     {
+      "route": "/admin/schools/:schoolId/:section",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/[schoolId]/[section]/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/schools/administrators",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/administrators/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/schools/demo",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/demo/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/schools/new",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/schools/new/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/schools/onboarding",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/onboarding/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/schools/overview",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/overview/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/schools/owners",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/owners/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/schools/reports",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/reports/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/schools/review",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/schools/review/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -764,9 +1435,75 @@
       ]
     },
     {
+      "route": "/admin/settings/company",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/settings/company/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/settings/login-activity",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/settings/login-activity/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/settings/master",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/settings/master/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/subscriptions",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/subscriptions/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/support",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/support/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/support/complaints",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/support/complaints/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/support/inbox",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/support/inbox/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -808,6 +1545,39 @@
       ]
     },
     {
+      "route": "/admin/support/partners",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/support/partners/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/support/schools",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/support/schools/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/support/settings",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/support/settings/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/support/tickets",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/support/tickets/page.tsx",
@@ -819,9 +1589,31 @@
       ]
     },
     {
+      "route": "/admin/support/tickets/:ticketId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/support/tickets/[ticketId]/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/system",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/system/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/system/:section",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/system/[section]/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -1039,6 +1831,17 @@
       ]
     },
     {
+      "route": "/admin/websites/new",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/websites/new/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/admin/websites/publication-history",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/websites/publication-history/page.tsx",
@@ -1097,6 +1900,17 @@
       "route": "/admin/websites/templates/:templateId",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(platform)/admin/websites/templates/[templateId]/page.tsx",
+      "routeGroups": [
+        "(platform)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/admin/withdrawals",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(platform)/admin/withdrawals/page.tsx",
       "routeGroups": [
         "(platform)"
       ],
@@ -1186,6 +2000,15 @@
       ]
     },
     {
+      "route": "/api/auth/school-invitation",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/auth/school-invitation/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/auth/two-factor",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/auth/two-factor/route.ts",
@@ -1204,12 +2027,49 @@
       ]
     },
     {
+      "route": "/api/partner/application",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/partner/application/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/add-ons",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/add-ons/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/platform/billing/analytics",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/platform/billing/analytics/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/commission-policy",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/commission-policy/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PUT"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/coupons",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/coupons/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
       ]
     },
     {
@@ -1226,6 +2086,24 @@
       "route": "/api/platform/billing/invoices/:invoiceId/issue",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/platform/billing/invoices/[invoiceId]/issue/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/invoices/:invoiceId/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/invoices/[invoiceId]/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/invoices/void",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/invoices/void/route.ts",
       "routeGroups": [],
       "methods": [
         "POST"
@@ -1250,9 +2128,37 @@
       ]
     },
     {
+      "route": "/api/platform/billing/payment-links",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/payment-links/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/payment-links/:paymentLinkId/cancel",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/payment-links/[paymentLinkId]/cancel/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/platform/billing/payments",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/platform/billing/payments/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/payments/:paymentId/receipt",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/payments/[paymentId]/receipt/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -1297,12 +2203,75 @@
       ]
     },
     {
+      "route": "/api/platform/billing/refunds/settle",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/refunds/settle/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/reports/collections",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/reports/collections/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/platform/billing/subscriptions",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/platform/billing/subscriptions/route.ts",
       "routeGroups": [],
       "methods": [
         "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/subscriptions/cancellation",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/subscriptions/cancellation/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/subscriptions/expiry",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/subscriptions/expiry/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/subscriptions/plan-preview",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/subscriptions/plan-preview/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/subscriptions/renewal",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/subscriptions/renewal/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/billing/tax-settings",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/billing/tax-settings/route.ts",
+      "routeGroups": [],
+      "methods": [
         "POST"
       ]
     },
@@ -1331,6 +2300,355 @@
       "routeGroups": [],
       "methods": [
         "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/bonus-grants",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/bonus-grants/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/bonuses",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/bonuses/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/bonuses/:programId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/bonuses/[programId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-accounts",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-accounts/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-break-even",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-break-even/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-budgets",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-budgets/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-employees",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-employees/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-expenses/:expenseId/pay",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-expenses/[expenseId]/pay/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-periods",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-periods/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-periods/:periodId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-periods/[periodId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-reconciliations",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-reconciliations/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-reconciliations/:statementId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-reconciliations/[statementId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-records",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-records/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-recurring-expenses",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-recurring-expenses/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-revenue-forecasts",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-revenue-forecasts/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-tax-records",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-tax-records/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-tax-records/:taxRecordId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-tax-records/[taxRecordId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-transfers",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-transfers/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-vendor-bills",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-vendor-bills/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-vendor-bills/:billId/pay",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-vendor-bills/[billId]/pay/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/company-vendors",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/company-vendors/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/disputes",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/disputes/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/disputes/:disputeId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/disputes/[disputeId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/payment-methods",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/payment-methods/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/payment-methods/:methodId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/payment-methods/[methodId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/payout-batches",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/payout-batches/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/payout-batches/:batchId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/payout-batches/[batchId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/payout-batches/:batchId/instructions",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/payout-batches/[batchId]/instructions/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/payout-batches/:batchId/items/:itemId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/payout-batches/[batchId]/items/[itemId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/reports/journal-register",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/reports/journal-register/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/salaries",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/salaries/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/salaries/:payrollId/approve",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/salaries/[payrollId]/approve/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/salary-payments/:salaryPaymentId/pay",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/salary-payments/[salaryPaymentId]/pay/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/summary",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/summary/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/withdrawals",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/withdrawals/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/finance/withdrawals/:withdrawalId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/finance/withdrawals/[withdrawalId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
       ]
     },
     {
@@ -1623,9 +2941,83 @@
       ]
     },
     {
+      "route": "/api/platform/schools/:schoolId/control/:action",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/[schoolId]/control/[action]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/schools/:schoolId/documents",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/[schoolId]/documents/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/schools/:schoolId/documents/:documentId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/[schoolId]/documents/[documentId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
       "route": "/api/platform/schools/:schoolId/features/apply-plan",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/platform/schools/[schoolId]/features/apply-plan/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/schools/:schoolId/profile",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/[schoolId]/profile/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/platform/schools/catalog",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/catalog/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/platform/schools/demo",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/demo/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/platform/schools/draft",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/draft/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PUT"
+      ]
+    },
+    {
+      "route": "/api/platform/schools/duplicates",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/platform/schools/duplicates/route.ts",
       "routeGroups": [],
       "methods": [
         "POST"
@@ -2043,6 +3435,221 @@
       ]
     },
     {
+      "route": "/api/v1/partner/bonuses",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/bonuses/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/commissions",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/commissions/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/commissions/:commissionId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/commissions/[commissionId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/disputes",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/disputes/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/disputes/:disputeId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/disputes/[disputeId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/id-card/image",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/id-card/image/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/id-card/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/id-card/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/notifications",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/notifications/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/payment-methods",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/payment-methods/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/payment-methods/:methodId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/payment-methods/[methodId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/profile",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/profile/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/referrals",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/referrals/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/renewals",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/renewals/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/school-earnings",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/school-earnings/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/statements",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/statements/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/support",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/support/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/support/:ticketId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/support/[ticketId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/targets",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/targets/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/transactions",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/transactions/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/wallet",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/wallet/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/withdrawals",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/withdrawals/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/withdrawals/:withdrawalId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/withdrawals/[withdrawalId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "DELETE",
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/partner/withdrawals/:withdrawalId/receipt",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/partner/withdrawals/[withdrawalId]/receipt/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/payment-webhooks/:provider/:endpointId",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/payment-webhooks/[provider]/[endpointId]/route.ts",
@@ -2089,9 +3696,109 @@
       ]
     },
     {
+      "route": "/api/v1/platform/company/activity",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/activity/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/announcements",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/announcements/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/branches",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/branches/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/dashboard",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/dashboard/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/notifications",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/notifications/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/schools/:schoolId/:operation",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/schools/[schoolId]/[operation]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/search",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/search/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/settings",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/settings/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/company/two-factor",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/company/two-factor/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/domains",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/domains/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/platform/domains/:domainId/activate",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/platform/domains/[domainId]/activate/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/domains/:domainId/check-dns",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/domains/[domainId]/check-dns/route.ts",
       "routeGroups": [],
       "methods": [
         "POST"
@@ -2125,9 +3832,64 @@
       ]
     },
     {
+      "route": "/api/v1/platform/domains/:domainId/regenerate-challenge",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/domains/[domainId]/regenerate-challenge/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/domains/:domainId/verify-ownership",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/domains/[domainId]/verify-ownership/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/domains/schools",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/domains/schools/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/platform/incidents",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/platform/incidents/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/maintenance",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/maintenance/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/maintenance/:scheduleId/publish",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/maintenance/[scheduleId]/publish/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/maintenance/:scheduleId/status",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/maintenance/[scheduleId]/status/route.ts",
       "routeGroups": [],
       "methods": [
         "POST"
@@ -2254,6 +4016,15 @@
       "routeGroups": [],
       "methods": [
         "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/mobile-apps/:schoolAppId/print",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/print/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
       ]
     },
     {
@@ -2594,6 +4365,62 @@
       ]
     },
     {
+      "route": "/api/v1/platform/sales/partner-applications",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/sales/partner-applications/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/sales/partner-applications/:applicationId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/sales/partner-applications/[applicationId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/sales/partner-support",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/sales/partner-support/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/sales/partner-support/:ticketId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/sales/partner-support/[ticketId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/sales/partner-targets",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/sales/partner-targets/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/sales/partners",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/sales/partners/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/api/v1/platform/sales/prospects",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/platform/sales/prospects/route.ts",
@@ -2631,12 +4458,23 @@
       ]
     },
     {
+      "route": "/api/v1/platform/support/sla-policies",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/support/sla-policies/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/platform/support/tickets",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/platform/support/tickets/route.ts",
       "routeGroups": [],
       "methods": [
-        "GET"
+        "GET",
+        "POST"
       ]
     },
     {
@@ -2712,6 +4550,93 @@
       ]
     },
     {
+      "route": "/api/v1/platform/support/tickets/:ticketId/status",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/status/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system/alerts",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/alerts/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system/backups",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/backups/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system/errors",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/errors/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system/integrations",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/integrations/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system/releases",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/releases/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system/restore",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/restore/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/system/settings",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/system/settings/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
       "route": "/api/v1/platform/website-templates",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/platform/website-templates/route.ts",
@@ -2726,7 +4651,8 @@
       "sourceFile": "apps/web/src/app/api/v1/platform/websites/route.ts",
       "routeGroups": [],
       "methods": [
-        "GET"
+        "GET",
+        "POST"
       ]
     },
     {
@@ -2799,6 +4725,15 @@
       "routeGroups": [],
       "methods": [
         "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/platform/websites/eligible-schools",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/platform/websites/eligible-schools/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
       ]
     },
     {
@@ -2967,6 +4902,15 @@
       "route": "/api/v1/public/knowledge-base",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/public/knowledge-base/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/public/partner/:partnerId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/public/partner/[partnerId]/route.ts",
       "routeGroups": [],
       "methods": [
         "GET"
@@ -3838,6 +5782,33 @@
       ]
     },
     {
+      "route": "/api/v1/school/billing/invoices/:invoiceId/checkout",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/billing/invoices/[invoiceId]/checkout/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/billing/invoices/:invoiceId/pdf",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/billing/invoices/[invoiceId]/pdf/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/billing/invoices/checkout/verify",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/billing/invoices/checkout/verify/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/school/billing/overview",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/billing/overview/route.ts",
@@ -3925,7 +5896,8 @@
       "routeGroups": [],
       "methods": [
         "GET",
-        "PATCH"
+        "PATCH",
+        "POST"
       ]
     },
     {
@@ -3974,7 +5946,8 @@
       "routeGroups": [],
       "methods": [
         "GET",
-        "PATCH"
+        "PATCH",
+        "POST"
       ]
     },
     {
@@ -5363,6 +7336,172 @@
       "routeGroups": [],
       "methods": [
         "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/add-bed",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/add-bed/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/assignments",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/assignments/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/attendance",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/attendance/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/bed-status",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/bed-status/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/building",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/building/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/building-update",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/building-update/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/check-in",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/check-in/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/checkout",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/checkout/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/consent-request",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/consent-request/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/files",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/files/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/floor",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/floor/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/floor-update",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/floor-update/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/integrations",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/integrations/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/room-update",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/room-update/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/student-card",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/student-card/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/transfer",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/transfer/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/hostel/workspace/transfer-return",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/hostel/workspace/transfer-return/route.ts",
+      "routeGroups": [],
+      "methods": [
         "POST"
       ]
     },
@@ -6987,6 +9126,16 @@
       ]
     },
     {
+      "route": "/api/v1/school/self-service/parent/hostel/consent",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/hostel/consent/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/school/self-service/parent/hostel/leave",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/self-service/parent/hostel/leave/route.ts",
@@ -8066,6 +10215,15 @@
       ]
     },
     {
+      "route": "/api/v1/school/transport/allocations/:allocationId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/allocations/[allocationId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
       "route": "/api/v1/school/transport/allocations/:allocationId/cancel",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/transport/allocations/[allocationId]/cancel/route.ts",
@@ -8075,12 +10233,342 @@
       ]
     },
     {
+      "route": "/api/v1/school/transport/communication",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/communication/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/complaints",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/complaints/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/complaints/:complaintId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/complaints/[complaintId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/attendance",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/attendance/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/communication",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/communication/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/documents",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/documents/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/duties/:tripId/leave-or-change",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/duties/[tripId]/leave-or-change/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/files",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/files/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/odometer",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/odometer/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/trips/:tripId/delay",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/delay/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/trips/:tripId/location",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/location/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/trips/:tripId/operations",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/operations/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/trips/:tripId/status",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/status/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/driver/trips/:tripId/student-card",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/student-card/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/emergencies",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/emergencies/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/emergencies/:alertId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/emergencies/[alertId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/expenses",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/expenses/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/fees",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/fees/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/files",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/files/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/files/:fileAssetId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/files/[fileAssetId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/fuel-logs",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/fuel-logs/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/incidents",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/incidents/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/incidents/:incidentId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/incidents/[incidentId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/maintenance",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/maintenance/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/maintenance/:recordId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/maintenance/[recordId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/reports",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/reports/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/requests",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/requests/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/requests/:requestId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/requests/[requestId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
       "route": "/api/v1/school/transport/routes",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/transport/routes/route.ts",
       "routeGroups": [],
       "methods": [
         "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/routes/:routeId/replace-vehicle",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/routes/[routeId]/replace-vehicle/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/routes/:routeId/stops",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/routes/[routeId]/stops/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH",
+        "POST",
+        "PUT"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/staff",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/staff/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/stops",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/stops/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/substitutions",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/substitutions/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/telemetry",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/telemetry/route.ts",
+      "routeGroups": [],
+      "methods": [
         "POST"
       ]
     },
@@ -8095,6 +10583,25 @@
       ]
     },
     {
+      "route": "/api/v1/school/transport/trips/:tripId/checklist",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/trips/[tripId]/checklist/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/trips/:tripId/delay",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/trips/[tripId]/delay/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/school/transport/trips/:tripId/passengers",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/transport/trips/[tripId]/passengers/route.ts",
@@ -8104,9 +10611,28 @@
       ]
     },
     {
+      "route": "/api/v1/school/transport/trips/:tripId/reconciliation",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/trips/[tripId]/reconciliation/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
       "route": "/api/v1/school/transport/trips/:tripId/status",
       "kind": "API",
       "sourceFile": "apps/web/src/app/api/v1/school/transport/trips/[tripId]/status/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/trips/:tripId/stop-progress",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/trips/[tripId]/stop-progress/route.ts",
       "routeGroups": [],
       "methods": [
         "PATCH"
@@ -8139,6 +10665,15 @@
       "methods": [
         "GET",
         "POST"
+      ]
+    },
+    {
+      "route": "/api/v1/school/transport/vehicles/:vehicleId",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/api/v1/school/transport/vehicles/[vehicleId]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "PATCH"
       ]
     },
     {
@@ -9275,6 +11810,548 @@
       "sourceFile": "apps/web/src/app/(auth)/login/page.tsx",
       "routeGroups": [
         "(auth)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/manifest.webmanifest",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/manifest.webmanifest/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner-login",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(auth)/partner-login/page.tsx",
+      "routeGroups": [
+        "(auth)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/analytics",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/analytics/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/application-status",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/application-status/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/apply",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/apply/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/bonuses",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/bonuses/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/commission-calculator",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/commission-calculator/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/commissions",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/commissions/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/commissions/:commissionId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/commissions/[commissionId]/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/dashboard",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/dashboard/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/deals",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/deals/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/demos",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/demos/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/demos/:id",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/demos/[id]/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/disputes",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/disputes/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/earnings",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/earnings/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/follow-ups",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/follow-ups/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/icons/:size",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/partner/icons/[size]/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/id-card",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/id-card/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/install",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/install/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/leads",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/leads/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/leads/:id",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/leads/[id]/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/leads/new",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/leads/new/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/login",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/login/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/manifest.webmanifest",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/partner/manifest.webmanifest/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/notifications",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/notifications/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/offline",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/offline/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/onboarding",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/onboarding/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/onboarding/:id",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/onboarding/[id]/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/payment-methods",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/payment-methods/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/performance",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/performance/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/profile",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/profile/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/prospects",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/prospects/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/prospects/:id",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/prospects/[id]/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/referrals",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/referrals/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/register",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/register/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/renewals",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/renewals/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/school-earnings",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/school-earnings/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/schools",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/schools/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/schools/:schoolId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/schools/[schoolId]/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/sign-in",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/sign-in/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/statements",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/statements/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/support",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/support/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/sw.js",
+      "kind": "API",
+      "sourceFile": "apps/web/src/app/partner/sw.js/route.ts",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/targets",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/targets/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/toolkit",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/toolkit/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/training",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/training/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/transactions",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/transactions/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/verify/:partnerId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/verify/[partnerId]/page.tsx",
+      "routeGroups": [],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/wallet",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/wallet/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/withdrawals",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/withdrawals/page.tsx",
+      "routeGroups": [
+        "(workspace)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/partner/withdrawals/:withdrawalId",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/partner/(workspace)/withdrawals/[withdrawalId]/page.tsx",
+      "routeGroups": [
+        "(workspace)"
       ],
       "methods": [
         "GET"
@@ -13342,9 +16419,9 @@
     {
       "route": "/portal/teacher",
       "kind": "PAGE",
-      "sourceFile": "apps/web/src/app/(self-service)/portal/teacher/page.tsx",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/page.tsx",
       "routeGroups": [
-        "(self-service)"
+        "(portal)"
       ],
       "methods": [
         "GET"
@@ -13362,11 +16439,88 @@
       ]
     },
     {
+      "route": "/portal/teacher-workspace",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher-workspace/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/analytics",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/analytics/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/announcements",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/announcements/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/attendance",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/attendance/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/class-teacher",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/class-teacher/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "route": "/portal/teacher/classes",
       "kind": "PAGE",
-      "sourceFile": "apps/web/src/app/(self-service)/portal/teacher/classes/page.tsx",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/classes/page.tsx",
       "routeGroups": [
-        "(self-service)"
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/classes/:id",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/classes/[id]/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/examinations",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/examinations/page.tsx",
+      "routeGroups": [
+        "(portal)"
       ],
       "methods": [
         "GET"
@@ -13375,9 +16529,9 @@
     {
       "route": "/portal/teacher/homework",
       "kind": "PAGE",
-      "sourceFile": "apps/web/src/app/(self-service)/portal/teacher/homework/page.tsx",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/homework/page.tsx",
       "routeGroups": [
-        "(self-service)"
+        "(portal)"
       ],
       "methods": [
         "GET"
@@ -13386,9 +16540,9 @@
     {
       "route": "/portal/teacher/lesson-plans",
       "kind": "PAGE",
-      "sourceFile": "apps/web/src/app/(self-service)/portal/teacher/lesson-plans/page.tsx",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/lesson-plans/page.tsx",
       "routeGroups": [
-        "(self-service)"
+        "(portal)"
       ],
       "methods": [
         "GET"
@@ -13397,9 +16551,9 @@
     {
       "route": "/portal/teacher/marks",
       "kind": "PAGE",
-      "sourceFile": "apps/web/src/app/(self-service)/portal/teacher/marks/page.tsx",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/marks/page.tsx",
       "routeGroups": [
-        "(self-service)"
+        "(portal)"
       ],
       "methods": [
         "GET"
@@ -13408,9 +16562,75 @@
     {
       "route": "/portal/teacher/meetings",
       "kind": "PAGE",
-      "sourceFile": "apps/web/src/app/(self-service)/portal/teacher/meetings/page.tsx",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/meetings/page.tsx",
       "routeGroups": [
-        "(self-service)"
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/messages",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/messages/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/schedule",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/schedule/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/search",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/search/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/students",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/students/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/students/:id",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/students/[id]/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/teacher/tasks",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/teacher/tasks/page.tsx",
+      "routeGroups": [
+        "(portal)"
       ],
       "methods": [
         "GET"
@@ -13464,6 +16684,17 @@
       "route": "/portal/transport/allocations",
       "kind": "PAGE",
       "sourceFile": "apps/web/src/app/(portal)/portal/transport/allocations/page.tsx",
+      "routeGroups": [
+        "(portal)"
+      ],
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "route": "/portal/transport/driver",
+      "kind": "PAGE",
+      "sourceFile": "apps/web/src/app/(portal)/portal/transport/driver/page.tsx",
       "routeGroups": [
         "(portal)"
       ],

@@ -292,6 +292,9 @@ export async function disableTotp(userId: string, currentPassword: string, code:
   await verifyCurrentPassword(userId, currentPassword);
   const prisma = getAuthPrisma();
   try {
+    const memberships = await prisma.platformMembership.findMany({ where: { userId, status: "ACTIVE" }, select: { id: true } });
+    const roleSecurity = await Promise.all(memberships.map(({ id }) => getActivePlatformRoleTwoFactorRequirement(prisma, userId, id)));
+    if (roleSecurity.some(({ requiresTwoFactor }) => requiresTwoFactor)) throw new AuthenticationError();
     const method = await prisma.twoFactorMethod.findUnique({ where: { userId } });
     if (!method?.isEnabled || !(await verifyTotpCode(method.encryptedSecret, code))) {
       throw new AuthenticationError();
@@ -339,7 +342,7 @@ export async function verifyTotpChallenge(input: unknown): Promise<Authenticated
     if (!payloadResult.success) throw new AuthenticationError();
     const payload = payloadResult.data;
     if (payload.context === "platform") {
-      if (!payload.platformMembershipId) throw new AuthenticationError();
+      if (!payload.platformMembershipId || (payload.deviceType && payload.deviceType !== "WEB")) throw new AuthenticationError();
       const roleSecurity = await getActivePlatformRoleTwoFactorRequirement(
         prisma,
         challenge.userId,
@@ -405,7 +408,7 @@ export async function verifyTotpChallenge(input: unknown): Promise<Authenticated
           schoolId: challenge.schoolId,
           userId: challenge.userId,
           status: "ACTIVE",
-          school: { status: "ACTIVE" },
+          school: { status: { in: ["ACTIVE", "TRIAL"] } },
           user: { status: "ACTIVE" },
         },
         select: { id: true },

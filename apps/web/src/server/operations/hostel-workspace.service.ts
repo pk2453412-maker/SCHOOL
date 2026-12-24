@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
+import type { HostelBedStatus, HostelOperationalStatus } from "@arclivo/database/client";
 import type { Prisma } from "@arclivo/database/client";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { authorizeSchoolPermissionInTransaction } from "@arclivo/permissions/server";
@@ -36,6 +37,29 @@ type Tx = Prisma.TransactionClient;
 const fail = (message: string, code = "HOSTEL_CONFLICT", status = 409): never => {
   throw new OperationsServiceError(message, status, code);
 };
+const HOSTEL_OPERATIONAL_STATUS: Record<
+  "ACTIVE" | "MAINTENANCE" | "INACTIVE",
+  HostelOperationalStatus
+> = {
+  ACTIVE: "ACTIVE",
+  MAINTENANCE: "UNDER_MAINTENANCE",
+  INACTIVE: "CLOSED",
+};
+const HOSTEL_BED_STATUS: Record<
+  "AVAILABLE" | "RESERVED" | "MAINTENANCE" | "INACTIVE",
+  HostelBedStatus
+> = {
+  AVAILABLE: "AVAILABLE",
+  RESERVED: "RESERVED",
+  MAINTENANCE: "UNDER_MAINTENANCE",
+  INACTIVE: "OUT_OF_SERVICE",
+};
+const toHostelOperationalStatus = (
+  status: keyof typeof HOSTEL_OPERATIONAL_STATUS,
+): HostelOperationalStatus => HOSTEL_OPERATIONAL_STATUS[status];
+const toHostelBedStatus = (
+  status: keyof typeof HOSTEL_BED_STATUS,
+): HostelBedStatus => HOSTEL_BED_STATUS[status];
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const day = (value: string) => new Date(value + "T00:00:00.000Z");
 async function audit(tx: Tx, s: OperationsTransactionScope, action: string, id: string) {
@@ -1419,19 +1443,6 @@ export async function returnTemporaryHostelTransfer(raw: unknown) {
   });
 }
 
-const facilityStatus = {
-  ACTIVE: "ACTIVE",
-  MAINTENANCE: "UNDER_MAINTENANCE",
-  INACTIVE: "CLOSED",
-} as const;
-
-const bedAvailability = {
-  AVAILABLE: "AVAILABLE",
-  RESERVED: "RESERVED",
-  MAINTENANCE: "UNDER_MAINTENANCE",
-  INACTIVE: "OUT_OF_SERVICE",
-} as const;
-
 export async function manageHostelFacility(action: string, raw: unknown) {
   return runOperationsTransaction("hostel.manage_rooms", async (tx, s) => {
     if (action === "building") {
@@ -1447,7 +1458,7 @@ export async function manageHostelFacility(action: string, raw: unknown) {
       const result = await tx.hostelBuilding.create({
         data: {
           ...input,
-          status: facilityStatus[input.status],
+          status: toHostelOperationalStatus(input.status),
           schoolId: s.schoolId,
           branchId: access.hostels.find((h) => h.id === input.hostelId)!.branchId,
         },
@@ -1479,7 +1490,7 @@ export async function manageHostelFacility(action: string, raw: unknown) {
       const result = await tx.hostelFloor.create({
         data: {
           ...input,
-          status: facilityStatus[input.status],
+          status: toHostelOperationalStatus(input.status),
           schoolId: s.schoolId,
           branchId: access.hostels.find((h) => h.id === input.hostelId)!.branchId,
         },
@@ -1541,7 +1552,7 @@ export async function manageHostelFacility(action: string, raw: unknown) {
         fail("This bed is reserved for a temporary transfer return.");
       const result = await tx.hostelBed.update({
         where: { id: bed.id },
-        data: { status: bedAvailability[input.status] },
+        data: { status: toHostelBedStatus(input.status) },
       });
       await audit(tx, s, "HOSTEL_BED_STATUS_CHANGED", result.id);
       return result;
@@ -1611,13 +1622,13 @@ export async function manageHostelFacility(action: string, raw: unknown) {
       action === "building-update"
         ? await tx.hostelBuilding.update({
             where: { id: entity.id },
-            data: { status: facilityStatus[input.status], ...(input.name ? { name: input.name } : {}) },
+            data: { status: toHostelOperationalStatus(input.status), ...(input.name ? { name: input.name } : {}) },
           })
         : action === "floor-update"
           ? await tx.hostelFloor.update({
               where: { id: entity.id },
               data: {
-                status: facilityStatus[input.status],
+                status: toHostelOperationalStatus(input.status),
                 ...(input.name ? { name: input.name } : {}),
                 ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
               },
@@ -1625,7 +1636,7 @@ export async function manageHostelFacility(action: string, raw: unknown) {
           : await tx.hostelRoom.update({
               where: { id: entity.id },
               data: {
-                status: facilityStatus[input.status],
+                status: toHostelOperationalStatus(input.status),
                 ...(input.roomType ? { roomType: input.roomType } : {}),
                 ...(input.facilities ? { facilities: input.facilities } : {}),
                 ...(input.approvedOccupancy !== undefined

@@ -3,8 +3,9 @@ export function formatBillingAmount(currency: string, amountMinor: string | bigi
   const currencyFormat = new Intl.NumberFormat("en", { style: "currency", currency });
   const fractionDigits = currencyFormat.resolvedOptions().maximumFractionDigits ?? 2;
   const scale = 10n ** BigInt(fractionDigits);
-  const whole = amount / scale;
-  const fraction = amount % scale;
+  const unsigned = amount < 0n ? -amount : amount;
+  const whole = unsigned / scale;
+  const fraction = unsigned % scale;
   const groupedWhole = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(whole);
   const decimalSeparator = fractionDigits > 0
     ? new Intl.NumberFormat("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -12,7 +13,7 @@ export function formatBillingAmount(currency: string, amountMinor: string | bigi
         .find((part) => part.type === "decimal")?.value ?? "."
     : "";
 
-  return `${currency} ${groupedWhole}${fractionDigits > 0
+  return `${currency} ${amount < 0n ? "-" : ""}${groupedWhole}${fractionDigits > 0
     ? `${decimalSeparator}${fraction.toString().padStart(fractionDigits, "0")}`
     : ""}`;
 }

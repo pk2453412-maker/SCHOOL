@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { generateAndroidPackageId } from "@arclivo/app-generator/android";
 import { APPLICATION_FEATURE_CATALOG } from "@arclivo/app-generator/types";
@@ -8,10 +9,10 @@ import { Button, Card, CardContent, CardHeader, CardTitle, InlineAlert } from "@
 import { SchoolSelector, type SchoolDirectoryCandidate } from "./BuildOperationsPanels";
 import { AppThemeEditor, MobileAppPreview } from "./WhiteLabelWorkspacePanels";
 
-export function CreateSchoolAppWizard() {
+export function CreateSchoolAppWizard({ initialSchoolId = "" }: { initialSchoolId?: string }) {
   const router = useRouter();
   const [schools, setSchools] = useState<SchoolDirectoryCandidate[]>([]);
-  const [schoolId, setSchoolId] = useState("");
+  const [schoolId, setSchoolId] = useState(initialSchoolId);
   const [applicationName, setApplicationName] = useState("");
   const [shortName, setShortName] = useState("");
   const [description, setDescription] = useState("");
@@ -26,6 +27,7 @@ export function CreateSchoolAppWizard() {
   const [queueAndroidNow, setQueueAndroidNow] = useState(false);
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [createdApplicationId, setCreatedApplicationId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -46,6 +48,8 @@ export function CreateSchoolAppWizard() {
     if (!selected) return setError("Select a verified school.");
     setSaving(true);
     setError(null);
+    setCreatedApplicationId(null);
+    let createdId: string | null = null;
     try {
       const response = await fetch("/api/v1/platform/mobile-apps", {
         method: "POST",
@@ -66,17 +70,35 @@ export function CreateSchoolAppWizard() {
       });
       const json = (await response.json()) as { data?: { id: string }; error?: { message: string } };
       if (!response.ok || !json.data) throw new Error(json.error?.message ?? "Failed to create application.");
+      createdId = json.data.id;
 
+      const setupWarnings: string[] = [];
       if (generatePwaNow) {
-        await fetch(`/api/v1/platform/mobile-apps/${json.data.id}/generate-pwa`, { method: "POST" }).catch(() => undefined);
+        const pwaResponse = await fetch(`/api/v1/platform/mobile-apps/${createdId}/generate-pwa`, { method: "POST" });
+        const pwaResult = (await pwaResponse.json()) as { error?: { message?: string } };
+        if (!pwaResponse.ok) setupWarnings.push(pwaResult.error?.message ?? "The iPhone PWA manifest could not be generated.");
       }
       if (queueAndroidNow) {
-        await fetch(`/api/v1/platform/mobile-apps/${json.data.id}/build-android`, { method: "POST" }).catch(() => undefined);
+        const buildResponse = await fetch(`/api/v1/platform/mobile-apps/${createdId}/build-android`, { method: "POST" });
+        const buildResult = (await buildResponse.json()) as { data?: { status?: string; dispatchStatus?: string; failureReason?: string }; error?: { message?: string } };
+        if (!buildResponse.ok || buildResult.data?.dispatchStatus === "FAILED_DEPENDENCY" || buildResult.data?.status === "FAILED") {
+          setupWarnings.push(buildResult.data?.failureReason ?? buildResult.error?.message ?? "The Android build request was not dispatched.");
+        }
       }
-      router.push(`/admin/mobile-apps/${json.data.id}`);
+      if (setupWarnings.length) {
+        setCreatedApplicationId(createdId);
+        setError(`Application configuration was created. ${setupWarnings.join(" ")}`);
+        return;
+      }
+      router.push(`/admin/mobile-apps/${createdId}`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create application.");
+      if (createdId) {
+        setCreatedApplicationId(createdId);
+        setError(`Application configuration was created, but setup did not finish. ${err instanceof Error ? err.message : "Open the application workspace to complete setup."}`);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to create application.");
+      }
     } finally {
       setSaving(false);
     }
@@ -89,6 +111,7 @@ export function CreateSchoolAppWizard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+        {createdApplicationId ? <Link className="inline-flex text-sm font-medium text-primary hover:underline" href={`/admin/mobile-apps/${createdApplicationId}`}>Open the created application workspace</Link> : null}
         {step === 1 ? (
           <SchoolSelector schools={schools} selectedSchoolId={schoolId} onSelect={setSchoolId} />
         ) : null}
@@ -229,8 +252,8 @@ export function CreateSchoolAppWizard() {
           {step < 6 ? (
             <Button onClick={() => setStep((s) => s + 1)}>Continue</Button>
           ) : (
-            <Button disabled={saving} onClick={() => void createApplication()}>
-              {saving ? "Saving configuration..." : "Generate Application"}
+            <Button disabled={saving || Boolean(createdApplicationId)} onClick={() => void createApplication()}>
+              {saving ? "Saving configuration..." : createdApplicationId ? "Configuration created" : "Create application configuration"}
             </Button>
           )}
         </div>

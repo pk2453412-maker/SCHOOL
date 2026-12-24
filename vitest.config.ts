@@ -91,6 +91,7 @@ export default defineConfig({
       "apps/web/src/server/lms/**/*.test.ts",
       "apps/web/src/server/platform/**/*.test.ts",
       "apps/web/src/server/school/website-entitlements.test.ts",
+      "apps/web/src/server/school/school-billing-gateway.service.test.ts",
       "apps/web/src/server/white-label/**/*.test.ts",
     ],
     environment: "jsdom",

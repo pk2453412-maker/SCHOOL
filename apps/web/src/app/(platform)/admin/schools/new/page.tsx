@@ -1,3 +1,4 @@
+import { getSchoolOnboardingModuleOptions, readSchoolDraft } from "@/server/platform/school-onboarding.service";
 import { AccessDeniedState, PageContainer } from "@arclivo/ui";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
@@ -22,5 +23,6 @@ export default async function NewPlatformSchoolPage() {
       </PageContainer>
     );
   }
-  return <SchoolProvisioningWizard />;
+  const [draft, moduleOptions] = await Promise.all([readSchoolDraft(actor), getSchoolOnboardingModuleOptions(actor)]);
+  return <SchoolProvisioningWizard initialDraft={draft} moduleOptions={moduleOptions} />;
 }

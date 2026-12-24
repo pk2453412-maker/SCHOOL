@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SelfServiceRouteShell } from "@/features/self-service/SelfServiceRouteShell";
 import { WorkspaceStateScreen } from "@/features/workspace/WorkspaceErrorStates";
@@ -8,6 +9,11 @@ import { isStudentOnlyActor } from "@/features/student-portal/student-portal-con
 import { resolveParentShellContext } from "@/server/workspace/parent-navigation.service";
 import { resolveStudentShellContext } from "@/server/workspace/student-navigation.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
+
+export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Arclivo", statusBarStyle: "default" },
+};
 
 export const dynamic = "force-dynamic";
 

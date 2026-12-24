@@ -19,6 +19,7 @@ import {
 } from "@arclivo/domains";
 import { z } from "zod";
 import { invalidatePublicDomainCache } from "@/server/public-domain.service";
+import { getWebsiteEntitlementsInTransaction } from "@/server/school/website-entitlements";
 
 export class SchoolDomainError extends Error {
   constructor(message: string, readonly status: number, readonly code: string) {
@@ -106,6 +107,11 @@ export async function connectSchoolDomain(actor: VerifiedSchoolActor, input: unk
   return withTenantTransaction(getPrismaClient(), tenant, async (tx) => {
     await requirePermission(tx, actor, "school.domains.connect");
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tenant.schoolId}), hashtext('domains'))`;
+
+    const entitlements = await getWebsiteEntitlementsInTransaction(tx, tenant.schoolId);
+    if (!entitlements.customDomainsEnabled) {
+      throw new SchoolDomainError("The current subscription does not include custom domains.", 409, "ENTITLEMENT_UNAVAILABLE");
+    }
 
     const subscription = await tx.schoolSubscription.findFirst({
       where: {

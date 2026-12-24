@@ -28,6 +28,7 @@ export const createSubscriptionInputSchema = z.object({
   billingCycle: z.enum(billingCycles),
   startTrial: z.boolean().default(false),
   trialDays: z.number().int().min(1).max(365).optional(),
+  negotiatedPriceMinor: minorString.refine((value) => value !== "0").optional(),
   reason: z.string().trim().min(1).max(500),
 }).strict();
 

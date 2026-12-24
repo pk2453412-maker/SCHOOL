@@ -75,6 +75,26 @@ export interface AuthorizedEmployeeRow {
   designation_name: string | null;
 }
 
+export interface EmployeeDirectoryRow {
+  id: string;
+  employee_code: string;
+  display_name: string;
+  category_key: string;
+  is_teacher: boolean;
+  employment_type: string;
+  joining_date: string;
+  status: EmployeeLifecycleStatus;
+  photo_asset_id: string | null;
+  branch_id: string | null;
+  branch_name: string | null;
+  department_name: string | null;
+  designation_name: string | null;
+  erp_account_status: string;
+  subject_expertise: unknown;
+  highest_qualification: string | null;
+  years_teaching_experience: string | null;
+}
+
 export async function loadAuthorizedEmployeeRowInTx(
   tx: Prisma.TransactionClient,
   scope: HrmsTransactionScope,
@@ -166,13 +186,7 @@ export async function listEmployeesDirectory(params: {
       ];
 
       // Notice: directory rows intentionally NEVER expose salary structures or bank account details
-      const items = await tx.$queryRawUnsafe<Array<Record<string, unknown> & {
-        id: string;
-        employee_code: string;
-        display_name: string;
-        designation_name: string | null;
-        branch_name: string | null;
-      }>>(
+      const items = await tx.$queryRawUnsafe<EmployeeDirectoryRow[]>(
         `SELECT
           e."id"::text, e."employee_code", e."display_name", e."category_key", e."is_teacher",
           e."employment_type"::text, e."joining_date"::text, e."status"::text,

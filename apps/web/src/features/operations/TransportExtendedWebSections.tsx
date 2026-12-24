@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { startTransition, useEffect, useState } from "react";
 import Link from "next/link";
 
 type ExtendedPanelTab =
@@ -55,7 +55,9 @@ export function TransportExtendedWebSections() {
   };
 
   useEffect(() => {
-    void Promise.resolve().then(loadAll);
+    startTransition(() => {
+      void loadAll();
+    });
   }, []);
 
   return (

@@ -24,6 +24,28 @@ export function PlatformAccountSettingsClient({
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  async function revokeOthers() {
+    const otherSessions = sessions.filter((session) => !session.current);
+    setRevokingId("all");
+    setError(null);
+    setFeedback(null);
+    const revoked = new Set<string>();
+    for (const session of otherSessions) {
+      try {
+        const response = await fetch("/api/v1/platform/account/sessions", {
+          method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: session.id }),
+        });
+        if (response.ok) revoked.add(session.id);
+      } catch {
+        // Remaining sessions stay visible and can be retried.
+      }
+    }
+    setSessions((current) => current.filter((session) => !revoked.has(session.id)));
+    if (revoked.size === otherSessions.length) setFeedback("Signed out other sessions.");
+    else setError("Some sessions could not be revoked. Please try again.");
+    setRevokingId(null);
+  }
+
   async function revokeSession(sessionId: string) {
     setRevokingId(sessionId);
     setError(null);
@@ -54,6 +76,8 @@ export function PlatformAccountSettingsClient({
         <CardTitle className="text-base">Active authenticated sessions ({sessions.length})</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        {sessions.some((session) => !session.current) && <Button variant="outline" size="sm" type="button"
+          disabled={revokingId !== null} onClick={() => void revokeOthers()}>Sign out other devices</Button>}
         {error && <InlineAlert variant="warning">{error}</InlineAlert>}
         {feedback && <InlineAlert variant="success">{feedback}</InlineAlert>}
         {sessions.length === 0 ? (

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -36,13 +36,13 @@ interface LeadRow {
   referenceCode: string;
   inquiryType: string;
   status: string;
-  contactName: string;
-  email: string;
+  contactName: string | null;
+  email: string | null;
   phone: string;
-  contactRole: string;
+  contactRole: string | null;
   schoolName: string;
   city: string;
-  stateProvince: string;
+  stateProvince: string | null;
   estimatedStudentCount: number | null;
   estimatedBranches: number;
   leadSource: string;
@@ -79,7 +79,7 @@ const LEAD_STATUSES = [
   "ON_HOLD",
 ] as const;
 
-export function SalesLeadsWorkspace() {
+export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false }: { initialCreate?: boolean; partnerMode?: boolean } = {}) {
   const [data, setData] = useState<LeadsApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -98,7 +98,7 @@ export function SalesLeadsWorkspace() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(initialCreate);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [convertingId, setConvertingId] = useState<string | null>(null);
@@ -155,7 +155,9 @@ export function SalesLeadsWorkspace() {
   );
 
   useEffect(() => {
-    void Promise.resolve().then(() => load());
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   function resetFilters() {
@@ -193,8 +195,8 @@ export function SalesLeadsWorkspace() {
             ? Number(newLead.estimatedStudentCount)
             : undefined,
           estimatedBranches: Number(newLead.estimatedBranches || "1"),
-          leadSource: newLead.leadSource,
-          preferredContactMethod: newLead.preferredContactMethod,
+          leadSource: partnerMode ? "self-generated" : newLead.leadSource,
+          preferredContactMethod: partnerMode ? "PHONE" : newLead.preferredContactMethod,
           productInterests: newLead.productInterests.length ? newLead.productInterests : ["school-erp"],
           notes: newLead.notes || undefined,
         }),
@@ -280,8 +282,8 @@ export function SalesLeadsWorkspace() {
         enableSorting: false,
         cell: ({ row }) => (
           <div className="min-w-40 text-xs">
-            <p className="font-medium text-foreground text-sm">{row.original.contactName}</p>
-            <p className="text-muted-foreground">{row.original.email}</p>
+            <p className="font-medium text-foreground text-sm">{row.original.contactName || "Contact not added"}</p>
+            {row.original.email && <p className="text-muted-foreground">{row.original.email}</p>}
             <p className="text-muted-foreground">{row.original.phone}</p>
           </div>
         ),
@@ -292,7 +294,7 @@ export function SalesLeadsWorkspace() {
         enableSorting: false,
         cell: ({ row }) => (
           <span className="text-xs">
-            {row.original.city}, {row.original.stateProvince}
+            {[row.original.city, row.original.stateProvince].filter(Boolean).join(", ")}
           </span>
         ),
       },
@@ -577,9 +579,11 @@ export function SalesLeadsWorkspace() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Create School Lead</DialogTitle>
+        <DialogTitle>{partnerMode ? "Add a school" : "Create School Lead"}</DialogTitle>
             <DialogDescription>
-              Create a new qualified school inquiry assigned directly to your workspace. Duplicate active institutional emails or schools are prevented automatically.
+          {partnerMode
+            ? "School name, contact phone and city are enough to get started. Add more contact details when you have them."
+            : "Create a new qualified school inquiry assigned directly to your workspace. Matching active contacts or schools are detected before creation."}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateLead} className="space-y-4">
@@ -595,29 +599,29 @@ export function SalesLeadsWorkspace() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="nl-contact">Contact person *</Label>
+                <Label htmlFor="nl-contact">Contact person{partnerMode ? " (optional)" : " *"}</Label>
                 <Input
                   id="nl-contact"
-                  required
+                  required={!partnerMode}
                   value={newLead.contactName}
                   onChange={(e) => setNewLead({ ...newLead, contactName: e.target.value })}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="nl-role">Role / designation *</Label>
+                <Label htmlFor="nl-role">Role / designation{partnerMode ? " (optional)" : " *"}</Label>
                 <Input
                   id="nl-role"
-                  required
+                  required={!partnerMode}
                   value={newLead.contactRole}
                   onChange={(e) => setNewLead({ ...newLead, contactRole: e.target.value })}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="nl-email">Work email *</Label>
+                <Label htmlFor="nl-email">Work email{partnerMode ? " (optional)" : " *"}</Label>
                 <Input
                   id="nl-email"
                   type="email"
-                  required
+                  required={!partnerMode}
                   value={newLead.email}
                   onChange={(e) => setNewLead({ ...newLead, email: e.target.value })}
                 />
@@ -641,15 +645,15 @@ export function SalesLeadsWorkspace() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="nl-state">State / province *</Label>
+                <Label htmlFor="nl-state">State / province{partnerMode ? " (optional)" : " *"}</Label>
                 <Input
                   id="nl-state"
-                  required
+                  required={!partnerMode}
                   value={newLead.stateProvince}
                   onChange={(e) => setNewLead({ ...newLead, stateProvince: e.target.value })}
                 />
               </div>
-              <div className="space-y-1">
+              {!partnerMode && <div className="space-y-1">
                 <Label htmlFor="nl-students">Estimated students</Label>
                 <Input
                   id="nl-students"
@@ -659,8 +663,8 @@ export function SalesLeadsWorkspace() {
                   value={newLead.estimatedStudentCount}
                   onChange={(e) => setNewLead({ ...newLead, estimatedStudentCount: e.target.value })}
                 />
-              </div>
-              <div className="space-y-1">
+              </div>}
+              {!partnerMode && <div className="space-y-1">
                 <Label htmlFor="nl-branches">Branches</Label>
                 <Input
                   id="nl-branches"
@@ -670,16 +674,16 @@ export function SalesLeadsWorkspace() {
                   value={newLead.estimatedBranches}
                   onChange={(e) => setNewLead({ ...newLead, estimatedBranches: e.target.value })}
                 />
-              </div>
-              <div className="space-y-1">
+              </div>}
+              {!partnerMode && <div className="space-y-1">
                 <Label htmlFor="nl-source">Lead source</Label>
                 <Input
                   id="nl-source"
                   value={newLead.leadSource}
                   onChange={(e) => setNewLead({ ...newLead, leadSource: e.target.value })}
                 />
-              </div>
-              <div className="space-y-1">
+              </div>}
+              {!partnerMode && <div className="space-y-1">
                 <Label htmlFor="nl-method">Preferred contact</Label>
                 <NativeSelect
                   id="nl-method"
@@ -690,8 +694,8 @@ export function SalesLeadsWorkspace() {
                   <option value="PHONE">Phone</option>
                   <option value="WHATSAPP_INQUIRY">WhatsApp Inquiry</option>
                 </NativeSelect>
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
+              </div>}
+              {!partnerMode && <div className="space-y-1.5 sm:col-span-2">
                 <span className="text-xs font-medium">Product interests</span>
                 <div className="flex flex-wrap gap-2">
                   {PRODUCT_INTEREST_OPTIONS.map((opt) => {
@@ -718,7 +722,7 @@ export function SalesLeadsWorkspace() {
                     );
                   })}
                 </div>
-              </div>
+              </div>}
               <div className="space-y-1 sm:col-span-2">
                 <Label htmlFor="nl-notes">Notes</Label>
                 <Textarea
@@ -733,8 +737,8 @@ export function SalesLeadsWorkspace() {
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" loading={creating} loadingLabel="Saving lead...">
-                Create Lead
+              <Button type="submit" loading={creating} loadingLabel={partnerMode ? "Adding school..." : "Saving lead..."}>
+                {partnerMode ? "Add School" : "Create Lead"}
               </Button>
             </DialogFooter>
           </form>

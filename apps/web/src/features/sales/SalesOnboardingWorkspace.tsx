@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -43,10 +43,10 @@ interface OnboardingItem {
   lead: {
     id: string;
     referenceCode: string;
-    contactName: string;
-    email: string;
+    contactName: string | null;
+    email: string | null;
     city: string;
-    stateProvince: string;
+    stateProvince: string | null;
   };
   prospect: { id: string; referenceCode: string; stage: string } | null;
   school: { id: string; schoolCode: string; status: string } | null;
@@ -99,7 +99,9 @@ export function SalesOnboardingWorkspace() {
   }, [q, stage]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   async function openStartModal() {
@@ -159,7 +161,7 @@ export function SalesOnboardingWorkspace() {
               {row.original.schoolName}
             </Link>
             <p className="font-mono text-xs text-muted-foreground">
-              {row.original.referenceCode} · {row.original.lead.city}, {row.original.lead.stateProvince}
+              {row.original.referenceCode} · {[row.original.lead.city, row.original.lead.stateProvince].filter(Boolean).join(", ")}
             </p>
           </div>
         ),

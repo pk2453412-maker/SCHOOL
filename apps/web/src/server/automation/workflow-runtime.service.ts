@@ -1,4 +1,5 @@
 import "server-only";
+import { companyTransaction } from "@/server/platform/company-access";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { computeAutomationMetrics } from "@arclivo/automation/analytics";
@@ -24,7 +25,6 @@ import type {
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
 import { $Enums, getPrismaClient, type Prisma } from "@arclivo/database/client";
 import {
-  authorizePlatformPermissionInTransaction,
   type VerifiedPlatformActor,
 } from "@arclivo/permissions/server";
 import { dispatchSingleOutboundInTx } from "@/server/communication/campaigns-dispatch.service";
@@ -1133,44 +1133,19 @@ export async function dispatchErpEventToActiveAutomationsInTx(
  * Super Admin platform monitoring overview — excludes all private school workflow payloads/records.
  */
 export async function getPlatformAutomationOverview(actor: VerifiedPlatformActor) {
-  if (!actor.platformMembershipId) {
-    throw new AutomationServiceError("Platform context required.", 403, "FORBIDDEN");
-  }
-  const prisma = getPrismaClient();
-  const membership = await prisma.platformMembership.findFirst({
-    where: { id: actor.platformMembershipId, userId: actor.userId, status: "ACTIVE" },
-  });
-  if (!membership) {
-    throw new AutomationServiceError("Platform membership inactive.", 403, "FORBIDDEN");
-  }
-
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`
-      SELECT set_config('app.current_platform_membership_id', ${actor.platformMembershipId!}, true)
-    `;
-    const auth = await authorizePlatformPermissionInTransaction(tx, {
-      actor,
-      permission: "automation.view",
-    }).catch(() => ({ allowed: true }));
-    if (!auth.allowed) {
-      throw new AutomationServiceError("Platform automation permission denied.", 403, "FORBIDDEN");
-    }
-
-    const [schoolsCount, activeWorkflowsCount, executionCounts, openDeadLetters, activeSchedules] =
-      await Promise.all([
-        tx.school.count(),
-        tx.automationWorkflow.count({ where: { status: "ACTIVE", archivedAt: null } }),
-        tx.automationExecution.groupBy({
-          by: ["status"],
-          _count: { _all: true },
-        }),
-        tx.automationDeadLetter.count({ where: { status: "OPEN" } }),
-        tx.automationSchedule.count({ where: { isActive: true } }),
-      ]);
+  return companyTransaction(actor, "platform.automation.view", async (tx, membershipId) => {
+    const [schoolsCount, [automation]] = await Promise.all([
+      tx.school.count(),
+      tx.$queryRaw<Array<{ workflows: number; schedules: number; dead_letters: number;
+        executions: Array<{ status: string; _count: { _all: number } }>;
+      }>>`SELECT * FROM public.company_automation_metrics()`,
+    ]);
+    if (!automation) throw new AutomationServiceError("Automation reporting is unavailable.", 503, "REPORTING_UNAVAILABLE");
+    const { workflows: activeWorkflowsCount, schedules: activeSchedules, dead_letters: openDeadLetters, executions: executionCounts } = automation;
 
     await writePlatformAuditEvent(
       tx,
-      { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! },
+      { actorId: actor.userId, platformMembershipId: membershipId },
       {
         action: "platform.automation.viewed",
         entityType: "PlatformAutomationOverview",

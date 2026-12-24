@@ -7,7 +7,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminSalesLeadsPage() {
+export default async function AdminSalesLeadsPage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
   const access = await checkSalesPageAuthorization([
     "platform.sales.leads.view",
     "platform.sales.view_leads",
@@ -20,7 +20,7 @@ export default async function AdminSalesLeadsPage() {
         title="Leads"
         description="Manage school inquiries and qualified opportunities scoped to your assignment."
       />
-      <SalesLeadsWorkspace />
+      <SalesLeadsWorkspace initialCreate={(await searchParams).create === "1"} />
     </PageContainer>
   );
 }

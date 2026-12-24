@@ -227,9 +227,12 @@ describe("authorization policy evaluator", () => {
     }
   });
 
-  it("registers exactly 32 distinct role templates with context-matched permissions", () => {
-    expect(defaultRoleTemplates).toHaveLength(32);
-    expect(new Set(defaultRoleTemplates.map(({ key }) => key)).size).toBe(32);
+  it("keeps only Admin and Sales Partner as platform roles with context-matched school roles", () => {
+    expect(new Set(defaultRoleTemplates.map(({ key }) => key)).size).toBe(defaultRoleTemplates.length);
+    expect(defaultRoleTemplates.filter((template) => template.context === "PLATFORM").map(({ key }) => key)).toEqual([
+      "SUPER_ADMIN",
+      "SALES_EXECUTIVE",
+    ]);
     for (const template of defaultRoleTemplates) {
       for (const grant of template.permissions) {
         const definition = getPermissionDefinition(grant.permissionKey);
@@ -337,12 +340,10 @@ describe("authorization policy evaluator", () => {
     const student = defaultRoleTemplates.find((r) => r.key === "STUDENT");
     const parent = defaultRoleTemplates.find((r) => r.key === "PARENT");
     const schoolAdmin = defaultRoleTemplates.find((r) => r.key === "SCHOOL_ADMIN");
-    const platformAdmin = defaultRoleTemplates.find((r) => r.key === "PLATFORM_ADMIN");
     const superAdmin = defaultRoleTemplates.find((r) => r.key === "SUPER_ADMIN");
 
     expect(superAdmin?.permissions.some((g) => g.permissionKey === "platform.mobile.manage")).toBe(true);
-    expect(platformAdmin?.permissions.some((g) => g.permissionKey === "platform.mobile.view")).toBe(true);
-    expect(platformAdmin?.permissions.some((g) => g.permissionKey === "platform.mobile.manage")).toBe(false);
+    expect(defaultRoleTemplates.some((r) => r.key === "PLATFORM_ADMIN")).toBe(false);
     expect(schoolAdmin?.permissions.some((g) => g.permissionKey === "school.mobile.manage")).toBe(true);
     expect(teacher?.permissions.some((g) => g.permissionKey === "school.mobile.manage")).toBe(false);
     expect(student?.permissions.some((g) => g.permissionKey === "school.mobile.view")).toBe(false);
@@ -351,7 +352,6 @@ describe("authorization policy evaluator", () => {
 
   it("activates Phase 3 sales CRM and marketing CMS permissions with strict separation of duties", () => {
     const salesExec = defaultRoleTemplates.find((r) => r.key === "SALES_EXECUTIVE");
-    const websiteDesigner = defaultRoleTemplates.find((r) => r.key === "WEBSITE_DESIGNER");
     const teacher = defaultRoleTemplates.find((r) => r.key === "TEACHER");
     const superAdmin = defaultRoleTemplates.find((r) => r.key === "SUPER_ADMIN");
 
@@ -359,9 +359,10 @@ describe("authorization policy evaluator", () => {
     expect(salesExec?.permissions.some((g) => g.permissionKey === "platform.sales.leads.manage")).toBe(true);
     expect(salesExec?.permissions.some((g) => g.permissionKey === "platform.sales.leads.assign")).toBe(false);
     expect(salesExec?.permissions.some((g) => g.permissionKey === "platform.billing.manage")).toBe(false);
-    expect(websiteDesigner?.permissions.some((g) => g.permissionKey === "platform.marketing.content.create")).toBe(true);
-    expect(websiteDesigner?.permissions.some((g) => g.permissionKey === "platform.marketing.content.publish")).toBe(false);
-    expect(websiteDesigner?.permissions.some((g) => g.permissionKey === "platform.marketing.legal.approve")).toBe(false);
+    expect(defaultRoleTemplates.some((r) => r.key === "WEBSITE_DESIGNER")).toBe(false);
+    expect(superAdmin?.permissions.some((g) => g.permissionKey === "platform.marketing.content.create")).toBe(true);
+    expect(superAdmin?.permissions.some((g) => g.permissionKey === "platform.marketing.content.publish")).toBe(true);
+    expect(superAdmin?.permissions.some((g) => g.permissionKey === "platform.marketing.legal.approve")).toBe(true);
     expect(teacher?.permissions.some((g) => g.permissionKey === "platform.sales.leads.view")).toBe(false);
     expect(superAdmin?.permissions.some((g) => g.permissionKey === "platform.marketing.legal.publish")).toBe(true);
   });

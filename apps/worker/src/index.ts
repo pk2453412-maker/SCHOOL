@@ -59,6 +59,8 @@ async function runWorkerRuntime() {
   await connection.connect();
   await connection.ping();
   const billingQueue = new Queue("arclivo-billing", { connection });
+  const partnerFinancialQueue = new Queue("arclivo-partner-financial", { connection });
+  const companyFinanceQueue = new Queue("arclivo-company-finance", { connection });
   const domainQueue = new Queue("arclivo-domains", { connection });
   const supportQueue = new Queue("arclivo-support", { connection });
   const cmsQueue = new Queue(CMS_QUEUE_NAME, { connection });
@@ -76,8 +78,25 @@ async function runWorkerRuntime() {
   const analyticsQueue = new Queue(ANALYTICS_QUEUE_NAME, { connection });
   const mobileBuildQueue = new Queue("arclivo-mobile-app-builds", { connection });
   await billingQueue.waitUntilReady();
+  await partnerFinancialQueue.waitUntilReady();
+  await companyFinanceQueue.waitUntilReady();
   await domainQueue.waitUntilReady();
   await supportQueue.waitUntilReady();
+  const [supportJobFunctions] = await getPrismaClient().$queryRaw<Array<{ slaProcessor: string | null; announcementPublisher: string | null }>>`
+    SELECT to_regprocedure('public.evaluate_due_support_slas(timestamp with time zone)')::text AS "slaProcessor",
+      to_regprocedure('public.publish_due_platform_announcements(timestamp with time zone)')::text AS "announcementPublisher"`;
+  if (supportJobFunctions?.slaProcessor && supportJobFunctions.announcementPublisher) {
+    await supportQueue.upsertJobScheduler("support-evaluate-sla", { every: 60_000 }, {
+      name: "support.evaluate-sla", data: {},
+      opts: { attempts: 4, backoff: { type: "exponential", delay: 15_000 }, removeOnComplete: 2_000, removeOnFail: 5_000 },
+    });
+    await supportQueue.upsertJobScheduler("support-publish-announcements", { every: 60_000 }, {
+      name: "announcements.publish-scheduled", data: {},
+      opts: { attempts: 4, backoff: { type: "exponential", delay: 15_000 }, removeOnComplete: 2_000, removeOnFail: 5_000 },
+    });
+  } else {
+    console.error("Support background schedules are disabled until the support background job migration is applied.");
+  }
   await cmsQueue.waitUntilReady();
   await websiteQueue.waitUntilReady();
   await studentQueue.waitUntilReady();
@@ -105,6 +124,43 @@ async function runWorkerRuntime() {
     await dispatchQueuedSchoolRollouts(mobileBuildQueue);
   }, { connection, concurrency: 1 });
   releaseWorker.on("error", () => console.error("School app release worker reported an error."));
+  await partnerFinancialQueue.upsertJobScheduler(
+    "release-matured-partner-commissions",
+    { every: 60_000 },
+    { name: "partner-financial.release-matured-commissions", data: {} },
+  );
+  await partnerFinancialQueue.upsertJobScheduler(
+    "evaluate-partner-target-bonuses",
+    { every: 3_600_000 },
+    { name: "partner-financial.evaluate-target-bonuses", data: {} },
+  );
+  const partnerFinancialWorker = new Worker("arclivo-partner-financial", async (job: Job) => {
+    const prisma = getPrismaClient();
+    if (job.name === "partner-financial.release-matured-commissions") {
+      const [released] = await prisma.$queryRaw<Array<{ released_minor: string; released_events: number }>>`
+        SELECT released_minor, released_events
+        FROM public.release_matured_sales_partner_commissions(NULL::uuid)`;
+      return { releasedMinor: released?.released_minor ?? "0", releasedEvents: released?.released_events ?? 0 };
+    }
+    if (job.name === "partner-financial.evaluate-target-bonuses") {
+      const [result] = await prisma.$queryRaw<Array<{ grants_created: number }>>`
+        SELECT public.grant_eligible_sales_partner_target_bonuses() AS grants_created`;
+      return { grantsCreated: result?.grants_created ?? 0 };
+    }
+    throw new Error(`Unsupported partner financial job: ${job.name}`);
+  }, { connection, concurrency: 1 });
+  partnerFinancialWorker.on("error", () => console.error("Partner financial worker reported an error."));
+  await companyFinanceQueue.upsertJobScheduler("generate-company-recurring-expenses", { every: 3_600_000 }, {
+    name: "company-finance.generate-recurring-expenses", data: {},
+    opts: { attempts: 5, backoff: { type: "exponential", delay: 30_000 }, removeOnComplete: 2_000, removeOnFail: 5_000 },
+  });
+  const companyFinanceWorker = new Worker("arclivo-company-finance", async (job: Job) => {
+    if (job.name !== "company-finance.generate-recurring-expenses") throw new Error(`Unsupported company finance job: ${job.name}`);
+    const [result] = await getPrismaClient().$queryRaw<Array<{ generated: number }>>`
+      SELECT public.generate_due_company_recurring_expenses() AS generated`;
+    return { generatedExpenses: result?.generated ?? 0 };
+  }, { connection, concurrency: 1 });
+  companyFinanceWorker.on("error", () => console.error("Company finance worker reported an error."));
   const worker = new Worker(
     "arclivo-billing",
     async (job: Job) => {
@@ -156,14 +212,17 @@ async function runWorkerRuntime() {
   const supportWorker = new Worker(
     "arclivo-support",
     async (job: Job) => {
-      const supported = new Set([
-        "support.assign-ticket","support.evaluate-sla","support.escalate-ticket",
-        "support.send-notification","support.request-feedback","support.cleanup-temp-attachments",
-        "operations.collect-metrics","operations.evaluate-alerts","operations.check-backup-freshness",
-        "operations.reconcile-service-health","announcements.publish-scheduled","maintenance.send-reminder",
-      ]);
-      if (!supported.has(job.name)) throw new Error(`Unsupported support operation: ${job.name}`);
-      throw new Error(`Support job ${job.name} is not implemented; no notification or simulated success is reported.`);
+      if (job.name === "support.evaluate-sla") {
+        const [result] = await getPrismaClient().$queryRaw<Array<{ updated: number }>>`
+          SELECT public.evaluate_due_support_slas() AS updated`;
+        return { updatedSlaRecords: result?.updated ?? 0 };
+      }
+      if (job.name === "announcements.publish-scheduled") {
+        const [result] = await getPrismaClient().$queryRaw<Array<{ published: number }>>`
+          SELECT public.publish_due_platform_announcements() AS published`;
+        return { processedAnnouncements: result?.published ?? 0 };
+      }
+      throw new Error(`Unsupported or unimplemented support operation: ${job.name}`);
     },
     { connection, concurrency: 2, limiter: { max: 10, duration: 60_000 } },
   );
@@ -388,7 +447,10 @@ async function runWorkerRuntime() {
             );
             const apkStat = await stat(apkPath);
             const signingIdentity = await tx.androidSigningKeyReference.findUnique({ where: { applicationId: payload.applicationId } });
-            if (signingIdentity && signingIdentity.certificateFingerprint !== metadata.certificateFingerprint) {
+            const generatedPlaceholder = Boolean(signingIdentity &&
+              (signingIdentity.encryptedSecretKeyRef.startsWith("vps-keystore://") ||
+                signingIdentity.encryptedSecretKeyRef.startsWith("hsm://arclivo-signing/")));
+            if (signingIdentity && !generatedPlaceholder && signingIdentity.certificateFingerprint !== metadata.certificateFingerprint) {
               throw new Error("APK certificate does not match the established signing identity.");
             }
             if (!apkStat.isFile() || !apkStat.size || metadata.androidPackage !== buildInputs.config.androidPackage ||
@@ -409,7 +471,14 @@ async function runWorkerRuntime() {
                 encryptedSecretKeyRef: `vps://signing-keys/${payload.applicationId}/release.keystore`,
                 certificateFingerprint: metadata.certificateFingerprint,
               },
-              update: {},
+              update: generatedPlaceholder
+                ? {
+                    provider: "LOCAL_VPS",
+                    encryptedSecretKeyRef: `vps://signing-keys/${payload.applicationId}/release.keystore`,
+                    certificateFingerprint: metadata.certificateFingerprint,
+                    ownershipDocumented: false,
+                  }
+                : {},
             });
             await tx.androidBuildArtifact.create({
               data: {
@@ -493,7 +562,7 @@ async function runWorkerRuntime() {
         data: { status: "FAILED", completedAt: new Date() } });
     }).catch(() => console.error("Failed to persist Android build outcome."));
   });
-  console.info("Worker runtime and school app release queues registered.");
+  console.info("Worker runtime, company finance and school app release queues registered.");
 
   await new Promise<void>((resolve) => {
     let shuttingDown = false;
@@ -501,6 +570,10 @@ async function runWorkerRuntime() {
       if (shuttingDown) return;
       shuttingDown = true;
       try {
+        await partnerFinancialWorker.close();
+        await companyFinanceWorker.close();
+        await partnerFinancialQueue.close();
+        await companyFinanceQueue.close();
         await releaseWorker.close();
         await releaseQueue.close();
         await worker.close();

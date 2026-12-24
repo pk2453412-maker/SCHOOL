@@ -5,9 +5,11 @@ import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.serv
 
 export const dynamic = "force-dynamic";
 
-export default async function BulkImportStudentsPage() {
+export default async function BulkImportStudentsPage({ searchParams }: { searchParams: Promise<{ school?: string }> }) {
   const workspace = await resolveSchoolWorkspaceContext();
   if (workspace.status !== "READY") return <AccessDeniedState />;
+  const { school } = await searchParams;
+  if (school && school !== workspace.context.schoolId) return <AccessDeniedState />;
   if (!workspace.context.permissions.includes("students.import")) return <AccessDeniedState />;
 
   const meta = await getStudentCapacityAndAdmissionMetadata();

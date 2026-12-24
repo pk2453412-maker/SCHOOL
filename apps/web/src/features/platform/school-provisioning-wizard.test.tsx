@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 afterEach(() => vi.restoreAllMocks());
 
 describe("platform school provisioning wizard", () => {
-  it("submits the reviewed Sunrise details and presents the created school result", async () => {
+  it("submits entered school details and presents the created school result", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -24,12 +24,20 @@ describe("platform school provisioning wizard", () => {
     vi.stubGlobal("crypto", { randomUUID: () => "test-school-idempotency-key" });
 
     render(<SchoolProvisioningWizard />);
-    for (let index = 0; index < 5; index += 1) {
-      fireEvent.click(screen.getByRole("button", { name: /continue/i }));
-    }
-    expect(
-      screen.getByText(/Confirm the values that will be saved in one transaction/i),
-    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("School name"), { target: { value: "Sunrise Community Academy" } });
+    fireEvent.change(screen.getByLabelText("School code"), { target: { value: "SCA-001" } });
+    fireEvent.change(screen.getByLabelText("Tenant slug"), { target: { value: "sunrise-community" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Patna" } });
+    fireEvent.change(screen.getByLabelText("State or province"), { target: { value: "Bihar" } });
+    for (let index = 0; index < 3; index += 1) fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(screen.getByLabelText("Academic session"), { target: { value: "2026–27" } });
+    fireEvent.change(screen.getByLabelText("Academic session code"), { target: { value: "2026-27" } });
+    fireEvent.change(screen.getByLabelText("Session start"), { target: { value: "2026-04-01" } });
+    fireEvent.change(screen.getByLabelText("Session end"), { target: { value: "2027-03-31" } });
+    for (let index = 0; index < 5; index += 1) fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "Review" })).toBeTruthy();
+    expect(screen.getByText("Sunrise Community Academy")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /create school/i }));
 
     await waitFor(() =>
@@ -43,31 +51,35 @@ describe("platform school provisioning wizard", () => {
     expect(submitted).toMatchObject({
       idempotencyKey: "test-school-idempotency-key",
       school: {
-        name: "Sunrise Public School",
-        schoolCode: "SPS-DEMO-001",
-        slug: "sunrise-demo",
+        name: "Sunrise Community Academy",
+        schoolCode: "SCA-001",
+        slug: "sunrise-community",
         city: "Patna",
         stateProvince: "Bihar",
         currency: "INR",
         timezone: "Asia/Kolkata",
-        additionalBranches: [{ name: "East Campus", code: "EAST" }],
-        brandColors: { primary: "#172554", secondary: "#3156D8", accent: "#D4A853" },
+        additionalBranches: [],
+        brandColors: { primary: "#172554", secondary: "#2563EB", accent: "#D4A853" },
       },
-      academicSession: { code: "2026-27", startDate: "2026-04-01", endDate: "2027-03-31" },
+      academicSession: { name: "2026–27", code: "2026-27", startDate: "2026-04-01", endDate: "2027-03-31" },
     });
-    expect(screen.getByRole("link", { name: /open school record/i }).getAttribute("href")).toBe(
-      "/admin/schools/11111111-1111-4111-8111-111111111111",
+    expect(screen.getByRole("link", { name: /continue onboarding/i }).getAttribute("href")).toBe(
+      "/admin/schools/11111111-1111-4111-8111-111111111111/onboarding",
     );
   });
 
-  it("stops at review when the academic dates are invalid", () => {
+  it("does not advance when the academic dates are invalid", () => {
     render(<SchoolProvisioningWizard />);
+    fireEvent.change(screen.getByLabelText("School name"), { target: { value: "Sunrise Community Academy" } });
     for (let index = 0; index < 4; index += 1) {
-      fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
-    fireEvent.change(screen.getByLabelText(/End date/), { target: { value: "2026-03-31" } });
-    fireEvent.click(screen.getByRole("button", { name: /continue/i }));
-    expect(screen.getByRole("alert").textContent).toMatch(/valid academic session/i);
-    expect(screen.queryByText(/Confirm the values that will be saved/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Academic session"), { target: { value: "2026–27" } });
+    fireEvent.change(screen.getByLabelText("Academic session code"), { target: { value: "2026-27" } });
+    fireEvent.change(screen.getByLabelText("Session start"), { target: { value: "2026-04-01" } });
+    fireEvent.change(screen.getByLabelText("Session end"), { target: { value: "2026-03-31" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/end date after the start date/i);
+    expect(screen.getByRole("heading", { name: "Branches and academics" })).toBeTruthy();
   });
 });

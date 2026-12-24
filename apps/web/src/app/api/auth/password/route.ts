@@ -1,3 +1,4 @@
+import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import {
@@ -28,7 +29,12 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
-  if (session.authenticationLevel !== "REAUTHENTICATED") {
+  const companyActor = session.platformMembershipId && !session.schoolId && !session.membershipId
+    ? { userId: session.userId, platformMembershipId: session.platformMembershipId, twoFactorVerifiedAt: session.twoFactorVerifiedAt }
+    : null;
+  const companyReauthenticated = companyActor && session.authenticationLevel === "TWO_FACTOR"
+    && (await authorizePlatformPermission({ actor: companyActor, permission: "platform.schools.view" })).allowed;
+  if (session.authenticationLevel !== "REAUTHENTICATED" && !companyReauthenticated) {
     return NextResponse.json({ error: "Fresh reauthentication is required" }, { status: 403 });
   }
   try {

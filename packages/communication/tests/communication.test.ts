@@ -439,5 +439,9 @@ describe("@arclivo/communication core guarantees", () => {
         metadata: { smtpPassword: "secret" },
       }),
     ).rejects.toThrow(/SECURITY_VIOLATION/);
+    await expect(executeCommunicationBackgroundJob("communication.message.send-email", {
+      schoolId: "00000000-0000-4000-8000-000000000001",
+      idempotencyKey: "message-send-001",
+    })).rejects.toThrow(/No communication runtime handler is registered/);
   });
 });

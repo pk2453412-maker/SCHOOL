@@ -1,4 +1,5 @@
-import { AccessDeniedState, Input, PageContainer, PageHeader } from "@arclivo/ui";
+import Link from "next/link";
+import { AccessDeniedState, Button, Input, PageContainer, PageHeader } from "@arclivo/ui";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { getPlatformQueryInput, queryStringValue, type PlatformSearchParams } from "@/features/platform/platform-query";
 import { DirectorySelect, PlatformDirectoryFilters } from "@/features/platform/platform-directory-filters";
@@ -14,7 +15,10 @@ export default async function PlatformBranchesPage({
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <PageContainer><AccessDeniedState /></PageContainer>;
   const params = await searchParams;
-  const decision = await authorizePlatformPermission({ actor, permission: "platform.branches.view" });
+  const [decision, create] = await Promise.all([
+    authorizePlatformPermission({ actor, permission: "platform.branches.view" }),
+    authorizePlatformPermission({ actor, permission: "platform.branches.manage" }),
+  ]);
   if (!decision.allowed || decision.scope !== "PLATFORM") {
     return <PageContainer><AccessDeniedState /></PageContainer>;
   }
@@ -25,7 +29,8 @@ export default async function PlatformBranchesPage({
     <PageContainer className="space-y-5">
       <PageHeader
         title="Branches"
-        description="Read-only branch directory. Search by branch code, branch name, or school name."
+        description="Search by branch code, branch name, or school name."
+        actions={create.allowed ? <Button asChild><Link href="/admin/create/branch">Add branch</Link></Button> : undefined}
       />
       <PlatformDirectoryFilters search={queryStringValue(params, "search")}>
         <div className="w-full sm:max-w-xs">

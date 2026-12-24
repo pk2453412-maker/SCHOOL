@@ -1,57 +1,207 @@
 "use client";
 
-import { AppShell, type CommandPaletteItem, type NavigationSection } from "@arclivo/ui";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { ChevronDown, ChevronRight, Home, Menu, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, School, Users, WalletCards } from "lucide-react";
+import Link from "next/link";
+import { useTheme } from "next-themes";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, ThemeToggle, navigationIconRegistry, type NavigationSection } from "@arclivo/ui";
+import { PartnerInstall } from "../sales/partner-install";
+import { SalesPartnerNotificationBell } from "../sales/SalesPartnerNotificationsWorkspace";
+import { CompanySearch } from "./company-search";
+import { CompanyNotificationBell } from "./company-notifications";
+import "./platform-shell.css";
+
+const sidebarKey = "arclivo:company-sidebar-collapsed";
+const sidebarEvent = "arclivo:company-sidebar-change";
+function sidebarSnapshot() {
+  try { return window.localStorage.getItem(sidebarKey) === "true"; }
+  catch { return false; }
+}
+function subscribeSidebar(listener: () => void) {
+  window.addEventListener(sidebarEvent, listener);
+  window.addEventListener("storage", listener);
+  return () => { window.removeEventListener(sidebarEvent, listener); window.removeEventListener("storage", listener); };
+}
 
 export function PlatformAppShell({
-  children,
-  navigation,
-  profile,
+  children, navigation, profile, quickActions = [], showSearch, showNotifications, partner, brand, themePreference,
 }: {
   children: ReactNode;
   navigation: NavigationSection[];
-  profile: { name: string; role: string };
+  profile: { name: string; role: string; photoUrl?: string };
+  brand?: { name: string; logoUrl: string };
+  themePreference?: "system" | "light" | "dark";
+  quickActions?: { label: string; href: string }[];
+  showSearch?: boolean;
+  showNotifications?: boolean;
+  partner?: boolean;
 }) {
   const pathname = usePathname();
-  const commandItems: CommandPaletteItem[] = navigation.flatMap((section) =>
-    section.items.flatMap((item) =>
-      item.href
-        ? [{
-            id: item.id,
-            label: item.label,
-            group: section.label ?? "Platform",
-            href: item.href,
-            icon: item.icon,
-          }]
-        : [],
-    ),
-  );
-
-  async function handleLogout() {
+  const { setTheme } = useTheme();
+  useEffect(() => {
+    if (!themePreference) return;
     try {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-    } finally {
-      window.location.assign("/login");
+      if (!window.localStorage.getItem("theme")) setTheme(themePreference);
+    } catch {
+      setTheme(themePreference);
+    }
+  }, [setTheme, themePreference]);
+  const search = useSearchParams();
+  const [drawer, setDrawer] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
+  const sidebarStored = useSyncExternalStore(subscribeSidebar, sidebarSnapshot, () => false);
+  const [collapsedOverride, setCollapsedOverride] = useState<boolean>();
+  const collapsed = collapsedOverride ?? sidebarStored;
+  const root = partner ? "/partner/dashboard" : "/admin";
+  const entries = navigation.flatMap((section) => section.items);
+  const exact = (href?: string) => {
+    if (!href) return false;
+    const [path, query] = href.split("?");
+    if (path.includes("#")) return false;
+    return path === pathname && (query ? [...new URLSearchParams(query)].every(([key, value]) => search.get(key) === value)
+      : !(path === "/admin/schools" && search.has("status")));
+  };
+  const current = entries.find((entry) => exact(entry.href)) ?? entries
+    .filter((entry) => entry.href && entry.href !== root && !entry.href.includes("?") && pathname.startsWith(entry.href + "/"))
+    .slice().sort((left, right) => (right.href?.length ?? 0) - (left.href?.length ?? 0))[0];
+  const currentGroup = navigation.find((section) => section.items.some((item) => item.id === current?.id));
+  const exactPage = exact(current?.href);
+
+  async function logOut() {
+    try {
+      const result = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      if (!result.ok) throw new Error();
+      if (partner) {
+        try {
+          for (const key of Object.keys(window.localStorage)) {
+            if (key.startsWith("arclivo:partner:")) window.localStorage.removeItem(key);
+          }
+        } catch { /* Storage may be unavailable in a restricted browser context. */ }
+      }
+      window.location.assign(partner ? "/partner/sign-in" : "/admin-login");
+    } catch {
+      setLogoutError(true);
     }
   }
 
-  return (
-    <AppShell
-      navigation={navigation}
-      currentPath={pathname}
-      commandItems={commandItems}
-      showNotifications={false}
-      profile={profile}
-      profileHref="/admin/profile"
-      settingsHref="/admin/settings"
-      onLogout={() => void handleLogout()}
-      onNavigateAction={(actionId) => {
-        if (actionId === "logout") void handleLogout();
-      }}
-      appName="Arclivo Platform"
-    >
-      {children}
-    </AppShell>
-  );
+  function toggleSidebar() {
+    try {
+      window.localStorage.setItem(sidebarKey, String(!collapsed));
+      window.dispatchEvent(new Event(sidebarEvent));
+    } catch {
+      setCollapsedOverride(!collapsed);
+    }
+  }
+
+  function sidebar(compact: boolean, mobile: boolean) {
+    const itemClass = (active: boolean) => "flex min-h-9 w-full items-center gap-2.5 rounded-md text-left text-[13px] focus-visible:outline-2 "
+      + (compact ? "justify-center px-0" : "px-2.5") + (active ? " bg-primary/10 font-semibold text-primary" : " text-muted-foreground hover:bg-muted hover:text-foreground");
+    return <div className="flex h-full flex-col">
+      <Link className="flex h-16 shrink-0 items-center gap-2.5 border-b border-border px-5" href={root} onClick={() => setDrawer(false)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={brand?.logoUrl || "/arclivo.svg"} referrerPolicy="no-referrer" alt={compact ? brand?.name || "Arclivo" : ""} width={30} height={30} className="shrink-0" />
+        {!compact && <span className="min-w-0 leading-tight"><span className="block truncate text-sm font-semibold">{brand?.name ?? "Arclivo School Cloud"}</span><span className="block text-xs text-muted-foreground">{partner ? "Sales Partner" : "Company Admin"}</span></span>}
+      </Link>
+      <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3" aria-label={partner ? "Sales Partner" : "Company administration"}>
+        {navigation.map((section) => {
+          const links = section.items.map((entry) => {
+            const Icon = navigationIconRegistry[entry.icon ?? "documents"];
+            const active = entry.id === current?.id;
+            return <li key={entry.id}>
+              {entry.href
+                ? <Link href={entry.href} onClick={() => setDrawer(false)} className={itemClass(active)} aria-current={active && exactPage ? "page" : undefined} title={compact ? entry.label : undefined}>
+                  <Icon size={16} className="shrink-0" aria-hidden="true" /><span className={compact ? "sr-only" : "min-w-0 truncate"}>{entry.label}</span>
+                </Link>
+                : <button type="button" onClick={() => { if (mobile) setDrawer(false); void logOut(); }} className={itemClass(false)} title={compact ? entry.label : undefined}>
+                  <Icon size={16} className="shrink-0" aria-hidden="true" /><span className={compact ? "sr-only" : ""}>{entry.label}</span>
+                </button>}
+            </li>;
+          });
+          return compact ? <ul key={section.id} className="space-y-1 border-b border-border pb-2 last:border-0">{links}</ul> :
+            <details key={section.id} open={section.id === currentGroup?.id || section.id === "overview"} className="group">
+              <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted">
+                {section.label}<ChevronDown size={14} className="shrink-0 group-open:rotate-180" aria-hidden="true" />
+              </summary><ul className="space-y-0.5 pb-1">{links}</ul>
+            </details>;
+        })}
+      </nav>
+    </div>;
+  }
+
+  return <div className="company-shell min-h-dvh bg-background text-foreground" style={{ "--company-sidebar": collapsed ? "72px" : "256px" } as CSSProperties}>
+    <a href="#company-content" className="sr-only z-50 rounded bg-card px-3 py-2 focus:not-sr-only focus:absolute focus:left-2 focus:top-2">Skip to content</a>
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--company-sidebar)] border-r border-border bg-card lg:block">{sidebar(collapsed, false)}</aside>
+    <div className="min-w-0 lg:pl-[var(--company-sidebar)]">
+      <header className="sticky top-0 z-20 flex min-h-16 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setDrawer(true)} aria-label="Open navigation"><Menu size={19} /></Button>
+          <Button variant="ghost" size="icon" className="hidden lg:inline-flex" onClick={toggleSidebar} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</Button>
+          <nav className="flex min-w-0 items-center gap-1 text-sm" aria-label="Breadcrumb">
+            <Link href={root} className="hidden shrink-0 text-muted-foreground hover:text-primary sm:inline">{partner ? "Partner" : "Admin"}</Link>
+            <ChevronRight className="hidden shrink-0 text-muted-foreground sm:inline" size={14} aria-hidden />
+            <span className="max-w-[9rem] truncate font-medium md:max-w-xs" aria-current="page">{current?.label ?? "Workspace"}</span>
+          </nav>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {partner && <>
+            <SalesPartnerNotificationBell />
+            <Button asChild size="sm" className="min-h-10">
+              <Link href="/partner/leads/new"><Plus size={16} aria-hidden />Add School</Link>
+            </Button>
+            <PartnerInstall />
+          </>}
+          {showSearch && <CompanySearch />}
+          {!!quickActions.length && <details className="relative">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground sm:px-3" aria-label="Quick Create"><Plus size={17} /><span className="hidden sm:inline">Quick Create</span></summary>
+            <div className="absolute right-0 top-full mt-2 grid w-60 rounded-lg border border-border bg-card p-1 shadow-md">
+              {quickActions.map((action) => <Link key={action.href} href={action.href} onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")} className="rounded px-3 py-2 text-sm hover:bg-muted">{action.label}</Link>)}
+            </div>
+          </details>}
+          {showNotifications && <CompanyNotificationBell />}
+          <ThemeToggle />
+          <details className="relative">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-1 hover:bg-muted" aria-label="Account menu">
+              {profile.photoUrl ?
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="size-8 rounded-full object-cover" width={32} height={32} src={profile.photoUrl} alt="" referrerPolicy="no-referrer" /> :
+                <span className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{profile.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>}
+              <span className="hidden max-w-28 truncate text-sm font-medium xl:block">{profile.name}</span>
+            </summary>
+            <div className="absolute right-0 top-full mt-2 grid w-48 rounded-lg border border-border bg-card p-1 text-sm shadow-md">
+              <div className="border-b border-border px-3 py-2"><p className="break-words font-semibold">{profile.name}</p><p className="text-xs text-muted-foreground">{profile.role}</p></div>
+              {partner && <Link className="rounded px-3 py-2 hover:bg-muted" href="/partner/profile">My profile</Link>}
+              {!partner && <><Link className="rounded px-3 py-2 hover:bg-muted" href="/admin/profile">My profile</Link><Link className="rounded px-3 py-2 hover:bg-muted" href="/admin/settings">Account settings</Link></>}
+              <button type="button" className="rounded px-3 py-2 text-left hover:bg-muted" onClick={() => void logOut()}>Sign out</button>
+            </div>
+          </details>
+        </div>
+      </header>
+      {logoutError && <p role="alert" className="mx-4 mt-3 rounded border border-destructive/30 px-3 py-2 text-sm text-destructive">Sign-out failed. Please try again.</p>}
+      <main id="company-content" tabIndex={-1} className={partner ? "min-w-0 pb-16 lg:pb-0" : "min-w-0"}>{children}</main>
+    </div>
+    <Sheet open={drawer} onOpenChange={setDrawer}>
+      <SheetContent side="left" className="company-shell w-[min(19rem,88vw)] bg-card p-0">
+        <SheetTitle className="sr-only">Main navigation</SheetTitle><SheetDescription className="sr-only">Browse workspace modules.</SheetDescription>
+        {sidebar(false, true)}
+      </SheetContent>
+    </Sheet>
+    {partner && <nav aria-label="Sales Partner mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-card/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <Link href="/partner/dashboard" aria-current={pathname === "/partner/dashboard" ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
+        <Home size={18} aria-hidden />Home
+      </Link>
+      <Link href="/partner/leads" aria-current={pathname.startsWith("/partner/leads") ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
+        <Users size={18} aria-hidden />Leads
+      </Link>
+      <Link href="/partner/schools" aria-current={pathname.startsWith("/partner/schools") ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
+        <School size={18} aria-hidden />My schools
+      </Link>
+      <Link href="/partner/wallet" aria-current={pathname.startsWith("/partner/wallet") || pathname.startsWith("/partner/earnings") ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
+        <WalletCards size={18} aria-hidden />Wallet
+      </Link>
+      <button type="button" onClick={() => setDrawer(true)} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground">
+        <MoreHorizontal size={18} aria-hidden />More
+      </button>
+    </nav>}
+  </div>;
 }

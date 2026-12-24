@@ -40,6 +40,7 @@ export async function authenticateLogin(input: unknown, request: {
 }): Promise<LoginResult> {
   let stage = "parse-input";
   const parsed = loginInputSchema.parse(input);
+  if (parsed.context === "platform" && parsed.deviceType !== "WEB") throw new AuthenticationError();
   let env: ReturnType<typeof getServerEnv>;
   let prisma: PrismaClient | null = null;
   try {
@@ -51,7 +52,6 @@ export async function authenticateLogin(input: unknown, request: {
     const normalizedIdentifier = normalizeIdentifier(parsed.identifier);
 
     let schoolId: string | null = null;
-    let platformMembershipId: string | null = null;
     let membership:
       | {
           id: string;
@@ -84,7 +84,7 @@ export async function authenticateLogin(input: unknown, request: {
         });
         school = domain?.school ?? null;
       }
-      if (!school || school.status !== "ACTIVE") {
+      if (!school || !["ACTIVE", "TRIAL"].includes(school.status)) {
         throw new AuthenticationError();
       }
       schoolId = school.id;
@@ -143,15 +143,6 @@ export async function authenticateLogin(input: unknown, request: {
       if (!user) {
         throw new AuthenticationError();
       }
-      const platformMembership = await prisma.platformMembership.findFirst({
-        where: { userId: user.id, status: "ACTIVE" },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: { id: true },
-      });
-      if (!platformMembership) {
-        throw new AuthenticationError();
-      }
-      platformMembershipId = platformMembership.id;
     }
 
     if (!user) {
@@ -197,25 +188,20 @@ export async function authenticateLogin(input: unknown, request: {
 
     if (parsed.context === "platform") {
       stage = "resolve-platform-membership";
-      const platformMembership = await prisma.platformMembership.findFirst({
-        where: { id: platformMembershipId!, userId: user.id, status: "ACTIVE" },
+      const accountId = user.id;
+      const memberships = await prisma.platformMembership.findMany({
+        where: { userId: accountId, status: "ACTIVE" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true },
       });
-      if (!platformMembership) {
-        throw new AuthenticationError();
-      }
-
       stage = "resolve-platform-role-security";
-      const roleRequirements = await getActivePlatformRoleTwoFactorRequirement(
-        prisma,
-        user.id,
-        platformMembership.id,
-      );
-      if (!roleRequirements.hasActiveRole) {
-        throw new AuthenticationError();
-      }
+      const choices = await Promise.all(memberships.map(async ({ id }) => ({
+        id, ...await getActivePlatformRoleTwoFactorRequirement(prisma!, accountId, id),
+      })));
+      const platformMembership = choices.find((choice) => choice.requiresTwoFactor) ?? choices.find((choice) => choice.hasActiveRole);
+      if (!platformMembership) throw new AuthenticationError();
 
-      if (roleRequirements.requiresTwoFactor) {
+      if (platformMembership.requiresTwoFactor) {
         const twoFactor = await prisma.twoFactorMethod.findUnique({
           where: { userId: user.id },
           select: { isEnabled: true, encryptedSecret: true },

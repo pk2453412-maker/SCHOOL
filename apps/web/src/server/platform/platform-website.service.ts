@@ -10,6 +10,8 @@ import {
 } from "@arclivo/permissions/server";
 import {
   auditThemeContrast,
+  applyVariationToTheme,
+  buildTemplatePagesForWebsite,
   getWebsiteTemplate,
   normalizePageSlug,
   normalizeWebsiteTheme,
@@ -20,6 +22,7 @@ import {
   websiteThemeSchema,
   websiteTemplateKeySchema,
 } from "@arclivo/website-builder";
+import { getWebsiteEntitlementsInTransaction } from "@/server/school/website-entitlements";
 import { invalidatePublishedWebsiteCache } from "@/server/public-website.service";
 import {
   createImmutableCandidateRelease,
@@ -187,6 +190,7 @@ export async function listPlatformWebsiteProjects(
               { name: { contains: search, mode: "insensitive" } },
               { school: { name: { contains: search, mode: "insensitive" } } },
               { school: { slug: { contains: search, mode: "insensitive" } } },
+              { school: { schoolCode: { contains: search, mode: "insensitive" } } },
             ],
           }
         : {}),
@@ -203,7 +207,7 @@ export async function listPlatformWebsiteProjects(
           }),
     };
 
-    const [total, items] = await Promise.all([
+    const [total, items, statusGroups, totalConfiguredPages] = await Promise.all([
       tx.website.count({ where }),
       tx.website.findMany({
         where,
@@ -228,9 +232,246 @@ export async function listPlatformWebsiteProjects(
           _count: { select: { pages: true, releases: true } },
         },
       }),
+      tx.website.groupBy({ by: ["publicationStatus"], where, _count: { _all: true } }),
+      tx.websitePage.count({ where: { website: { is: where }, status: { not: "ARCHIVED" } } }),
     ]);
 
-    return { total, page, pageSize, items };
+    const statusCounts = {
+      published: statusGroups.find((row) => row.publicationStatus === "PUBLISHED")?._count._all ?? 0,
+      unpublished: statusGroups.find((row) => row.publicationStatus === "UNPUBLISHED")?._count._all ?? 0,
+      suspended: statusGroups.find((row) => row.publicationStatus === "SUSPENDED")?._count._all ?? 0,
+    };
+    return { total, page, pageSize, items, statusCounts, totalConfiguredPages };
+  }, { maxWait: 15_000, timeout: 30_000 });
+}
+
+export async function listPlatformWebsiteCreationSchools(
+  actor: VerifiedPlatformActor,
+  input: { search?: string; schoolId?: string } = {},
+) {
+  const search = input.search?.trim().slice(0, 120);
+  if (input.schoolId && !z.uuid().safeParse(input.schoolId).success) {
+    throw new PlatformWebsiteError("Invalid school identifier.", 400, "INVALID_INPUT");
+  }
+  return transaction(actor, async (tx) => {
+    await requirePermission(tx, actor, "platform.websites.manage");
+    const schools = await tx.school.findMany({
+      where: {
+        ...(input.schoolId ? { id: input.schoolId } : {}),
+        status: { notIn: ["SUSPENDED", "ARCHIVED"] },
+        website: { is: null },
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { slug: { contains: search, mode: "insensitive" } },
+                { schoolCode: { contains: search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: 100,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        schoolCode: true,
+        status: true,
+        profile: {
+          select: {
+            legalName: true,
+            educationBoard: true,
+            establishmentYear: true,
+            email: true,
+            phone: true,
+            addressLine1: true,
+            city: true,
+            stateProvince: true,
+            countryCode: true,
+          },
+        },
+      },
+    });
+    if (!input.schoolId || !schools[0]) return schools;
+    const entitlements = await getWebsiteEntitlementsInTransaction(tx, schools[0].id);
+    return [{
+      ...schools[0],
+      entitlements: {
+        planCode: entitlements.planCode,
+        subscriptionStatus: entitlements.subscriptionStatus,
+        websiteBuilderEnabled: entitlements.websiteBuilderEnabled,
+        premiumTemplatesEnabled: entitlements.premiumTemplatesEnabled,
+        maxPages: entitlements.maxPages,
+        usedPages: entitlements.usedPages,
+        maxWebsites: entitlements.maxWebsites,
+        usedWebsites: entitlements.usedWebsites,
+      },
+    }];
+  });
+}
+
+const createPlatformWebsiteInputSchema = z.object({
+  schoolId: z.uuid(),
+  templateKey: websiteTemplateKeySchema,
+  variationKey: z.string().trim().min(1).max(80).optional(),
+  themeOverrides: websiteThemeSchema.optional(),
+  pageSlugs: z.array(z.string().trim().min(1).max(160)).min(1).max(30).optional(),
+}).strict();
+
+export async function createPlatformWebsiteProject(actor: VerifiedPlatformActor, rawInput: unknown) {
+  const parsed = createPlatformWebsiteInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new PlatformWebsiteError("Choose a school and a valid website template.", 400, "INVALID_INPUT");
+  }
+  const template = getWebsiteTemplate(parsed.data.templateKey);
+  if (!template || !template.available) {
+    throw new PlatformWebsiteError("The selected website template is unavailable.", 404, "TEMPLATE_UNAVAILABLE");
+  }
+  const variation = parsed.data.variationKey
+    ? template.variations?.find((item) => item.key === parsed.data.variationKey)
+    : undefined;
+  if (parsed.data.variationKey && !variation) {
+    throw new PlatformWebsiteError("The selected template color variation is unavailable.", 400, "INVALID_VARIATION");
+  }
+
+  return transaction(actor, async (tx) => {
+    await requirePermission(tx, actor, "platform.websites.manage");
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(hashtext(${parsed.data.schoolId}), hashtext('platformWebsiteCreate'))
+    `;
+    const school = await tx.school.findUnique({
+      where: { id: parsed.data.schoolId },
+      select: { id: true, name: true, status: true },
+    });
+    if (!school) throw new PlatformWebsiteError("School not found.", 404, "SCHOOL_NOT_FOUND");
+    if (school.status === "SUSPENDED" || school.status === "ARCHIVED") {
+      throw new PlatformWebsiteError("A suspended or archived school cannot receive a new website.", 409, "SCHOOL_UNAVAILABLE");
+    }
+    if (await tx.website.findUnique({ where: { schoolId: school.id }, select: { id: true } })) {
+      throw new PlatformWebsiteError("This school already has a website workspace.", 409, "WEBSITE_EXISTS");
+    }
+
+    const entitlements = await getWebsiteEntitlementsInTransaction(tx, school.id);
+    if (!entitlements.websiteBuilderEnabled) {
+      throw new PlatformWebsiteError("The school's current subscription does not include website creation.", 409, "WEBSITE_ENTITLEMENT_UNAVAILABLE");
+    }
+    if (entitlements.maxWebsites !== null && entitlements.usedWebsites + 1 > entitlements.maxWebsites) {
+      throw new PlatformWebsiteError("The school has reached its website limit.", 409, "WEBSITE_LIMIT_REACHED");
+    }
+    if (template.isPremium && !entitlements.premiumTemplatesEnabled) {
+      throw new PlatformWebsiteError("The school's current subscription does not include premium website templates.", 409, "PREMIUM_TEMPLATE_UNAVAILABLE");
+    }
+
+    const allPages = buildTemplatePagesForWebsite(template.key, school.name);
+    const requestedSlugs = new Set(parsed.data.pageSlugs ?? allPages.map((page) => page.slug || "/"));
+    const availableSlugs = new Set(allPages.map((page) => page.slug || "/"));
+    if ([...requestedSlugs].some((slug) => !availableSlugs.has(slug))) {
+      throw new PlatformWebsiteError("One or more selected pages do not belong to the chosen template.", 400, "INVALID_TEMPLATE_PAGE");
+    }
+    const selectedPages = allPages.filter((page) => requestedSlugs.has(page.slug || "/"));
+    if (!selectedPages.some((page) => page.kind === "HOME")) {
+      throw new PlatformWebsiteError("The home page must remain selected.", 400, "HOME_PAGE_REQUIRED");
+    }
+    if (entitlements.maxPages !== null && entitlements.usedPages + selectedPages.length > entitlements.maxPages) {
+      throw new PlatformWebsiteError("The selected template pages exceed the school's current page limit.", 409, "WEBSITE_PAGE_LIMIT_REACHED");
+    }
+
+    const website = await tx.website.create({
+      data: {
+        id: randomUUID(),
+        schoolId: school.id,
+        name: school.name,
+        templateKey: template.key,
+        templateVersion: template.version,
+        publicationStatus: "UNPUBLISHED",
+        draftVersion: 1,
+      },
+      select: { id: true, schoolId: true, name: true, templateKey: true, templateVersion: true },
+    });
+    const variationTheme = variation ? applyVariationToTheme(template.theme, variation) : template.theme;
+    const selectedTheme = parsed.data.themeOverrides ? {
+      ...variationTheme,
+      colors: { ...variationTheme.colors, ...parsed.data.themeOverrides.colors },
+      typography: { ...variationTheme.typography, ...(parsed.data.themeOverrides.typography ?? {}) },
+      layout: { ...variationTheme.layout, ...(parsed.data.themeOverrides.layout ?? {}) },
+      appearance: { ...variationTheme.appearance, ...(parsed.data.themeOverrides.appearance ?? {}) },
+    } : variationTheme;
+    const normalizedTheme = normalizeWebsiteTheme(selectedTheme);
+    await tx.websiteSettings.create({
+      data: {
+        id: randomUUID(),
+        schoolId: school.id,
+        templateKey: template.key,
+        templateVersion: template.version,
+        headerConfig: { variant: template.headerVariant, ...template.headerConfig } as unknown as Prisma.InputJsonValue,
+        footerConfig: { variant: template.footerVariant, ...template.footerConfig } as unknown as Prisma.InputJsonValue,
+      },
+    });
+    await tx.websiteTheme.create({
+      data: {
+        id: randomUUID(),
+        schoolId: school.id,
+        colors: normalizedTheme.colors as unknown as Prisma.InputJsonValue,
+        fonts: normalizedTheme.typography as unknown as Prisma.InputJsonValue,
+        layout: normalizedTheme.layout as unknown as Prisma.InputJsonValue,
+        appearance: normalizedTheme.appearance as unknown as Prisma.InputJsonValue,
+      },
+    });
+    await tx.websitePage.createMany({
+      data: selectedPages.map((page, index) => ({
+        id: randomUUID(),
+        schoolId: school.id,
+        websiteId: website.id,
+        slug: page.slug || "/",
+        title: page.title,
+        kind: page.kind,
+        pageType: page.pageType,
+        layout: page.layout,
+        sortOrder: index,
+        status: "DRAFT" as const,
+        content: {
+          version: 1,
+          sections: page.sections.map((section) => ({ ...section, id: randomUUID() })),
+        } as unknown as Prisma.InputJsonValue,
+        seoTitle: page.seoTitleSuffix,
+        seoDescription: page.seoDescription,
+      })),
+    });
+
+    const selectedPaths = new Set(selectedPages.map((page) => page.slug ? `/${page.slug}` : "/"));
+    const visibleNavigation = template.navigation.flatMap((item) => {
+      const children = item.children?.filter((child) => child.kind !== "internal" || selectedPaths.has(child.href));
+      if (item.kind === "internal" && !selectedPaths.has(item.href) && !children?.length) return [];
+      return [{ ...item, ...(item.children ? { children: children ?? [] } : {}) }];
+    });
+    await tx.websiteNavigation.create({
+      data: {
+        id: randomUUID(),
+        schoolId: school.id,
+        websiteId: website.id,
+        menuKey: "main",
+        items: visibleNavigation as unknown as Prisma.InputJsonValue,
+      },
+    });
+    await writePlatformAuditEvent(
+      tx,
+      { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! },
+      {
+        action: "website.created",
+        entityType: "Website",
+        entityId: website.id,
+        metadata: {
+          schoolId: school.id,
+          templateKey: template.key,
+          templateVersion: template.version,
+          selectedPageCount: selectedPages.length,
+          variationKey: variation?.key ?? null,
+          publicationStatus: "UNPUBLISHED",
+        },
+      },
+    );
+    return { ...website, pageCount: selectedPages.length, publicationStatus: "UNPUBLISHED" as const };
   }, { maxWait: 15_000, timeout: 30_000 });
 }
 
@@ -336,6 +577,7 @@ export async function applyPlatformWebsiteTemplate(
       where: { schoolId: website.schoolId },
       select: { id: true, slug: true },
     });
+    const safeTemplatePages = buildTemplatePagesForWebsite(template.key, website.name);
     const existingBySlug = new Map(
       existingPages.map((p) => [normalizePageSlug(p.slug).slug, p.id]),
     );
@@ -344,8 +586,8 @@ export async function applyPlatformWebsiteTemplate(
     let updatedCount = 0;
     let preservedCount = 0;
 
-    for (let i = 0; i < template.pages.length; i += 1) {
-      const page = template.pages[i]!;
+    for (let i = 0; i < safeTemplatePages.length; i += 1) {
+      const page = safeTemplatePages[i]!;
       const existingId = existingBySlug.get(normalizePageSlug(page.slug).slug);
       const contentPayload = {
         version: 1,

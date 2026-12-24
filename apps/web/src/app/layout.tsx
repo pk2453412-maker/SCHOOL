@@ -7,9 +7,7 @@ import "@/styles/globals.css";
 export const metadata: Metadata = {
   title: "Arclivo School Cloud",
   description: "A shared, multi-tenant foundation for modern school operations.",
-  manifest: "/manifest.webmanifest",
   icons: { icon: "/arclivo.svg", apple: "/arclivo.svg" },
-  appleWebApp: { capable: true, title: "Arclivo", statusBarStyle: "default" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

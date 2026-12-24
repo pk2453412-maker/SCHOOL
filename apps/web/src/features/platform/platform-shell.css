@@ -1,0 +1,42 @@
+.company-shell {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #fff;
+  --card-foreground: #0f172a;
+  --popover: #fff;
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-foreground: #fff;
+  --muted: #f1f5f9;
+  --muted-foreground: #52637b;
+  --border: #e2e8f0;
+  --ring: #2563eb;
+  --chart-1: #2563eb;
+  --chart-2: #0e7490;
+  --chart-3: #d97706;
+  --chart-4: #16a34a;
+  --chart-5: #dc2626;
+}
+
+.dark .company-shell {
+  --background: #0b1220;
+  --foreground: #e2e8f0;
+  --card: #111b2e;
+  --card-foreground: #e2e8f0;
+  --popover: #152038;
+  --popover-foreground: #e2e8f0;
+  --primary: #93c5fd;
+  --primary-foreground: #0f172a;
+  --muted: #19263c;
+  --muted-foreground: #a5b4c8;
+  --border: #293852;
+  --ring: #93c5fd;
+  --chart-1: #60a5fa;
+  --chart-2: #67e8f9;
+  --chart-3: #fbbf24;
+  --chart-4: #4ade80;
+  --chart-5: #fb7185;
+}
+
+.company-shell summary::-webkit-details-marker { display: none; }
+.company-shell :focus-visible { outline-color: var(--ring); }

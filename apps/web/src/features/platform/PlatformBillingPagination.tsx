@@ -11,6 +11,12 @@ export function PlatformBillingPagination({
   pageSize: number;
   total: number;
 }) {
+  const href = (number: number) => {
+    const [path, search] = basePath.split("?");
+    const params = new URLSearchParams(search);
+    params.set("page", String(number));
+    return path + "?" + params;
+  };
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const first = total === 0 ? 0 : page * pageSize + 1;
   const last = Math.min((page + 1) * pageSize, total);
@@ -25,7 +31,7 @@ export function PlatformBillingPagination({
         <Link
           aria-disabled={page <= 0}
           className={`${linkClass}${page <= 0 ? " pointer-events-none opacity-50" : ""}`}
-          href={`${basePath}?page=${Math.max(0, page - 1)}`}
+          href={href(Math.max(0, page - 1))}
           tabIndex={page <= 0 ? -1 : undefined}
         >
           Previous
@@ -36,7 +42,7 @@ export function PlatformBillingPagination({
         <Link
           aria-disabled={page + 1 >= totalPages}
           className={`${linkClass}${page + 1 >= totalPages ? " pointer-events-none opacity-50" : ""}`}
-          href={`${basePath}?page=${Math.min(page + 1, totalPages - 1)}`}
+          href={href(Math.min(page + 1, totalPages - 1))}
           tabIndex={page + 1 >= totalPages ? -1 : undefined}
         >
           Next

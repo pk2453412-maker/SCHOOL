@@ -7,6 +7,7 @@ import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
 import { z } from "zod";
 import { evaluateAuthorization } from "../engine/policy-evaluator";
+import { activePlatformRoleKeys } from "../registry/role-registry";
 import { getPermissionDefinition } from "../registry/permission-registry";
 import type {
   AuthorizationDecision,
@@ -65,8 +66,9 @@ async function loadPlatformSnapshot(
     where: {
       membershipId: input.platformMembershipId,
       status: "ACTIVE",
+      revokedAt: null,
       OR: [{ expiresAt: null }, { expiresAt: { gt: input.now } }],
-      role: { is: { context: "PLATFORM", schoolId: null, isActive: true, archivedAt: null } },
+      role: { is: { context: "PLATFORM", schoolId: null, key: { in: [...activePlatformRoleKeys] }, isSystem: true, isActive: true, archivedAt: null } },
     },
     select: {
       role: {
@@ -139,7 +141,7 @@ async function readPlatformSnapshot(
   if (!redis) return loadPlatformSnapshot(transaction, input);
   const key = authorizationCacheKey({
     environment: getServerEnv().NODE_ENV,
-    contextId: "platform",
+    contextId: "platform-company-roles",
     membershipId: input.platformMembershipId,
     policyVersion: input.policyVersion,
   });

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T18:28:46.507Z",
+  "generatedAt": "2026-12-24T07:06:10.715Z",
   "source": "packages/permissions/src/registry/role-registry.ts",
   "roles": [
     {
       "key": "SUPER_ADMIN",
-      "displayName": "Super Admin",
+      "displayName": "Admin",
       "context": "PLATFORM",
       "permissions": [
         {
@@ -13,11 +13,111 @@
           "scope": "DEFAULT"
         },
         {
+          "permission": "platform.dashboard.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.search.use",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.notifications.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.activity.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.activity.export",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.billing.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.billing.payments.approve",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.knowledge_base.update",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.knowledge_base.create",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.knowledge_base.publish",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.support.create",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.support.internal_note",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.support.escalate",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.support.view_analytics",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.incidents.publish",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.operations.manage_alerts",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.automation.view",
+          "scope": "DEFAULT"
+        },
+        {
           "permission": "platform.schools.view",
           "scope": "DEFAULT"
         },
         {
+          "permission": "platform.schools.reports.export",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.schools.owners.view",
+          "scope": "DEFAULT"
+        },
+        {
           "permission": "platform.schools.create",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.schools.manage",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.schools.onboarding.manage",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.schools.features.manage",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.schools.archive",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.schools.documents.manage",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.subscriptions.trials.manage",
           "scope": "DEFAULT"
         },
         {
@@ -46,6 +146,10 @@
         },
         {
           "permission": "platform.roles.assign",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.roles.assign_admin",
           "scope": "DEFAULT"
         },
         {
@@ -201,6 +305,10 @@
           "scope": "DEFAULT"
         },
         {
+          "permission": "platform.billing.payment_links.manage",
+          "scope": "DEFAULT"
+        },
+        {
           "permission": "platform.billing.refunds.request",
           "scope": "DEFAULT"
         },
@@ -257,7 +365,27 @@
           "scope": "DEFAULT"
         },
         {
+          "permission": "platform.operations.view_logs",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.operations.view_backups",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.operations.manage_alerts",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.operations.retry_jobs",
+          "scope": "DEFAULT"
+        },
+        {
           "permission": "platform.incidents.manage",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "platform.maintenance.manage",
           "scope": "DEFAULT"
         },
         {
@@ -459,153 +587,8 @@
       ]
     },
     {
-      "key": "PLATFORM_ADMIN",
-      "displayName": "Platform Admin",
-      "context": "PLATFORM",
-      "permissions": [
-        {
-          "permission": "platform.roles.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.schools.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.branches.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.employees.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.domains.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.subscriptions.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.plans.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.system.health",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.support.manage",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.mobile.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.mobile_apps.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.mobile_apps.analytics.view",
-          "scope": "DEFAULT"
-        }
-      ]
-    },
-    {
-      "key": "WEBSITE_DESIGNER",
-      "displayName": "Website Designer",
-      "context": "PLATFORM",
-      "permissions": [
-        {
-          "permission": "platform.website_projects.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.website_projects.edit",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.website_templates.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.manage",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.edit_design",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.edit_content",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.manage_saved_sections",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.preview",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.manage_seo",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.manage_redirects",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.view_analytics",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.websites.templates.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.marketing.content.create",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.marketing.content.edit",
-          "scope": "DEFAULT"
-        }
-      ]
-    },
-    {
-      "key": "SUPPORT_EXECUTIVE",
-      "displayName": "Support Executive",
-      "context": "PLATFORM",
-      "permissions": [
-        {
-          "permission": "platform.support_tickets.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.support_tickets.update",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.support_tickets.close",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.support.grant_access",
-          "scope": "DEFAULT"
-        }
-      ]
-    },
-    {
       "key": "SALES_EXECUTIVE",
-      "displayName": "Sales Executive",
+      "displayName": "Sales Partner",
       "context": "PLATFORM",
       "permissions": [
         {
@@ -647,65 +630,66 @@
       ]
     },
     {
-      "key": "BILLING_MANAGER",
-      "displayName": "Billing Manager",
-      "context": "PLATFORM",
-      "permissions": [
-        {
-          "permission": "platform.subscriptions.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.subscriptions.manage",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.manage",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.invoices.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.invoices.issue",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.payments.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.payments.record",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.refunds.request",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.plans.view",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.refund",
-          "scope": "DEFAULT"
-        },
-        {
-          "permission": "platform.billing.adjust",
-          "scope": "DEFAULT"
-        }
-      ]
-    },
-    {
       "key": "SCHOOL_OWNER",
       "displayName": "School Owner",
       "context": "SCHOOL",
       "permissions": [
+        {
+          "permission": "hostel.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_rooms",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.assign_beds",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_residents",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.mark_attendance",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_assignments",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_mess",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_operations",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_inventory",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_complaints",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_sensitive",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.communicate",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.view_fees",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.export",
+          "scope": "DEFAULT"
+        },
         {
           "permission": "school.dashboard.view",
           "scope": "DEFAULT"
@@ -2634,6 +2618,62 @@
       "context": "SCHOOL",
       "permissions": [
         {
+          "permission": "hostel.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_rooms",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.assign_beds",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_residents",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.mark_attendance",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_assignments",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_mess",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_operations",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_inventory",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_complaints",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_sensitive",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.communicate",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.view_fees",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.export",
+          "scope": "DEFAULT"
+        },
+        {
           "permission": "school.self_service_requests.view",
           "scope": "DEFAULT"
         },
@@ -4352,6 +4392,62 @@
       "displayName": "Branch Admin",
       "context": "SCHOOL",
       "permissions": [
+        {
+          "permission": "hostel.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_rooms",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.assign_beds",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_residents",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.mark_attendance",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_assignments",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_mess",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_operations",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_inventory",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_complaints",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_sensitive",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.communicate",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.view_fees",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.export",
+          "scope": "DEFAULT"
+        },
         {
           "permission": "school.dashboard.view",
           "scope": "DEFAULT"
@@ -8477,6 +8573,10 @@
           "scope": "DEFAULT"
         },
         {
+          "permission": "transport.track",
+          "scope": "DEFAULT"
+        },
+        {
           "permission": "transport.export",
           "scope": "DEFAULT"
         }
@@ -8493,6 +8593,30 @@
         },
         {
           "permission": "school.notifications.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "school.notifications.manage_preferences",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "school.communication.preferences.manage",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "attendance.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.apply",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.cancel",
           "scope": "DEFAULT"
         },
         {
@@ -8516,6 +8640,30 @@
         },
         {
           "permission": "school.notifications.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "school.notifications.manage_preferences",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "school.communication.preferences.manage",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "attendance.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.apply",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.cancel",
           "scope": "DEFAULT"
         },
         {
@@ -8562,7 +8710,39 @@
           "scope": "DEFAULT"
         },
         {
+          "permission": "school.communication.preferences.manage",
+          "scope": "DEFAULT"
+        },
+        {
           "permission": "school.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "attendance.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.apply",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "leave.cancel",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "visitors.view",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "visitors.create",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "visitors.update",
           "scope": "DEFAULT"
         },
         {
@@ -8587,6 +8767,34 @@
         },
         {
           "permission": "hostel.export",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_mess",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_operations",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_inventory",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_complaints",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.manage_sensitive",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.communicate",
+          "scope": "DEFAULT"
+        },
+        {
+          "permission": "hostel.view_fees",
           "scope": "DEFAULT"
         }
       ]

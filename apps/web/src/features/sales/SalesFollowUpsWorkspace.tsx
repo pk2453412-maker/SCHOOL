@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -53,10 +53,10 @@ interface FollowUpItem {
     id: string;
     referenceCode: string;
     schoolName: string;
-    contactName: string;
+    contactName: string | null;
     status: string;
     phone: string;
-    email: string;
+    email: string | null;
   };
   prospect: { id: string; referenceCode: string; stage: string } | null;
 }
@@ -76,7 +76,7 @@ interface FollowUpsResponse {
 interface LeadOption {
   id: string;
   schoolName: string;
-  contactName: string;
+  contactName: string | null;
 }
 
 export function SalesFollowUpsWorkspace() {
@@ -128,7 +128,9 @@ export function SalesFollowUpsWorkspace() {
   }, [priority, q]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   async function openCreateModal() {
@@ -270,7 +272,7 @@ export function SalesFollowUpsWorkspace() {
                   <Link href={`/admin/sales/leads/${task.lead.id}`} className="font-medium text-primary hover:underline">
                     {task.lead.schoolName}
                   </Link>{" "}
-                  ({task.lead.contactName}) · Due: {formatSalesDateTime(task.dueAt)}
+                  ({task.lead.contactName || "Contact not added"}) · Due: {formatSalesDateTime(task.dueAt)}
                   {task.prospect ? (
                     <>
                       {" · "}
@@ -468,7 +470,7 @@ export function SalesFollowUpsWorkspace() {
               <NativeSelect id="cf-lead" required value={createForm.leadId} onChange={(e) => setCreateForm({ ...createForm, leadId: e.target.value })}>
                 <option value="">Select lead...</option>
                 {leadOptions.map((l) => (
-                  <option key={l.id} value={l.id}>{l.schoolName} ({l.contactName})</option>
+                  <option key={l.id} value={l.id}>{l.schoolName} ({l.contactName || "Contact not added"})</option>
                 ))}
               </NativeSelect>
             </div>

@@ -477,9 +477,14 @@ export async function discoverRoutes(cwd = root) {
 export async function discoverRoleRegistry(cwd = root) {
   const sourcePath = resolve(cwd, "packages", "permissions", "src", "registry", "role-registry.ts");
   const source = await readFile(sourcePath, "utf8");
+  const roleAliases = new Map(
+    [...source.matchAll(/(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*"([^"]+)"/g)].map((match) => [match[1], match[2]]),
+  );
   const roles = [];
-  const rolePattern = /role\("([^"]+)",\s*"([^"]+)",\s*"(PLATFORM|SCHOOL)",\s*\[/g;
+  const rolePattern = /role\(\s*(?:"([^"]+)"|([A-Za-z_$][\w$]*))\s*,\s*"([^"]+)"\s*,\s*"(PLATFORM|SCHOOL)"\s*,\s*\[/g;
   for (const match of source.matchAll(rolePattern)) {
+    const key = match[1] ?? roleAliases.get(match[2]);
+    if (!key) continue;
     const start = match.index + match[0].length;
     let cursor = start;
     let depth = 1;
@@ -502,7 +507,7 @@ export async function discoverRoleRegistry(cwd = root) {
       permission: grant[1],
       scope: grant[2] ?? "DEFAULT",
     }));
-    roles.push({ key: match[1], displayName: match[2], context: match[3], grants });
+    roles.push({ key, displayName: match[3], context: match[4], grants });
   }
   return roles;
 }

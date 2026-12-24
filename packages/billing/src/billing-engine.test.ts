@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateDiscount } from "./discounts";
 import { calculateInvoiceDraftTotals } from "./invoice-calculation";
 import { calculateProration } from "./proration";
+import { calculateCollectedCommission, calculateRefundCommissionAdjustment } from "./commission-foundation";
 import { getRefundableBalance, validateRefundAmount } from "./refunds";
 import {
   calculateArrByCurrency,
@@ -145,6 +146,51 @@ describe("subscription proration", () => {
       effectiveAt,
       periodEndExclusive,
     })).toMatchObject({ chargeMinor: 0n, creditMinor: 5_000n });
+  });
+});
+
+describe("sales partner commission foundation", () => {
+  it("calculates first collection and renewal commission from actually collected eligible revenue", () => {
+    expect(calculateCollectedCommission({
+      eligibleInvoiceMinor: 3_000_000n,
+      invoiceTotalMinor: 3_000_000n,
+      collectedBeforeMinor: 0n,
+      collectedNowMinor: 3_000_000n,
+      eligiblePreviouslyRecordedMinor: 0n,
+      rateBasisPoints: 2_000,
+    })).toEqual({ eligibleBasisMinor: 3_000_000n, commissionMinor: 600_000n });
+    expect(calculateCollectedCommission({
+      eligibleInvoiceMinor: 3_000_000n,
+      invoiceTotalMinor: 3_000_000n,
+      collectedBeforeMinor: 0n,
+      collectedNowMinor: 3_000_000n,
+      eligiblePreviouslyRecordedMinor: 0n,
+      rateBasisPoints: 1_000,
+    })).toEqual({ eligibleBasisMinor: 3_000_000n, commissionMinor: 300_000n });
+  });
+
+  it("allocates installments without renewal reclassification and records refundable commission adjustments", () => {
+    const first = calculateCollectedCommission({
+      eligibleInvoiceMinor: 3_000_000n, invoiceTotalMinor: 3_000_000n,
+      collectedBeforeMinor: 0n, collectedNowMinor: 1_000_000n,
+      eligiblePreviouslyRecordedMinor: 0n, rateBasisPoints: 2_000,
+    });
+    const second = calculateCollectedCommission({
+      eligibleInvoiceMinor: 3_000_000n, invoiceTotalMinor: 3_000_000n,
+      collectedBeforeMinor: 1_000_000n, collectedNowMinor: 1_500_000n,
+      eligiblePreviouslyRecordedMinor: first.eligibleBasisMinor, rateBasisPoints: 2_000,
+    });
+    expect(first.commissionMinor + second.commissionMinor).toBe(500_000n);
+    expect(calculateCollectedCommission({
+      eligibleInvoiceMinor: 3_000_000n, invoiceTotalMinor: 3_000_000n,
+      collectedBeforeMinor: 2_500_000n, collectedNowMinor: 500_000n,
+      eligiblePreviouslyRecordedMinor: first.eligibleBasisMinor + second.eligibleBasisMinor,
+      rateBasisPoints: 2_000,
+    }).eligibleBasisMinor).toBe(500_000n);
+    expect(calculateRefundCommissionAdjustment({
+      eligibleInvoiceMinor: 3_000_000n, invoiceTotalMinor: 3_000_000n,
+      refundedBeforeMinor: 0n, refundNowMinor: 500_000n, rateBasisPoints: 2_000,
+    })).toEqual({ eligibleBasisMinor: 500_000n, commissionAdjustmentMinor: 100_000n });
   });
 });
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient } from "../../../database/generated/client/client";
@@ -136,6 +136,21 @@ export async function acceptSchoolInvitation(input: unknown): Promise<{
       });
     });
     return { activated: true, userId: verification.userId };
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+export async function acceptCompanySchoolInvitation(token: string, existingUserId: string | null, password?: string) {
+  const tokenHash = createHash("sha256").update(z.string().regex(/^[A-Za-z0-9_-]{43}$/).parse(token)).digest("hex");
+  if (!existingUserId && password) validatePasswordStrength(password);
+  const passwordHash = !existingUserId && password ? await hashPassword(password) : null;
+  const prisma = getAuthPrisma();
+  try {
+    const [result] = await prisma.$queryRaw<Array<{ result: string }>>`
+      SELECT public.accept_company_school_invitation(${tokenHash}, ${existingUserId}::uuid, ${passwordHash}) AS result
+    `;
+    return result?.result ?? "UNAVAILABLE";
   } finally {
     await prisma.$disconnect();
   }

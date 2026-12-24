@@ -23,9 +23,13 @@ function isPrivateIpv4Hostname(hostname: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
-  // Preserve validated PWA and mobile portal fields only.
-  if (request.nextUrl.pathname === "/login" && request.nextUrl.search) {
-    const login = new URL("/login", request.url);
+  const loginPath = request.nextUrl.pathname;
+  if (["/login", "/admin-login", "/partner-login"].includes(loginPath) && request.nextUrl.search) {
+    if (loginPath !== "/login") {
+      return NextResponse.redirect(new URL(loginPath, request.url), 307);
+    }
+    // Preserve validated PWA and mobile portal fields only.
+    const login = new URL(loginPath, request.url);
     const schoolCodes = request.nextUrl.searchParams.getAll("schoolCode");
     if (schoolCodes.length === 1 && /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(schoolCodes[0]!)) {
       login.searchParams.set("schoolCode", schoolCodes[0]!);
@@ -71,6 +75,7 @@ export async function proxy(request: NextRequest) {
   if (resolvedPlatformCategory !== "UNKNOWN_HOST") {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("x-arclivo-host-category", resolvedPlatformCategory);
+    requestHeaders.set("x-arclivo-pathname", request.nextUrl.pathname);
     requestHeaders.delete("x-arclivo-public-hostname");
     requestHeaders.delete("x-arclivo-public-school-id");
     requestHeaders.delete("x-arclivo-public-school-slug");

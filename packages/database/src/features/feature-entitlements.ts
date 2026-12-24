@@ -4,7 +4,6 @@ import type { TenantContext } from "../tenant/tenant-context";
 import { assertCurrentTenantContext } from "../tenant/tenant-validation";
 
 const activeEntitlementSubscriptionStatuses = new Set([
-  "TRIALING",
   "PENDING_PAYMENT",
   "ACTIVE",
   "PAST_DUE",
@@ -26,16 +25,19 @@ export async function getSchoolFeatureEntitlements(
   });
   const subscription = await transaction.schoolSubscription.findFirst({
     where: { schoolId: context.schoolId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
       status: true,
+      currentPeriodStart: true,
+      trialEndsAt: true,
       planVersion: { select: { configuration: true } },
     },
   });
   const enabledByFeatureId = new Map(overrides.map((override) => [override.featureId, override.enabled]));
-  const hasActiveSubscription = Boolean(
-    subscription && activeEntitlementSubscriptionStatuses.has(subscription.status),
-  );
+  const now = new Date();
+  const hasActiveSubscription = subscription?.status === "TRIALING"
+    ? subscription.currentPeriodStart <= now && !!subscription.trialEndsAt && subscription.trialEndsAt > now
+    : !!subscription && activeEntitlementSubscriptionStatuses.has(subscription.status);
   const rawConfig = subscription?.planVersion?.configuration as
     | { features?: unknown }
     | null
@@ -46,8 +48,10 @@ export async function getSchoolFeatureEntitlements(
       : [],
   );
 
+  const expiredTrial = !!subscription?.trialEndsAt && (subscription.status === "EXPIRED" || subscription.status === "TRIALING" && !hasActiveSubscription);
   return definitions.map((definition) => {
-    const override = enabledByFeatureId.get(definition.id);
+    const configuredOverride = enabledByFeatureId.get(definition.id);
+    const override = expiredTrial && configuredOverride && !definition.defaultEnabled ? undefined : configuredOverride;
     const enabled =
       override !== undefined
         ? override

@@ -160,6 +160,23 @@ export function PricingConfiguratorPage({ catalog }: { catalog: PublicPlanCatalo
       const total = raw > minCharge ? raw : minCharge;
       return formatMinorUnits(plan.pricing.currency, total.toString());
     }
+    if (plan.pricing.model === "TIERED") {
+      let monthly = 0n;
+      let previous = 0;
+      let selected = false;
+      for (const tier of plan.pricing.tiers) {
+        const limit = tier.upTo;
+        const price = BigInt(tier.monthlyMinor);
+        if (plan.pricing.method === "GRADUATED") {
+          monthly += price * BigInt(Math.max(0, Math.min(students, limit ?? students) - previous));
+        } else if (!selected && students > 0 && (limit === null || students <= limit)) {
+          monthly = plan.pricing.method === "VOLUME" ? price * BigInt(students) : price;
+          selected = true;
+        }
+        if (limit !== null) previous = limit;
+      }
+      return formatMinorUnits(plan.pricing.currency, monthly.toString());
+    }
     return null;
   }, [recommendation, billingPref, students]);
 

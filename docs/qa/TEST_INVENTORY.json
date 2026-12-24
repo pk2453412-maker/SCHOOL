@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T18:28:46.507Z",
+  "generatedAt": "2026-12-24T07:06:10.715Z",
   "totals": {
-    "files": 217,
-    "vitest": 198,
+    "files": 260,
+    "vitest": 241,
     "playwright": 2,
     "cdpCustomHarness": 16,
     "unresolvedFramework": 0,
@@ -71,6 +71,46 @@
       "skippedTests": false
     },
     {
+      "file": "apps/mobile/tests/accountant-workflows.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/accountant-workspace.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/hr-phase2-calculations.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/hr-workflows.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/hr-workspace.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/mobile/tests/mobile-api-auth-machine.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
@@ -80,6 +120,14 @@
     },
     {
       "file": "apps/mobile/tests/mobile-auth-session.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/mobile-branded-startup.test.tsx",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -207,6 +255,126 @@
       "skippedTests": false
     },
     {
+      "file": "apps/mobile/tests/phase01-12-role-foundation.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase02-school-owner.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase03-school-admin.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase04-school-admin.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase05-branch-admin.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase06-principal.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase07-vice-principal.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase08-academic-coordinator.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase09-receptionist.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase10-e2e-workflows.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase10-responsive.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase10-transport-manager.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase11-driver-workspace.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase11-e2e-workflows.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/mobile/tests/phase11-responsive.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/mobile/tests/visual/capture-screens.test.tsx",
       "framework": "Vitest",
       "testType": "UNIT",
@@ -309,7 +477,23 @@
       "skippedTests": false
     },
     {
+      "file": "apps/web/src/features/operations/HostelWardenWorkspace.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/web/src/features/platform/school-provisioning-wizard.test.tsx",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/features/sales/partner-return-path.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -477,6 +661,22 @@
       "skippedTests": false
     },
     {
+      "file": "apps/web/src/features/self-service/TeacherWorkspaceNavigation.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/features/teacher-portal/TeacherPortalV1.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "apps/web/src/server/lms/lms-auth.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
@@ -494,6 +694,22 @@
     },
     {
       "file": "apps/web/src/server/marketing/platform-status.service.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/marketing/sales-partner-quick-lead.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/marketing/sales-partner-support.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -526,6 +742,14 @@
     },
     {
       "file": "apps/web/src/server/platform/backup-readiness.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/platform/company-reconciliation-parser.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -606,6 +830,14 @@
     },
     {
       "file": "apps/web/src/server/qa/visual/qa-visual.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "apps/web/src/server/school/school-billing-gateway.service.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -725,6 +957,14 @@
     },
     {
       "file": "packages/billing/src/billing-engine.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/billing/src/commission-foundation.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -1094,7 +1334,63 @@
       "skippedTests": false
     },
     {
+      "file": "packages/operations/tests/driver-phase11.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/operations/tests/driver-reconciliation.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/operations/tests/driver-workflow.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/operations/tests/hostel-phase12.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/operations/tests/hostel-workspace.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
       "file": "packages/operations/tests/operations-core.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/operations/tests/transport-phase10-complete.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "packages/operations/tests/transport-phase10.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
       "requiredEnvironmentVariables": [],
@@ -1801,6 +2097,54 @@
       "file": "tests/phase26/workflow-builder-templates.test.ts",
       "framework": "Vitest",
       "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "tests/qa/driver-workflow.service.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "tests/qa/hr-phase3-pdf-artifacts.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "tests/qa/phase10-transport-backend.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "tests/qa/phase11-driver-backend.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "tests/qa/phase12-hostel-backend.test.ts",
+      "framework": "Vitest",
+      "testType": "UNIT",
+      "requiredEnvironmentVariables": [],
+      "latestResult": "NOT_RUN_IN_BASELINE",
+      "skippedTests": false
+    },
+    {
+      "file": "tests/qa/phase12-hostel-permissions.test.ts",
+      "framework": "Vitest",
+      "testType": "PERMISSION",
       "requiredEnvironmentVariables": [],
       "latestResult": "NOT_RUN_IN_BASELINE",
       "skippedTests": false

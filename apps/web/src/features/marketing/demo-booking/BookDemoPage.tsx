@@ -75,6 +75,7 @@ export function BookDemoPage() {
       utmMedium: searchParams?.get("utm_medium")?.trim() || "",
       utmCampaign: searchParams?.get("utm_campaign")?.trim() || "",
       utmContent: searchParams?.get("utm_content")?.trim() || "",
+      partnerReferralCode: /^[A-Za-z0-9-]{4,24}$/.test(searchParams?.get("ref")?.trim() ?? "") ? searchParams?.get("ref")?.trim() : "",
     };
   }, [searchParams]);
 
@@ -139,6 +140,7 @@ export function BookDemoPage() {
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         leadSource: initialContext.source,
         sourcePage: "/book-demo",
+        ...(initialContext.partnerReferralCode ? { partnerReferralCode: initialContext.partnerReferralCode } : {}),
         ...(initialContext.utmSource ? { utmSource: initialContext.utmSource } : {}),
         ...(initialContext.utmMedium ? { utmMedium: initialContext.utmMedium } : {}),
         ...(initialContext.utmCampaign ? { utmCampaign: initialContext.utmCampaign } : {}),

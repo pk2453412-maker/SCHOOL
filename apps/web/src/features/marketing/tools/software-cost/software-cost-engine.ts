@@ -93,6 +93,23 @@ export function evaluateSoftwareCostFromCatalog(
       : 0n;
     const boundedMonthly = monthly > floor ? monthly : floor;
     recurringChargeMinor = (boundedMonthly * multiplier).toString();
+  } else if (matchedPlan.pricing.model === "TIERED") {
+    currency = matchedPlan.pricing.currency;
+    let monthly = 0n;
+    let previous = 0;
+    let selected = false;
+    for (const tier of matchedPlan.pricing.tiers) {
+      const limit = tier.upTo;
+      const price = BigInt(tier.monthlyMinor);
+      if (matchedPlan.pricing.method === "GRADUATED") {
+        monthly += price * BigInt(Math.max(0, Math.min(students, limit ?? students) - previous));
+      } else if (!selected && students > 0 && (limit === null || students <= limit)) {
+        monthly = matchedPlan.pricing.method === "VOLUME" ? price * BigInt(students) : price;
+        selected = true;
+      }
+      if (limit !== null) previous = limit;
+    }
+    recurringChargeMinor = (monthly * multiplier).toString();
   } else {
     currency = matchedPlan.pricing.currency;
     const baseRaw =

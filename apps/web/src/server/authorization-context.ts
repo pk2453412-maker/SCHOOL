@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import {
   getAuthSessionFromBearerToken,
@@ -76,7 +77,7 @@ export async function getVerifiedSchoolActorWithSession(): Promise<{
   };
 }
 
-export async function getVerifiedPlatformActor(): Promise<VerifiedPlatformActor | null> {
+export const getVerifiedPlatformActor = cache(async (): Promise<VerifiedPlatformActor | null> => {
   const verified = await getVerifiedRequestSession();
   const session = verified?.session;
   if (!session?.platformMembershipId || session.schoolId || session.membershipId) return null;
@@ -85,4 +86,4 @@ export async function getVerifiedPlatformActor(): Promise<VerifiedPlatformActor 
     platformMembershipId: session.platformMembershipId,
     twoFactorVerifiedAt: session.twoFactorVerifiedAt,
   };
-}
+});

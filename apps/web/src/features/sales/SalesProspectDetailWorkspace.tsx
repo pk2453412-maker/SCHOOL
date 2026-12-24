@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -52,8 +52,8 @@ interface ProspectDetailResponse {
       id: string;
       referenceCode: string;
       city: string;
-      stateProvince: string;
-      contactRole: string;
+      stateProvince: string | null;
+      contactRole: string | null;
       schoolType: string | null;
       status: string;
       activities: Array<{
@@ -126,7 +126,9 @@ export function SalesProspectDetailWorkspace({ prospectId }: { prospectId: strin
   }, [prospectId]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   if (loading && !data) return <PageSkeleton />;
@@ -219,7 +221,7 @@ export function SalesProspectDetailWorkspace({ prospectId }: { prospectId: strin
             <div>
               <p className="text-xs text-muted-foreground">Primary contact</p>
               <p className="font-medium">{prospect.contactName}</p>
-              <p className="text-xs text-muted-foreground">{prospect.lead.contactRole}</p>
+              {prospect.lead.contactRole && <p className="text-xs text-muted-foreground">{prospect.lead.contactRole}</p>}
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Email &amp; phone</p>
@@ -228,7 +230,7 @@ export function SalesProspectDetailWorkspace({ prospectId }: { prospectId: strin
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Location &amp; type</p>
-              <p>{prospect.lead.city}, {prospect.lead.stateProvince}</p>
+              <p>{[prospect.lead.city, prospect.lead.stateProvince].filter(Boolean).join(", ")}</p>
               <p className="text-xs text-muted-foreground">{prospect.lead.schoolType ?? "School"}</p>
             </div>
             <div>

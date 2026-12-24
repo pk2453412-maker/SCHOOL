@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
+import { activePlatformRoleKeys, platformAdminRoleKey } from "../registry/role-registry";
 import { z } from "zod";
 import {
   authorizePlatformPermissionInTransaction,
@@ -12,7 +13,7 @@ import {
 const reasonSchema = z.string().trim().min(5).max(500);
 const assignmentInputSchema = z.object({
   targetMembershipId: z.uuid(),
-  roleKey: z.string().trim().min(1).max(80),
+  roleKey: z.enum(activePlatformRoleKeys),
   reason: reasonSchema,
   startsAt: z.coerce.date().optional(),
   expiresAt: z.coerce.date().optional(),
@@ -147,6 +148,7 @@ export async function listPlatformRoles(actor: VerifiedPlatformActor) {
       await requirePlatformPermission(transaction, actor, "platform.roles.view");
       return transaction.role.findMany({
         where: {
+          key: { in: [...activePlatformRoleKeys] },
           context: "PLATFORM",
           schoolId: null,
           isSystem: true,
@@ -301,15 +303,21 @@ export async function assignPlatformRole(
         throw new PlatformRoleManagementError("Platform role is unavailable", "INVALID_ROLE");
       }
 
-      if (role.isProtected) {
+      if (role.isProtected || role.key === platformAdminRoleKey) {
         await requirePlatformPermission(transaction, actor, "platform.roles.manage", parsed.requestId);
+      }
+      if (role.key === platformAdminRoleKey) {
+        await requirePlatformPermission(transaction, actor, "platform.roles.assign_admin", parsed.requestId);
       }
       for (const rolePermission of role.permissions) {
         if (rolePermission.permission.status !== "IMPLEMENTED") continue;
         if (!rolePermission.allowedScopes.includes("PLATFORM")) {
           throw new PlatformRoleManagementError("Role contains an invalid platform scope", "INVALID_ROLE");
         }
-        if (role.isProtected && rolePermission.permission.key.startsWith("platform.roles.")) continue;
+        if (role.key === platformAdminRoleKey) {
+          await requirePlatformPermission(transaction, actor, rolePermission.permission.key, parsed.requestId);
+          continue;
+        }
         const mayDelegate = await canDelegatePlatformPermissionInTransaction(transaction, {
           actor,
           permission: rolePermission.permission.key,
@@ -421,10 +429,6 @@ export async function revokePlatformRole(
             select: {
               key: true,
               isProtected: true,
-              permissions: {
-                where: { permission: { key: "platform.roles.manage", status: "IMPLEMENTED" } },
-                select: { permissionId: true },
-              },
             },
           },
         },
@@ -438,23 +442,27 @@ export async function revokePlatformRole(
       if (assignment.role.isProtected) {
         await requirePlatformPermission(transaction, actor, "platform.roles.manage", parsed.requestId);
       }
-      if (assignment.role.permissions.length > 0) {
+      if (assignment.role.key === platformAdminRoleKey) {
         const activeOwnerCount = await transaction.platformRoleAssignment.count({
           where: {
+            id: { not: assignment.id },
             status: "ACTIVE",
             startsAt: { lte: now },
-            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+            expiresAt: null,
             membership: { status: "ACTIVE", user: { status: "ACTIVE" } },
             role: {
-              permissions: {
-                some: { permission: { key: "platform.roles.manage", status: "IMPLEMENTED" } },
-              },
+              key: platformAdminRoleKey,
+              context: "PLATFORM",
+              schoolId: null,
+              isSystem: true,
+              isActive: true,
+              archivedAt: null,
             },
           },
         });
-        if (activeOwnerCount <= 1) {
+        if (activeOwnerCount === 0) {
           throw new PlatformRoleManagementError(
-            "The final active platform owner cannot be removed",
+            "An active permanent Admin assignment must remain",
             "LAST_PLATFORM_OWNER",
           );
         }

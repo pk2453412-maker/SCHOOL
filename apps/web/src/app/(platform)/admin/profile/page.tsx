@@ -1,3 +1,5 @@
+import { AdminPersonalForm } from "@/features/platform/company-settings-forms";
+import { getCompanyAccountSettings } from "@/server/platform/company-settings.service";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
 import { getEffectivePlatformPermissions } from "@arclivo/permissions/server";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
@@ -15,9 +17,10 @@ export default async function PlatformProfilePage() {
     );
   }
 
-  const [account, grants] = await Promise.all([
+  const [account, grants, personal] = await Promise.all([
     getPlatformAccountDetails(actor),
     getEffectivePlatformPermissions(actor),
+    getCompanyAccountSettings(actor),
   ]);
   const permissionKeys = Array.from(new Set(grants.map((g) => g.permissionKey))).sort();
 
@@ -28,12 +31,17 @@ export default async function PlatformProfilePage() {
         description="Authenticated platform account identity, role assignment, and active permissions."
       />
 
+      <AdminPersonalForm initial={personal.profile} displayName={account.user.displayName} phone={account.user.phone} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Account identity</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
+            {personal.profile?.photoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={personal.profile.photoUrl} alt="Profile photo" width={64} height={64} referrerPolicy="no-referrer" className="size-16 rounded-full object-cover" />
+            )}
             <div>
               <p className="text-xs font-medium text-muted-foreground">Display name</p>
               <p className="mt-0.5 font-medium">{account.user.displayName}</p>
@@ -53,7 +61,7 @@ export default async function PlatformProfilePage() {
               <p className="text-xs font-medium text-muted-foreground">Last login</p>
               <p className="mt-0.5 text-muted-foreground">
                 {account.user.lastLoginAt
-                  ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
+                  ? new Intl.DateTimeFormat(personal.preferences?.language === "hi" ? "hi-IN" : "en-IN", { dateStyle: personal.preferences?.dateFormat ?? "medium", timeStyle: "short", timeZone: personal.preferences?.timezone ?? "UTC" }).format(
                       new Date(account.user.lastLoginAt),
                     )
                   : "Current session"}
@@ -77,8 +85,7 @@ export default async function PlatformProfilePage() {
                     className="flex items-center justify-between rounded-md border border-border px-3 py-2"
                   >
                     <div>
-                      <p className="font-medium">{assignment.role.displayName}</p>
-                      <p className="font-mono text-xs text-muted-foreground">{assignment.role.key}</p>
+                      <p className="font-medium">{assignment.role.key === "SUPER_ADMIN" ? "Admin" : "Sales Partner"}</p>
                     </div>
                     <Badge variant="secondary">Active</Badge>
                   </li>

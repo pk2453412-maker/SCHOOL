@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Blocks, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { use, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -213,6 +214,10 @@ export default function LoginPage({
               </Button>
             </form>
           )}
+          <div className="mt-5 flex justify-between gap-3 text-xs text-primary">
+            <Link href="/admin-login">Company Admin</Link>
+            <Link href="/partner-login">Sales Partner</Link>
+          </div>
         </CardContent>
       </Card>
     </main>

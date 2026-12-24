@@ -17,7 +17,7 @@ export default async function SupportMyWorkspacePage() {
             <div className="grid gap-3">{result.items.map((ticket) => (
               <Card key={ticket.id}><CardContent className="flex items-center justify-between p-4">
                 <div><p className="font-medium">{ticket.ticketNumber} · {ticket.subject}</p><p className="text-sm text-muted-foreground">{ticket.school.name}</p></div>
-                <Badge variant={ticket.priority === "URGENT" ? "destructive" : "secondary"}>{ticket.priority} · {ticket.status}</Badge>
+                <Badge variant={ticket.priority === "URGENT" || ticket.priority === "CRITICAL" ? "destructive" : "secondary"}>{ticket.priority} · {ticket.status}</Badge>
               </CardContent></Card>
             ))}</div>
           )}

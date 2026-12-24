@@ -177,7 +177,7 @@ export function buildDemoSchoolSnapshot(slug: string): {
 } {
   const config = demoSchoolConfigs.find((item) => item.slug === slug) ?? demoSchoolConfigs[0]!;
   const template = getWebsiteTemplate(config.templateKey)!;
-  const pages = buildTemplatePagesForWebsite(config.templateKey, config.name);
+  const pages = buildTemplatePagesForWebsite(config.templateKey, config.name, { includeIllustrativeContent: true });
 
   return {
     config,

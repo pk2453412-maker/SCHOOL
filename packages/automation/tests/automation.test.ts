@@ -377,11 +377,10 @@ describe("@arclivo/automation core engine & security invariants", () => {
       }),
     ).rejects.toThrow(/SECURITY_VIOLATION/);
 
-    const okJob = await executeAutomationBackgroundJob("automation.start-execution", {
+    await expect(executeAutomationBackgroundJob("automation.start-execution", {
       schoolId: "11111111-1111-4111-8111-111111111111",
       idempotencyKey: "safe-job-001",
       executionId: "22222222-2222-4222-8222-222222222222",
-    });
-    expect(okJob.handled).toBe(true);
+    })).rejects.toThrow(/No automation runtime handler is registered/);
   });
 });

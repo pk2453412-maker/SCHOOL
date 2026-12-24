@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -54,11 +54,11 @@ interface DemoItem {
     id: string;
     referenceCode: string;
     schoolName: string;
-    contactName: string;
-    email: string;
+    contactName: string | null;
+    email: string | null;
     phone: string;
     city: string;
-    stateProvince: string;
+    stateProvince: string | null;
   };
   prospect: { id: string; referenceCode: string; stage: string } | null;
 }
@@ -74,11 +74,11 @@ interface DemosResponse {
 interface LeadOption {
   id: string;
   schoolName: string;
-  contactName: string;
+  contactName: string | null;
   referenceCode: string;
 }
 
-export function SalesDemosWorkspace() {
+export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?: boolean } = {}) {
   const [data, setData] = useState<DemosResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -91,7 +91,7 @@ export function SalesDemosWorkspace() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
 
-  const [bookOpen, setBookOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(initialCreate);
   const [booking, setBooking] = useState(false);
   const [leadOptions, setLeadOptions] = useState<LeadOption[]>([]);
   const [bookForm, setBookForm] = useState({
@@ -126,25 +126,30 @@ export function SalesDemosWorkspace() {
   }, [demoType, page, pageSize, q, status, viewMode]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
-  async function openBookModal() {
-    setBookOpen(true);
-    if (leadOptions.length === 0) {
+  useEffect(() => {
+    if (!bookOpen) return;
+    let active = true;
+    async function loadLeads() {
       try {
         const res = await salesApiFetch<{ items: LeadOption[] }>(
           "/api/v1/platform/sales/leads?pageSize=50",
         );
+        if (!active) return;
         setLeadOptions(res.items);
-        if (res.items[0] && !bookForm.leadId) {
-          setBookForm((cur) => ({ ...cur, leadId: res.items[0].id }));
-        }
-      } catch {
-        // Handled cleanly inside dialog
+        const firstLead = res.items[0];
+        if (firstLead) setBookForm((current) => current.leadId ? current : { ...current, leadId: firstLead.id });
+      } catch (error) {
+        if (active) setError(error);
       }
     }
-  }
+    void loadLeads();
+    return () => { active = false; };
+  }, [bookOpen]);
 
   async function handleBookDemo(e: FormEvent) {
     e.preventDefault();
@@ -210,7 +215,7 @@ export function SalesDemosWorkspace() {
         enableSorting: false,
         cell: ({ row }) => (
           <div className="text-xs">
-            <p className="text-sm font-medium">{row.original.lead.contactName}</p>
+            <p className="text-sm font-medium">{row.original.lead.contactName || "Contact not added"}</p>
             <p className="text-muted-foreground">{row.original.lead.phone}</p>
           </div>
         ),
@@ -282,7 +287,7 @@ export function SalesDemosWorkspace() {
           Requested slots remain unconfirmed until explicitly confirmed with the institution. No external invitations are transmitted in local mode.
         </p>
         {data?.canBookDemos && (
-          <Button size="sm" onClick={() => void openBookModal()}>
+          <Button size="sm" onClick={() => setBookOpen(true)}>
             <Plus aria-hidden="true" className="mr-1.5 size-4" />
             Book Demo
           </Button>
@@ -460,7 +465,7 @@ export function SalesDemosWorkspace() {
                 <option value="">Select lead...</option>
                 {leadOptions.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.schoolName} ({l.contactName})
+                    {l.schoolName} ({l.contactName || "Contact not added"})
                   </option>
                 ))}
               </NativeSelect>

@@ -779,6 +779,7 @@ enum SupportPriority {
   MEDIUM
   HIGH
   URGENT
+  CRITICAL
 }
 
 enum SupportTicketSource {
@@ -1048,6 +1049,8 @@ model School {
   auditLogs          AuditLog[]
   numberSeries       NumberSeries[]
   provisioningRecord ProvisioningRequest?
+  companyManagement CompanySchoolManagement?
+  companyDocuments CompanySchoolDocument[]
   salesOnboarding    SalesSchoolOnboarding?
   schoolMemberships  SchoolMembership[]
   authSessions       AuthSession[]
@@ -1062,10 +1065,17 @@ model School {
   supportFeedback TicketFeedback[]
   featureRequests FeatureRequest[]
   bugReports BugReport[]
+  platformRestoreRequests PlatformRestoreRequest[]
   subscriptions SchoolSubscription[]
   billingProfile SchoolBillingProfile?
+  companyInvoiceTax CompanySchoolInvoiceTax?
   billingInvoices BillingInvoice[]
   billingPayments BillingPayment[]
+  billingPaymentLinks BillingPaymentLink[]
+  commissionEvents SalesPartnerCommissionEvent[]
+  financialLedgerTransactions FinancialLedgerTransaction[]
+  financialLedgerEntries FinancialLedgerEntry[]
+  partnerWithdrawalAllocations PartnerWithdrawalAllocation[]
   usageCounters UsageCounter[]
   usageReservations UsageReservation[]
   coupons CouponRedemption[]
@@ -1546,6 +1556,11 @@ model School {
   applicationUsageSummaries ApplicationUsageSummary[]
 
   @@map("schools")
+  companySchoolInvitations CompanySchoolAccountInvitation[]
+
+  companySchoolEmails CompanySchoolEmail[]
+
+  originalPartnerAttribution SalesPartnerSchoolAttribution?
 }
 
 model SchoolProfile {
@@ -1721,6 +1736,8 @@ model Branch {
   @@unique([id, schoolId])
   @@index([schoolId, isActive])
   @@map("branches")
+  companySchoolInvitations CompanySchoolAccountInvitation[]
+
 }
 
 model AcademicSession {
@@ -2230,6 +2247,7 @@ model PlatformAnnouncement {
   updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   audiences PlatformAnnouncementAudience[]
+  reads     PlatformAnnouncementRead[]
 
   @@index([status, publishAt, expiresAt])
   @@map("platform_announcements")
@@ -2245,6 +2263,19 @@ model PlatformAnnouncementAudience {
 
   @@unique([announcementId, audienceType, audienceRef])
   @@map("platform_announcement_audiences")
+}
+
+model PlatformAnnouncementRead {
+  membershipId   String   @map("membership_id") @db.Uuid
+  announcementId String   @map("announcement_id") @db.Uuid
+  readAt         DateTime @default(now()) @map("read_at") @db.Timestamptz(3)
+
+  membership   PlatformMembership   @relation(fields: [membershipId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  announcement PlatformAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([membershipId, announcementId])
+  @@index([announcementId])
+  @@map("platform_announcement_reads")
 }
 
 model PlatformIncident {
@@ -2263,6 +2294,7 @@ model PlatformIncident {
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   updates IncidentUpdate[]
+  applicationErrors PlatformApplicationError[]
 
   @@index([status, severity, detectedAt])
   @@map("platform_incidents")
@@ -2361,6 +2393,183 @@ model MaintenanceSchedule {
 
   @@index([status, plannedStart])
   @@map("maintenance_schedules")
+}
+
+model PlatformSystemSetting {
+  key       String   @id @db.VarChar(120)
+  value     Json     @default("{}") @db.JsonB
+  version   Int      @default(1)
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  versions PlatformSystemSettingVersion[]
+
+  @@map("platform_system_settings")
+}
+
+model PlatformSystemSettingVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @db.VarChar(120)
+  version   Int
+  value     Json     @db.JsonB
+  reason    String   @db.VarChar(500)
+  actorId   String   @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  setting PlatformSystemSetting @relation(fields: [key], references: [key], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([key, version])
+  @@index([key, createdAt(sort: Desc)])
+  @@map("platform_system_setting_versions")
+}
+
+model PlatformBackupSchedule {
+  id                  String   @id @default(uuid()) @db.Uuid
+  name                String   @db.VarChar(140)
+  backupType          String   @map("backup_type") @db.VarChar(40)
+  source              String   @db.VarChar(40)
+  destinationRef      String   @map("destination_ref") @db.VarChar(120)
+  frequency           String   @db.VarChar(24)
+  scheduleTime        String   @map("schedule_time") @db.VarChar(5)
+  scheduleExpression  String?  @map("schedule_expression") @db.VarChar(120)
+  timezone            String   @db.VarChar(64)
+  retentionDays       Int      @map("retention_days")
+  compressionEnabled  Boolean  @default(true) @map("compression_enabled")
+  protectedStorage    Boolean  @default(true) @map("protected_storage")
+  failureNotificationEnabled Boolean @default(true) @map("failure_notification_enabled")
+  enabled             Boolean  @default(false)
+  verificationRequired Boolean @default(true) @map("verification_required")
+  createdBy           String   @map("created_by") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  records PlatformBackupRecord[]
+
+  @@index([enabled, frequency, scheduleTime])
+  @@map("platform_backup_schedules")
+}
+
+model PlatformBackupRecord {
+  id                    String   @id @default(uuid()) @db.Uuid
+  scheduleId            String?  @map("schedule_id") @db.Uuid
+  scheduledKey          String?  @unique @map("scheduled_key") @db.VarChar(180)
+  backupType            String   @map("backup_type") @db.VarChar(40)
+  status                String   @db.VarChar(32)
+  storageReference      String?  @map("storage_reference") @db.VarChar(500)
+  sizeBytes             BigInt?  @map("size_bytes")
+  checksumSha256        String?  @map("checksum_sha256") @db.Char(64)
+  manifest              Json?    @db.JsonB
+  safeFailureSummary    String?  @map("safe_failure_summary") @db.VarChar(500)
+  startedAt             DateTime @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt           DateTime? @map("completed_at") @db.Timestamptz(3)
+  integrityVerifiedAt   DateTime? @map("integrity_verified_at") @db.Timestamptz(3)
+  restoreVerifiedAt     DateTime? @map("restore_verified_at") @db.Timestamptz(3)
+  retentionUntil        DateTime? @map("retention_until") @db.Timestamptz(3)
+
+  schedule PlatformBackupSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  restores PlatformRestoreRequest[]
+
+  @@index([status, startedAt(sort: Desc)])
+  @@index([scheduleId, startedAt(sort: Desc)])
+  @@map("platform_backup_records")
+}
+
+model PlatformRestoreRequest {
+  id                String   @id @default(uuid()) @db.Uuid
+  backupId          String   @map("backup_id") @db.Uuid
+  scope             String   @db.VarChar(24)
+  schoolId          String?  @map("school_id") @db.Uuid
+  targetEnvironment String   @map("target_environment") @db.VarChar(40)
+  reason            String   @db.VarChar(500)
+  impactPreview     Json     @default("{}") @map("impact_preview") @db.JsonB
+  status            String   @default("PLANNED") @db.VarChar(24)
+  requestedBy       String   @map("requested_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(3)
+  verificationEvidence Json? @map("verification_evidence") @db.JsonB
+
+  backup PlatformBackupRecord @relation(fields: [backupId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("platform_restore_requests")
+}
+
+model PlatformApiMetric {
+  id              String   @id @default(uuid()) @db.Uuid
+  bucketStart     DateTime @map("bucket_start") @db.Timestamptz(3)
+  service         String   @db.VarChar(80)
+  module          String   @db.VarChar(80)
+  statusCategory  String   @map("status_category") @db.VarChar(16)
+  requestCount    Int      @default(0) @map("request_count")
+  durationTotalMs BigInt   @default(0) @map("duration_total_ms")
+  durationMaxMs   Int      @default(0) @map("duration_max_ms")
+
+  @@unique([bucketStart, service, module, statusCategory])
+  @@index([bucketStart(sort: Desc), service, module])
+  @@map("platform_api_metrics")
+}
+
+model PlatformApplicationError {
+  id             String   @id @default(uuid()) @db.Uuid
+  fingerprint    String   @unique @db.Char(64)
+  service        String   @db.VarChar(80)
+  module         String   @db.VarChar(80)
+  severity       String   @db.VarChar(16)
+  safeMessage    String   @map("safe_message") @db.VarChar(500)
+  environment    String   @db.VarChar(32)
+  applicationVersion String? @map("application_version") @db.VarChar(80)
+  status         String   @default("NEW") @db.VarChar(24)
+  occurrenceCount Int     @default(1) @map("occurrence_count")
+  firstSeenAt    DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  resolutionNotes String? @map("resolution_notes") @db.VarChar(1000)
+  relatedIncidentId String? @map("related_incident_id") @db.Uuid
+
+  relatedIncident PlatformIncident? @relation(fields: [relatedIncidentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([status, severity, lastSeenAt(sort: Desc)])
+  @@index([service, module, lastSeenAt(sort: Desc)])
+  @@map("platform_application_errors")
+}
+
+model PlatformReleaseRecord {
+  id                 String   @id @default(uuid()) @db.Uuid
+  version            String   @db.VarChar(80)
+  title              String   @db.VarChar(180)
+  sourceRevision     String?  @map("source_revision") @db.VarChar(80)
+  environment        String   @db.VarChar(32)
+  status             String   @default("DRAFT") @db.VarChar(24)
+  releaseNotes       String   @default("") @map("release_notes") @db.Text
+  migrationRequired  Boolean  @default(false) @map("migration_required")
+  applicationCompatibility Json @default("[]") @map("application_compatibility") @db.JsonB
+  knownIssues        Json     @default("[]") @map("known_issues") @db.JsonB
+  createdBy          String   @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  deployedAt         DateTime? @map("deployed_at") @db.Timestamptz(3)
+  verifiedAt         DateTime? @map("verified_at") @db.Timestamptz(3)
+
+  @@index([createdAt(sort: Desc), status])
+  @@map("platform_release_records")
+}
+
+model PlatformSystemAlertRule {
+  id                String   @id @default(uuid()) @db.Uuid
+  key               String   @unique @db.VarChar(100)
+  name              String   @db.VarChar(160)
+  metric            String   @db.VarChar(100)
+  threshold         Decimal? @db.Decimal(12, 3)
+  durationSeconds   Int      @default(0) @map("duration_seconds")
+  severity          String   @db.VarChar(16)
+  cooldownSeconds   Int      @default(900) @map("cooldown_seconds")
+  enabled           Boolean  @default(false)
+  notificationChannels Json @default("[]") @map("notification_channels") @db.JsonB
+  updatedBy         String?  @map("updated_by") @db.Uuid
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([enabled, severity])
+  @@map("platform_system_alert_rules")
 }
 
 model ServiceHealthSnapshot {
@@ -2866,6 +3075,7 @@ model FileAsset {
 
   school          School         @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   branch          Branch?        @relation(fields: [branchId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  companyDocument CompanySchoolDocument?
   profileLogos    SchoolProfile[] @relation("SchoolLogo")
   profileFavicons SchoolProfile[] @relation("SchoolFavicon")
   seoPages        WebsitePage[]   @relation("WebsiteSeoImage")
@@ -2998,6 +3208,7 @@ model User {
   credential          AuthCredential?
   schoolMemberships   SchoolMembership[] @relation("UserSchoolMembership")
   invitedMemberships  SchoolMembership[] @relation("MembershipInviter")
+  companySchoolInvitations CompanySchoolAccountInvitation[]
   platformMemberships PlatformMembership[]
   branchMemberships   BranchMembership[]
   sessions            AuthSession[]
@@ -3017,6 +3228,18 @@ model User {
   guardianAccountLinks GuardianAccountLink[]
 
   employeeAccountLinks EmployeeAccountLink[]
+  commissionEventsAsPartner SalesPartnerCommissionEvent[]
+  salesPartnerProfile SalesPartnerProfile?
+  salesPartnerSupportTickets SalesPartnerSupportTicket[] @relation("SalesPartnerTicketOwner")
+  salesPartnerSupportMessages SalesPartnerSupportMessage[] @relation("SalesPartnerMessageAuthor")
+  salesLeadsAsReferralPartner SalesLead[] @relation("SalesLeadReferralPartner")
+  financialLedgerTransactions FinancialLedgerTransaction[] @relation("PartnerFinancialTransaction")
+  financialLedgerEntries FinancialLedgerEntry[] @relation("PartnerFinancialEntry")
+  partnerPaymentMethods PartnerPaymentMethod[]
+  partnerWithdrawalRequests PartnerWithdrawalRequest[]
+  partnerBonusGrants PartnerBonusGrant[]
+  partnerFinancialDisputes PartnerFinancialDispute[]
+  partnerFinancialDisputeMessages PartnerFinancialDisputeMessage[] @relation("PartnerFinancialDisputeMessageAuthor")
   commPreferences      CommunicationPreference[]
   commPushSubscriptions PushSubscription[]
   commMobileDevices    MobileDeviceRegistration[]
@@ -3024,6 +3247,7 @@ model User {
   mobileSecurityEvents MobileSecurityEvent[]
 
   @@map("users")
+  attributedPartnerSchools SalesPartnerSchoolAttribution[]
 }
 
 model AuthCredential {
@@ -3125,6 +3349,14 @@ model PlatformMembership {
   supportGrantsApproved SupportAccessGrant[] @relation("SupportGrantApprover")
   assignmentHistoryActor RoleAssignmentHistory[] @relation("PlatformRoleHistoryActor")
   sessions AuthSession[]
+  schoolOnboardingDraft CompanySchoolDraft?
+  companySchoolInvitations CompanySchoolAccountInvitation[]
+  companySchoolEmails CompanySchoolEmail[]
+  companySchoolAssignments SchoolRoleAssignment[] @relation("CompanySchoolRoleAssigner")
+  companyPreferences CompanyAdminPreference?
+  companyNotificationReads CompanyAdminNotificationRead[]
+  announcementReads PlatformAnnouncementRead[]
+  salesPartnerTargetsAssigned SalesPartnerTarget[] @relation("SalesPartnerTargetAssigner")
   assignedWebsites WebsiteDesignerAssignment[] @relation("WebsiteDesignerTarget")
   websiteDesignersAssigned WebsiteDesignerAssignment[] @relation("WebsiteDesignerAssigner")
 
@@ -3294,7 +3526,8 @@ model SchoolRoleAssignment {
   roleId         String           @map("role_id") @db.Uuid
   branchId       String?          @map("branch_id") @db.Uuid
   status         AssignmentStatus @default(ACTIVE)
-  assignedByMembershipId String   @map("assigned_by_membership_id") @db.Uuid
+  assignedByMembershipId String?  @map("assigned_by_membership_id") @db.Uuid
+  assignedByPlatformMembershipId String? @map("assigned_by_platform_membership_id") @db.Uuid
   reason         String           @db.VarChar(500)
   startsAt       DateTime         @default(now()) @map("starts_at") @db.Timestamptz(3)
   expiresAt      DateTime?        @map("expires_at") @db.Timestamptz(3)
@@ -3306,7 +3539,8 @@ model SchoolRoleAssignment {
 
   school          School                 @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   membership      SchoolMembership       @relation(fields: [membershipId, schoolId], references: [id, schoolId], onDelete: Cascade, onUpdate: Cascade)
-  assignedBy      SchoolMembership       @relation("SchoolRoleAssignmentActor", fields: [assignedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  assignedBy      SchoolMembership?      @relation("SchoolRoleAssignmentActor", fields: [assignedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  platformAssigner PlatformMembership?  @relation("CompanySchoolRoleAssigner", fields: [assignedByPlatformMembershipId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   revokedBy       SchoolMembership?      @relation("SchoolRoleRevocationActor", fields: [revokedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
   role            Role                   @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   branch          Branch?                @relation(fields: [branchId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
@@ -3599,7 +3833,9 @@ model SchoolSubscription {
   school      School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   planVersion PlanVersion @relation(fields: [planVersionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   invoices    BillingInvoice[]
+  addOns      BillingSubscriptionAddOn[]
   events      SubscriptionEvent[]
+  commissionEvents SalesPartnerCommissionEvent[]
 
   @@unique([schoolId, id])
   @@index([schoolId, status, renewalAt])
@@ -3649,6 +3885,8 @@ model BillingInvoice {
   allocations  PaymentAllocation[]
   refunds      BillingRefund[]
   creditNotes  BillingCreditNote[]
+  commissionEvents SalesPartnerCommissionEvent[]
+  paymentLinks BillingPaymentLink[]
 
   @@unique([schoolId, id])
   @@index([schoolId, status, issueDate])
@@ -3692,6 +3930,8 @@ model BillingPayment {
   allocations PaymentAllocation[]
   refunds     BillingRefund[]
   manual      ManualPayment?
+  commissionEvents SalesPartnerCommissionEvent[]
+  paymentLinks BillingPaymentLink[]
 
   @@unique([provider, providerPaymentId])
   @@unique([schoolId, id])
@@ -3715,6 +3955,33 @@ model PaymentAttempt {
   @@unique([providerOrderId])
   @@index([schoolId, paymentId])
   @@map("payment_attempts")
+}
+
+model BillingPaymentLink {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  invoiceId      String   @map("invoice_id") @db.Uuid
+  paymentId      String?  @map("payment_id") @db.Uuid
+  providerLinkId String   @unique @map("provider_link_id") @db.VarChar(128)
+  shortUrl       String   @map("short_url") @db.VarChar(500)
+  status         String   @default("CREATED") @db.VarChar(24)
+  amountMinor    String   @map("amount_minor") @db.VarChar(19)
+  currency       String   @db.Char(3)
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(3)
+  paidAt         DateTime? @map("paid_at") @db.Timestamptz(3)
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school  School         @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  invoice BillingInvoice @relation(fields: [invoiceId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  payment BillingPayment? @relation(fields: [paymentId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, status, createdAt])
+  @@index([schoolId, invoiceId, createdAt])
+  @@map("billing_payment_links")
 }
 
 model PaymentAllocation {
@@ -3763,6 +4030,7 @@ model BillingRefund {
   status          BillingRefundStatus @default(REQUESTED)
   amountMinor     String              @map("amount_minor") @db.VarChar(19)
   currency        String              @db.Char(3)
+  settlementReference String? @map("settlement_reference") @db.VarChar(128)
   reason          String              @db.VarChar(500)
   providerRefundId String?            @map("provider_refund_id") @db.VarChar(128)
   requestedBy     String?             @map("requested_by") @db.Uuid
@@ -3775,6 +4043,8 @@ model BillingRefund {
   payment BillingPayment @relation(fields: [paymentId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
   invoice BillingInvoice? @relation(fields: [invoiceId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
 
+  creditNote BillingCreditNote?
+
   @@unique([providerRefundId])
   @@unique([schoolId, id])
   @@index([schoolId, status, createdAt])
@@ -3785,6 +4055,7 @@ model BillingCreditNote {
   id             String   @id @default(uuid()) @db.Uuid
   schoolId       String   @map("school_id") @db.Uuid
   invoiceId      String   @map("invoice_id") @db.Uuid
+  refundId       String?  @unique @map("refund_id") @db.Uuid
   creditNumber   String   @unique @map("credit_number") @db.VarChar(80)
   currency       String   @db.Char(3)
   amountMinor    String   @map("amount_minor") @db.VarChar(19)
@@ -3794,6 +4065,9 @@ model BillingCreditNote {
 
   invoice BillingInvoice @relation(fields: [invoiceId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
 
+  refund BillingRefund? @relation(fields: [schoolId, refundId], references: [schoolId, id], onDelete: Restrict, onUpdate: Cascade, map: "billing_credit_notes_refund_school_fkey")
+
+  @@unique([schoolId, refundId])
   @@unique([schoolId, id])
   @@index([schoolId, issuedAt])
   @@map("billing_credit_notes")
@@ -18208,13 +18482,13 @@ model SalesLead {
   referenceCode             String           @unique @map("reference_code") @db.VarChar(40)
   inquiryType               SalesInquiryType @default(DEMO_REQUEST) @map("inquiry_type")
   status                    SalesLeadStatus  @default(NEW)
-  contactName               String           @map("contact_name") @db.VarChar(120)
-  email                     String           @db.VarChar(254)
+  contactName               String?          @map("contact_name") @db.VarChar(120)
+  email                     String?          @db.VarChar(254)
   phone                     String           @db.VarChar(32)
-  contactRole               String           @map("contact_role") @db.VarChar(80)
+  contactRole               String?          @map("contact_role") @db.VarChar(80)
   schoolName                String           @map("school_name") @db.VarChar(160)
   city                      String           @db.VarChar(80)
-  stateProvince             String           @map("state_province") @db.VarChar(80)
+  stateProvince             String?          @map("state_province") @db.VarChar(80)
   schoolType                String?          @map("school_type") @db.VarChar(60)
   estimatedStudentCount     Int?             @map("estimated_student_count")
   estimatedBranches         Int              @default(1) @map("estimated_branches")
@@ -18232,6 +18506,7 @@ model SalesLead {
   utmCampaign               String?          @map("utm_campaign") @db.VarChar(120)
   utmContent                String?          @map("utm_content") @db.VarChar(120)
   assignedToUserId          String?          @map("assigned_to_user_id") @db.Uuid
+  referralPartnerUserId     String?          @map("referral_partner_user_id") @db.Uuid
   followUpAt                DateTime?        @map("follow_up_at") @db.Timestamptz(3)
   lostReason                String?          @map("lost_reason") @db.VarChar(500)
   privacyNoticeAccepted     Boolean          @default(false) @map("privacy_notice_accepted")
@@ -18246,9 +18521,11 @@ model SalesLead {
   prospect     SalesProspect?
   demoRequests SalesDemoRequest[]
   onboarding   SalesSchoolOnboarding?
+  referralPartner User? @relation("SalesLeadReferralPartner", fields: [referralPartnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([status, createdAt])
   @@index([assignedToUserId, status])
+  @@index([referralPartnerUserId, createdAt(sort: Desc)])
   @@index([email, createdAt])
   @@index([leadSource, createdAt])
   @@map("sales_leads")
@@ -18399,6 +18676,7 @@ model SalesSchoolOnboarding {
   @@index([assignedToUserId, stage])
   @@index([stage, updatedAt])
   @@map("sales_school_onboarding")
+  originalPartnerAttribution SalesPartnerSchoolAttribution?
 }
 
 model LeadConsentRecord {
@@ -18994,4 +19272,1089 @@ model InventoryManagerEvent {
   @@unique([schoolId, idempotencyKey], map: "inventory_manager_events_0")
   @@index([schoolId, recordId, createdAt], map: "inventory_manager_events_1")
   @@map("inventory_manager_events")
+}
+
+model CompanyAdminProfile {
+  id      String @id
+  profile Json   @default("{}") @db.JsonB
+
+  @@map("company_admin_profile")
+}
+
+model CompanyAdminPreference {
+  membershipId String @id @map("membership_id") @db.Uuid
+  preferences  Json   @default("{}") @db.JsonB
+  membership   PlatformMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("company_admin_preferences")
+}
+
+model CompanyAdminNotificationRead {
+  membershipId String   @map("membership_id") @db.Uuid
+  eventId      String   @map("event_id") @db.VarChar(160)
+  readAt       DateTime @default(now()) @map("read_at") @db.Timestamptz(3)
+  membership   PlatformMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([membershipId, eventId])
+  @@map("company_admin_notification_reads")
+}
+
+model CompanySchoolManagement {
+  schoolId   String   @id @map("school_id") @db.Uuid
+  district   String?  @db.VarChar(120)
+  udise      String?  @unique @db.VarChar(11)
+  medium     String?  @db.VarChar(80)
+  shortName  String?  @map("short_name") @db.VarChar(80)
+  demoExpiresAt DateTime? @map("demo_expires_at") @db.Timestamptz(3)
+  onboarding Json     @default("{}") @db.JsonB
+  lifecycle  Json     @default("{}") @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("company_school_management")
+}
+
+model CompanySchoolDraft {
+  membershipId String             @id @map("membership_id") @db.Uuid
+  payload      Json               @db.JsonB
+  updatedAt    DateTime           @default(now()) @map("updated_at") @db.Timestamptz(3)
+  membership   PlatformMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("company_school_drafts")
+}
+
+model CompanySchoolDocument {
+  id           String   @id @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  assetId      String   @unique @map("asset_id") @db.Uuid
+  familyId     String   @map("family_id") @db.Uuid
+  version      Int
+  category     String   @db.VarChar(24)
+  reference    String   @db.VarChar(120)
+  issued       DateTime? @db.Date
+  expires      DateTime? @db.Date
+  verifiedAt   DateTime? @map("verified_at") @db.Timestamptz(3)
+  supersededAt DateTime? @map("superseded_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  asset FileAsset @relation(fields: [assetId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([assetId, schoolId])
+  @@unique([schoolId, familyId, version])
+  @@index([schoolId, createdAt(sort: Desc)], map: "company_school_documents_by_school")
+  @@map("company_school_documents")
+}
+
+model CompanySchoolAccountInvitation {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  issuerId     String    @map("issuer_id") @db.Uuid
+  issuerUserId String    @map("issuer_user_id") @db.Uuid
+  email        String    @db.VarChar(254)
+  displayName  String    @map("display_name") @db.VarChar(200)
+  branchId     String?   @map("branch_id") @db.Uuid
+  roleKey      String    @map("role_key") @db.VarChar(40)
+  tokenHash    String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt   DateTime? @map("accepted_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  branch Branch? @relation(fields: [branchId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  issuer PlatformMembership @relation(fields: [issuerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  issuerUser User @relation(fields: [issuerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([schoolId, createdAt(sort: Desc)], map: "company_school_account_invitations_recent")
+  @@map("company_school_account_invitations")
+}
+
+model CompanySchoolEmail {
+  id                String   @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  actorMembershipId String   @map("actor_membership_id") @db.Uuid
+  recipient         String   @db.VarChar(254)
+  subject           String   @db.VarChar(200)
+  template          String   @db.VarChar(24)
+  status            String   @db.VarChar(32)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor PlatformMembership @relation(fields: [actorMembershipId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc)], map: "company_school_emails_history")
+  @@map("company_school_emails")
+}
+
+model CompanySchoolInvoiceTax {
+  schoolId String   @id @map("school_id") @db.Uuid
+  settings Json     @db.JsonB
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("company_school_invoice_tax")
+}
+
+model BillingAddOnCatalog {
+  code         String @id @db.VarChar(40)
+  name         String @db.VarChar(120)
+  currency     String @db.Char(3)
+  billingCycle String @map("billing_cycle") @db.VarChar(16)
+  priceMinor   String @map("price_minor") @db.VarChar(19)
+  active       Boolean @default(true)
+  subscriptions BillingSubscriptionAddOn[]
+
+  @@map("billing_add_on_catalog")
+}
+
+model BillingSubscriptionAddOn {
+  schoolId       String  @map("school_id") @db.Uuid
+  subscriptionId String  @map("subscription_id") @db.Uuid
+  code           String  @db.VarChar(40)
+  quantity       Int
+  name           String  @db.VarChar(120)
+  unitMinor      String  @map("unit_minor") @db.VarChar(19)
+  subscription SchoolSubscription @relation(fields: [schoolId, subscriptionId], references: [schoolId, id], onDelete: Restrict, onUpdate: Cascade)
+  catalog BillingAddOnCatalog @relation(fields: [code], references: [code], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([subscriptionId, code])
+  @@map("billing_subscription_add_ons")
+}
+
+model SalesPartnerSchoolAttribution {
+  schoolId      String @id @map("school_id") @db.Uuid
+  partnerUserId String @map("partner_user_id") @db.Uuid
+  onboardingId  String @unique @map("onboarding_id") @db.Uuid
+  attributedAt  DateTime @default(now()) @map("attributed_at") @db.Timestamptz(3)
+
+  school     School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  partner    User @relation(fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  onboarding SalesSchoolOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([partnerUserId, attributedAt(sort: Desc), schoolId], map: "sales_partner_school_attributions_partner_idx")
+  @@unique([schoolId, partnerUserId], map: "sales_partner_school_attributions_school_partner_key")
+  commissionEvents SalesPartnerCommissionEvent[]
+  @@map("sales_partner_school_attributions")
+}
+
+model SalesPartnerProfile {
+  userId           String   @id @map("user_id") @db.Uuid
+  partnerId        String   @unique @map("partner_id") @db.VarChar(24)
+  referralCode     String   @unique @map("referral_code") @db.VarChar(24)
+  state            String?  @db.VarChar(80)
+  district         String?  @db.VarChar(80)
+  city             String?  @db.VarChar(80)
+  postalCode       String?  @map("postal_code") @db.VarChar(16)
+  preferredLanguage String  @default("en") @map("preferred_language") @db.VarChar(16)
+  salesExperience  String?  @map("sales_experience") @db.VarChar(500)
+  workingArea      String?  @map("working_area") @db.VarChar(160)
+  status           String   @default("ACTIVE") @db.VarChar(24)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  targets SalesPartnerTarget[]
+
+  @@index([status, partnerId])
+  @@map("sales_partner_profiles")
+}
+
+model SalesPartnerTarget {
+  id                     String   @id @default(uuid()) @db.Uuid
+  partnerUserId          String   @map("partner_user_id") @db.Uuid
+  periodStart            DateTime @map("period_start") @db.Date
+  leadsTarget            Int      @default(0) @map("leads_target")
+  completedDemosTarget   Int      @default(0) @map("completed_demos_target")
+  convertedSchoolsTarget Int      @default(0) @map("converted_schools_target")
+  assignedByMembershipId String   @map("assigned_by_membership_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  partner   SalesPartnerProfile @relation(fields: [partnerUserId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  assignedBy PlatformMembership @relation("SalesPartnerTargetAssigner", fields: [assignedByMembershipId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([partnerUserId, periodStart])
+  @@index([periodStart, assignedByMembershipId])
+  @@map("sales_partner_targets")
+}
+
+model SalesPartnerSupportTicket {
+  id           String   @id @db.Uuid
+  ticketNumber String   @unique @map("ticket_number") @db.VarChar(40)
+  partnerUserId String  @map("partner_user_id") @db.Uuid
+  category     String   @db.VarChar(32)
+  subject      String   @db.VarChar(180)
+  status       String   @default("OPEN") @db.VarChar(24)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  partner  User                         @relation("SalesPartnerTicketOwner", fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  messages SalesPartnerSupportMessage[]
+
+  @@index([partnerUserId, status, updatedAt(sort: Desc)])
+  @@index([status, updatedAt(sort: Desc)])
+  @@map("sales_partner_support_tickets")
+}
+
+model SalesPartnerSupportMessage {
+  id           String   @id @db.Uuid
+  ticketId     String   @map("ticket_id") @db.Uuid
+  authorUserId String   @map("author_user_id") @db.Uuid
+  body         String   @db.VarChar(4000)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket SalesPartnerSupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  author User                      @relation("SalesPartnerMessageAuthor", fields: [authorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([ticketId, createdAt, id])
+  @@map("sales_partner_support_messages")
+}
+
+model SalesPartnerCommissionPolicy {
+  key                              String   @id @db.VarChar(16)
+  firstCollectionRateBasisPoints  Int      @map("first_collection_rate_bps")
+  renewalCollectionRateBasisPoints Int     @map("renewal_collection_rate_bps")
+  holdingDays                      Int      @map("holding_days")
+  updatedBy                        String?  @map("updated_by") @db.Uuid
+  active                           Boolean  @default(false)
+  version                          Int      @default(1)
+  minimumWithdrawalMinor           String   @default("50000") @map("minimum_withdrawal_minor") @db.VarChar(19)
+  maximumWithdrawalMinor           String?  @map("maximum_withdrawal_minor") @db.VarChar(19)
+  payoutDayOfMonth                 Int      @default(7) @map("payout_day_of_month")
+  effectiveAt                      DateTime @default(now()) @map("effective_at") @db.Date
+  updatedAt                        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("sales_partner_commission_policy")
+}
+
+model SalesPartnerCommissionPolicyVersion {
+  version                       Int      @id
+  firstCollectionRateBasisPoints Int     @map("first_collection_rate_bps")
+  renewalCollectionRateBasisPoints Int   @map("renewal_collection_rate_bps")
+  holdingDays                   Int      @map("holding_days")
+  minimumWithdrawalMinor        String   @map("minimum_withdrawal_minor") @db.VarChar(19)
+  maximumWithdrawalMinor        String?  @map("maximum_withdrawal_minor") @db.VarChar(19)
+  payoutDayOfMonth              Int      @map("payout_day_of_month")
+  active                        Boolean
+  effectiveAt                   DateTime @map("effective_at") @db.Date
+  changeReason                  String   @map("change_reason") @db.VarChar(500)
+  changedBy                     String?  @map("changed_by") @db.Uuid
+  createdAt                     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  events SalesPartnerCommissionEvent[]
+
+  @@map("sales_partner_commission_policy_versions")
+}
+
+model SalesPartnerCommissionEvent {
+  id                 String   @id @default(uuid()) @db.Uuid
+  eventReference     String   @unique @map("event_reference") @db.VarChar(180)
+  sourceReference    String   @map("source_reference") @db.VarChar(180)
+  schoolId           String   @map("school_id") @db.Uuid
+  partnerUserId      String   @map("partner_user_id") @db.Uuid
+  subscriptionId     String   @map("subscription_id") @db.Uuid
+  invoiceId          String   @map("invoice_id") @db.Uuid
+  paymentId          String   @map("payment_id") @db.Uuid
+  kind               String   @db.VarChar(32)
+  currency           String   @db.Char(3)
+  collectedAmountMinor String @map("collected_amount_minor") @db.VarChar(19)
+  eligibleBasisMinor String   @map("eligible_basis_minor") @db.VarChar(19)
+  commissionMinor    String   @map("commission_minor") @db.VarChar(19)
+  rateBasisPoints    Int      @map("rate_basis_points")
+  policyVersion      Int      @default(1) @map("policy_version")
+  status             String   @db.VarChar(24)
+  holdUntil          DateTime @map("hold_until") @db.Timestamptz(3)
+  metadata           Json     @default("{}") @db.JsonB
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school       School                         @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  partner      User                           @relation(fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attribution  SalesPartnerSchoolAttribution  @relation(fields: [schoolId, partnerUserId], references: [schoolId, partnerUserId], onDelete: Restrict, onUpdate: Cascade)
+  subscription SchoolSubscription             @relation(fields: [subscriptionId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  invoice      BillingInvoice                 @relation(fields: [invoiceId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  payment      BillingPayment                 @relation(fields: [paymentId, schoolId], references: [id, schoolId], onDelete: Restrict, onUpdate: Cascade)
+  policy       SalesPartnerCommissionPolicyVersion @relation(fields: [policyVersion], references: [version], onDelete: Restrict, onUpdate: NoAction)
+  ledgerTransaction FinancialLedgerTransaction?
+
+  @@unique([kind, sourceReference, invoiceId], map: "sales_partner_commission_events_source_key")
+  @@index([partnerUserId, status, holdUntil, createdAt])
+  @@index([schoolId, invoiceId, createdAt])
+  @@map("sales_partner_commission_events")
+}
+
+model FinancialLedgerAccount {
+  id          String   @id @default(uuid()) @db.Uuid
+  accountCode String   @unique @map("account_code") @db.VarChar(48)
+  accountType String   @map("account_type") @db.VarChar(16)
+  normalSide  String   @map("normal_side") @db.VarChar(6)
+  description String   @db.VarChar(200)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  entries FinancialLedgerEntry[]
+
+  @@map("financial_ledger_accounts")
+}
+
+model FinancialLedgerTransaction {
+  id                      String   @id @default(uuid()) @db.Uuid
+  transactionReference    String   @unique @map("transaction_reference") @db.VarChar(180)
+  idempotencyKey          String   @unique @map("idempotency_key") @db.VarChar(180)
+  transactionType         String   @map("transaction_type") @db.VarChar(48)
+  partnerUserId           String?  @map("partner_user_id") @db.Uuid
+  schoolId                String?  @map("school_id") @db.Uuid
+  commissionEventId       String?  @unique @map("commission_event_id") @db.Uuid
+  sourceReference         String?  @map("source_reference") @db.VarChar(180)
+  currency                String   @db.Char(3)
+  metadata                Json     @default("{}") @db.JsonB
+  createdByMembershipId   String?  @map("created_by_membership_id") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  partner        User?                         @relation("PartnerFinancialTransaction", fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  school         School?                       @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  commissionEvent SalesPartnerCommissionEvent? @relation(fields: [commissionEventId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  entries        FinancialLedgerEntry[]
+  withdrawalReservation PartnerWithdrawalRequest? @relation("WithdrawalReservation")
+  withdrawalPayment     PartnerWithdrawalRequest? @relation("WithdrawalPayment")
+  partnerBonusGrant     PartnerBonusGrant?
+  partnerFinancialDisputes PartnerFinancialDispute[]
+  partnerFinancialAdjustments PartnerFinancialDispute[] @relation("PartnerFinancialAdjustment")
+
+  @@index([partnerUserId, createdAt(sort: Desc)])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("financial_ledger_transactions")
+}
+
+model FinancialLedgerEntry {
+  id            String   @id @default(uuid()) @db.Uuid
+  transactionId String   @map("transaction_id") @db.Uuid
+  accountId     String   @map("account_id") @db.Uuid
+  partnerUserId String?  @map("partner_user_id") @db.Uuid
+  schoolId      String?  @map("school_id") @db.Uuid
+  debitMinor    String   @default("0") @map("debit_minor") @db.VarChar(19)
+  creditMinor   String   @default("0") @map("credit_minor") @db.VarChar(19)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  transaction FinancialLedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  account     FinancialLedgerAccount     @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  partner     User?                      @relation("PartnerFinancialEntry", fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  school      School?                    @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([partnerUserId, accountId, createdAt])
+  @@index([transactionId])
+  @@map("financial_ledger_entries")
+}
+
+model PartnerPaymentMethod {
+  id                    String   @id @default(uuid()) @db.Uuid
+  partnerUserId         String   @map("partner_user_id") @db.Uuid
+  methodType            String   @map("method_type") @db.VarChar(8)
+  beneficiaryName       String   @map("beneficiary_name") @db.VarChar(160)
+  upiIdEncrypted        String?  @map("upi_id_encrypted") @db.Text
+  bankName              String?  @map("bank_name") @db.VarChar(120)
+  accountNumberEncrypted String? @map("account_number_encrypted") @db.Text
+  accountLast4          String?  @map("account_last4") @db.VarChar(4)
+  ifsc                  String?  @db.VarChar(11)
+  verificationStatus    String   @default("PENDING") @map("verification_status") @db.VarChar(16)
+  isDefault             Boolean  @default(false) @map("is_default")
+  verifiedBy            String?  @map("verified_by") @db.Uuid
+  verifiedAt            DateTime? @map("verified_at") @db.Timestamptz(3)
+  verificationNote      String?  @map("verification_note") @db.VarChar(500)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  partner     User                       @relation(fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  withdrawals PartnerWithdrawalRequest[]
+
+  @@index([partnerUserId, verificationStatus, isDefault])
+  @@map("partner_payment_methods")
+}
+
+model PartnerWithdrawalRequest {
+  id                            String   @id @default(uuid()) @db.Uuid
+  requestReference              String   @unique @map("request_reference") @db.VarChar(40)
+  partnerUserId                 String   @map("partner_user_id") @db.Uuid
+  paymentMethodId               String   @map("payment_method_id") @db.Uuid
+  amountMinor                   String   @map("amount_minor") @db.VarChar(19)
+  currency                      String   @default("INR") @db.Char(3)
+  status                        String   @default("REQUESTED") @db.VarChar(28)
+  idempotencyKey                String   @unique @map("idempotency_key") @db.VarChar(128)
+  paymentDestinationSnapshot    Json     @map("payment_destination_snapshot") @db.JsonB
+  reservedLedgerTransactionId   String?  @unique @map("reserved_ledger_transaction_id") @db.Uuid
+  paidLedgerTransactionId       String?  @unique @map("paid_ledger_transaction_id") @db.Uuid
+  settlementReference           String?  @map("settlement_reference") @db.VarChar(128)
+  reason                        String?  @db.VarChar(500)
+  requestedAt                   DateTime @default(now()) @map("requested_at") @db.Timestamptz(3)
+  approvedBy                    String?  @map("approved_by") @db.Uuid
+  approvedAt                    DateTime? @map("approved_at") @db.Timestamptz(3)
+  processedBy                   String?  @map("processed_by") @db.Uuid
+  processedAt                   DateTime? @map("processed_at") @db.Timestamptz(3)
+  paidAt                        DateTime? @map("paid_at") @db.Timestamptz(3)
+  rejectedAt                    DateTime? @map("rejected_at") @db.Timestamptz(3)
+  updatedAt                     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  partner         User                 @relation(fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paymentMethod   PartnerPaymentMethod @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reserveTransaction FinancialLedgerTransaction? @relation("WithdrawalReservation", fields: [reservedLedgerTransactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  paidTransaction   FinancialLedgerTransaction? @relation("WithdrawalPayment", fields: [paidLedgerTransactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  payoutAttempts    PartnerPayoutAttempt[]
+  allocations        PartnerWithdrawalAllocation[]
+  payoutBatchItems  PartnerPayoutBatchItem[]
+
+  @@index([partnerUserId, requestedAt(sort: Desc)])
+  @@index([status, requestedAt])
+  @@map("partner_withdrawal_requests")
+}
+
+model PartnerPayoutAttempt {
+  id               String   @id @default(uuid()) @db.Uuid
+  withdrawalId     String   @map("withdrawal_id") @db.Uuid
+  attemptNumber    Int      @map("attempt_number")
+  provider         String   @default("MANUAL") @db.VarChar(24)
+  status           String   @db.VarChar(24)
+  idempotencyKey   String   @unique @map("idempotency_key") @db.VarChar(180)
+  transferReference String? @map("transfer_reference") @db.VarChar(128)
+  initiatedBy      String   @map("initiated_by") @db.Uuid
+  confirmedBy      String?  @map("confirmed_by") @db.Uuid
+  reason           String?  @db.VarChar(500)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  withdrawal PartnerWithdrawalRequest @relation(fields: [withdrawalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([withdrawalId, attemptNumber])
+  @@map("partner_payout_attempts")
+}
+
+model PartnerWithdrawalAllocation {
+  id           String   @id @default(uuid()) @db.Uuid
+  withdrawalId String   @map("withdrawal_id") @db.Uuid
+  schoolId     String?  @map("school_id") @db.Uuid
+  amountMinor  String   @map("amount_minor") @db.VarChar(19)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  withdrawal PartnerWithdrawalRequest @relation(fields: [withdrawalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  school     School?                   @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([withdrawalId])
+  @@index([schoolId, withdrawalId])
+  @@map("partner_withdrawal_allocations")
+}
+
+model PartnerBonusProgram {
+  id                 String   @id @default(uuid()) @db.Uuid
+  name               String   @db.VarChar(160)
+  description        String   @db.VarChar(1000)
+  targetCount        Int?     @map("target_count")
+  amountMinor        String   @map("amount_minor") @db.VarChar(19)
+  maximumRewardMinor String?  @map("maximum_reward_minor") @db.VarChar(19)
+  startsAt           DateTime @map("starts_at") @db.Date
+  endsAt             DateTime? @map("ends_at") @db.Date
+  active             Boolean  @default(false)
+  approvalRequired   Boolean  @default(true) @map("approval_required")
+  createdBy          String   @map("created_by") @db.Uuid
+  updatedBy          String?  @map("updated_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  grants PartnerBonusGrant[]
+
+  @@map("partner_bonus_programs")
+}
+
+model PartnerBonusGrant {
+  id                  String   @id @default(uuid()) @db.Uuid
+  partnerUserId       String   @map("partner_user_id") @db.Uuid
+  programId           String?  @map("program_id") @db.Uuid
+  amountMinor         String   @map("amount_minor") @db.VarChar(19)
+  reason              String   @db.VarChar(500)
+  idempotencyKey      String   @unique @map("idempotency_key") @db.VarChar(180)
+  ledgerTransactionId String   @unique @map("ledger_transaction_id") @db.Uuid
+  grantedBy           String   @map("granted_by") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  partner         User                         @relation(fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  program         PartnerBonusProgram?         @relation(fields: [programId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ledgerTransaction FinancialLedgerTransaction @relation(fields: [ledgerTransactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([partnerUserId, createdAt(sort: Desc)])
+  @@map("partner_bonus_grants")
+}
+
+model PartnerPayoutBatch {
+  id               String   @id @default(uuid()) @db.Uuid
+  batchReference   String   @unique @map("batch_reference") @db.VarChar(48)
+  payoutMonth      DateTime @unique @map("payout_month") @db.Date
+  payoutDate       DateTime @map("payout_date") @db.Date
+  status           String   @default("DRAFT") @db.VarChar(20)
+  totalAmountMinor String   @default("0") @map("total_amount_minor") @db.VarChar(19)
+  itemCount        Int      @default(0) @map("item_count")
+  createdBy        String   @map("created_by") @db.Uuid
+  approvedBy       String?  @map("approved_by") @db.Uuid
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items PartnerPayoutBatchItem[]
+
+  @@index([status, payoutDate])
+  @@map("partner_payout_batches")
+}
+
+model PartnerPayoutBatchItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  batchId        String   @map("batch_id") @db.Uuid
+  withdrawalId   String   @map("withdrawal_id") @db.Uuid
+  amountMinor    String   @map("amount_minor") @db.VarChar(19)
+  status         String   @default("INCLUDED") @db.VarChar(16)
+  exclusionReason String? @map("exclusion_reason") @db.VarChar(500)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  batch      PartnerPayoutBatch      @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  withdrawal PartnerWithdrawalRequest @relation(fields: [withdrawalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([batchId, withdrawalId])
+  @@index([batchId, status])
+  @@map("partner_payout_batch_items")
+}
+
+model PartnerFinancialDispute {
+  id                       String   @id @default(uuid()) @db.Uuid
+  ticketReference          String   @unique @map("ticket_reference") @db.VarChar(48)
+  partnerUserId            String   @map("partner_user_id") @db.Uuid
+  relatedLedgerTransactionId String? @map("related_ledger_transaction_id") @db.Uuid
+  category                 String   @db.VarChar(32)
+  subject                  String   @db.VarChar(180)
+  description              String   @db.VarChar(4000)
+  status                   String   @default("OPEN") @db.VarChar(32)
+  resolution               String?  @db.VarChar(1000)
+  resolvedBy               String?  @map("resolved_by") @db.Uuid
+  resolvedAt               DateTime? @map("resolved_at") @db.Timestamptz(3)
+  adjustmentAmountMinor    String?  @map("adjustment_amount_minor") @db.VarChar(19)
+  adjustmentProposedBy     String?  @map("adjustment_proposed_by") @db.Uuid
+  adjustmentApprovedBy     String?  @map("adjustment_approved_by") @db.Uuid
+  adjustmentLedgerTransactionId String? @unique @map("adjustment_ledger_transaction_id") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  partner             User                       @relation(fields: [partnerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  relatedTransaction  FinancialLedgerTransaction? @relation(fields: [relatedLedgerTransactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  adjustmentLedgerTransaction FinancialLedgerTransaction? @relation("PartnerFinancialAdjustment", fields: [adjustmentLedgerTransactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  messages            PartnerFinancialDisputeMessage[]
+
+  @@index([partnerUserId, updatedAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("partner_financial_disputes")
+}
+
+model PartnerFinancialDisputeMessage {
+  id           String   @id @default(uuid()) @db.Uuid
+  disputeId    String   @map("dispute_id") @db.Uuid
+  authorUserId String   @map("author_user_id") @db.Uuid
+  visibility   String   @default("PUBLIC") @db.VarChar(12)
+  body         String   @db.VarChar(4000)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  dispute PartnerFinancialDispute @relation(fields: [disputeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  author  User                     @relation("PartnerFinancialDisputeMessageAuthor", fields: [authorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([disputeId, createdAt])
+  @@map("partner_financial_dispute_messages")
+}
+
+// Company-wide finance entities are isolated from school-scoped ERP models.
+// Their database policies require an authenticated platform Admin context.
+model CompanyFinancialPeriod {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(120)
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  status    String   @default("OPEN") @db.VarChar(16)
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy  String?  @map("closed_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([startDate, endDate])
+  @@index([startDate, endDate, status])
+  @@map("company_financial_periods")
+}
+
+model CompanyChartOfAccount {
+  id        String   @id @default(uuid()) @db.Uuid
+  accountCode String @unique @map("account_code") @db.VarChar(48)
+  name      String   @db.VarChar(160)
+  accountType String @map("account_type") @db.VarChar(16)
+  normalSide String  @map("normal_side") @db.VarChar(6)
+  parentId  String?  @map("parent_id") @db.Uuid
+  isSystem  Boolean  @default(false) @map("is_system")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("company_chart_of_accounts")
+}
+
+model CompanyFinancialAccount {
+  id                  String   @id @default(uuid()) @db.Uuid
+  accountCode         String   @unique @map("account_code") @db.VarChar(48)
+  name                String   @db.VarChar(160)
+  accountKind         String   @map("account_kind") @db.VarChar(12)
+  chartAccountId      String   @map("chart_account_id") @db.Uuid
+  currency            String   @db.Char(3)
+  openingBalanceMinor String   @default("0") @map("opening_balance_minor") @db.VarChar(19)
+  bankName            String?  @map("bank_name") @db.VarChar(140)
+  accountLast4        String?  @map("account_last4") @db.VarChar(4)
+  notes               String?  @db.VarChar(500)
+  active              Boolean  @default(true)
+  createdBy           String   @map("created_by") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([accountKind, active, currency])
+  @@map("company_financial_accounts")
+}
+
+model CompanyFinancialJournal {
+  id                String   @id @default(uuid()) @db.Uuid
+  journalNumber     String   @unique @map("journal_number") @db.VarChar(64)
+  idempotencyKey    String   @unique @map("idempotency_key") @db.VarChar(180)
+  periodId          String   @map("period_id") @db.Uuid
+  journalDate       DateTime @map("journal_date") @db.Date
+  currency          String   @db.Char(3)
+  journalType       String   @map("journal_type") @db.VarChar(40)
+  description       String   @db.VarChar(500)
+  sourceReference   String?  @unique @map("source_reference") @db.VarChar(180)
+  status            String   @default("DRAFT") @db.VarChar(16)
+  reversedJournalId String?  @unique @map("reversed_journal_id") @db.Uuid
+  createdBy         String   @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  postedAt          DateTime? @map("posted_at") @db.Timestamptz(3)
+  @@index([journalDate(sort: Desc), currency, status])
+  @@index([periodId, status, journalDate])
+  @@map("company_financial_journals")
+}
+
+model CompanyFinancialJournalEntry {
+  id                 String   @id @default(uuid()) @db.Uuid
+  journalId          String   @map("journal_id") @db.Uuid
+  accountId          String   @map("account_id") @db.Uuid
+  financialAccountId String?  @map("financial_account_id") @db.Uuid
+  description        String?  @db.VarChar(300)
+  debitMinor         String   @default("0") @map("debit_minor") @db.VarChar(19)
+  creditMinor        String   @default("0") @map("credit_minor") @db.VarChar(19)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([accountId, journalId])
+  @@index([financialAccountId, journalId])
+  @@map("company_financial_journal_entries")
+}
+
+model CompanyExpenseCategory {
+  id              String   @id @default(uuid()) @db.Uuid
+  code            String   @unique @db.VarChar(48)
+  name            String   @unique @db.VarChar(120)
+  expenseAccountId String  @map("expense_account_id") @db.Uuid
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("company_expense_categories")
+}
+
+model CompanyVendor {
+  id               String   @id @default(uuid()) @db.Uuid
+  vendorCode       String   @unique @map("vendor_code") @db.VarChar(48)
+  name             String   @unique @db.VarChar(180)
+  email            String?  @db.VarChar(254)
+  phone            String?  @db.VarChar(40)
+  taxRegistration  String?  @map("tax_registration") @db.VarChar(80)
+  paymentTermsDays Int      @default(30) @map("payment_terms_days")
+  status           String   @default("ACTIVE") @db.VarChar(16)
+  notes            String?  @db.VarChar(1000)
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([status, name])
+  @@map("company_vendors")
+}
+
+model CompanyRecurringExpense {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(160)
+  categoryId  String   @map("category_id") @db.Uuid
+  vendorId    String?  @map("vendor_id") @db.Uuid
+  amountMinor String   @map("amount_minor") @db.VarChar(19)
+  currency    String   @db.Char(3)
+  cadence     String   @db.VarChar(12)
+  nextDueDate DateTime @map("next_due_date") @db.Date
+  active      Boolean  @default(true)
+  description String?  @db.VarChar(500)
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([active, nextDueDate])
+  @@map("company_recurring_expenses")
+}
+
+model CompanyExpense {
+  id                String   @id @default(uuid()) @db.Uuid
+  expenseNumber     String   @unique @map("expense_number") @db.VarChar(64)
+  idempotencyKey    String   @unique @map("idempotency_key") @db.VarChar(180)
+  sourceReference   String?  @unique @map("source_reference") @db.VarChar(180)
+  recurringExpenseId String? @map("recurring_expense_id") @db.Uuid
+  recurrenceKey     String?  @map("recurrence_key") @db.VarChar(32)
+  categoryId        String   @map("category_id") @db.Uuid
+  vendorId          String?  @map("vendor_id") @db.Uuid
+  periodId          String   @map("period_id") @db.Uuid
+  journalId         String   @unique @map("journal_id") @db.Uuid
+  description       String   @db.VarChar(500)
+  expenseDate       DateTime @map("expense_date") @db.Date
+  dueDate           DateTime? @map("due_date") @db.Date
+  currency          String   @db.Char(3)
+  amountMinor       String   @map("amount_minor") @db.VarChar(19)
+  paymentStatus     String   @map("payment_status") @db.VarChar(12)
+  financialAccountId String? @map("financial_account_id") @db.Uuid
+  createdBy         String   @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([recurringExpenseId, recurrenceKey])
+  @@index([expenseDate(sort: Desc), currency])
+  @@index([paymentStatus, dueDate])
+  @@map("company_expenses")
+}
+
+model CompanyIncome {
+  id                 String   @id @default(uuid()) @db.Uuid
+  incomeNumber       String   @unique @map("income_number") @db.VarChar(64)
+  idempotencyKey     String   @unique @map("idempotency_key") @db.VarChar(180)
+  sourceReference    String?  @unique @map("source_reference") @db.VarChar(180)
+  periodId           String   @map("period_id") @db.Uuid
+  journalId          String   @unique @map("journal_id") @db.Uuid
+  incomeAccountId    String   @map("income_account_id") @db.Uuid
+  financialAccountId String   @map("financial_account_id") @db.Uuid
+  description        String   @db.VarChar(500)
+  incomeDate         DateTime @map("income_date") @db.Date
+  currency           String   @db.Char(3)
+  amountMinor        String   @map("amount_minor") @db.VarChar(19)
+  incomeKind         String   @default("OTHER") @map("income_kind") @db.VarChar(24)
+  createdBy          String   @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([incomeDate(sort: Desc), currency])
+  @@map("company_incomes")
+}
+
+model CompanyExpensePayment {
+  id                 String   @id @default(uuid()) @db.Uuid
+  expenseId          String   @map("expense_id") @db.Uuid
+  financialAccountId String   @map("financial_account_id") @db.Uuid
+  journalId          String   @unique @map("journal_id") @db.Uuid
+  idempotencyKey     String   @unique @map("idempotency_key") @db.VarChar(180)
+  amountMinor        String   @map("amount_minor") @db.VarChar(19)
+  paidAt             DateTime @map("paid_at") @db.Timestamptz(3)
+  createdBy          String   @map("created_by") @db.Uuid
+  @@map("company_expense_payments")
+}
+
+model CompanyEmployee {
+  id               String   @id @default(uuid()) @db.Uuid
+  employeeCode     String   @unique @map("employee_code") @db.VarChar(48)
+  fullName         String   @map("full_name") @db.VarChar(180)
+  email            String?  @db.VarChar(254)
+  department       String?  @db.VarChar(120)
+  jobTitle         String?  @map("job_title") @db.VarChar(120)
+  employmentStatus String   @default("ACTIVE") @map("employment_status") @db.VarChar(16)
+  joinedOn         DateTime @map("joined_on") @db.Date
+  leftOn           DateTime? @map("left_on") @db.Date
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([employmentStatus, fullName])
+  @@map("company_employees")
+}
+
+model CompanyEmployeeCompensation {
+  id            String   @id @default(uuid()) @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  currency      String   @db.Char(3)
+  baseSalaryMinor String @map("base_salary_minor") @db.VarChar(19)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([employeeId, effectiveFrom])
+  @@map("company_employee_compensation")
+}
+
+model CompanyPayroll {
+  id             String   @id @default(uuid()) @db.Uuid
+  payrollReference String @unique @map("payroll_reference") @db.VarChar(64)
+  periodId       String   @map("period_id") @db.Uuid
+  payPeriodStart DateTime @map("pay_period_start") @db.Date
+  payPeriodEnd   DateTime @map("pay_period_end") @db.Date
+  currency       String   @db.Char(3)
+  status         String   @default("DRAFT") @db.VarChar(16)
+  totalMinor     String   @default("0") @map("total_minor") @db.VarChar(19)
+  journalId      String?  @unique @map("journal_id") @db.Uuid
+  idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(180)
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  postedAt       DateTime? @map("posted_at") @db.Timestamptz(3)
+  @@unique([payPeriodStart, payPeriodEnd, currency])
+  @@map("company_payrolls")
+}
+
+model CompanySalaryPayment {
+  id                 String   @id @default(uuid()) @db.Uuid
+  payrollId          String   @map("payroll_id") @db.Uuid
+  employeeId         String   @map("employee_id") @db.Uuid
+  journalId          String?  @unique @map("journal_id") @db.Uuid
+  financialAccountId String?  @map("financial_account_id") @db.Uuid
+  currency           String   @db.Char(3)
+  amountMinor        String   @map("amount_minor") @db.VarChar(19)
+  paymentStatus      String   @default("PENDING") @map("payment_status") @db.VarChar(12)
+  paymentReference   String?  @unique @map("payment_reference") @db.VarChar(160)
+  paidAt             DateTime? @map("paid_at") @db.Timestamptz(3)
+  idempotencyKey     String   @unique @map("idempotency_key") @db.VarChar(180)
+  createdBy          String   @map("created_by") @db.Uuid
+  @@unique([payrollId, employeeId])
+  @@map("company_salary_payments")
+}
+
+model CompanyVendorBill {
+  id                  String   @id @default(uuid()) @db.Uuid
+  vendorId            String   @map("vendor_id") @db.Uuid
+  expenseId           String?  @unique @map("expense_id") @db.Uuid
+  vendorInvoiceNumber String   @map("vendor_invoice_number") @db.VarChar(100)
+  issueDate           DateTime @map("issue_date") @db.Date
+  dueDate             DateTime @map("due_date") @db.Date
+  currency            String   @db.Char(3)
+  totalMinor          String   @map("total_minor") @db.VarChar(19)
+  paidMinor           String   @default("0") @map("paid_minor") @db.VarChar(19)
+  status              String   @default("OPEN") @db.VarChar(16)
+  createdBy           String   @map("created_by") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([vendorId, vendorInvoiceNumber])
+  @@index([status, dueDate])
+  @@map("company_vendor_bills")
+}
+
+model CompanyVendorPayment {
+  id                 String   @id @default(uuid()) @db.Uuid
+  vendorBillId       String   @map("vendor_bill_id") @db.Uuid
+  financialAccountId String   @map("financial_account_id") @db.Uuid
+  journalId          String   @unique @map("journal_id") @db.Uuid
+  idempotencyKey     String   @unique @map("idempotency_key") @db.VarChar(180)
+  paymentReference   String   @unique @map("payment_reference") @db.VarChar(160)
+  amountMinor        String   @map("amount_minor") @db.VarChar(19)
+  paidAt             DateTime @map("paid_at") @db.Timestamptz(3)
+  createdBy          String   @map("created_by") @db.Uuid
+  @@map("company_vendor_payments")
+}
+
+model CompanyAccountTransfer {
+  id             String   @id @default(uuid()) @db.Uuid
+  fromAccountId  String   @map("from_account_id") @db.Uuid
+  toAccountId    String   @map("to_account_id") @db.Uuid
+  journalId      String   @unique @map("journal_id") @db.Uuid
+  idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(180)
+  amountMinor    String   @map("amount_minor") @db.VarChar(19)
+  currency       String   @db.Char(3)
+  transferDate   DateTime @map("transfer_date") @db.Date
+  reference      String?  @db.VarChar(160)
+  createdBy      String   @map("created_by") @db.Uuid
+  @@map("company_account_transfers")
+}
+
+model CompanyBankStatement {
+  id                  String   @id @default(uuid()) @db.Uuid
+  financialAccountId  String   @map("financial_account_id") @db.Uuid
+  statementReference  String   @map("statement_reference") @db.VarChar(140)
+  startDate           DateTime @map("start_date") @db.Date
+  endDate             DateTime @map("end_date") @db.Date
+  currency            String   @db.Char(3)
+  openingBalanceMinor String   @map("opening_balance_minor") @db.VarChar(19)
+  closingBalanceMinor String   @map("closing_balance_minor") @db.VarChar(19)
+  importHash          String   @unique @map("import_hash") @db.Char(64)
+  importedBy          String   @map("imported_by") @db.Uuid
+  importedAt          DateTime @default(now()) @map("imported_at") @db.Timestamptz(3)
+  @@unique([financialAccountId, statementReference])
+  @@map("company_bank_statements")
+}
+
+model CompanyBankStatementEntry {
+  id               String   @id @default(uuid()) @db.Uuid
+  statementId      String   @map("statement_id") @db.Uuid
+  externalReference String? @map("external_reference") @db.VarChar(180)
+  lineHash         String   @map("line_hash") @db.Char(64)
+  transactionDate  DateTime @map("transaction_date") @db.Date
+  description      String   @db.VarChar(500)
+  currency         String   @db.Char(3)
+  debitMinor       String   @default("0") @map("debit_minor") @db.VarChar(19)
+  creditMinor      String   @default("0") @map("credit_minor") @db.VarChar(19)
+  matchedJournalEntryId String? @unique @map("matched_journal_entry_id") @db.Uuid
+  matchedAt        DateTime? @map("matched_at") @db.Timestamptz(3)
+  @@unique([statementId, lineHash])
+  @@map("company_bank_statement_entries")
+}
+
+model CompanyFinancialReconciliation {
+  id             String   @id @default(uuid()) @db.Uuid
+  statementId    String   @map("statement_id") @db.Uuid
+  status         String   @default("IN_REVIEW") @db.VarChar(16)
+  matchedCount   Int      @default(0) @map("matched_count")
+  unmatchedCount Int      @default(0) @map("unmatched_count")
+  differenceMinor String  @default("0") @map("difference_minor") @db.VarChar(19)
+  completedBy    String?  @map("completed_by") @db.Uuid
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(3)
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("company_financial_reconciliations")
+}
+
+model CompanyRevenueRecognitionSchedule {
+  id              String   @id @default(uuid()) @db.Uuid
+  sourceReference String   @unique @map("source_reference") @db.VarChar(180)
+  sourceKind      String   @map("source_kind") @db.VarChar(24)
+  currency        String   @db.Char(3)
+  totalMinor      String   @map("total_minor") @db.VarChar(19)
+  recognizedMinor String   @default("0") @map("recognized_minor") @db.VarChar(19)
+  startDate       DateTime @map("start_date") @db.Date
+  endDate         DateTime @map("end_date") @db.Date
+  status          String   @default("ACTIVE") @db.VarChar(16)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("company_revenue_recognition_schedules")
+}
+
+model CompanyRevenueRecognitionEntry {
+  id             String   @id @default(uuid()) @db.Uuid
+  scheduleId     String   @map("schedule_id") @db.Uuid
+  journalId      String   @unique @map("journal_id") @db.Uuid
+  periodId       String   @map("period_id") @db.Uuid
+  recognitionDate DateTime @map("recognition_date") @db.Date
+  amountMinor    String   @map("amount_minor") @db.VarChar(19)
+  @@unique([scheduleId, recognitionDate])
+  @@map("company_revenue_recognition_entries")
+}
+
+model CompanyBudgetCategory {
+  id        String  @id @default(uuid()) @db.Uuid
+  code      String  @unique @db.VarChar(48)
+  name      String  @unique @db.VarChar(120)
+  accountId String? @map("account_id") @db.Uuid
+  active    Boolean @default(true)
+  @@map("company_budget_categories")
+}
+
+model CompanyBudget {
+  id             String   @id @default(uuid()) @db.Uuid
+  budgetReference String  @unique @map("budget_reference") @db.VarChar(64)
+  periodId       String   @map("period_id") @db.Uuid
+  categoryId     String   @map("category_id") @db.Uuid
+  currency       String   @db.Char(3)
+  amountMinor    String   @map("amount_minor") @db.VarChar(19)
+  status         String   @default("ACTIVE") @db.VarChar(12)
+  idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(180)
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([periodId, categoryId, currency])
+  @@map("company_budgets")
+}
+
+model CompanyTaxRecord {
+  id               String   @id @default(uuid()) @db.Uuid
+  taxKind          String   @map("tax_kind") @db.VarChar(40)
+  taxPeriod        String   @map("tax_period") @db.VarChar(32)
+  dueDate          DateTime? @map("due_date") @db.Date
+  currency         String   @db.Char(3)
+  amountMinor      String?  @map("amount_minor") @db.VarChar(19)
+  status           String   @default("DRAFT") @db.VarChar(16)
+  externalReference String? @map("external_reference") @db.VarChar(160)
+  notes            String?  @db.VarChar(1000)
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([taxKind, taxPeriod])
+  @@map("company_tax_records")
+}
+
+model CompanyFinancialDocument {
+  id              String   @id @default(uuid()) @db.Uuid
+  documentKind    String   @map("document_kind") @db.VarChar(40)
+  entityKind      String?  @map("entity_kind") @db.VarChar(40)
+  entityReference String?  @map("entity_reference") @db.VarChar(180)
+  fileReference   String   @map("file_reference") @db.VarChar(500)
+  sha256          String   @unique @db.Char(64)
+  uploadedBy      String   @map("uploaded_by") @db.Uuid
+  uploadedAt      DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  @@map("company_financial_documents")
+}
+
+model CompanyRevenueForecast {
+  id               String   @id @default(uuid()) @db.Uuid
+  forecastReference String  @unique @map("forecast_reference") @db.VarChar(64)
+  periodStart      DateTime @map("period_start") @db.Date
+  periodEnd        DateTime @map("period_end") @db.Date
+  currency         String   @db.Char(3)
+  revenueMinor     String   @map("revenue_minor") @db.VarChar(19)
+  expenseMinor     String   @map("expense_minor") @db.VarChar(19)
+  method           String   @db.VarChar(24)
+  assumptions      Json     @default("{}") @db.JsonB
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("company_revenue_forecasts")
+}
+
+model CompanyFinancialReport {
+  id              String   @id @default(uuid()) @db.Uuid
+  reportReference String   @unique @map("report_reference") @db.VarChar(64)
+  reportKind      String   @map("report_kind") @db.VarChar(40)
+  periodStart     DateTime @map("period_start") @db.Date
+  periodEnd       DateTime @map("period_end") @db.Date
+  currency        String?  @db.Char(3)
+  reportData      Json     @map("report_data") @db.JsonB
+  createdBy       String   @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("company_financial_reports")
+}
+
+model CompanyFinancialAlert {
+  id             String   @id @default(uuid()) @db.Uuid
+  alertKind      String   @map("alert_kind") @db.VarChar(40)
+  sourceReference String  @unique @map("source_reference") @db.VarChar(180)
+  severity       String   @db.VarChar(12)
+  message        String   @db.VarChar(500)
+  dueAt          DateTime? @map("due_at") @db.Timestamptz(3)
+  acknowledgedBy String?  @map("acknowledged_by") @db.Uuid
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("company_financial_alerts")
+}
+
+model CompanyFinancialAuditLog {
+  id                String   @id @default(uuid()) @db.Uuid
+  actorMembershipId String   @map("actor_membership_id") @db.Uuid
+  action            String   @db.VarChar(80)
+  entityKind        String   @map("entity_kind") @db.VarChar(48)
+  entityId          String?  @map("entity_id") @db.Uuid
+  metadata          Json     @default("{}") @db.JsonB
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([entityKind, entityId, createdAt(sort: Desc)])
+  @@map("company_financial_audit_logs")
+}
+
+model CompanyInfrastructureExpense {
+  id               String   @id @default(uuid()) @db.Uuid
+  expenseId        String   @unique @map("expense_id") @db.Uuid
+  provider         String   @db.VarChar(120)
+  serviceName      String   @map("service_name") @db.VarChar(160)
+  usagePeriodStart DateTime? @map("usage_period_start") @db.Date
+  usagePeriodEnd   DateTime? @map("usage_period_end") @db.Date
+  @@map("company_infrastructure_expenses")
+}
+
+model CompanyCommunicationExpense {
+  id        String   @id @default(uuid()) @db.Uuid
+  expenseId String   @unique @map("expense_id") @db.Uuid
+  channel   String   @db.VarChar(16)
+  provider  String   @db.VarChar(120)
+  units     BigInt?
+  @@map("company_communication_expenses")
+}
+
+model CompanyMarketingCampaignExpense {
+  id                     String   @id @default(uuid()) @db.Uuid
+  expenseId              String   @unique @map("expense_id") @db.Uuid
+  campaignName           String   @map("campaign_name") @db.VarChar(180)
+  channel                String?  @db.VarChar(80)
+  attributedAcquisitions Int?     @map("attributed_acquisitions")
+  @@map("company_marketing_campaign_expenses")
 }

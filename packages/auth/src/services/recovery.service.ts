@@ -5,10 +5,12 @@ import { PrismaClient } from "../../../database/generated/client/client";
 import { getServerEnv } from "@arclivo/config/server-env";
 import { z } from "zod";
 import { hashPassword, validatePasswordStrength } from "./password.service";
+import { getActivePlatformRoleTwoFactorRequirement } from "./platform-role-security";
 import { createVerification, consumeVerification } from "./verification.service";
 
 const recoveryRequestSchema = z.object({
   email: z.email().max(254),
+  context: z.literal("platform").optional(),
 }).strict();
 
 const recoveryConfirmSchema = z.object({
@@ -37,11 +39,33 @@ export async function requestPasswordRecovery(input: unknown): Promise<void> {
   try {
     const user = await prisma.user.findUnique({
       where: { normalizedEmail },
+      select: { id: true, status: true, emailVerifiedAt: true },
+    });
+    if (!user) return;
+    if (parsed.context !== "platform") {
+      await createVerification(user.id, normalizedEmail, "PASSWORD_RESET");
+      return;
+    }
+    const env = getServerEnv();
+    if (user.status !== "ACTIVE" || !user.emailVerifiedAt || !env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) return;
+    const memberships = await prisma.platformMembership.findMany({
+      where: { userId: user.id, status: "ACTIVE" },
       select: { id: true },
     });
-    if (user) {
-      await createVerification(user.id, normalizedEmail, "PASSWORD_RESET");
-    }
+    const roles = await Promise.all(memberships.map(({ id }) => getActivePlatformRoleTwoFactorRequirement(prisma, user.id, id)));
+    if (!roles.some(({ hasActiveRole }) => hasActiveRole)) return;
+    const code = await createVerification(user.id, normalizedEmail, "PASSWORD_RESET");
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: env.RESEND_FROM_EMAIL, to: [normalizedEmail], subject: "Arclivo platform password recovery",
+        text: "Enter this recovery code on the Arclivo sign-in recovery form: " + code
+          + "\n\nThe code expires in 30 minutes. If you did not request this email, you can ignore it.",
+      }),
+    });
+    if (!response.ok) throw new Error("Platform password recovery delivery failed.");
   } finally {
     await prisma.$disconnect();
   }

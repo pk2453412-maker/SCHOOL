@@ -4,9 +4,9 @@ Generated from the current source tree. A route entry records a source file and 
 
 ## Counts
 
-- Total route files: 1443
-- Page routes: 625
-- API route handlers: 818
+- Total route files: 1767
+- Page routes: 761
+- API route handlers: 1006
 - API files without statically discovered methods: 1
 
 ## Limitations
@@ -24,24 +24,69 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /about | apps/web/src/app/(marketing)/about/page.tsx | (marketing) |
 | PAGE | GET | /academy | apps/web/src/app/(marketing)/academy/page.tsx | (marketing) |
 | PAGE | GET | /academy/:slug | apps/web/src/app/(marketing)/academy/[slug]/page.tsx | (marketing) |
+| PAGE | GET | /accept-school-invitation | apps/web/src/app/(auth)/accept-school-invitation/page.tsx | (auth) |
 | PAGE | GET | /admin | apps/web/src/app/(platform)/admin/page.tsx | (platform) |
+| PAGE | GET | /admin-login | apps/web/src/app/(auth)/admin-login/page.tsx | (auth) |
+| PAGE | GET | /admin/activity | apps/web/src/app/(platform)/admin/activity/page.tsx | (platform) |
 | PAGE | GET | /admin/analytics | apps/web/src/app/(platform)/admin/analytics/page.tsx | (platform) |
 | PAGE | GET | /admin/analytics/infrastructure | apps/web/src/app/(platform)/admin/analytics/infrastructure/page.tsx | (platform) |
 | PAGE | GET | /admin/analytics/revenue | apps/web/src/app/(platform)/admin/analytics/revenue/page.tsx | (platform) |
 | PAGE | GET | /admin/analytics/school-usage | apps/web/src/app/(platform)/admin/analytics/school-usage/page.tsx | (platform) |
 | PAGE | GET | /admin/analytics/subscriptions | apps/web/src/app/(platform)/admin/analytics/subscriptions/page.tsx | (platform) |
+| PAGE | GET | /admin/announcements | apps/web/src/app/(platform)/admin/announcements/page.tsx | (platform) |
 | PAGE | GET | /admin/automation | apps/web/src/app/(platform)/admin/automation/page.tsx | (platform) |
 | PAGE | GET | /admin/automation/monitoring | apps/web/src/app/(platform)/admin/automation/monitoring/page.tsx | (platform) |
 | PAGE | GET | /admin/automation/workers | apps/web/src/app/(platform)/admin/automation/workers/page.tsx | (platform) |
 | PAGE | GET | /admin/billing | apps/web/src/app/(platform)/admin/billing/page.tsx | (platform) |
+| PAGE | GET | /admin/billing/add-ons | apps/web/src/app/(platform)/admin/billing/add-ons/page.tsx | (platform) |
+| PAGE | GET | /admin/billing/coupons | apps/web/src/app/(platform)/admin/billing/coupons/page.tsx | (platform) |
+| PAGE | GET | /admin/billing/credit-notes | apps/web/src/app/(platform)/admin/billing/credit-notes/page.tsx | (platform) |
 | PAGE | GET | /admin/billing/invoices | apps/web/src/app/(platform)/admin/billing/invoices/page.tsx | (platform) |
+| PAGE | GET | /admin/billing/payment-links | apps/web/src/app/(platform)/admin/billing/payment-links/page.tsx | (platform) |
 | PAGE | GET | /admin/billing/payments | apps/web/src/app/(platform)/admin/billing/payments/page.tsx | (platform) |
 | PAGE | GET | /admin/billing/plans | apps/web/src/app/(platform)/admin/billing/plans/page.tsx | (platform) |
 | PAGE | GET | /admin/billing/refunds | apps/web/src/app/(platform)/admin/billing/refunds/page.tsx | (platform) |
+| PAGE | GET | /admin/billing/reports | apps/web/src/app/(platform)/admin/billing/reports/page.tsx | (platform) |
+| PAGE | GET | /admin/billing/settings | apps/web/src/app/(platform)/admin/billing/settings/page.tsx | (platform) |
+| PAGE | GET | /admin/billing/workflows/:operation | apps/web/src/app/(platform)/admin/billing/workflows/[operation]/page.tsx | (platform) |
 | PAGE | GET | /admin/branches | apps/web/src/app/(platform)/admin/branches/page.tsx | (platform) |
+| PAGE | GET | /admin/branding | apps/web/src/app/(platform)/admin/branding/page.tsx | (platform) |
+| PAGE | GET | /admin/commissions | apps/web/src/app/(platform)/admin/commissions/page.tsx | (platform) |
+| PAGE | GET | /admin/commissions/disputes | apps/web/src/app/(platform)/admin/commissions/disputes/page.tsx | (platform) |
 | PAGE | GET | /admin/communication | apps/web/src/app/(platform)/admin/communication/page.tsx | (platform) |
+| PAGE | GET | /admin/create/:kind | apps/web/src/app/(platform)/admin/create/[kind]/page.tsx | (platform) |
 | PAGE | GET | /admin/domains | apps/web/src/app/(platform)/admin/domains/page.tsx | (platform) |
 | PAGE | GET | /admin/domains/:domainId | apps/web/src/app/(platform)/admin/domains/[domainId]/page.tsx | (platform) |
+| PAGE | GET | /admin/feedback | apps/web/src/app/(platform)/admin/feedback/page.tsx | (platform) |
+| PAGE | GET | /admin/finance | apps/web/src/app/(platform)/admin/finance/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/accounts | apps/web/src/app/(platform)/admin/finance/accounts/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/analytics | apps/web/src/app/(platform)/admin/finance/analytics/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/audit | apps/web/src/app/(platform)/admin/finance/audit/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/balance-sheet | apps/web/src/app/(platform)/admin/finance/balance-sheet/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/budgets | apps/web/src/app/(platform)/admin/finance/budgets/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/calendar | apps/web/src/app/(platform)/admin/finance/calendar/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/cash-flow | apps/web/src/app/(platform)/admin/finance/cash-flow/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/commissions | apps/web/src/app/(platform)/admin/finance/commissions/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/employees | apps/web/src/app/(platform)/admin/finance/employees/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/expenses | apps/web/src/app/(platform)/admin/finance/expenses/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/forecast | apps/web/src/app/(platform)/admin/finance/forecast/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/income | apps/web/src/app/(platform)/admin/finance/income/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/payables | apps/web/src/app/(platform)/admin/finance/payables/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/periods | apps/web/src/app/(platform)/admin/finance/periods/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/profit-loss | apps/web/src/app/(platform)/admin/finance/profit-loss/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/receivables | apps/web/src/app/(platform)/admin/finance/receivables/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/reconciliation | apps/web/src/app/(platform)/admin/finance/reconciliation/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/reconciliation/:statementId | apps/web/src/app/(platform)/admin/finance/reconciliation/[statementId]/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/recurring | apps/web/src/app/(platform)/admin/finance/recurring/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/reports | apps/web/src/app/(platform)/admin/finance/reports/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/revenue | apps/web/src/app/(platform)/admin/finance/revenue/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/salaries | apps/web/src/app/(platform)/admin/finance/salaries/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/schools | apps/web/src/app/(platform)/admin/finance/schools/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/tax | apps/web/src/app/(platform)/admin/finance/tax/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/taxes | apps/web/src/app/(platform)/admin/finance/taxes/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/transactions | apps/web/src/app/(platform)/admin/finance/transactions/page.tsx | (platform) |
+| PAGE | GET | /admin/finance/vendors | apps/web/src/app/(platform)/admin/finance/vendors/page.tsx | (platform) |
+| PAGE | GET | /admin/maintenance | apps/web/src/app/(platform)/admin/maintenance/page.tsx | (platform) |
 | PAGE | GET | /admin/marketing/content | apps/web/src/app/(platform)/admin/marketing/content/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile | apps/web/src/app/(platform)/admin/mobile/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps | apps/web/src/app/(platform)/admin/mobile-apps/page.tsx | (platform) |
@@ -54,6 +99,7 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /admin/mobile-apps/:schoolAppId/download-links | apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/download-links/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/:schoolAppId/features | apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/features/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/:schoolAppId/iphone | apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/iphone/page.tsx | (platform) |
+| PAGE | GET | /admin/mobile-apps/:schoolAppId/posters | apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/posters/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/:schoolAppId/preview | apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/preview/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/:schoolAppId/release-history | apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/release-history/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/:schoolAppId/settings | apps/web/src/app/(platform)/admin/mobile-apps/[schoolAppId]/settings/page.tsx | (platform) |
@@ -64,11 +110,14 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /admin/mobile-apps/bulk-updates | apps/web/src/app/(platform)/admin/mobile-apps/bulk-updates/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/distribution-settings | apps/web/src/app/(platform)/admin/mobile-apps/distribution-settings/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/new | apps/web/src/app/(platform)/admin/mobile-apps/new/page.tsx | (platform) |
+| PAGE | GET | /admin/mobile-apps/posters | apps/web/src/app/(platform)/admin/mobile-apps/posters/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/releases | apps/web/src/app/(platform)/admin/mobile-apps/releases/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/releases/:releaseId | apps/web/src/app/(platform)/admin/mobile-apps/releases/[releaseId]/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/releases/new | apps/web/src/app/(platform)/admin/mobile-apps/releases/new/page.tsx | (platform) |
 | PAGE | GET | /admin/mobile-apps/settings | apps/web/src/app/(platform)/admin/mobile-apps/settings/page.tsx | (platform) |
+| PAGE | GET | /admin/notifications | apps/web/src/app/(platform)/admin/notifications/page.tsx | (platform) |
 | PAGE | GET | /admin/operations | apps/web/src/app/(platform)/admin/operations/page.tsx | (platform) |
+| PAGE | GET | /admin/payouts/batches | apps/web/src/app/(platform)/admin/payouts/batches/page.tsx | (platform) |
 | PAGE | GET | /admin/profile | apps/web/src/app/(platform)/admin/profile/page.tsx | (platform) |
 | PAGE | GET | /admin/qa | apps/web/src/app/(platform)/admin/qa/page.tsx | (platform) |
 | PAGE | GET | /admin/qa/:section | apps/web/src/app/(platform)/admin/qa/[section]/page.tsx | (platform) |
@@ -82,18 +131,41 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /admin/sales/leads/:id | apps/web/src/app/(platform)/admin/sales/leads/[id]/page.tsx | (platform) |
 | PAGE | GET | /admin/sales/onboarding | apps/web/src/app/(platform)/admin/sales/onboarding/page.tsx | (platform) |
 | PAGE | GET | /admin/sales/onboarding/:id | apps/web/src/app/(platform)/admin/sales/onboarding/[id]/page.tsx | (platform) |
+| PAGE | GET | /admin/sales/partners | apps/web/src/app/(platform)/admin/sales/partners/page.tsx | (platform) |
+| PAGE | GET | /admin/sales/partners/applications | apps/web/src/app/(platform)/admin/sales/partners/applications/page.tsx | (platform) |
+| PAGE | GET | /admin/sales/partners/support | apps/web/src/app/(platform)/admin/sales/partners/support/page.tsx | (platform) |
+| PAGE | GET | /admin/sales/partners/targets | apps/web/src/app/(platform)/admin/sales/partners/targets/page.tsx | (platform) |
 | PAGE | GET | /admin/sales/prospects | apps/web/src/app/(platform)/admin/sales/prospects/page.tsx | (platform) |
 | PAGE | GET | /admin/sales/prospects/:id | apps/web/src/app/(platform)/admin/sales/prospects/[id]/page.tsx | (platform) |
 | PAGE | GET | /admin/schools | apps/web/src/app/(platform)/admin/schools/page.tsx | (platform) |
 | PAGE | GET | /admin/schools/:schoolId | apps/web/src/app/(platform)/admin/schools/[schoolId]/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/:schoolId/:section | apps/web/src/app/(platform)/admin/schools/[schoolId]/[section]/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/administrators | apps/web/src/app/(platform)/admin/schools/administrators/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/demo | apps/web/src/app/(platform)/admin/schools/demo/page.tsx | (platform) |
 | PAGE | GET | /admin/schools/new | apps/web/src/app/(platform)/admin/schools/new/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/onboarding | apps/web/src/app/(platform)/admin/schools/onboarding/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/overview | apps/web/src/app/(platform)/admin/schools/overview/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/owners | apps/web/src/app/(platform)/admin/schools/owners/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/reports | apps/web/src/app/(platform)/admin/schools/reports/page.tsx | (platform) |
+| PAGE | GET | /admin/schools/review | apps/web/src/app/(platform)/admin/schools/review/page.tsx | (platform) |
 | PAGE | GET | /admin/settings | apps/web/src/app/(platform)/admin/settings/page.tsx | (platform) |
+| PAGE | GET | /admin/settings/company | apps/web/src/app/(platform)/admin/settings/company/page.tsx | (platform) |
+| PAGE | GET | /admin/settings/login-activity | apps/web/src/app/(platform)/admin/settings/login-activity/page.tsx | (platform) |
+| PAGE | GET | /admin/settings/master | apps/web/src/app/(platform)/admin/settings/master/page.tsx | (platform) |
 | PAGE | GET | /admin/subscriptions | apps/web/src/app/(platform)/admin/subscriptions/page.tsx | (platform) |
+| PAGE | GET | /admin/support | apps/web/src/app/(platform)/admin/support/page.tsx | (platform) |
+| PAGE | GET | /admin/support/complaints | apps/web/src/app/(platform)/admin/support/complaints/page.tsx | (platform) |
+| PAGE | GET | /admin/support/inbox | apps/web/src/app/(platform)/admin/support/inbox/page.tsx | (platform) |
 | PAGE | GET | /admin/support/incidents | apps/web/src/app/(platform)/admin/support/incidents/page.tsx | (platform) |
 | PAGE | GET | /admin/support/knowledge-base | apps/web/src/app/(platform)/admin/support/knowledge-base/page.tsx | (platform) |
 | PAGE | GET | /admin/support/my-workspace | apps/web/src/app/(platform)/admin/support/my-workspace/page.tsx | (platform) |
+| PAGE | GET | /admin/support/partners | apps/web/src/app/(platform)/admin/support/partners/page.tsx | (platform) |
+| PAGE | GET | /admin/support/schools | apps/web/src/app/(platform)/admin/support/schools/page.tsx | (platform) |
+| PAGE | GET | /admin/support/settings | apps/web/src/app/(platform)/admin/support/settings/page.tsx | (platform) |
 | PAGE | GET | /admin/support/tickets | apps/web/src/app/(platform)/admin/support/tickets/page.tsx | (platform) |
+| PAGE | GET | /admin/support/tickets/:ticketId | apps/web/src/app/(platform)/admin/support/tickets/[ticketId]/page.tsx | (platform) |
 | PAGE | GET | /admin/system | apps/web/src/app/(platform)/admin/system/page.tsx | (platform) |
+| PAGE | GET | /admin/system/:section | apps/web/src/app/(platform)/admin/system/[section]/page.tsx | (platform) |
 | PAGE | GET | /admin/websites | apps/web/src/app/(platform)/admin/websites/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/:websiteId | apps/web/src/app/(platform)/admin/websites/[websiteId]/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/:websiteId/analytics | apps/web/src/app/(platform)/admin/websites/[websiteId]/analytics/page.tsx | (platform) |
@@ -113,12 +185,14 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /admin/websites/components | apps/web/src/app/(platform)/admin/websites/components/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/components/:componentKey | apps/web/src/app/(platform)/admin/websites/components/[componentKey]/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/components/categories | apps/web/src/app/(platform)/admin/websites/components/categories/page.tsx | (platform) |
+| PAGE | GET | /admin/websites/new | apps/web/src/app/(platform)/admin/websites/new/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/publication-history | apps/web/src/app/(platform)/admin/websites/publication-history/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/publication-queue | apps/web/src/app/(platform)/admin/websites/publication-queue/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/scheduled-publications | apps/web/src/app/(platform)/admin/websites/scheduled-publications/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/seo-issues | apps/web/src/app/(platform)/admin/websites/seo-issues/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/templates | apps/web/src/app/(platform)/admin/websites/templates/page.tsx | (platform) |
 | PAGE | GET | /admin/websites/templates/:templateId | apps/web/src/app/(platform)/admin/websites/templates/[templateId]/page.tsx | (platform) |
+| PAGE | GET | /admin/withdrawals | apps/web/src/app/(platform)/admin/withdrawals/page.tsx | (platform) |
 | API | POST | /api/auth/branch | apps/web/src/app/api/auth/branch/route.ts | — |
 | API | POST | /api/auth/discover | apps/web/src/app/api/auth/discover/route.ts | — |
 | API | POST | /api/auth/login | apps/web/src/app/api/auth/login/route.ts | — |
@@ -128,22 +202,76 @@ Generated from the current source tree. A route entry records a source file and 
 | API | POST | /api/auth/recovery/confirm | apps/web/src/app/api/auth/recovery/confirm/route.ts | — |
 | API | POST | /api/auth/recovery/request | apps/web/src/app/api/auth/recovery/request/route.ts | — |
 | API | POST | /api/auth/refresh | apps/web/src/app/api/auth/refresh/route.ts | — |
+| API | POST | /api/auth/school-invitation | apps/web/src/app/api/auth/school-invitation/route.ts | — |
 | API | POST | /api/auth/two-factor | apps/web/src/app/api/auth/two-factor/route.ts | — |
 | API | GET | /api/health | apps/web/src/app/api/health/route.ts | — |
+| API | POST | /api/partner/application | apps/web/src/app/api/partner/application/route.ts | — |
+| API | POST | /api/platform/billing/add-ons | apps/web/src/app/api/platform/billing/add-ons/route.ts | — |
 | API | GET | /api/platform/billing/analytics | apps/web/src/app/api/platform/billing/analytics/route.ts | — |
+| API | GET, PUT | /api/platform/billing/commission-policy | apps/web/src/app/api/platform/billing/commission-policy/route.ts | — |
+| API | POST | /api/platform/billing/coupons | apps/web/src/app/api/platform/billing/coupons/route.ts | — |
 | API | GET, POST | /api/platform/billing/invoices | apps/web/src/app/api/platform/billing/invoices/route.ts | — |
 | API | POST | /api/platform/billing/invoices/:invoiceId/issue | apps/web/src/app/api/platform/billing/invoices/[invoiceId]/issue/route.ts | — |
+| API | GET | /api/platform/billing/invoices/:invoiceId/pdf | apps/web/src/app/api/platform/billing/invoices/[invoiceId]/pdf/route.ts | — |
+| API | POST | /api/platform/billing/invoices/void | apps/web/src/app/api/platform/billing/invoices/void/route.ts | — |
 | API | POST | /api/platform/billing/manual-payments | apps/web/src/app/api/platform/billing/manual-payments/route.ts | — |
 | API | POST | /api/platform/billing/manual-payments/:paymentId/approve | apps/web/src/app/api/platform/billing/manual-payments/[paymentId]/approve/route.ts | — |
+| API | GET, POST | /api/platform/billing/payment-links | apps/web/src/app/api/platform/billing/payment-links/route.ts | — |
+| API | POST | /api/platform/billing/payment-links/:paymentLinkId/cancel | apps/web/src/app/api/platform/billing/payment-links/[paymentLinkId]/cancel/route.ts | — |
 | API | GET | /api/platform/billing/payments | apps/web/src/app/api/platform/billing/payments/route.ts | — |
+| API | GET | /api/platform/billing/payments/:paymentId/receipt | apps/web/src/app/api/platform/billing/payments/[paymentId]/receipt/route.ts | — |
 | API | GET, POST | /api/platform/billing/plans | apps/web/src/app/api/platform/billing/plans/route.ts | — |
 | API | POST | /api/platform/billing/plans/:planId/versions | apps/web/src/app/api/platform/billing/plans/[planId]/versions/route.ts | — |
 | API | GET, POST | /api/platform/billing/refunds | apps/web/src/app/api/platform/billing/refunds/route.ts | — |
 | API | POST | /api/platform/billing/refunds/:refundId/approve | apps/web/src/app/api/platform/billing/refunds/[refundId]/approve/route.ts | — |
+| API | POST | /api/platform/billing/refunds/settle | apps/web/src/app/api/platform/billing/refunds/settle/route.ts | — |
+| API | GET | /api/platform/billing/reports/collections | apps/web/src/app/api/platform/billing/reports/collections/route.ts | — |
 | API | GET, POST | /api/platform/billing/subscriptions | apps/web/src/app/api/platform/billing/subscriptions/route.ts | — |
+| API | POST | /api/platform/billing/subscriptions/cancellation | apps/web/src/app/api/platform/billing/subscriptions/cancellation/route.ts | — |
+| API | POST | /api/platform/billing/subscriptions/expiry | apps/web/src/app/api/platform/billing/subscriptions/expiry/route.ts | — |
+| API | POST | /api/platform/billing/subscriptions/plan-preview | apps/web/src/app/api/platform/billing/subscriptions/plan-preview/route.ts | — |
+| API | POST | /api/platform/billing/subscriptions/renewal | apps/web/src/app/api/platform/billing/subscriptions/renewal/route.ts | — |
+| API | POST | /api/platform/billing/tax-settings | apps/web/src/app/api/platform/billing/tax-settings/route.ts | — |
 | API | GET | /api/platform/branches | apps/web/src/app/api/platform/branches/route.ts | — |
 | API | GET | /api/platform/dashboard | apps/web/src/app/api/platform/dashboard/route.ts | — |
 | API | GET | /api/platform/domains | apps/web/src/app/api/platform/domains/route.ts | — |
+| API | POST | /api/platform/finance/bonus-grants | apps/web/src/app/api/platform/finance/bonus-grants/route.ts | — |
+| API | GET, POST | /api/platform/finance/bonuses | apps/web/src/app/api/platform/finance/bonuses/route.ts | — |
+| API | PATCH | /api/platform/finance/bonuses/:programId | apps/web/src/app/api/platform/finance/bonuses/[programId]/route.ts | — |
+| API | GET | /api/platform/finance/company | apps/web/src/app/api/platform/finance/company/route.ts | — |
+| API | POST | /api/platform/finance/company-accounts | apps/web/src/app/api/platform/finance/company-accounts/route.ts | — |
+| API | GET | /api/platform/finance/company-break-even | apps/web/src/app/api/platform/finance/company-break-even/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-budgets | apps/web/src/app/api/platform/finance/company-budgets/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-employees | apps/web/src/app/api/platform/finance/company-employees/route.ts | — |
+| API | POST | /api/platform/finance/company-expenses/:expenseId/pay | apps/web/src/app/api/platform/finance/company-expenses/[expenseId]/pay/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-periods | apps/web/src/app/api/platform/finance/company-periods/route.ts | — |
+| API | PATCH, POST | /api/platform/finance/company-periods/:periodId | apps/web/src/app/api/platform/finance/company-periods/[periodId]/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-reconciliations | apps/web/src/app/api/platform/finance/company-reconciliations/route.ts | — |
+| API | GET, PATCH | /api/platform/finance/company-reconciliations/:statementId | apps/web/src/app/api/platform/finance/company-reconciliations/[statementId]/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-records | apps/web/src/app/api/platform/finance/company-records/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-recurring-expenses | apps/web/src/app/api/platform/finance/company-recurring-expenses/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-revenue-forecasts | apps/web/src/app/api/platform/finance/company-revenue-forecasts/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-tax-records | apps/web/src/app/api/platform/finance/company-tax-records/route.ts | — |
+| API | PATCH | /api/platform/finance/company-tax-records/:taxRecordId | apps/web/src/app/api/platform/finance/company-tax-records/[taxRecordId]/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-transfers | apps/web/src/app/api/platform/finance/company-transfers/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-vendor-bills | apps/web/src/app/api/platform/finance/company-vendor-bills/route.ts | — |
+| API | POST | /api/platform/finance/company-vendor-bills/:billId/pay | apps/web/src/app/api/platform/finance/company-vendor-bills/[billId]/pay/route.ts | — |
+| API | GET, POST | /api/platform/finance/company-vendors | apps/web/src/app/api/platform/finance/company-vendors/route.ts | — |
+| API | GET | /api/platform/finance/disputes | apps/web/src/app/api/platform/finance/disputes/route.ts | — |
+| API | PATCH | /api/platform/finance/disputes/:disputeId | apps/web/src/app/api/platform/finance/disputes/[disputeId]/route.ts | — |
+| API | GET | /api/platform/finance/payment-methods | apps/web/src/app/api/platform/finance/payment-methods/route.ts | — |
+| API | PATCH | /api/platform/finance/payment-methods/:methodId | apps/web/src/app/api/platform/finance/payment-methods/[methodId]/route.ts | — |
+| API | GET, POST | /api/platform/finance/payout-batches | apps/web/src/app/api/platform/finance/payout-batches/route.ts | — |
+| API | PATCH | /api/platform/finance/payout-batches/:batchId | apps/web/src/app/api/platform/finance/payout-batches/[batchId]/route.ts | — |
+| API | GET | /api/platform/finance/payout-batches/:batchId/instructions | apps/web/src/app/api/platform/finance/payout-batches/[batchId]/instructions/route.ts | — |
+| API | PATCH | /api/platform/finance/payout-batches/:batchId/items/:itemId | apps/web/src/app/api/platform/finance/payout-batches/[batchId]/items/[itemId]/route.ts | — |
+| API | GET | /api/platform/finance/reports/journal-register | apps/web/src/app/api/platform/finance/reports/journal-register/route.ts | — |
+| API | GET, POST | /api/platform/finance/salaries | apps/web/src/app/api/platform/finance/salaries/route.ts | — |
+| API | POST | /api/platform/finance/salaries/:payrollId/approve | apps/web/src/app/api/platform/finance/salaries/[payrollId]/approve/route.ts | — |
+| API | POST | /api/platform/finance/salary-payments/:salaryPaymentId/pay | apps/web/src/app/api/platform/finance/salary-payments/[salaryPaymentId]/pay/route.ts | — |
+| API | GET | /api/platform/finance/summary | apps/web/src/app/api/platform/finance/summary/route.ts | — |
+| API | GET | /api/platform/finance/withdrawals | apps/web/src/app/api/platform/finance/withdrawals/route.ts | — |
+| API | PATCH | /api/platform/finance/withdrawals/:withdrawalId | apps/web/src/app/api/platform/finance/withdrawals/[withdrawalId]/route.ts | — |
 | API | GET | /api/platform/qa/artifacts/:artifactId | apps/web/src/app/api/platform/qa/artifacts/[artifactId]/route.ts | — |
 | API | GET, POST | /api/platform/qa/bugs | apps/web/src/app/api/platform/qa/bugs/route.ts | — |
 | API | PATCH | /api/platform/qa/bugs/:bugId | apps/web/src/app/api/platform/qa/bugs/[bugId]/route.ts | — |
@@ -175,7 +303,15 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET, POST | /api/platform/schools | apps/web/src/app/api/platform/schools/route.ts | — |
 | API | GET | /api/platform/schools/:schoolId | apps/web/src/app/api/platform/schools/[schoolId]/route.ts | — |
 | API | POST | /api/platform/schools/:schoolId/activate | apps/web/src/app/api/platform/schools/[schoolId]/activate/route.ts | — |
+| API | POST | /api/platform/schools/:schoolId/control/:action | apps/web/src/app/api/platform/schools/[schoolId]/control/[action]/route.ts | — |
+| API | POST | /api/platform/schools/:schoolId/documents | apps/web/src/app/api/platform/schools/[schoolId]/documents/route.ts | — |
+| API | GET, POST | /api/platform/schools/:schoolId/documents/:documentId | apps/web/src/app/api/platform/schools/[schoolId]/documents/[documentId]/route.ts | — |
 | API | POST | /api/platform/schools/:schoolId/features/apply-plan | apps/web/src/app/api/platform/schools/[schoolId]/features/apply-plan/route.ts | — |
+| API | PATCH | /api/platform/schools/:schoolId/profile | apps/web/src/app/api/platform/schools/[schoolId]/profile/route.ts | — |
+| API | GET | /api/platform/schools/catalog | apps/web/src/app/api/platform/schools/catalog/route.ts | — |
+| API | POST | /api/platform/schools/demo | apps/web/src/app/api/platform/schools/demo/route.ts | — |
+| API | GET, PUT | /api/platform/schools/draft | apps/web/src/app/api/platform/schools/draft/route.ts | — |
+| API | POST | /api/platform/schools/duplicates | apps/web/src/app/api/platform/schools/duplicates/route.ts | — |
 | API | GET, POST | /api/platform/support-access | apps/web/src/app/api/platform/support-access/route.ts | — |
 | API | POST | /api/platform/support-access/:grantId/:decision | apps/web/src/app/api/platform/support-access/[grantId]/[decision]/route.ts | — |
 | API | GET | /api/platform/system/health | apps/web/src/app/api/platform/system/health/route.ts | — |
@@ -221,16 +357,56 @@ Generated from the current source tree. A route entry records a source file and 
 | API | POST | /api/v1/mobile/student/homework/:assignmentId/upload | apps/web/src/app/api/v1/mobile/student/homework/[assignmentId]/upload/route.ts | — |
 | API | POST | /api/v1/mobile/sync | apps/web/src/app/api/v1/mobile/sync/route.ts | — |
 | API | GET | /api/v1/mobile/workspaces | apps/web/src/app/api/v1/mobile/workspaces/route.ts | — |
+| API | GET | /api/v1/partner/bonuses | apps/web/src/app/api/v1/partner/bonuses/route.ts | — |
+| API | GET | /api/v1/partner/commissions | apps/web/src/app/api/v1/partner/commissions/route.ts | — |
+| API | GET | /api/v1/partner/commissions/:commissionId | apps/web/src/app/api/v1/partner/commissions/[commissionId]/route.ts | — |
+| API | GET, POST | /api/v1/partner/disputes | apps/web/src/app/api/v1/partner/disputes/route.ts | — |
+| API | POST | /api/v1/partner/disputes/:disputeId | apps/web/src/app/api/v1/partner/disputes/[disputeId]/route.ts | — |
+| API | GET | /api/v1/partner/id-card/image | apps/web/src/app/api/v1/partner/id-card/image/route.ts | — |
+| API | GET | /api/v1/partner/id-card/pdf | apps/web/src/app/api/v1/partner/id-card/pdf/route.ts | — |
+| API | GET, PATCH | /api/v1/partner/notifications | apps/web/src/app/api/v1/partner/notifications/route.ts | — |
+| API | GET, POST | /api/v1/partner/payment-methods | apps/web/src/app/api/v1/partner/payment-methods/route.ts | — |
+| API | PATCH | /api/v1/partner/payment-methods/:methodId | apps/web/src/app/api/v1/partner/payment-methods/[methodId]/route.ts | — |
+| API | GET, PATCH | /api/v1/partner/profile | apps/web/src/app/api/v1/partner/profile/route.ts | — |
+| API | GET | /api/v1/partner/referrals | apps/web/src/app/api/v1/partner/referrals/route.ts | — |
+| API | GET | /api/v1/partner/renewals | apps/web/src/app/api/v1/partner/renewals/route.ts | — |
+| API | GET | /api/v1/partner/school-earnings | apps/web/src/app/api/v1/partner/school-earnings/route.ts | — |
+| API | GET | /api/v1/partner/statements | apps/web/src/app/api/v1/partner/statements/route.ts | — |
+| API | GET, POST | /api/v1/partner/support | apps/web/src/app/api/v1/partner/support/route.ts | — |
+| API | GET, POST | /api/v1/partner/support/:ticketId | apps/web/src/app/api/v1/partner/support/[ticketId]/route.ts | — |
+| API | GET | /api/v1/partner/targets | apps/web/src/app/api/v1/partner/targets/route.ts | — |
+| API | GET | /api/v1/partner/transactions | apps/web/src/app/api/v1/partner/transactions/route.ts | — |
+| API | GET | /api/v1/partner/wallet | apps/web/src/app/api/v1/partner/wallet/route.ts | — |
+| API | GET, POST | /api/v1/partner/withdrawals | apps/web/src/app/api/v1/partner/withdrawals/route.ts | — |
+| API | DELETE, GET | /api/v1/partner/withdrawals/:withdrawalId | apps/web/src/app/api/v1/partner/withdrawals/[withdrawalId]/route.ts | — |
+| API | GET | /api/v1/partner/withdrawals/:withdrawalId/receipt | apps/web/src/app/api/v1/partner/withdrawals/[withdrawalId]/receipt/route.ts | — |
 | API | POST | /api/v1/payment-webhooks/:provider/:endpointId | apps/web/src/app/api/v1/payment-webhooks/[provider]/[endpointId]/route.ts | — |
 | API | DELETE, GET | /api/v1/platform/account/sessions | apps/web/src/app/api/v1/platform/account/sessions/route.ts | — |
 | API | GET | /api/v1/platform/analytics | apps/web/src/app/api/v1/platform/analytics/route.ts | — |
 | API | GET | /api/v1/platform/automation | apps/web/src/app/api/v1/platform/automation/route.ts | — |
 | API | GET | /api/v1/platform/communication | apps/web/src/app/api/v1/platform/communication/route.ts | — |
+| API | GET | /api/v1/platform/company/activity | apps/web/src/app/api/v1/platform/company/activity/route.ts | — |
+| API | POST | /api/v1/platform/company/announcements | apps/web/src/app/api/v1/platform/company/announcements/route.ts | — |
+| API | POST | /api/v1/platform/company/branches | apps/web/src/app/api/v1/platform/company/branches/route.ts | — |
+| API | GET | /api/v1/platform/company/dashboard | apps/web/src/app/api/v1/platform/company/dashboard/route.ts | — |
+| API | GET, PATCH | /api/v1/platform/company/notifications | apps/web/src/app/api/v1/platform/company/notifications/route.ts | — |
+| API | POST | /api/v1/platform/company/schools/:schoolId/:operation | apps/web/src/app/api/v1/platform/company/schools/[schoolId]/[operation]/route.ts | — |
+| API | GET | /api/v1/platform/company/search | apps/web/src/app/api/v1/platform/company/search/route.ts | — |
+| API | PATCH | /api/v1/platform/company/settings | apps/web/src/app/api/v1/platform/company/settings/route.ts | — |
+| API | PATCH | /api/v1/platform/company/two-factor | apps/web/src/app/api/v1/platform/company/two-factor/route.ts | — |
+| API | POST | /api/v1/platform/domains | apps/web/src/app/api/v1/platform/domains/route.ts | — |
 | API | POST | /api/v1/platform/domains/:domainId/activate | apps/web/src/app/api/v1/platform/domains/[domainId]/activate/route.ts | — |
+| API | POST | /api/v1/platform/domains/:domainId/check-dns | apps/web/src/app/api/v1/platform/domains/[domainId]/check-dns/route.ts | — |
 | API | POST | /api/v1/platform/domains/:domainId/disable | apps/web/src/app/api/v1/platform/domains/[domainId]/disable/route.ts | — |
 | API | POST | /api/v1/platform/domains/:domainId/disconnect | apps/web/src/app/api/v1/platform/domains/[domainId]/disconnect/route.ts | — |
 | API | GET | /api/v1/platform/domains/:domainId/health | apps/web/src/app/api/v1/platform/domains/[domainId]/health/route.ts | — |
+| API | POST | /api/v1/platform/domains/:domainId/regenerate-challenge | apps/web/src/app/api/v1/platform/domains/[domainId]/regenerate-challenge/route.ts | — |
+| API | POST | /api/v1/platform/domains/:domainId/verify-ownership | apps/web/src/app/api/v1/platform/domains/[domainId]/verify-ownership/route.ts | — |
+| API | GET | /api/v1/platform/domains/schools | apps/web/src/app/api/v1/platform/domains/schools/route.ts | — |
 | API | POST | /api/v1/platform/incidents | apps/web/src/app/api/v1/platform/incidents/route.ts | — |
+| API | GET, POST | /api/v1/platform/maintenance | apps/web/src/app/api/v1/platform/maintenance/route.ts | — |
+| API | POST | /api/v1/platform/maintenance/:scheduleId/publish | apps/web/src/app/api/v1/platform/maintenance/[scheduleId]/publish/route.ts | — |
+| API | POST | /api/v1/platform/maintenance/:scheduleId/status | apps/web/src/app/api/v1/platform/maintenance/[scheduleId]/status/route.ts | — |
 | API | GET, POST | /api/v1/platform/marketing/articles | apps/web/src/app/api/v1/platform/marketing/articles/route.ts | — |
 | API | POST | /api/v1/platform/marketing/articles/:articleId/transition | apps/web/src/app/api/v1/platform/marketing/articles/[articleId]/transition/route.ts | — |
 | API | GET, PATCH | /api/v1/platform/mobile | apps/web/src/app/api/v1/platform/mobile/route.ts | — |
@@ -244,6 +420,7 @@ Generated from the current source tree. A route entry records a source file and 
 | API | PATCH | /api/v1/platform/mobile-apps/:schoolAppId/distribution | apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/distribution/route.ts | — |
 | API | PATCH, POST | /api/v1/platform/mobile-apps/:schoolAppId/features | apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/features/route.ts | — |
 | API | POST | /api/v1/platform/mobile-apps/:schoolAppId/generate-pwa | apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/generate-pwa/route.ts | — |
+| API | GET | /api/v1/platform/mobile-apps/:schoolAppId/print | apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/print/route.ts | — |
 | API | POST | /api/v1/platform/mobile-apps/:schoolAppId/publish-platforms | apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/publish-platforms/route.ts | — |
 | API | GET, POST | /api/v1/platform/mobile-apps/:schoolAppId/releases | apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/releases/route.ts | — |
 | API | GET, POST | /api/v1/platform/mobile-apps/:schoolAppId/signing | apps/web/src/app/api/v1/platform/mobile-apps/[schoolAppId]/signing/route.ts | — |
@@ -280,11 +457,18 @@ Generated from the current source tree. A route entry records a source file and 
 | API | POST | /api/v1/platform/sales/leads/:leadId/convert | apps/web/src/app/api/v1/platform/sales/leads/[leadId]/convert/route.ts | — |
 | API | GET, POST | /api/v1/platform/sales/onboarding | apps/web/src/app/api/v1/platform/sales/onboarding/route.ts | — |
 | API | GET, PATCH | /api/v1/platform/sales/onboarding/:onboardingId | apps/web/src/app/api/v1/platform/sales/onboarding/[onboardingId]/route.ts | — |
+| API | GET | /api/v1/platform/sales/partner-applications | apps/web/src/app/api/v1/platform/sales/partner-applications/route.ts | — |
+| API | PATCH | /api/v1/platform/sales/partner-applications/:applicationId | apps/web/src/app/api/v1/platform/sales/partner-applications/[applicationId]/route.ts | — |
+| API | GET | /api/v1/platform/sales/partner-support | apps/web/src/app/api/v1/platform/sales/partner-support/route.ts | — |
+| API | GET, POST | /api/v1/platform/sales/partner-support/:ticketId | apps/web/src/app/api/v1/platform/sales/partner-support/[ticketId]/route.ts | — |
+| API | GET, POST | /api/v1/platform/sales/partner-targets | apps/web/src/app/api/v1/platform/sales/partner-targets/route.ts | — |
+| API | GET | /api/v1/platform/sales/partners | apps/web/src/app/api/v1/platform/sales/partners/route.ts | — |
 | API | GET | /api/v1/platform/sales/prospects | apps/web/src/app/api/v1/platform/sales/prospects/route.ts | — |
 | API | GET, PATCH | /api/v1/platform/sales/prospects/:prospectId | apps/web/src/app/api/v1/platform/sales/prospects/[prospectId]/route.ts | — |
 | API | GET | /api/v1/platform/support/analytics | apps/web/src/app/api/v1/platform/support/analytics/route.ts | — |
 | API | POST | /api/v1/platform/support/knowledge-base | apps/web/src/app/api/v1/platform/support/knowledge-base/route.ts | — |
-| API | GET | /api/v1/platform/support/tickets | apps/web/src/app/api/v1/platform/support/tickets/route.ts | — |
+| API | GET, POST | /api/v1/platform/support/sla-policies | apps/web/src/app/api/v1/platform/support/sla-policies/route.ts | — |
+| API | GET, POST | /api/v1/platform/support/tickets | apps/web/src/app/api/v1/platform/support/tickets/route.ts | — |
 | API | GET | /api/v1/platform/support/tickets/:ticketId | apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/route.ts | — |
 | API | POST | /api/v1/platform/support/tickets/:ticketId/assign | apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/assign/route.ts | — |
 | API | POST | /api/v1/platform/support/tickets/:ticketId/attachments | apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/attachments/route.ts | — |
@@ -293,8 +477,17 @@ Generated from the current source tree. A route entry records a source file and 
 | API | POST | /api/v1/platform/support/tickets/:ticketId/note | apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/note/route.ts | — |
 | API | POST | /api/v1/platform/support/tickets/:ticketId/reply | apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/reply/route.ts | — |
 | API | POST | /api/v1/platform/support/tickets/:ticketId/resolve | apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/resolve/route.ts | — |
+| API | POST | /api/v1/platform/support/tickets/:ticketId/status | apps/web/src/app/api/v1/platform/support/tickets/[ticketId]/status/route.ts | — |
+| API | GET | /api/v1/platform/system | apps/web/src/app/api/v1/platform/system/route.ts | — |
+| API | GET, PATCH | /api/v1/platform/system/alerts | apps/web/src/app/api/v1/platform/system/alerts/route.ts | — |
+| API | GET, POST | /api/v1/platform/system/backups | apps/web/src/app/api/v1/platform/system/backups/route.ts | — |
+| API | GET, PATCH | /api/v1/platform/system/errors | apps/web/src/app/api/v1/platform/system/errors/route.ts | — |
+| API | GET | /api/v1/platform/system/integrations | apps/web/src/app/api/v1/platform/system/integrations/route.ts | — |
+| API | GET, POST | /api/v1/platform/system/releases | apps/web/src/app/api/v1/platform/system/releases/route.ts | — |
+| API | GET, POST | /api/v1/platform/system/restore | apps/web/src/app/api/v1/platform/system/restore/route.ts | — |
+| API | GET, PATCH | /api/v1/platform/system/settings | apps/web/src/app/api/v1/platform/system/settings/route.ts | — |
 | API | GET | /api/v1/platform/website-templates | apps/web/src/app/api/v1/platform/website-templates/route.ts | — |
-| API | GET | /api/v1/platform/websites | apps/web/src/app/api/v1/platform/websites/route.ts | — |
+| API | GET, POST | /api/v1/platform/websites | apps/web/src/app/api/v1/platform/websites/route.ts | — |
 | API | GET | /api/v1/platform/websites/:id | apps/web/src/app/api/v1/platform/websites/[id]/route.ts | — |
 | API | POST | /api/v1/platform/websites/:id/apply-template | apps/web/src/app/api/v1/platform/websites/[id]/apply-template/route.ts | — |
 | API | GET | /api/v1/platform/websites/:id/configuration | apps/web/src/app/api/v1/platform/websites/[id]/configuration/route.ts | — |
@@ -303,6 +496,7 @@ Generated from the current source tree. A route entry records a source file and 
 | API | POST | /api/v1/platform/websites/:id/preview | apps/web/src/app/api/v1/platform/websites/[id]/preview/route.ts | — |
 | API | POST | /api/v1/platform/websites/:id/releases | apps/web/src/app/api/v1/platform/websites/[id]/releases/route.ts | — |
 | API | PATCH | /api/v1/platform/websites/:id/theme | apps/web/src/app/api/v1/platform/websites/[id]/theme/route.ts | — |
+| API | GET | /api/v1/platform/websites/eligible-schools | apps/web/src/app/api/v1/platform/websites/eligible-schools/route.ts | — |
 | API | GET | /api/v1/public/academy/media/*path | apps/web/src/app/api/v1/public/academy/media/[...path]/route.ts | — |
 | API | GET | /api/v1/public/admit-cards/verify | apps/web/src/app/api/v1/public/admit-cards/verify/route.ts | — |
 | API | POST | /api/v1/public/analytics/collect | apps/web/src/app/api/v1/public/analytics/collect/route.ts | — |
@@ -322,6 +516,7 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET | /api/v1/public/help/search | apps/web/src/app/api/v1/public/help/search/route.ts | — |
 | API | GET | /api/v1/public/id-cards/verify | apps/web/src/app/api/v1/public/id-cards/verify/route.ts | — |
 | API | GET | /api/v1/public/knowledge-base | apps/web/src/app/api/v1/public/knowledge-base/route.ts | — |
+| API | GET | /api/v1/public/partner/:partnerId | apps/web/src/app/api/v1/public/partner/[partnerId]/route.ts | — |
 | API | GET | /api/v1/public/plans | apps/web/src/app/api/v1/public/plans/route.ts | — |
 | API | GET | /api/v1/public/receipts/verify | apps/web/src/app/api/v1/public/receipts/verify/route.ts | — |
 | API | GET | /api/v1/public/report-cards/verify | apps/web/src/app/api/v1/public/report-cards/verify/route.ts | — |
@@ -415,6 +610,9 @@ Generated from the current source tree. A route entry records a source file and 
 | API | POST | /api/v1/school/automation/workflows/:id/run | apps/web/src/app/api/v1/school/automation/workflows/[id]/run/route.ts | — |
 | API | POST | /api/v1/school/automation/workflows/:id/test | apps/web/src/app/api/v1/school/automation/workflows/[id]/test/route.ts | — |
 | API | POST | /api/v1/school/automation/workflows/:id/validate | apps/web/src/app/api/v1/school/automation/workflows/[id]/validate/route.ts | — |
+| API | POST | /api/v1/school/billing/invoices/:invoiceId/checkout | apps/web/src/app/api/v1/school/billing/invoices/[invoiceId]/checkout/route.ts | — |
+| API | GET | /api/v1/school/billing/invoices/:invoiceId/pdf | apps/web/src/app/api/v1/school/billing/invoices/[invoiceId]/pdf/route.ts | — |
+| API | POST | /api/v1/school/billing/invoices/checkout/verify | apps/web/src/app/api/v1/school/billing/invoices/checkout/verify/route.ts | — |
 | API | GET | /api/v1/school/billing/overview | apps/web/src/app/api/v1/school/billing/overview/route.ts | — |
 | API | PUT | /api/v1/school/billing/profile | apps/web/src/app/api/v1/school/billing/profile/route.ts | — |
 | API | POST | /api/v1/school/billing/usage/:reservationId/resolve | apps/web/src/app/api/v1/school/billing/usage/[reservationId]/resolve/route.ts | — |
@@ -424,12 +622,12 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET | /api/v1/school/cms/admission-applications | apps/web/src/app/api/v1/school/cms/admission-applications/route.ts | — |
 | API | GET | /api/v1/school/cms/admission-applications/:id | apps/web/src/app/api/v1/school/cms/admission-applications/[id]/route.ts | — |
 | API | POST | /api/v1/school/cms/admission-applications/:id/review | apps/web/src/app/api/v1/school/cms/admission-applications/[id]/review/route.ts | — |
-| API | GET, PATCH | /api/v1/school/cms/admission-enquiries | apps/web/src/app/api/v1/school/cms/admission-enquiries/route.ts | — |
+| API | GET, PATCH, POST | /api/v1/school/cms/admission-enquiries | apps/web/src/app/api/v1/school/cms/admission-enquiries/route.ts | — |
 | API | GET, POST | /api/v1/school/cms/admission-forms | apps/web/src/app/api/v1/school/cms/admission-forms/route.ts | — |
 | API | GET, POST | /api/v1/school/cms/admission-settings | apps/web/src/app/api/v1/school/cms/admission-settings/route.ts | — |
 | API | GET, POST | /api/v1/school/cms/calendar | apps/web/src/app/api/v1/school/cms/calendar/route.ts | — |
 | API | GET | /api/v1/school/cms/career-applications | apps/web/src/app/api/v1/school/cms/career-applications/route.ts | — |
-| API | GET, PATCH | /api/v1/school/cms/contact-enquiries | apps/web/src/app/api/v1/school/cms/contact-enquiries/route.ts | — |
+| API | GET, PATCH, POST | /api/v1/school/cms/contact-enquiries | apps/web/src/app/api/v1/school/cms/contact-enquiries/route.ts | — |
 | API | POST | /api/v1/school/cms/content/:id/approve | apps/web/src/app/api/v1/school/cms/content/[id]/approve/route.ts | — |
 | API | POST | /api/v1/school/cms/content/:id/request-changes | apps/web/src/app/api/v1/school/cms/content/[id]/request-changes/route.ts | — |
 | API | GET, POST | /api/v1/school/cms/content/:id/revisions | apps/web/src/app/api/v1/school/cms/content/[id]/revisions/route.ts | — |
@@ -578,6 +776,24 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET | /api/v1/school/hostel/leave-requests | apps/web/src/app/api/v1/school/hostel/leave-requests/route.ts | — |
 | API | PATCH | /api/v1/school/hostel/leave-requests/:requestId/decision | apps/web/src/app/api/v1/school/hostel/leave-requests/[requestId]/decision/route.ts | — |
 | API | GET, POST | /api/v1/school/hostel/rooms | apps/web/src/app/api/v1/school/hostel/rooms/route.ts | — |
+| API | GET, PATCH, POST | /api/v1/school/hostel/workspace | apps/web/src/app/api/v1/school/hostel/workspace/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/add-bed | apps/web/src/app/api/v1/school/hostel/workspace/add-bed/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/assignments | apps/web/src/app/api/v1/school/hostel/workspace/assignments/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/attendance | apps/web/src/app/api/v1/school/hostel/workspace/attendance/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/bed-status | apps/web/src/app/api/v1/school/hostel/workspace/bed-status/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/building | apps/web/src/app/api/v1/school/hostel/workspace/building/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/building-update | apps/web/src/app/api/v1/school/hostel/workspace/building-update/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/check-in | apps/web/src/app/api/v1/school/hostel/workspace/check-in/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/checkout | apps/web/src/app/api/v1/school/hostel/workspace/checkout/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/consent-request | apps/web/src/app/api/v1/school/hostel/workspace/consent-request/route.ts | — |
+| API | GET, POST | /api/v1/school/hostel/workspace/files | apps/web/src/app/api/v1/school/hostel/workspace/files/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/floor | apps/web/src/app/api/v1/school/hostel/workspace/floor/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/floor-update | apps/web/src/app/api/v1/school/hostel/workspace/floor-update/route.ts | — |
+| API | GET, POST | /api/v1/school/hostel/workspace/integrations | apps/web/src/app/api/v1/school/hostel/workspace/integrations/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/room-update | apps/web/src/app/api/v1/school/hostel/workspace/room-update/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/student-card | apps/web/src/app/api/v1/school/hostel/workspace/student-card/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/transfer | apps/web/src/app/api/v1/school/hostel/workspace/transfer/route.ts | — |
+| API | POST | /api/v1/school/hostel/workspace/transfer-return | apps/web/src/app/api/v1/school/hostel/workspace/transfer-return/route.ts | — |
 | API | GET | /api/v1/school/hr/files/:assetId | apps/web/src/app/api/v1/school/hr/files/[assetId]/route.ts | — |
 | API | GET, PATCH | /api/v1/school/hr/metadata | apps/web/src/app/api/v1/school/hr/metadata/route.ts | — |
 | API | GET, PATCH | /api/v1/school/hr/onboarding | apps/web/src/app/api/v1/school/hr/onboarding/route.ts | — |
@@ -752,6 +968,7 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET | /api/v1/school/self-service/parent/fees/structure | apps/web/src/app/api/v1/school/self-service/parent/fees/structure/route.ts | — |
 | API | GET | /api/v1/school/self-service/parent/homework | apps/web/src/app/api/v1/school/self-service/parent/homework/route.ts | — |
 | API | GET | /api/v1/school/self-service/parent/homework/:id | apps/web/src/app/api/v1/school/self-service/parent/homework/[id]/route.ts | — |
+| API | GET, POST | /api/v1/school/self-service/parent/hostel/consent | apps/web/src/app/api/v1/school/self-service/parent/hostel/consent/route.ts | — |
 | API | POST | /api/v1/school/self-service/parent/hostel/leave | apps/web/src/app/api/v1/school/self-service/parent/hostel/leave/route.ts | — |
 | API | GET, PATCH, POST | /api/v1/school/self-service/parent/leave | apps/web/src/app/api/v1/school/self-service/parent/leave/route.ts | — |
 | API | GET | /api/v1/school/self-service/parent/library | apps/web/src/app/api/v1/school/self-service/parent/library/route.ts | — |
@@ -867,14 +1084,55 @@ Generated from the current source tree. A route entry records a source file and 
 | API | GET | /api/v1/school/timetables/publications/:publicationId/pdf | apps/web/src/app/api/v1/school/timetables/publications/[publicationId]/pdf/route.ts | — |
 | API | GET | /api/v1/school/timetables/substitutes | apps/web/src/app/api/v1/school/timetables/substitutes/route.ts | — |
 | API | GET, POST | /api/v1/school/transport/allocations | apps/web/src/app/api/v1/school/transport/allocations/route.ts | — |
+| API | PATCH | /api/v1/school/transport/allocations/:allocationId | apps/web/src/app/api/v1/school/transport/allocations/[allocationId]/route.ts | — |
 | API | POST | /api/v1/school/transport/allocations/:allocationId/cancel | apps/web/src/app/api/v1/school/transport/allocations/[allocationId]/cancel/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/communication | apps/web/src/app/api/v1/school/transport/communication/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/complaints | apps/web/src/app/api/v1/school/transport/complaints/route.ts | — |
+| API | PATCH | /api/v1/school/transport/complaints/:complaintId | apps/web/src/app/api/v1/school/transport/complaints/[complaintId]/route.ts | — |
+| API | GET | /api/v1/school/transport/driver | apps/web/src/app/api/v1/school/transport/driver/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/driver/attendance | apps/web/src/app/api/v1/school/transport/driver/attendance/route.ts | — |
+| API | POST | /api/v1/school/transport/driver/communication | apps/web/src/app/api/v1/school/transport/driver/communication/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/driver/documents | apps/web/src/app/api/v1/school/transport/driver/documents/route.ts | — |
+| API | POST | /api/v1/school/transport/driver/duties/:tripId/leave-or-change | apps/web/src/app/api/v1/school/transport/driver/duties/[tripId]/leave-or-change/route.ts | — |
+| API | POST | /api/v1/school/transport/driver/files | apps/web/src/app/api/v1/school/transport/driver/files/route.ts | — |
+| API | POST | /api/v1/school/transport/driver/odometer | apps/web/src/app/api/v1/school/transport/driver/odometer/route.ts | — |
+| API | POST | /api/v1/school/transport/driver/trips/:tripId/delay | apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/delay/route.ts | — |
+| API | POST | /api/v1/school/transport/driver/trips/:tripId/location | apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/location/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/driver/trips/:tripId/operations | apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/operations/route.ts | — |
+| API | PATCH | /api/v1/school/transport/driver/trips/:tripId/status | apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/status/route.ts | — |
+| API | POST | /api/v1/school/transport/driver/trips/:tripId/student-card | apps/web/src/app/api/v1/school/transport/driver/trips/[tripId]/student-card/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/emergencies | apps/web/src/app/api/v1/school/transport/emergencies/route.ts | — |
+| API | PATCH | /api/v1/school/transport/emergencies/:alertId | apps/web/src/app/api/v1/school/transport/emergencies/[alertId]/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/expenses | apps/web/src/app/api/v1/school/transport/expenses/route.ts | — |
+| API | GET | /api/v1/school/transport/fees | apps/web/src/app/api/v1/school/transport/fees/route.ts | — |
+| API | POST | /api/v1/school/transport/files | apps/web/src/app/api/v1/school/transport/files/route.ts | — |
+| API | GET | /api/v1/school/transport/files/:fileAssetId | apps/web/src/app/api/v1/school/transport/files/[fileAssetId]/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/fuel-logs | apps/web/src/app/api/v1/school/transport/fuel-logs/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/incidents | apps/web/src/app/api/v1/school/transport/incidents/route.ts | — |
+| API | PATCH | /api/v1/school/transport/incidents/:incidentId | apps/web/src/app/api/v1/school/transport/incidents/[incidentId]/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/maintenance | apps/web/src/app/api/v1/school/transport/maintenance/route.ts | — |
+| API | PATCH | /api/v1/school/transport/maintenance/:recordId | apps/web/src/app/api/v1/school/transport/maintenance/[recordId]/route.ts | — |
+| API | GET | /api/v1/school/transport/reports | apps/web/src/app/api/v1/school/transport/reports/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/requests | apps/web/src/app/api/v1/school/transport/requests/route.ts | — |
+| API | PATCH | /api/v1/school/transport/requests/:requestId | apps/web/src/app/api/v1/school/transport/requests/[requestId]/route.ts | — |
 | API | GET, POST | /api/v1/school/transport/routes | apps/web/src/app/api/v1/school/transport/routes/route.ts | — |
+| API | PATCH | /api/v1/school/transport/routes/:routeId/replace-vehicle | apps/web/src/app/api/v1/school/transport/routes/[routeId]/replace-vehicle/route.ts | — |
+| API | PATCH, POST, PUT | /api/v1/school/transport/routes/:routeId/stops | apps/web/src/app/api/v1/school/transport/routes/[routeId]/stops/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/staff | apps/web/src/app/api/v1/school/transport/staff/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/stops | apps/web/src/app/api/v1/school/transport/stops/route.ts | — |
+| API | POST | /api/v1/school/transport/substitutions | apps/web/src/app/api/v1/school/transport/substitutions/route.ts | — |
+| API | POST | /api/v1/school/transport/telemetry | apps/web/src/app/api/v1/school/transport/telemetry/route.ts | — |
 | API | GET, POST | /api/v1/school/transport/trips | apps/web/src/app/api/v1/school/transport/trips/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/trips/:tripId/checklist | apps/web/src/app/api/v1/school/transport/trips/[tripId]/checklist/route.ts | — |
+| API | POST | /api/v1/school/transport/trips/:tripId/delay | apps/web/src/app/api/v1/school/transport/trips/[tripId]/delay/route.ts | — |
 | API | POST | /api/v1/school/transport/trips/:tripId/passengers | apps/web/src/app/api/v1/school/transport/trips/[tripId]/passengers/route.ts | — |
+| API | GET, POST | /api/v1/school/transport/trips/:tripId/reconciliation | apps/web/src/app/api/v1/school/transport/trips/[tripId]/reconciliation/route.ts | — |
 | API | PATCH | /api/v1/school/transport/trips/:tripId/status | apps/web/src/app/api/v1/school/transport/trips/[tripId]/status/route.ts | — |
+| API | PATCH | /api/v1/school/transport/trips/:tripId/stop-progress | apps/web/src/app/api/v1/school/transport/trips/[tripId]/stop-progress/route.ts | — |
 | API | GET, POST | /api/v1/school/transport/vehicle-documents | apps/web/src/app/api/v1/school/transport/vehicle-documents/route.ts | — |
 | API | PATCH | /api/v1/school/transport/vehicle-documents/:documentId | apps/web/src/app/api/v1/school/transport/vehicle-documents/[documentId]/route.ts | — |
 | API | GET, POST | /api/v1/school/transport/vehicles | apps/web/src/app/api/v1/school/transport/vehicles/route.ts | — |
+| API | PATCH | /api/v1/school/transport/vehicles/:vehicleId | apps/web/src/app/api/v1/school/transport/vehicles/[vehicleId]/route.ts | — |
 | API | GET, PATCH | /api/v1/school/website | apps/web/src/app/api/v1/school/website/route.ts | — |
 | API | POST | /api/v1/school/website/apply-template | apps/web/src/app/api/v1/school/website/apply-template/route.ts | — |
 | API | GET | /api/v1/school/website/configuration | apps/web/src/app/api/v1/school/website/configuration/route.ts | — |
@@ -994,6 +1252,58 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /help/:slug | apps/web/src/app/(marketing)/help/[slug]/page.tsx | (marketing) |
 | PAGE | GET | /implementation | apps/web/src/app/(marketing)/implementation/page.tsx | (marketing) |
 | PAGE | GET | /login | apps/web/src/app/(auth)/login/page.tsx | (auth) |
+| API | GET | /manifest.webmanifest | apps/web/src/app/manifest.webmanifest/route.ts | — |
+| PAGE | GET | /partner | apps/web/src/app/partner/page.tsx | — |
+| PAGE | GET | /partner-login | apps/web/src/app/(auth)/partner-login/page.tsx | (auth) |
+| PAGE | GET | /partner/analytics | apps/web/src/app/partner/(workspace)/analytics/page.tsx | (workspace) |
+| PAGE | GET | /partner/application-status | apps/web/src/app/partner/application-status/page.tsx | — |
+| PAGE | GET | /partner/apply | apps/web/src/app/partner/apply/page.tsx | — |
+| PAGE | GET | /partner/bonuses | apps/web/src/app/partner/(workspace)/bonuses/page.tsx | (workspace) |
+| PAGE | GET | /partner/commission-calculator | apps/web/src/app/partner/(workspace)/commission-calculator/page.tsx | (workspace) |
+| PAGE | GET | /partner/commissions | apps/web/src/app/partner/(workspace)/commissions/page.tsx | (workspace) |
+| PAGE | GET | /partner/commissions/:commissionId | apps/web/src/app/partner/(workspace)/commissions/[commissionId]/page.tsx | (workspace) |
+| PAGE | GET | /partner/dashboard | apps/web/src/app/partner/(workspace)/dashboard/page.tsx | (workspace) |
+| PAGE | GET | /partner/deals | apps/web/src/app/partner/deals/page.tsx | — |
+| PAGE | GET | /partner/demos | apps/web/src/app/partner/(workspace)/demos/page.tsx | (workspace) |
+| PAGE | GET | /partner/demos/:id | apps/web/src/app/partner/(workspace)/demos/[id]/page.tsx | (workspace) |
+| PAGE | GET | /partner/disputes | apps/web/src/app/partner/(workspace)/disputes/page.tsx | (workspace) |
+| PAGE | GET | /partner/earnings | apps/web/src/app/partner/(workspace)/earnings/page.tsx | (workspace) |
+| PAGE | GET | /partner/follow-ups | apps/web/src/app/partner/(workspace)/follow-ups/page.tsx | (workspace) |
+| API | GET | /partner/icons/:size | apps/web/src/app/partner/icons/[size]/route.ts | — |
+| PAGE | GET | /partner/id-card | apps/web/src/app/partner/(workspace)/id-card/page.tsx | (workspace) |
+| PAGE | GET | /partner/install | apps/web/src/app/partner/install/page.tsx | — |
+| PAGE | GET | /partner/leads | apps/web/src/app/partner/(workspace)/leads/page.tsx | (workspace) |
+| PAGE | GET | /partner/leads/:id | apps/web/src/app/partner/(workspace)/leads/[id]/page.tsx | (workspace) |
+| PAGE | GET | /partner/leads/new | apps/web/src/app/partner/(workspace)/leads/new/page.tsx | (workspace) |
+| PAGE | GET | /partner/login | apps/web/src/app/partner/login/page.tsx | — |
+| API | GET | /partner/manifest.webmanifest | apps/web/src/app/partner/manifest.webmanifest/route.ts | — |
+| PAGE | GET | /partner/notifications | apps/web/src/app/partner/(workspace)/notifications/page.tsx | (workspace) |
+| PAGE | GET | /partner/offline | apps/web/src/app/partner/offline/page.tsx | — |
+| PAGE | GET | /partner/onboarding | apps/web/src/app/partner/(workspace)/onboarding/page.tsx | (workspace) |
+| PAGE | GET | /partner/onboarding/:id | apps/web/src/app/partner/(workspace)/onboarding/[id]/page.tsx | (workspace) |
+| PAGE | GET | /partner/payment-methods | apps/web/src/app/partner/(workspace)/payment-methods/page.tsx | (workspace) |
+| PAGE | GET | /partner/performance | apps/web/src/app/partner/performance/page.tsx | — |
+| PAGE | GET | /partner/profile | apps/web/src/app/partner/(workspace)/profile/page.tsx | (workspace) |
+| PAGE | GET | /partner/prospects | apps/web/src/app/partner/(workspace)/prospects/page.tsx | (workspace) |
+| PAGE | GET | /partner/prospects/:id | apps/web/src/app/partner/(workspace)/prospects/[id]/page.tsx | (workspace) |
+| PAGE | GET | /partner/referrals | apps/web/src/app/partner/(workspace)/referrals/page.tsx | (workspace) |
+| PAGE | GET | /partner/register | apps/web/src/app/partner/register/page.tsx | — |
+| PAGE | GET | /partner/renewals | apps/web/src/app/partner/(workspace)/renewals/page.tsx | (workspace) |
+| PAGE | GET | /partner/school-earnings | apps/web/src/app/partner/(workspace)/school-earnings/page.tsx | (workspace) |
+| PAGE | GET | /partner/schools | apps/web/src/app/partner/(workspace)/schools/page.tsx | (workspace) |
+| PAGE | GET | /partner/schools/:schoolId | apps/web/src/app/partner/(workspace)/schools/[schoolId]/page.tsx | (workspace) |
+| PAGE | GET | /partner/sign-in | apps/web/src/app/partner/sign-in/page.tsx | — |
+| PAGE | GET | /partner/statements | apps/web/src/app/partner/(workspace)/statements/page.tsx | (workspace) |
+| PAGE | GET | /partner/support | apps/web/src/app/partner/(workspace)/support/page.tsx | (workspace) |
+| API | GET | /partner/sw.js | apps/web/src/app/partner/sw.js/route.ts | — |
+| PAGE | GET | /partner/targets | apps/web/src/app/partner/(workspace)/targets/page.tsx | (workspace) |
+| PAGE | GET | /partner/toolkit | apps/web/src/app/partner/(workspace)/toolkit/page.tsx | (workspace) |
+| PAGE | GET | /partner/training | apps/web/src/app/partner/(workspace)/training/page.tsx | (workspace) |
+| PAGE | GET | /partner/transactions | apps/web/src/app/partner/(workspace)/transactions/page.tsx | (workspace) |
+| PAGE | GET | /partner/verify/:partnerId | apps/web/src/app/partner/verify/[partnerId]/page.tsx | — |
+| PAGE | GET | /partner/wallet | apps/web/src/app/partner/(workspace)/wallet/page.tsx | (workspace) |
+| PAGE | GET | /partner/withdrawals | apps/web/src/app/partner/(workspace)/withdrawals/page.tsx | (workspace) |
+| PAGE | GET | /partner/withdrawals/:withdrawalId | apps/web/src/app/partner/(workspace)/withdrawals/[withdrawalId]/page.tsx | (workspace) |
 | PAGE | GET | /platform/roles | apps/web/src/app/(platform)/platform/roles/page.tsx | (platform) |
 | PAGE | GET | /platform/support-access | apps/web/src/app/(platform)/platform/support-access/page.tsx | (platform) |
 | PAGE | GET | /portal | apps/web/src/app/(portal)/portal/page.tsx | (portal) |
@@ -1363,18 +1673,32 @@ Generated from the current source tree. A route entry records a source file and 
 | PAGE | GET | /portal/support/tickets/:ticketId | apps/web/src/app/(portal)/portal/support/tickets/[ticketId]/page.tsx | (portal) |
 | PAGE | GET | /portal/support/tickets/new | apps/web/src/app/(portal)/portal/support/tickets/new/page.tsx | (portal) |
 | PAGE | GET | /portal/tasks | apps/web/src/app/(portal)/portal/tasks/page.tsx | (portal) |
-| PAGE | GET | /portal/teacher | apps/web/src/app/(self-service)/portal/teacher/page.tsx | (self-service) |
+| PAGE | GET | /portal/teacher | apps/web/src/app/(portal)/portal/teacher/page.tsx | (portal) |
 | PAGE | GET | /portal/teacher-attendance | apps/web/src/app/(portal)/portal/teacher-attendance/page.tsx | (portal) |
-| PAGE | GET | /portal/teacher/classes | apps/web/src/app/(self-service)/portal/teacher/classes/page.tsx | (self-service) |
-| PAGE | GET | /portal/teacher/homework | apps/web/src/app/(self-service)/portal/teacher/homework/page.tsx | (self-service) |
-| PAGE | GET | /portal/teacher/lesson-plans | apps/web/src/app/(self-service)/portal/teacher/lesson-plans/page.tsx | (self-service) |
-| PAGE | GET | /portal/teacher/marks | apps/web/src/app/(self-service)/portal/teacher/marks/page.tsx | (self-service) |
-| PAGE | GET | /portal/teacher/meetings | apps/web/src/app/(self-service)/portal/teacher/meetings/page.tsx | (self-service) |
+| PAGE | GET | /portal/teacher-workspace | apps/web/src/app/(portal)/portal/teacher-workspace/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/analytics | apps/web/src/app/(portal)/portal/teacher/analytics/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/announcements | apps/web/src/app/(portal)/portal/teacher/announcements/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/attendance | apps/web/src/app/(portal)/portal/teacher/attendance/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/class-teacher | apps/web/src/app/(portal)/portal/teacher/class-teacher/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/classes | apps/web/src/app/(portal)/portal/teacher/classes/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/classes/:id | apps/web/src/app/(portal)/portal/teacher/classes/[id]/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/examinations | apps/web/src/app/(portal)/portal/teacher/examinations/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/homework | apps/web/src/app/(portal)/portal/teacher/homework/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/lesson-plans | apps/web/src/app/(portal)/portal/teacher/lesson-plans/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/marks | apps/web/src/app/(portal)/portal/teacher/marks/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/meetings | apps/web/src/app/(portal)/portal/teacher/meetings/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/messages | apps/web/src/app/(portal)/portal/teacher/messages/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/schedule | apps/web/src/app/(portal)/portal/teacher/schedule/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/search | apps/web/src/app/(portal)/portal/teacher/search/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/students | apps/web/src/app/(portal)/portal/teacher/students/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/students/:id | apps/web/src/app/(portal)/portal/teacher/students/[id]/page.tsx | (portal) |
+| PAGE | GET | /portal/teacher/tasks | apps/web/src/app/(portal)/portal/teacher/tasks/page.tsx | (portal) |
 | PAGE | GET | /portal/teachers | apps/web/src/app/(portal)/portal/teachers/page.tsx | (portal) |
 | PAGE | GET | /portal/timetable | apps/web/src/app/(portal)/portal/timetable/page.tsx | (portal) |
 | PAGE | GET | /portal/transfers | apps/web/src/app/(portal)/portal/transfers/page.tsx | (portal) |
 | PAGE | GET | /portal/transport | apps/web/src/app/(portal)/portal/transport/page.tsx | (portal) |
 | PAGE | GET | /portal/transport/allocations | apps/web/src/app/(portal)/portal/transport/allocations/page.tsx | (portal) |
+| PAGE | GET | /portal/transport/driver | apps/web/src/app/(portal)/portal/transport/driver/page.tsx | (portal) |
 | PAGE | GET | /portal/transport/routes | apps/web/src/app/(portal)/portal/transport/routes/page.tsx | (portal) |
 | PAGE | GET | /portal/transport/trips | apps/web/src/app/(portal)/portal/transport/trips/page.tsx | (portal) |
 | PAGE | GET | /portal/transport/vehicles | apps/web/src/app/(portal)/portal/transport/vehicles/page.tsx | (portal) |

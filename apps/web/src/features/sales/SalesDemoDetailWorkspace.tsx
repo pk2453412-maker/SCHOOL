@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -50,12 +50,12 @@ interface DemoDetailResponse {
       id: string;
       referenceCode: string;
       schoolName: string;
-      contactName: string;
-      contactRole: string;
-      email: string;
+      contactName: string | null;
+      contactRole: string | null;
+      email: string | null;
       phone: string;
       city: string;
-      stateProvince: string;
+      stateProvince: string | null;
       activities: Array<{
         id: string;
         activityType: string;
@@ -102,7 +102,9 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
   }, [demoId]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   if (loading && !data) return <PageSkeleton />;
@@ -185,12 +187,12 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
           <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
               <p className="text-xs text-muted-foreground">Contact</p>
-              <p className="font-medium">{demo.lead.contactName}</p>
-              <p className="text-xs text-muted-foreground">{demo.lead.contactRole}</p>
+              <p className="font-medium">{demo.lead.contactName || "Contact not added"}</p>
+              {demo.lead.contactRole && <p className="text-xs text-muted-foreground">{demo.lead.contactRole}</p>}
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Email &amp; phone</p>
-              <p className="break-all">{demo.lead.email}</p>
+              <p className="break-all">{demo.lead.email || "Email not added"}</p>
               <p className="text-xs text-muted-foreground">{demo.lead.phone}</p>
             </div>
             <div>

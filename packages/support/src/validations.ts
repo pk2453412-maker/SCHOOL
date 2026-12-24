@@ -5,7 +5,7 @@ export const ticketCreateInputSchema = z.object({
   categoryId: z.uuid(),
   subject: z.string().trim().min(3).max(200),
   description: z.string().trim().min(10).max(20_000),
-  priority: z.enum(["LOW","MEDIUM","HIGH","URGENT"]).default("MEDIUM"),
+  priority: z.enum(["LOW","MEDIUM","HIGH","URGENT","CRITICAL"]).default("MEDIUM"),
   relatedResourceRef: z.string().trim().max(128).optional(),
   idempotencyKey: z.string().trim().min(16).max(128).regex(/^[A-Za-z0-9._:-]+$/),
 }).strict();

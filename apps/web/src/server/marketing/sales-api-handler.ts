@@ -3,6 +3,8 @@ import { NextRequest } from "next/server";
 import { errorResponse } from "@/server/api-response";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { SalesCrmError } from "./sales-crm.service";
+import { PartnerFinancialError } from "@/server/billing/partner-financial.service";
+import { CompanyFinanceError } from "@/server/platform/company-finance.service";
 
 export async function requirePlatformSalesActor() {
   const actor = await getVerifiedPlatformActor();
@@ -34,5 +36,7 @@ export function respondSalesApiError(err: unknown, fallbackCode: string, fallbac
   if (err instanceof SalesCrmError) {
     return errorResponse(err.code, err.message, err.status);
   }
+  if (err instanceof PartnerFinancialError) return errorResponse(err.code, err.message, err.status);
+  if (err instanceof CompanyFinanceError) return errorResponse(err.code, err.message, err.status);
   return errorResponse(fallbackCode, fallbackMessage, 500);
 }

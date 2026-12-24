@@ -1,75 +1,47 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T18:28:46.507Z",
+  "generatedAt": "2026-12-24T07:06:10.714Z",
   "source": "packages/permissions/src/registry/role-registry.ts",
   "totals": {
-    "supportedRoles": 32,
-    "platformRoles": 6,
+    "supportedRoles": 28,
+    "platformRoles": 2,
     "schoolRoles": 26
   },
   "accountStatus": "NOT_PROVISIONED",
   "roles": [
     {
       "key": "SUPER_ADMIN",
-      "displayName": "Super Admin",
+      "displayName": "Admin",
       "context": "PLATFORM",
-      "permissionCount": 112,
-      "testAccountStatus": "NOT_PROVISIONED"
-    },
-    {
-      "key": "PLATFORM_ADMIN",
-      "displayName": "Platform Admin",
-      "context": "PLATFORM",
-      "permissionCount": 12,
-      "testAccountStatus": "NOT_PROVISIONED"
-    },
-    {
-      "key": "WEBSITE_DESIGNER",
-      "displayName": "Website Designer",
-      "context": "PLATFORM",
-      "permissionCount": 15,
-      "testAccountStatus": "NOT_PROVISIONED"
-    },
-    {
-      "key": "SUPPORT_EXECUTIVE",
-      "displayName": "Support Executive",
-      "context": "PLATFORM",
-      "permissionCount": 4,
+      "permissionCount": 144,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
       "key": "SALES_EXECUTIVE",
-      "displayName": "Sales Executive",
+      "displayName": "Sales Partner",
       "context": "PLATFORM",
       "permissionCount": 9,
-      "testAccountStatus": "NOT_PROVISIONED"
-    },
-    {
-      "key": "BILLING_MANAGER",
-      "displayName": "Billing Manager",
-      "context": "PLATFORM",
-      "permissionCount": 12,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
       "key": "SCHOOL_OWNER",
       "displayName": "School Owner",
       "context": "SCHOOL",
-      "permissionCount": 480,
+      "permissionCount": 494,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
       "key": "SCHOOL_ADMIN",
       "displayName": "School Admin",
       "context": "SCHOOL",
-      "permissionCount": 428,
+      "permissionCount": 442,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
       "key": "BRANCH_ADMIN",
       "displayName": "Branch Admin",
       "context": "SCHOOL",
-      "permissionCount": 196,
+      "permissionCount": 210,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
@@ -153,28 +125,28 @@
       "key": "TRANSPORT_MANAGER",
       "displayName": "Transport Manager",
       "context": "SCHOOL",
-      "permissionCount": 19,
+      "permissionCount": 20,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
       "key": "TRANSPORT_DRIVER",
       "displayName": "Transport Driver",
       "context": "SCHOOL",
-      "permissionCount": 4,
+      "permissionCount": 10,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
       "key": "BUS_ATTENDANT",
       "displayName": "Bus Attendant",
       "context": "SCHOOL",
-      "permissionCount": 4,
+      "permissionCount": 10,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {
       "key": "HOSTEL_WARDEN",
       "displayName": "Hostel Warden",
       "context": "SCHOOL",
-      "permissionCount": 14,
+      "permissionCount": 29,
       "testAccountStatus": "NOT_PROVISIONED"
     },
     {

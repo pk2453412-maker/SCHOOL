@@ -15,8 +15,14 @@ export function SchoolApplicationDetail({ applicationId }: { applicationId: stri
     setError(null);
     try {
       const response = await fetch(`/api/v1/platform/mobile-apps/${applicationId}/${path}`, { method: "POST" });
-      const json = (await response.json()) as { error?: { message: string } };
+      const json = (await response.json()) as {
+        data?: { status?: string; dispatchStatus?: string; failureReason?: string };
+        error?: { message: string };
+      };
       if (!response.ok) throw new Error(json.error?.message ?? `Failed to ${label.toLowerCase()}.`);
+      if (json.data?.dispatchStatus === "FAILED_DEPENDENCY" || json.data?.status === "FAILED") {
+        throw new Error(json.data.failureReason ?? `The ${label.toLowerCase()} could not start because its build queue is unavailable.`);
+      }
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : `Failed to ${label.toLowerCase()}.`);

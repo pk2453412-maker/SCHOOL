@@ -35,5 +35,5 @@ export function getPrismaClient(): PrismaClient {
   return globalForPrisma.arclivoPrisma;
 }
 
-export { $Enums, PrismaClient } from "../generated/client/client";
-export type { Prisma } from "../generated/client/client";
+export * from "../generated/client/enums";
+export { $Enums, Prisma, PrismaClient } from "../generated/client/client";

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { SalesLink as Link } from "./sales-link";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Badge,
   Button,
@@ -53,7 +53,7 @@ interface ProspectItem {
     id: string;
     referenceCode: string;
     city: string;
-    stateProvince: string;
+    stateProvince: string | null;
     status: string;
   };
   demoRequests: Array<{ id: string; status: string; confirmedAt: string | null; requestedDate: string | null }>;
@@ -120,7 +120,9 @@ export function SalesProspectsWorkspace() {
   }, [page, pageSize, q, sortBy, sortDir, stage, viewMode]);
 
   useEffect(() => {
-    void Promise.resolve().then(load);
+    startTransition(() => {
+      void load();
+    });
   }, [load]);
 
   const handleStageChange = useCallback(
@@ -168,7 +170,7 @@ export function SalesProspectsWorkspace() {
               {row.original.schoolName}
             </Link>
             <p className="font-mono text-xs text-muted-foreground">
-              {row.original.referenceCode} · {row.original.lead.city}, {row.original.lead.stateProvince}
+              {row.original.referenceCode} · {[row.original.lead.city, row.original.lead.stateProvince].filter(Boolean).join(", ")}
             </p>
           </div>
         ),

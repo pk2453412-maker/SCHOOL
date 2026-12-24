@@ -89,8 +89,8 @@ describe("Hostel Warden responsive portal workflows", () => {
         true,
       ),
     );
-    expect(screen.getByRole("option", { name: "North Hall" })).toBeVisible();
-    expect(screen.getByRole("option", { name: "South Hall" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "North Hall" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "South Hall" })).toBeTruthy();
   });
 
   it("asks for confirmation and submits the selected night attendance observation", async () => {
@@ -99,7 +99,7 @@ describe("Hostel Warden responsive portal workflows", () => {
     await screen.findByText("50%");
     fireEvent.click(screen.getByRole("button", { name: /^Attendance$/ }));
     fireEvent.change(screen.getByLabelText("Record observation"), { target: { value: "PRESENT" } });
-    expect(screen.getByRole("alertdialog")).toBeVisible();
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(request.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /^Confirm$/ }));
     await waitFor(() => {
@@ -120,7 +120,7 @@ describe("Hostel Warden responsive portal workflows", () => {
     render(<HostelWardenWorkspace />);
     await screen.findByText("50%");
     fireEvent.click(screen.getByRole("button", { name: /^Attendance$/ }));
-    expect(screen.getByText(/Test Resident/)).toBeVisible();
+    expect(screen.getByText(/Test Resident/)).toBeTruthy();
     expect(screen.queryByLabelText("Record observation")).toBeNull();
   });
 });

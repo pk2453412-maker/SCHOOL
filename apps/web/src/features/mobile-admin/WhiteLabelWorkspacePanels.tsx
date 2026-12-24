@@ -673,7 +673,7 @@ export function MobileAppPreview({
 export function AndroidBuildPanel({ applicationId }: { applicationId: string }) {
   const { detail, error, setError, reload } = useSchoolAppDetail(applicationId);
   const [signingInfo, setSigningInfo] = useState<{
-    signingKey: { provider: string; certificateFingerprint: string; maskedKeyRef: string } | null;
+    signingKey: { provider: string; certificateFingerprint: string; maskedKeyRef: string; ownershipDocumented: boolean } | null;
   } | null>(null);
   const [validation, setValidation] = useState<{
     checks: Array<{ key: string; label: string; passed: boolean; detail: string }>;
@@ -705,6 +705,13 @@ export function AndroidBuildPanel({ applicationId }: { applicationId: string }) 
       });
       const json = (await response.json()) as { data?: unknown; error?: { message: string } };
       if (!response.ok) throw new Error(json.error?.message ?? `Failed to ${action}.`);
+      if (json.data && typeof json.data === "object") {
+        const result = json.data as Record<string, unknown>;
+        if (result.dispatchStatus === "FAILED_DEPENDENCY" || result.status === "FAILED") {
+          const reason = typeof result.failureReason === "string" ? result.failureReason : null;
+          throw new Error(reason ?? `The ${action.toLowerCase()} could not start because its build queue is unavailable.`);
+        }
+      }
       if (action === "validate" && json.data && typeof json.data === "object" && "checks" in json.data) {
         setValidation(json.data as typeof validation);
       } else {
@@ -713,6 +720,31 @@ export function AndroidBuildPanel({ applicationId }: { applicationId: string }) 
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : `Failed to ${action}.`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function confirmSigningOwnership() {
+    setBusy("Confirm signing ownership");
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/v1/platform/mobile-apps/${applicationId}/signing`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider: "LOCAL_VPS", rotate: false, ownershipConfirmed: true, reason: "Authorized administrator confirmed the verified certificate belongs to this school's application." }),
+      });
+      const json = (await response.json()) as {
+        data?: typeof signingInfo;
+        error?: { message?: string };
+      };
+      if (!response.ok || !json.data) throw new Error(json.error?.message ?? "The signing identity could not be confirmed.");
+      setSigningInfo(json.data);
+      setNotice("Ownership confirmation was recorded for the verified signing certificate.");
+      await reload();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The signing identity could not be confirmed.");
     } finally {
       setBusy(null);
     }
@@ -753,20 +785,11 @@ export function AndroidBuildPanel({ applicationId }: { applicationId: string }) 
             <Button variant="outline" disabled={busy !== null} onClick={() => void runAction("Queue APK Build", `/api/v1/platform/mobile-apps/${applicationId}/build-android`)}>
               Queue Android APK Build
             </Button>
-            <Button
-              variant="ghost"
-              disabled={busy !== null}
-              onClick={() =>
-                void runAction("Provision Signing Reference", `/api/v1/platform/mobile-apps/${applicationId}/signing`, {
-                  provider: "LOCAL_VPS",
-                  rotate: false,
-                  ownershipConfirmed: true,
-                })
-              }
-            >
-              Verify Signing Identity
-            </Button>
+            {signingInfo?.signingKey && !signingInfo.signingKey.ownershipDocumented && <Button variant="ghost" disabled={busy !== null} onClick={() => void confirmSigningOwnership()}>
+              Confirm verified signing ownership
+            </Button>}
           </div>
+          <p className="text-xs text-muted-foreground">A signing identity is recorded only after the configured keystore produces an APK whose certificate, package, and version metadata are verified. Configure signing secrets and the keystore through the deployment secret store.</p>
         </CardContent>
       </Card>
 

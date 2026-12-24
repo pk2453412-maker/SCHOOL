@@ -1,6 +1,6 @@
 # Arclivo School Cloud Mobile App (`apps/mobile`)
 
-Single shared Expo Router React Native application (`com.arclivolabs.schoolcloud`) serving Student, Parent, Teacher, Employee, School Admin, and Campus Operations staff across all Arclivo tenant schools.
+Shared Expo Router React Native source serving Student, Parent, Teacher, Employee, School Admin, and Campus Operations staff across tenant schools. Development defaults to `com.arclivolabs.schoolcloud`; isolated white-label Android builds inject a school-specific package ID, name and branding assets.
 
 ## Quick Commands (run from repository root)
 - TypeScript check: `node_modules/.bin/tsc -p apps/mobile/tsconfig.json --noEmit`

@@ -11,6 +11,7 @@ const billingLinks = [
   ["Subscriptions", "/admin/subscriptions"],
   ["Invoices", "/admin/billing/invoices"],
   ["Payments", "/admin/billing/payments"],
+  ["Payment links", "/admin/billing/payment-links"],
   ["Refunds", "/admin/billing/refunds"],
 ] as const;
 
@@ -46,6 +47,7 @@ export default async function PlatformBillingDashboardPage() {
   const pendingRefundCount = analytics.refunds
     .filter((row) => ["REQUESTED", "APPROVED", "PROCESSING"].includes(row.status))
     .reduce((sum, row) => sum + row.count, 0);
+  const recurringRevenue = analytics.recurringRevenue;
 
   return (
     <PageContainer className="space-y-5">
@@ -78,14 +80,23 @@ export default async function PlatformBillingDashboardPage() {
         </Card>
       </section>
 
-      <Card>
-        <CardHeader><CardTitle>Revenue reporting</CardTitle></CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            MRR and ARR are not shown because recurring revenue snapshots are not persisted yet. Collected payments and invoice balances below are database-backed totals.
-          </p>
-        </CardContent>
-      </Card>
+      <section aria-label="Recurring revenue" className="grid gap-4 sm:grid-cols-2">
+        {(["mrr", "arr"] as const).map((metric) => (
+          <Card key={metric}>
+            <CardHeader><CardTitle>{metric.toUpperCase()}</CardTitle></CardHeader>
+            <CardContent className="space-y-1">
+              {recurringRevenue[metric].length === 0
+                ? <p className="text-2xl font-semibold">—</p>
+                : recurringRevenue[metric].map((item) => (
+                    <p key={item.currency} className="text-lg font-semibold tabular-nums">
+                      {formatBillingAmount(item.currency, item.amountMinor)}
+                    </p>
+                  ))}
+              <p className="text-xs text-muted-foreground">{recurringRevenue.definition}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </section>
 
       <section aria-label="Billing sections" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {billingLinks.map(([label, href]) => (

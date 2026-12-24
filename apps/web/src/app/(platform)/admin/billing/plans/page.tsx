@@ -1,6 +1,9 @@
+import { authorizePlatformPermission } from "@arclivo/permissions/server";
+import Link from "next/link";
 import {
   AccessDeniedState,
   Badge,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -36,6 +39,11 @@ function priceSummary(configuration: ReturnType<typeof planVersionConfigurationS
       `${pricing.currency} ${formatMinorUnits(BigInt(pricing.pricePerStudentPerMonthMinor))} per student/month`,
     ];
   }
+  if (configuration.pricing.model === "TIERED") {
+    const pricing = configuration.pricing;
+    return [pricing.method.toLowerCase().replaceAll("_", " ") + " · " + pricing.tiers.map((tier) =>
+      (tier.upTo ? "up to " + tier.upTo : "unlimited") + " " + pricing.currency + " " + formatMinorUnits(BigInt(tier.monthlyMinor))).join(", ")];
+  }
   const pricing = configuration.pricing;
   return configuration.billingCycles.map((cycle) => {
     const amountMinor = pricing.basePricePerCycle[cycle];
@@ -53,6 +61,7 @@ export default async function PlatformBillingPlansPage({
   if (!actor) return <AccessDeniedState />;
 
   const page = parseBillingPage((await searchParams).page);
+  const canCreate = await authorizePlatformPermission({ actor, permission: "platform.billing.plans.create" });
   const pageSize = 50;
   let result;
   try {
@@ -68,12 +77,13 @@ export default async function PlatformBillingPlansPage({
     <PageContainer className="space-y-5">
       <PageHeader
         title="Subscription plans"
+        actions={canCreate.allowed ? <Button asChild><Link href="/admin/billing/workflows/plan">Create plan</Link></Button> : undefined}
         description="Versioned SaaS plan catalog. Published versions are immutable; future pricing changes use a new version."
       />
       {result.items.length === 0 ? (
         <EmptyState
           title="No subscription plans"
-          description="The catalog is empty. Plans can be added through the authorized platform billing API; sample draft plans require the explicit development seed."
+          description="Create your first subscription plan to start assigning plans to schools."
         />
       ) : (
         <div className="space-y-4">

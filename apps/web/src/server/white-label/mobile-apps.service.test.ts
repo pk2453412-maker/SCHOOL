@@ -31,7 +31,16 @@ const { mocks } = vi.hoisted(() => ({
     artifacts: new Map<string, Record<string, unknown>>(),
     pwaManifests: new Map<string, Record<string, unknown>>(),
     audits: [] as Array<Record<string, unknown>>,
+    queueAdd: vi.fn(async () => ({ id: "test-build-job" })),
   },
+}));
+
+vi.mock("ioredis", () => ({
+  default: vi.fn(function RedisMock() { return { quit: vi.fn(async () => "OK") }; }),
+}));
+
+vi.mock("bullmq", () => ({
+  Queue: vi.fn(function QueueMock() { return { add: mocks.queueAdd, close: vi.fn(async () => undefined) }; }),
 }));
 
 vi.mock("@arclivo/permissions/server", () => ({
@@ -94,6 +103,7 @@ function createTx() {
         mocks.apps.set(where.id, next);
         return next;
       }),
+      updateMany: vi.fn(async () => ({ count: 1 })),
     },
     applicationIdentifier: {
       findUnique: vi.fn(async ({ where }: { where: { androidPackage?: string } }) => {
@@ -197,6 +207,12 @@ function createTx() {
         const next = { ...existing, ...data };
         mocks.builds.set(where.id, next);
         return next;
+      }),
+      updateMany: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const existing = mocks.builds.get(where.id);
+        if (!existing) return { count: 0 };
+        mocks.builds.set(where.id, { ...existing, ...data });
+        return { count: 1 };
       }),
     },
     androidBuildArtifact: {
@@ -350,11 +366,15 @@ describe("White-label Phase 1 Backend Service (3 Schools, RBAC, Entitlements, Bu
       features: ["student"],
     });
     const appId = app!.id as string;
+    mocks.signingKeys.set(appId, [{
+      id: randomUUID(), provider: "HSM", certificateFingerprint: Array.from({ length: 32 }, () => "AB").join(":"),
+      ownershipDocumented: false, encryptedSecretKeyRef: "hsm://arclivo-signing/test-key", createdAt: new Date(), rotatedAt: null,
+    }]);
 
     // Mask signing reference - never expose plaintext password or raw file path
     const keyView = await getOrProvisionSigningKey(actor, appId);
     expect(keyView.signingKey?.certificateFingerprint).toHaveLength(95);
-    expect(keyView.signingKey?.maskedKeyRef).toMatch(/^vault:\/\//);
+    expect(keyView.signingKey?.maskedKeyRef).toBe("vault://signing-isolated/test-key");
 
     // Role lacking manage_signing even if holding legacy platform.mobile.manage must be denied 403
     mocks.authorizedPermissions = new Set(["platform.mobile_apps.view", "platform.mobile.manage"]);
@@ -367,6 +387,7 @@ describe("White-label Phase 1 Backend Service (3 Schools, RBAC, Entitlements, Bu
   });
 
   it("supports build queueing, cancellation, and retry cleanly", async () => {
+    process.env.REDIS_URL = "redis://test.invalid:6379";
     const s1 = randomUUID();
     mocks.schools.set(s1, { id: s1, name: "Green Valley", slug: "greenvalley", schoolCode: "GV1", status: "ACTIVE" });
     const app = await createSchoolMobileApp(actor, {

@@ -2,15 +2,40 @@
 
 Generated from the source role registry. It describes configured grants, not successful account login or database authorization.
 
-## SUPER_ADMIN — Super Admin
+## SUPER_ADMIN — Admin
 
-Context: PLATFORM. Configured grants: 112.
+Context: PLATFORM. Configured grants: 144.
 
 | Permission | Scope |
 | --- | --- |
 | platform.configuration.manage | DEFAULT |
+| platform.dashboard.view | DEFAULT |
+| platform.search.use | DEFAULT |
+| platform.notifications.view | DEFAULT |
+| platform.activity.view | DEFAULT |
+| platform.activity.export | DEFAULT |
+| platform.billing.view | DEFAULT |
+| platform.billing.payments.approve | DEFAULT |
+| platform.knowledge_base.update | DEFAULT |
+| platform.knowledge_base.create | DEFAULT |
+| platform.knowledge_base.publish | DEFAULT |
+| platform.support.create | DEFAULT |
+| platform.support.internal_note | DEFAULT |
+| platform.support.escalate | DEFAULT |
+| platform.support.view_analytics | DEFAULT |
+| platform.incidents.publish | DEFAULT |
+| platform.operations.manage_alerts | DEFAULT |
+| platform.automation.view | DEFAULT |
 | platform.schools.view | DEFAULT |
+| platform.schools.reports.export | DEFAULT |
+| platform.schools.owners.view | DEFAULT |
 | platform.schools.create | DEFAULT |
+| platform.schools.manage | DEFAULT |
+| platform.schools.onboarding.manage | DEFAULT |
+| platform.schools.features.manage | DEFAULT |
+| platform.schools.archive | DEFAULT |
+| platform.schools.documents.manage | DEFAULT |
+| platform.subscriptions.trials.manage | DEFAULT |
 | platform.schools.suspend | DEFAULT |
 | platform.branches.view | DEFAULT |
 | platform.branches.manage | DEFAULT |
@@ -18,6 +43,7 @@ Context: PLATFORM. Configured grants: 112.
 | platform.roles.view | DEFAULT |
 | platform.roles.manage | DEFAULT |
 | platform.roles.assign | DEFAULT |
+| platform.roles.assign_admin | DEFAULT |
 | platform.security.monitor | DEFAULT |
 | platform.security.manage | DEFAULT |
 | platform.system.health | DEFAULT |
@@ -56,6 +82,7 @@ Context: PLATFORM. Configured grants: 112.
 | platform.billing.invoices.issue | DEFAULT |
 | platform.billing.payments.view | DEFAULT |
 | platform.billing.payments.record | DEFAULT |
+| platform.billing.payment_links.manage | DEFAULT |
 | platform.billing.refunds.request | DEFAULT |
 | platform.billing.refunds.approve | DEFAULT |
 | platform.billing.plans.view | DEFAULT |
@@ -70,7 +97,12 @@ Context: PLATFORM. Configured grants: 112.
 | platform.support.reply | DEFAULT |
 | platform.support.resolve | DEFAULT |
 | platform.operations.view | DEFAULT |
+| platform.operations.view_logs | DEFAULT |
+| platform.operations.view_backups | DEFAULT |
+| platform.operations.manage_alerts | DEFAULT |
+| platform.operations.retry_jobs | DEFAULT |
 | platform.incidents.manage | DEFAULT |
+| platform.maintenance.manage | DEFAULT |
 | platform.announcements.publish | DEFAULT |
 | platform.website_templates.manage | DEFAULT |
 | platform.analytics.view | DEFAULT |
@@ -121,59 +153,7 @@ Context: PLATFORM. Configured grants: 112.
 | platform.marketing.legal.approve | DEFAULT |
 | platform.marketing.legal.publish | DEFAULT |
 
-## PLATFORM_ADMIN — Platform Admin
-
-Context: PLATFORM. Configured grants: 12.
-
-| Permission | Scope |
-| --- | --- |
-| platform.roles.view | DEFAULT |
-| platform.schools.view | DEFAULT |
-| platform.branches.view | DEFAULT |
-| platform.employees.view | DEFAULT |
-| platform.domains.view | DEFAULT |
-| platform.subscriptions.view | DEFAULT |
-| platform.billing.plans.view | DEFAULT |
-| platform.system.health | DEFAULT |
-| platform.support.manage | DEFAULT |
-| platform.mobile.view | DEFAULT |
-| platform.mobile_apps.view | DEFAULT |
-| platform.mobile_apps.analytics.view | DEFAULT |
-
-## WEBSITE_DESIGNER — Website Designer
-
-Context: PLATFORM. Configured grants: 15.
-
-| Permission | Scope |
-| --- | --- |
-| platform.website_projects.view | DEFAULT |
-| platform.website_projects.edit | DEFAULT |
-| platform.website_templates.view | DEFAULT |
-| platform.websites.view | DEFAULT |
-| platform.websites.manage | DEFAULT |
-| platform.websites.edit_design | DEFAULT |
-| platform.websites.edit_content | DEFAULT |
-| platform.websites.manage_saved_sections | DEFAULT |
-| platform.websites.preview | DEFAULT |
-| platform.websites.manage_seo | DEFAULT |
-| platform.websites.manage_redirects | DEFAULT |
-| platform.websites.view_analytics | DEFAULT |
-| platform.websites.templates.view | DEFAULT |
-| platform.marketing.content.create | DEFAULT |
-| platform.marketing.content.edit | DEFAULT |
-
-## SUPPORT_EXECUTIVE — Support Executive
-
-Context: PLATFORM. Configured grants: 4.
-
-| Permission | Scope |
-| --- | --- |
-| platform.support_tickets.view | DEFAULT |
-| platform.support_tickets.update | DEFAULT |
-| platform.support_tickets.close | DEFAULT |
-| platform.support.grant_access | DEFAULT |
-
-## SALES_EXECUTIVE — Sales Executive
+## SALES_EXECUTIVE — Sales Partner
 
 Context: PLATFORM. Configured grants: 9.
 
@@ -189,31 +169,26 @@ Context: PLATFORM. Configured grants: 9.
 | platform.sales.book_demos | DEFAULT |
 | platform.sales.manage_onboarding | DEFAULT |
 
-## BILLING_MANAGER — Billing Manager
-
-Context: PLATFORM. Configured grants: 12.
-
-| Permission | Scope |
-| --- | --- |
-| platform.subscriptions.view | DEFAULT |
-| platform.subscriptions.manage | DEFAULT |
-| platform.billing.view | DEFAULT |
-| platform.billing.manage | DEFAULT |
-| platform.billing.invoices.view | DEFAULT |
-| platform.billing.invoices.issue | DEFAULT |
-| platform.billing.payments.view | DEFAULT |
-| platform.billing.payments.record | DEFAULT |
-| platform.billing.refunds.request | DEFAULT |
-| platform.billing.plans.view | DEFAULT |
-| platform.billing.refund | DEFAULT |
-| platform.billing.adjust | DEFAULT |
-
 ## SCHOOL_OWNER — School Owner
 
-Context: SCHOOL. Configured grants: 480.
+Context: SCHOOL. Configured grants: 494.
 
 | Permission | Scope |
 | --- | --- |
+| hostel.view | DEFAULT |
+| hostel.manage_rooms | DEFAULT |
+| hostel.assign_beds | DEFAULT |
+| hostel.manage_residents | DEFAULT |
+| hostel.mark_attendance | DEFAULT |
+| hostel.manage_assignments | DEFAULT |
+| hostel.manage_mess | DEFAULT |
+| hostel.manage_operations | DEFAULT |
+| hostel.manage_inventory | DEFAULT |
+| hostel.manage_complaints | DEFAULT |
+| hostel.manage_sensitive | DEFAULT |
+| hostel.communicate | DEFAULT |
+| hostel.view_fees | DEFAULT |
+| hostel.export | DEFAULT |
 | school.dashboard.view | DEFAULT |
 | school.dashboard.customize | DEFAULT |
 | school.workspace.switch_school | DEFAULT |
@@ -697,10 +672,24 @@ Context: SCHOOL. Configured grants: 480.
 
 ## SCHOOL_ADMIN — School Admin
 
-Context: SCHOOL. Configured grants: 428.
+Context: SCHOOL. Configured grants: 442.
 
 | Permission | Scope |
 | --- | --- |
+| hostel.view | DEFAULT |
+| hostel.manage_rooms | DEFAULT |
+| hostel.assign_beds | DEFAULT |
+| hostel.manage_residents | DEFAULT |
+| hostel.mark_attendance | DEFAULT |
+| hostel.manage_assignments | DEFAULT |
+| hostel.manage_mess | DEFAULT |
+| hostel.manage_operations | DEFAULT |
+| hostel.manage_inventory | DEFAULT |
+| hostel.manage_complaints | DEFAULT |
+| hostel.manage_sensitive | DEFAULT |
+| hostel.communicate | DEFAULT |
+| hostel.view_fees | DEFAULT |
+| hostel.export | DEFAULT |
 | school.self_service_requests.view | DEFAULT |
 | school.self_service_requests.assign | DEFAULT |
 | school.self_service_requests.route | DEFAULT |
@@ -1132,10 +1121,24 @@ Context: SCHOOL. Configured grants: 428.
 
 ## BRANCH_ADMIN — Branch Admin
 
-Context: SCHOOL. Configured grants: 196.
+Context: SCHOOL. Configured grants: 210.
 
 | Permission | Scope |
 | --- | --- |
+| hostel.view | DEFAULT |
+| hostel.manage_rooms | DEFAULT |
+| hostel.assign_beds | DEFAULT |
+| hostel.manage_residents | DEFAULT |
+| hostel.mark_attendance | DEFAULT |
+| hostel.manage_assignments | DEFAULT |
+| hostel.manage_mess | DEFAULT |
+| hostel.manage_operations | DEFAULT |
+| hostel.manage_inventory | DEFAULT |
+| hostel.manage_complaints | DEFAULT |
+| hostel.manage_sensitive | DEFAULT |
+| hostel.communicate | DEFAULT |
+| hostel.view_fees | DEFAULT |
+| hostel.export | DEFAULT |
 | school.dashboard.view | DEFAULT |
 | school.dashboard.customize | DEFAULT |
 | school.workspace.switch_school | DEFAULT |
@@ -2208,7 +2211,7 @@ Context: SCHOOL. Configured grants: 14.
 
 ## TRANSPORT_MANAGER — Transport Manager
 
-Context: SCHOOL. Configured grants: 19.
+Context: SCHOOL. Configured grants: 20.
 
 | Permission | Scope |
 | --- | --- |
@@ -2230,33 +2233,46 @@ Context: SCHOOL. Configured grants: 19.
 | transport.manage_documents | DEFAULT |
 | transport.manage_maintenance | DEFAULT |
 | transport.manage_fuel | DEFAULT |
+| transport.track | DEFAULT |
 | transport.export | DEFAULT |
 
 ## TRANSPORT_DRIVER — Transport Driver
 
-Context: SCHOOL. Configured grants: 4.
+Context: SCHOOL. Configured grants: 10.
 
 | Permission | Scope |
 | --- | --- |
 | school.dashboard.view | DEFAULT |
 | school.notifications.view | DEFAULT |
+| school.notifications.manage_preferences | DEFAULT |
+| school.communication.preferences.manage | DEFAULT |
+| attendance.view | DEFAULT |
+| leave.view | DEFAULT |
+| leave.apply | DEFAULT |
+| leave.cancel | DEFAULT |
 | transport.view | DEFAULT |
 | transport.record_attendance | DEFAULT |
 
 ## BUS_ATTENDANT — Bus Attendant
 
-Context: SCHOOL. Configured grants: 4.
+Context: SCHOOL. Configured grants: 10.
 
 | Permission | Scope |
 | --- | --- |
 | school.dashboard.view | DEFAULT |
 | school.notifications.view | DEFAULT |
+| school.notifications.manage_preferences | DEFAULT |
+| school.communication.preferences.manage | DEFAULT |
+| attendance.view | DEFAULT |
+| leave.view | DEFAULT |
+| leave.apply | DEFAULT |
+| leave.cancel | DEFAULT |
 | transport.view | DEFAULT |
 | transport.record_attendance | DEFAULT |
 
 ## HOSTEL_WARDEN — Hostel Warden
 
-Context: SCHOOL. Configured grants: 14.
+Context: SCHOOL. Configured grants: 29.
 
 | Permission | Scope |
 | --- | --- |
@@ -2267,13 +2283,28 @@ Context: SCHOOL. Configured grants: 14.
 | school.search.use | DEFAULT |
 | school.notifications.view | DEFAULT |
 | school.notifications.manage_preferences | DEFAULT |
+| school.communication.preferences.manage | DEFAULT |
 | school.view | DEFAULT |
+| attendance.view | DEFAULT |
+| leave.view | DEFAULT |
+| leave.apply | DEFAULT |
+| leave.cancel | DEFAULT |
+| visitors.view | DEFAULT |
+| visitors.create | DEFAULT |
+| visitors.update | DEFAULT |
 | hostel.view | DEFAULT |
 | hostel.manage_rooms | DEFAULT |
 | hostel.assign_beds | DEFAULT |
 | hostel.manage_residents | DEFAULT |
 | hostel.mark_attendance | DEFAULT |
 | hostel.export | DEFAULT |
+| hostel.manage_mess | DEFAULT |
+| hostel.manage_operations | DEFAULT |
+| hostel.manage_inventory | DEFAULT |
+| hostel.manage_complaints | DEFAULT |
+| hostel.manage_sensitive | DEFAULT |
+| hostel.communicate | DEFAULT |
+| hostel.view_fees | DEFAULT |
 
 ## INVENTORY_MANAGER — Inventory Manager
 

@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { AdminPasswordForm, AdminPreferencesForm, AdminRecoveryCodesForm } from "@/features/platform/company-settings-forms";
+import { getCompanyAccountSettings } from "@/server/platform/company-settings.service";
 import { cookies } from "next/headers";
 import { getTwoFactorStatus, listUserActiveSessions, listUserActiveSessionsBySessionId, SESSION_COOKIE_NAME } from "@arclivo/auth";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader, ThemeToggle } from "@arclivo/ui";
@@ -21,12 +24,13 @@ export default async function PlatformSettingsPage() {
   }
 
   const rawToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const [account, twoFactor, sessions] = await Promise.all([
+  const [account, twoFactor, sessions, settings] = await Promise.all([
     getPlatformAccountDetails(actor),
     getTwoFactorStatus(actor.userId),
     rawToken
       ? listUserActiveSessions(rawToken)
       : listUserActiveSessionsBySessionId(verified.session.sessionId),
+    getCompanyAccountSettings(actor),
   ]);
 
   return (
@@ -68,6 +72,16 @@ export default async function PlatformSettingsPage() {
         </CardContent>
       </Card>
 
+      <AdminPreferencesForm initial={settings.preferences} />
+      <Card>
+        <CardHeader><CardTitle className="text-base">Platform configuration</CardTitle></CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-muted-foreground">Versioned company and platform policies, backup settings, retention and school defaults.</p>
+          <Link href="/admin/settings/master" className="text-primary hover:underline">Open Master Settings</Link>
+        </CardContent>
+      </Card>
+      <AdminPasswordForm />
+      {twoFactor.enabled && <AdminRecoveryCodesForm /> }
       <PlatformAccountSettingsClient
         initialSessions={sessions.map((s) => ({
           id: s.id,

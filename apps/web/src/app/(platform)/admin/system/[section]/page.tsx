@@ -1,0 +1,134 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
+import { authorizePlatformPermission } from "@arclivo/permissions/server";
+import { getVerifiedPlatformActor } from "@/server/authorization-context";
+import { getCompanyActivity } from "@/server/platform/company-activity.service";
+import { listOperationalAlerts } from "@/server/platform/platform-operations.service";
+import { getPlatformSecuritySummary, getPlatformSystemSnapshot, listPlatformApplicationErrors, listPlatformBackupCenter, listPlatformRestoreCenter, getPlatformIntegrationStatus, listPlatformReleaseRecords, listPlatformSystemAlertRules } from "@/server/platform/system-control.service";
+import { BackupCenterWorkspace, PlatformApplicationErrorsWorkspace, PlatformReleaseWorkspace, RestorePlanWorkspace, SystemAlertRulesWorkspace } from "@/features/platform/system-control-workspaces";
+
+export const dynamic = "force-dynamic";
+
+const pages: Record<string, { title: string; description: string; permission: string }> = {
+  health: { title: "System health", description: "Live application checks and current aggregated platform measurements.", permission: "platform.system.health" },
+  servers: { title: "Infrastructure monitoring", description: "Application checks are shown separately from host metrics that require an infrastructure collector.", permission: "platform.system.health" },
+  database: { title: "PostgreSQL monitoring", description: "Read-only database size, active connections, waiting work, migration ledger and platform module counts.", permission: "platform.system.health" },
+  storage: { title: "Storage management", description: "Logical FileAsset usage and largest school consumers; physical disk capacity remains provider reported.", permission: "platform.system.health" },
+  backups: { title: "Backup center", description: "Manage encrypted backup schedule drafts and inspect evidence-backed backup history.", permission: "platform.operations.view_backups" },
+  restore: { title: "Restore center", description: "Prepare isolated recovery plans using verified backup evidence. Production restoration is disabled.", permission: "platform.operations.view_backups" },
+  api: { title: "API monitoring", description: "Aggregated request telemetry is available when a metrics collector has recorded it.", permission: "platform.operations.view_logs" },
+  errors: { title: "Error monitoring", description: "Sanitized incidents and errors from configured error collectors.", permission: "platform.operations.view_logs" },
+  jobs: { title: "Background jobs", description: "Open the existing queue and workflow operations center for actual worker records.", permission: "platform.operations.view" },
+  security: { title: "Security center", description: "Admin and Sales Partner account posture with aggregate session and MFA status.", permission: "platform.security.monitor" },
+  logins: { title: "Login activity", description: "Review your authorized platform login history and current device sessions.", permission: "platform.security.monitor" },
+  sessions: { title: "Active sessions", description: "Manage the current Admin account sessions without exposing cookies or authorization tokens.", permission: "platform.security.monitor" },
+  audit: { title: "Audit logs", description: "Search the existing append-only platform activity history.", permission: "platform.activity.view" },
+  features: { title: "Feature management", description: "School feature changes use subscription entitlements, dependency rules and the existing audited school control workflow.", permission: "platform.schools.view" },
+  schools: { title: "School configuration", description: "Open the per-school configuration and allowance controls with tenant-safe usage data.", permission: "platform.schools.view" },
+  integrations: { title: "Integration center", description: "Server-side configuration state and known provider limits; no secret values or test transactions are exposed.", permission: "platform.system.health" },
+  maintenance: { title: "Maintenance mode", description: "Schedule and publish maintenance through the existing incident and announcement workflow.", permission: "platform.maintenance.manage" },
+  alerts: { title: "System alerts", description: "Review operational alert state and the seeded configurable alert rule catalog.", permission: "platform.operations.manage_alerts" },
+  data: { title: "Data management", description: "Open the existing authorized import, export and retention workflows.", permission: "platform.schools.reports.export" },
+  qa: { title: "QA control center", description: "Review actual QA run records and isolated manual verification evidence.", permission: "platform.qa.view" },
+  releases: { title: "Release history", description: "Review existing application releases and distinguish their deployment status from source changes.", permission: "platform.mobile.view" },
+};
+
+const routeLinks = [
+  ["health", "System overview"], ["servers", "Infrastructure"], ["database", "PostgreSQL"], ["storage", "Storage"],
+  ["backups", "Backup center"], ["restore", "Restore center"], ["api", "API telemetry"], ["errors", "Errors"],
+  ["jobs", "Background jobs"], ["security", "Security"], ["logins", "Login activity"], ["sessions", "Sessions"],
+  ["audit", "Audit history"], ["features", "Feature control"], ["schools", "School settings"], ["integrations", "Integrations"],
+  ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["data", "Data"], ["qa", "QA"], ["releases", "Releases"],
+] as const;
+
+function Stat({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
+  return <div className="rounded-lg border p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p>{detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}</div>;
+}
+
+function Bytes({ value }: { value: string }) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes)) return <>Unavailable</>;
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let amount = bytes; let index = 0;
+  while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index += 1; }
+  return <>{amount.toLocaleString(undefined, { maximumFractionDigits: 2 })} {units[index]}</>;
+}
+
+export default async function PlatformSystemSectionPage({ params }: { params: Promise<{ section: string }> }) {
+  const actor = await getVerifiedPlatformActor();
+  if (!actor) return <PageContainer><AccessDeniedState /></PageContainer>;
+  const { section } = await params;
+  const config = pages[section];
+  if (!config) return <PageContainer><AccessDeniedState /></PageContainer>;
+  const permission = await authorizePlatformPermission({ actor, permission: config.permission });
+  if (!permission.allowed || permission.scope !== "PLATFORM") return <PageContainer><AccessDeniedState /></PageContainer>;
+
+  if (section === "backups") {
+    const data = await listPlatformBackupCenter(actor);
+    return <PageContainer className="space-y-5"><PageHeader title={config.title} description={config.description} /><BackupCenterWorkspace schedules={data.schedules as never} records={data.records as never} runner={data.runner} infrastructureManifests={data.infrastructureManifests as never} /></PageContainer>;
+  }
+  if (section === "restore") {
+    const [data, backups] = await Promise.all([listPlatformRestoreCenter(actor), listPlatformBackupCenter(actor)]);
+    return <PageContainer className="space-y-5"><PageHeader title={config.title} description={config.description} /><RestorePlanWorkspace requests={data.requests} backups={backups.records as never} note={data.note} /></PageContainer>;
+  }
+  if (section === "integrations") {
+    const { integrations, checkedAt } = await getPlatformIntegrationStatus(actor);
+    return <PageContainer className="space-y-5"><PageHeader title={config.title} description={config.description} /><p className="text-xs text-muted-foreground">Collected {new Date(checkedAt).toLocaleString()}</p><section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{integrations.map((item) => <Card key={item.key}><CardHeader className="flex-row items-start justify-between gap-3"><div><CardTitle>{item.name}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{item.category}</p></div><Badge variant={item.status === "CONNECTED" ? "success" : item.status === "CONFIGURED_UNVERIFIED" ? "warning" : "secondary"}>{item.status.replaceAll("_", " ")}</Badge></CardHeader><CardContent><p className="text-sm text-muted-foreground">{item.detail}</p></CardContent></Card>)}</section></PageContainer>;
+  }
+  if (section === "releases") {
+    const data = await listPlatformReleaseRecords(actor);
+    return <PageContainer className="space-y-5"><PageHeader title={config.title} description={config.description} /><PlatformReleaseWorkspace initialReleases={data.releases as never} /></PageContainer>;
+  }
+  if (section === "alerts") {
+    const [alerts, rules] = await Promise.all([listOperationalAlerts(actor), listPlatformSystemAlertRules(actor)]);
+    return <PageContainer className="space-y-5"><PageHeader title={config.title} description={config.description} /><Card><CardHeader><CardTitle>Alert configuration</CardTitle><p className="text-sm text-muted-foreground">Thresholds and cooldowns are versioned in audit history. Rules remain disabled because a metric evaluator and delivery adapter are not connected.</p></CardHeader><CardContent><SystemAlertRulesWorkspace initialRules={rules as never} /></CardContent></Card><Card><CardHeader><CardTitle>Recorded operational alerts</CardTitle></CardHeader><CardContent>{alerts.length ? <div className="space-y-3">{alerts.map((alert) => <div key={alert.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{alert.title}</p><div className="flex gap-2"><Badge variant={alert.severity === "CRITICAL" ? "destructive" : alert.severity === "WARNING" ? "warning" : "secondary"}>{alert.severity}</Badge><Badge variant="outline">{alert.status}</Badge></div></div><p className="mt-2 text-sm text-muted-foreground">{alert.safeSummary}</p><p className="mt-2 text-xs text-muted-foreground">Last seen {alert.lastSeenAt.toLocaleString()}</p></div>)}</div> : <p className="text-sm text-muted-foreground">No operational alerts have been recorded.</p>}</CardContent></Card><Link href="/admin/operations" className="text-sm text-primary hover:underline">Open operations center</Link></PageContainer>;
+  }
+  const [snapshot, security, activity, applicationErrors] = await Promise.all([
+    ["health", "servers", "database", "storage", "api", "errors"].includes(section) ? getPlatformSystemSnapshot(actor, section === "storage") : Promise.resolve(null),
+    section === "security" ? getPlatformSecuritySummary(actor) : Promise.resolve(null),
+    section === "audit" ? getCompanyActivity(actor, { page: 0 }, false) : Promise.resolve(null),
+    section === "errors" ? listPlatformApplicationErrors(actor) : Promise.resolve(null),
+  ]);
+  const db = snapshot?.database;
+  const storage = snapshot?.storage;
+  const links = routeLinks.filter(([slug]) => slug !== section);
+  const existingLinks: Record<string, string[]> = {
+    jobs: ["/admin/automation/workers", "/admin/automation/monitoring", "/admin/automation"],
+    security: ["/admin/settings/login-activity", "/platform/roles"],
+    logins: ["/admin/settings/login-activity", "/admin/settings"], sessions: ["/admin/settings/login-activity", "/admin/settings"],
+    features: ["/admin/schools?view=modules", "/admin/billing/plans"], schools: ["/admin/schools", "/admin/schools/overview"],
+    maintenance: ["/admin/maintenance", "/admin/announcements"], alerts: ["/admin/operations", "/admin/support/incidents"],
+    data: ["/admin/schools/reports", "/admin/finance/reports", "/admin/activity"], qa: ["/admin/qa", "/admin/readiness"],
+    releases: ["/admin/mobile-apps/releases", "/admin/mobile-apps/build-queue"],
+  };
+
+  return <PageContainer className="space-y-5">
+    <PageHeader title={config.title} description={config.description} />
+    {snapshot && <p className="text-xs text-muted-foreground">Aggregates collected {new Date(snapshot.collectedAt).toLocaleString()}. Database and logical file metrics come from read-only SQL. Host CPU and RAM are not reported without a host collector.</p>}
+    {(section === "health" || section === "database") && snapshot && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Stat label="Database size" value={db ? <Bytes value={db.sizeBytes} /> : "Unavailable"} detail={db?.name ?? "Database connection unavailable"} />
+      <Stat label="Active connections" value={db ? `${db.activeConnections} / ${db.maxConnections}` : "Unavailable"} detail={db ? `${db.waitingConnections} currently waiting` : "No metric received"} />
+      <Stat label="Schools" value={snapshot.schools.total.toLocaleString()} detail={`${snapshot.schools.active} active · ${snapshot.schools.trial} trial`} />
+      <Stat label="Branches" value={snapshot.schools.branches.toLocaleString()} detail="Non-archived branch records" />
+      <Stat label="PostgreSQL migration ledger" value={snapshot.migrations.applied === null ? "Unavailable" : String(snapshot.migrations.applied)} detail={snapshot.migrations.applied === null ? "Ledger not available" : `Completed, non-rolled-back migrations · latest ${snapshot.migrations.lastMigration ?? "unknown"}`} />
+      <Stat label="Oldest active transaction" value={db?.oldestTransactionSeconds === null || !db ? "Unavailable" : `${db.oldestTransactionSeconds}s`} detail="Idle transactions are excluded" />
+    </section>}
+    {section === "storage" && snapshot && storage && <>
+      <section className="grid gap-3 sm:grid-cols-3"><Stat label="Logical storage used" value={<Bytes value={storage.usedBytes} />} detail="From active FileAsset metadata" /><Stat label="Tracked files" value={storage.fileCount.toLocaleString()} detail={`${storage.schools.toLocaleString()} schools`} /><Stat label="Physical capacity" value="Unavailable" detail="No host or storage provider capacity collector" /></section>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card><CardHeader><CardTitle>Storage by file category</CardTitle></CardHeader><CardContent>{storage.categories.length ? <div className="space-y-3">{storage.categories.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.category}><span>{row.category.replaceAll("_", " ")}</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> · {row.fileCount.toLocaleString()} files</span></div>)}</div> : <p className="text-sm text-muted-foreground">No active file metadata was found.</p>}</CardContent></Card>
+        <Card><CardHeader><CardTitle>Largest storage consumers</CardTitle></CardHeader><CardContent>{storage.largestSchools.length ? <div className="space-y-3">{storage.largestSchools.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.schoolId}><span>{row.schoolName}</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> · {row.fileCount.toLocaleString()} files</span></div>)}</div> : <p className="text-sm text-muted-foreground">No active school file usage was found.</p>}</CardContent></Card>
+        <Card><CardHeader><CardTitle>Storage by subscription plan</CardTitle></CardHeader><CardContent>{storage.byPlan.length ? <div className="space-y-3">{storage.byPlan.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.planCode}><span>{row.planCode} · {row.schools} schools</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> used · {row.allowanceBytes ? <><Bytes value={row.allowanceBytes} /> allowance</> : "Unlimited or not configured"}</span></div>)}</div> : <p className="text-sm text-muted-foreground">Current plan usage is unavailable.</p>}</CardContent></Card>
+        <Card><CardHeader><CardTitle>Schools approaching storage limit</CardTitle></CardHeader><CardContent>{storage.nearLimit.length ? <div className="space-y-3">{storage.nearLimit.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.schoolId}><span>{row.schoolName}</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> / <Bytes value={row.allowanceBytes} /> · {row.utilizationPercent}%</span></div>)}</div> : <p className="text-sm text-muted-foreground">No school with a configured plan storage limit is above 85% of allowance.</p>}</CardContent></Card>
+      </div>
+    </>}
+    {section === "api" && snapshot && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><Stat label="Requests (24h)" value={snapshot.apiMetrics.requests24h === null ? "Unavailable" : snapshot.apiMetrics.requests24h.toLocaleString()} detail={snapshot.apiMetrics.requests24h === null ? "No API telemetry collector has written records" : "Aggregated request buckets"} /><Stat label="Successful requests" value={snapshot.apiMetrics.successes24h === null ? "Unavailable" : snapshot.apiMetrics.successes24h.toLocaleString()} /><Stat label="Failed requests" value={snapshot.apiMetrics.failures24h === null ? "Unavailable" : snapshot.apiMetrics.failures24h.toLocaleString()} /><Stat label="Timeouts" value={snapshot.apiMetrics.timeouts24h === null ? "Unavailable" : snapshot.apiMetrics.timeouts24h.toLocaleString()} /><Stat label="Average response" value={snapshot.apiMetrics.averageMs === null ? "Unavailable" : `${snapshot.apiMetrics.averageMs} ms`} detail="Percentiles need request duration samples" /></section>}
+    {section === "errors" && snapshot && <><section className="grid gap-3 sm:grid-cols-2"><Stat label="Open grouped errors" value={snapshot.errors.open === null ? "Unavailable" : snapshot.errors.open.toLocaleString()} detail={snapshot.errors.open === null ? "No records have been collected" : "Sanitized grouped application errors"} /><Stat label="Critical errors" value={snapshot.errors.critical === null ? "Unavailable" : snapshot.errors.critical.toLocaleString()} /></section>{applicationErrors && <PlatformApplicationErrorsWorkspace initialErrors={applicationErrors} />}</>}
+    {section === "servers" && <section className="grid gap-3 sm:grid-cols-2"><Stat label="Application process" value="Available" detail="Page and database health checks use the current server" /><Stat label="Host CPU" value="Unavailable" detail="Requires an authorized host metrics provider" /><Stat label="Host memory" value="Unavailable" detail="Requires an authorized host metrics provider" /><Stat label="Worker heartbeat" value="Unavailable" detail="Queue worker heartbeat collector is not connected" /></section>}
+    {section === "security" && security && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><Stat label="Active Admin accounts" value={security.accounts.admins.toLocaleString()} /><Stat label="Active Sales Partner accounts" value={security.accounts.partners.toLocaleString()} /><Stat label="Suspended platform accounts" value={security.accounts.suspended.toLocaleString()} /><Stat label="Admin MFA enrolled" value={`${security.accounts.enrolledMfa} / ${security.accounts.admins}`} /><Stat label="Active Admin sessions" value={security.sessions.activeAdminSessions.toLocaleString()} /><Stat label="Admin logins (24h)" value={security.sessions.recentAdminSessions.toLocaleString()} /></section>}
+    {section === "audit" && activity && <Card><CardHeader><CardTitle>Recent platform activity</CardTitle></CardHeader><CardContent>{activity.items.length ? <div className="space-y-3">{activity.items.map((item) => <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 border-b pb-3 text-sm"><div><p className="font-medium">{item.action}</p><p className="mt-1 text-xs text-muted-foreground">{item.actor ?? "System"} · {item.entityType}{item.entityId ? ` · ${item.entityId}` : ""}</p></div><span className="text-xs text-muted-foreground">{new Date(item.date).toLocaleString()}</span></div>)}</div> : <p className="text-sm text-muted-foreground">No activity records are available.</p>}<Link href="/admin/activity" className="mt-4 inline-block text-sm text-primary hover:underline">Open searchable activity history</Link></CardContent></Card>}
+    {existingLinks[section] && <Card><CardHeader><CardTitle>Open the existing management workflow</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-x-5 gap-y-2 text-sm">{existingLinks[section].map((href) => <Link key={href} href={href} className="text-primary hover:underline">{href.split("?")[0].split("/").filter(Boolean).slice(-2).join(" / ")}</Link>)}</CardContent></Card>}
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{links.map(([slug, label]) => <Link key={slug} href={`/admin/system/${slug}`} className="rounded-lg border bg-card p-4 text-sm font-medium hover:border-primary/40 hover:bg-muted/50">{label}<span className="ml-2 text-muted-foreground" aria-hidden="true">→</span></Link>)}</section>
+  </PageContainer>;
+}

@@ -16,7 +16,9 @@ export type PricingConfiguration =
       basePricePerCycleMinor: bigint;
       includedStudents: number;
       additionalStudentPerMonthMinor: bigint;
-    };
+    }
+  | { model: "TIERED"; currency: string; method: "VOLUME" | "GRADUATED" | "FIXED_RANGE";
+      tiers: readonly { upTo: number | null; monthlyMinor: bigint }[] };
 
 export interface BillableStudentUsage {
   activeStudentCount: number;
@@ -74,6 +76,30 @@ export function calculatePlanPrice(
       ? variableMonthlyCharge
       : minimumMonthlyCharge;
     return { currency, amountMinor: assertMinorUnits(monthlyCharge * BigInt(cycleMonths)) };
+  }
+
+  if (pricing.model === "TIERED") {
+    const count = measuredUsage.activeStudentCount;
+    let previous = 0;
+    let monthly = 0n;
+    let selected = false;
+    if (!pricing.tiers.length || pricing.tiers.length > 30 || pricing.tiers.at(-1)?.upTo !== null) {
+      throw new RangeError("Pricing tiers must end with an unlimited range");
+    }
+    pricing.tiers.forEach((tier, index) => {
+      const limit = tier.upTo;
+      if (limit === null ? index !== pricing.tiers.length - 1 : !Number.isSafeInteger(limit) || limit <= previous) {
+        throw new RangeError("Tier limits must increase");
+      }
+      const price = assertMinorUnits(tier.monthlyMinor);
+      if (pricing.method === "GRADUATED") monthly += price * BigInt(Math.max(0, Math.min(count, limit ?? count) - previous));
+      else if (!selected && count > 0 && (limit === null || count <= limit)) {
+        monthly = pricing.method === "VOLUME" ? price * BigInt(count) : price;
+        selected = true;
+      }
+      if (limit !== null) previous = limit;
+    });
+    return { currency, amountMinor: assertMinorUnits(monthly * BigInt(cycleMonths)) };
   }
 
   if (!Number.isSafeInteger(pricing.includedStudents) || pricing.includedStudents < 0) {

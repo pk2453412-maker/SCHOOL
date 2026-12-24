@@ -61,6 +61,33 @@ export async function withPublicSalesIntakeTransaction<T>(
   });
 }
 
+async function resolvePublicPartnerReferral(tx: Prisma.TransactionClient, referralCode?: string): Promise<string | null> {
+  if (!referralCode) return null;
+  const [partner] = await tx.$queryRaw<Array<{ user_id: string | null }>>`
+    SELECT public.resolve_sales_partner_referral(${referralCode}) AS user_id`;
+  if (!partner?.user_id) throw new SalesCrmError("This partner referral link is no longer active.", 400, "INVALID_INPUT");
+  return partner.user_id;
+}
+
+async function assertNoDuplicatePublicLead(
+  tx: Prisma.TransactionClient,
+  input: { schoolName: string; city: string; email: string; phone: string },
+): Promise<void> {
+  const schoolName = sanitizeSalesText(input.schoolName);
+  const city = sanitizeSalesText(input.city);
+  const email = input.email.trim().toLowerCase();
+  const phone = input.phone.replace(/\D/g, "");
+  const keys = [
+    ...(email ? [`email:${email}`] : []),
+    `phone:${phone}`,
+    `school:${schoolName.normalize("NFKC").trim().toLocaleLowerCase("en")}:${city.normalize("NFKC").trim().toLocaleLowerCase("en")}`,
+  ].sort();
+  for (const key of keys) await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  const [result] = await tx.$queryRaw<Array<{ duplicate: boolean }>>`
+    SELECT public.sales_lead_duplicate_exists(${schoolName}, ${city}, ${email || null}, ${phone}) AS duplicate`;
+  if (result?.duplicate) throw new SalesCrmError("An active school inquiry with matching contact or school details already exists.", 409, "CONFLICT");
+}
+
 export async function hasPlatformPermission(
   tx: Prisma.TransactionClient,
   actor: VerifiedPlatformActor,
@@ -196,6 +223,9 @@ export async function submitPublicDemoRequest(rawInput: unknown) {
         }
       }
 
+      await assertNoDuplicatePublicLead(tx, input);
+      const referralPartnerUserId = await resolvePublicPartnerReferral(tx, input.partnerReferralCode);
+
       const leadId = randomUUID();
       const referenceCode = generateSalesReferenceCode("INQ");
       const cleanNotes = input.notes ? sanitizeSalesText(input.notes) : null;
@@ -229,8 +259,10 @@ export async function submitPublicDemoRequest(rawInput: unknown) {
           preferredContactMethod: input.preferredContactMethod,
           preferredConsultationDate: preferredDate,
           notes: cleanNotes,
-          leadSource: input.leadSource,
+          leadSource: referralPartnerUserId ? "partner-referral" : input.leadSource,
           sourcePage: input.sourcePage,
+          assignedToUserId: referralPartnerUserId,
+          referralPartnerUserId,
           utmSource: input.utmSource ?? null,
           utmMedium: input.utmMedium ?? null,
           utmCampaign: input.utmCampaign ?? null,
@@ -257,6 +289,7 @@ export async function submitPublicDemoRequest(rawInput: unknown) {
             id: demoRequestId,
             referenceCode: generateSalesReferenceCode("DEM"),
             leadId: created.id,
+            assignedToUserId: referralPartnerUserId,
             demoType: input.estimatedBranches > 1 ? "MULTI_BRANCH" : "PLATFORM_WALKTHROUGH",
             status: "PENDING_CONFIRMATION",
             requestedDate: preferredDate,
@@ -363,6 +396,9 @@ export async function submitPublicContactInquiry(rawInput: unknown) {
         }
       }
 
+      await assertNoDuplicatePublicLead(tx, input);
+      const referralPartnerUserId = await resolvePublicPartnerReferral(tx, input.partnerReferralCode);
+
       const inquiryType =
         input.inquiryCategory === "school-group-inquiry"
           ? "SCHOOL_GROUP"
@@ -388,8 +424,10 @@ export async function submitPublicContactInquiry(rawInput: unknown) {
           estimatedBranches: input.estimatedBranches,
           productInterests: [input.inquiryCategory],
           notes: sanitizeSalesText(input.message),
-          leadSource: `contact-${input.inquiryCategory}`,
+          leadSource: referralPartnerUserId ? "partner-referral" : `contact-${input.inquiryCategory}`,
           sourcePage: input.sourcePage,
+          assignedToUserId: referralPartnerUserId,
+          referralPartnerUserId,
           privacyNoticeAccepted: input.privacyNoticeAccepted,
           promotionalConsent: input.promotionalConsent,
           idempotencyKey: input.idempotencyKey ?? null,
@@ -635,27 +673,45 @@ export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: un
       );
     }
 
-    const normalizedEmail = input.email.toLowerCase();
+    const normalizedEmail = input.email.trim() ? input.email.trim().toLowerCase() : null;
     const cleanSchool = sanitizeSalesText(input.schoolName);
     const cleanCity = sanitizeSalesText(input.city);
+    const normalizedPhone = input.phone.replace(/\D/g, "");
+    const normalizedSchool = cleanSchool.normalize("NFKC").trim().toLocaleLowerCase("en");
+    const normalizedCity = cleanCity.normalize("NFKC").trim().toLocaleLowerCase("en");
+    const duplicateKeys = [
+      ...(normalizedEmail ? [`email:${normalizedEmail}`] : []),
+      `phone:${normalizedPhone}`,
+      `school:${normalizedSchool}:${normalizedCity}`,
+    ].sort();
+    for (const key of duplicateKeys) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+    }
 
+    const duplicateConditions: Prisma.SalesLeadWhereInput[] = [
+      {
+        schoolName: { equals: cleanSchool, mode: "insensitive" },
+        city: { equals: cleanCity, mode: "insensitive" },
+        status: { not: "LOST" },
+      },
+    ];
+    if (normalizedEmail) duplicateConditions.push({ email: normalizedEmail, status: { not: "LOST" } });
     const existingDuplicate = await tx.salesLead.findFirst({
       where: {
-        OR: [
-          { email: normalizedEmail, status: { not: "LOST" } },
-          {
-            schoolName: { equals: cleanSchool, mode: "insensitive" },
-            city: { equals: cleanCity, mode: "insensitive" },
-            status: { not: "LOST" },
-          },
-        ],
+        OR: duplicateConditions,
       },
       select: { id: true },
     });
+    const [duplicatePhone] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM sales_leads
+      WHERE status <> 'LOST'::"SalesLeadStatus"
+        AND regexp_replace(phone, '[^0-9]', '', 'g') = ${normalizedPhone}
+      LIMIT 1
+    `;
 
-    if (existingDuplicate) {
+    if (existingDuplicate || duplicatePhone) {
       throw new SalesCrmError(
-        "An active lead with this institutional email or school already exists in the CRM.",
+        "An active school lead with a matching contact or school record already exists. Ask Admin to review a possible duplicate.",
         409,
         "CONFLICT",
       );
@@ -671,13 +727,13 @@ export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: un
         referenceCode: generateSalesReferenceCode("INQ"),
         inquiryType: input.inquiryType,
         status: "ASSIGNED",
-        contactName: sanitizeSalesText(input.contactName),
+        contactName: input.contactName.trim() ? sanitizeSalesText(input.contactName) : null,
         email: normalizedEmail,
         phone: input.phone.trim(),
-        contactRole: sanitizeSalesText(input.contactRole),
+        contactRole: input.contactRole.trim() ? sanitizeSalesText(input.contactRole) : null,
         schoolName: cleanSchool,
         city: cleanCity,
-        stateProvince: sanitizeSalesText(input.stateProvince),
+        stateProvince: input.stateProvince.trim() ? sanitizeSalesText(input.stateProvince) : null,
         schoolType: input.schoolType ? sanitizeSalesText(input.schoolType) : null,
         estimatedStudentCount: input.estimatedStudentCount ?? null,
         estimatedBranches: input.estimatedBranches,
@@ -687,9 +743,10 @@ export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: un
         existingSoftware: input.existingSoftware ? sanitizeSalesText(input.existingSoftware) : null,
         preferredContactMethod: input.preferredContactMethod,
         leadSource: sanitizeSalesText(input.leadSource),
-        sourcePage: "/admin/sales/leads",
+        sourcePage: perms.canAssignAll ? "/admin/sales/leads" : "/partner/leads",
         notes: input.notes ? sanitizeSalesText(input.notes) : null,
         assignedToUserId,
+        referralPartnerUserId: perms.canAssignAll ? null : actor.userId,
         privacyNoticeAccepted: true,
         promotionalConsent: false,
       },
@@ -809,13 +866,23 @@ export async function assignSalesLead(
         "INVALID_INPUT",
       );
     }
+    const [isPartner] = await tx.$queryRaw<Array<{ value: boolean }>>`SELECT EXISTS (
+      SELECT 1 FROM platform_memberships m JOIN platform_role_assignments a ON a.membership_id = m.id
+      JOIN roles r ON r.id = a.role_id WHERE m.user_id = ${assignee.userId}::uuid AND m.status = 'ACTIVE'
+        AND a.status = 'ACTIVE' AND a.starts_at <= CURRENT_TIMESTAMP AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)
+        AND r.context = 'PLATFORM' AND r.key = 'SALES_EXECUTIVE' AND r.is_system AND r.is_active AND r.archived_at IS NULL
+    ) AS value`;
 
     const nextStatus: SalesLeadStatusValue =
       lead.status === "NEW" || lead.status === "DEMO_REQUESTED" ? "ASSIGNED" : lead.status;
 
     const updated = await tx.salesLead.update({
       where: { id: lead.id },
-      data: { assignedToUserId: assignee.userId, status: nextStatus },
+      data: {
+        assignedToUserId: assignee.userId,
+        status: nextStatus,
+        referralPartnerUserId: lead.referralPartnerUserId ?? (isPartner?.value ? assignee.userId : null),
+      },
     });
 
     await tx.salesProspect.updateMany({
@@ -887,6 +954,10 @@ export async function updateSalesLeadWorkflow(
     if (!perms.canAssignAll && lead.assignedToUserId !== actor.userId) {
       throw new SalesCrmError("You can modify only leads assigned to you.", 403, "FORBIDDEN");
     }
+    if (input.email !== undefined && !input.email.trim()) {
+      const existingProspect = await tx.salesProspect.findUnique({ where: { leadId: lead.id }, select: { id: true } });
+      if (existingProspect) throw new SalesCrmError("A converted prospect must keep its verified contact email.", 409, "CONFLICT");
+    }
 
     const nextStatus = input.status ?? lead.status;
     try {
@@ -912,6 +983,7 @@ export async function updateSalesLeadWorkflow(
             : lead.lostReason,
         followUpAt: followUpDue ?? lead.followUpAt,
         ...(input.contactName !== undefined ? { contactName: sanitizeSalesText(input.contactName) } : {}),
+        ...(input.email !== undefined ? { email: input.email.trim() ? input.email.trim().toLowerCase() : null } : {}),
         ...(input.phone !== undefined ? { phone: input.phone.trim() } : {}),
         ...(input.contactRole !== undefined ? { contactRole: sanitizeSalesText(input.contactRole) } : {}),
         ...(input.city !== undefined ? { city: sanitizeSalesText(input.city) } : {}),
@@ -954,7 +1026,8 @@ export async function updateSalesLeadWorkflow(
         data: {
           stage: nextStatus as SalesProspectStageValue,
           lastInteractionAt: new Date(),
-          ...(input.contactName !== undefined ? { contactName: updated.contactName } : {}),
+          ...(typeof updated.contactName === "string" ? { contactName: updated.contactName } : {}),
+          ...(input.email?.trim() ? { contactEmail: input.email.trim().toLowerCase() } : {}),
           ...(input.phone !== undefined ? { contactPhone: updated.phone } : {}),
           ...(input.estimatedStudentCount !== undefined
             ? { estimatedStudentCount: updated.estimatedStudentCount }

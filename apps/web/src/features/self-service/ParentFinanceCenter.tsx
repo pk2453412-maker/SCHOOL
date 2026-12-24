@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@arclivo/ui";
 import { portalApi } from "@arclivo/api-client";
+import type { RazorpayCheckoutResult } from "@/types/razorpay-checkout";
 import { usePortalLocale } from "./PortalLocaleProvider";
 
 type ChildOption = { id: string; name: string; admissionNumber: string };
@@ -37,7 +38,6 @@ type CheckoutResponse = {
 
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
     Cashfree?: (options: { mode: "sandbox" | "production" }) => { checkout: (options: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
   }
 }
@@ -163,8 +163,11 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
           name: "School fee payment",
           description: invoiceId,
           order_id: order.checkout.providerOrderId,
-          handler: async (result: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          handler: async (result: RazorpayCheckoutResult) => {
             try {
+              if (!result.razorpay_order_id || !result.razorpay_payment_id || !result.razorpay_signature) {
+                throw new Error("Razorpay returned an incomplete payment confirmation.");
+              }
               const verification = await portalApi.post<{ status: string }>("/api/v1/school/payments/verify", {
                 orderId: order.id,
                 provider: "RAZORPAY",

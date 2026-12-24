@@ -33,7 +33,12 @@ export async function generateBillingPdf(snapshot: InvoicePdfSnapshot): Promise<
   if (!/^[A-Z]{3}$/.test(snapshot.currency)) throw new TypeError("PDF currency must be uppercase");
   const major = (minor: string) => {
     if (!/^(0|[1-9]\d*)$/.test(minor)) throw new RangeError("PDF financial amount is invalid");
-    return `${snapshot.currency} ${(BigInt(minor) / 100n).toString()}.${(BigInt(minor) % 100n).toString().padStart(2, "0")}`;
+    const fractionDigits = new Intl.NumberFormat("en", { style: "currency", currency: snapshot.currency })
+      .resolvedOptions().maximumFractionDigits ?? 2;
+    const scale = 10n ** BigInt(fractionDigits);
+    const amount = BigInt(minor);
+    const fraction = fractionDigits ? "." + (amount % scale).toString().padStart(fractionDigits, "0") : "";
+    return snapshot.currency + " " + (amount / scale).toString() + fraction;
   };
 
   return new Promise<Buffer>((resolve, reject) => {

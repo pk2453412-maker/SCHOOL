@@ -7,6 +7,7 @@ export interface WebsiteEntitlementSummary {
   planCode: string | null;
   subscriptionStatus: string | null;
   websiteBuilderEnabled: boolean;
+  customDomainsEnabled: boolean;
   premiumComponentsEnabled: boolean;
   premiumTemplatesEnabled: boolean;
   customDomainsAllowed: number | null;
@@ -78,15 +79,21 @@ export async function getWebsiteEntitlementsInTransaction(
     _sum: { sizeBytes: true },
   });
 
+  const now = new Date();
+  const validTrial = subscription?.status === "TRIALING" && subscription.currentPeriodStart <= now &&
+    !!subscription.trialEndsAt && subscription.trialEndsAt > now;
+  const expiredTrial = !!subscription?.trialEndsAt && (subscription.status === "EXPIRED" || subscription.status === "TRIALING" && !validTrial);
   const overrideById = new Map(overrides.map((item) => [item.featureId, item.enabled]));
   const featureOverride = (key: string): boolean | undefined => {
     const def = featureDefs.find((d) => d.key === key);
     if (!def) return undefined;
-    return overrideById.has(def.id) ? overrideById.get(def.id) : def.defaultEnabled ? true : undefined;
+    const override = overrideById.get(def.id);
+    if (expiredTrial && override && !def.defaultEnabled) return undefined;
+    return override ?? (def.defaultEnabled ? true : undefined);
   };
 
-  const hasActiveSubscription =
-    Boolean(subscription && activeSubscriptionStatuses.has(subscription.status));
+  const hasActiveSubscription = subscription?.status === "TRIALING" ? validTrial
+    : Boolean(subscription && activeSubscriptionStatuses.has(subscription.status));
 
   const parsedConfig = subscription
     ? limitConfigSchema.safeParse(subscription.planVersion?.configuration)
@@ -95,11 +102,17 @@ export async function getWebsiteEntitlementsInTransaction(
   const limits = parsedConfig?.success ? parsedConfig.data.limits : {};
 
   const builderOverride = featureOverride("website-builder");
+  const customDomainsOverride = featureOverride("custom-domains");
   const websiteBuilderEnabled =
     builderOverride === false
       ? false
       : builderOverride === true ||
         (hasActiveSubscription && (planFeatures.has("website-builder") || Boolean(limits.websites)));
+  const customDomainsEnabled =
+    customDomainsOverride === false
+      ? false
+      : customDomainsOverride === true ||
+        (hasActiveSubscription && (planFeatures.has("custom-domains") || limits.customDomains !== undefined));
 
   const planCode = subscription?.planVersion?.plan?.code ?? null;
   const premiumOverride = featureOverride("premium-website-components");
@@ -118,7 +131,7 @@ export async function getWebsiteEntitlementsInTransaction(
     websiteBuilderEnabled &&
     (premiumOverride === true ||
       planFeatures.has("premium-website-components") ||
-      subscription?.status === "TRIALING" ||
+      validTrial ||
       (maxPages !== null && maxPages >= 20) ||
       (planCode ? /PRO|ENTERPRISE/i.test(planCode) : false));
 
@@ -126,11 +139,11 @@ export async function getWebsiteEntitlementsInTransaction(
     websiteBuilderEnabled && (premiumOverride !== false);
   const canPublishWebsite = websiteBuilderEnabled;
   const canSchedulePublication =
-    websiteBuilderEnabled && (premiumComponentsEnabled || planFeatures.has("scheduled-publishing") || subscription?.status === "TRIALING");
+    websiteBuilderEnabled && (premiumComponentsEnabled || planFeatures.has("scheduled-publishing") || validTrial);
   const canUseAdvancedSeo =
-    websiteBuilderEnabled && (premiumComponentsEnabled || planFeatures.has("advanced-seo") || subscription?.status === "TRIALING");
+    websiteBuilderEnabled && (premiumComponentsEnabled || planFeatures.has("advanced-seo") || validTrial);
   const canViewAnalytics =
-    websiteBuilderEnabled && (premiumComponentsEnabled || planFeatures.has("website-analytics") || subscription?.status === "TRIALING");
+    websiteBuilderEnabled && (premiumComponentsEnabled || planFeatures.has("website-analytics") || validTrial);
   const defaultRetention = Number(process.env.WEBSITE_RELEASE_RETENTION_COUNT ?? "20");
   const retainedReleaseCount =
     parseNullableIntLimit(limits.websiteRetainedReleases) ??
@@ -142,6 +155,7 @@ export async function getWebsiteEntitlementsInTransaction(
     planCode,
     subscriptionStatus: subscription?.status ?? null,
     websiteBuilderEnabled,
+    customDomainsEnabled,
     premiumComponentsEnabled,
     premiumTemplatesEnabled,
     customDomainsAllowed,

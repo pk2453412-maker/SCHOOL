@@ -234,7 +234,9 @@ export function PlatformRoleManagementPanel({
 
       {canAssign ? (
         <Card>
-          <CardHeader><CardTitle>Assign a platform role</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Assign a platform role</CardTitle>
+            <p className="text-sm text-muted-foreground">Review the member’s responsibilities before assigning access. Admin accounts require an enrolled authenticator.</p>
+          </CardHeader>
           <CardContent>
             <form className="grid gap-4 md:grid-cols-2" onSubmit={(event) => void submitAssignment(event)}>
               <div className="space-y-2">
@@ -284,15 +286,16 @@ export function PlatformRoleManagementPanel({
       )}
 
       <Card>
-        <CardHeader><CardTitle>Active platform role assignments</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Platform role assignments</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {assignments.length === 0 ? (
             <EmptyState title="No active assignments" description="No active platform role assignments are available in this context." />
           ) : assignments.map((assignment) => {
             const membership = membershipsById.get(assignment.membershipId);
+            const legacy = !roles.some((role) => role.key === assignment.role.key);
             const canRevoke = canAssign && (!assignment.role.isProtected || canManageProtectedRoles);
             return (
-              <div key={assignment.id} className="rounded-lg border border-border p-4">
+              <div key={assignment.id} id={assignment.role.key === "SALES_EXECUTIVE" ? "member-" + assignment.membershipId : undefined} className="scroll-mt-20 rounded-lg border border-border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-medium text-foreground">{assignment.role.displayName}</p>
@@ -303,7 +306,7 @@ export function PlatformRoleManagementPanel({
                       Expires {assignment.expiresAt ? new Date(assignment.expiresAt).toLocaleString() : "never"}
                     </p>
                   </div>
-                  <Badge variant="success">Active</Badge>
+                  <Badge variant={legacy ? "warning" : "success"}>{legacy ? "Legacy · review required" : "Active"}</Badge>
                 </div>
                 {canRevoke ? (
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">

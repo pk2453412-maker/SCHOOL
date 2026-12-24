@@ -85,6 +85,7 @@ export const demoRequestInputSchema = z
     preferredConsultationDate: z.string().trim().max(40).optional(),
     notes: z.string().trim().max(1500).optional(),
     leadSource: z.string().trim().min(2).max(64).default("demo-booking"),
+    partnerReferralCode: z.string().trim().regex(/^[A-Za-z0-9-]{4,24}$/).optional(),
     sourcePage: z.string().trim().min(1).max(200).default("/book-demo"),
     utmSource: z.string().trim().max(80).optional(),
     utmMedium: z.string().trim().max(80).optional(),
@@ -120,6 +121,7 @@ export const contactInquiryInputSchema = z
     estimatedBranches: z.coerce.number().int().min(1).max(500).default(1),
     message: z.string().trim().min(10, "Please share brief details of your inquiry").max(1500),
     sourcePage: z.string().trim().max(200).default("/contact"),
+    partnerReferralCode: z.string().trim().regex(/^[A-Za-z0-9-]{4,24}$/).optional(),
     privacyNoticeAccepted: z
       .boolean()
       .refine((v) => v === true, "Acknowledge the consultation privacy notice to submit"),
@@ -164,13 +166,14 @@ export const leadCreateSchema = z
         "SCHOOL_GROUP",
       ])
       .default("CONTACT_INQUIRY"),
-    contactName: z.string().trim().min(2, "Contact name is required").max(120),
-    email: z.string().trim().email("Enter a valid contact email").max(254),
-    phone: z.string().trim().min(7, "Enter a valid phone number").max(32),
-    contactRole: z.string().trim().min(2, "Contact role is required").max(80),
+    contactName: z.string().trim().min(2, "Enter at least two characters for the contact name").max(120).or(z.literal("")).default(""),
+    email: z.string().trim().email("Enter a valid contact email").max(254).or(z.literal("")).default(""),
+    phone: z.string().trim().min(7, "Enter a valid phone number").max(32)
+      .refine((value) => value.replace(/\D/g, "").length >= 7, "Enter at least seven digits for the phone number"),
+    contactRole: z.string().trim().min(2, "Enter at least two characters for the contact role").max(80).or(z.literal("")).default(""),
     schoolName: z.string().trim().min(2, "School name is required").max(160),
     city: z.string().trim().min(2, "City is required").max(80),
-    stateProvince: z.string().trim().min(2, "State is required").max(80),
+    stateProvince: z.string().trim().min(2, "Enter at least two characters for the state").max(80).or(z.literal("")).default(""),
     schoolType: z.string().trim().max(60).optional(),
     estimatedStudentCount: z.coerce.number().int().min(10).max(100000).optional(),
     estimatedBranches: z.coerce.number().int().min(1).max(500).default(1),
@@ -198,6 +201,7 @@ export const leadUpdateSchema = z
     followUpType: z.enum(salesFollowUpTypes).optional(),
     followUpPriority: z.enum(salesFollowUpPriorities).optional(),
     contactName: z.string().trim().min(2).max(120).optional(),
+    email: z.string().trim().email().max(254).or(z.literal("")).optional(),
     phone: z.string().trim().min(7).max(32).optional(),
     contactRole: z.string().trim().min(2).max(80).optional(),
     city: z.string().trim().min(2).max(80).optional(),

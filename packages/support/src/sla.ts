@@ -3,11 +3,12 @@ export interface SlaTarget {
   resolutionMinutes: number;
 }
 
-export const defaultSlaTargets: Record<"LOW"|"MEDIUM"|"HIGH"|"URGENT", SlaTarget> = {
-  LOW: { firstResponseMinutes: 1440, resolutionMinutes: 4320 },
-  MEDIUM: { firstResponseMinutes: 480, resolutionMinutes: 2880 },
-  HIGH: { firstResponseMinutes: 120, resolutionMinutes: 720 },
-  URGENT: { firstResponseMinutes: 30, resolutionMinutes: 240 },
+export const defaultSlaTargets: Record<"LOW"|"MEDIUM"|"HIGH"|"URGENT"|"CRITICAL", SlaTarget> = {
+  LOW: { firstResponseMinutes: 480, resolutionMinutes: 2880 },
+  MEDIUM: { firstResponseMinutes: 240, resolutionMinutes: 1440 },
+  HIGH: { firstResponseMinutes: 60, resolutionMinutes: 720 },
+  URGENT: { firstResponseMinutes: 15, resolutionMinutes: 240 },
+  CRITICAL: { firstResponseMinutes: 15, resolutionMinutes: 240 },
 };
 
 export function calculateSlaDeadline(createdAt: Date, targetMinutes: number, pausedMinutes = 0): Date {

@@ -344,6 +344,9 @@ export async function convertLeadToProspect(
         "CONFLICT",
       );
     }
+    if (!lead.contactName || !lead.email) {
+      throw new SalesCrmError("Add a contact name and email before converting this school into a prospect.", 409, "CONFLICT");
+    }
 
     const targetStage: SalesProspectStageValue = salesProspectStages.includes(
       lead.status as SalesProspectStageValue,

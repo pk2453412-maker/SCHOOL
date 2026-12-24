@@ -33,6 +33,14 @@ const hybridPricingSchema = z.object({
   additionalStudentPerMonthMinor: minorUnitAmountStringSchema,
 }).strict();
 
+const tieredPricingSchema = z.object({
+  model: z.literal("TIERED"), currency: currencyCodeSchema, method: z.enum(["VOLUME", "GRADUATED", "FIXED_RANGE"]),
+  tiers: z.array(z.object({ upTo: z.number().int().safe().positive().nullable(), monthlyMinor: minorUnitAmountStringSchema }).strict())
+    .min(1).max(30).refine((tiers) => tiers.at(-1)?.upTo === null && tiers.every((tier, index) =>
+      tier.upTo === null ? index === tiers.length - 1 : tier.upTo > (tiers[index - 1]?.upTo ?? 0)),
+    "Tier limits must increase and the last tier must be unlimited."),
+}).strict();
+
 const limitNames = [
   "activeStudents",
   "teachers",
@@ -54,6 +62,7 @@ export const planVersionConfigurationSchema = z.object({
     fixedPricingSchema,
     perStudentPricingSchema,
     hybridPricingSchema,
+    tieredPricingSchema,
   ]),
   billingCycles: z.array(z.enum(billingCycles)).min(1).max(billingCycles.length)
     .refine((cycles) => new Set(cycles).size === cycles.length),
