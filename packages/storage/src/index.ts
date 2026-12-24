@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { chmod, lstat, mkdir, realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, relative, resolve, sep, win32 } from "node:path";
 
 export type StorageVisibility = "public" | "private";
 export type PublicSchoolCategory = "branding" | "website" | "gallery" | "banners" | "downloads" | "disclosures" | "videos";
@@ -285,7 +285,7 @@ export function assertUploadSize(
 }
 
 export function resolveSafeStoragePath(root: string, ...segments: string[]): string {
-  if (segments.length === 0 || segments.some((segment) => isAbsolute(segment))) {
+  if (segments.length === 0 || segments.some((segment) => isAbsolute(segment) || win32.isAbsolute(segment))) {
     throw new Error("A relative storage path is required");
   }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { tx, scope, branchAccess, mockPunch, mockLeaveApply } = vi.hoisted(() => ({
+const { tx, scope, branchAccess, mockPunch, mockLeaveApply, runDriverTransaction } = vi.hoisted(() => ({
   tx: {
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),
@@ -26,6 +26,7 @@ const { tx, scope, branchAccess, mockPunch, mockLeaveApply } = vi.hoisted(() => 
   branchAccess: vi.fn(),
   mockPunch: vi.fn(),
   mockLeaveApply: vi.fn(),
+  runDriverTransaction: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -63,6 +64,10 @@ vi.mock("../../apps/web/src/server/operations/operations-auth", () => ({
   lockOperationsIdempotencyKey: vi.fn(),
   runOperationsTransaction: vi.fn((_permission, action) => action(tx, scope)),
 }));
+vi.mock("../../apps/web/src/server/operations/driver-auth.helper", () => ({
+  assertDriverTripBranchAccess: branchAccess,
+  runDriverOperationsTransaction: runDriverTransaction,
+}));
 vi.mock("../../apps/web/src/server/operations/driver-workflow.service", () => ({
   lockDriverTrip: vi.fn(async () => tx.transportTrip.findFirst()),
 }));
@@ -95,6 +100,7 @@ const docId = "88888888-8888-4888-8888-888888888888";
 
 beforeEach(() => {
   vi.resetAllMocks();
+  runDriverTransaction.mockImplementation((_permission, action) => action(tx, scope));
   tx.employeeAccountLink.findMany.mockResolvedValue([{ employeeId }]);
   tx.employeeAccountLink.findFirst.mockResolvedValue({
     employeeId,

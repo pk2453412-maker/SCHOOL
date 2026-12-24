@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { tx, scope, branchAccess } = vi.hoisted(() => ({
+const { tx, scope, branchAccess, runDriverTransaction } = vi.hoisted(() => ({
   tx: {
     $queryRaw: vi.fn(),
     transportTrip: { findFirst: vi.fn() },
@@ -17,6 +17,7 @@ const { tx, scope, branchAccess } = vi.hoisted(() => ({
     actor: { userId: "actor", membershipId: "membership" },
   },
   branchAccess: vi.fn(),
+  runDriverTransaction: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("../../packages/database/src/audit/audit-service", () => ({ writeAuditEvent: vi.fn() }));
@@ -32,6 +33,10 @@ vi.mock("../../apps/web/src/server/operations/operations-auth", () => ({
   },
   assertOperationsBranchAccess: branchAccess,
   runOperationsTransaction: vi.fn((_permission, action) => action(tx, scope)),
+}));
+vi.mock("../../apps/web/src/server/operations/driver-auth.helper", () => ({
+  assertDriverTripBranchAccess: branchAccess,
+  runDriverOperationsTransaction: runDriverTransaction,
 }));
 
 import {
@@ -85,6 +90,7 @@ const input = { kind: "HANDOVER", studentId, stopped: true, identityMatched: tru
 
 beforeEach(() => {
   vi.resetAllMocks();
+  runDriverTransaction.mockImplementation((_permission, action) => action(tx, scope));
   vi.stubEnv("TRANSPORT_DRIVER_GPS_ENABLED", "true");
   tx.transportTrip.findFirst.mockResolvedValue(trip);
   tx.employeeAccountLink.findFirst.mockResolvedValue({ id: "link" });
