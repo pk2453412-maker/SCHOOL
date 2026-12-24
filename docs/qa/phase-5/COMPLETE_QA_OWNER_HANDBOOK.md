@@ -30,7 +30,7 @@ See [Phase 4 worker setup](../phase-4/QA_WORKER_SETUP.md) for the precise enviro
 
 | Command                                     | Function                                                                      |
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
-| `pnpm qa:changed -- --level CHANGED_MODULE` | Plan current Git changes; does not run tests                                  |
+| `pnpm qa:changed --level CHANGED_MODULE`    | Plan current Git changes without running tests                                |
 | `pnpm qa:control:test`                      | Self-tests for selected Control Center pure logic                             |
 | `pnpm qa:visual:check`                      | Visual registry/source infrastructure checks                                  |
 | `pnpm qa:documents`                         | Existing fictional student document structural checks                         |
