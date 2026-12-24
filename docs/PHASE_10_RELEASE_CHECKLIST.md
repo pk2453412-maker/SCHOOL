@@ -13,8 +13,8 @@ Do not accept real paying schools or deploy this Phase 10 result until the block
 | Company finance | BLOCKED | Classified fixtures and source-ledger-to-P&L/balance-sheet reconciliation. |
 | Migrations and database | BLOCKED | Isolated ledger comparison, fresh/upgrade migration run, RLS and tenant isolation. |
 | Prisma generation | NOT VERIFIED | Successful generator exit and generated client compatibility. |
-| TypeScript and lint | PASS WITH WARNINGS | Web type-check passed; root lint passed with 0 errors and 134 warnings. |
-| Web production build | PASS | Production build completed with 486 static pages and trace collection. |
+| TypeScript and lint | PARTIAL | Root lint passed with 0 errors and 134 warnings. The pre-rebase web type-check passed; post-rebase type-check needs fresh Prisma client generation for upstream Inventory Manager models. |
+| Web production build | PARTIAL | Pre-rebase production build completed with 486 static pages and trace collection. Rebased tree has not been rebuilt. |
 | Backup and restore | BLOCKED | Verified backup restored to a separate disposable DB with counts/relationships compared. |
 | Android identities | PARTIAL | Three configs resolved and Metro export passed; three APK/AAB artifacts, signatures, install and coexistence remain open. |
 | PWA | NOT VERIFIED | Authenticated Chromium/WebKit workflow, install/offline/update/isolation and physical iPhone evidence as applicable. |

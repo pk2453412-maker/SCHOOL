@@ -22,6 +22,6 @@ Status meanings follow the Phase 10 acceptance list. **Implemented but unverifie
 ## Cross-cutting gaps
 
 - All 22 Phase 1–9 migration folders listed in `phase-10-readiness-inventory.md` require comparison with an isolated database ledger; no live ledger was inspected.
-- Web production build and type-check passed. Root lint passed with 0 errors and 134 warnings. Prisma generation, migration reconciliation and integrated database journeys remain open.
+- Root lint passed with 0 errors and 134 warnings. Web production build/type-check passed before latest upstream integration; post-rebase type-check needs fresh Prisma generation and the rebased tree still needs a new build. Migration reconciliation and integrated database journeys remain open.
 - No supported fixture loader/accounts were provisioned; authenticated role matrix and complete business journey remain open.
 - No controlled backup/restore or physical iPhone installation evidence exists for this run.

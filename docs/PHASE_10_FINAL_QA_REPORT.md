@@ -2,7 +2,7 @@
 
 ## Decision
 
-**NOT READY for production.** Final unit, mobile, security, lint, web type-check and web build checks passed. The isolated database could not start, preventing acceptance-critical database, migration, authenticated workflow, ledger, restore and connected browser checks. Prisma generation remains unverified.
+**NOT READY for production.** Final unit, mobile, security and lint checks passed. Web type-check and production build passed before integrating the latest upstream commits; the post-rebase type-check now fails because the local generated Prisma client lacks newly merged Inventory Manager models. The isolated database could not start, and fresh Prisma generation remains unverified.
 
 ## Executed checks
 
@@ -17,9 +17,9 @@
 | Root `pnpm lint` | Passed: 25 tasks successful, 0 errors, 134 warnings. |
 | `pnpm --filter @arclivo/mobile export:android` | Passed, 8.8 MB Hermes JS bundle; no APK produced. |
 | `pnpm qa:setup` | Blocked: Docker Desktop Linux engine pipe unavailable. 0 passed, 0 failed, 1 blocked, 0 skipped. |
-| Web type-check | Passed: `pnpm --filter @arclivo/web typecheck`. |
+| Web type-check | Earlier task-branch run passed. Post-rebase run failed on missing generated Prisma client members for upstream Inventory Manager models. |
 | Prisma generate | Not verified: prior run remained CPU-bound without completion. |
-| Web production build | Passed with 8 GB Node heap and in-process Webpack; 486 static pages generated. |
+| Web production build | Earlier task-branch run passed with 8 GB Node heap and in-process Webpack; 486 static pages generated. The rebased tree has not been rebuilt. |
 | Migrations / restore | Not completed; isolated database infrastructure unavailable. |
 
 These are per-command results, not a sum of unique tests: focused/security runs overlap the broad suite. Skips remain skipped, not passes.
@@ -38,7 +38,7 @@ QA configuration was explicitly isolated. Docker failed before a service could s
 - Migration ledger reconciliation and fresh/upgrade migration runs.
 - Deterministic QA fixture provisioning and authorized browser journeys.
 - Persisted financial ledger, wallet/withdrawal and P&L reconciliation.
-- Successful Prisma generation. Root lint, web type-check and production build now pass; database-backed gates remain open.
+- Successful Prisma generation and post-rebase type-check/build. Root lint passed; database-backed gates remain open.
 - Controlled backup plus restore into a separate disposable database.
 - Three school-branded signed/unsigned QA Android artifacts and package metadata verification.
 - WebKit PWA checks; physical iPhone installation remains a device-only check.

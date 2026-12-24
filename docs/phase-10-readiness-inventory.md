@@ -2,7 +2,7 @@
 
 ## Phase 9 status
 
-Phase 9 source changes are implemented. Root lint passed with 0 errors and 134 warnings, web type-check and production build passed, and final root/mobile/security suites passed. Database migrations remain unreconciled because isolated PostgreSQL could not start.
+Phase 9 source changes are implemented. Root lint passed with 0 errors and 134 warnings, and final root/mobile/security suites passed. Web type-check and production build passed before latest upstream integration; post-rebase type-check needs fresh Prisma generation and the rebased tree still needs a new build. Database migrations remain unreconciled because isolated PostgreSQL could not start.
 
 ## Phase 1–9 verification record
 

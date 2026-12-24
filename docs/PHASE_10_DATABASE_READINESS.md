@@ -10,7 +10,7 @@ Prisma schema validation passed, but database readiness is **not verified**. The
 - Prisma config checks `QA_ENVIRONMENT=isolated-test` so QA uses the provided isolated env rather than loading root `.env`.
 - The QA setup command attempted only the dedicated QA services and stopped before migrations or seeding.
 - A read-only migration-history script using the root Prisma environment failed to connect on port `5432`; it did not change a database.
-- Prisma client generation did not return a completion result. Web type-check and production build passed against the repository's available generated client; fresh generation and migration compatibility remain unverified.
+- Prisma client generation did not return a completion result. The pre-rebase web type-check/build passed; the post-rebase type-check reports missing Inventory Manager members in the local generated client. Fresh generation and migration compatibility remain unverified.
 
 ## Migration inventory
 

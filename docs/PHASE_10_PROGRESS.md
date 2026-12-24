@@ -2,7 +2,7 @@
 
 ## Release posture
 
-**NOT READY.** The final web production build and web type-check pass, and root lint completed with no errors. The isolated database could not start because Docker Desktop's Linux engine was unavailable; migration reconciliation, fixtures, authenticated journeys, accounting reconciliation, backup/restore, and database-backed browser checks remain blocked. Prisma generation is also unverified. No production resource was targeted.
+**NOT READY.** The web production build and type-check passed before integrating the latest upstream commits. After integration, the focused web type-check reports missing generated Prisma client members for newly merged Inventory Manager models; fresh generation remains unverified. Root lint completed with no errors. The isolated database could not start, so migration reconciliation and database-backed journeys remain blocked. No production resource was targeted.
 
 ## Environment and safety
 
@@ -26,9 +26,9 @@
 | Prisma schema | `pnpm db:validate` passed with seven existing SetNull warnings | No database migration execution. |
 | Changed-file lint | ESLint completed, 0 errors and 8 warnings | Focused command only. |
 | Patch hygiene | Passed | `git diff --check` returned no whitespace errors. |
-| Web type-check | Passed | `pnpm --filter @arclivo/web typecheck` completed successfully after fixing Hostel enum/status typing. |
+| Web type-check | BLOCKED AFTER UPSTREAM INTEGRATION | The earlier task-branch check passed. The post-rebase check reports missing generated Prisma client members for the upstream Inventory Manager models; fresh client generation remains unverified. |
 | Prisma generation | Not verified | Rerun was interrupted after more than 25 CPU minutes without output or completion. |
-| Production web build | Passed | `pnpm --filter @arclivo/web build` completed with an 8 GB Node heap, in-process Webpack, and temporary dist directory. Webpack, type stage, 486 static pages, optimization, and traces completed. |
+| Production web build | Passed before upstream integration | `pnpm --filter @arclivo/web build` completed with an 8 GB Node heap, in-process Webpack, and temporary dist directory. Webpack, type stage, 486 static pages, optimization, and traces completed. The rebased tree has not had a new production build. |
 | Root lint | Passed with warnings | `pnpm lint` completed: 25 tasks successful, 0 errors, 134 warnings. The warnings include existing unused imports/variables and Next image/version advisory findings. |
 | Android school configurations | 3 fictional school configurations resolved to distinct package IDs | Expo config only. |
 | Android JS export | Passed; 8.8 MB Hermes bundle emitted | Metro bundle only, not an APK/AAB. |
@@ -49,6 +49,6 @@ The 22 Phase 1–9 migration folders in [the readiness inventory](phase-10-readi
 1. Make Docker/PostgreSQL/Redis available in a disposable QA environment, run the isolation guard, and only then apply/reconcile migrations there.
 2. Provision deterministic fictional fixtures through the supported QA fixture loader; none was available during this run.
 3. Complete database-backed financial, role, school-isolation, backup/restore, browser, and integrated-journey verification.
-4. Complete Prisma generation on a machine with sufficient memory and review the 134 non-blocking root lint warnings.
+4. Complete Prisma generation on a machine with sufficient memory, rerun the web type-check/build, and review the 134 non-blocking root lint warnings.
 5. Build three school-branded Android packages on an authorized Android build worker and verify artifacts; test PWAs in WebKit and on a physical iPhone before making device claims.
 6. Reconcile this report and the release checklist with final evidence before any production deployment.

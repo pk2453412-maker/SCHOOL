@@ -16,8 +16,8 @@
 ## Verification failures and unresolved defects
 
 - Root lint completed successfully after the fixes: 25 tasks, 0 errors and 134 warnings. Remaining warnings are recorded in the lint output and include unused declarations and framework advisories.
-- Web type-check completed successfully after correcting the surfaced errors.
-- Web production build completed successfully with an 8 GB Node heap and in-process Webpack; the build generated 486 static pages and completed optimization and trace collection.
+- Web type-check completed successfully on the task branch before upstream integration. The post-rebase check fails because the local generated Prisma client lacks Inventory Manager members added on upstream; fresh generation is unverified.
+- Web production build completed successfully on the task branch with an 8 GB Node heap and in-process Webpack; the build generated 486 static pages and completed optimization and trace collection. The rebased tree has not been rebuilt.
 - Prisma generation has not returned a completion result. The active run remained CPU-bound after schema load; this is recorded as unverified, not a pass.
 - `qa:setup` could not start isolated services because Docker Desktop's Linux daemon pipe was missing. This is an environment blocker, not a proven application defect.
 - Database-backed migrations, RLS, cross-school isolation, ledger idempotency, concurrent withdrawals, backup/restore and connected browser journeys remain unverified.
