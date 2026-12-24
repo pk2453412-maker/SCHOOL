@@ -77,6 +77,7 @@ vi.mock("expo-router", () => ({
 }));
 
 import { AppLocalizationProvider } from "@/localization/i18n";
+import { PRINCIPAL_LIGHT_PALETTE } from "@/features/principal/PrincipalTheme";
 import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { isRouteAuthorizedForSession } from "@/navigation/route-policy";
 import { useAuthStore } from "@/stores/auth.store";
@@ -173,6 +174,7 @@ function makePrincipalBootstrap(withEmployee = false): MobileBootstrapPayload {
         "academics",
         "examinations",
         "lms",
+        "advanced-reports",
         "mobile-app",
       ],
       mobilePolicy: { offlineDraftsEnabled: true, biometricLockAllowed: true },
@@ -233,25 +235,29 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
     expect(isRouteAuthorizedForSession("/(principal)/portal-pages", teacher, "TEACHER")).toBe(false);
   });
 
-  it("renders exactly 5 bottom tabs (Home, Academics, People, Approvals, More) in EN and HI", () => {
+  it("renders exactly 5 bottom tabs (Home, Students, Approvals, Reports, More) in EN and HI", () => {
+    expect(PRINCIPAL_LIGHT_PALETTE.background).toBe("#F8FAFC");
+    expect(PRINCIPAL_LIGHT_PALETTE.primary).toBe("#2563EB");
+    expect(PRINCIPAL_LIGHT_PALETTE.textPrimary).toBe("#0F172A");
+
     const en = renderPrincipal(<PrincipalLayout />, "en");
     expect(
       Array.from(en.container.querySelectorAll("[data-tab-hidden='false']")).map((el) =>
         el.getAttribute("data-tab-title"),
       ),
-    ).toEqual(["Home", "Academics", "People", "Approvals", "More"]);
+    ).toEqual(["Home", "Students", "Approvals", "Reports", "More"]);
     expect(
       Array.from(en.container.querySelectorAll("[data-tab-hidden='true']")).map((el) =>
         el.getAttribute("data-tab-name"),
       ),
-    ).toEqual(["reports", "syllabus", "portal-pages"]);
+    ).toEqual(["academics", "syllabus", "portal-pages"]);
 
     const hi = renderPrincipal(<PrincipalLayout />, "hi");
     expect(
       Array.from(hi.container.querySelectorAll("[data-tab-hidden='false']")).map((el) =>
         el.getAttribute("data-tab-title"),
       ),
-    ).toEqual(["होम", "शिक्षण", "लोग", "स्वीकृतियाँ", "अधिक"]);
+    ).toEqual(["होम", "छात्र", "स्वीकृतियाँ", "रिपोर्ट", "अधिक"]);
   });
 
   it("renders Principal Dashboard with Academic Progress, absent teachers & upcoming exams", async () => {

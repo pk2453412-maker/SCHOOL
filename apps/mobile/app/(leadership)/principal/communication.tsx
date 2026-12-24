@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Megaphone, MessageSquare, Plus, Send } from "lucide-react-native";
@@ -8,23 +8,25 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   BottomSheet,
   EmptyState,
-  FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -51,7 +53,7 @@ interface CampaignRow {
 export default function PrincipalCommunicationHubScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -170,9 +172,9 @@ export default function PrincipalCommunicationHubScreen() {
 
   if (!caps.canViewNotices && !caps.canManageCommunication) {
     return (
-      <AppScreen header={<AppHeader title={t("Communication Hub")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Communication Hub")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -185,7 +187,7 @@ export default function PrincipalCommunicationHubScreen() {
     : campaignsQ.data?.campaigns ?? campaignsQ.data?.items ?? [];
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={overviewQ.isRefetching || inboxQ.isRefetching || annQ.isRefetching}
       onRefresh={() => {
         void overviewQ.refetch();
@@ -194,35 +196,28 @@ export default function PrincipalCommunicationHubScreen() {
         if (tab === "CAMPAIGNS") void campaignsQ.refetch();
         if (tab === "GOVERNANCE") void logsQ.refetch();
       }}
-      header={<AppHeader title={t("Communication Hub")} subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title={t("Communication Hub")} subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        <View style={{ flex: 1 }}>
-          <MetricTile label="Open Threads" value={String(overviewQ.data?.openConversations ?? 0)} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <MetricTile label="Delivered Messages" value={String(overviewQ.data?.deliveredCount ?? 0)} tone="success" />
-        </View>
-      </View>
+      <PrincipalKpiStrip
+        items={[
+          { label: "Open Threads", value: String(overviewQ.data?.openConversations ?? 0), tone: "accent" },
+          { label: "Delivered Messages", value: String(overviewQ.data?.deliveredCount ?? 0), tone: "success" },
+        ]}
+      />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        {[
-          { k: "INBOX", label: "Messages & Inbox" },
-          { k: "ANNOUNCEMENTS", label: "Announcements" },
-          { k: "CAMPAIGNS", label: "Campaigns" },
-          { k: "GOVERNANCE", label: "Logs & Settings" },
-        ].map((item) => (
-          <FilterChip
-            key={item.k}
-            label={item.label}
-            selected={tab === item.k}
-            onPress={() => setTab(item.k as typeof tab)}
-          />
-        ))}
-      </ScrollView>
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "INBOX", label: "Messages & Inbox" },
+          { key: "ANNOUNCEMENTS", label: "Announcements" },
+          { key: "CAMPAIGNS", label: "Campaigns" },
+          { key: "GOVERNANCE", label: "Logs & Settings" },
+        ]}
+      />
 
       {tab === "INBOX" ? (
         inboxQ.isLoading ? (
@@ -236,20 +231,20 @@ export default function PrincipalCommunicationHubScreen() {
         ) : inboxRows.length === 0 ? (
           <EmptyState title="No messages in unified inbox" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {inboxRows.map((th, idx, arr) => (
               <ListRow
                 key={th.id}
                 title={th.subject ?? th.participantName ?? "Message Thread"}
                 subtitle={[th.channel, th.lastMessagePreview].filter(Boolean).join(" • ")}
-                leading={<MessageSquare size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<MessageSquare size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 trailing={<StatusIndicator label={th.status} tone="info" showIcon={false} />}
                 showChevron
                 showDivider={idx < arr.length - 1}
                 onPress={() => setReplyThread(th)}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
@@ -258,7 +253,7 @@ export default function PrincipalCommunicationHubScreen() {
           <AppButton
             label="New Internal Announcement"
             onPress={() => setAnnOpen(true)}
-            icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+            icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
           />
           <AppButton
             label="Public Notices & CMS"
@@ -268,17 +263,17 @@ export default function PrincipalCommunicationHubScreen() {
           {(annQ.data ?? []).length === 0 ? (
             <EmptyState title="No internal announcements yet" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(annQ.data ?? []).map((a, idx, arr) => (
                 <ListRow
                   key={a.id}
                   title={a.title}
-                  leading={<Megaphone size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Megaphone size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={<StatusIndicator label={a.priority ?? a.status ?? "PUBLISHED"} tone="info" showIcon={false} />}
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -287,13 +282,13 @@ export default function PrincipalCommunicationHubScreen() {
         campaigns.length === 0 ? (
           <EmptyState title="No communication campaigns" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {campaigns.map((c, idx, arr) => (
               <ListRow
                 key={c.id}
                 title={c.name}
                 subtitle={`${c.channel} • ${c.recipientCount ?? 0} recipients`}
-                leading={<Mail size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<Mail size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 trailing={
                   c.status === "PENDING_APPROVAL" ? (
                     <AppButton
@@ -308,7 +303,7 @@ export default function PrincipalCommunicationHubScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
@@ -319,11 +314,11 @@ export default function PrincipalCommunicationHubScreen() {
             variant="secondary"
             onPress={() => router.push("/(shared)/notification-preferences" as never)}
           />
-          <SectionHeader title="Delivery Logs" />
+          <PrincipalSectionHeader title="Delivery Logs" />
           {(logsQ.data?.logs ?? []).length === 0 ? (
             <EmptyState title="No recent outbound delivery logs" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(logsQ.data?.logs ?? []).slice(0, 25).map((lg, idx, arr) => (
                 <ListRow
                   key={lg.id}
@@ -339,7 +334,7 @@ export default function PrincipalCommunicationHubScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -361,7 +356,7 @@ export default function PrincipalCommunicationHubScreen() {
             label="Send Reply"
             loading={replyM.isPending}
             onPress={() => replyM.mutate()}
-            icon={<Send size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+            icon={<Send size={15} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
           />
         </View>
       </BottomSheet>
@@ -373,6 +368,6 @@ export default function PrincipalCommunicationHubScreen() {
           <AppButton label={t("Publish")} loading={createAnnM.isPending} onPress={() => createAnnM.mutate()} />
         </View>
       </BottomSheet>
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

@@ -7,19 +7,23 @@ import { mobileApi } from "@/api/session-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
   ApiQueryErrorState,
-  AppHeader,
-  AppScreen,
   AppText,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
   StatusIndicator,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalProgressBar,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -48,7 +52,7 @@ function mapSetupHrefToNative(href: string): string {
 
 export default function PrincipalSetupProgressScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -69,9 +73,9 @@ export default function PrincipalSetupProgressScreen() {
 
   if (!caps.canViewSetup) {
     return (
-      <AppScreen header={<AppHeader title={t("Setup Progress")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Setup Progress")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -82,10 +86,16 @@ export default function PrincipalSetupProgressScreen() {
     q.data?.completionPercentage ?? (totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0);
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
-      header={<AppHeader title={t("Setup Progress")} subtitle={t("Principal")} showBack />}
+      header={
+        <PrincipalHeader
+          title={t("Setup Progress")}
+          subtitle={t("Principal")}
+          showBack
+        />
+      }
     >
       <LeadershipContextBar />
 
@@ -99,18 +109,34 @@ export default function PrincipalSetupProgressScreen() {
         />
       ) : (
         <View style={{ gap: spacing.lg }}>
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <MetricTile label="Completion" value={`${pct}%`} tone={pct >= 80 ? "success" : "accent"} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <MetricTile label="Steps Done" value={`${completedCount}/${totalCount}`} />
-            </View>
-          </View>
+          <PrincipalKpiStrip
+            items={[
+              {
+                label: "Completion",
+                value: `${pct}%`,
+                tone: pct >= 80 ? "success" : "accent",
+                icon: <CheckCircle2 size={16} color={pct >= 80 ? colors.success : colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+              },
+              {
+                label: "Steps Done",
+                value: `${completedCount}/${totalCount}`,
+                tone: "primary",
+              },
+            ]}
+          />
+
+          <PrincipalCard>
+            <PrincipalProgressBar
+              label="School Setup Readiness"
+              valueLabel={`${completedCount} of ${totalCount} steps`}
+              percentage={pct}
+              tone={pct >= 80 ? "success" : "primary"}
+            />
+          </PrincipalCard>
 
           <View style={{ gap: spacing.xs }}>
-            <SectionHeader title="Configuration Milestones" />
-            <SurfaceGroup>
+            <PrincipalSectionHeader title="Configuration Milestones" />
+            <PrincipalSectionCard>
               {steps.map((step, idx, arr) => (
                 <ListRow
                   key={step.key}
@@ -135,27 +161,27 @@ export default function PrincipalSetupProgressScreen() {
                   onPress={() => router.push(mapSetupHrefToNative(step.href) as never)}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           </View>
 
           {(q.data?.futureModules?.length ?? 0) > 0 ? (
             <View style={{ gap: spacing.xs }}>
-              <SectionHeader title="Module Readiness" />
-              <SurfaceGroup>
+              <PrincipalSectionHeader title="Module Readiness" />
+              <PrincipalSectionCard>
                 {q.data!.futureModules!.slice(0, 8).map((fm, idx, arr) => (
                   <ListRow
                     key={`${fm.label}-${idx}`}
                     title={fm.label}
                     subtitle={fm.description}
-                    trailing={<AppText variant="micro" tone="secondary">{fm.status ?? "Active"}</AppText>}
+                    trailing={<AppText variant="micro" color={colors.textMuted}>{fm.status ?? "Active"}</AppText>}
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             </View>
           ) : null}
         </View>
       )}
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

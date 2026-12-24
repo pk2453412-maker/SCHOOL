@@ -8,8 +8,6 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   BottomSheet,
   EmptyState,
   ICON_STROKE_WIDTH,
@@ -17,12 +15,17 @@ import {
   ListSkeleton,
   PermissionDeniedState,
   SearchInput,
-  SegmentedControl,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -61,7 +64,7 @@ interface OrgNode {
 export default function PrincipalHrOrgScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -163,42 +166,44 @@ export default function PrincipalHrOrgScreen() {
 
   if (!caps.canViewHrOrg && !caps.canViewEmployees) {
     return (
-      <AppScreen header={<AppHeader title={t("HR & Staff")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("HR & Staff")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={deptsQ.isRefetching || desigQ.isRefetching || orgQ.isRefetching}
       onRefresh={() => {
         if (tab === "DEPARTMENTS") void deptsQ.refetch();
         if (tab === "DESIGNATIONS") void desigQ.refetch();
         if (tab === "ORG_CHART") void orgQ.refetch();
       }}
-      header={<AppHeader title="HR Structure" subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title="HR Structure" subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "DEPARTMENTS", label: t("Departments") },
-          { value: "DESIGNATIONS", label: t("Designations") },
-          { value: "ORG_CHART", label: t("Organization Chart") },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "DEPARTMENTS", label: t("Departments") },
+          { key: "DESIGNATIONS", label: t("Designations") },
+          { key: "ORG_CHART", label: t("Organization Chart") },
         ]}
       />
 
-      <SearchInput value={search} onChangeText={setSearch} placeholder="Search..." />
+      <PrincipalCard>
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Search..." />
+      </PrincipalCard>
 
       {canManageDepts && tab !== "ORG_CHART" ? (
         <AppButton
           label={tab === "DEPARTMENTS" ? "Add Department" : "Add Designation"}
           onPress={() => setCreateOpen(true)}
-          icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+          icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
         />
       ) : null}
 
@@ -214,18 +219,18 @@ export default function PrincipalHrOrgScreen() {
         ) : depts.length === 0 ? (
           <EmptyState title="No departments configured" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {depts.map((d, idx, arr) => (
               <ListRow
                 key={d.id}
                 title={d.name}
                 subtitle={[d.code, d.head_name ? `Head: ${d.head_name}` : null].filter(Boolean).join(" • ")}
-                leading={<Building2 size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<Building2 size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 trailing={d.member_count !== undefined ? `${d.member_count} staff` : undefined}
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : tab === "DESIGNATIONS" ? (
         desigQ.isLoading ? (
@@ -235,17 +240,17 @@ export default function PrincipalHrOrgScreen() {
         ) : designations.length === 0 ? (
           <EmptyState title="No designations configured" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {designations.map((d, idx, arr) => (
               <ListRow
                 key={d.id}
                 title={d.name}
                 subtitle={[d.code, d.grade_level].filter(Boolean).join(" • ")}
-                leading={<Tag size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<Tag size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : orgQ.isLoading ? (
         <ListSkeleton rows={5} />
@@ -254,7 +259,7 @@ export default function PrincipalHrOrgScreen() {
       ) : orgNodes.length === 0 ? (
         <EmptyState title="No reporting hierarchy records yet" />
       ) : (
-        <SurfaceGroup>
+        <PrincipalSectionCard>
           {orgNodes.map((n, idx, arr) => {
             const empId = n.employeeId ?? n.id;
             const title = n.displayName ?? n.display_name ?? "Employee";
@@ -272,7 +277,7 @@ export default function PrincipalHrOrgScreen() {
                 key={`${empId}-${idx}`}
                 title={title}
                 subtitle={sub}
-                leading={<Network size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<Network size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 showChevron
                 showDivider={idx < arr.length - 1}
                 onPress={() =>
@@ -281,7 +286,7 @@ export default function PrincipalHrOrgScreen() {
               />
             );
           })}
-        </SurfaceGroup>
+        </PrincipalSectionCard>
       )}
 
       <BottomSheet
@@ -295,6 +300,6 @@ export default function PrincipalHrOrgScreen() {
           <AppButton label={t("Create")} loading={createM.isPending} onPress={() => createM.mutate()} />
         </View>
       </BottomSheet>
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

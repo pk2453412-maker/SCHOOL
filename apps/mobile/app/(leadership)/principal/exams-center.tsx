@@ -2,35 +2,38 @@ import React, { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, CheckCircle2, FileText, Layers, Plus } from "lucide-react-native";
+import { Award, Layers, Plus } from "lucide-react-native";
 import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   AppText,
   BottomSheet,
-  ChartContainer,
   ConfirmationDialog,
   EmptyState,
   FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
-import { csvFromObjects, shareExportTextFile } from "@/features/principal/PrincipalUi";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalBarChart,
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+  csvFromObjects,
+  shareExportTextFile,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -78,7 +81,7 @@ interface RecheckingItem {
 export default function PrincipalExamsCenterScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -212,38 +215,40 @@ export default function PrincipalExamsCenterScreen() {
 
   if (!caps.canViewExams) {
     return (
-      <AppScreen header={<AppHeader title={t("Exams Control Center")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Exams Control Center")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={examsQ.isRefetching}
       onRefresh={() => void examsQ.refetch()}
-      header={<AppHeader title={t("Exams Control Center")} subtitle={t("Principal")} showBack />}
+      header={
+        <PrincipalHeader
+          title={t("Exams Control Center")}
+          subtitle={t("Principal")}
+          badgeText={exams.length > 0 ? String(exams.length) : undefined}
+          showBack
+        />
+      }
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        {[
-          { k: "EXAMS", label: "Exams & Results" },
-          { k: "GRADING", label: t("Grading Scales") },
-          { k: "SEATING", label: "Halls & Seating" },
-          { k: "RECHECK", label: "Rechecking" },
-          { k: "PROMO", label: "Promotions" },
-          { k: "ANALYTICS", label: "Analytics" },
-        ].map((item) => (
-          <FilterChip
-            key={item.k}
-            label={item.label}
-            selected={tab === item.k}
-            onPress={() => setTab(item.k as typeof tab)}
-          />
-        ))}
-      </ScrollView>
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "EXAMS", label: "Exams & Results" },
+          { key: "GRADING", label: t("Grading Scales") },
+          { key: "SEATING", label: "Halls & Seating" },
+          { key: "RECHECK", label: "Rechecking" },
+          { key: "PROMO", label: "Promotions" },
+          { key: "ANALYTICS", label: "Analytics" },
+        ]}
+      />
 
       {exams.length > 0 && tab !== "GRADING" ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
@@ -272,23 +277,21 @@ export default function PrincipalExamsCenterScreen() {
         ) : (
           <View style={{ gap: spacing.md }}>
             {activeExam ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label="Candidates" value={String(activeExam._count?.candidates ?? 0)} />
-                </View>
-                <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label="Schedules" value={String(activeExam._count?.schedules ?? 0)} />
-                </View>
-                <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label="Admit Cards" value={String(activeExam._count?.admitCards ?? 0)} />
-                </View>
-                <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label="Recheck Queue" value={String(activeExam._count?.recheckingApplications ?? 0)} />
-                </View>
-              </View>
+              <PrincipalKpiStrip
+                items={[
+                  { label: "Candidates", value: String(activeExam._count?.candidates ?? 0), tone: "accent" },
+                  { label: "Schedules", value: String(activeExam._count?.schedules ?? 0), tone: "primary" },
+                  { label: "Admit Cards", value: String(activeExam._count?.admitCards ?? 0), tone: "success" },
+                  {
+                    label: "Recheck Queue",
+                    value: String(activeExam._count?.recheckingApplications ?? 0),
+                    tone: "warning",
+                  },
+                ]}
+              />
             ) : null}
 
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {exams.map((ex, idx, arr) => (
                 <ListRow
                   key={ex.id}
@@ -302,7 +305,7 @@ export default function PrincipalExamsCenterScreen() {
                   ]
                     .filter(Boolean)
                     .join(" • ")}
-                  leading={<Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Award size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={
                     <StatusIndicator
                       label={ex.status.replace(/_/g, " ")}
@@ -317,7 +320,7 @@ export default function PrincipalExamsCenterScreen() {
                   }
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           </View>
         )
       ) : null}
@@ -328,13 +331,13 @@ export default function PrincipalExamsCenterScreen() {
             <AppButton
               label="Add Grading Scale"
               onPress={() => setScaleOpen(true)}
-              icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           ) : null}
           {(scalesQ.data?.gradingScales ?? []).length === 0 ? (
             <EmptyState title="No grading scales defined" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(scalesQ.data?.gradingScales ?? []).map((sc, idx, arr) => (
                 <ListRow
                   key={sc.id}
@@ -347,7 +350,7 @@ export default function PrincipalExamsCenterScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -384,22 +387,22 @@ export default function PrincipalExamsCenterScreen() {
               </View>
             </View>
           ) : null}
-          <SectionHeader title="Examination Halls" />
+          <PrincipalSectionHeader title="Examination Halls" />
           {(hallsQ.data?.rooms ?? hallsQ.data?.classrooms ?? []).length === 0 ? (
             <EmptyState title="No examination halls registered" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(hallsQ.data?.rooms ?? hallsQ.data?.classrooms ?? []).map((rm, idx, arr) => (
                 <ListRow
                   key={rm.id}
                   title={rm.name}
                   subtitle={rm.code}
-                  leading={<Layers size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Layers size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={rm.capacity ? `Seats: ${rm.capacity}` : undefined}
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -409,7 +412,7 @@ export default function PrincipalExamsCenterScreen() {
           {(recheckQ.data?.applications ?? recheckQ.data?.items ?? []).length === 0 ? (
             <EmptyState title="No rechecking or re-evaluation requests" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(recheckQ.data?.applications ?? recheckQ.data?.items ?? []).map((rc, idx, arr) => (
                 <ListRow
                   key={rc.id}
@@ -438,18 +441,18 @@ export default function PrincipalExamsCenterScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
 
       {tab === "PROMO" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Supplementary Examinations" />
+          <PrincipalSectionHeader title="Supplementary Examinations" />
           {(suppQ.data?.supplementary ?? []).length === 0 ? (
             <EmptyState title="No supplementary candidates" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(suppQ.data?.supplementary ?? []).map((s, idx, arr) => (
                 <ListRow
                   key={s.id}
@@ -459,17 +462,17 @@ export default function PrincipalExamsCenterScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader title="Result Promotions" />
+          <PrincipalSectionHeader title="Result Promotions" />
           <AppButton
             label="Open Student Promotions Workflow"
             variant="secondary"
             onPress={() => router.push("/(leadership)/students/promotions" as never)}
           />
           {(promoQ.data?.promotions ?? []).length > 0 ? (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(promoQ.data?.promotions ?? []).map((p, idx, arr) => (
                 <ListRow
                   key={p.id}
@@ -479,7 +482,7 @@ export default function PrincipalExamsCenterScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           ) : null}
         </View>
       ) : null}
@@ -487,7 +490,7 @@ export default function PrincipalExamsCenterScreen() {
       {tab === "ANALYTICS" ? (
         <View style={{ gap: spacing.md }}>
           {analyticsChart.length > 0 ? (
-            <ChartContainer title={activeExam?.name ?? "Examination Analytics"} data={analyticsChart} />
+            <PrincipalBarChart title={activeExam?.name ?? "Examination Analytics"} data={analyticsChart} />
           ) : (
             <EmptyState title="No examination analytics metrics yet" />
           )}
@@ -511,7 +514,7 @@ export default function PrincipalExamsCenterScreen() {
             onChangeText={setScaleName}
             placeholder="CBSE 8-Point Scale"
           />
-          <AppText variant="micro" tone="secondary">
+          <AppText variant="micro" color={colors.textMuted}>
             Saves standard A+ (90+) through F (&lt;40) bands cleanly.
           </AppText>
           <AppButton label={t("Create")} loading={createScaleM.isPending} onPress={() => createScaleM.mutate()} />
@@ -526,6 +529,6 @@ export default function PrincipalExamsCenterScreen() {
         onConfirm={() => execConfirmM.mutate()}
         onCancel={() => setConfirmOp(null)}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

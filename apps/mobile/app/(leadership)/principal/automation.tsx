@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Play, Pause, Workflow, X } from "lucide-react-native";
@@ -8,22 +8,24 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   ConfirmationDialog,
   EmptyState,
-  FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
   StatusIndicator,
-  SurfaceGroup,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -56,7 +58,7 @@ interface ExecutionRow {
 export default function PrincipalAutomationScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -152,9 +154,9 @@ export default function PrincipalAutomationScreen() {
 
   if (!caps.canViewAutomation) {
     return (
-      <AppScreen header={<AppHeader title={t("Automation")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Automation")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -172,34 +174,29 @@ export default function PrincipalAutomationScreen() {
   const stats = Object.entries(analyticsQ.data ?? {}).filter(([, v]) => typeof v === "number" || typeof v === "string");
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={analyticsQ.isRefetching || workflowsQ.isRefetching}
       onRefresh={() => {
         void analyticsQ.refetch();
         void workflowsQ.refetch();
       }}
-      header={<AppHeader title={t("Automation")} subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title={t("Automation")} subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        {[
-          { k: "OVERVIEW", label: "Overview" },
-          { k: "WORKFLOWS", label: "Workflows" },
-          { k: "TEMPLATES", label: t("Templates") },
-          { k: "APPROVALS", label: t("Approvals") },
-          { k: "RUNS", label: "Runs & Failures" },
-          { k: "GOVERNANCE", label: "Schedules" },
-        ].map((item) => (
-          <FilterChip
-            key={item.k}
-            label={item.label}
-            selected={tab === item.k}
-            onPress={() => setTab(item.k as typeof tab)}
-          />
-        ))}
-      </ScrollView>
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "OVERVIEW", label: "Overview" },
+          { key: "WORKFLOWS", label: "Workflows" },
+          { key: "TEMPLATES", label: t("Templates") },
+          { key: "APPROVALS", label: t("Approvals") },
+          { key: "RUNS", label: "Runs & Failures" },
+          { key: "GOVERNANCE", label: "Schedules" },
+        ]}
+      />
 
       {tab === "OVERVIEW" ? (
         <View style={{ gap: spacing.md }}>
@@ -212,25 +209,25 @@ export default function PrincipalAutomationScreen() {
               onSignIn={() => router.replace(getFallbackRouteForUnauthenticated())}
             />
           ) : (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {stats.slice(0, 6).map(([k, v]) => (
-                <View key={k} style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label={k.replace(/([A-Z])/g, " $1").trim()} value={String(v)} />
-                </View>
-              ))}
-            </View>
+            <PrincipalKpiStrip
+              items={stats.slice(0, 6).map(([k, v]) => ({
+                label: k.replace(/([A-Z])/g, " $1").trim(),
+                value: String(v),
+                tone: "accent",
+              }))}
+            />
           )}
-          <SectionHeader title="Configured Workflows" actionLabel="See All" onActionPress={() => setTab("WORKFLOWS")} />
+          <PrincipalSectionHeader title="Configured Workflows" actionLabel="See All" onActionPress={() => setTab("WORKFLOWS")} />
           {workflows.length === 0 ? (
             <EmptyState title="No automation workflows configured" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {workflows.slice(0, 5).map((wf, idx, arr) => (
                 <ListRow
                   key={wf.id}
                   title={wf.name}
                   subtitle={wf.triggerType ?? wf.description ?? undefined}
-                  leading={<Workflow size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Workflow size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={
                     <StatusIndicator
                       label={wf.status}
@@ -241,7 +238,7 @@ export default function PrincipalAutomationScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -250,7 +247,7 @@ export default function PrincipalAutomationScreen() {
         workflows.length === 0 ? (
           <EmptyState title="No workflows found" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {workflows.map((wf, idx, arr) => (
               <ListRow
                 key={wf.id}
@@ -294,7 +291,7 @@ export default function PrincipalAutomationScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
@@ -302,7 +299,7 @@ export default function PrincipalAutomationScreen() {
         (templatesQ.data?.templates ?? []).length === 0 ? (
           <EmptyState title="No automation templates available" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {(templatesQ.data?.templates ?? []).map((tpl, idx, arr) => (
               <ListRow
                 key={tpl.id}
@@ -324,7 +321,7 @@ export default function PrincipalAutomationScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
@@ -332,7 +329,7 @@ export default function PrincipalAutomationScreen() {
         approvals.length === 0 ? (
           <EmptyState title="No workflow approvals pending" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {approvals.map((ap, idx, arr) => (
               <ListRow
                 key={ap.id}
@@ -373,17 +370,17 @@ export default function PrincipalAutomationScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
       {tab === "RUNS" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Recent Executions" />
+          <PrincipalSectionHeader title="Recent Executions" />
           {execs.length === 0 ? (
             <EmptyState title="No execution logs recorded" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {execs.slice(0, 20).map((ex, idx, arr) => (
                 <ListRow
                   key={ex.id}
@@ -408,14 +405,14 @@ export default function PrincipalAutomationScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader title="Failed & Dead Letters" />
+          <PrincipalSectionHeader title="Failed & Dead Letters" />
           {dlq.length === 0 ? (
             <EmptyState title="No dead-letter failures" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {dlq.slice(0, 15).map((d, idx, arr) => (
                 <ListRow
                   key={d.id}
@@ -425,7 +422,7 @@ export default function PrincipalAutomationScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -434,7 +431,7 @@ export default function PrincipalAutomationScreen() {
         (schedulesQ.data?.schedules ?? []).length === 0 ? (
           <EmptyState title="No scheduled triggers configured" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {(schedulesQ.data?.schedules ?? []).map((sc, idx, arr) => (
               <ListRow
                 key={sc.id}
@@ -450,7 +447,7 @@ export default function PrincipalAutomationScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
@@ -462,6 +459,6 @@ export default function PrincipalAutomationScreen() {
         onConfirm={() => actionM.mutate()}
         onCancel={() => setConfirmOp(null)}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

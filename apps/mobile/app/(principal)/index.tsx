@@ -1,42 +1,53 @@
 import React from "react";
-import { View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Award,
+  BarChart3,
   Bell,
   BookOpen,
   Calendar,
   CalendarCheck,
   CheckSquare,
   Clock,
+  GraduationCap,
   Megaphone,
   UserCheck,
   Users,
+  Wallet,
 } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { clearPrivateMobileQueryCache } from "@/api/query-client";
 import { mobileApi } from "@/api/session-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
-import { WorkspaceSwitcher, SchoolBranding } from "@/components/navigation/workspace-bars";
+import { SchoolBranding, WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
-  AppScreen,
+  AppText,
   Avatar,
   DashboardSkeleton,
   EmptyState,
   ICON_STROKE_WIDTH,
-  IconButton,
   ListRow,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
   StatusIndicator,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
-import { homeRouteForRole } from "@/features/workspace/role-routes";
+import { formatMinorMoney } from "@/features/accountant/accountant-api";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalActionGrid,
+  PrincipalBarChart,
+  PrincipalCard,
+  PrincipalDataCard,
+  PrincipalKpiStrip,
+  PrincipalProgressBar,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
+import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -79,10 +90,17 @@ interface PrincipalDashboardResponse {
   announcements: Array<{ id: string; title: string; summary?: string | null }>;
 }
 
+interface FinanceSummaryResponse {
+  currency?: string;
+  feesCollectedThisMonthMinor?: string;
+  totalOutstandingMinor?: string;
+  collectionPercentage?: number;
+}
+
 export default function PrincipalDashboardScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
-  const { t } = usePrincipalLocale();
+  const { colors, spacing } = usePrincipalTheme();
+  const { t, language } = usePrincipalLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const activeRole = useAuthStore((s) => s.activeRole);
   const setActiveRole = useAuthStore((s) => s.setActiveRole);
@@ -100,31 +118,60 @@ export default function PrincipalDashboardScreen() {
     enabled: Boolean(schoolId),
   });
 
+  const financeQ = useQuery({
+    queryKey: ["principal-finance-summary", schoolId, branchId, epoch],
+    queryFn: () => mobileApi.get<FinanceSummaryResponse>("/api/v1/school/finance/dashboard"),
+    enabled: Boolean(schoolId) && caps.canViewFinanceDashboard,
+  });
+
   if (!bootstrap) return null;
 
   if (!caps.isPrincipalProfile && !caps.canViewAcademics && !caps.canViewApprovals) {
     return (
-      <AppScreen>
+      <PrincipalScreen>
         <PermissionDeniedState message={t("You don't have access.")} />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   const data = principalQ.data;
   const stuAtt = data?.attendanceSummary?.studentAttendance;
+  const attPct =
+    typeof stuAtt?.percentage?.value === "number" ? Math.round(stuAtt.percentage.value) : null;
   const attValue =
-    typeof stuAtt?.percentage?.value === "number"
-      ? `${Math.round(stuAtt.percentage.value)}%`
+    attPct !== null
+      ? `${attPct}%`
       : stuAtt?.totalRecords
         ? `${stuAtt.presentCount ?? 0}/${stuAtt.totalRecords}`
         : "—";
 
+  const fin = financeQ.data;
+  const finCurrency = fin?.currency ?? bootstrap.school.currency ?? "INR";
+  const unreadCount = bootstrap.unreadNotificationCount ?? 0;
+  const todayLabel = new Date().toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+
   const quickActions = [
+    ...(caps.canViewTasks
+      ? [
+          {
+            id: "tasks",
+            title: t("My Tasks"),
+            subtitle: "Pending actions",
+            badge: data?.pendingApprovalsCount || undefined,
+            icon: <CheckSquare size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(leadership)/principal/tasks" as never),
+          },
+        ]
+      : []),
     ...(caps.canViewAttendance
       ? [
           {
-            key: "att",
-            label: t("Attendance"),
+            id: "att",
+            title: t("Attendance"),
             subtitle: t("Today's attendance"),
             icon: <CalendarCheck size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/attendance" as never),
@@ -134,10 +181,10 @@ export default function PrincipalDashboardScreen() {
     ...(caps.canViewTimetable
       ? [
           {
-            key: "tt",
-            label: t("Timetable"),
+            id: "tt",
+            title: t("Timetable"),
             subtitle: `${data?.scheduledClassesToday ?? 0} periods today`,
-            icon: <Clock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: <Clock size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/academics/timetable" as never),
           },
         ]
@@ -145,53 +192,54 @@ export default function PrincipalDashboardScreen() {
     ...(caps.canManageSubstitutes
       ? [
           {
-            key: "subs",
-            label: t("Substitutes"),
+            id: "subs",
+            title: t("Substitutes"),
             subtitle:
               (data?.uncoveredSlotsCount ?? 0) > 0
                 ? `${data?.uncoveredSlotsCount} uncovered period(s)`
                 : "Teacher coverage",
+            badge: (data?.uncoveredSlotsCount ?? 0) > 0 ? data?.uncoveredSlotsCount : undefined,
             icon: <UserCheck size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/academics/substitutes" as never),
-          },
-        ]
-      : []),
-    ...(caps.canViewAcademics
-      ? [
-          {
-            key: "workload",
-            label: t("Teacher Workload"),
-            subtitle: "Faculty schedule load",
-            icon: <Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
-            onPress: () => router.push("/(leadership)/academics/workload" as never),
           },
         ]
       : []),
     ...(caps.canViewExams
       ? [
           {
-            key: "exams",
-            label: t("Examinations"),
-            subtitle: "Schedules and result moderation",
-            icon: <Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            id: "exams",
+            title: t("Examinations"),
+            subtitle: "Schedules & results",
+            icon: <Award size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/examinations" as never),
+          },
+        ]
+      : []),
+    ...(caps.canViewAcademics
+      ? [
+          {
+            id: "workload",
+            title: t("Teacher Workload"),
+            subtitle: "Faculty schedule load",
+            icon: <Users size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+            onPress: () => router.push("/(leadership)/academics/workload" as never),
           },
         ]
       : []),
     ...(caps.canViewHomeworkPlans
       ? [
           {
-            key: "lms",
-            label: t("Lesson Plans"),
+            id: "lms",
+            title: t("Lesson Plans"),
             subtitle: `${data?.pendingLessonPlansCount ?? 0} pending review`,
-            icon: <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: <BookOpen size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/academics/homework-plans" as never),
           },
           {
-            key: "syllabus",
-            label: t("Syllabus Progress"),
-            subtitle: "Session curriculum tracking",
-            icon: <BookOpen size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            id: "syllabus",
+            title: t("Syllabus Progress"),
+            subtitle: "Curriculum tracking",
+            icon: <GraduationCap size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(principal)/syllabus" as never),
           },
         ]
@@ -199,43 +247,32 @@ export default function PrincipalDashboardScreen() {
     ...(caps.canViewNotices
       ? [
           {
-            key: "notices",
-            label: t("Notices"),
-            subtitle: "Announcements and circulars",
-            icon: <Megaphone size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            id: "notices",
+            title: t("Notices"),
+            subtitle: "Circulars & news",
+            icon: <Megaphone size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/notices" as never),
           },
         ]
       : []),
-      ...(caps.canViewCalendar
+    ...(caps.canViewCalendar
       ? [
           {
-            key: "cal",
-            label: t("Academic Calendar"),
-            subtitle: "School events and exams",
+            id: "cal",
+            title: t("Academic Calendar"),
+            subtitle: "Events & holidays",
             icon: <Calendar size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/calendar" as never),
-          },
-        ]
-      : []),
-    ...(caps.canViewTasks
-      ? [
-          {
-            key: "tasks",
-            label: t("My Tasks"),
-            subtitle: "Pending operational actions",
-            icon: <CheckSquare size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
-            onPress: () => router.push("/(leadership)/principal/tasks" as never),
           },
         ]
       : []),
     ...(caps.canViewAnalytics
       ? [
           {
-            key: "bi",
-            label: t("Analytics & BI"),
-            subtitle: "KPI targets, dashboards & insights",
-            icon: <Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            id: "bi",
+            title: t("Analytics & BI"),
+            subtitle: "KPI targets & insights",
+            icon: <BarChart3 size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(leadership)/principal/analytics" as never),
           },
         ]
@@ -243,41 +280,127 @@ export default function PrincipalDashboardScreen() {
     ...(caps.canViewReports
       ? [
           {
-            key: "reports",
-            label: t("Reports"),
-            subtitle: "Templates, builder & CSV exports",
-            icon: <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            id: "reports",
+            title: t("Reports"),
+            subtitle: "Templates & exports",
+            icon: <BarChart3 size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
             onPress: () => router.push("/(principal)/reports" as never),
           },
         ]
       : []),
   ];
 
+  const pulseChartData = [
+    {
+      label: t("Today's attendance"),
+      value: attPct ?? 0,
+      displayValue: attPct !== null ? `${attPct}% present` : attValue,
+    },
+    {
+      label: t("Scheduled classes"),
+      value: data?.scheduledClassesToday ?? 0,
+      displayValue: `${data?.scheduledClassesToday ?? 0} periods`,
+    },
+    {
+      label: t("Homework assigned"),
+      value: data?.homeworkCount ?? 0,
+      displayValue: `${data?.homeworkCount ?? 0} items`,
+    },
+    {
+      label: t("Pending approvals"),
+      value: data?.pendingApprovalsCount ?? 0,
+      displayValue: `${data?.pendingApprovalsCount ?? 0} queued`,
+    },
+  ];
+
   return (
-    <AppScreen
-      refreshing={principalQ.isRefetching}
-      onRefresh={() => void principalQ.refetch()}
+    <PrincipalScreen
+      refreshing={principalQ.isRefetching || financeQ.isRefetching}
+      onRefresh={() => {
+        void principalQ.refetch();
+        if (caps.canViewFinanceDashboard) void financeQ.refetch();
+      }}
       header={
-        <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+        <View
+          style={[
+            styles.topBar,
+            {
+              backgroundColor: colors.surface,
+              borderBottomColor: colors.border,
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.sm + 2,
+            },
+          ]}
+        >
           <View style={{ flex: 1, minWidth: 0 }}>
             <SchoolBranding
               schoolName={bootstrap.school.name}
-              schoolCode={t("Principal")}
+              schoolCode={`${t("Principal")} • ${todayLabel}`}
               logoUrl={bootstrap.school.logoUrl}
             />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-            <IconButton
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel={t("Notifications")}
-              onPress={() => router.push("/(shared)/notifications")}
-              icon={<Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
-            />
-            <Avatar name={bootstrap.user.fullName} size={34} />
+              onPress={() => router.push("/(shared)/notifications" as never)}
+              style={({ pressed }) => [
+                styles.bellButton,
+                {
+                  backgroundColor: pressed ? colors.primarySoft : colors.background,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Bell size={19} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+              {unreadCount > 0 ? (
+                <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />
+              ) : null}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("My Workspace")}
+              onPress={() => router.push("/(principal)/more" as never)}
+              style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <Avatar name={bootstrap.user.fullName} size={36} />
+            </Pressable>
           </View>
         </View>
       }
     >
-      <LeadershipContextBar />
+      {/* Welcome & Session/Branch Strip */}
+      <PrincipalCard>
+        <View style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText variant="micro" color={colors.primary} style={{ fontWeight: "700" }}>
+                {bootstrap.branch.currentBranch?.name ?? bootstrap.school.shortName ?? bootstrap.school.name}
+              </AppText>
+              <AppText variant="sectionTitle" color={colors.textPrimary} numberOfLines={1}>
+                {bootstrap.user.fullName}
+              </AppText>
+            </View>
+            {bootstrap.academicSession.currentSession?.name ? (
+              <View
+                style={{
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primaryBorder,
+                  borderWidth: 1,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                }}
+              >
+                <AppText variant="micro" color={colors.primary} style={{ fontWeight: "700" }}>
+                  {bootstrap.academicSession.currentSession.name}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+          <LeadershipContextBar />
+        </View>
+      </PrincipalCard>
 
       {bootstrap.workspaces.availableRoles.length > 1 ? (
         <WorkspaceSwitcher
@@ -301,89 +424,156 @@ export default function PrincipalDashboardScreen() {
         />
       ) : (
         <View style={{ gap: spacing.lg }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Today's attendance")}
-                value={attValue}
-                hint={stuAtt?.totalRecords ? `${stuAtt.presentCount ?? 0} present` : "Student check-in"}
-                tone="success"
-                onPress={() => router.push("/(leadership)/attendance" as never)}
-              />
-            </View>
-            <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Absent teachers")}
-                value={data?.absentTeachersCount ?? 0}
-                hint={
+          {/* Primary Executive KPIs */}
+          <PrincipalKpiStrip
+            items={[
+              {
+                label: t("Today's attendance"),
+                value: attValue,
+                hint: stuAtt?.totalRecords ? `${stuAtt.presentCount ?? 0} present` : "Student check-in",
+                tone: "success",
+                icon: <CalendarCheck size={16} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+                onPress: () => router.push("/(leadership)/attendance" as never),
+              },
+              {
+                label: t("Absent teachers"),
+                value: data?.absentTeachersCount ?? 0,
+                hint:
                   (data?.uncoveredSlotsCount ?? 0) > 0
                     ? `${data?.uncoveredSlotsCount} uncovered`
-                    : "Coverage stable"
-                }
-                tone={(data?.uncoveredSlotsCount ?? 0) > 0 ? "warning" : "primary"}
-                onPress={() => router.push("/(leadership)/academics/substitutes" as never)}
-              />
-            </View>
-            <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Scheduled classes")}
-                value={data?.scheduledClassesToday ?? 0}
-                hint="Today's periods"
-                tone="accent"
-                onPress={() => router.push("/(leadership)/academics/timetable" as never)}
-              />
-            </View>
-            <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Pending approvals")}
-                value={data?.pendingApprovalsCount ?? 0}
-                hint="Academic & leave queue"
-                tone={(data?.pendingApprovalsCount ?? 0) > 0 ? "warning" : "primary"}
-                onPress={() => router.push("/(principal)/approvals" as never)}
-              />
-            </View>
-          </View>
+                    : "Coverage stable",
+                tone: (data?.uncoveredSlotsCount ?? 0) > 0 ? "warning" : "primary",
+                icon: <UserCheck size={16} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />,
+                onPress: () => router.push("/(leadership)/academics/substitutes" as never),
+              },
+              {
+                label: t("Scheduled classes"),
+                value: data?.scheduledClassesToday ?? 0,
+                hint: "Today's periods",
+                tone: "accent",
+                icon: <Clock size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+                onPress: () => router.push("/(leadership)/academics/timetable" as never),
+              },
+              {
+                label: t("Pending approvals"),
+                value: data?.pendingApprovalsCount ?? 0,
+                hint: "Academic & leave queue",
+                tone: (data?.pendingApprovalsCount ?? 0) > 0 ? "warning" : "primary",
+                icon: <CheckSquare size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+                onPress: () => router.push("/(principal)/approvals" as never),
+              },
+            ]}
+          />
 
+          {/* Conditional Real Finance Snapshot (only when authorized) */}
+          {caps.canViewFinanceDashboard && fin ? (
+            <View style={{ gap: spacing.sm }}>
+              <PrincipalSectionHeader
+                title={t("Fee Collection")}
+                actionLabel="Open Finance"
+                onActionPress={() => router.push("/(leadership)/finance" as never)}
+              />
+              <PrincipalKpiStrip
+                items={[
+                  {
+                    label: t("Fees Collected"),
+                    value: formatMinorMoney(fin.feesCollectedThisMonthMinor, finCurrency, language),
+                    hint: "This month",
+                    tone: "success",
+                    icon: <Wallet size={16} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+                    onPress: () => router.push("/(leadership)/finance" as never),
+                  },
+                  {
+                    label: t("Pending Fees"),
+                    value: formatMinorMoney(fin.totalOutstandingMinor, finCurrency, language),
+                    hint: `${Math.round(fin.collectionPercentage ?? 0)}% collected`,
+                    tone: "warning",
+                    icon: <Wallet size={16} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />,
+                    onPress: () => router.push("/(leadership)/finance" as never),
+                  },
+                ]}
+              />
+            </View>
+          ) : null}
+
+          {/* Academic Progress */}
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("Academic Progress")} />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Pending lesson plans")}
-                  value={data?.pendingLessonPlansCount ?? 0}
-                  tone={(data?.pendingLessonPlansCount ?? 0) > 0 ? "warning" : "success"}
-                  onPress={() => router.push("/(leadership)/academics/homework-plans" as never)}
-                />
-              </View>
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Homework assigned")}
-                  value={data?.homeworkCount ?? 0}
-                  tone="accent"
-                  onPress={() => router.push("/(leadership)/principal/lms" as never)}
-                />
-              </View>
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Overloaded teachers")}
-                  value={data?.workloadSummary?.overloadedTeachers ?? 0}
-                  tone={(data?.workloadSummary?.overloadedTeachers ?? 0) > 0 ? "warning" : "success"}
-                  onPress={() => router.push("/(leadership)/academics/workload" as never)}
-                />
-              </View>
-              <View style={{ flexBasis: "48%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Upcoming events")}
-                  value={data?.upcomingEventsCount ?? 0}
-                  onPress={() => router.push("/(leadership)/calendar" as never)}
-                />
-              </View>
-            </View>
+            <PrincipalSectionHeader
+              title={t("Academic Progress")}
+              actionLabel={caps.canViewAcademics ? t("Academics") : undefined}
+              onActionPress={
+                caps.canViewAcademics
+                  ? () => router.push("/(principal)/academics" as never)
+                  : undefined
+              }
+            />
+            <PrincipalKpiStrip
+              items={[
+                {
+                  label: t("Pending lesson plans"),
+                  value: data?.pendingLessonPlansCount ?? 0,
+                  tone: (data?.pendingLessonPlansCount ?? 0) > 0 ? "warning" : "success",
+                  icon: <BookOpen size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+                  onPress: () => router.push("/(leadership)/academics/homework-plans" as never),
+                },
+                {
+                  label: t("Homework assigned"),
+                  value: data?.homeworkCount ?? 0,
+                  tone: "accent",
+                  icon: <GraduationCap size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+                  onPress: () => router.push("/(leadership)/principal/lms" as never),
+                },
+                {
+                  label: t("Overloaded teachers"),
+                  value: data?.workloadSummary?.overloadedTeachers ?? 0,
+                  tone: (data?.workloadSummary?.overloadedTeachers ?? 0) > 0 ? "warning" : "success",
+                  icon: <Users size={16} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />,
+                  onPress: () => router.push("/(leadership)/academics/workload" as never),
+                },
+                {
+                  label: t("Upcoming events"),
+                  value: data?.upcomingEventsCount ?? 0,
+                  tone: "primary",
+                  icon: <Calendar size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+                  onPress: () => router.push("/(leadership)/calendar" as never),
+                },
+              ]}
+            />
           </View>
 
+          {/* Daily Campus Pulse Chart */}
+          <PrincipalCard>
+            <View style={{ gap: spacing.sm }}>
+              <PrincipalSectionHeader title={t("Today's Snapshot")} />
+              {attPct !== null ? (
+                <PrincipalProgressBar
+                  label={t("Attendance Rate")}
+                  valueLabel={`${attPct}% (${stuAtt?.presentCount ?? 0}/${stuAtt?.totalRecords ?? 0})`}
+                  percentage={attPct}
+                  tone={attPct >= 85 ? "success" : attPct >= 70 ? "warning" : "error"}
+                />
+              ) : null}
+              {caps.canViewFinanceDashboard && typeof fin?.collectionPercentage === "number" ? (
+                <PrincipalProgressBar
+                  label={t("Collection Rate")}
+                  valueLabel={`${Math.round(fin.collectionPercentage)}%`}
+                  percentage={fin.collectionPercentage}
+                  tone="primary"
+                />
+              ) : null}
+            </View>
+          </PrincipalCard>
+
+          <PrincipalBarChart
+            title={t("Executive Insights")}
+            subtitle={bootstrap.academicSession.currentSession?.name ?? bootstrap.school.name}
+            data={pulseChartData}
+          />
+
+          {/* Absent Teachers */}
           {(data?.absentTeachers ?? []).length > 0 ? (
             <View style={{ gap: spacing.sm }}>
-              <SectionHeader
+              <PrincipalSectionHeader
                 title={t("Absent teachers")}
                 actionLabel={caps.canManageSubstitutes ? t("Substitutes") : undefined}
                 onActionPress={
@@ -392,7 +582,7 @@ export default function PrincipalDashboardScreen() {
                     : undefined
                 }
               />
-              <SurfaceGroup>
+              <PrincipalSectionCard>
                 {(data?.absentTeachers ?? []).slice(0, 4).map((tRow, idx, arr) => (
                   <ListRow
                     key={`${tRow.displayName ?? idx}`}
@@ -401,35 +591,25 @@ export default function PrincipalDashboardScreen() {
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             </View>
           ) : null}
 
+          {/* Quick Actions Grid */}
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("Quick Actions")} />
-            <SurfaceGroup>
-              {quickActions.map((act, idx) => (
-                <ListRow
-                  key={act.key}
-                  title={act.label}
-                  subtitle={act.subtitle}
-                  leading={act.icon}
-                  showChevron
-                  showDivider={idx < quickActions.length - 1}
-                  onPress={act.onPress}
-                />
-              ))}
-            </SurfaceGroup>
+            <PrincipalSectionHeader title={t("Quick Actions")} />
+            <PrincipalActionGrid items={quickActions} />
           </View>
 
+          {/* Upcoming Exams */}
           {(data?.upcomingExams ?? []).length > 0 ? (
             <View style={{ gap: spacing.sm }}>
-              <SectionHeader
+              <PrincipalSectionHeader
                 title={t("Upcoming exams")}
                 actionLabel="View all"
                 onActionPress={() => router.push("/(leadership)/examinations" as never)}
               />
-              <SurfaceGroup>
+              <PrincipalSectionCard>
                 {(data?.upcomingExams ?? []).slice(0, 4).map((ex, idx, arr) => (
                   <ListRow
                     key={ex.id}
@@ -443,44 +623,55 @@ export default function PrincipalDashboardScreen() {
                     }
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             </View>
           ) : null}
 
+          {/* Pending Approvals Preview */}
           {(data?.pendingApprovals ?? []).length > 0 ? (
             <View style={{ gap: spacing.sm }}>
-              <SectionHeader
+              <PrincipalSectionHeader
                 title={t("Approvals")}
                 actionLabel="Open queue"
                 onActionPress={() => router.push("/(principal)/approvals")}
               />
-              <SurfaceGroup>
-                {(data?.pendingApprovals ?? []).slice(0, 4).map((task, idx, arr) => (
-                  <ListRow
+              <View style={{ gap: spacing.xs }}>
+                {(data?.pendingApprovals ?? []).slice(0, 4).map((task) => (
+                  <PrincipalDataCard
                     key={task.id}
                     title={task.title}
                     subtitle={task.description}
-                    leading={<CheckSquare size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                    showChevron
-                    showDivider={idx < arr.length - 1}
+                    statusLabel={task.priority}
+                    statusTone={task.priority === "HIGH" ? "error" : "accent"}
+                    leading={
+                      <CheckSquare size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                    }
                     onPress={() => router.push("/(principal)/approvals")}
                   />
                 ))}
-              </SurfaceGroup>
+              </View>
             </View>
           ) : null}
 
+          {/* Announcements */}
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("Announcements")} />
+            <PrincipalSectionHeader
+              title={t("Announcements")}
+              actionLabel={caps.canViewNotices ? t("Notices") : undefined}
+              onActionPress={
+                caps.canViewNotices ? () => router.push("/(leadership)/notices" as never) : undefined
+              }
+            />
             {(data?.announcements ?? []).length === 0 ? (
               <EmptyState title="No school announcements" />
             ) : (
-              <SurfaceGroup>
+              <PrincipalSectionCard>
                 {(data?.announcements ?? []).map((ann, idx, arr) => (
                   <ListRow
                     key={ann.id}
                     title={ann.title}
                     subtitle={ann.summary ?? undefined}
+                    showChevron={caps.canViewNotices}
                     showDivider={idx < arr.length - 1}
                     onPress={
                       caps.canViewNotices
@@ -489,11 +680,38 @@ export default function PrincipalDashboardScreen() {
                     }
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             )}
           </View>
         </View>
       )}
-    </AppScreen>
+    </PrincipalScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  bellButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  unreadDot: {
+    position: "absolute",
+    top: 9,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+});

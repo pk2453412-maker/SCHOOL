@@ -2,24 +2,31 @@ import React, { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import { Users } from "lucide-react-native";
 import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
+import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   AppText,
+  Avatar,
   DirectorySkeleton,
   EmptyState,
   FilterChip,
+  ICON_STROKE_WIDTH,
   PermissionDeniedState,
   PersonRow,
   SearchInput,
-  SegmentedControl,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -51,7 +58,7 @@ const PAGE_SIZE = 20;
 
 export default function PrincipalPeopleScreen() {
   const router = useRouter();
-  const { spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const schoolId = bootstrap?.school.id;
@@ -111,17 +118,17 @@ export default function PrincipalPeopleScreen() {
   });
 
   const segmentOptions = useMemo(() => {
-    const out: Array<{ value: "STUDENTS" | "TEACHERS"; label: string }> = [];
-    if (caps.canViewStudents) out.push({ value: "STUDENTS", label: t("Students") });
-    if (caps.canViewEmployees) out.push({ value: "TEACHERS", label: t("Teachers") });
+    const out: Array<{ key: "STUDENTS" | "TEACHERS"; label: string }> = [];
+    if (caps.canViewStudents) out.push({ key: "STUDENTS", label: t("Students") });
+    if (caps.canViewEmployees) out.push({ key: "TEACHERS", label: t("Teachers & Staff") });
     return out;
   }, [caps.canViewStudents, caps.canViewEmployees, t]);
 
   if (!caps.canViewStudents && !caps.canViewEmployees) {
     return (
-      <AppScreen header={<AppHeader title={t("People")} />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Students")} />}>
         <PermissionDeniedState message={t("You don't have access.")} />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -134,34 +141,88 @@ export default function PrincipalPeopleScreen() {
       : employeesQ.data?.total ?? employees.length;
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={activeQ.isRefetching}
       onRefresh={() => void activeQ.refetch()}
-      header={<AppHeader title={t("People")} subtitle={bootstrap?.branch.currentBranch?.name ?? bootstrap?.school.name} />}
+      header={
+        <PrincipalHeader
+          title={tab === "STUDENTS" ? t("Students") : t("Teachers & Staff")}
+          subtitle={bootstrap?.branch.currentBranch?.name ?? bootstrap?.school.name}
+          badgeText={String(total)}
+        />
+      }
     >
+      <LeadershipContextBar />
+
       {segmentOptions.length > 1 ? (
-        <SegmentedControl
-          value={tab}
-          onChange={(next) => {
+        <PrincipalPillTabs
+          tabs={segmentOptions}
+          selected={tab}
+          onSelect={(next) => {
             setSelectedTab(next);
             setPage(0);
           }}
-          options={segmentOptions}
         />
       ) : null}
 
-      <SearchInput
-        value={searchInput}
-        onChangeText={setSearchInput}
-        placeholder={tab === "STUDENTS" ? "Search student name or admission #" : "Search teacher name or code"}
-      />
+      <PrincipalCard>
+        <View style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  backgroundColor: colors.primarySoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Users size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />
+              </View>
+              <View>
+                <AppText variant="bodyMedium" color={colors.textPrimary} style={{ fontWeight: "700" }}>
+                  {tab === "STUDENTS" ? t("Students") : t("Teachers & Staff")}
+                </AppText>
+                <AppText variant="micro" color={colors.textMuted} tabular>
+                  {total} total records • Page {page + 1}
+                </AppText>
+              </View>
+            </View>
+            <Avatar name={bootstrap?.school.shortName ?? bootstrap?.school.name ?? "S"} size={32} />
+          </View>
 
-      {tab === "TEACHERS" ? (
-        <View style={{ flexDirection: "row", gap: spacing.xs }}>
-          <FilterChip label={t("Teachers Only")} selected={teachersOnly} onPress={() => { setTeachersOnly(true); setPage(0); }} />
-          <FilterChip label={t("All Staff")} selected={!teachersOnly} onPress={() => { setTeachersOnly(false); setPage(0); }} />
+          <SearchInput
+            value={searchInput}
+            onChangeText={setSearchInput}
+            placeholder={
+              tab === "STUDENTS" ? "Search student name or admission #" : "Search teacher name or code"
+            }
+          />
+
+          {tab === "TEACHERS" ? (
+            <View style={{ flexDirection: "row", gap: spacing.xs }}>
+              <FilterChip
+                label={t("Teachers Only")}
+                selected={teachersOnly}
+                onPress={() => {
+                  setTeachersOnly(true);
+                  setPage(0);
+                }}
+              />
+              <FilterChip
+                label={t("All Staff")}
+                selected={!teachersOnly}
+                onPress={() => {
+                  setTeachersOnly(false);
+                  setPage(0);
+                }}
+              />
+            </View>
+          ) : null}
         </View>
-      ) : null}
+      </PrincipalCard>
 
       {activeQ.isLoading ? (
         <DirectorySkeleton rows={6} />
@@ -171,49 +232,85 @@ export default function PrincipalPeopleScreen() {
         students.length === 0 ? (
           <EmptyState title="No students found" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {students.map((s, idx) => (
               <PersonRow
                 key={s.id}
-                name={s.displayName ?? s.fullName ?? ([s.firstName, s.lastName].filter(Boolean).join(" ") || "Student")}
-                meta={[s.admissionNumber, s.currentClassName, s.currentSectionName].filter(Boolean).join(" • ")}
+                name={
+                  s.displayName ??
+                  s.fullName ??
+                  ([s.firstName, s.lastName].filter(Boolean).join(" ") || "Student")
+                }
+                meta={[s.admissionNumber, s.currentClassName, s.currentSectionName]
+                  .filter(Boolean)
+                  .join(" • ")}
                 statusLabel={s.status ?? "ACTIVE"}
                 statusTone={s.status === "ACTIVE" ? "success" : "neutral"}
                 showDivider={idx < students.length - 1}
-                onPress={() => router.push({ pathname: "/(leadership)/students/[id]", params: { id: s.id } } as never)}
+                onPress={() =>
+                  router.push({ pathname: "/(leadership)/students/[id]", params: { id: s.id } } as never)
+                }
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : employees.length === 0 ? (
         <EmptyState title="No teachers found" />
       ) : (
-        <SurfaceGroup>
+        <PrincipalSectionCard>
           {employees.map((e, idx) => (
             <PersonRow
               key={e.id}
               name={e.display_name ?? e.fullName ?? "Teacher"}
-              meta={[e.employee_code ?? e.employeeCode, e.designation_name ?? (e.is_teacher ? "Teacher" : "Staff")].filter(Boolean).join(" • ")}
+              meta={[
+                e.employee_code ?? e.employeeCode,
+                e.designation_name ?? (e.is_teacher ? "Teacher" : "Staff"),
+              ]
+                .filter(Boolean)
+                .join(" • ")}
               statusLabel={e.status ?? "ACTIVE"}
               statusTone={e.status === "ACTIVE" ? "success" : "neutral"}
               showDivider={idx < employees.length - 1}
-              onPress={() => router.push({ pathname: "/(leadership)/employees/[id]", params: { id: e.id } } as never)}
+              onPress={() =>
+                router.push({ pathname: "/(leadership)/employees/[id]", params: { id: e.id } } as never)
+              }
             />
           ))}
-        </SurfaceGroup>
+        </PrincipalSectionCard>
       )}
 
       {page > 0 || (page + 1) * PAGE_SIZE < total ? (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
+          }}
+        >
           <View style={{ flex: 1 }}>
-            <AppButton label="Previous" variant="outline" compact disabled={page === 0} onPress={() => setPage((p) => Math.max(0, p - 1))} />
+            <AppButton
+              label="Previous"
+              variant="outline"
+              compact
+              disabled={page === 0}
+              onPress={() => setPage((p) => Math.max(0, p - 1))}
+            />
           </View>
-          <AppText variant="micro" tone="secondary" tabular>Page {page + 1}</AppText>
+          <AppText variant="micro" color={colors.textSecondary} tabular style={{ fontWeight: "600" }}>
+            Page {page + 1}
+          </AppText>
           <View style={{ flex: 1 }}>
-            <AppButton label="Next" variant="outline" compact disabled={(page + 1) * PAGE_SIZE >= total} onPress={() => setPage((p) => p + 1)} />
+            <AppButton
+              label="Next"
+              variant="outline"
+              compact
+              disabled={(page + 1) * PAGE_SIZE >= total}
+              onPress={() => setPage((p) => p + 1)}
+            />
           </View>
         </View>
       ) : null}
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

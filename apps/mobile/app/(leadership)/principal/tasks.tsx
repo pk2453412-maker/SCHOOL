@@ -8,20 +8,21 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
-  AppText,
   EmptyState,
   FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
   PermissionDeniedState,
-  SectionHeader,
   StatusIndicator,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalHeader,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -53,7 +54,7 @@ function mapActionHrefToNative(href: string): string {
 
 export default function PrincipalTasksScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -83,17 +84,24 @@ export default function PrincipalTasksScreen() {
 
   if (!caps.canViewTasks) {
     return (
-      <AppScreen header={<AppHeader title={t("My Tasks")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("My Tasks")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
-      header={<AppHeader title={t("My Tasks")} subtitle={t("Principal")} showBack />}
+      header={
+        <PrincipalHeader
+          title={t("My Tasks")}
+          subtitle={t("Principal")}
+          badgeText={items.length > 0 ? String(items.length) : undefined}
+          showBack
+        />
+      }
     >
       <LeadershipContextBar />
 
@@ -124,13 +132,19 @@ export default function PrincipalTasksScreen() {
           description="No pending tasks across admissions, approvals, LMS, or setup."
         />
       ) : (
-        <SurfaceGroup>
+        <PrincipalSectionCard>
           {items.map((item, idx, arr) => (
             <ListRow
               key={item.id}
               title={item.title}
               subtitle={`${item.category.replace(/_/g, " ")} • ${item.description}`}
-              leading={<ClipboardList size={17} color={item.priority === "HIGH" ? colors.warning : colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              leading={
+                <ClipboardList
+                  size={17}
+                  color={item.priority === "HIGH" ? colors.warning : colors.primary}
+                  strokeWidth={ICON_STROKE_WIDTH}
+                />
+              }
               trailing={
                 <StatusIndicator
                   label={item.priority === "HIGH" ? "Priority" : "Open"}
@@ -143,13 +157,13 @@ export default function PrincipalTasksScreen() {
               onPress={() => router.push(mapActionHrefToNative(item.actionHref) as never)}
             />
           ))}
-        </SurfaceGroup>
+        </PrincipalSectionCard>
       )}
 
       {(q.data?.plannedWorkflows?.length ?? 0) > 0 ? (
         <View style={{ gap: spacing.xs }}>
-          <SectionHeader title="Quick Workspace Check" />
-          <SurfaceGroup>
+          <PrincipalSectionHeader title="Quick Workspace Check" />
+          <PrincipalSectionCard>
             {q.data!.plannedWorkflows!.slice(0, 5).map((pw, idx, arr) => (
               <ListRow
                 key={`${pw.label}-${idx}`}
@@ -159,7 +173,7 @@ export default function PrincipalTasksScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         </View>
       ) : null}
 
@@ -168,6 +182,6 @@ export default function PrincipalTasksScreen() {
         variant="secondary"
         onPress={() => router.push("/(principal)/approvals" as never)}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

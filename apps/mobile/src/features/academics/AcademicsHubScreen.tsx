@@ -23,32 +23,54 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import {
+  PrincipalHeader,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { useAppLocale } from "@/localization/i18n";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
 
-export function AcademicsHubScreen({ showBack = false }: { showBack?: boolean }) {
+export function AcademicsHubScreen({
+  showBack = false,
+  variant = "default",
+}: {
+  showBack?: boolean;
+  variant?: "default" | "principal";
+}) {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const schoolName = useAuthStore((s) => s.bootstrap?.school.name);
   const caps = useMobileCapabilities();
 
+  const isPrincipal = variant === "principal";
+  const ScreenWrapper = isPrincipal ? PrincipalScreen : AppScreen;
+  const SectionHdr = isPrincipal ? PrincipalSectionHeader : SectionHeader;
+  const CardGroup = isPrincipal ? PrincipalSectionCard : SurfaceGroup;
+  const headerNode = isPrincipal ? (
+    <PrincipalHeader title={t("Academics")} subtitle={schoolName} showBack={showBack} />
+  ) : (
+    <AppHeader title={t("Academics")} subtitle={schoolName} showBack={showBack} />
+  );
+
   if (!caps.canViewAcademics && !caps.canViewExams && !caps.canViewAttendance) {
     return (
-      <AppScreen header={<AppHeader title={t("Academics")} showBack={showBack} />}>
+      <ScreenWrapper header={isPrincipal ? <PrincipalHeader title={t("Academics")} showBack={showBack} /> : <AppHeader title={t("Academics")} showBack={showBack} />}>
         <PermissionDeniedState message={t("You don't have access.")} />
-      </AppScreen>
+      </ScreenWrapper>
     );
   }
 
   return (
-    <AppScreen header={<AppHeader title={t("Academics")} subtitle={schoolName} showBack={showBack} />}>
+    <ScreenWrapper header={headerNode}>
       <LeadershipContextBar />
 
       <View style={{ gap: spacing.sm }}>
-        <SectionHeader title={t("School management")} />
-        <SurfaceGroup>
+        <SectionHdr title={t("School management")} />
+        <CardGroup>
           {caps.canViewAcademics ? (
             <ListRow
               title="Academic Sessions"
@@ -113,12 +135,12 @@ export function AcademicsHubScreen({ showBack = false }: { showBack?: boolean })
               onPress={() => router.push("/(leadership)/principal/lms" as never)}
             />
           ) : null}
-        </SurfaceGroup>
+        </CardGroup>
       </View>
 
       <View style={{ gap: spacing.sm }}>
-        <SectionHeader title={t("Timetable")} />
-        <SurfaceGroup>
+        <SectionHdr title={t("Timetable")} />
+        <CardGroup>
           {caps.canViewTimetable ? (
             <ListRow
               title="Today's Timetable"
@@ -147,12 +169,12 @@ export function AcademicsHubScreen({ showBack = false }: { showBack?: boolean })
               onPress={() => router.push("/(leadership)/attendance" as never)}
             />
           ) : null}
-        </SurfaceGroup>
+        </CardGroup>
       </View>
 
       <View style={{ gap: spacing.sm }}>
-        <SectionHeader title={t("Examinations")} />
-        <SurfaceGroup>
+        <SectionHdr title={t("Examinations")} />
+        <CardGroup>
           {caps.canViewExams ? (
             <ListRow
               title={t("Examinations")}
@@ -181,8 +203,8 @@ export function AcademicsHubScreen({ showBack = false }: { showBack?: boolean })
               onPress={() => router.push("/(leadership)/calendar" as never)}
             />
           ) : null}
-        </SurfaceGroup>
+        </CardGroup>
       </View>
-    </AppScreen>
+    </ScreenWrapper>
   );
 }

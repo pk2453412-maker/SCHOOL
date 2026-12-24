@@ -35,16 +35,21 @@ import { clearPrivateMobileQueryCache } from "@/api/query-client";
 import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import {
   AppButton,
-  AppHeader,
-  AppScreen,
+  AppText,
+  Avatar,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   SearchInput,
-  SectionHeader,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -60,12 +65,29 @@ interface DirectoryItem {
 
 export default function PrincipalMoreScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const hasEmployeeProfile = Boolean(bootstrap?.workspaces.identities.employee?.id);
   const [search, setSearch] = useState("");
+
+  const wrapIcon = (node: React.ReactNode) => (
+    <View
+      style={{
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        backgroundColor: colors.primarySoft,
+        borderWidth: 1,
+        borderColor: colors.primaryBorder,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {node}
+    </View>
+  );
 
   const sections: Array<{ title: string; items: DirectoryItem[] }> = useMemo(
     () => [
@@ -77,7 +99,7 @@ export default function PrincipalMoreScreen() {
             title: t("My Tasks"),
             subtitle: "Pending actions & follow-ups",
             route: "/(leadership)/principal/tasks",
-            icon: <ClipboardCheck size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<ClipboardCheck size={17} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewTasks,
           },
           {
@@ -85,7 +107,7 @@ export default function PrincipalMoreScreen() {
             title: t("Setup Progress"),
             subtitle: "School onboarding milestones",
             route: "/(leadership)/principal/setup",
-            icon: <CheckCircle2 size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<CheckCircle2 size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewSetup,
           },
           {
@@ -93,7 +115,7 @@ export default function PrincipalMoreScreen() {
             title: t("Global Search"),
             subtitle: "Find students, staff & records",
             route: "/(leadership)/search",
-            icon: <Search size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Search size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canUseUniversalSearch,
           },
           {
@@ -101,7 +123,7 @@ export default function PrincipalMoreScreen() {
             title: t("Activity Logs"),
             subtitle: "Audit events across branches",
             route: "/(leadership)/activity",
-            icon: <Activity size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Activity size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: true,
           },
           {
@@ -109,7 +131,7 @@ export default function PrincipalMoreScreen() {
             title: t("Academic Calendar"),
             subtitle: "Holidays, events & exam windows",
             route: "/(leadership)/calendar",
-            icon: <Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Calendar size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewCalendar,
           },
           {
@@ -117,7 +139,7 @@ export default function PrincipalMoreScreen() {
             title: t("Notifications"),
             subtitle: "Inbox alerts & updates",
             route: "/(shared)/notifications",
-            icon: <Bell size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Bell size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: true,
           },
         ],
@@ -130,7 +152,7 @@ export default function PrincipalMoreScreen() {
             title: t("Admissions"),
             subtitle: "Applications review & enquiries",
             route: "/(leadership)/admissions",
-            icon: <Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Users size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewAdmissions,
           },
           {
@@ -138,7 +160,7 @@ export default function PrincipalMoreScreen() {
             title: t("Guardians"),
             subtitle: "Linked parent & family contacts",
             route: "/(leadership)/guardians",
-            icon: <Users size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Users size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewGuardians,
           },
           {
@@ -146,7 +168,7 @@ export default function PrincipalMoreScreen() {
             title: t("Promotions"),
             subtitle: "Cohort progression & transfers",
             route: "/(leadership)/students/promotions",
-            icon: <TrendingUp size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<TrendingUp size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.permissions.has("students.promote") || caps.canViewStudents,
           },
           {
@@ -154,7 +176,7 @@ export default function PrincipalMoreScreen() {
             title: t("ID Cards & Certificates"),
             subtitle: "Student cards, certificates & approvals",
             route: "/(leadership)/documents",
-            icon: <CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<CreditCard size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canGenerateDocuments || caps.canViewStudents,
           },
           {
@@ -162,7 +184,7 @@ export default function PrincipalMoreScreen() {
             title: t("Transfers & Withdrawals"),
             subtitle: "Branch transfers & leaving records",
             route: "/(leadership)/principal/transfers",
-            icon: <Users size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Users size={17} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewStudents,
           },
           {
@@ -170,7 +192,7 @@ export default function PrincipalMoreScreen() {
             title: t("Student Reports"),
             subtitle: "Strength, classes & document status",
             route: "/(leadership)/principal/student-reports",
-            icon: <BarChart3 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<BarChart3 size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewStudents,
           },
           {
@@ -178,7 +200,7 @@ export default function PrincipalMoreScreen() {
             title: t("Attendance"),
             subtitle: "Student & staff daily registers",
             route: "/(leadership)/attendance",
-            icon: <CheckCircle2 size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<CheckCircle2 size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewAttendance,
           },
           {
@@ -186,7 +208,7 @@ export default function PrincipalMoreScreen() {
             title: `${t("Corrections & Locks")} / ${t("Policies & Shifts")}`,
             subtitle: "Corrections queue, finalize locks & CSV export",
             route: "/(leadership)/principal/attendance-ops",
-            icon: <ClipboardCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<ClipboardCheck size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewAttendance,
           },
         ],
@@ -199,7 +221,7 @@ export default function PrincipalMoreScreen() {
             title: "HR Overview & Reports",
             subtitle: "Workforce breakdown & capacity",
             route: "/(leadership)/hr",
-            icon: <Briefcase size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Briefcase size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.permissions.has("hr.reports.view"),
           },
           {
@@ -207,7 +229,7 @@ export default function PrincipalMoreScreen() {
             title: `${t("Teachers")} & ${t("Leave Policies")}`,
             subtitle: "Faculty roster & leave configurations",
             route: "/(leadership)/principal/hr-teachers",
-            icon: <UserCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<UserCheck size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewEmployees,
           },
           {
@@ -215,7 +237,7 @@ export default function PrincipalMoreScreen() {
             title: `${t("Departments")}, ${t("Designations")} & Org`,
             subtitle: "Org chart, departments & roles",
             route: "/(leadership)/principal/hr-org",
-            icon: <Network size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Network size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewHrOrg || caps.canViewEmployees,
           },
           {
@@ -223,7 +245,7 @@ export default function PrincipalMoreScreen() {
             title: "Recruitment & Hiring",
             subtitle: "Requisitions, candidates & offers",
             route: "/(leadership)/hr-recruitment",
-            icon: <Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Users size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.permissions.has("hr.recruitment.view"),
           },
           {
@@ -231,7 +253,7 @@ export default function PrincipalMoreScreen() {
             title: t("Performance Reviews"),
             subtitle: "Staff qualitative evaluations",
             route: "/(leadership)/principal/hr-performance",
-            icon: <Award size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Award size={17} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewHrPerformance,
           },
         ],
@@ -240,11 +262,19 @@ export default function PrincipalMoreScreen() {
         title: "Academics, LMS & Examinations",
         items: [
           {
+            key: "academics-hub",
+            title: t("Academics"),
+            subtitle: "Sessions, classes, subjects, timetable & substitutes",
+            route: "/(principal)/academics",
+            icon: wrapIcon(<BookOpen size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
+            visible: caps.canViewAcademics || caps.canViewExams || caps.canViewAttendance,
+          },
+          {
             key: "academics-ext",
             title: `${t("Curriculum")}, Rooms & Solver`,
             subtitle: "Curriculum maps, labs, timetables & reports",
             route: "/(leadership)/principal/academics-extended",
-            icon: <Layers size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Layers size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewAcademics,
           },
           {
@@ -252,7 +282,7 @@ export default function PrincipalMoreScreen() {
             title: t("LMS & Homework"),
             subtitle: "Courses, materials, lesson plans & discussions",
             route: "/(leadership)/principal/lms",
-            icon: <BookOpen size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<BookOpen size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewHomeworkPlans || caps.canViewAcademics,
           },
           {
@@ -260,7 +290,7 @@ export default function PrincipalMoreScreen() {
             title: t("Exams Control Center"),
             subtitle: "Grading scales, seating, rechecking & results",
             route: "/(leadership)/principal/exams-center",
-            icon: <Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Award size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewExams,
           },
         ],
@@ -273,7 +303,7 @@ export default function PrincipalMoreScreen() {
             title: t("Reports"),
             subtitle: "Saved reports, 100 templates, builder & CSV",
             route: "/(principal)/reports",
-            icon: <FileSpreadsheet size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<FileSpreadsheet size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewReports,
           },
           {
@@ -281,7 +311,7 @@ export default function PrincipalMoreScreen() {
             title: t("Analytics & BI"),
             subtitle: "Custom dashboards, insights & KPI targets",
             route: "/(leadership)/principal/analytics",
-            icon: <BarChart3 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<BarChart3 size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewAnalytics,
           },
           {
@@ -289,7 +319,7 @@ export default function PrincipalMoreScreen() {
             title: t("Automation"),
             subtitle: "Workflows, approvals, schedules & dead letters",
             route: "/(leadership)/principal/automation",
-            icon: <Workflow size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Workflow size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewAutomation,
           },
           {
@@ -297,7 +327,7 @@ export default function PrincipalMoreScreen() {
             title: t("Communication Hub"),
             subtitle: "Messages inbox, announcements, campaigns & logs",
             route: "/(leadership)/principal/communication",
-            icon: <Mail size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Mail size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewNotices || caps.canManageCommunication,
           },
           {
@@ -305,7 +335,7 @@ export default function PrincipalMoreScreen() {
             title: t("Notices"),
             subtitle: "Announcements & public notices",
             route: "/(leadership)/notices",
-            icon: <Mail size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Mail size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewNotices,
           },
           {
@@ -313,7 +343,7 @@ export default function PrincipalMoreScreen() {
             title: t("Website & CMS"),
             subtitle: "CMS approvals, traffic analytics & versions",
             route: "/(leadership)/principal/website-cms",
-            icon: <Globe size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Globe size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewWebsite,
           },
           {
@@ -321,7 +351,7 @@ export default function PrincipalMoreScreen() {
             title: t("Campus Operations"),
             subtitle: "Library, transport, hostel, inventory, front office",
             route: "/(shared)/operations",
-            icon: <Building2 size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Building2 size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canUseOperationsDesk,
           },
         ],
@@ -334,7 +364,7 @@ export default function PrincipalMoreScreen() {
             title: t("My Attendance"),
             subtitle: "Personal attendance register",
             route: "/(employee)/attendance",
-            icon: <UserCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<UserCheck size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: hasEmployeeProfile,
           },
           {
@@ -342,7 +372,7 @@ export default function PrincipalMoreScreen() {
             title: t("My Leave"),
             subtitle: "Apply and track personal leave",
             route: "/(employee)/leave",
-            icon: <Calendar size={17} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Calendar size={17} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: hasEmployeeProfile,
           },
           {
@@ -350,7 +380,7 @@ export default function PrincipalMoreScreen() {
             title: t("My Payslips"),
             subtitle: "Personal salary statements",
             route: "/(employee)/payslips",
-            icon: <Wallet size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Wallet size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: hasEmployeeProfile,
           },
           {
@@ -358,7 +388,7 @@ export default function PrincipalMoreScreen() {
             title: t("My Documents"),
             subtitle: "ID card and certificates",
             route: "/(employee)/documents",
-            icon: <Briefcase size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Briefcase size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: hasEmployeeProfile,
           },
         ],
@@ -371,7 +401,7 @@ export default function PrincipalMoreScreen() {
             title: `${t("School Settings")}, ${t("Branches")} & ${t("Help Center")}`,
             subtitle: "Profile, regional, branch switcher & guides",
             route: "/(leadership)/principal/school-settings",
-            icon: <Building2 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Building2 size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canManageSchoolSettings || caps.canManageBranches,
           },
           {
@@ -379,7 +409,7 @@ export default function PrincipalMoreScreen() {
             title: "Branding",
             subtitle: "School logo & mobile identity",
             route: "/(leadership)/branding",
-            icon: <Palette size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Palette size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: true,
           },
           {
@@ -387,7 +417,7 @@ export default function PrincipalMoreScreen() {
             title: t("Support"),
             subtitle: "Raise or review school tickets",
             route: "/(leadership)/support",
-            icon: <LifeBuoy size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<LifeBuoy size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: caps.canViewSupport,
           },
           {
@@ -395,7 +425,7 @@ export default function PrincipalMoreScreen() {
             title: t("Security"),
             subtitle: "2FA & active login sessions",
             route: "/(shared)/security",
-            icon: <Shield size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Shield size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: true,
           },
           {
@@ -403,7 +433,7 @@ export default function PrincipalMoreScreen() {
             title: t("Settings"),
             subtitle: "App theme (Light/Dark) & language (EN/HI)",
             route: "/(shared)/settings",
-            icon: <Settings size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<Settings size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: true,
           },
           {
@@ -411,7 +441,7 @@ export default function PrincipalMoreScreen() {
             title: t("Portal pages"),
             subtitle: t("Open full school portal"),
             route: "/(principal)/portal-pages",
-            icon: <HelpCircle size={17} color={colors.textMuted} strokeWidth={ICON_STROKE_WIDTH} />,
+            icon: wrapIcon(<HelpCircle size={17} color={colors.textMuted} strokeWidth={ICON_STROKE_WIDTH} />),
             visible: true,
           },
         ],
@@ -437,20 +467,38 @@ export default function PrincipalMoreScreen() {
   );
 
   return (
-    <AppScreen header={<AppHeader title={t("More")} subtitle={bootstrap?.school.name} />}>
-      <SearchInput
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search Principal modules (exams, LMS, HR, automation, BI...)"
-      />
+    <PrincipalScreen
+      header={<PrincipalHeader title={t("More")} subtitle={bootstrap?.school.name} badgeText={t("All Modules")} />}
+    >
+      <PrincipalCard>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <Avatar name={bootstrap?.user.fullName ?? "P"} size={42} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AppText variant="bodyMedium" color={colors.textPrimary} style={{ fontWeight: "700" }} numberOfLines={1}>
+              {bootstrap?.user.fullName ?? t("Principal")}
+            </AppText>
+            <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>
+              {[bootstrap?.school.name, bootstrap?.branch.currentBranch?.name].filter(Boolean).join(" • ")}
+            </AppText>
+          </View>
+        </View>
+      </PrincipalCard>
+
+      <PrincipalCard>
+        <SearchInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search Principal modules (exams, LMS, HR, automation, BI...)"
+        />
+      </PrincipalCard>
 
       {visibleSections.length === 0 ? (
         <EmptyState title="No matching Principal modules" />
       ) : (
         visibleSections.map((sec) => (
           <View key={sec.title} style={{ gap: spacing.xs }}>
-            <SectionHeader title={sec.title} />
-            <SurfaceGroup>
+            <PrincipalSectionHeader title={sec.title} />
+            <PrincipalSectionCard>
               {sec.items.map((item, idx, arr) => (
                 <ListRow
                   key={item.key}
@@ -462,7 +510,7 @@ export default function PrincipalMoreScreen() {
                   onPress={() => router.push(item.route as never)}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           </View>
         ))
       )}
@@ -477,6 +525,6 @@ export default function PrincipalMoreScreen() {
           router.replace("/(auth)/login" as never);
         }}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

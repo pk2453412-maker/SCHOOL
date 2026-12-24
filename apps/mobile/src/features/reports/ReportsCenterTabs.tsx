@@ -8,22 +8,23 @@ import {
   AppButton,
   AppText,
   BottomSheet,
-  ChartContainer,
   EmptyState,
   FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
   SearchInput,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
-import { csvFromObjects, shareExportTextFile } from "@/features/principal/PrincipalUi";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalPillTabs,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -80,7 +81,7 @@ export function ReportsCenterTabs({
   categoryFilter: string;
   onSelectSavedRun: (reportId: string) => void;
 }) {
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const queryClient = useQueryClient();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -202,28 +203,30 @@ export function ReportsCenterTabs({
     <View style={{ gap: spacing.md }}>
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={activeTab}
-        onChange={onChangeTab}
-        options={[
-          { value: "SAVED", label: t("Saved") },
-          { value: "TEMPLATES", label: t("Templates") },
-          ...(caps.canCreateReports ? [{ value: "BUILDER" as const, label: t("Builder") }] : []),
-          { value: "EXPORTS", label: t("Exports") },
+      <PrincipalPillTabs
+        selected={activeTab}
+        onSelect={onChangeTab}
+        tabs={[
+          { key: "SAVED", label: t("Saved") },
+          { key: "TEMPLATES", label: t("Templates"), badge: templates.length || undefined },
+          ...(caps.canCreateReports ? [{ key: "BUILDER" as const, label: t("Builder") }] : []),
+          { key: "EXPORTS", label: t("Exports") },
         ]}
       />
 
       {activeTab === "TEMPLATES" ? (
         <View style={{ gap: spacing.sm }}>
-          <SearchInput
-            value={templateSearch}
-            onChangeText={setTemplateSearch}
-            placeholder="Search built-in report templates"
-          />
+          <PrincipalCard>
+            <SearchInput
+              value={templateSearch}
+              onChangeText={setTemplateSearch}
+              placeholder="Search built-in report templates"
+            />
+          </PrincipalCard>
           {filteredTemplates.length === 0 ? (
             <EmptyState title="No matching templates" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {filteredTemplates.slice(0, 60).map((tpl, idx, arr) => (
                 <ListRow
                   key={tpl.templateCode}
@@ -242,87 +245,89 @@ export function ReportsCenterTabs({
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
 
       {activeTab === "BUILDER" ? (
         <View style={{ gap: spacing.md }}>
-          <SectionHeader title="Custom Report Builder" />
+          <PrincipalSectionHeader title="Custom Report Builder" />
           {datasetsQ.isLoading ? (
             <ListSkeleton rows={4} />
           ) : datasetsQ.isError ? (
             <ApiQueryErrorState error={datasetsQ.error} onRetry={() => void datasetsQ.refetch()} />
           ) : (
-            <View style={{ gap: spacing.md }}>
-              <TextInputField
-                label="Report Name"
-                required
-                value={reportName}
-                onChangeText={setReportName}
-                placeholder="e.g. Term 1 Attendance & Strength Summary"
-              />
-              <SectionHeader title="Select Dataset" />
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-                {datasets.map((ds) => {
-                  const key = datasetKeyOf(ds);
-                  const active = (selectedDatasetKey || datasetKeyOf(activeDataset)) === key;
-                  return (
-                    <FilterChip
-                      key={key}
-                      label={ds.displayName ?? ds.name ?? ds.label ?? key}
-                      selected={active}
-                      onPress={() => {
-                        setSelectedDatasetKey(key);
-                        setSelectedCols([]);
-                      }}
-                    />
-                  );
-                })}
-              </View>
-              {datasetColumns.length > 0 ? (
-                <View style={{ gap: spacing.xs }}>
-                  <SectionHeader title="Fields (Optional)" />
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-                    {datasetColumns.slice(0, 18).map((col) => {
-                      const picked = selectedCols.includes(col.key);
-                      return (
-                        <FilterChip
-                          key={col.key}
-                          label={col.label}
-                          selected={picked}
-                          onPress={() =>
-                            setSelectedCols((prev) =>
-                              picked ? prev.filter((c) => c !== col.key) : [...prev, col.key],
-                            )
-                          }
-                        />
-                      );
-                    })}
-                  </View>
+            <PrincipalCard>
+              <View style={{ gap: spacing.md }}>
+                <TextInputField
+                  label="Report Name"
+                  required
+                  value={reportName}
+                  onChangeText={setReportName}
+                  placeholder="e.g. Term 1 Attendance & Strength Summary"
+                />
+                <PrincipalSectionHeader title="Select Dataset" />
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                  {datasets.map((ds) => {
+                    const key = datasetKeyOf(ds);
+                    const active = (selectedDatasetKey || datasetKeyOf(activeDataset)) === key;
+                    return (
+                      <FilterChip
+                        key={key}
+                        label={ds.displayName ?? ds.name ?? ds.label ?? key}
+                        selected={active}
+                        onPress={() => {
+                          setSelectedDatasetKey(key);
+                          setSelectedCols([]);
+                        }}
+                      />
+                    );
+                  })}
                 </View>
-              ) : null}
-              <AppButton
-                label="Save & Execute Report"
-                loading={buildCustomReportM.isPending}
-                onPress={() => {
-                  const key = datasetKeyOf(activeDataset);
-                  if (!selectedDatasetKey && key) {
-                    setSelectedDatasetKey(key);
-                  }
-                  buildCustomReportM.mutate();
-                }}
-                icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
-              />
-            </View>
+                {datasetColumns.length > 0 ? (
+                  <View style={{ gap: spacing.xs }}>
+                    <PrincipalSectionHeader title="Fields (Optional)" />
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                      {datasetColumns.slice(0, 18).map((col) => {
+                        const picked = selectedCols.includes(col.key);
+                        return (
+                          <FilterChip
+                            key={col.key}
+                            label={col.label}
+                            selected={picked}
+                            onPress={() =>
+                              setSelectedCols((prev) =>
+                                picked ? prev.filter((c) => c !== col.key) : [...prev, col.key],
+                              )
+                            }
+                          />
+                        );
+                      })}
+                    </View>
+                  </View>
+                ) : null}
+                <AppButton
+                  label="Save & Execute Report"
+                  loading={buildCustomReportM.isPending}
+                  onPress={() => {
+                    const key = datasetKeyOf(activeDataset);
+                    if (!selectedDatasetKey && key) {
+                      setSelectedDatasetKey(key);
+                    }
+                    buildCustomReportM.mutate();
+                  }}
+                  icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+                />
+              </View>
+            </PrincipalCard>
           )}
         </View>
       ) : null}
 
       {activeTab === "EXPORTS" ? (
         <View style={{ gap: spacing.md }}>
-          <SectionHeader title="Recent Exports" />
+          <PrincipalSectionHeader title="Recent Exports" />
           {exportsQ.isLoading ? (
             <ListSkeleton rows={4} />
           ) : exportsQ.isError ? (
@@ -330,7 +335,7 @@ export function ReportsCenterTabs({
           ) : exportsList.length === 0 ? (
             <EmptyState title="No recent report exports" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {exportsList.map((exp, idx, arr) => (
                 <ListRow
                   key={exp.id}
@@ -346,16 +351,16 @@ export function ReportsCenterTabs({
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader title="Scheduled Reports" />
+          <PrincipalSectionHeader title="Scheduled Reports" />
           {schedulesQ.isLoading ? (
             <ListSkeleton rows={3} />
           ) : schedulesList.length === 0 ? (
             <EmptyState title="No scheduled reports configured" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {schedulesList.map((sc, idx, arr) => (
                 <ListRow
                   key={sc.id}
@@ -371,7 +376,7 @@ export function ReportsCenterTabs({
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -393,7 +398,7 @@ export function ReportsCenterTabs({
               label={t("Run Report")}
               loading={saveAndRunTemplateM.isPending}
               onPress={() => saveAndRunTemplateM.mutate(selectedTemplate)}
-              icon={<Play size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              icon={<Play size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           </View>
         ) : null}

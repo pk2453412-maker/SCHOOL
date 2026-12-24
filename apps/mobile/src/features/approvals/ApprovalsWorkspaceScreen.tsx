@@ -25,6 +25,13 @@ import {
   Toast,
   useAppTheme,
 } from "@/design-system";
+import {
+  PrincipalHeader,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { useAppLocale } from "@/localization/i18n";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -185,11 +192,21 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
     });
   }, [tasksQ.data, mode]);
 
+  const isPrincipal = mode === "PRINCIPAL";
+  const ScreenWrapper = isPrincipal ? PrincipalScreen : AppScreen;
+  const SectionHdr = isPrincipal ? PrincipalSectionHeader : SectionHeader;
+  const CardGroup = isPrincipal ? PrincipalSectionCard : SurfaceGroup;
+  const headerTitle = mode === "ADMIN" ? t("Tasks") : t("Approvals");
+
   if (!caps.canViewApprovals) {
     return (
-      <AppScreen header={<AppHeader title={mode === "ADMIN" ? t("Tasks") : t("Approvals")} />}>
+      <ScreenWrapper
+        header={
+          isPrincipal ? <PrincipalHeader title={headerTitle} /> : <AppHeader title={headerTitle} />
+        }
+      >
         <PermissionDeniedState message={t("You don't have access.")} />
-      </AppScreen>
+      </ScreenWrapper>
     );
   }
 
@@ -244,24 +261,49 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
     }
   };
 
+  const pendingCount =
+    leaveList.filter((a) => PENDING_LEAVE_STATUSES.has(a.status)).length +
+    correctionList.filter((c) => c.status === "PENDING").length +
+    taskItems.length;
+
   return (
-    <AppScreen
+    <ScreenWrapper
       refreshing={leaveQ.isRefetching || correctionsQ.isRefetching || tasksQ.isRefetching}
       onRefresh={() => {
         if (caps.canViewLeaveApprovals) void leaveQ.refetch();
         if (caps.canViewAttendanceCorrections) void correctionsQ.refetch();
         void tasksQ.refetch();
       }}
-      header={<AppHeader title={mode === "ADMIN" ? t("Tasks") : t("Approvals")} />}
+      header={
+        isPrincipal ? (
+          <PrincipalHeader
+            title={headerTitle}
+            badgeText={pendingCount > 0 ? String(pendingCount) : undefined}
+          />
+        ) : (
+          <AppHeader title={headerTitle} />
+        )
+      }
     >
-      <SegmentedControl
-        value={statusTab}
-        onChange={setStatusTab}
-        options={[
-          { value: "PENDING", label: "Pending" },
-          { value: "COMPLETED", label: "Completed" },
-        ]}
-      />
+      {isPrincipal ? (
+        <PrincipalPillTabs
+          tabs={[
+            { key: "PENDING", label: "Pending", badge: pendingCount > 0 ? pendingCount : undefined },
+            { key: "COMPLETED", label: "Completed" },
+          ]}
+          selected={statusTab}
+          onSelect={setStatusTab}
+        />
+      ) : (
+        <SegmentedControl
+          value={statusTab}
+          onChange={setStatusTab}
+          options={[
+            { value: "PENDING", label: "Pending" },
+            { value: "COMPLETED", label: "Completed" },
+          ]}
+        />
+      )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
         {[
@@ -432,8 +474,8 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
 
           {otherTasks.length > 0 ? (
             <View style={{ gap: spacing.xs }}>
-              <SectionHeader title={t("Tasks")} />
-              <SurfaceGroup>
+              <SectionHdr title={t("Tasks")} />
+              <CardGroup>
                 {otherTasks.map((task, idx, arr) => (
                   <ListRow
                     key={task.id}
@@ -444,7 +486,7 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
                     onPress={() => navigateForTask(task)}
                   />
                 ))}
-              </SurfaceGroup>
+              </CardGroup>
             </View>
           ) : null}
         </View>
@@ -565,6 +607,6 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
           }
         }}
       />
-    </AppScreen>
+    </ScreenWrapper>
   );
 }

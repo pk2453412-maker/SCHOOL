@@ -8,21 +8,23 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -31,7 +33,7 @@ import { useAuthStore } from "@/stores/auth.store";
 export default function PrincipalLmsHubScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -127,9 +129,9 @@ export default function PrincipalLmsHubScreen() {
 
   if (!caps.canViewAcademics && !caps.canViewHomeworkPlans) {
     return (
-      <AppScreen header={<AppHeader title={t("LMS & Homework")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("LMS & Homework")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -138,7 +140,7 @@ export default function PrincipalLmsHubScreen() {
   );
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={overviewQ.isRefetching || coursesQ.isRefetching || plansQ.isRefetching}
       onRefresh={() => {
         if (tab === "OVERVIEW") void overviewQ.refetch();
@@ -152,19 +154,19 @@ export default function PrincipalLmsHubScreen() {
         }
         if (tab === "DISCUSSIONS") void discQ.refetch();
       }}
-      header={<AppHeader title={t("LMS & Homework")} subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title={t("LMS & Homework")} subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "OVERVIEW", label: "Overview" },
-          { value: "COURSES", label: "Courses" },
-          { value: "PLANS_HW", label: "Plans & HW" },
-          { value: "DISCUSSIONS", label: "Forums" },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "OVERVIEW", label: "Overview" },
+          { key: "COURSES", label: "Courses" },
+          { key: "PLANS_HW", label: "Plans & HW" },
+          { key: "DISCUSSIONS", label: "Forums" },
         ]}
       />
 
@@ -179,13 +181,13 @@ export default function PrincipalLmsHubScreen() {
           />
         ) : (
           <View style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {numericMetrics.map(([k, v]) => (
-                <View key={k} style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label={k.replace(/([A-Z])/g, " $1").trim()} value={String(v)} />
-                </View>
-              ))}
-            </View>
+            <PrincipalKpiStrip
+              items={numericMetrics.map(([k, v]) => ({
+                label: k.replace(/([A-Z])/g, " $1").trim(),
+                value: String(v),
+                tone: "accent",
+              }))}
+            />
             <AppButton
               label="Open Syllabus Progress"
               variant="secondary"
@@ -202,19 +204,19 @@ export default function PrincipalLmsHubScreen() {
 
       {tab === "COURSES" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Digital Courses" />
+          <PrincipalSectionHeader title="Digital Courses" />
           {coursesQ.isLoading ? (
             <ListSkeleton rows={4} />
           ) : (coursesQ.data?.courses ?? []).length === 0 ? (
             <EmptyState title="No digital courses created yet" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(coursesQ.data?.courses ?? []).map((c, idx, arr) => (
                 <ListRow
                   key={c.id}
                   title={c.title}
                   subtitle={c.subjectName}
-                  leading={<BookOpen size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<BookOpen size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={
                     c.status === "DRAFT" && caps.permissions.has("school.lms.courses.publish") ? (
                       <AppButton label={t("Publish")} compact onPress={() => publishCourseM.mutate(c.id)} />
@@ -225,14 +227,14 @@ export default function PrincipalLmsHubScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader title="Learning Materials" />
+          <PrincipalSectionHeader title="Learning Materials" />
           {(materialsQ.data?.materials ?? []).length === 0 ? (
             <EmptyState title="No learning materials uploaded" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(materialsQ.data?.materials ?? []).slice(0, 20).map((m, idx, arr) => (
                 <ListRow
                   key={m.id}
@@ -242,18 +244,18 @@ export default function PrincipalLmsHubScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
 
       {tab === "PLANS_HW" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Lesson Plans Review" />
+          <PrincipalSectionHeader title="Lesson Plans Review" />
           {(plansQ.data?.lessonPlans ?? []).length === 0 ? (
             <EmptyState title="No lesson plans submitted" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(plansQ.data?.lessonPlans ?? []).slice(0, 20).map((lp, idx, arr) => (
                 <ListRow
                   key={lp.id}
@@ -288,14 +290,14 @@ export default function PrincipalLmsHubScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader title="Homework & Assignments" />
+          <PrincipalSectionHeader title="Homework & Assignments" />
           {(hwQ.data?.homework ?? []).length === 0 ? (
             <EmptyState title="No homework entries" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(hwQ.data?.homework ?? []).slice(0, 20).map((hw, idx, arr) => (
                 <ListRow
                   key={hw.id}
@@ -305,7 +307,7 @@ export default function PrincipalLmsHubScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -316,13 +318,13 @@ export default function PrincipalLmsHubScreen() {
         ) : (discQ.data?.discussions ?? []).length === 0 ? (
           <EmptyState title="No classroom discussion threads" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {(discQ.data?.discussions ?? []).map((d, idx, arr) => (
               <ListRow
                 key={d.id}
                 title={d.title}
                 subtitle={[d.authorName, d.status].filter(Boolean).join(" • ")}
-                leading={<MessageSquare size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<MessageSquare size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 trailing={
                   caps.permissions.has("school.lms.discussions.moderate") ? (
                     <AppButton
@@ -336,9 +338,9 @@ export default function PrincipalLmsHubScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

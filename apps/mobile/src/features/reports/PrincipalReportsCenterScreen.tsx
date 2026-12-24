@@ -8,23 +8,26 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   AppText,
   BottomSheet,
-  ChartContainer,
   EmptyState,
   FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   PermissionDeniedState,
   ReportSkeleton,
-  SectionHeader,
-  SurfaceGroup,
   Toast,
-  useAppTheme,
 } from "@/design-system";
-import { csvFromObjects, shareExportTextFile } from "@/features/principal/PrincipalUi";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalBarChart,
+  PrincipalHeader,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+  csvFromObjects,
+  shareExportTextFile,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { ReportsCenterTabs } from "@/features/reports/ReportsCenterTabs";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
@@ -49,7 +52,7 @@ interface ExecuteReportRes {
 export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -164,20 +167,20 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
 
   if (!caps.canViewReports) {
     return (
-      <AppScreen header={<AppHeader title={t("Reports")} showBack={showBack} />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Reports")} showBack={showBack} />}>
         <PermissionDeniedState message={t("You don't have access.")} />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={reportsQ.isRefetching || templatesQ.isRefetching}
       onRefresh={() => {
         void reportsQ.refetch();
         void templatesQ.refetch();
       }}
-      header={<AppHeader title={t("Reports")} subtitle={t("Principal")} showBack={showBack} />}
+      header={<PrincipalHeader title={t("Reports")} subtitle={t("Principal")} showBack={showBack} />}
     >
       <LeadershipContextBar />
       {notice ? <Toast message={notice.text} tone={notice.tone} onDismiss={() => setNotice(null)} /> : null}
@@ -219,8 +222,8 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
           />
         ) : (
           <View style={{ gap: spacing.sm }}>
-            <SectionHeader title="Saved Reports" />
-            <SurfaceGroup>
+            <PrincipalSectionHeader title="Saved Reports" />
+            <PrincipalSectionCard>
               {savedReports.map((rep, idx, arr) => {
                 const running = executeM.isPending && executeM.variables === rep.id;
                 return (
@@ -228,7 +231,7 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
                     key={rep.id}
                     title={rep.name}
                     subtitle={rep.description ?? rep.templateCode ?? rep.datasetKey}
-                    leading={<FileSpreadsheet size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={<FileSpreadsheet size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                     trailing={
                       caps.canExecuteReports ? (
                         <AppButton
@@ -245,7 +248,7 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
                   />
                 );
               })}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           </View>
         )
       ) : null}
@@ -261,12 +264,12 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
               {executedPreview.queryResult.rowCount} row(s) • {executedPreview.execution.durationMs}ms
             </AppText>
             {executedChartData.length > 0 ? (
-              <ChartContainer title={executedPreview.report.name} unit="Count" data={executedChartData} />
+              <PrincipalBarChart title={executedPreview.report.name} unit="Count" data={executedChartData} />
             ) : null}
             {executedPreview.queryResult.rows.length === 0 ? (
               <EmptyState title="No matching records" />
             ) : (
-              <SurfaceGroup>
+              <PrincipalSectionCard>
                 {executedPreview.queryResult.rows.slice(0, 25).map((row, idx, arr) => (
                   <ListRow
                     key={idx}
@@ -276,17 +279,17 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             )}
             <AppButton
               label={t("Export CSV")}
               loading={exportReportM.isPending}
               onPress={() => exportReportM.mutate(executedPreview)}
-              icon={<Download size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              icon={<Download size={15} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           </View>
         ) : null}
       </BottomSheet>
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

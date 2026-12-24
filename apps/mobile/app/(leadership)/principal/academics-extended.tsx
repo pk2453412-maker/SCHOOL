@@ -8,26 +8,26 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   BottomSheet,
-  ChartContainer,
   ConfirmationDialog,
   EmptyState,
-  FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalBarChart,
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -61,7 +61,7 @@ interface TimetableRow {
 export default function PrincipalAcademicsExtendedScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -162,9 +162,9 @@ export default function PrincipalAcademicsExtendedScreen() {
 
   if (!caps.canViewAcademics && !caps.canViewCurriculum) {
     return (
-      <AppScreen header={<AppHeader title={t("Academics")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Academics")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -185,7 +185,7 @@ export default function PrincipalAcademicsExtendedScreen() {
   );
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={
         curriculumQ.isRefetching || classroomsQ.isRefetching || timetablesQ.isRefetching || reportsQ.isRefetching
       }
@@ -195,19 +195,19 @@ export default function PrincipalAcademicsExtendedScreen() {
         if (tab === "TIMETABLE_SOLVER") void timetablesQ.refetch();
         if (tab === "REPORTS") void reportsQ.refetch();
       }}
-      header={<AppHeader title="Academic Operations" subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title="Academic Operations" subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "CURRICULUM", label: t("Curriculum") },
-          { value: "CLASSROOMS", label: "Rooms" },
-          { value: "TIMETABLE_SOLVER", label: "Timetables" },
-          { value: "REPORTS", label: t("Reports") },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "CURRICULUM", label: t("Curriculum") },
+          { key: "CLASSROOMS", label: "Rooms" },
+          { key: "TIMETABLE_SOLVER", label: "Timetables" },
+          { key: "REPORTS", label: t("Reports") },
         ]}
       />
 
@@ -223,7 +223,7 @@ export default function PrincipalAcademicsExtendedScreen() {
         ) : curriculumRows.length === 0 ? (
           <EmptyState title="No curriculum subjects mapped yet" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {curriculumRows.map((c, idx, arr) => (
               <ListRow
                 key={c.id}
@@ -231,7 +231,7 @@ export default function PrincipalAcademicsExtendedScreen() {
                 subtitle={[c.class_name, c.subject_code, c.weekly_periods ? `${c.weekly_periods} periods/wk` : null]
                   .filter(Boolean)
                   .join(" • ")}
-                leading={<BookOpen size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<BookOpen size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 trailing={
                   <StatusIndicator
                     label={c.is_mandatory === false ? "Elective" : "Core"}
@@ -242,7 +242,7 @@ export default function PrincipalAcademicsExtendedScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
@@ -252,7 +252,7 @@ export default function PrincipalAcademicsExtendedScreen() {
             <AppButton
               label="Add Classroom / Lab"
               onPress={() => setRoomOpen(true)}
-              icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           ) : null}
           {classroomsQ.isLoading ? (
@@ -262,18 +262,18 @@ export default function PrincipalAcademicsExtendedScreen() {
           ) : classrooms.length === 0 ? (
             <EmptyState title="No classrooms or labs configured" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {classrooms.map((rm, idx, arr) => (
                 <ListRow
                   key={rm.id}
                   title={rm.name}
                   subtitle={[rm.code, rm.room_type].filter(Boolean).join(" • ")}
-                  leading={<Building size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Building size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={rm.capacity ? `Cap: ${rm.capacity}` : undefined}
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -292,13 +292,13 @@ export default function PrincipalAcademicsExtendedScreen() {
           ) : timetables.length === 0 ? (
             <EmptyState title="No timetable configurations found" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {timetables.map((tt, idx, arr) => (
                 <ListRow
                   key={tt.id}
                   title={tt.name ?? tt.class_name ?? "Timetable"}
                   subtitle={`${tt.status} ${tt.slot_count !== undefined ? `• ${tt.slot_count} slots` : ""}`}
-                  leading={<CalendarClock size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<CalendarClock size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={
                     <View style={{ flexDirection: "row", gap: spacing.xs }}>
                       {tt.status === "DRAFT" && caps.permissions.has("timetable.generate") ? (
@@ -328,7 +328,7 @@ export default function PrincipalAcademicsExtendedScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -340,15 +340,15 @@ export default function PrincipalAcademicsExtendedScreen() {
           <ApiQueryErrorState error={reportsQ.error} onRetry={() => void reportsQ.refetch()} />
         ) : (
           <View style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {reportEntries.map(([k, v]) => (
-                <View key={k} style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label={k.replace(/([A-Z])/g, " $1").trim()} value={String(v)} />
-                </View>
-              ))}
-            </View>
+            <PrincipalKpiStrip
+              items={reportEntries.map(([k, v]) => ({
+                label: k.replace(/([A-Z])/g, " $1").trim(),
+                value: String(v),
+                tone: "accent",
+              }))}
+            />
             {reportEntries.some(([, v]) => typeof v === "number") ? (
-              <ChartContainer
+              <PrincipalBarChart
                 title="Academic Overview"
                 data={reportEntries
                   .filter(([, v]) => typeof v === "number")
@@ -377,6 +377,6 @@ export default function PrincipalAcademicsExtendedScreen() {
         onConfirm={() => publishConfirmId && publishTtM.mutate(publishConfirmId)}
         onCancel={() => setPublishConfirmId(null)}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

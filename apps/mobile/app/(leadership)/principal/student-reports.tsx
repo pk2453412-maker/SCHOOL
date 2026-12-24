@@ -8,20 +8,23 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
-  ChartContainer,
   EmptyState,
   FilterChip,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
-import { csvFromObjects, shareExportTextFile } from "@/features/principal/PrincipalUi";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalBarChart,
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+  csvFromObjects,
+  shareExportTextFile,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -36,7 +39,7 @@ const REPORT_KEYS = [
 
 export default function PrincipalStudentReportsScreen() {
   const router = useRouter();
-  const { spacing } = useAppTheme();
+  const { spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -79,17 +82,17 @@ export default function PrincipalStudentReportsScreen() {
 
   if (!caps.canViewStudents) {
     return (
-      <AppScreen header={<AppHeader title={t("Student Reports")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Student Reports")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
-      header={<AppHeader title={t("Student Reports")} subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title={t("Student Reports")} subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
 
@@ -116,24 +119,20 @@ export default function PrincipalStudentReportsScreen() {
         <EmptyState title="No student report data" />
       ) : (
         <View style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-              <MetricTile label="Active Students" value={String(q.data.capacity?.totalActive ?? 0)} />
-            </View>
-            <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-              <MetricTile label="Pending Placements" value={String(q.data.pendingPlacements ?? 0)} tone="warning" />
-            </View>
-            <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-              <MetricTile label="Missing Documents" value={String(q.data.missingDocsCount ?? 0)} tone="error" />
-            </View>
-          </View>
+          <PrincipalKpiStrip
+            items={[
+              { label: "Active Students", value: String(q.data.capacity?.totalActive ?? 0), tone: "accent" },
+              { label: "Pending Placements", value: String(q.data.pendingPlacements ?? 0), tone: "warning" },
+              { label: "Missing Documents", value: String(q.data.missingDocsCount ?? 0), tone: "error" },
+            ]}
+          />
 
-          {byClassChart.length > 0 ? <ChartContainer title="Students by Class" data={byClassChart} /> : null}
+          {byClassChart.length > 0 ? <PrincipalBarChart title="Students by Class" data={byClassChart} /> : null}
 
           {(q.data.byBranch?.length ?? 0) > 0 ? (
             <View style={{ gap: spacing.xs }}>
-              <SectionHeader title="Branch Distribution" />
-              <SurfaceGroup>
+              <PrincipalSectionHeader title="Branch Distribution" />
+              <PrincipalSectionCard>
                 {q.data.byBranch!.map((b, idx, arr) => (
                   <ListRow
                     key={b.branchName}
@@ -142,14 +141,14 @@ export default function PrincipalStudentReportsScreen() {
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             </View>
           ) : null}
 
           {(q.data.byStatus?.length ?? 0) > 0 ? (
             <View style={{ gap: spacing.xs }}>
-              <SectionHeader title="Status Summary" />
-              <SurfaceGroup>
+              <PrincipalSectionHeader title="Status Summary" />
+              <PrincipalSectionCard>
                 {q.data.byStatus!.map((s, idx, arr) => (
                   <ListRow
                     key={s.status}
@@ -158,7 +157,7 @@ export default function PrincipalStudentReportsScreen() {
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             </View>
           ) : null}
 
@@ -174,6 +173,6 @@ export default function PrincipalStudentReportsScreen() {
           ) : null}
         </View>
       )}
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

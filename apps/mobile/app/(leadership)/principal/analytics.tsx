@@ -8,25 +8,26 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   AppText,
   BottomSheet,
-  ChartContainer,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalBarChart,
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -67,7 +68,7 @@ interface TargetRow {
 
 export default function PrincipalAnalyticsBiScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const queryClient = useQueryClient();
   const caps = useMobileCapabilities();
@@ -182,14 +183,14 @@ export default function PrincipalAnalyticsBiScreen() {
 
   if (!caps.canViewAnalytics) {
     return (
-      <AppScreen header={<AppHeader title={t("Analytics & BI")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Analytics & BI")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={metricsQ.isRefetching || dashboardsQ.isRefetching || insightsQ.isRefetching || targetsQ.isRefetching}
       onRefresh={() => {
         if (tab === "HUB") void metricsQ.refetch();
@@ -197,19 +198,19 @@ export default function PrincipalAnalyticsBiScreen() {
         if (tab === "INSIGHTS") void insightsQ.refetch();
         if (tab === "TARGETS") void targetsQ.refetch();
       }}
-      header={<AppHeader title={t("Analytics & BI")} subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title={t("Analytics & BI")} subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "HUB", label: "Hub" },
-          { value: "DASHBOARDS", label: "Dashboards" },
-          { value: "INSIGHTS", label: "Insights" },
-          { value: "TARGETS", label: "Targets" },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "HUB", label: "Hub" },
+          { key: "DASHBOARDS", label: "Dashboards" },
+          { key: "INSIGHTS", label: "Insights" },
+          { key: "TARGETS", label: "Targets" },
         ]}
       />
 
@@ -225,15 +226,15 @@ export default function PrincipalAnalyticsBiScreen() {
         ) : (
           <View style={{ gap: spacing.md }}>
             {chartData.length > 0 ? (
-              <ChartContainer title="Executive Metrics" data={chartData} />
+              <PrincipalBarChart title="Executive Metrics" data={chartData} />
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {(metricsQ.data?.metrics ?? []).slice(0, 8).map((m) => (
-                <View key={m.key} style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label={m.label} value={String(m.value ?? "—")} />
-                </View>
-              ))}
-            </View>
+            <PrincipalKpiStrip
+              items={(metricsQ.data?.metrics ?? []).slice(0, 8).map((m) => ({
+                label: m.label,
+                value: String(m.value ?? "—"),
+                tone: "accent",
+              }))}
+            />
             <AppButton
               label="Open Native Reports Center"
               variant="secondary"
@@ -249,7 +250,7 @@ export default function PrincipalAnalyticsBiScreen() {
             <AppButton
               label="New Custom Dashboard"
               onPress={() => setCreateDashOpen(true)}
-              icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           ) : null}
           {dashboardsQ.isLoading ? (
@@ -259,13 +260,13 @@ export default function PrincipalAnalyticsBiScreen() {
           ) : (dashboardsQ.data?.dashboards ?? []).length === 0 ? (
             <EmptyState title="No custom dashboards yet" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(dashboardsQ.data?.dashboards ?? []).map((d, idx, arr) => (
                 <ListRow
                   key={d.id}
                   title={d.name}
                   subtitle={d.description ?? "Custom BI board"}
-                  leading={<BarChart3 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<BarChart3 size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={
                     d.isPublished || d.status === "PUBLISHED" ? (
                       <StatusIndicator label="Published" tone="success" showIcon={false} />
@@ -283,7 +284,7 @@ export default function PrincipalAnalyticsBiScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -296,7 +297,7 @@ export default function PrincipalAnalyticsBiScreen() {
         ) : (insightsQ.data?.insights ?? []).length === 0 ? (
           <EmptyState title="No operational insights flagged" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {(insightsQ.data?.insights ?? []).map((ins, idx, arr) => (
               <ListRow
                 key={ins.id}
@@ -318,7 +319,7 @@ export default function PrincipalAnalyticsBiScreen() {
                 showDivider={idx < arr.length - 1}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
@@ -328,7 +329,7 @@ export default function PrincipalAnalyticsBiScreen() {
             <AppButton
               label="Set KPI Target"
               onPress={() => setCreateTargetOpen(true)}
-              icon={<Target size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              icon={<Target size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           ) : null}
           {targetsQ.isLoading ? (
@@ -338,7 +339,7 @@ export default function PrincipalAnalyticsBiScreen() {
           ) : (targetsQ.data?.targets ?? []).length === 0 ? (
             <EmptyState title="No KPI targets configured" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(targetsQ.data?.targets ?? []).map((tg, idx, arr) => (
                 <ListRow
                   key={tg.id}
@@ -352,7 +353,7 @@ export default function PrincipalAnalyticsBiScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -390,6 +391,6 @@ export default function PrincipalAnalyticsBiScreen() {
           <AppButton label={t("Save")} loading={createTargetM.isPending} onPress={() => createTargetM.mutate()} />
         </View>
       </BottomSheet>
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

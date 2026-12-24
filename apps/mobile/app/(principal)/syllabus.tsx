@@ -6,17 +6,19 @@ import { buildQueryPath } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import {
   ApiQueryErrorState,
-  AppHeader,
-  AppScreen,
   DirectorySkeleton,
   EmptyState,
   ICON_STROKE_WIDTH,
-  ListRow,
   PermissionDeniedState,
   StatusIndicator,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalProgressBar,
+  PrincipalScreen,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
@@ -35,7 +37,7 @@ interface SyllabusRow {
 }
 
 export default function PrincipalSyllabusScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const schoolId = bootstrap?.school.id;
@@ -57,27 +59,27 @@ export default function PrincipalSyllabusScreen() {
 
   if (!caps.canViewAcademics && !caps.canViewHomeworkPlans) {
     return (
-      <AppScreen header={<AppHeader title={t("Syllabus Progress")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Syllabus Progress")} showBack />}>
         <PermissionDeniedState message={t("You don't have access.")} />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   const syllabuses = q.data?.syllabuses ?? [];
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
       header={
-        <AppHeader
+        <PrincipalHeader
           title={t("Syllabus Progress")}
           subtitle={bootstrap?.academicSession.currentSession?.name}
           showBack
         />
       }
     >
-      <View style={{ gap: spacing.md }}>
+      <View style={{ gap: spacing.sm }}>
         {q.isLoading ? (
           <DirectorySkeleton rows={5} />
         ) : q.isError ? (
@@ -85,42 +87,56 @@ export default function PrincipalSyllabusScreen() {
         ) : syllabuses.length === 0 ? (
           <EmptyState title="No syllabuses configured for this session" />
         ) : (
-          <SurfaceGroup>
-            {syllabuses.map((s, idx, arr) => {
-              const label =
-                typeof s.completionPercent === "number"
-                  ? `${Math.round(s.completionPercent)}%`
-                  : s.status ?? "ACTIVE";
-              return (
-                <ListRow
-                  key={s.id}
-                  leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                  title={s.title ?? s.name ?? "Syllabus"}
-                  subtitle={[
-                    s.className ?? s.academicClass?.name,
-                    s.subjectName ?? s.subject?.name,
-                    s.chapters ? `${s.chapters.length} chapter(s)` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" • ")}
-                  trailing={
+          syllabuses.map((s) => {
+            const pct = typeof s.completionPercent === "number" ? Math.round(s.completionPercent) : 0;
+            const label =
+              typeof s.completionPercent === "number" ? `${pct}%` : s.status ?? "ACTIVE";
+            const meta = [
+              s.className ?? s.academicClass?.name,
+              s.subjectName ?? s.subject?.name,
+              s.chapters ? `${s.chapters.length} chapter(s)` : null,
+            ]
+              .filter(Boolean)
+              .join(" • ");
+            return (
+              <PrincipalCard key={s.id}>
+                <View style={{ gap: spacing.xs + 2 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
+                      <View
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 9,
+                          backgroundColor: colors.primarySoft,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <BookOpen size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                      </View>
+                      <PrincipalProgressBar
+                        label={s.title ?? s.name ?? "Syllabus"}
+                        valueLabel={label}
+                        percentage={typeof s.completionPercent === "number" ? pct : 100}
+                        tone={pct >= 80 ? "success" : "primary"}
+                      />
+                    </View>
                     <StatusIndicator
-                      label={label}
-                      tone={
-                        typeof s.completionPercent === "number" && s.completionPercent >= 80
-                          ? "success"
-                          : "accent"
-                      }
+                      label={s.status ?? (pct >= 80 ? "ON TRACK" : "ACTIVE")}
+                      tone={pct >= 80 ? "success" : "accent"}
                       showIcon={false}
                     />
-                  }
-                  showDivider={idx < arr.length - 1}
-                />
-              );
-            })}
-          </SurfaceGroup>
+                  </View>
+                  {meta ? (
+                    <StatusIndicator label={meta} tone="neutral" showIcon={false} />
+                  ) : null}
+                </View>
+              </PrincipalCard>
+            );
+          })
         )}
       </View>
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

@@ -8,8 +8,6 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   BottomSheet,
   EmptyState,
   FilterChip,
@@ -18,11 +16,15 @@ import {
   ListSkeleton,
   PermissionDeniedState,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalHeader,
+  PrincipalScreen,
+  PrincipalSectionCard,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -50,7 +52,7 @@ interface EmpRow {
 export default function PrincipalHrPerformanceScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -106,19 +108,26 @@ export default function PrincipalHrPerformanceScreen() {
 
   if (!caps.canViewHrPerformance) {
     return (
-      <AppScreen header={<AppHeader title={t("Performance Reviews")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Performance Reviews")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   const items = reviewsQ.data?.items ?? [];
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={reviewsQ.isRefetching}
       onRefresh={() => void reviewsQ.refetch()}
-      header={<AppHeader title={t("Performance Reviews")} subtitle={t("Principal")} showBack />}
+      header={
+        <PrincipalHeader
+          title={t("Performance Reviews")}
+          subtitle={t("Principal")}
+          badgeText={items.length > 0 ? String(items.length) : undefined}
+          showBack
+        />
+      }
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
@@ -127,7 +136,7 @@ export default function PrincipalHrPerformanceScreen() {
         <AppButton
           label="New Performance Review"
           onPress={() => setCreateOpen(true)}
-          icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+          icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
         />
       ) : null}
 
@@ -142,13 +151,13 @@ export default function PrincipalHrPerformanceScreen() {
       ) : items.length === 0 ? (
         <EmptyState title="No performance reviews recorded yet" />
       ) : (
-        <SurfaceGroup>
+        <PrincipalSectionCard>
           {items.map((r, idx, arr) => (
             <ListRow
               key={r.id}
               title={`${r.display_name} (${r.employee_code})`}
               subtitle={[r.review_period_label, r.reviewer_comments].filter(Boolean).join(" • ")}
-              leading={<Award size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              leading={<Award size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
               trailing={
                 <StatusIndicator
                   label={`${r.overall_rating}/5 • ${r.status}`}
@@ -163,7 +172,7 @@ export default function PrincipalHrPerformanceScreen() {
               }
             />
           ))}
-        </SurfaceGroup>
+        </PrincipalSectionCard>
       )}
 
       <BottomSheet visible={createOpen} title="Submit Performance Review" onClose={() => setCreateOpen(false)}>
@@ -201,6 +210,6 @@ export default function PrincipalHrPerformanceScreen() {
           <AppButton label={t("Submit")} loading={saveM.isPending} onPress={() => saveM.mutate()} />
         </View>
       </BottomSheet>
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

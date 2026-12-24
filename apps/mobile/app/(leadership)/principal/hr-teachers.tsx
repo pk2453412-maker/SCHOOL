@@ -8,20 +8,23 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
   PermissionDeniedState,
   SearchInput,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -54,7 +57,7 @@ interface LeavePolicyRow {
 
 export default function PrincipalHrTeachersLeaveScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -115,32 +118,34 @@ export default function PrincipalHrTeachersLeaveScreen() {
 
   if (!caps.canViewEmployees && !caps.canViewLeaveApprovals) {
     return (
-      <AppScreen header={<AppHeader title={t("Teachers")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Teachers")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={teachersQ.isRefetching || leaveTypesQ.isRefetching}
       onRefresh={() => (tab === "TEACHERS" ? void teachersQ.refetch() : void leaveTypesQ.refetch())}
-      header={<AppHeader title="Teachers & Leave Policies" subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title="Teachers & Leave Policies" subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "TEACHERS", label: t("Teachers") },
-          { value: "LEAVE", label: t("Leave Policies") },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "TEACHERS", label: t("Teachers") },
+          { key: "LEAVE", label: t("Leave Policies") },
         ]}
       />
 
       {tab === "TEACHERS" ? (
         <View style={{ gap: spacing.md }}>
-          <SearchInput value={search} onChangeText={setSearch} placeholder="Search teacher name or code" />
+          <PrincipalCard>
+            <SearchInput value={search} onChangeText={setSearch} placeholder="Search teacher name or code" />
+          </PrincipalCard>
           <View style={{ flexDirection: "row", gap: spacing.xs }}>
             <View style={{ flex: 1 }}>
               <AppButton
@@ -171,13 +176,13 @@ export default function PrincipalHrTeachersLeaveScreen() {
           ) : teachers.length === 0 ? (
             <EmptyState title="No teachers found" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {teachers.map((tr, idx, arr) => (
                 <ListRow
                   key={tr.id}
                   title={tr.display_name ?? tr.fullName ?? "Teacher"}
                   subtitle={[tr.employee_code, tr.designation_name].filter(Boolean).join(" • ")}
-                  leading={<Users size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Users size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={<StatusIndicator label={tr.status ?? "ACTIVE"} tone="success" showIcon={false} />}
                   showChevron
                   showDivider={idx < arr.length - 1}
@@ -186,7 +191,7 @@ export default function PrincipalHrTeachersLeaveScreen() {
                   }
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : (
@@ -194,16 +199,16 @@ export default function PrincipalHrTeachersLeaveScreen() {
           <AppButton
             label="Review Pending Leave Requests"
             onPress={() => router.push("/(principal)/approvals" as never)}
-            icon={<CalendarOff size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+            icon={<CalendarOff size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
           />
 
-          <SectionHeader title="Configured Leave Types" />
+          <PrincipalSectionHeader title="Configured Leave Types" />
           {leaveTypesQ.isLoading ? (
             <ListSkeleton rows={4} />
           ) : leaveTypes.length === 0 ? (
             <EmptyState title="No leave types configured" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {leaveTypes.map((lt, idx, arr) => (
                 <ListRow
                   key={lt.id}
@@ -213,13 +218,13 @@ export default function PrincipalHrTeachersLeaveScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
           {leavePolicies.length > 0 ? (
             <View style={{ gap: spacing.xs }}>
-              <SectionHeader title="Leave Policies" />
-              <SurfaceGroup>
+              <PrincipalSectionHeader title="Leave Policies" />
+              <PrincipalSectionCard>
                 {leavePolicies.map((lp, idx, arr) => (
                   <ListRow
                     key={lp.id}
@@ -228,11 +233,11 @@ export default function PrincipalHrTeachersLeaveScreen() {
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
-              </SurfaceGroup>
+              </PrincipalSectionCard>
             </View>
           ) : null}
         </View>
       )}
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

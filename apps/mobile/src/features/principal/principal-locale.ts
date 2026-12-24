@@ -113,6 +113,15 @@ export const PRINCIPAL_HINDI: Record<string, string> = {
   "Run Report": "रिपोर्ट चलाएँ",
   "Export CSV": "सीएसवी निर्यात",
   "All caught up": "सब अद्यतित है",
+  "Fees Collected": "संग्रहित शुल्क",
+  "Pending Fees": "लंबित शुल्क",
+  "Collection Rate": "संग्रह दर",
+  "Today's Snapshot": "आज का सारांश",
+  "Executive Insights": "प्रमुख संकेतक",
+  "Recent Activities": "हाल की गतिविधियाँ",
+  "All Modules": "सभी मॉड्यूल",
+  "Teachers & Staff": "शिक्षक एवं कर्मचारी",
+  "Attendance Rate": "उपस्थिति दर",
 };
 
 export function usePrincipalLocale() {

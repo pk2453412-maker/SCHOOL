@@ -8,25 +8,27 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   BottomSheet,
-  ChartContainer,
   ConfirmationDialog,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalBarChart,
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -44,7 +46,7 @@ interface ReleaseRow {
 export default function PrincipalWebsiteCmsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
@@ -146,9 +148,9 @@ export default function PrincipalWebsiteCmsScreen() {
 
   if (!caps.canViewWebsite) {
     return (
-      <AppScreen header={<AppHeader title={t("Website & CMS")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Website & CMS")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -157,7 +159,7 @@ export default function PrincipalWebsiteCmsScreen() {
   const analyticsNums = Object.entries(analyticsQ.data ?? {}).filter(([, v]) => typeof v === "number");
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={cmsEventsQ.isRefetching || analyticsQ.isRefetching || releasesQ.isRefetching}
       onRefresh={() => {
         if (tab === "CMS") {
@@ -167,18 +169,18 @@ export default function PrincipalWebsiteCmsScreen() {
         if (tab === "ANALYTICS") void analyticsQ.refetch();
         if (tab === "VERSIONS") void releasesQ.refetch();
       }}
-      header={<AppHeader title={t("Website & CMS")} subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title={t("Website & CMS")} subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "CMS", label: "CMS" },
-          { value: "ANALYTICS", label: "Analytics" },
-          { value: "VERSIONS", label: "Versions" },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "CMS", label: "CMS" },
+          { key: "ANALYTICS", label: "Analytics" },
+          { key: "VERSIONS", label: "Versions" },
         ]}
       />
 
@@ -199,22 +201,22 @@ export default function PrincipalWebsiteCmsScreen() {
                   label="Add Public Event"
                   compact
                   onPress={() => setEventOpen(true)}
-                  icon={<Plus size={14} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+                  icon={<Plus size={14} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
                 />
               </View>
             ) : null}
           </View>
 
-          <SectionHeader title="Public CMS Notices" />
+          <PrincipalSectionHeader title="Public CMS Notices" />
           {(cmsNoticesQ.data ?? []).length === 0 ? (
             <EmptyState title="No CMS notices queued" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(cmsNoticesQ.data ?? []).slice(0, 15).map((nt, idx, arr) => (
                 <ListRow
                   key={nt.id}
                   title={nt.title}
-                  leading={<Globe size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Globe size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={
                     nt.status === "PENDING_REVIEW" && caps.canManageCmsContent ? (
                       <AppButton
@@ -234,14 +236,14 @@ export default function PrincipalWebsiteCmsScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader title="Public Events" />
+          <PrincipalSectionHeader title="Public Events" />
           {(cmsEventsQ.data ?? []).length === 0 ? (
             <EmptyState title="No public website events" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(cmsEventsQ.data ?? []).slice(0, 15).map((ev, idx, arr) => (
                 <ListRow
                   key={ev.id}
@@ -251,7 +253,7 @@ export default function PrincipalWebsiteCmsScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -267,15 +269,15 @@ export default function PrincipalWebsiteCmsScreen() {
           />
         ) : (
           <View style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {analyticsNums.map(([k, v]) => (
-                <View key={k} style={{ flexGrow: 1, flexBasis: "46%" }}>
-                  <MetricTile label={k.replace(/([A-Z])/g, " $1").trim()} value={String(v)} />
-                </View>
-              ))}
-            </View>
+            <PrincipalKpiStrip
+              items={analyticsNums.map(([k, v]) => ({
+                label: k.replace(/([A-Z])/g, " $1").trim(),
+                value: String(v),
+                tone: "accent",
+              }))}
+            />
             {analyticsNums.length > 0 ? (
-              <ChartContainer
+              <PrincipalBarChart
                 title="30-Day Website Traffic"
                 data={analyticsNums.slice(0, 6).map(([k, v]) => ({ label: k, value: Number(v) }))}
               />
@@ -290,7 +292,7 @@ export default function PrincipalWebsiteCmsScreen() {
             <AppButton
               label="Snapshot Candidate Release"
               onPress={() => setReleaseLabelOpen(true)}
-              icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+              icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
             />
           ) : null}
           {releasesQ.isLoading ? (
@@ -300,7 +302,7 @@ export default function PrincipalWebsiteCmsScreen() {
           ) : releases.length === 0 ? (
             <EmptyState title="No website release snapshots yet" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {releases.map((rel, idx, arr) => {
                 const isLive = publishedId === rel.id;
                 return (
@@ -326,7 +328,7 @@ export default function PrincipalWebsiteCmsScreen() {
                                   }),
                               })
                             }
-                            icon={<Rocket size={13} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+                            icon={<Rocket size={13} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
                           />
                         ) : (
                           <AppButton
@@ -355,7 +357,7 @@ export default function PrincipalWebsiteCmsScreen() {
                   />
                 );
               })}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
@@ -384,6 +386,6 @@ export default function PrincipalWebsiteCmsScreen() {
         onConfirm={() => execOpM.mutate()}
         onCancel={() => setConfirmOp(null)}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

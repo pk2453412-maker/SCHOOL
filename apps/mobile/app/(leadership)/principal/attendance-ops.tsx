@@ -9,25 +9,28 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   BottomSheet,
   ConfirmationDialog,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
-  MetricTile,
   PermissionDeniedState,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
-import { shareExportTextFile } from "@/features/principal/PrincipalUi";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalKpiStrip,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+  shareExportTextFile,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -66,7 +69,7 @@ interface ShiftRow {
 export default function PrincipalAttendanceOpsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -192,9 +195,9 @@ export default function PrincipalAttendanceOpsScreen() {
 
   if (!caps.canViewAttendance) {
     return (
-      <AppScreen header={<AppHeader title={t("Attendance")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Attendance")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
@@ -202,7 +205,7 @@ export default function PrincipalAttendanceOpsScreen() {
   const periods = periodsQ.data?.periods ?? [];
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={correctionsQ.isRefetching || policiesQ.isRefetching || dashQ.isRefetching}
       onRefresh={() => {
         if (tab === "CORRECTIONS") {
@@ -215,24 +218,24 @@ export default function PrincipalAttendanceOpsScreen() {
           void dashQ.refetch();
         }
       }}
-      header={<AppHeader title="Attendance Operations" subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title="Attendance Operations" subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "CORRECTIONS", label: t("Corrections & Locks") },
-          { value: "POLICIES", label: t("Policies & Shifts") },
-          { value: "REPORTS", label: t("Attendance Reports") },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "CORRECTIONS", label: t("Corrections & Locks") },
+          { key: "POLICIES", label: t("Policies & Shifts") },
+          { key: "REPORTS", label: t("Attendance Reports") },
         ]}
       />
 
       {tab === "CORRECTIONS" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Correction Queue" />
+          <PrincipalSectionHeader title="Correction Queue" />
           {correctionsQ.isLoading ? (
             <ListSkeleton rows={4} />
           ) : correctionsQ.isError ? (
@@ -244,7 +247,7 @@ export default function PrincipalAttendanceOpsScreen() {
           ) : corrections.length === 0 ? (
             <EmptyState title="No pending attendance corrections" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {corrections.map((c, idx, arr) => (
                 <ListRow
                   key={c.id}
@@ -293,30 +296,32 @@ export default function PrincipalAttendanceOpsScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader title="Monthly Period Finalization" />
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.xs }}>
-            <View style={{ flex: 1 }}>
-              <TextInputField label="Year-Month (YYYY-MM)" value={finalizeMonth} onChangeText={setFinalizeMonth} />
+          <PrincipalSectionHeader title="Monthly Period Finalization" />
+          <PrincipalCard>
+            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.xs }}>
+              <View style={{ flex: 1 }}>
+                <TextInputField label="Year-Month (YYYY-MM)" value={finalizeMonth} onChangeText={setFinalizeMonth} />
+              </View>
+              {caps.canFinalizeAttendance ? (
+                <AppButton
+                  label="Finalize"
+                  compact
+                  onPress={() =>
+                    setConfirmAction({
+                      kind: "FINALIZE",
+                      label: `Finalize attendance period ${finalizeMonth}?`,
+                    })
+                  }
+                  icon={<Lock size={14} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+                />
+              ) : null}
             </View>
-            {caps.canFinalizeAttendance ? (
-              <AppButton
-                label="Finalize"
-                compact
-                onPress={() =>
-                  setConfirmAction({
-                    kind: "FINALIZE",
-                    label: `Finalize attendance period ${finalizeMonth}?`,
-                  })
-                }
-                icon={<Lock size={14} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
-              />
-            ) : null}
-          </View>
+          </PrincipalCard>
           {periods.length > 0 ? (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {periods.map((p, idx, arr) => (
                 <ListRow
                   key={p.id}
@@ -344,32 +349,32 @@ export default function PrincipalAttendanceOpsScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           ) : null}
         </View>
       ) : null}
 
       {tab === "POLICIES" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Attendance Policies" />
+          <PrincipalSectionHeader title="Attendance Policies" />
           {(policiesQ.data?.policies ?? []).length === 0 ? (
             <EmptyState title="No custom attendance policies" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(policiesQ.data?.policies ?? []).map((p, idx, arr) => (
                 <ListRow
                   key={p.id}
                   title={p.name}
                   subtitle={p.graceMinutes !== undefined ? `Grace window: ${p.graceMinutes} min` : undefined}
-                  leading={<ShieldCheck size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<ShieldCheck size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={p.isDefault ? <StatusIndicator label="Default" tone="success" showIcon={false} /> : undefined}
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
 
-          <SectionHeader
+          <PrincipalSectionHeader
             title="Shifts"
             actionLabel={caps.canManageAttendancePolicies ? "Add Shift" : undefined}
             onActionPress={caps.canManageAttendancePolicies ? () => setShiftSheetOpen(true) : undefined}
@@ -377,7 +382,7 @@ export default function PrincipalAttendanceOpsScreen() {
           {(shiftsQ.data?.shifts ?? []).length === 0 ? (
             <EmptyState title="No shifts configured" />
           ) : (
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               {(shiftsQ.data?.shifts ?? []).map((sh, idx, arr) => (
                 <ListRow
                   key={sh.id}
@@ -386,43 +391,37 @@ export default function PrincipalAttendanceOpsScreen() {
                   showDivider={idx < arr.length - 1}
                 />
               ))}
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           )}
         </View>
       ) : null}
 
       {tab === "REPORTS" ? (
         <View style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-              <MetricTile
-                label="Students Present"
-                value={String(dashQ.data?.studentAttendance?.presentCount ?? 0)}
-                tone="success"
-              />
-            </View>
-            <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-              <MetricTile
-                label="Students Absent"
-                value={String(dashQ.data?.studentAttendance?.absentCount ?? 0)}
-                tone="warning"
-              />
-            </View>
-            <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-              <MetricTile
-                label="Staff Present"
-                value={String(dashQ.data?.staffAttendance?.presentCount ?? 0)}
-                tone="accent"
-              />
-            </View>
-            <View style={{ flexGrow: 1, flexBasis: "46%" }}>
-              <MetricTile
-                label="Incomplete Checkouts"
-                value={String(dashQ.data?.staffAttendance?.incompleteCheckoutCount ?? 0)}
-                tone="error"
-              />
-            </View>
-          </View>
+          <PrincipalKpiStrip
+            items={[
+              {
+                label: "Students Present",
+                value: String(dashQ.data?.studentAttendance?.presentCount ?? 0),
+                tone: "success",
+              },
+              {
+                label: "Students Absent",
+                value: String(dashQ.data?.studentAttendance?.absentCount ?? 0),
+                tone: "warning",
+              },
+              {
+                label: "Staff Present",
+                value: String(dashQ.data?.staffAttendance?.presentCount ?? 0),
+                tone: "accent",
+              },
+              {
+                label: "Incomplete Checkouts",
+                value: String(dashQ.data?.staffAttendance?.incompleteCheckoutCount ?? 0),
+                tone: "error",
+              },
+            ]}
+          />
           <AppButton
             label="Export & Share Attendance CSV"
             loading={exportCsvM.isPending}
@@ -440,7 +439,7 @@ export default function PrincipalAttendanceOpsScreen() {
             label={t("Create")}
             loading={createShiftM.isPending}
             onPress={() => createShiftM.mutate()}
-            icon={<Plus size={16} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+            icon={<Plus size={16} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
           />
         </View>
       </BottomSheet>
@@ -453,6 +452,6 @@ export default function PrincipalAttendanceOpsScreen() {
         onConfirm={() => confirmAction && decideM.mutate(confirmAction)}
         onCancel={() => setConfirmAction(null)}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

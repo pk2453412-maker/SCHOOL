@@ -3,28 +3,31 @@ import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, HelpCircle, LifeBuoy, Palette, ShieldCheck } from "lucide-react-native";
+import { clearPrivateMobileQueryCache } from "@/api/query-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   AppText,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
   SearchInput,
-  SectionHeader,
-  SegmentedControl,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
-import { clearPrivateMobileQueryCache } from "@/api/query-client";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalPillTabs,
+  PrincipalScreen,
+  PrincipalSectionCard,
+  PrincipalSectionHeader,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -52,7 +55,7 @@ const HELP_GUIDES = [
   {
     id: "g-4",
     title: "Running & Exporting School Reports",
-    summary: "Run built-in templates or build custom reports under More → Reports, then export CSV cleanly.",
+    summary: "Run built-in templates or build custom reports under Reports tab, then export CSV cleanly.",
     route: "/(principal)/reports",
   },
 ];
@@ -60,7 +63,7 @@ const HELP_GUIDES = [
 export default function PrincipalSchoolSettingsAndHelpScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -136,24 +139,24 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
   const currentBranchId = bootstrap?.branch.currentBranch?.id;
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={profileQ.isRefetching || branchesQ.isRefetching}
       onRefresh={() => {
         if (tab === "SETTINGS") void profileQ.refetch();
         if (tab === "BRANCHES") void branchesQ.refetch();
       }}
-      header={<AppHeader title={t("School Settings")} subtitle={t("Principal")} showBack />}
+      header={<PrincipalHeader title={t("School Settings")} subtitle={t("Principal")} showBack />}
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
 
-      <SegmentedControl
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "SETTINGS", label: "Profile & Regional" },
-          { value: "BRANCHES", label: t("Branches") },
-          { value: "HELP", label: t("Help Center") },
+      <PrincipalPillTabs
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "SETTINGS", label: "Profile & Regional" },
+          { key: "BRANCHES", label: t("Branches") },
+          { key: "HELP", label: t("Help Center") },
         ]}
       />
 
@@ -168,7 +171,7 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
           />
         ) : (
           <View style={{ gap: spacing.lg }}>
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               <ListRow
                 title={profileQ.data?.school?.name ?? bootstrap?.school.name ?? "School"}
                 subtitle={[
@@ -193,27 +196,29 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
                 showDivider={false}
                 trailing={(profileQ.data?.regional?.locale ?? bootstrap?.school.defaultLanguage ?? "en").toUpperCase()}
               />
-            </SurfaceGroup>
+            </PrincipalSectionCard>
 
             {canEditProfile ? (
-              <View style={{ gap: spacing.sm }}>
-                <SectionHeader title="Update Official Profile & Timezone" />
-                <TextInputField label="Official Email" value={officialEmail} onChangeText={setOfficialEmail} />
-                <TextInputField label="Phone" value={phone} onChangeText={setPhone} />
-                <TextInputField label="Timezone" value={timezone} onChangeText={setTimezone} />
-                <AppButton label={t("Save")} loading={saveProfileM.isPending} onPress={() => saveProfileM.mutate()} />
-              </View>
+              <PrincipalCard>
+                <View style={{ gap: spacing.sm }}>
+                  <PrincipalSectionHeader title="Update Official Profile & Timezone" />
+                  <TextInputField label="Official Email" value={officialEmail} onChangeText={setOfficialEmail} />
+                  <TextInputField label="Phone" value={phone} onChangeText={setPhone} />
+                  <TextInputField label="Timezone" value={timezone} onChangeText={setTimezone} />
+                  <AppButton label={t("Save")} loading={saveProfileM.isPending} onPress={() => saveProfileM.mutate()} />
+                </View>
+              </PrincipalCard>
             ) : (
-              <AppText variant="micro" tone="secondary">
+              <AppText variant="micro" color={colors.textMuted}>
                 School profile edits are restricted to School Admin update permissions; app language & theme can be customized in Account Preferences.
               </AppText>
             )}
 
-            <SurfaceGroup>
+            <PrincipalSectionCard>
               <ListRow
                 title="School Branding"
                 subtitle="School logo & public appearance"
-                leading={<Palette size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<Palette size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 showChevron
                 onPress={() => router.push("/(leadership)/branding" as never)}
               />
@@ -226,12 +231,12 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
               <ListRow
                 title={t("Security")}
                 subtitle="Active sessions & 2FA verification"
-                leading={<ShieldCheck size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<ShieldCheck size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 showChevron
                 showDivider={false}
                 onPress={() => router.push("/(shared)/security" as never)}
               />
-            </SurfaceGroup>
+            </PrincipalSectionCard>
           </View>
         )
       ) : null}
@@ -244,7 +249,7 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
         ) : (branchesQ.data?.branches ?? []).length === 0 ? (
           <EmptyState title="No branches configured" />
         ) : (
-          <SurfaceGroup>
+          <PrincipalSectionCard>
             {(branchesQ.data?.branches ?? []).map((br, idx, arr) => {
               const isCurrent = currentBranchId === br.id;
               return (
@@ -252,7 +257,7 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
                   key={br.id}
                   title={br.name}
                   subtitle={[br.code, br.city].filter(Boolean).join(" • ")}
-                  leading={<Building2 size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={<Building2 size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                   trailing={
                     isCurrent ? (
                       <StatusIndicator label="Current" tone="success" showIcon={false} />
@@ -272,26 +277,28 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
                 />
               );
             })}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
         )
       ) : null}
 
       {tab === "HELP" ? (
         <View style={{ gap: spacing.md }}>
-          <SearchInput value={helpSearch} onChangeText={setHelpSearch} placeholder="Search Principal guides" />
-          <SurfaceGroup>
+          <PrincipalCard>
+            <SearchInput value={helpSearch} onChangeText={setHelpSearch} placeholder="Search Principal guides" />
+          </PrincipalCard>
+          <PrincipalSectionCard>
             {helpItems.map((h, idx, arr) => (
               <ListRow
                 key={h.id}
                 title={h.title}
                 subtitle={h.summary}
-                leading={<HelpCircle size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={<HelpCircle size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
                 showChevron
                 showDivider={idx < arr.length - 1}
                 onPress={() => router.push(h.route as never)}
               />
             ))}
-          </SurfaceGroup>
+          </PrincipalSectionCard>
           <AppButton
             label="Raise Support Ticket"
             variant="secondary"
@@ -300,6 +307,6 @@ export default function PrincipalSchoolSettingsAndHelpScreen() {
           />
         </View>
       ) : null}
-    </AppScreen>
+    </PrincipalScreen>
   );
 }

@@ -8,8 +8,6 @@ import { LeadershipContextBar } from "@/components/navigation/LeadershipContextH
 import {
   ApiQueryErrorState,
   AppButton,
-  AppHeader,
-  AppScreen,
   BottomSheet,
   ConfirmationDialog,
   EmptyState,
@@ -20,11 +18,16 @@ import {
   PermissionDeniedState,
   SearchInput,
   StatusIndicator,
-  SurfaceGroup,
   TextInputField,
   Toast,
-  useAppTheme,
 } from "@/design-system";
+import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
+import {
+  PrincipalCard,
+  PrincipalHeader,
+  PrincipalScreen,
+  PrincipalSectionCard,
+} from "@/features/principal/PrincipalUi";
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -54,7 +57,7 @@ interface StudentPick {
 export default function PrincipalTransfersScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -142,17 +145,24 @@ export default function PrincipalTransfersScreen() {
 
   if (!caps.canViewStudents) {
     return (
-      <AppScreen header={<AppHeader title={t("Transfers & Withdrawals")} showBack />}>
+      <PrincipalScreen header={<PrincipalHeader title={t("Transfers & Withdrawals")} showBack />}>
         <PermissionDeniedState />
-      </AppScreen>
+      </PrincipalScreen>
     );
   }
 
   return (
-    <AppScreen
+    <PrincipalScreen
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
-      header={<AppHeader title={t("Transfers & Withdrawals")} subtitle={t("Principal")} showBack />}
+      header={
+        <PrincipalHeader
+          title={t("Transfers & Withdrawals")}
+          subtitle={t("Principal")}
+          badgeText={filtered.length > 0 ? String(filtered.length) : undefined}
+          showBack
+        />
+      }
     >
       <LeadershipContextBar />
       {toast ? <Toast message={toast.text} tone={toast.tone} onDismiss={() => setToast(null)} /> : null}
@@ -170,7 +180,9 @@ export default function PrincipalTransfersScreen() {
         ) : null}
       </View>
 
-      <SearchInput value={search} onChangeText={setSearch} placeholder="Search student or admission #" />
+      <PrincipalCard>
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Search student or admission #" />
+      </PrincipalCard>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
         {["ALL", "INTERNAL_BRANCH", "SCHOOL_LEAVING", "WITHDRAWAL"].map((st) => (
@@ -194,7 +206,7 @@ export default function PrincipalTransfersScreen() {
       ) : filtered.length === 0 ? (
         <EmptyState title="No transfer or withdrawal records" />
       ) : (
-        <SurfaceGroup>
+        <PrincipalSectionCard>
           {filtered.map((row, idx, arr) => (
             <ListRow
               key={row.id}
@@ -209,7 +221,7 @@ export default function PrincipalTransfersScreen() {
               ]
                 .filter(Boolean)
                 .join(" • ")}
-              leading={<ArrowRightLeft size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              leading={<ArrowRightLeft size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
               trailing={
                 <StatusIndicator
                   label={row.status}
@@ -224,7 +236,7 @@ export default function PrincipalTransfersScreen() {
               }
             />
           ))}
-        </SurfaceGroup>
+        </PrincipalSectionCard>
       )}
 
       <BottomSheet
@@ -282,6 +294,6 @@ export default function PrincipalTransfersScreen() {
         onConfirm={() => submitM.mutate()}
         onCancel={() => setConfirmOpen(false)}
       />
-    </AppScreen>
+    </PrincipalScreen>
   );
 }
