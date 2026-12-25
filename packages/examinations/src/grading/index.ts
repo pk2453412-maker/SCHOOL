@@ -7,6 +7,16 @@ export function validateGradingScaleBands(bands: readonly GradeBandDefinition[])
   if (bands.length < 2) {
     throw new Error("A grading scale must configure at least two grade bands");
   }
+  for (const band of bands) {
+    if (
+      !Number.isFinite(band.minScore) ||
+      !Number.isFinite(band.maxScore) ||
+      band.minScore < 0 ||
+      band.maxScore > 100
+    ) {
+      throw new RangeError(`Grade band ${band.gradeLabel} must use finite percentage bounds between 0 and 100`);
+    }
+  }
   const sorted = [...bands].sort((a, b) => a.minScore - b.minScore);
   for (let i = 0; i < sorted.length; i += 1) {
     const curr = sorted[i]!;
@@ -23,6 +33,9 @@ export function validateGradingScaleBands(bands: readonly GradeBandDefinition[])
         throw new Error(`Unintended gap detected between ${prev.gradeLabel} (${prev.maxScore}) and ${curr.gradeLabel} (${curr.minScore})`);
       }
     }
+  }
+  if (sorted[0]!.minScore !== 0 || sorted[sorted.length - 1]!.maxScore !== 100) {
+    throw new Error("Grading scale bands must cover the full percentage range from 0 to 100");
   }
 }
 

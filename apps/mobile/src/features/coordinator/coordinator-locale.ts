@@ -58,6 +58,8 @@ export const COORDINATOR_HINDI: Record<string, string> = {
   "Academic Analytics": "शैक्षणिक विश्लेषण",
   Reports: "रिपोर्ट",
   "Operational Reports": "संचालन रिपोर्ट",
+  Attendance: "उपस्थिति",
+  Approvals: "स्वीकृतियाँ",
   Tasks: "कार्य",
   Notifications: "सूचनाएँ",
   "My Workspace": "मेरा कार्यस्थल",

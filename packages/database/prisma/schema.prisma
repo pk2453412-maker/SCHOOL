@@ -5532,7 +5532,7 @@ model AdmissionConfiguration {
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-  @@unique([schoolId, academicSession])
+  @@index([schoolId, academicSession, branchId])
   @@map("admission_configurations")
 }
 

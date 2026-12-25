@@ -660,6 +660,46 @@ describe("Phase 09: Receptionist Digital Front Desk Mobile Workspace", () => {
     view.unmount();
   });
 
+  it("converts receptionist appointment input from the school timezone before sending it", async () => {
+    const appointmentPosts: unknown[] = [];
+    fetchStub.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/v1/mobile/dashboards/receptionist")) {
+        return makeOkJson({ timezone: "Asia/Kolkata", todayIso: "2026-12-23", hosts: [], appointments: [] });
+      }
+      if (url.includes("/api/v1/school/front-office/appointments") && init?.method === "POST") {
+        appointmentPosts.push(JSON.parse(String(init.body ?? "{}")));
+        return makeOkJson({ appointment: { id: "ap-local", status: "REQUESTED" } });
+      }
+      return makeOkJson({});
+    });
+
+    const view = renderWithProviders(<ReceptionistAppointmentsScreen />);
+    await waitFor(() => {
+      expect(view.getByRole("button", { name: "Book Appointment" })).toBeTruthy();
+    });
+    await act(async () => {
+      fireEvent.click(view.getAllByRole("button", { name: "Book Appointment" })[0]);
+    });
+    await waitFor(() => {
+      expect(view.getByLabelText("Scheduled Date & Time (YYYY-MM-DD HH:MM)")).toBeTruthy();
+    });
+    await act(async () => {
+      fireEvent.change(view.getByLabelText("Visitor Name"), { target: { value: "Synthetic Parent" } });
+      fireEvent.change(view.getByLabelText("Purpose"), { target: { value: "Admission discussion" } });
+      fireEvent.change(view.getByLabelText("Scheduled Date & Time (YYYY-MM-DD HH:MM)"), {
+        target: { value: "2026-12-23 11:30" },
+      });
+      fireEvent.click(view.getAllByRole("button", { name: "Book Appointment" }).at(-1)!);
+    });
+    await waitFor(() => expect(appointmentPosts).toHaveLength(1));
+    expect(appointmentPosts[0]).toMatchObject({
+      visitorName: "Synthetic Parent",
+      scheduledAt: "2026-12-23T06:00:00.000Z",
+    });
+    view.unmount();
+  });
+
   it("7. Enforces Early Departure safety: blocks revoked/same-user release & confirms verified physical release", async () => {
     const releases: unknown[] = [];
     fetchStub.mockImplementation(async (input, init) => {

@@ -15,11 +15,7 @@ import {
   Users,
   WifiOff,
 } from "lucide-react-native";
-import {
-  AppScreen,
-  ScreenHeader,
-  useAppTheme,
-} from "@/design-system";
+import { AppScreen, ScreenHeader, useAppTheme } from "@/design-system";
 import { AppText, Badge, Button, Card } from "./DriverUiAdapters";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
@@ -27,6 +23,8 @@ import { useOfflineQueueStore } from "@/stores/offline.store";
 import { usePreferencesStore } from "@/stores/preferences.store";
 import { hasActiveDriverTrip, type DriverWorkspaceData } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
+import { useDriverLocationIsLive } from "./DriverLocationSharing";
+import { isDriverTripLocationActive } from "./driver-location-state";
 
 export type DriverTabKey = "home" | "route" | "trip" | "students" | "more";
 
@@ -36,7 +34,6 @@ interface DriverShellProps {
   subtitle?: string;
   data?: DriverWorkspaceData;
   isOffline?: boolean;
-  gpsActive?: boolean;
   onRefresh?: () => void;
   refreshing?: boolean;
   parkedConfirmed?: boolean;
@@ -52,7 +49,6 @@ export function DriverShell({
   subtitle,
   data,
   isOffline = false,
-  gpsActive = false,
   onRefresh,
   refreshing = false,
   parkedConfirmed,
@@ -69,18 +65,26 @@ export function DriverShell({
   const allOperations = useOfflineQueueStore((s) => s.operations);
   const queuedCount = useMemo(
     () =>
-      allOperations.filter((op) => (!schoolId || op.schoolId === schoolId) && op.status !== "CONFLICT").length,
+      allOperations.filter(
+        (op) => (!schoolId || op.schoolId === schoolId) && op.status !== "CONFLICT",
+      ).length,
     [allOperations, schoolId],
   );
   const conflictCount = useMemo(
     () =>
-      allOperations.filter((op) => (!schoolId || op.schoolId === schoolId) && op.status === "CONFLICT").length,
+      allOperations.filter(
+        (op) => (!schoolId || op.schoolId === schoolId) && op.status === "CONFLICT",
+      ).length,
     [allOperations, schoolId],
   );
 
   const profile = data?.driverProfile;
   const unreadNotifs = data?.notifications?.filter((n) => !n.readAt).length ?? 0;
   const activeTrip = hasActiveDriverTrip(data);
+  const activeTripId = data?.trips.find((trip) =>
+    isDriverTripLocationActive(trip.status, trip.actualDepartAt),
+  )?.id;
+  const gpsActive = useDriverLocationIsLive(activeTripId);
   const dateLabel = new Intl.DateTimeFormat(deviceLocaleTag, {
     weekday: "short",
     day: "2-digit",
@@ -96,7 +100,12 @@ export function DriverShell({
     { key: "home", label: strings.tabs.home, route: "/(roles)/driver", Icon: Briefcase },
     { key: "route", label: strings.tabs.route, route: "/(roles)/driver-route", Icon: Navigation },
     { key: "trip", label: strings.tabs.trip, route: "/(roles)/driver-trip", Icon: ClipboardCheck },
-    { key: "students", label: strings.tabs.students, route: "/(roles)/driver-students", Icon: Users },
+    {
+      key: "students",
+      label: strings.tabs.students,
+      route: "/(roles)/driver-students",
+      Icon: Users,
+    },
     { key: "more", label: strings.tabs.more, route: "/(roles)/driver-more", Icon: MoreHorizontal },
   ];
 
@@ -108,9 +117,7 @@ export function DriverShell({
         title={title ?? profile?.schoolName ?? strings.home.title}
         subtitle={
           subtitle ??
-          (profile
-            ? `${profile.displayName} (${profile.employeeCode}) • ${dateLabel}`
-            : dateLabel)
+          (profile ? `${profile.displayName} (${profile.employeeCode}) • ${dateLabel}` : dateLabel)
         }
         onBack={showBack ? () => router.back() : undefined}
         rightAction={
@@ -201,14 +208,9 @@ export function DriverShell({
           tone={gpsActive ? "success" : activeTrip ? "warning" : "neutral"}
         />
         {isOffline || queuedCount > 0 ? (
-          <Badge
-            label={`${strings.common.offline} (${queuedCount})`}
-            tone="warning"
-          />
+          <Badge label={`${strings.common.offline} (${queuedCount})`} tone="warning" />
         ) : null}
-        {conflictCount > 0 ? (
-          <Badge label={`Review Sync (${conflictCount})`} tone="error" />
-        ) : null}
+        {conflictCount > 0 ? <Badge label={`Review Sync (${conflictCount})`} tone="error" /> : null}
         {activeTrip ? (
           <Pressable
             accessibilityRole="button"
@@ -303,10 +305,16 @@ export function DriverShell({
             <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
               <WifiOff size={18} color={colors.warningText} />
               <AppText variant="bodySmall" style={{ flex: 1 }}>
-                {strings.common.offline} — recorded scans and stop check-ins will queue securely on this device.
+                {strings.common.offline} — recorded scans and stop check-ins will queue securely on
+                this device.
               </AppText>
               {onRefresh ? (
-                <Button label={refreshing ? "..." : strings.common.refresh} size="sm" variant="ghost" onPress={onRefresh} />
+                <Button
+                  label={refreshing ? "..." : strings.common.refresh}
+                  size="sm"
+                  variant="ghost"
+                  onPress={onRefresh}
+                />
               ) : null}
             </View>
           </Card>
@@ -348,10 +356,7 @@ export function DriverShell({
                 gap: 2,
               }}
             >
-              <IconComponent
-                size={20}
-                color={selected ? colors.accent : colors.textMuted}
-              />
+              <IconComponent size={20} color={selected ? colors.accent : colors.textMuted} />
               <AppText
                 variant="labelSmall"
                 weight={selected ? "700" : "500"}

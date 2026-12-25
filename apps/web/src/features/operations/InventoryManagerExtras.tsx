@@ -84,7 +84,8 @@ export function InventoryManagerExtras() {
         setStatusMessage("Inventory record saved.");
         await reloadData();
       } else {
-        setStatusMessage("Unable to save inventory record.");
+        const err = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setStatusMessage(err.error?.message ?? "Unable to save inventory record.");
       }
     } finally {
       setBusy(false);
@@ -93,6 +94,7 @@ export function InventoryManagerExtras() {
 
   async function transition(rec: InventoryExtraRecord, action: "APPROVE" | "RESOLVE" | "REJECT") {
     setBusy(true);
+    setStatusMessage("");
     try {
       const res = await fetch("/api/v1/school/inventory/workspace", {
         method: "PATCH",
@@ -111,6 +113,9 @@ export function InventoryManagerExtras() {
       if (res.ok) {
         setStatusMessage(`Updated ${rec.title} (${action}).`);
         await reloadData();
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setStatusMessage(err.error?.message ?? `Unable to update ${rec.title}.`);
       }
     } finally {
       setBusy(false);

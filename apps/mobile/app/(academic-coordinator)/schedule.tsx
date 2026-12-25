@@ -23,6 +23,8 @@ import {
 } from "@/design-system";
 import {
   classifyScheduleSlots,
+  getSchoolMinutesOfDay,
+  getSchoolTodayIso,
   type CoordinatorDailySlot,
 } from "@/features/coordinator/coordinator-api";
 import { useCoordinatorLocale } from "@/features/coordinator/coordinator-locale";
@@ -46,7 +48,8 @@ export default function AcademicCoordinatorScheduleScreen() {
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const caps = useMobileCapabilities();
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const schoolTz = bootstrap?.school.timezone;
+  const todayIso = getSchoolTodayIso(schoolTz);
   const tomorrowIso = shiftIsoDate(todayIso, 1);
 
   const [dateIso, setDateIso] = useState(todayIso);
@@ -76,7 +79,7 @@ export default function AcademicCoordinatorScheduleScreen() {
     return allSlots.filter((s) => s.class_name === classFilter);
   }, [allSlots, classFilter]);
 
-  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const nowMin = getSchoolMinutesOfDay(schoolTz);
   const buckets =
     dateIso === todayIso
       ? classifyScheduleSlots(filtered, nowMin)

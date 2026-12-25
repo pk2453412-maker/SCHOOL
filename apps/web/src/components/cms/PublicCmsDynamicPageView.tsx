@@ -142,7 +142,9 @@ export function PublicCmsDynamicPageView({
             <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm space-y-2">
               <h2 className="text-lg font-bold">
                 Admissions ({String(cms.admissionConfig.academic_session ?? "")}) —{" "}
-                {cms.admissionConfig.is_open ? "Open" : "Currently Closed"}
+                {cms.admissionConfig.is_open === true && cms.admissionConfig.within_window === true
+                  ? "Open"
+                  : "Currently Closed"}
               </h2>
               {cms.admissionConfig.eligibility_summary ? (
                 <p className="text-slate-600">{String(cms.admissionConfig.eligibility_summary)}</p>
@@ -171,14 +173,27 @@ export function PublicCmsDynamicPageView({
     if (type === "online-application") {
       const classes = Array.isArray(cms.admissionConfig?.available_classes) && cms.admissionConfig!.available_classes.length > 0
         ? (cms.admissionConfig!.available_classes as string[])
-        : undefined;
+        : [];
+      const admissionOpen = cms.admissionConfig?.is_open === true && cms.admissionConfig?.within_window === true;
+      const academicSession = cms.admissionConfig?.academic_session
+        ? String(cms.admissionConfig.academic_session)
+        : null;
+      const branchId = cms.admissionConfig?.branch_id ? String(cms.admissionConfig.branch_id) : null;
       return (
         <section className="mx-auto max-w-4xl px-4 py-10 space-y-8">
-          <AdmissionApplicationWizard
-            schoolName={resolvedSchool.schoolName}
-            academicSession={cms.admissionConfig?.academic_session ? String(cms.admissionConfig.academic_session) : "2027-2028"}
-            availableClasses={classes}
-          />
+          {admissionOpen && academicSession && classes.length > 0 ? (
+            <AdmissionApplicationWizard
+              schoolName={resolvedSchool.schoolName}
+              academicSession={academicSession}
+              availableClasses={classes}
+              preferredBranchId={branchId}
+            />
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
+              <h2 className="font-semibold">Online applications are currently closed</h2>
+              <p className="mt-1">Please contact the school for the next admission session or application dates.</p>
+            </div>
+          )}
           <ApplicationStatusTracker />
         </section>
       );

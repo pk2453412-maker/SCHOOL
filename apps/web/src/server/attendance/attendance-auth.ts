@@ -38,6 +38,27 @@ export class AttendanceServiceError extends Error {
   }
 }
 
+export function getCurrentSchoolDateIso(timeZone: string, now = new Date()): string {
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+  } catch {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: "UTC",
+    });
+  }
+  const parts = new Map(formatter.formatToParts(now).map((part) => [part.type, part.value]));
+  return `${parts.get("year")}-${parts.get("month")}-${parts.get("day")}`;
+}
+
 export interface AttendanceTransactionScope {
   actor: VerifiedSchoolActor;
   workspace: SchoolWorkspaceContext;

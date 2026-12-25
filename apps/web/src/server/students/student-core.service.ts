@@ -471,12 +471,13 @@ export async function getStudentProfile(studentId: string) {
       ? {
           nationality: profileRow.nationality ?? null,
           mother_tongue: profileRow.mother_tongue ?? null,
-          notes: profileRow.notes ?? null,
+          notes: canViewSensitive ? (profileRow.notes ?? null) : null,
           blood_group: canViewSensitive ? (profileRow.blood_group ?? null) : null,
           medical_alert_summary: canViewSensitive
             ? (profileRow.medical_alert_summary ?? null)
             : null,
           allergies_summary: canViewSensitive ? (profileRow.allergies_summary ?? null) : null,
+          dietary_notes: canViewSensitive ? (profileRow.dietary_notes ?? null) : null,
         }
       : null;
 
@@ -569,19 +570,43 @@ export async function updateStudentMasterRecord(studentId: string, rawInput: unk
     `;
 
     if (
+      (input.medicalAlertSummary !== undefined ||
+        input.allergiesSummary !== undefined ||
+        input.dietaryNotes !== undefined) &&
+      !scope.permissions.has("students.view_sensitive")
+    ) {
+      throw new StudentServiceError(
+        "Updating sensitive student medical alerts or allergy notes requires students.view_sensitive permission.",
+        403,
+        "SENSITIVE_HEALTH_UPDATE_FORBIDDEN",
+      );
+    }
+
+    if (
       input.bloodGroup !== undefined ||
+      input.medicalAlertSummary !== undefined ||
+      input.allergiesSummary !== undefined ||
+      input.dietaryNotes !== undefined ||
       input.nationality !== undefined ||
       input.languagesSpoken !== undefined
     ) {
       await tx.$executeRaw`
-        INSERT INTO "student_profiles" ("id", "school_id", "student_id", "blood_group", "nationality", "mother_tongue")
+        INSERT INTO "student_profiles" (
+          "id", "school_id", "student_id", "blood_group", "medical_alert_summary",
+          "allergies_summary", "dietary_notes", "nationality", "mother_tongue"
+        )
         VALUES (
           ${randomUUID()}::uuid, ${scope.schoolId}::uuid, ${studentId}::uuid,
-          ${input.bloodGroup ?? null}, ${input.nationality ?? null}, ${input.languagesSpoken?.[0] ?? null}
+          ${input.bloodGroup ?? null}, ${input.medicalAlertSummary ?? null},
+          ${input.allergiesSummary ?? null}, ${input.dietaryNotes ?? null},
+          ${input.nationality ?? null}, ${input.languagesSpoken?.[0] ?? null}
         )
         ON CONFLICT ("school_id", "student_id")
         DO UPDATE SET
           "blood_group" = COALESCE(${input.bloodGroup ?? null}, "student_profiles"."blood_group"),
+          "medical_alert_summary" = COALESCE(${input.medicalAlertSummary ?? null}, "student_profiles"."medical_alert_summary"),
+          "allergies_summary" = COALESCE(${input.allergiesSummary ?? null}, "student_profiles"."allergies_summary"),
+          "dietary_notes" = COALESCE(${input.dietaryNotes ?? null}, "student_profiles"."dietary_notes"),
           "nationality" = COALESCE(${input.nationality ?? null}, "student_profiles"."nationality"),
           "mother_tongue" = COALESCE(${input.languagesSpoken?.[0] ?? null}, "student_profiles"."mother_tongue"),
           "updated_at" = CURRENT_TIMESTAMP

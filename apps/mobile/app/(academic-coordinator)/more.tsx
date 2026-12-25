@@ -132,6 +132,30 @@ export default function AcademicCoordinatorMoreScreen() {
               onPress={() => router.push("/(academic-coordinator)/reports" as never)}
             />
           ) : null}
+          {caps.canViewAttendance ? (
+            <ListRow
+              title={t("Attendance")}
+              leading={<Users size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/attendance" as never)}
+            />
+          ) : null}
+          {caps.canViewApprovals || caps.canViewLeaveApprovals ? (
+            <ListRow
+              title={t("Approvals")}
+              leading={<CheckSquare size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/approvals" as never)}
+            />
+          ) : null}
+          {caps.canViewTasks ? (
+            <ListRow
+              title={t("Tasks")}
+              leading={<FileText size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(leadership)/principal/tasks" as never)}
+            />
+          ) : null}
           <ListRow
             title={t("Notifications")}
             leading={<Bell size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}

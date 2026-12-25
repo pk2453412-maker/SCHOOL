@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => {
     tx: {
       $queryRaw: vi.fn(),
       $executeRaw: vi.fn(),
+      hostel: model(),
+      studentEnrollment: model(),
       hostelAllocation: model(),
       hostelWorkspaceRecord: model(),
       hostelWorkspaceEvent: model(),
@@ -40,12 +42,14 @@ const mocks = vi.hoisted(() => {
     },
   };
 });
+vi.mock("server-only", () => ({}));
 vi.mock("../../packages/database/src/audit/audit-service", () => ({ writeAuditEvent: vi.fn() }));
 vi.mock("../../packages/permissions/src/server/authorization.service", () => ({
   authorizeSchoolPermissionInTransaction: mocks.authorization,
 }));
 vi.mock("../../packages/permissions/src/server/index", () => ({
   authorizeSchoolPermissionInTransaction: mocks.authorization,
+  getEffectiveSchoolAuthorizationSummaryInTransaction: vi.fn(),
 }));
 vi.mock("../../apps/web/src/server/operations/hostel-notifications", () => ({
   queueHostelInAppNotice: vi.fn().mockResolvedValue(0),
@@ -53,6 +57,7 @@ vi.mock("../../apps/web/src/server/operations/hostel-notifications", () => ({
 vi.mock("@arclivo/database/audit", () => ({ writeAuditEvent: vi.fn() }));
 vi.mock("@arclivo/permissions/server", () => ({
   authorizeSchoolPermissionInTransaction: mocks.authorization,
+  getEffectiveSchoolAuthorizationSummaryInTransaction: vi.fn(),
 }));
 vi.mock("../../apps/web/src/server/operations/hostel-access", () => ({
   assertHostelAccess: mocks.access,
@@ -69,9 +74,11 @@ vi.mock("../../apps/web/src/server/operations/operations-auth", () => ({
       super(message);
     }
   },
+  assertOperationsBranchAccess: vi.fn(),
   lockOperationsIdempotencyKey: vi.fn(),
   runOperationsTransaction: vi.fn((_key, fn) => fn(mocks.tx, mocks.scope)),
 }));
+import { allocateHostelBed } from "../../apps/web/src/server/operations/hostel.service";
 import {
   createHostelWorkspaceRecord,
   updateHostelWorkspaceRecord,
@@ -367,5 +374,27 @@ describe("Phase 12 server workflow safeguards", () => {
     });
     expect(mocks.tx.hostelWorkspaceRecord.findMany).toHaveBeenCalledTimes(1);
     expect(mocks.tx.hostelWorkspaceRecord.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks bed allocation for UNDER_MAINTENANCE and OUT_OF_SERVICE database bed statuses", async () => {
+    for (const status of ["UNDER_MAINTENANCE", "OUT_OF_SERVICE", "RESERVED"]) {
+      mocks.tx.hostelAllocation.findFirst.mockResolvedValueOnce(null);
+      mocks.tx.hostelBed.findFirst.mockResolvedValueOnce({
+        id: recordId,
+        branchId: mocks.scope.branchId,
+        roomId,
+        status,
+      });
+      await expect(
+        allocateHostelBed({
+          studentId: recordId,
+          bedId: recordId,
+          academicSessionId: "99999999-9999-4999-8999-999999999999",
+          effectiveFrom: "2026-04-01",
+          idempotencyKey: `alloc-${status}-1`,
+        }),
+      ).rejects.toThrow("unavailable or reserved");
+      expect(mocks.tx.hostelAllocation.create).not.toHaveBeenCalled();
+    }
   });
 });

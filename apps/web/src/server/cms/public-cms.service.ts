@@ -130,9 +130,21 @@ export async function loadPublicCmsContextForSchool(
           ORDER BY "display_order" ASC LIMIT 20
         `,
         tx.$queryRaw<Array<Record<string, unknown>>>`
-          SELECT * FROM "admission_configurations"
-          WHERE "school_id" = ${schoolId}::uuid
-          ORDER BY "updated_at" DESC LIMIT 1
+          SELECT ac.*,
+            ((CURRENT_TIMESTAMP AT TIME ZONE s."default_timezone")::date >= COALESCE(ac."opens_on", '-infinity'::date)
+              AND (CURRENT_TIMESTAMP AT TIME ZONE s."default_timezone")::date <= COALESCE(ac."closes_on", 'infinity'::date)) AS "within_window"
+          FROM "admission_configurations" ac
+          JOIN "schools" s ON s."id" = ac."school_id"
+          WHERE ac."school_id" = ${schoolId}::uuid
+            AND (
+              ac."branch_id" IS NULL OR (
+                SELECT COUNT(*) FROM "admission_configurations" scoped
+                WHERE scoped."school_id" = ac."school_id"
+                  AND scoped."academic_session" = ac."academic_session"
+                  AND scoped."branch_id" IS NOT NULL
+              ) = 1
+            )
+          ORDER BY CASE WHEN ac."branch_id" IS NULL THEN 0 ELSE 1 END, ac."updated_at" DESC LIMIT 1
         `,
         tx.$queryRaw<Array<Record<string, unknown>>>`
           SELECT * FROM "public_fee_information"

@@ -112,6 +112,9 @@ export interface HrEmployeeAttendanceRow {
   isTeacher?: boolean;
   departmentName?: string | null;
   status: string;
+  firstCheckInAt?: string | null;
+  lastCheckOutAt?: string | null;
+  workedMinutes?: number;
   checkInTime?: string | null;
   checkOutTime?: string | null;
   lateMinutes?: number;
@@ -120,7 +123,17 @@ export interface HrEmployeeAttendanceRow {
 
 export interface HrEmployeeAttendancePayload {
   attendanceDate: string;
+  page?: number;
+  pageSize?: number;
   totalEmployees: number;
+  summary?: {
+    presentCount: number;
+    lateCount: number;
+    absentCount: number;
+    leaveCount: number;
+    notMarkedCount: number;
+    incompleteCheckoutCount: number;
+  };
   incompleteCheckoutCount: number;
   rows: HrEmployeeAttendanceRow[];
 }
@@ -345,17 +358,54 @@ export function useHrAttendanceDashboard(dateIso: string, enabled = true) {
   });
 }
 
-export function useHrEmployeeAttendance(dateIso: string, enabled = true) {
+export function useHrEmployeeAttendance(
+  dateIso: string,
+  page = 0,
+  pageSize = 50,
+  enabled = true,
+) {
   const { schoolId, branchId, epoch } = useHrScopeKey();
   return useQuery({
-    queryKey: ["hr-att-employees", schoolId, branchId, dateIso, epoch],
+    queryKey: ["hr-att-employees", schoolId, branchId, dateIso, page, pageSize, epoch],
     enabled,
     queryFn: ({ signal }) =>
       mobileApi.get<HrEmployeeAttendancePayload>(
-        buildQueryPath("/api/v1/school/attendance/employees", { date: dateIso }),
+        buildQueryPath("/api/v1/school/attendance/employees", {
+          date: dateIso,
+          page,
+          pageSize,
+        }),
         { signal },
       ),
   });
+}
+
+export function formatIsoTimeInTimeZone(
+  value: string | null | undefined,
+  timeZone?: string | null,
+): string | null {
+  if (!value) return null;
+  if (/^\d{2}:\d{2}/.test(value)) return value.slice(0, 5);
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const options: Intl.DateTimeFormatOptions = {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  };
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat(
+      "en-GB",
+      timeZone ? { ...options, timeZone } : options,
+    );
+  } catch {
+    formatter = new Intl.DateTimeFormat("en-GB", options);
+  }
+  const parts = new Map(formatter.formatToParts(date).map((part) => [part.type, part.value]));
+  const hour = parts.get("hour");
+  const minute = parts.get("minute");
+  return hour && minute ? hour + ":" + minute : null;
 }
 
 export function useHrShifts(enabled = true) {
@@ -467,6 +517,30 @@ export function useHrAssets(enabled = true) {
     queryFn: ({ signal }) =>
       mobileApi.get<{ assets: HrAssetItem[] }>("/api/v1/school/assets?limit=60", { signal }),
   });
+}
+
+export function getIsoCalendarDateInTimeZone(date: Date, timeZone?: string | null): string {
+  const options: Intl.DateTimeFormatOptions = {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  };
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat(
+      "en-CA",
+      timeZone ? { ...options, timeZone } : options,
+    );
+  } catch {
+    formatter = new Intl.DateTimeFormat("en-CA", options);
+  }
+
+  const parts = new Map(formatter.formatToParts(date).map((part) => [part.type, part.value]));
+  const year = parts.get("year");
+  const month = parts.get("month");
+  const day = parts.get("day");
+  if (!year || !month || !day) return date.toISOString().slice(0, 10);
+  return `${year}-${month}-${day}`;
 }
 
 export function formatLeaveDays(hundredths?: number | null): string {

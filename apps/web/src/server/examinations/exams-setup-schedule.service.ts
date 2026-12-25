@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   allocateExaminationSeating,
   assertValidExamLifecycleTransition,
+  countCandidatesInScheduleScope,
   createAdmitCardQrHash,
   createTermSchema,
   createExamTypeSchema,
@@ -581,8 +582,11 @@ export async function saveExaminationScheduleDraft(examinationId: string, rawInp
       assertExaminationBranchAuthorized(scope, exam.branchId);
       await requireUnlockedExaminationSession(tx, scope.schoolId, exam.academicSessionId);
 
-      // Load configured holidays, exam rooms, and candidate counts for strict validation
-      const [holidays, rooms, candidateCountByExam, timetableEntries] = await Promise.all([
+      // Load configured holidays, candidate scopes, and active schedules for strict validation
+      const classIds = [...new Set(input.entries.map((entry) => entry.academicClassId))];
+      const sectionIds = [...new Set(input.entries.flatMap((entry) => entry.classSectionId ? [entry.classSectionId] : []))];
+      const examinationSubjectIds = [...new Set(input.entries.map((entry) => entry.examinationSubjectId))];
+      const [holidays, rooms, candidateRoster, academicClasses, classSections, configuredSubjects, timetableEntries, existingPublishedSchedules] = await Promise.all([
         tx.academicHoliday.findMany({
           where: {
             schoolId: scope.schoolId,
@@ -596,10 +600,31 @@ export async function saveExaminationScheduleDraft(examinationId: string, rawInp
           where: { schoolId: scope.schoolId, branchId: exam.branchId, isAvailableForExam: true },
           include: { classroom: { select: { name: true } } },
         }),
-        tx.examinationCandidate.groupBy({
-          by: ["examinationId"],
-          where: { schoolId: scope.schoolId, examinationId: exam.id },
-          _count: { _all: true },
+        tx.examinationCandidate.findMany({
+          where: { schoolId: scope.schoolId, examinationId: exam.id, seatRequired: true },
+          include: { studentEnrollment: { select: { className: true, sectionName: true } } },
+        }),
+        tx.academicClass.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            branchId: exam.branchId,
+            academicSessionId: exam.academicSessionId,
+            id: { in: classIds },
+          },
+          select: { id: true, name: true },
+        }),
+        tx.classSection.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            branchId: exam.branchId,
+            academicSessionId: exam.academicSessionId,
+            id: { in: sectionIds },
+          },
+          select: { id: true, academicClassId: true, name: true },
+        }),
+        tx.examinationSubject.findMany({
+          where: { schoolId: scope.schoolId, examinationId: exam.id, id: { in: examinationSubjectIds } },
+          select: { id: true, academicClassId: true, subjectId: true },
         }),
         tx.timetableEntry.findMany({
           where: {
@@ -610,6 +635,26 @@ export async function saveExaminationScheduleDraft(examinationId: string, rawInp
           select: {
             academicClassId: true,
             weekday: true,
+            startMinute: true,
+            endMinute: true,
+          },
+        }),
+        tx.examinationSchedule.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            branchId: exam.branchId,
+            examinationId: { not: exam.id },
+            examDate: { gte: exam.startDate, lte: exam.endDate },
+            scheduleVersion: { is: { status: { in: ["APPROVED", "PUBLISHED"] } } },
+          },
+          select: {
+            id: true,
+            examinationSubjectId: true,
+            academicClassId: true,
+            classSectionId: true,
+            subjectId: true,
+            examinationRoomId: true,
+            examDate: true,
             startMinute: true,
             endMinute: true,
           },
@@ -633,7 +678,44 @@ export async function saveExaminationScheduleDraft(examinationId: string, rawInp
         ]),
       );
 
-      const candidateCount = candidateCountByExam[0]?._count._all ?? 0;
+      const classById = new Map(academicClasses.map((item) => [item.id, item]));
+      const sectionById = new Map(classSections.map((item) => [item.id, item]));
+      const subjectById = new Map(configuredSubjects.map((item) => [item.id, item]));
+      for (const entry of input.entries) {
+        if (!classById.has(entry.academicClassId)) {
+          throw new ExaminationsServiceError(
+            "Schedule includes a class outside this examination branch/session.",
+            400,
+            "INVALID_SCHEDULE_CLASS",
+          );
+        }
+        if (entry.classSectionId) {
+          const section = sectionById.get(entry.classSectionId);
+          if (!section || section.academicClassId !== entry.academicClassId) {
+            throw new ExaminationsServiceError(
+              "Schedule includes a section outside its selected class, branch, or session.",
+              400,
+              "INVALID_SCHEDULE_SECTION",
+            );
+          }
+        }
+        const configuredSubject = subjectById.get(entry.examinationSubjectId);
+        if (
+          !configuredSubject ||
+          configuredSubject.academicClassId !== entry.academicClassId ||
+          configuredSubject.subjectId !== entry.subjectId
+        ) {
+          throw new ExaminationsServiceError(
+            "Schedule subject must match a subject configured for this examination and class.",
+            400,
+            "INVALID_SCHEDULE_SUBJECT",
+          );
+        }
+      }
+      const candidateScopes = candidateRoster.map((candidate) => ({
+        className: candidate.studentEnrollment.className,
+        sectionName: candidate.studentEnrollment.sectionName,
+      }));
 
       // Expand regular weekday timetable overlaps cleanly onto the scheduled exam dates
       const blockedIntervals: Array<{
@@ -666,12 +748,27 @@ export async function saveExaminationScheduleDraft(examinationId: string, rawInp
           examDateIso: e.examDate,
           startMinute: e.startMinute,
           endMinute: e.endMinute,
-          candidateCount,
+          candidateCount: countCandidatesInScheduleScope(
+            candidateScopes,
+            classById.get(e.academicClassId)!.name,
+            e.classSectionId ? sectionById.get(e.classSectionId)!.name : null,
+          ),
         })),
         examStartDateIso: exam.startDate.toISOString().slice(0, 10),
         examEndDateIso: exam.endDate.toISOString().slice(0, 10),
         holidayDateIsos: holidayDates,
         roomsById,
+        existingEntries: existingPublishedSchedules.map((entry) => ({
+          id: entry.id,
+          examinationSubjectId: entry.examinationSubjectId,
+          academicClassId: entry.academicClassId,
+          classSectionId: entry.classSectionId,
+          subjectId: entry.subjectId,
+          examinationRoomId: entry.examinationRoomId,
+          examDateIso: entry.examDate.toISOString().slice(0, 10),
+          startMinute: entry.startMinute,
+          endMinute: entry.endMinute,
+        })),
         regularTimetableBlockedIntervals: blockedIntervals,
       });
 
@@ -805,6 +902,8 @@ export async function autoGenerateExaminationSchedule(examinationId: string, raw
           roomName: r.classroom.name,
           examCapacity: r.examCapacity,
         })),
+        examStartDateIso: exam.startDate.toISOString().slice(0, 10),
+        examEndDateIso: exam.endDate.toISOString().slice(0, 10),
         holidayDateIsos: holidayDates,
       });
 
@@ -839,6 +938,80 @@ export async function publishExaminationScheduleVersion(
           });
       if (!version) {
         throw new ExaminationsServiceError("No schedule draft exists to publish.", 404, "SCHEDULE_NOT_FOUND");
+      }
+
+      const [versionSchedules, existingPublishedSchedules] = await Promise.all([
+        tx.examinationSchedule.findMany({
+          where: { schoolId: scope.schoolId, examinationId: exam.id, scheduleVersionId: version.id },
+          select: {
+            id: true,
+            examinationSubjectId: true,
+            academicClassId: true,
+            classSectionId: true,
+            subjectId: true,
+            examinationRoomId: true,
+            examDate: true,
+            startMinute: true,
+            endMinute: true,
+          },
+        }),
+        tx.examinationSchedule.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            branchId: exam.branchId,
+            examinationId: { not: exam.id },
+            examDate: { gte: exam.startDate, lte: exam.endDate },
+            scheduleVersion: { is: { status: { in: ["APPROVED", "PUBLISHED"] } } },
+          },
+          select: {
+            id: true,
+            examinationSubjectId: true,
+            academicClassId: true,
+            classSectionId: true,
+            subjectId: true,
+            examinationRoomId: true,
+            examDate: true,
+            startMinute: true,
+            endMinute: true,
+          },
+        }),
+      ]);
+      if (versionSchedules.length === 0) {
+        throw new ExaminationsServiceError("An empty timetable cannot be published.", 409, "EMPTY_SCHEDULE");
+      }
+      const validation = validateExamScheduleEntries({
+        entries: versionSchedules.map((entry) => ({
+          id: entry.id,
+          examinationSubjectId: entry.examinationSubjectId,
+          academicClassId: entry.academicClassId,
+          classSectionId: entry.classSectionId,
+          subjectId: entry.subjectId,
+          examinationRoomId: entry.examinationRoomId,
+          examDateIso: entry.examDate.toISOString().slice(0, 10),
+          startMinute: entry.startMinute,
+          endMinute: entry.endMinute,
+        })),
+        examStartDateIso: exam.startDate.toISOString().slice(0, 10),
+        examEndDateIso: exam.endDate.toISOString().slice(0, 10),
+        existingEntries: existingPublishedSchedules.map((entry) => ({
+          id: entry.id,
+          examinationSubjectId: entry.examinationSubjectId,
+          academicClassId: entry.academicClassId,
+          classSectionId: entry.classSectionId,
+          subjectId: entry.subjectId,
+          examinationRoomId: entry.examinationRoomId,
+          examDateIso: entry.examDate.toISOString().slice(0, 10),
+          startMinute: entry.startMinute,
+          endMinute: entry.endMinute,
+        })),
+      });
+      if (!validation.valid) {
+        throw new ExaminationsServiceError(
+          `Examination schedule has ${validation.conflicts.length} conflict(s) with another published timetable.`,
+          409,
+          "SCHEDULE_CONFLICTS",
+          validation.conflicts,
+        );
       }
 
       await tx.examinationScheduleVersion.updateMany({

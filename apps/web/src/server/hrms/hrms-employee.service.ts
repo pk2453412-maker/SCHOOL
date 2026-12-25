@@ -733,11 +733,13 @@ export async function getEmployeeFullProfile(employeeId: string) {
             FROM "employee_addresses" WHERE "employee_id" = ${employeeId}::uuid AND "school_id" = ${scope.schoolId}::uuid
           `
         : Promise.resolve([]),
-      tx.$queryRaw<Array<Record<string, unknown>>>`
-        SELECT "id"::text, "contact_name", "relationship", "phone", "priority"
-        FROM "employee_emergency_contacts" WHERE "employee_id" = ${employeeId}::uuid AND "school_id" = ${scope.schoolId}::uuid
-        ORDER BY "priority" ASC
-      `,
+      canViewSensitive
+        ? tx.$queryRaw<Array<Record<string, unknown>>>`
+            SELECT "id"::text, "contact_name", "relationship", "phone", "priority"
+            FROM "employee_emergency_contacts" WHERE "employee_id" = ${employeeId}::uuid AND "school_id" = ${scope.schoolId}::uuid
+            ORDER BY "priority" ASC
+          `
+        : Promise.resolve([]),
       tx.$queryRaw<Array<Record<string, unknown>>>`
         SELECT "id"::text, "employment_type"::text, "joining_date"::text, "probation_period_months",
                "confirmation_date"::text, "contract_start_date"::text, "contract_end_date"::text,
@@ -843,9 +845,19 @@ export async function getEmployeeFullProfile(employeeId: string) {
       `,
     ]);
 
+    const rawProfile = profile[0] ?? null;
+    const sanitizedProfile = rawProfile
+      ? {
+          nationality: rawProfile.nationality ?? null,
+          languages_spoken: rawProfile.languages_spoken ?? null,
+          blood_group: canViewSensitive ? (rawProfile.blood_group ?? null) : null,
+          notes: canViewSensitive ? (rawProfile.notes ?? null) : null,
+        }
+      : null;
+
     return {
       employee,
-      profile: profile[0] ?? null,
+      profile: sanitizedProfile,
       teacherProfile: teacherProfile[0] ?? null,
       teacherAssignments,
       addresses,

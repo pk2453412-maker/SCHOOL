@@ -657,6 +657,14 @@ export async function convertOnlineApplicationToStudent(applicationId: string, r
         );
       }
 
+      if (app.preferred_branch_id && app.preferred_branch_id !== input.branchId) {
+        throw new StudentServiceError(
+          "The selected enrollment branch must match the applicant's preferred branch.",
+          409,
+          "APPLICATION_BRANCH_MISMATCH",
+        );
+      }
+
       const existingConversion = await tx.$queryRaw<Array<{ student_id: string }>>`
         SELECT "student_id"::text
         FROM "student_admissions"

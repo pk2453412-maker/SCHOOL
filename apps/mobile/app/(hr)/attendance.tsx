@@ -7,6 +7,7 @@ import {
   AppButton,
   AppHeader,
   AppScreen,
+  AppText,
   DirectorySkeleton,
   EmptyState,
   ICON_STROKE_WIDTH,
@@ -17,9 +18,14 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { useHrEmployeeAttendance } from "@/features/hr/hr-api";
+import {
+  formatIsoTimeInTimeZone,
+  getIsoCalendarDateInTimeZone,
+  useHrEmployeeAttendance,
+} from "@/features/hr/hr-api";
 import { useHrLocale } from "@/features/hr/hr-locale";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
+import { useAuthStore } from "@/stores/auth.store";
 
 function shiftIsoDate(iso: string, deltaDays: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -31,14 +37,20 @@ export default function HrAttendanceScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const { t } = useHrLocale();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const timezone = useAuthStore((s) => s.bootstrap?.school.timezone);
+  const todayIso = getIsoCalendarDateInTimeZone(new Date(), timezone);
   const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [page, setPage] = useState(0);
 
-  const q = useHrEmployeeAttendance(selectedDate);
+  const q = useHrEmployeeAttendance(selectedDate, page);
   const data = q.data;
   const rows = data?.rows ?? [];
-  const presentCount = rows.filter((r) => r.status === "PRESENT" || r.status === "LATE").length;
-  const absentCount = rows.filter((r) => r.status === "ABSENT").length;
+  const presentCount =
+    data?.summary?.presentCount ??
+    rows.filter((r) => r.status === "PRESENT" || r.status === "LATE").length;
+  const absentCount =
+    data?.summary?.absentCount ?? rows.filter((r) => r.status === "ABSENT").length;
+  const totalPages = Math.max(1, Math.ceil((data?.totalEmployees ?? 0) / (data?.pageSize ?? 50)));
 
   return (
     <AppScreen
@@ -67,20 +79,29 @@ export default function HrAttendanceScreen() {
               label={t("Prev")}
               compact
               variant="outline"
-              onPress={() => setSelectedDate((d) => shiftIsoDate(d, -1))}
+              onPress={() => {
+                setSelectedDate((d) => shiftIsoDate(d, -1));
+                setPage(0);
+              }}
             />
             <AppButton
               label={selectedDate === todayIso ? `${t("Today")} · ${selectedDate}` : selectedDate}
               compact
               variant="ghost"
-              onPress={() => setSelectedDate(todayIso)}
+              onPress={() => {
+                setSelectedDate(todayIso);
+                setPage(0);
+              }}
             />
             <AppButton
               label={t("Next")}
               compact
               variant="outline"
               disabled={selectedDate >= todayIso}
-              onPress={() => setSelectedDate((d) => shiftIsoDate(d, 1))}
+              onPress={() => {
+                setSelectedDate((d) => shiftIsoDate(d, 1));
+                setPage(0);
+              }}
             />
           </View>
         </SurfaceGroup>
@@ -108,8 +129,12 @@ export default function HrAttendanceScreen() {
               <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
                 <MetricTile
                   label={t("Missing Check-outs")}
-                  value={data?.incompleteCheckoutCount ?? 0}
-                  tone={(data?.incompleteCheckoutCount ?? 0) > 0 ? "warning" : "success"}
+                  value={data?.summary?.incompleteCheckoutCount ?? data?.incompleteCheckoutCount ?? 0}
+                  tone={
+                    (data?.summary?.incompleteCheckoutCount ?? data?.incompleteCheckoutCount ?? 0) > 0
+                      ? "warning"
+                      : "success"
+                  }
                 />
               </View>
             </View>
@@ -145,7 +170,17 @@ export default function HrAttendanceScreen() {
                       row.employeeCode,
                       row.departmentName,
                       row.lateMinutes ? `${row.lateMinutes}m late` : null,
-                      row.checkInTime ? row.checkInTime.slice(0, 5) : null,
+                      formatIsoTimeInTimeZone(
+                        row.firstCheckInAt ?? row.checkInTime,
+                        timezone,
+                      ),
+                      formatIsoTimeInTimeZone(
+                        row.lastCheckOutAt ?? row.checkOutTime,
+                        timezone,
+                      ),
+                      typeof row.workedMinutes === "number" || typeof row.workingMinutes === "number"
+                        ? String(row.workedMinutes ?? row.workingMinutes) + "m worked"
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -174,6 +209,25 @@ export default function HrAttendanceScreen() {
                 ))}
               </SurfaceGroup>
             )}
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+              <AppButton
+                label={t("Prev")}
+                compact
+                variant="outline"
+                disabled={page <= 0 || q.isLoading}
+                onPress={() => setPage((current) => Math.max(0, current - 1))}
+              />
+              <AppText variant="micro" tone="secondary">
+                {t("Page")} {Math.min(page + 1, totalPages)} {t("of")} {totalPages}
+              </AppText>
+              <AppButton
+                label="Next"
+                compact
+                variant="outline"
+                disabled={page + 1 >= totalPages || q.isLoading}
+                onPress={() => setPage((current) => current + 1)}
+              />
+            </View>
           </>
         )}
       </View>

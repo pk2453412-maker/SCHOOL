@@ -19,6 +19,7 @@ import {
 import {
   admissionApplicationIntakeSchema,
   admissionConfigInputSchema,
+  getAdmissionIntakeAvailability,
   admissionEnquiryIntakeSchema,
   admissionFormDefinitionSchema,
   alumniRegistrationIntakeSchema,
@@ -45,10 +46,13 @@ import { CmsServiceError, runSchoolCmsTransaction } from "./cms-auth";
 const PUBLIC_UPLOAD_ALLOWED_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 
 export async function getSchoolAdmissionConfig() {
-  return runSchoolCmsTransaction("school.cms.view", async (tx, { schoolId }) => {
+  return runSchoolCmsTransaction("school.cms.view", async (tx, ctx) => {
     const rows = await tx.$queryRaw<Array<Record<string, unknown>>>`
-      SELECT * FROM "admission_configurations" WHERE "school_id" = ${schoolId}::uuid ORDER BY "updated_at" DESC LIMIT 1
-    `.catch(() => []);
+      SELECT * FROM "admission_configurations"
+      WHERE "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "branch_id" IS NULL OR "branch_id" = ${ctx.branchScopeId ?? null}::uuid)
+      ORDER BY CASE WHEN "branch_id" = ${ctx.branchScopeId ?? null}::uuid THEN 0 ELSE 1 END, "updated_at" DESC LIMIT 1
+    `;
     return rows[0] ?? null;
   });
 }
@@ -56,43 +60,67 @@ export async function getSchoolAdmissionConfig() {
 export async function saveSchoolAdmissionConfig(rawBody: unknown) {
   const input = admissionConfigInputSchema.parse(rawBody);
   return runSchoolCmsTransaction("school.admission_applications.manage", async (tx, ctx) => {
-    const id = randomUUID();
-    await tx.$executeRaw`
-      INSERT INTO "admission_configurations" (
-        "id", "school_id", "branch_id", "is_open", "academic_session", "available_classes",
-        "eligibility_summary", "age_requirements", "process_steps", "required_documents",
-        "opens_on", "closes_on", "contact_email", "contact_phone", "instructions", "faqs", "updated_at"
-      ) VALUES (
-        ${id}::uuid, ${ctx.schoolId}::uuid, ${input.branchId ?? null}::uuid, ${input.isOpen}, ${input.academicSession},
-        ${JSON.stringify(input.availableClasses)}::jsonb, ${input.eligibilitySummary ?? null}, ${input.ageRequirements ?? null},
-        ${JSON.stringify(input.processSteps)}::jsonb, ${JSON.stringify(input.requiredDocuments)}::jsonb,
-        ${input.opensOn ?? null}::date, ${input.closesOn ?? null}::date, ${input.contactEmail ?? null},
-        ${input.contactPhone ?? null}, ${input.instructions ?? null}, ${JSON.stringify(input.faqs)}::jsonb, CURRENT_TIMESTAMP
-      )
-      ON CONFLICT ("school_id", "academic_session") DO UPDATE SET
-        "is_open" = EXCLUDED."is_open",
-        "available_classes" = EXCLUDED."available_classes",
-        "eligibility_summary" = EXCLUDED."eligibility_summary",
-        "age_requirements" = EXCLUDED."age_requirements",
-        "process_steps" = EXCLUDED."process_steps",
-        "required_documents" = EXCLUDED."required_documents",
-        "opens_on" = EXCLUDED."opens_on",
-        "closes_on" = EXCLUDED."closes_on",
-        "contact_email" = EXCLUDED."contact_email",
-        "contact_phone" = EXCLUDED."contact_phone",
-        "instructions" = EXCLUDED."instructions",
-        "faqs" = EXCLUDED."faqs",
-        "updated_at" = CURRENT_TIMESTAMP
+    if (ctx.branchScopeId && input.branchId && input.branchId !== ctx.branchScopeId) {
+      throw new CmsServiceError("Admission settings must use the active branch.", 403, "BRANCH_SCOPE_DENIED");
+    }
+    const branchId = ctx.branchScopeId ?? input.branchId ?? null;
+    if (branchId) {
+      const branch = await tx.branch.findFirst({
+        where: { id: branchId, schoolId: ctx.schoolId, isActive: true },
+        select: { id: true },
+      });
+      if (!branch) throw new CmsServiceError("The selected branch is not available.", 400, "BRANCH_UNAVAILABLE");
+    }
+    await tx.$queryRaw<Array<{ locked: null }>>`
+      SELECT pg_advisory_xact_lock(hashtextextended(
+        ${ctx.schoolId} || ':' || ${input.academicSession} || ':' || COALESCE(${branchId ?? null}::text, ''), 0
+      )) AS locked
     `;
+    const id = randomUUID();
+    const updated = await tx.$executeRaw`
+      UPDATE "admission_configurations" SET
+        "is_open" = ${input.isOpen},
+        "available_classes" = ${JSON.stringify(input.availableClasses)}::jsonb,
+        "eligibility_summary" = ${input.eligibilitySummary ?? null},
+        "age_requirements" = ${input.ageRequirements ?? null},
+        "process_steps" = ${JSON.stringify(input.processSteps)}::jsonb,
+        "required_documents" = ${JSON.stringify(input.requiredDocuments)}::jsonb,
+        "opens_on" = ${input.opensOn ?? null}::date,
+        "closes_on" = ${input.closesOn ?? null}::date,
+        "contact_email" = ${input.contactEmail ?? null},
+        "contact_phone" = ${input.contactPhone ?? null},
+        "instructions" = ${input.instructions ?? null},
+        "faqs" = ${JSON.stringify(input.faqs)}::jsonb,
+        "updated_at" = CURRENT_TIMESTAMP
+      WHERE "school_id" = ${ctx.schoolId}::uuid AND "academic_session" = ${input.academicSession}
+        AND "branch_id" IS NOT DISTINCT FROM ${branchId}::uuid
+    `;
+    if (updated === 0) {
+      await tx.$executeRaw`
+        INSERT INTO "admission_configurations" (
+          "id", "school_id", "branch_id", "is_open", "academic_session", "available_classes",
+          "eligibility_summary", "age_requirements", "process_steps", "required_documents",
+          "opens_on", "closes_on", "contact_email", "contact_phone", "instructions", "faqs", "updated_at"
+        ) VALUES (
+          ${id}::uuid, ${ctx.schoolId}::uuid, ${branchId}::uuid, ${input.isOpen}, ${input.academicSession},
+          ${JSON.stringify(input.availableClasses)}::jsonb, ${input.eligibilitySummary ?? null}, ${input.ageRequirements ?? null},
+          ${JSON.stringify(input.processSteps)}::jsonb, ${JSON.stringify(input.requiredDocuments)}::jsonb,
+          ${input.opensOn ?? null}::date, ${input.closesOn ?? null}::date, ${input.contactEmail ?? null},
+          ${input.contactPhone ?? null}, ${input.instructions ?? null}, ${JSON.stringify(input.faqs)}::jsonb, CURRENT_TIMESTAMP
+        )
+      `;
+    }
     return { saved: true, academicSession: input.academicSession };
   });
 }
 
 export async function listAdmissionFormDefinitions() {
-  return runSchoolCmsTransaction("school.admission_applications.view", async (tx, { schoolId }) => {
+  return runSchoolCmsTransaction("school.admission_applications.view", async (tx, ctx) => {
     return tx.$queryRaw<Array<Record<string, unknown>>>`
-      SELECT * FROM "admission_form_definitions" WHERE "school_id" = ${schoolId}::uuid ORDER BY "version" DESC
-    `.catch(() => []);
+      SELECT * FROM "admission_form_definitions" WHERE "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "branch_id" IS NULL OR "branch_id" = ${ctx.branchScopeId ?? null}::uuid)
+      ORDER BY "academic_session" DESC, "version" DESC
+    `;
   });
 }
 
@@ -104,21 +132,40 @@ export async function createAdmissionFormDefinitionVersion(rawBody: unknown) {
   }
   return runSchoolCmsTransaction("school.admission_applications.manage", async (tx, ctx) => {
     const ent = await assertWebsiteBuilderWriteEntitlement(tx, ctx.schoolId);
+    if (ctx.branchScopeId && input.branchId && input.branchId !== ctx.branchScopeId) {
+      throw new CmsServiceError("Admission forms must use the active branch.", 403, "BRANCH_SCOPE_DENIED");
+    }
+    const branchId = ctx.branchScopeId ?? input.branchId ?? null;
+    if (branchId) {
+      const branch = await tx.branch.findFirst({
+        where: { id: branchId, schoolId: ctx.schoolId, isActive: true },
+        select: { id: true },
+      });
+      if (!branch) throw new CmsServiceError("The selected branch is not available.", 400, "BRANCH_UNAVAILABLE");
+    }
     const vRows = await tx.$queryRaw<Array<{ max_v: number | null; cnt: bigint }>>`
-      SELECT MAX("version")::int AS max_v, COUNT(*)::bigint AS cnt FROM "admission_form_definitions" WHERE "school_id" = ${ctx.schoolId}::uuid
+      SELECT
+        (SELECT MAX("version")::int FROM "admission_form_definitions"
+          WHERE "school_id" = ${ctx.schoolId}::uuid AND "academic_session" = ${input.academicSession}
+            AND "branch_id" IS NOT DISTINCT FROM ${branchId}::uuid) AS max_v,
+        (SELECT COUNT(*)::bigint FROM "admission_form_definitions" WHERE "school_id" = ${ctx.schoolId}::uuid) AS cnt
     `;
     if (ent.maxPublicForms !== null && Number(vRows[0]?.cnt ?? 0) >= ent.maxPublicForms) {
       throw new CmsServiceError("Form definition limit reached for subscription plan.", 403, "QUOTA_EXCEEDED");
     }
     const nextVersion = (vRows[0]?.max_v ?? 0) + 1;
     const id = randomUUID();
-    await tx.$executeRaw`UPDATE "admission_form_definitions" SET "is_active" = false WHERE "school_id" = ${ctx.schoolId}::uuid`;
+    await tx.$executeRaw`
+      UPDATE "admission_form_definitions" SET "is_active" = false
+      WHERE "school_id" = ${ctx.schoolId}::uuid AND "academic_session" = ${input.academicSession}
+        AND "branch_id" IS NOT DISTINCT FROM ${branchId}::uuid
+    `;
     await tx.$executeRaw`
       INSERT INTO "admission_form_definitions" (
         "id", "school_id", "branch_id", "version", "form_name", "academic_session",
         "available_classes", "instructions", "is_active", "success_message", "fields", "allowed_document_types"
       ) VALUES (
-        ${id}::uuid, ${ctx.schoolId}::uuid, ${input.branchId ?? null}::uuid, ${nextVersion},
+        ${id}::uuid, ${ctx.schoolId}::uuid, ${branchId}::uuid, ${nextVersion},
         ${input.formName}, ${input.academicSession}, ${JSON.stringify(input.availableClasses)}::jsonb,
         ${input.instructions ?? null}, ${input.isActive}, ${input.successMessage},
         ${JSON.stringify(input.fields)}::jsonb, ${JSON.stringify(input.allowedDocumentTypes)}::jsonb
@@ -235,15 +282,75 @@ export async function submitPublicIntakeForm(params: {
   if (params.formKey === "admission-application") {
     const input = admissionApplicationIntakeSchema.parse(bodyObj);
     const idempotencyHash = buildSubmissionIdempotencyKey(params.schoolId, "admission-application", {
-      studentName: input.studentName.toLowerCase(),
+      studentName: input.studentName.trim().toLowerCase(),
+      dateOfBirth: input.dateOfBirth ?? null,
+      guardianName: input.guardianName.trim().toLowerCase(),
       guardianPhone: input.guardianPhone,
+      guardianEmail: input.guardianEmail?.trim().toLowerCase() ?? null,
       academicSession: input.academicSession,
       applyingClass: input.applyingClass,
+      preferredBranchId: input.preferredBranchId ?? null,
     });
     const { rawToken, tokenHash } = generateApplicationTrackingToken();
     const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000);
 
     const created = await withTenantTransaction(prisma, { schoolId: params.schoolId, requestId: randomUUID() }, async (tx) => {
+      const admissionConfigs = await tx.$queryRaw<Array<{
+        is_open: boolean;
+        available_classes: unknown;
+        opens_on: Date | string | null;
+        closes_on: Date | string | null;
+        branch_id: string | null;
+        school_today: string;
+      }>>`
+        SELECT ac."is_open", ac."available_classes", ac."opens_on", ac."closes_on", ac."branch_id"::text,
+          to_char((CURRENT_TIMESTAMP AT TIME ZONE s."default_timezone")::date, 'YYYY-MM-DD') AS "school_today"
+        FROM "admission_configurations" ac
+        JOIN "schools" s ON s."id" = ac."school_id"
+        WHERE ac."school_id" = ${params.schoolId}::uuid
+          AND ac."academic_session" = ${input.academicSession}
+          AND (${input.preferredBranchId ?? null}::uuid IS NULL OR ac."branch_id" IS NULL OR ac."branch_id" = ${input.preferredBranchId ?? null}::uuid)
+        ORDER BY CASE WHEN ac."branch_id" = ${input.preferredBranchId ?? null}::uuid THEN 0 ELSE 1 END, ac."updated_at" DESC
+        LIMIT 1
+        FOR SHARE OF ac
+      `;
+      const admissionConfig = admissionConfigs[0];
+      if (!admissionConfig) {
+        throw new CmsServiceError("Admissions are not configured for this session and branch.", 409, "ADMISSIONS_UNAVAILABLE");
+      }
+
+      const classes = Array.isArray(admissionConfig.available_classes)
+        ? admissionConfig.available_classes.filter((value): value is string => typeof value === "string")
+        : [];
+      const availability = getAdmissionIntakeAvailability(
+        {
+          isOpen: admissionConfig.is_open,
+          opensOn: admissionConfig.opens_on,
+          closesOn: admissionConfig.closes_on,
+          availableClasses: classes,
+        },
+        admissionConfig.school_today,
+        input.applyingClass,
+      );
+      if (availability === "CLOSED" || availability === "NOT_YET_OPEN" || availability === "DEADLINE_PASSED") {
+        throw new CmsServiceError("Applications are closed for this admission session.", 409, "ADMISSIONS_CLOSED");
+      }
+      if (availability === "CLASS_UNAVAILABLE") {
+        throw new CmsServiceError("The selected class is not available for this admission session.", 400, "CLASS_UNAVAILABLE");
+      }
+
+      const preferredBranchId = input.preferredBranchId ?? admissionConfig.branch_id;
+      if (preferredBranchId) {
+        const branch = await tx.branch.findFirst({
+          where: { id: preferredBranchId, schoolId: params.schoolId, isActive: true },
+          select: { id: true },
+        });
+        if (!branch) throw new CmsServiceError("The selected branch is not available.", 400, "BRANCH_UNAVAILABLE");
+      }
+
+      await tx.$queryRaw<Array<{ locked: null }>>`
+        SELECT pg_advisory_xact_lock(hashtextextended(${params.schoolId} || ':' || ${idempotencyHash}, 0)) AS locked
+      `;
       const existingDup = await tx.$queryRaw<Array<{ id: string; reference_number: string }>>`
         SELECT "id", "reference_number" FROM "admission_applications"
         WHERE "school_id" = ${params.schoolId}::uuid AND "idempotency_hash" = ${idempotencyHash}
@@ -275,7 +382,7 @@ export async function submitPublicIntakeForm(params: {
           "student_name", "date_of_birth", "guardian_name", "relationship", "guardian_phone", "guardian_email",
           "contact_preference", "address_summary", "previous_education", "custom_responses", "status", "enrollment_converted"
         ) VALUES (
-          ${appId}::uuid, ${params.schoolId}::uuid, ${input.preferredBranchId ?? null}::uuid, ${ref}, ${tokenHash}, ${expiresAt}::timestamptz,
+          ${appId}::uuid, ${params.schoolId}::uuid, ${preferredBranchId ?? null}::uuid, ${ref}, ${tokenHash}, ${expiresAt}::timestamptz,
           ${idempotencyHash}, ${input.formDefinitionId ?? null}::uuid, ${input.formVersion}, ${input.academicSession}, ${input.applyingClass},
           ${input.studentName}, ${input.dateOfBirth ?? null}::date, ${input.guardianName}, ${input.relationship},
           ${input.guardianPhone}, ${input.guardianEmail ?? null}, ${input.contactPreference}, ${addressSummary},
@@ -372,17 +479,21 @@ export async function verifyPublicAdmissionStatus(params: {
 }
 
 export async function listAdmissionApplications() {
-  return runSchoolCmsTransaction("school.admission_applications.view", async (tx, { schoolId }) => {
+  return runSchoolCmsTransaction("school.admission_applications.view", async (tx, ctx) => {
     return tx.$queryRaw<Array<Record<string, unknown>>>`
-      SELECT * FROM "admission_applications" WHERE "school_id" = ${schoolId}::uuid ORDER BY "submitted_at" DESC LIMIT 200
-    `.catch(() => []);
+      SELECT * FROM "admission_applications" WHERE "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "preferred_branch_id" = ${ctx.branchScopeId ?? null}::uuid)
+      ORDER BY "submitted_at" DESC LIMIT 200
+    `;
   });
 }
 
 export async function getAdmissionApplicationDetail(applicationId: string) {
-  return runSchoolCmsTransaction("school.admission_applications.view", async (tx, { schoolId }) => {
+  return runSchoolCmsTransaction("school.admission_applications.view", async (tx, ctx) => {
     const apps = await tx.$queryRaw<Array<Record<string, unknown>>>`
-      SELECT * FROM "admission_applications" WHERE "id" = ${applicationId}::uuid AND "school_id" = ${schoolId}::uuid LIMIT 1
+      SELECT * FROM "admission_applications" WHERE "id" = ${applicationId}::uuid AND "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "preferred_branch_id" = ${ctx.branchScopeId ?? null}::uuid)
+      LIMIT 1
     `;
     if (!apps[0]) throw new CmsServiceError("Application not found.", 404, "NOT_FOUND");
     const [documents, history] = await Promise.all([
@@ -390,10 +501,10 @@ export async function getAdmissionApplicationDetail(applicationId: string) {
         SELECT d."id", d."file_asset_id" AS asset_id, d."label", f."original_filename" AS filename
         FROM "admission_application_documents" d
         JOIN "file_assets" f ON f."id" = d."file_asset_id" AND f."school_id" = d."school_id"
-        WHERE d."application_id" = ${applicationId}::uuid AND d."school_id" = ${schoolId}::uuid
+        WHERE d."application_id" = ${applicationId}::uuid AND d."school_id" = ${ctx.schoolId}::uuid
       `,
       tx.$queryRaw<Array<Record<string, unknown>>>`
-        SELECT * FROM "admission_application_history" WHERE "application_id" = ${applicationId}::uuid AND "school_id" = ${schoolId}::uuid ORDER BY "created_at" DESC
+        SELECT * FROM "admission_application_history" WHERE "application_id" = ${applicationId}::uuid AND "school_id" = ${ctx.schoolId}::uuid ORDER BY "created_at" DESC
       `,
     ]);
     return {
@@ -402,7 +513,7 @@ export async function getAdmissionApplicationDetail(applicationId: string) {
       history,
       handoffPreview: buildPhase17AdmissionHandoffPayload({
         id: String(apps[0].id),
-        schoolId,
+        schoolId: ctx.schoolId,
         branchId: apps[0].preferred_branch_id ? String(apps[0].preferred_branch_id) : null,
         referenceNumber: String(apps[0].reference_number),
         academicSession: String(apps[0].academic_session),
@@ -423,6 +534,8 @@ export async function reviewAdmissionApplication(applicationId: string, rawBody:
   return runSchoolCmsTransaction("school.admission_applications.review", async (tx, ctx) => {
     const rows = await tx.$queryRaw<Array<{ status: AdmissionApplicationStatus }>>`
       SELECT "status" FROM "admission_applications" WHERE "id" = ${applicationId}::uuid AND "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "preferred_branch_id" = ${ctx.branchScopeId ?? null}::uuid)
+      FOR UPDATE
     `;
     const current = rows[0];
     if (!current) throw new CmsServiceError("Application not found.", 404, "NOT_FOUND");
@@ -433,6 +546,7 @@ export async function reviewAdmissionApplication(applicationId: string, rawBody:
       UPDATE "admission_applications"
       SET "status" = ${input.status}::"AdmissionApplicationStatus", "reviewer_user_id" = COALESCE(${input.reviewerUserId ?? null}::uuid, "reviewer_user_id"), "updated_at" = CURRENT_TIMESTAMP
       WHERE "id" = ${applicationId}::uuid AND "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "preferred_branch_id" = ${ctx.branchScopeId ?? null}::uuid)
     `;
     await tx.$executeRaw`
       INSERT INTO "admission_application_history" ("id", "school_id", "application_id", "from_status", "to_status", "actor_user_id", "internal_note")
@@ -447,7 +561,9 @@ export async function exportAdmissionApplicationsCsv() {
   return runSchoolCmsTransaction("school.admission_applications.export", async (tx, ctx) => {
     const rows = await tx.$queryRaw<Array<Record<string, unknown>>>`
       SELECT "reference_number", "academic_session", "applying_class", "student_name", "guardian_name", "guardian_phone", "status", "submitted_at"
-      FROM "admission_applications" WHERE "school_id" = ${ctx.schoolId}::uuid ORDER BY "submitted_at" DESC LIMIT 1000
+      FROM "admission_applications" WHERE "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "preferred_branch_id" = ${ctx.branchScopeId ?? null}::uuid)
+      ORDER BY "submitted_at" DESC LIMIT 1000
     `;
     await writeAuditEvent(tx, { schoolId: ctx.schoolId, actorId: ctx.userId, action: "ADMISSION_APPLICATIONS_EXPORTED", entityType: "admission_applications", metadata: { rowCount: rows.length } });
     const header = ["Reference", "Session", "Class", "Student Name", "Guardian", "Phone", "Status", "Submitted At"].map(escapeCsvCell).join(",");
@@ -459,14 +575,19 @@ export async function exportAdmissionApplicationsCsv() {
 }
 
 export async function listAdmissionEnquiries() {
-  return runSchoolCmsTransaction("school.admission_enquiries.view", async (tx, { schoolId }) => {
-    return tx.$queryRaw<Array<Record<string, unknown>>>`SELECT * FROM "admission_enquiries" WHERE "school_id" = ${schoolId}::uuid ORDER BY "created_at" DESC LIMIT 200`.catch(() => []);
+  return runSchoolCmsTransaction("school.admission_enquiries.view", async (tx, ctx) => {
+    return tx.$queryRaw<Array<Record<string, unknown>>>`
+      SELECT * FROM "admission_enquiries" WHERE "school_id" = ${ctx.schoolId}::uuid
+        AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "preferred_branch_id" = ${ctx.branchScopeId ?? null}::uuid)
+      ORDER BY "created_at" DESC LIMIT 200
+    `;
   });
 }
 
 export async function updateAdmissionEnquiryStatus(id: string, status: string, followUpNotes?: string) {
   return runSchoolCmsTransaction("school.admission_enquiries.manage", async (tx, ctx) => {
-    await tx.$executeRaw`UPDATE "admission_enquiries" SET "status" = ${status}::"AdmissionEnquiryStatus", "follow_up_notes" = COALESCE(${followUpNotes ?? null}, "follow_up_notes"), "updated_at" = CURRENT_TIMESTAMP WHERE "id" = ${id}::uuid AND "school_id" = ${ctx.schoolId}::uuid`;
+    const updated = await tx.$executeRaw`UPDATE "admission_enquiries" SET "status" = ${status}::"AdmissionEnquiryStatus", "follow_up_notes" = COALESCE(${followUpNotes ?? null}, "follow_up_notes"), "updated_at" = CURRENT_TIMESTAMP WHERE "id" = ${id}::uuid AND "school_id" = ${ctx.schoolId}::uuid AND (${ctx.branchScopeId ?? null}::uuid IS NULL OR "preferred_branch_id" = ${ctx.branchScopeId ?? null}::uuid)`;
+    if (updated === 0) throw new CmsServiceError("Enquiry not found.", 404, "NOT_FOUND");
     return { id, status };
   });
 }
@@ -496,6 +617,16 @@ export async function listCareerApplications() {
 
 export async function readPrivateCmsDocumentForStaff(assetId: string) {
   return runSchoolCmsTransaction("school.admission_applications.view_documents", async (tx, ctx) => {
+    if (ctx.branchScopeId) {
+      const belongsToBranch = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT d."id" FROM "admission_application_documents" d
+        JOIN "admission_applications" a ON a."id" = d."application_id" AND a."school_id" = d."school_id"
+        WHERE d."school_id" = ${ctx.schoolId}::uuid AND d."file_asset_id" = ${assetId}::uuid
+          AND a."preferred_branch_id" = ${ctx.branchScopeId}::uuid
+        LIMIT 1
+      `;
+      if (!belongsToBranch[0]) throw new CmsServiceError("Protected document not found.", 404, "NOT_FOUND");
+    }
     const asset = await tx.fileAsset.findFirst({
       where: { id: assetId, schoolId: ctx.schoolId, visibility: "PRIVATE", lifecycleStatus: "ACTIVE" },
     });

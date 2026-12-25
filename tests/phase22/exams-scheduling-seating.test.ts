@@ -31,7 +31,14 @@ describe("Phase 22 — Examination Creation, Scheduling, Eligibility, Seating, I
     const classId = randomUUID();
     const subjectId = randomUUID();
     const classroomId = randomUUID();
-    dbStore.academicClasses.set(classId, { id: classId, schoolId: SCHOOL_A, code: "VIII", name: "Class VIII" });
+    dbStore.academicClasses.set(classId, {
+      id: classId,
+      schoolId: SCHOOL_A,
+      branchId: BRANCH_A,
+      academicSessionId: SESSION_A,
+      code: "VIII",
+      name: "Class VIII",
+    });
     dbStore.subjects.set(subjectId, { id: subjectId, schoolId: SCHOOL_A, code: "MATH", name: "Mathematics" });
     dbStore.classrooms.set(classroomId, { id: classroomId, schoolId: SCHOOL_A, branchId: BRANCH_A, code: "R101", name: "Hall 101", capacity: 30, isActive: true });
     dbStore.academicHolidays.set("hol-1", {
@@ -91,6 +98,14 @@ describe("Phase 22 — Examination Creation, Scheduling, Eligibility, Seating, I
       }),
     ).rejects.toMatchObject({ code: "SCHEDULE_CONFLICTS" });
 
+    await expect(
+      saveExaminationScheduleDraft(exam.id, {
+        entries: [
+          { examinationSubjectId: examSubjId, academicClassId: classId, subjectId: randomUUID(), examinationRoomId: room.id, examDate: "2026-12-26", startMinute: 540, endMinute: 720 },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_SCHEDULE_SUBJECT" });
+
     // Auto-solver avoids holiday 2026-12-27 cleanly
     const solved = await autoGenerateExaminationSchedule(exam.id, {
       availableDates: ["2026-12-26", "2026-12-27"],
@@ -108,7 +123,14 @@ describe("Phase 22 — Examination Creation, Scheduling, Eligibility, Seating, I
     const enrollmentId = randomUUID();
     const empId = randomUUID();
 
-    dbStore.academicClasses.set(classId, { id: classId, schoolId: SCHOOL_A, code: "VIII", name: "Class VIII" });
+    dbStore.academicClasses.set(classId, {
+      id: classId,
+      schoolId: SCHOOL_A,
+      branchId: BRANCH_A,
+      academicSessionId: SESSION_A,
+      code: "VIII",
+      name: "Class VIII",
+    });
     dbStore.subjects.set(subjectId, { id: subjectId, schoolId: SCHOOL_A, code: "SCI", name: "Science" });
     dbStore.classrooms.set(classroomId, { id: classroomId, schoolId: SCHOOL_A, branchId: BRANCH_A, code: "H1", name: "Hall 1", capacity: 30, isActive: true });
     dbStore.students.set(studentId, { id: studentId, schoolId: SCHOOL_A, admissionNumber: "0042", preferredDisplayName: "Riya Verma", status: "ACTIVE" });

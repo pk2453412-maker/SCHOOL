@@ -85,12 +85,16 @@ export interface LiveMapStopPin {
   scheduledTime?: string | null;
 }
 
-function pinHexForVehicle(v: LiveVehicleMapItem): string {
+export function resolveTransportVehicleMarkerColor(v: LiveVehicleMapItem): string {
   if (v.status === "BREAKDOWN" || v.tripStatus === "ASSISTANCE_REQUIRED") return "#DC2626";
-  if (v.freshnessState === "LIVE" || v.tripStatus === "IN_PROGRESS") return "#16A34A";
-  if (v.freshnessState === "DELAYED_UPDATE" || v.tripStatus === "DELAYED" || v.status === "UNDER_MAINTENANCE") {
+  if (
+    v.freshnessState === "DELAYED_UPDATE" ||
+    v.tripStatus === "DELAYED" ||
+    v.status === "UNDER_MAINTENANCE"
+  ) {
     return "#EA580C";
   }
+  if (v.freshnessState === "LIVE") return "#16A34A";
   if (v.freshnessState === "RECENTLY_UPDATED" || v.tripStatus === "SCHEDULED" || v.status === "ASSIGNED") {
     return "#2563EB";
   }
@@ -376,7 +380,7 @@ export function TransportInteractiveMap({
                       cx={pt.x}
                       cy={pt.y}
                       r={9}
-                      fill={pinHexForVehicle(v)}
+                      fill={resolveTransportVehicleMarkerColor(v)}
                       stroke="#FFFFFF"
                       strokeWidth={2.5}
                     />
@@ -416,7 +420,7 @@ export function TransportInteractiveMap({
                 minHeight: 40,
               }}
             >
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pinHexForVehicle(v) }} />
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: resolveTransportVehicleMarkerColor(v) }} />
               <AppText variant="micro" color={colors.textPrimary} style={{ fontWeight: "700" }}>
                 {v.vehicleNo}
               </AppText>

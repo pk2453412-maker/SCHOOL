@@ -24,8 +24,10 @@ export function useHostelStrings() {
         OCCUPIED: tr("Occupied", "आवंटित"),
         RESERVED: tr("Reserved", "आरक्षित"),
         MAINTENANCE: tr("Under maintenance", "रखरखाव में"),
+        UNDER_MAINTENANCE: tr("Under maintenance", "रखरखाव में"),
         BLOCKED: tr("Blocked", "अवरुद्ध"),
         INACTIVE: tr("Inactive", "निष्क्रिय"),
+        OUT_OF_SERVICE: tr("Out of service", "सेवा से बाहर"),
       },
       presenceStatus: {
         PRESENT: tr("Confirmed present", "उपस्थित पुष्ट"),

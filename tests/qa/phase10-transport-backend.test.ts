@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { getPermissionDefinition, getRoleTemplate } from "../../packages/permissions/src/index";
 
@@ -15,6 +16,7 @@ const mockTx = {
     create: vi.fn(),
     findMany: vi.fn(),
   },
+  vehicleLocationEvent: { create: vi.fn() },
   transportTrip: {
     findFirst: vi.fn(),
     update: vi.fn(),
@@ -116,10 +118,12 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 import {
+  createTransportVehicleExtended,
   completeTripWithReconciliation,
   recordExtendedPassengerEvent,
   submitPreTripChecklist,
 } from "@/server/operations/transport-extended.service";
+import { recordVerifiedVehicleLocation } from "@/server/operations/transport.service";
 import {
   createEmergencyAlert,
   getTransportFeesReadOnlyOverview,
@@ -166,6 +170,67 @@ describe("Phase 10 Transport Backend Services & Security Integration", () => {
     expect(tmPerms.has("finance.collect")).toBe(false);
     expect(tmPerms.has("payroll.approve")).toBe(false);
     expect(tmPerms.has("examinations.marks.approve")).toBe(false);
+  });
+
+  it("accepts signed GPS telemetry only from the device configured on that vehicle", async () => {
+    vi.stubEnv("TRANSPORT_TELEMETRY_SECRET", "phase13-test-secret");
+    try {
+      const recordedAt = new Date();
+      const input = {
+        vehicleId: VEHICLE_ID,
+        deviceId: "gps-bus-01",
+        recordedAt: recordedAt.toISOString(),
+        latitude: 28.6139,
+        longitude: 77.209,
+        nonce: "phase13-gps-nonce-01",
+      };
+      const canonical = [
+        input.deviceId,
+        input.vehicleId,
+        input.recordedAt,
+        String(input.latitude),
+        String(input.longitude),
+        input.nonce,
+      ].join("\n");
+      const signedInput = {
+        ...input,
+        signature: createHmac("sha256", "phase13-test-secret").update(canonical).digest("hex"),
+      };
+
+      mockTx.transportVehicle.findFirst.mockResolvedValueOnce({
+        id: VEHICLE_ID,
+        branchId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        gpsDeviceRef: "gps-different-vehicle",
+      });
+      await expect(recordVerifiedVehicleLocation(signedInput)).rejects.toMatchObject({ code: "GPS_DEVICE_MISMATCH" });
+      expect(mockTx.vehicleLocationEvent.create).not.toHaveBeenCalled();
+
+      mockTx.transportVehicle.findFirst.mockResolvedValueOnce({
+        id: VEHICLE_ID,
+        branchId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        gpsDeviceRef: input.deviceId,
+      });
+      mockTx.vehicleLocationEvent.create.mockResolvedValue({ id: "gps-event-1", vehicleId: VEHICLE_ID });
+      await expect(recordVerifiedVehicleLocation(signedInput)).resolves.toMatchObject({ vehicleId: VEHICLE_ID });
+      expect(mockTx.vehicleLocationEvent.create).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("prevents one external GPS device reference from being assigned to multiple vehicles", async () => {
+    mockTx.transportVehicle.findFirst.mockResolvedValue({ id: "another-vehicle" });
+    await expect(
+      createTransportVehicleExtended({
+        vehicleNo: "BUS-GPS-02",
+        registrationNo: "TEST-GPS-02",
+        name: "GPS Fixture Vehicle",
+        vehicleType: "BUS",
+        passengerCapacity: 40,
+        gpsDeviceRef: "gps-bus-01",
+      }),
+    ).rejects.toMatchObject({ code: "GPS_DEVICE_IN_USE" });
+    expect(mockTx.transportVehicle.create).not.toHaveBeenCalled();
   });
 
   it("rejects disguised executables in uploadPrivateTransportFile and accepts valid PDFs", async () => {

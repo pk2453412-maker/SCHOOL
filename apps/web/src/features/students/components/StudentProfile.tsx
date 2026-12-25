@@ -110,6 +110,14 @@ export function StudentProfile({
       admission_number: string;
       status: string;
     }>;
+    emergencyContacts?: Array<{
+      id: string;
+      contact_name: string;
+      relationship: string;
+      phone: string;
+      priority: number;
+      is_authorized_pickup: boolean;
+    }>;
     documents: StudentDocItem[];
     certificates: Array<{
       id: string;
@@ -176,6 +184,11 @@ export function StudentProfile({
 }) {
   const [activeTab, setActiveTab] = useState<(typeof PROFILE_TABS)[number]>("Overview");
   const [notice, setNotice] = useState<string | null>(null);
+  const [healthSaving, setHealthSaving] = useState(false);
+  const [bloodGroupInput, setBloodGroupInput] = useState(String(profileData.profile?.blood_group ?? ""));
+  const [medicalAlertInput, setMedicalAlertInput] = useState(String(profileData.profile?.medical_alert_summary ?? ""));
+  const [allergiesInput, setAllergiesInput] = useState(String(profileData.profile?.allergies_summary ?? ""));
+  const [dietaryInput, setDietaryInput] = useState(String(profileData.profile?.dietary_notes ?? ""));
 
   const permSet = new Set(permissions);
   const { student, enrollments, documents, guardians, certificates, idCards } = profileData;
@@ -365,42 +378,161 @@ export function StudentProfile({
       ) : null}
 
       {activeTab === "Personal Information" ? (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">
-              Addresses, Background & Custom Fields
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs">
-            <div>
-              <p className="font-medium">Addresses</p>
-              {profileData.addresses.length === 0 ? (
-                <p className="text-muted-foreground">No address records visible or on file.</p>
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">
+                Addresses, Background & Custom Fields
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div>
+                <p className="font-medium">Addresses</p>
+                {profileData.addresses.length === 0 ? (
+                  <p className="text-muted-foreground">No address records visible or on file.</p>
+                ) : (
+                  profileData.addresses.map((a) => (
+                    <p key={a.id} className="text-muted-foreground">
+                      [{a.address_type}] {a.line_1}, {a.city}, {a.state_province} {a.postal_code}
+                    </p>
+                  ))
+                )}
+              </div>
+              <div>
+                <p className="font-medium">Approved Custom Student Fields</p>
+                {profileData.customFields.length === 0 ? (
+                  <p className="text-muted-foreground">No custom fields configured.</p>
+                ) : (
+                  profileData.customFields.map((cf) => (
+                    <p key={cf.definition_id} className="text-muted-foreground">
+                      {cf.label}:{" "}
+                      {cf.value_payload === null || cf.value_payload === undefined
+                        ? "—"
+                        : String(cf.value_payload)}
+                    </p>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">
+                Authorized Health Alerts, Allergies & Emergency Contacts
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {permSet.has("students.view_sensitive") ? (
+                <div className="space-y-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <p>
+                      <span className="text-muted-foreground">Blood Group:</span>{" "}
+                      {String(profileData.profile?.blood_group ?? "Not recorded")}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Dietary Notes:</span>{" "}
+                      {String(profileData.profile?.dietary_notes ?? "None recorded")}
+                    </p>
+                    <p className="sm:col-span-2">
+                      <span className="text-muted-foreground">Medical Alert Summary:</span>{" "}
+                      {String(profileData.profile?.medical_alert_summary ?? "None recorded")}
+                    </p>
+                    <p className="sm:col-span-2">
+                      <span className="text-muted-foreground">Allergies Summary:</span>{" "}
+                      {String(profileData.profile?.allergies_summary ?? "None recorded")}
+                    </p>
+                  </div>
+                  {permSet.has("students.update") ? (
+                    <form
+                      className="grid gap-2 border-t pt-3 sm:grid-cols-2"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setHealthSaving(true);
+                        setNotice(null);
+                        try {
+                          const res = await fetch(`/api/v1/school/students/${student.id}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              bloodGroup: bloodGroupInput.trim() || null,
+                              medicalAlertSummary: medicalAlertInput.trim() || null,
+                              allergiesSummary: allergiesInput.trim() || null,
+                              dietaryNotes: dietaryInput.trim() || null,
+                            }),
+                          });
+                          const json = (await res.json()) as { error?: { message: string } };
+                          setNotice(
+                            res.ok
+                              ? "Authorized student health summary updated."
+                              : (json.error?.message ?? "Unable to update student health summary."),
+                          );
+                          if (res.ok) triggerReload();
+                        } finally {
+                          setHealthSaving(false);
+                        }
+                      }}
+                    >
+                      <input
+                        aria-label="Blood Group"
+                        className="h-9 rounded-md border border-border bg-card px-2.5 text-xs"
+                        placeholder="Blood group (e.g. O+)"
+                        value={bloodGroupInput}
+                        onChange={(e) => setBloodGroupInput(e.target.value)}
+                      />
+                      <input
+                        aria-label="Dietary Notes"
+                        className="h-9 rounded-md border border-border bg-card px-2.5 text-xs"
+                        placeholder="Dietary notes (optional)"
+                        value={dietaryInput}
+                        onChange={(e) => setDietaryInput(e.target.value)}
+                      />
+                      <input
+                        aria-label="Medical Alert Summary"
+                        className="h-9 rounded-md border border-border bg-card px-2.5 text-xs sm:col-span-2"
+                        placeholder="Medical alert note (e.g. Asthma inhaler in bag)"
+                        value={medicalAlertInput}
+                        onChange={(e) => setMedicalAlertInput(e.target.value)}
+                      />
+                      <input
+                        aria-label="Allergies Summary"
+                        className="h-9 rounded-md border border-border bg-card px-2.5 text-xs sm:col-span-2"
+                        placeholder="Known allergies (e.g. Peanuts, penicillin)"
+                        value={allergiesInput}
+                        onChange={(e) => setAllergiesInput(e.target.value)}
+                      />
+                      <div className="sm:col-span-2">
+                        <Button type="submit" size="sm" disabled={healthSaving}>
+                          {healthSaving ? "Saving..." : "Save Health Summary"}
+                        </Button>
+                      </div>
+                    </form>
+                  ) : null}
+                </div>
               ) : (
-                profileData.addresses.map((a) => (
-                  <p key={a.id} className="text-muted-foreground">
-                    [{a.address_type}] {a.line_1}, {a.city}, {a.state_province} {a.postal_code}
-                  </p>
-                ))
+                <p className="text-muted-foreground">
+                  Sensitive health alerts, allergies, and blood group are hidden (students.view_sensitive required).
+                </p>
               )}
-            </div>
-            <div>
-              <p className="font-medium">Approved Custom Student Fields</p>
-              {profileData.customFields.length === 0 ? (
-                <p className="text-muted-foreground">No custom fields configured.</p>
-              ) : (
-                profileData.customFields.map((cf) => (
-                  <p key={cf.definition_id} className="text-muted-foreground">
-                    {cf.label}:{" "}
-                    {cf.value_payload === null || cf.value_payload === undefined
-                      ? "—"
-                      : String(cf.value_payload)}
-                  </p>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
+
+              {permSet.has("guardians.view") ? (
+                <div className="border-t pt-3">
+                  <p className="font-medium">Emergency Contacts</p>
+                  {(profileData.emergencyContacts ?? []).length === 0 ? (
+                    <p className="text-muted-foreground">No emergency contacts recorded.</p>
+                  ) : (
+                    (profileData.emergencyContacts ?? []).map((ec) => (
+                      <p key={ec.id} className="text-muted-foreground">
+                        Priority {ec.priority}: {ec.contact_name} ({ec.relationship}) · {ec.phone}
+                        {ec.is_authorized_pickup ? " · Authorized pickup" : ""}
+                      </p>
+                    ))
+                  )}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
 
       {activeTab === "Academic Information" || activeTab === "Enrollment History" ? (

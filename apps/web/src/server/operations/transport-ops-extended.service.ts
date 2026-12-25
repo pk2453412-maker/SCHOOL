@@ -1485,7 +1485,7 @@ export async function getTransportReportsBundle(filters?: { dateFrom?: string; d
     async (tx, scope) => {
       const visibility = await branchVisibility(tx, scope, "transport.export");
       const bw = branchWhere(visibility.branchIds, visibility.includeUnassigned);
-      const [vehicles, routes, allocations, fuelLogs, maintRecords, trips, incidents, complaints, emergencies, docs] =
+      const [vehicles, routes, allocations, fuelLogs, maintRecords, trips, incidents, complaints, emergencies] =
         await Promise.all([
           tx.transportVehicle.findMany({ where: { schoolId: scope.schoolId, ...bw } }),
           tx.transportRoute.findMany({ where: { schoolId: scope.schoolId, isActive: true, ...bw } }),
@@ -1496,8 +1496,12 @@ export async function getTransportReportsBundle(filters?: { dateFrom?: string; d
           tx.transportIncidentReport.count({ where: { schoolId: scope.schoolId, ...bw } }),
           tx.transportComplaintRecord.count({ where: { schoolId: scope.schoolId, ...bw, status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] } } }),
           tx.transportEmergencyAlert.count({ where: { schoolId: scope.schoolId, ...bw, status: { not: "RESOLVED" } } }),
-          tx.transportVehicleDocument.findMany({ where: { schoolId: scope.schoolId } }),
         ]);
+      const docs = vehicles.length
+        ? await tx.transportVehicleDocument.findMany({
+            where: { schoolId: scope.schoolId, vehicleId: { in: vehicles.map((vehicle) => vehicle.id) } },
+          })
+        : [];
 
       const vehicleStatusCounts = new Map<string, number>();
       for (const v of vehicles) {

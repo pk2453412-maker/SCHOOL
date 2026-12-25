@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { MobileBootstrapPayload } from "@arclivo/api-client";
-import { formatLeaveDays } from "../src/features/hr/hr-api";
+import {
+  formatIsoTimeInTimeZone,
+  formatLeaveDays,
+  getIsoCalendarDateInTimeZone,
+} from "../src/features/hr/hr-api";
 import { HR_HINDI } from "../src/features/hr/hr-locale";
 import { homeRouteForRole, isHrBootstrap } from "../src/features/workspace/role-routes";
 import { isRouteAuthorizedForSession } from "../src/navigation/route-policy";
@@ -101,6 +105,19 @@ describe("HR mobile workspace routing & helpers (Phase 1)", () => {
     expect(formatLeaveDays(null)).toBe("—");
   });
 
+  it("uses the school's calendar date when UTC and local dates differ", () => {
+    const instant = new Date("2026-12-24T19:00:00.000Z");
+
+    expect(getIsoCalendarDateInTimeZone(instant, "Asia/Kolkata")).toBe("2026-12-25");
+    expect(getIsoCalendarDateInTimeZone(instant, "UTC")).toBe("2026-12-24");
+  });
+
+  it("formats attendance timestamps in the school's timezone", () => {
+    expect(formatIsoTimeInTimeZone("2026-12-25T03:12:00.000Z", "Asia/Kolkata")).toBe("08:42");
+    expect(formatIsoTimeInTimeZone("08:42:59", "Asia/Kolkata")).toBe("08:42");
+    expect(formatIsoTimeInTimeZone("not-a-time", "Asia/Kolkata")).toBeNull();
+  });
+
   it("provides Hindi translations for all HR tabs and core modules", () => {
     for (const key of [
       "Home",
@@ -116,6 +133,8 @@ describe("HR mobile workspace routing & helpers (Phase 1)", () => {
       "Shift Management",
       "Leave Management",
       "HR Reports & Analytics",
+      "Page",
+      "of",
     ]) {
       expect(HR_HINDI[key], `Missing Hindi label for ${key}`).toBeTruthy();
     }

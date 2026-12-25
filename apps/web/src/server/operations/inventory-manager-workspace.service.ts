@@ -46,6 +46,10 @@ export async function getInventoryManagerWorkspace(filters?: { warehouseId?: str
       const todayStr = new Date().toISOString().slice(0, 10);
       const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
       const thirtyDaysLater = new Date(todayDate.getTime() + 30 * 86_400_000);
+      const whId = filters?.warehouseId || undefined;
+      const branchScopeWhere = scope.branchId
+        ? { OR: [{ branchId: scope.branchId }, { branchId: null }] }
+        : {};
 
       const [
         categories,
@@ -71,28 +75,54 @@ export async function getInventoryManagerWorkspace(filters?: { warehouseId?: str
         records,
         employee,
       ] = await Promise.all([
-        tx.inventoryCategory.findMany({ where: { schoolId: scope.schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, take: 100 }),
-        tx.inventoryItem.findMany({ where: { schoolId: scope.schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, take: 200 }),
-        tx.inventoryWarehouse.findMany({ where: { schoolId: scope.schoolId, isActive: true }, orderBy: { name: "asc" }, take: 60 }),
-        tx.inventoryStorageLocation.findMany({ where: { schoolId: scope.schoolId, isActive: true }, orderBy: { code: "asc" }, take: 120 }),
+        tx.inventoryCategory.findMany({ where: { schoolId: scope.schoolId, status: "ACTIVE", ...branchScopeWhere }, orderBy: { name: "asc" }, take: 100 }),
+        tx.inventoryItem.findMany({ where: { schoolId: scope.schoolId, status: "ACTIVE", ...branchScopeWhere }, orderBy: { name: "asc" }, take: 200 }),
+        tx.inventoryWarehouse.findMany({ where: { schoolId: scope.schoolId, isActive: true, ...branchScopeWhere }, orderBy: { name: "asc" }, take: 60 }),
+        tx.inventoryStorageLocation.findMany({
+          where: { schoolId: scope.schoolId, isActive: true, ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
+          orderBy: { code: "asc" },
+          take: 120,
+        }),
         tx.inventoryBalance.findMany({
-          where: { schoolId: scope.schoolId, ...(filters?.warehouseId ? { warehouseId: filters.warehouseId } : {}) },
+          where: { schoolId: scope.schoolId, ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
           take: 300,
         }),
         tx.inventoryReservation.findMany({
-          where: { schoolId: scope.schoolId, status: "ACTIVE", ...(filters?.warehouseId ? { warehouseId: filters.warehouseId } : {}) },
+          where: { schoolId: scope.schoolId, status: "ACTIVE", ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
           take: 200,
         }),
         tx.inventoryMovement.findMany({
-          where: { schoolId: scope.schoolId, ...(filters?.warehouseId ? { warehouseId: filters.warehouseId } : {}) },
+          where: { schoolId: scope.schoolId, ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
           orderBy: { occurredAt: "desc" },
           take: 100,
         }),
-        tx.inventoryTransfer.findMany({ where: { schoolId: scope.schoolId }, orderBy: { createdAt: "desc" }, take: 50 }),
-        tx.inventoryIssueRequest.findMany({ where: { schoolId: scope.schoolId }, orderBy: { createdAt: "desc" }, take: 50 }),
-        tx.inventoryStocktake.findMany({ where: { schoolId: scope.schoolId }, orderBy: { startedAt: "desc" }, take: 30 }),
-        tx.inventoryReorderRule.findMany({ where: { schoolId: scope.schoolId, isActive: true }, take: 100 }),
-        tx.inventoryBatch.findMany({ where: { schoolId: scope.schoolId }, orderBy: { expiresAt: "asc" }, take: 100 }),
+        tx.inventoryTransfer.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            ...(whId ? { OR: [{ sourceWarehouseId: whId }, { destinationWarehouseId: whId }] } : {}),
+          },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        }),
+        tx.inventoryIssueRequest.findMany({
+          where: { schoolId: scope.schoolId, ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        }),
+        tx.inventoryStocktake.findMany({
+          where: { schoolId: scope.schoolId, ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
+          orderBy: { startedAt: "desc" },
+          take: 30,
+        }),
+        tx.inventoryReorderRule.findMany({
+          where: { schoolId: scope.schoolId, isActive: true, ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
+          take: 100,
+        }),
+        tx.inventoryBatch.findMany({
+          where: { schoolId: scope.schoolId, ...branchScopeWhere, ...(whId ? { warehouseId: whId } : {}) },
+          orderBy: { expiresAt: "asc" },
+          take: 100,
+        }),
         tx.vendor.findMany({
           where: { schoolId: scope.schoolId, status: "ACTIVE" },
           select: {
@@ -110,17 +140,26 @@ export async function getInventoryManagerWorkspace(filters?: { warehouseId?: str
           orderBy: { name: "asc" },
           take: 100,
         }),
-        tx.purchaseRequisition.findMany({ where: { schoolId: scope.schoolId }, orderBy: { createdAt: "desc" }, take: 40 }),
-        tx.purchaseOrder.findMany({ where: { schoolId: scope.schoolId }, orderBy: { createdAt: "desc" }, take: 40 }),
-        tx.goodsReceipt.findMany({ where: { schoolId: scope.schoolId }, orderBy: { receivedAt: "desc" }, take: 40 }),
-        tx.purchaseReturn.findMany({ where: { schoolId: scope.schoolId }, orderBy: { createdAt: "desc" }, take: 30 }),
-        tx.schoolAsset.findMany({ where: { schoolId: scope.schoolId }, orderBy: { name: "asc" }, take: 150 }),
-        tx.assetAssignment.findMany({ where: { schoolId: scope.schoolId, status: "ACTIVE" }, orderBy: { assignedAt: "desc" }, take: 100 }),
-        tx.assetWorkOrder.findMany({ where: { schoolId: scope.schoolId }, orderBy: { createdAt: "desc" }, take: 50 }),
+        tx.purchaseRequisition.findMany({
+          where: { schoolId: scope.schoolId, ...branchScopeWhere },
+          orderBy: { createdAt: "desc" },
+          take: 40,
+        }),
+        tx.purchaseOrder.findMany({
+          where: { schoolId: scope.schoolId, ...branchScopeWhere },
+          orderBy: { createdAt: "desc" },
+          take: 40,
+        }),
+        tx.goodsReceipt.findMany({ where: { schoolId: scope.schoolId, ...branchScopeWhere }, orderBy: { receivedAt: "desc" }, take: 40 }),
+        tx.purchaseReturn.findMany({ where: { schoolId: scope.schoolId, ...branchScopeWhere }, orderBy: { createdAt: "desc" }, take: 30 }),
+        tx.schoolAsset.findMany({ where: { schoolId: scope.schoolId, ...branchScopeWhere }, orderBy: { name: "asc" }, take: 150 }),
+        tx.assetAssignment.findMany({ where: { schoolId: scope.schoolId, status: "ACTIVE", ...branchScopeWhere }, orderBy: { assignedAt: "desc" }, take: 100 }),
+        tx.assetWorkOrder.findMany({ where: { schoolId: scope.schoolId, ...branchScopeWhere }, orderBy: { createdAt: "desc" }, take: 50 }),
         tx.inventoryManagerRecord.findMany({
           where: {
             schoolId: scope.schoolId,
-            ...(filters?.warehouseId ? { OR: [{ warehouseId: filters.warehouseId }, { warehouseId: null }] } : {}),
+            ...branchScopeWhere,
+            ...(whId ? { OR: [{ warehouseId: whId }, { warehouseId: null }] } : {}),
             ...(filters?.kind ? { kind: filters.kind } : {}),
           },
           include: { events: { orderBy: { createdAt: "desc" }, take: 4 } },
@@ -158,7 +197,7 @@ export async function getInventoryManagerWorkspace(filters?: { warehouseId?: str
         totalAvailableMilli += avail.availableMilli;
         totalReservedMilli += reserved;
 
-        if (avail.availableMilli <= 0n && physical <= 0n) {
+        if (avail.availableMilli <= 0n) {
           outOfStockCount += 1;
           lowStockAlerts.push({
             itemId: it.id,
@@ -231,10 +270,36 @@ export async function getInventoryManagerWorkspace(filters?: { warehouseId?: str
 
       const todayMovements = movements.filter((m) => m.occurredAt.toISOString().slice(0, 10) === todayStr);
       const assetValuationMinor = assets.reduce((sum, a) => sum + (a.acquisitionCostMinor ?? 0n), 0n);
-      const orderLines = orders.length ? await tx.purchaseOrderLine.findMany({
-        where: { schoolId: scope.schoolId, orderId: { in: orders.map((order) => order.id) } },
-        select: { orderId: true, quantityMilli: true, unitCostMinor: true },
-      }) : [];
+      const [issueRequestLines, stocktakeItems, requisitionLines, orderLines] = await Promise.all([
+        issueRequests.length
+          ? tx.inventoryIssueRequestLine.findMany({
+              where: { schoolId: scope.schoolId, requestId: { in: issueRequests.map((r) => r.id) } },
+            })
+          : Promise.resolve([]),
+        stocktakes.length
+          ? tx.inventoryStocktakeItem.findMany({
+              where: { schoolId: scope.schoolId, stocktakeId: { in: stocktakes.map((s) => s.id) } },
+            })
+          : Promise.resolve([]),
+        requisitions.length
+          ? tx.purchaseRequisitionLine.findMany({
+              where: { schoolId: scope.schoolId, requisitionId: { in: requisitions.map((r) => r.id) } },
+            })
+          : Promise.resolve([]),
+        orders.length
+          ? tx.purchaseOrderLine.findMany({
+              where: { schoolId: scope.schoolId, orderId: { in: orders.map((order) => order.id) } },
+              select: {
+                id: true,
+                orderId: true,
+                itemId: true,
+                quantityMilli: true,
+                receivedQuantityMilli: true,
+                unitCostMinor: true,
+              },
+            })
+          : Promise.resolve([]),
+      ]);
       const orderTotals = new Map<string, bigint>();
       for (const line of orderLines) {
         const lineMinor = (line.quantityMilli * line.unitCostMinor + 500n) / 1000n;
@@ -296,10 +361,36 @@ export async function getInventoryManagerWorkspace(filters?: { warehouseId?: str
           quantity: formatQuantityMilli(t.quantityMilli),
           quantityMilli: t.quantityMilli.toString(),
         })),
-        issueRequests,
-        stocktakes,
+        issueRequests: issueRequests.map((req) => ({
+          ...req,
+          lines: issueRequestLines
+            .filter((line) => line.requestId === req.id)
+            .map((line) => ({
+              id: line.id,
+              itemId: line.itemId,
+              batchId: line.batchId,
+              requestedQuantity: formatQuantityMilli(line.requestedQuantityMilli),
+              approvedQuantity: line.approvedQuantityMilli !== null ? formatQuantityMilli(line.approvedQuantityMilli) : null,
+              issuedQuantity: formatQuantityMilli(line.issuedQuantityMilli),
+            })),
+        })),
+        stocktakes: stocktakes.map((st) => ({
+          ...st,
+          items: stocktakeItems
+            .filter((it) => it.stocktakeId === st.id)
+            .map((it) => ({
+              id: it.id,
+              itemId: it.itemId,
+              batchKey: it.batchKey,
+              systemQuantity: formatQuantityMilli(it.systemQuantityMilli),
+              countedQuantity: it.countedQuantityMilli !== null ? formatQuantityMilli(it.countedQuantityMilli) : null,
+            })),
+        })),
         reorderRules: reorderRules.map((rr) => {
-          const itemAvail = onHandByItem.get(rr.itemId) ?? 0n;
+          const itemAvail = calculateAvailableStockMilli({
+            physicalOnHandMilli: onHandByItem.get(rr.itemId) ?? 0n,
+            reservedMilli: reservedByItem.get(rr.itemId) ?? 0n,
+          }).availableMilli;
           const suggestion = calculateSuggestedReplenishmentMilli({
             availableMilli: itemAvail,
             pendingIncomingPoMilli: 0n,
@@ -318,10 +409,28 @@ export async function getInventoryManagerWorkspace(filters?: { warehouseId?: str
           };
         }),
         batches,
-        requisitions,
+        requisitions: requisitions.map((r) => ({
+          ...r,
+          lines: requisitionLines
+            .filter((line) => line.requisitionId === r.id)
+            .map((line) => ({
+              id: line.id,
+              itemId: line.itemId,
+              description: line.description,
+              quantity: formatQuantityMilli(line.quantityMilli),
+            })),
+        })),
         orders: orders.map((o) => ({
           ...o,
           totalMinor: (orderTotals.get(o.id) ?? 0n).toString(),
+          lines: orderLines
+            .filter((line) => line.orderId === o.id)
+            .map((line) => ({
+              id: line.id,
+              itemId: line.itemId,
+              quantity: formatQuantityMilli(line.quantityMilli),
+              receivedQuantity: formatQuantityMilli(line.receivedQuantityMilli),
+            })),
         })),
         receipts,
         returns,

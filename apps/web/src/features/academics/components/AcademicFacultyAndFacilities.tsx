@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Building2, Clock, UserCheck } from "lucide-react";
 import {
   Badge,
@@ -143,27 +143,59 @@ export function ClassroomManager({
 }: {
   rooms: Array<{ id: string; code: string; name: string; roomType: string; capacity: number; isShared: boolean }>;
 }) {
+  const [filter, setFilter] = useState<"ALL" | "LABS" | "SPORTS" | "OTHER">("ALL");
+  const isLabType = (roomType: string) => roomType === "SCIENCE_LAB" || roomType === "COMPUTER_LAB";
+  const isSportsType = (roomType: string) => roomType === "SPORTS_FACILITY";
+  const labCount = useMemo(() => rooms.filter((r) => isLabType(r.roomType)).length, [rooms]);
+  const sportsCount = useMemo(() => rooms.filter((r) => isSportsType(r.roomType)).length, [rooms]);
+  const visibleRooms = useMemo(() => {
+    if (filter === "LABS") return rooms.filter((r) => isLabType(r.roomType));
+    if (filter === "SPORTS") return rooms.filter((r) => isSportsType(r.roomType));
+    if (filter === "OTHER") return rooms.filter((r) => !isLabType(r.roomType) && !isSportsType(r.roomType));
+    return rooms;
+  }, [rooms, filter]);
+
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <Building2 className="size-4 text-primary" aria-hidden="true" />
-          Classrooms & Specialized Labs
+          Classrooms & Specialized Labs ({rooms.length} total · {labCount} labs{sportsCount > 0 ? ` · ${sportsCount} sports` : ""})
         </CardTitle>
+        <div className="flex flex-wrap gap-1.5">
+          {(["ALL", "LABS", "SPORTS", "OTHER"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                filter === key
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {key === "ALL" ? "All Rooms" : key === "LABS" ? "Laboratories" : key === "SPORTS" ? "Sports Facilities" : "Classrooms & Halls"}
+            </button>
+          ))}
+        </div>
       </CardHeader>
       <CardContent className="grid gap-2.5 sm:grid-cols-2">
-        {rooms.map((r) => (
+        {visibleRooms.map((r) => (
           <div key={r.id} className="rounded-md border p-3 text-sm">
             <div className="flex items-center justify-between font-medium">
               <span>{r.name} ({r.code})</span>
-              <Badge variant="outline">Cap {r.capacity}</Badge>
+              <div className="flex items-center gap-1.5">
+                {isLabType(r.roomType) ? <Badge variant="secondary">LAB</Badge> : null}
+                {isSportsType(r.roomType) ? <Badge variant="secondary">SPORTS</Badge> : null}
+                <Badge variant="outline">Cap {r.capacity}</Badge>
+              </div>
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
               {r.roomType} · {r.isShared ? "Shared Pool" : "Dedicated Homeroom"}
             </div>
           </div>
         ))}
-        {rooms.length === 0 ? <EmptyState title="No classrooms configured" /> : null}
+        {visibleRooms.length === 0 ? <EmptyState title="No classrooms match this filter" /> : null}
       </CardContent>
     </Card>
   );

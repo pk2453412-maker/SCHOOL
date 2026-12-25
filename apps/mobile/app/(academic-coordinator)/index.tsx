@@ -39,6 +39,8 @@ import {
 import {
   buildCoordinatorReviewQueue,
   classifyScheduleSlots,
+  getSchoolMinutesOfDay,
+  getSchoolTodayIso,
   hasCoordPermission,
   type CoordinatorDashboardPayload,
 } from "@/features/coordinator/coordinator-api";
@@ -108,7 +110,7 @@ export default function AcademicCoordinatorDashboardScreen() {
 
   const data = dashQ.data;
   const counts = data?.counts;
-  const nowMin = data?.currentTimeMinutes ?? new Date().getHours() * 60 + new Date().getMinutes();
+  const nowMin = data?.currentTimeMinutes ?? getSchoolMinutesOfDay(bootstrap.school.timezone);
   const buckets = classifyScheduleSlots(data?.dailySlots ?? [], nowMin);
   const currentPeriod = buckets.current[0];
   const nextPeriod = buckets.upcoming[0];
@@ -195,7 +197,7 @@ export default function AcademicCoordinatorDashboardScreen() {
       : []),
   ];
 
-  const todayLabel = data?.todayIso ?? new Date().toISOString().slice(0, 10);
+  const todayLabel = data?.todayIso ?? getSchoolTodayIso(bootstrap.school.timezone);
 
   return (
     <AppScreen

@@ -52,19 +52,39 @@ export default function AccountantReportsScreen() {
   const currency = String(
     statements.currency ?? outQ.data?.currency ?? bootstrap?.school.currency ?? "INR",
   );
-  const totals = (statements.totals ?? statements.trialBalance ?? statements) as UnknownRecord;
+  const incomeExp = (statements.incomeAndExpenditure ?? {}) as UnknownRecord;
+  const trialBalance = (statements.trialBalance ?? {}) as UnknownRecord;
+  const totals = (Object.keys(incomeExp).length > 0
+    ? incomeExp
+    : statements.totals ?? trialBalance ?? statements) as UnknownRecord;
   const fmt = (val: string | null) => formatMinorMoney(val, currency, language);
 
   const incomeMinor = readMinor(totals, ["totalIncomeMinor", "incomeMinor", "totalIncome"]);
   const expenseMinor = readMinor(totals, ["totalExpenseMinor", "expenseMinor", "totalExpense"]);
-  const netMinor = readMinor(totals, ["netProfitMinor", "netSurplusMinor", "netMinor"]);
-  const cashMinor = readMinor(cashAndBank, ["cashBalanceMinor", "cashMinor", "closingCashMinor"]);
-  const bankMinor = readMinor(cashAndBank, ["bankBalanceMinor", "bankMinor", "closingBankMinor"]);
+  const netMinor = readMinor(totals, ["netSurplusOrDeficitMinor", "netProfitMinor", "netSurplusMinor", "netMinor"]);
+  const cashSessions = Array.isArray(cashAndBank.cashSessions)
+    ? (cashAndBank.cashSessions as Array<{ expectedClosingMinor?: string }>)
+    : [];
+  const bankbooks = Array.isArray(cashAndBank.bankbooks)
+    ? (cashAndBank.bankbooks as Array<{ closingBalanceMinor?: string }>)
+    : [];
+  const cashMinor =
+    readMinor(cashAndBank, ["cashBalanceMinor", "cashMinor", "closingCashMinor"]) ??
+    (cashSessions.length > 0
+      ? String(cashSessions.reduce((s, r) => s + BigInt(r.expectedClosingMinor || "0"), 0n))
+      : null);
+  const bankMinor =
+    readMinor(cashAndBank, ["bankBalanceMinor", "bankMinor", "closingBankMinor"]) ??
+    (bankbooks.length > 0
+      ? String(bankbooks.reduce((s, b) => s + BigInt(b.closingBalanceMinor || "0"), 0n))
+      : null);
   const outstandingMinor = outQ.data?.totalOutstandingMinor ?? null;
 
   const tbRows = Array.isArray(statements.rows)
-    ? (statements.rows as Array<{ accountCode?: string; accountName?: string; debitMinor?: string; creditMinor?: string }>)
-    : [];
+    ? (statements.rows as Array<{ accountCode?: string; accountName?: string; debitMinor?: string; creditMinor?: string; closingDebitMinor?: string; closingCreditMinor?: string }>)
+    : Array.isArray(trialBalance.rows)
+      ? (trialBalance.rows as Array<{ accountCode?: string; accountName?: string; debitMinor?: string; creditMinor?: string; closingDebitMinor?: string; closingCreditMinor?: string }>)
+      : [];
 
   return (
     <AppScreen
@@ -126,7 +146,7 @@ export default function AccountantReportsScreen() {
                   <ListRow
                     key={`${row.accountCode ?? idx}`}
                     title={`${row.accountCode ?? ""} · ${row.accountName ?? "Account"}`}
-                    subtitle={`Dr ${fmt(row.debitMinor ?? "0")} · Cr ${fmt(row.creditMinor ?? "0")}`}
+                    subtitle={`Dr ${fmt(row.debitMinor ?? row.closingDebitMinor ?? "0")} · Cr ${fmt(row.creditMinor ?? row.closingCreditMinor ?? "0")}`}
                     showDivider={idx < arr.length - 1}
                   />
                 ))}

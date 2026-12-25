@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Building2, Layers, Plus, Wrench } from "lucide-react-native";
+import { Building2, Layers } from "lucide-react-native";
 import type { HostelWorkspaceData } from "@arclivo/operations/hostel";
 import {
   ApiQueryErrorState,
@@ -17,7 +17,6 @@ import {
   SearchInput,
   SectionHeader,
   SelectInput,
-  StatusIndicator,
   SurfaceGroup,
   TextInputField,
   Toast,
@@ -28,6 +27,7 @@ import { useNetInfo } from "@react-native-community/netinfo";
 import { BedStatusBadge, HostelVisualBedGrid, type BedGridItem } from "../HostelBadges";
 import {
   useHostelDerived,
+  useHostelEndpointMutation,
   useHostelMutation,
   useHostelWorkspace,
 } from "../hostel-api";
@@ -35,6 +35,17 @@ import { useHostelStrings } from "../hostel-locale";
 import { HostelShell } from "../HostelShell";
 
 export type RoomsHubMode = "all" | "buildings" | "floors" | "room-detail";
+
+function bedMatchesFilter(bedStatus: string, filter: string): boolean {
+  if (!filter) return true;
+  if (filter === "MAINTENANCE") {
+    return bedStatus === "MAINTENANCE" || bedStatus === "UNDER_MAINTENANCE";
+  }
+  if (filter === "INACTIVE") {
+    return bedStatus === "INACTIVE" || bedStatus === "OUT_OF_SERVICE";
+  }
+  return bedStatus === filter;
+}
 
 export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) {
   const router = useRouter();
@@ -55,7 +66,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
   const [floorFilter, setFloorFilter] = useState(params.floorId ?? "");
   const [bedStatusFilter, setBedStatusFilter] = useState(params.bedStatus ?? "");
   const [search, setSearch] = useState("");
-  const [selectedRoomId, setSelectedRoomId] = useState(params.roomId ?? "");
+  const [selectedRoomId] = useState(params.roomId ?? "");
   const [selectedBed, setSelectedBed] = useState<BedGridItem | null>(null);
   const [sheet, setSheet] = useState<null | { action: "building" | "floor" | "room" | "bed" | "reserve" }>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -67,7 +78,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
   const derived = useHostelDerived(data, hostelId);
   const caps = derived.capabilities;
 
-  const facilityMut = useHostelMutation("/api/v1/school/hostel/workspace/facilities");
+  const facilityEndpointMut = useHostelEndpointMutation();
   const roomCreateMut = useHostelMutation("/api/v1/school/hostel/rooms");
   const maintMut = useHostelMutation("/api/v1/school/hostel/workspace");
 
@@ -83,7 +94,9 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
       if (floorFilter && r.floorId !== floorFilter) return false;
       if (selectedRoomId && segment === "room-detail" && r.id !== selectedRoomId) return false;
       const roomBeds = derived.beds.filter((b) => b.roomId === r.id);
-      if (bedStatusFilter && !roomBeds.some((b) => b.status === bedStatusFilter)) return false;
+      if (bedStatusFilter && !roomBeds.some((b) => bedMatchesFilter(b.status, bedStatusFilter))) {
+        return false;
+      }
       if (!q) return true;
       const residentNames = derived.residents
         .filter((res) => res.allocation.roomId === r.id)
@@ -99,7 +112,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
 
   const roomBedItems = (room: HostelWorkspaceData["rooms"][number]): BedGridItem[] =>
     derived.beds
-      .filter((b) => b.roomId === room.id && (!bedStatusFilter || b.status === bedStatusFilter))
+      .filter((b) => b.roomId === room.id && bedMatchesFilter(b.status, bedStatusFilter))
       .map((bed) => {
         const res = derived.residents.find((r) => r.allocation.bedId === bed.id);
         return {
@@ -110,9 +123,17 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
         };
       });
 
-  const submitFacilityAction = (action: string, payload: Record<string, unknown>) => {
-    facilityMut.mutate(
-      { action, hostelId: derived.activeHostelId, ...payload },
+  const submitFacilityAction = (
+    subpath: "building" | "floor" | "add-bed" | "bed-status" | "room-update",
+    payload: Record<string, unknown>,
+    skipIdempotencyKey = true,
+  ) => {
+    facilityEndpointMut.mutate(
+      {
+        path: `/api/v1/school/hostel/workspace/${subpath}`,
+        payload,
+        skipIdempotencyKey,
+      },
       {
         onSuccess: () => {
           setSheet(null);
@@ -153,7 +174,6 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
         <ApiQueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : !data ? null : (
         <View style={{ gap: spacing.md }}>
-          {/* Sub-module switch */}
           {mode === "all" ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
               {[
@@ -185,7 +205,6 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
             </View>
           ) : null}
 
-          {/* BUILDINGS VIEW */}
           {segment === "buildings" ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader
@@ -194,7 +213,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                 onActionPress={
                   caps.canManageRooms
                     ? () => {
-                        setFields({ code: "", name: "", floorCount: "2" });
+                        setFields({ code: "", name: "" });
                         setSheet({ action: "building" });
                       }
                     : undefined
@@ -238,7 +257,6 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
             </View>
           ) : null}
 
-          {/* FLOORS VIEW */}
           {segment === "floors" ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader
@@ -312,7 +330,6 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
             </View>
           ) : null}
 
-          {/* ROOMS & VISUAL BEDS VIEW */}
           {segment === "all" || segment === "room-detail" ? (
             <View style={{ gap: spacing.sm }}>
               <SearchInput
@@ -360,6 +377,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                         setFields({
                           roomNumber: "",
                           capacity: "2",
+                          bedCodes: "B01, B02",
                           roomType: "DOUBLE_SHARING",
                           buildingId: buildingFilter || derived.buildings[0]?.id || "",
                           floorId: floorFilter || filteredFloors[0]?.id || "",
@@ -381,6 +399,9 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                   const f = derived.floors.find((x) => x.id === room.floorId);
                   const items = roomBedItems(room);
                   const occupied = items.filter((i) => i.bed.status === "OCCUPIED").length;
+                  const roomUnderMaint =
+                    room.status === "MAINTENANCE" || room.status === "UNDER_MAINTENANCE";
+                  const roomClosed = room.status === "CLOSED" || room.status === "INACTIVE";
                   return (
                     <SurfaceGroup key={room.id}>
                       <View style={{ padding: spacing.md, gap: spacing.sm }}>
@@ -395,7 +416,18 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                                 .join(" · ")}
                             </AppText>
                           </View>
-                          <BedStatusBadge status={room.status === "MAINTENANCE" ? "MAINTENANCE" : occupied >= room.approvedOccupancy ? "OCCUPIED" : "AVAILABLE"} compact />
+                          <BedStatusBadge
+                            status={
+                              roomUnderMaint
+                                ? "UNDER_MAINTENANCE"
+                                : roomClosed
+                                  ? "INACTIVE"
+                                  : occupied >= room.approvedOccupancy
+                                    ? "OCCUPIED"
+                                    : "AVAILABLE"
+                            }
+                            compact
+                          />
                         </View>
 
                         <HostelVisualBedGrid
@@ -415,7 +447,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                               }}
                             />
                           ) : null}
-                          {caps.canInspectMaintenance && room.status !== "MAINTENANCE" ? (
+                          {caps.canInspectMaintenance && room.status === "ACTIVE" ? (
                             <AppButton
                               compact
                               variant="outline"
@@ -424,7 +456,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                                 setConfirmClearRoom({ roomId: room.id, status: "MAINTENANCE" })
                               }
                             />
-                          ) : caps.canInspectMaintenance && room.status === "MAINTENANCE" ? (
+                          ) : caps.canInspectMaintenance && !roomClosed ? (
                             <AppButton
                               compact
                               variant="primary"
@@ -445,7 +477,6 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
         </View>
       )}
 
-      {/* Bed Action Bottom Sheet */}
       <BottomSheet
         visible={Boolean(selectedBed) && !sheet}
         title={`${strings.tr("Bed", "बिस्तर")} ${selectedBed?.bed.code ?? ""}`}
@@ -477,7 +508,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                 variant="secondary"
                 label={strings.tr("Reserve Bed", "बिस्तर आरक्षित करें")}
                 onPress={() => {
-                  setFields({ bedId: selectedBed.bed.id, expiresOn: "", notes: "" });
+                  setFields({ bedId: selectedBed.bed.id, notes: "" });
                   setSheet({ action: "reserve" });
                 }}
               />
@@ -490,6 +521,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                   submitFacilityAction("bed-status", {
                     bedId: selectedBed.bed.id,
                     status: "AVAILABLE",
+                    reason: "Reservation released by warden",
                   })
                 }
               />
@@ -508,23 +540,31 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
               <AppButton
                 variant="outline"
                 label={
-                  selectedBed.bed.status === "MAINTENANCE"
+                  selectedBed.bed.status === "MAINTENANCE" ||
+                  selectedBed.bed.status === "UNDER_MAINTENANCE"
                     ? strings.tr("Mark Bed Available", "बिस्तर उपलब्ध करें")
                     : strings.tr("Mark Bed Under Maintenance", "बिस्तर रखरखाव में डालें")
                 }
                 onPress={() => {
-                  if (selectedBed.bed.status !== "MAINTENANCE") {
+                  const isUnderMaint =
+                    selectedBed.bed.status === "MAINTENANCE" ||
+                    selectedBed.bed.status === "UNDER_MAINTENANCE";
+                  if (!isUnderMaint) {
                     maintMut.mutate({
                       hostelId: derived.activeHostelId,
                       roomId: selectedBed.bed.roomId,
                       kind: "MAINTENANCE",
                       title: `Bed ${selectedBed.bed.code} repair required`,
+                      description: `Bed ${selectedBed.bed.code} marked under maintenance by warden`,
                       priority: "HIGH",
                     });
                   }
                   submitFacilityAction("bed-status", {
                     bedId: selectedBed.bed.id,
-                    status: selectedBed.bed.status === "MAINTENANCE" ? "AVAILABLE" : "MAINTENANCE",
+                    status: isUnderMaint ? "AVAILABLE" : "MAINTENANCE",
+                    reason: isUnderMaint
+                      ? "Maintenance completed and bed verified"
+                      : "Marked under maintenance by warden",
                   });
                 }}
               />
@@ -533,7 +573,6 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
         ) : null}
       </BottomSheet>
 
-      {/* Facility Creation Bottom Sheet */}
       <BottomSheet
         visible={Boolean(sheet)}
         title={
@@ -563,20 +602,14 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
               value={fields.name ?? ""}
               onChangeText={(v) => setFields((f) => ({ ...f, name: v }))}
             />
-            <TextInputField
-              label={strings.tr("Floors count", "मंजिलों की संख्या")}
-              value={fields.floorCount ?? "2"}
-              keyboardType="numeric"
-              onChangeText={(v) => setFields((f) => ({ ...f, floorCount: v }))}
-            />
             <AppButton
               label={strings.actions.save}
-              loading={facilityMut.isPending}
+              loading={facilityEndpointMut.isPending}
               onPress={() =>
                 submitFacilityAction("building", {
-                  code: fields.code ?? "",
-                  name: fields.name ?? "",
-                  floorCount: Number(fields.floorCount || 1),
+                  hostelId: derived.activeHostelId,
+                  code: (fields.code ?? "").trim(),
+                  name: (fields.name ?? "").trim(),
                 })
               }
             />
@@ -598,19 +631,20 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
               onChangeText={(v) => setFields((f) => ({ ...f, name: v }))}
             />
             <TextInputField
-              label={strings.tr("Floor level", "मंजिल संख्या")}
+              label={strings.tr("Floor order", "मंजिल क्रम")}
               keyboardType="numeric"
               value={fields.level ?? "1"}
               onChangeText={(v) => setFields((f) => ({ ...f, level: v }))}
             />
             <AppButton
               label={strings.actions.save}
-              loading={facilityMut.isPending}
+              loading={facilityEndpointMut.isPending}
               onPress={() =>
                 submitFacilityAction("floor", {
+                  hostelId: derived.activeHostelId,
                   buildingId: fields.buildingId ?? "",
-                  name: fields.name ?? "",
-                  level: Number(fields.level || 1),
+                  name: (fields.name ?? "").trim(),
+                  sortOrder: Number(fields.level || 1),
                 })
               }
             />
@@ -619,6 +653,24 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
 
         {sheet?.action === "room" ? (
           <>
+            {derived.buildings.length > 0 ? (
+              <SelectInput
+                label={strings.tr("Building", "भवन")}
+                value={fields.buildingId ?? ""}
+                options={derived.buildings.map((b) => ({ label: b.name, value: b.id }))}
+                onSelect={(v) => setFields((f) => ({ ...f, buildingId: v, floorId: "" }))}
+              />
+            ) : null}
+            {derived.floors.filter((fl) => !fields.buildingId || fl.buildingId === fields.buildingId).length > 0 ? (
+              <SelectInput
+                label={strings.tr("Floor (optional)", "मंजिल (वैकल्पिक)")}
+                value={fields.floorId ?? ""}
+                options={derived.floors
+                  .filter((fl) => !fields.buildingId || fl.buildingId === fields.buildingId)
+                  .map((fl) => ({ label: fl.name, value: fl.id }))}
+                onSelect={(v) => setFields((f) => ({ ...f, floorId: v }))}
+              />
+            ) : null}
             <TextInputField
               label={strings.tr("Room number", "कमरा नंबर")}
               required
@@ -630,7 +682,17 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
               required
               keyboardType="numeric"
               value={fields.capacity ?? "2"}
-              onChangeText={(v) => setFields((f) => ({ ...f, capacity: v }))}
+              onChangeText={(v) => {
+                const cap = Math.max(1, Math.min(100, Number(v) || 1));
+                const autoCodes = Array.from({ length: cap }, (_, i) => `B${String(i + 1).padStart(2, "0")}`).join(", ");
+                setFields((f) => ({ ...f, capacity: v, bedCodes: autoCodes }));
+              }}
+            />
+            <TextInputField
+              label={strings.tr("Bed codes (comma separated)", "बिस्तर कोड (कॉमा से अलग)")}
+              required
+              value={fields.bedCodes ?? "B01, B02"}
+              onChangeText={(v) => setFields((f) => ({ ...f, bedCodes: v }))}
             />
             <SelectInput
               label={strings.tr("Room type", "कमरा प्रकार")}
@@ -640,7 +702,7 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
                 { label: strings.tr("Double sharing", "दो बिस्तर"), value: "DOUBLE_SHARING" },
                 { label: strings.tr("Triple sharing", "तीन बिस्तर"), value: "TRIPLE_SHARING" },
                 { label: strings.tr("Dormitory", "शयनकक्ष"), value: "DORMITORY" },
-                { label: strings.tr("Special accommodation", "विशेष आवास"), value: "SPECIAL" },
+                { label: strings.tr("Special accommodation", "विशेष आवास"), value: "SPECIAL_ACCOMMODATION" },
               ]}
               onSelect={(v) => setFields((f) => ({ ...f, roomType: v }))}
             />
@@ -648,13 +710,27 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
               label={strings.actions.save}
               loading={roomCreateMut.isPending}
               onPress={() => {
+                const cap = Math.max(1, Number(fields.capacity || 2));
+                const parsedCodes = String(fields.bedCodes ?? "")
+                  .split(/[\n,]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                const bedCodes =
+                  parsedCodes.length === cap
+                    ? parsedCodes
+                    : Array.from({ length: cap }, (_, i) => `B${String(i + 1).padStart(2, "0")}`);
+                const pickedBuilding = derived.buildings.find((b) => b.id === fields.buildingId);
+                const pickedFloor = derived.floors.find((fl) => fl.id === fields.floorId);
                 roomCreateMut.mutate(
                   {
                     hostelId: derived.activeHostelId,
                     buildingId: fields.buildingId || undefined,
                     floorId: fields.floorId || undefined,
-                    roomNumber: fields.roomNumber ?? "",
-                    capacity: Number(fields.capacity || 2),
+                    buildingName: pickedBuilding?.name ?? "Main Building",
+                    floor: pickedFloor?.name || undefined,
+                    code: (fields.roomNumber ?? "").trim(),
+                    capacity: cap,
+                    bedCodes,
                     roomType: fields.roomType || "DOUBLE_SHARING",
                   },
                   {
@@ -681,11 +757,11 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
             />
             <AppButton
               label={strings.actions.save}
-              loading={facilityMut.isPending}
+              loading={facilityEndpointMut.isPending}
               onPress={() =>
-                submitFacilityAction("bed", {
+                submitFacilityAction("add-bed", {
                   roomId: fields.roomId ?? "",
-                  code: fields.code ?? "",
+                  code: (fields.code ?? "").trim(),
                 })
               }
             />
@@ -695,25 +771,20 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
         {sheet?.action === "reserve" ? (
           <>
             <TextInputField
-              label={strings.tr("Reservation expiry (YYYY-MM-DD)", "आरक्षण समाप्ति तिथि")}
+              label={strings.tr("Reservation reason", "आरक्षण कारण")}
               required
-              value={fields.expiresOn ?? new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)}
-              onChangeText={(v) => setFields((f) => ({ ...f, expiresOn: v }))}
-            />
-            <TextInputField
-              label={strings.tr("Remarks", "टिप्पणी")}
               value={fields.notes ?? ""}
               onChangeText={(v) => setFields((f) => ({ ...f, notes: v }))}
+              placeholder={strings.tr("Reserved for incoming resident", "नए विद्यार्थी हेतु आरक्षित")}
             />
             <AppButton
               label={strings.tr("Confirm reservation", "आरक्षण पुष्ट करें")}
-              loading={facilityMut.isPending}
+              loading={facilityEndpointMut.isPending}
               onPress={() =>
                 submitFacilityAction("bed-status", {
                   bedId: fields.bedId ?? "",
                   status: "RESERVED",
-                  reservedUntil: fields.expiresOn || new Date(Date.now() + 7 * 86_400_000).toISOString(),
-                  notes: fields.notes ?? "",
+                  reason: (fields.notes ?? "").trim() || "Reserved by warden",
                 })
               }
             />
@@ -740,13 +811,17 @@ export function HostelRoomsHubScreen({ mode = "all" }: { mode?: RoomsHubMode }) 
               )
         }
         confirmLabel={strings.actions.confirm}
-        busy={facilityMut.isPending}
+        busy={facilityEndpointMut.isPending}
         onCancel={() => setConfirmClearRoom(null)}
         onConfirm={() => {
           if (!confirmClearRoom) return;
-          submitFacilityAction("room-status", {
-            roomId: confirmClearRoom.roomId,
+          submitFacilityAction("room-update", {
+            id: confirmClearRoom.roomId,
             status: confirmClearRoom.status,
+            reason:
+              confirmClearRoom.status === "ACTIVE"
+                ? "Maintenance completed and room cleared for occupancy"
+                : "Room marked under maintenance",
           });
           setConfirmClearRoom(null);
         }}

@@ -350,7 +350,11 @@ export async function allocateHostelBed(rawInput: unknown) {
         select: { id: true, branchId: true, roomId: true, status: true },
       });
       if (!bed) throw new OperationsServiceError("Hostel bed was not found.", 404, "BED_NOT_FOUND");
-      if (["MAINTENANCE", "INACTIVE", "RESERVED"].includes(bed.status))
+      if (
+        ["MAINTENANCE", "UNDER_MAINTENANCE", "INACTIVE", "OUT_OF_SERVICE", "RESERVED"].includes(
+          bed.status,
+        )
+      )
         throw new OperationsServiceError("Bed is unavailable or reserved.", 409, "BED_UNAVAILABLE");
       await assertOperationsBranchAccess(tx, scope, "hostel.assign_beds", bed.branchId);
       const room = await tx.hostelRoom.findFirst({

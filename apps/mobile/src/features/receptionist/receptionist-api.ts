@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { MobileBootstrapPayload } from "@arclivo/api-client";
+import { findAppointmentConflict } from "@arclivo/operations/front-office";
 
 export interface ReceptionHostRow {
   id: string;
@@ -232,20 +233,7 @@ export function findHostAppointmentConflict(
   scheduledAtIso: string,
   windowMinutes = 30,
 ): ReceptionAppointmentRow | null {
-  if (!hostEmployeeId) return null;
-  const targetMs = Date.parse(scheduledAtIso);
-  if (!Number.isFinite(targetMs)) return null;
-  const windowMs = windowMinutes * 60 * 1000;
-  return (
-    appointments.find((appt) => {
-      if (appt.hostEmployeeId !== hostEmployeeId) return false;
-      if (appt.status === "CANCELLED" || appt.status === "NO_SHOW" || appt.status === "COMPLETED") {
-        return false;
-      }
-      const existingMs = Date.parse(appt.scheduledAt);
-      return Number.isFinite(existingMs) && Math.abs(existingMs - targetMs) < windowMs;
-    }) ?? null
-  );
+  return findAppointmentConflict(appointments, hostEmployeeId, scheduledAtIso, windowMinutes);
 }
 
 export function classifyPassValidity(

@@ -160,7 +160,7 @@ export function InventoryDesk() {
   });
   const decideM = useMutation({
     mutationFn: ({ request, decision }: { request: IssueRequestRow; decision: "APPROVE" | "REJECT" }) =>
-      mobileApi.post(`/api/v1/school/inventory/issue-requests/${encodeURIComponent(request.id)}/decision`, {
+      mobileApi.patch(`/api/v1/school/inventory/issue-requests/${encodeURIComponent(request.id)}/decision`, {
         decision,
         reason: decision === "APPROVE" ? "Approved from mobile inventory desk" : "Rejected from mobile inventory desk",
         ...(decision === "APPROVE"

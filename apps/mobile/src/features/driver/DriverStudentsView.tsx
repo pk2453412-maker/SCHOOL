@@ -20,10 +20,12 @@ import { DriverShell } from "./DriverShell";
 import { DriverStudentScanner } from "./DriverStudentScanner";
 import {
   dispatchDriverActionWithOfflineFallback,
+  selectDriverTripAllocations,
   useDriverTripOperationsQuery,
   useDriverWorkspaceQuery,
 } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
+import { isDriverTripLocationActive } from "./driver-location-state";
 
 type StudentFilter = "ALL" | "PENDING" | "BOARDED" | "ABSENT" | "ONBOARD" | "HANDOVER";
 
@@ -47,12 +49,14 @@ export function DriverStudentsView() {
 
   const trip = useMemo(
     () =>
-      data?.trips.find((t) => t.status === "IN_PROGRESS" || t.status === "DELAYED") ??
+      data?.trips.find((t) => isDriverTripLocationActive(t.status, t.actualDepartAt)) ??
       data?.trips[0] ??
       null,
     [data],
   );
-  const { data: tripOps } = useDriverTripOperationsQuery(trip?.direction === "DROP" ? trip.id : null);
+  const { data: tripOps } = useDriverTripOperationsQuery(
+    trip?.direction === "DROP" ? trip.id : null,
+  );
 
   const routeStops = useMemo(() => {
     if (!data || !trip) return [];
@@ -87,8 +91,7 @@ export function DriverStudentsView() {
 
   const tripStudents = !trip
     ? []
-    : data.allocations
-        .filter((a) => a.routeId === trip.routeId)
+    : selectDriverTripAllocations(data.allocations, trip)
         .map((a) => {
           const stu = data.students.find((s) => s.id === a.studentId);
           const extra = extrasMap.get(a.studentId);
@@ -192,7 +195,6 @@ export function DriverStudentsView() {
       title={strings.students.title}
       subtitle={trip ? `${trip.direction} (${filteredStudents.length})` : undefined}
       data={data}
-      gpsActive={Boolean(data.locationSharingEnabled && trip?.status === "IN_PROGRESS")}
       parkedConfirmed={parkedConfirmed}
       onToggleParked={setParkedConfirmed}
       onRefresh={() => void refetch()}
@@ -213,46 +215,50 @@ export function DriverStudentsView() {
           />
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-            {(["ALL", "PENDING", "BOARDED", "ABSENT", "ONBOARD", "HANDOVER"] as const).map((key) => {
-              const label =
-                key === "ALL"
-                  ? strings.students.all
-                  : key === "PENDING"
-                    ? strings.students.pending
-                    : key === "BOARDED"
-                      ? strings.students.boarded
-                      : key === "ABSENT"
-                        ? strings.students.absent
-                        : key === "ONBOARD"
-                          ? strings.students.onboard
-                          : strings.students.handover;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  onPress={() => setFilter(key)}
-                  style={{
-                    paddingHorizontal: spacing.sm,
-                    paddingVertical: 6,
-                    borderRadius: radius.pill,
-                    backgroundColor: filter === key ? colors.accent : colors.surfaceMuted,
-                    borderWidth: 1,
-                    borderColor: filter === key ? colors.accent : colors.border,
-                  }}
-                >
-                  <AppText
-                    variant="labelSmall"
-                    weight="700"
-                    color={filter === key ? "#FFFFFF" : colors.textPrimary}
+            {(["ALL", "PENDING", "BOARDED", "ABSENT", "ONBOARD", "HANDOVER"] as const).map(
+              (key) => {
+                const label =
+                  key === "ALL"
+                    ? strings.students.all
+                    : key === "PENDING"
+                      ? strings.students.pending
+                      : key === "BOARDED"
+                        ? strings.students.boarded
+                        : key === "ABSENT"
+                          ? strings.students.absent
+                          : key === "ONBOARD"
+                            ? strings.students.onboard
+                            : strings.students.handover;
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    onPress={() => setFilter(key)}
+                    style={{
+                      paddingHorizontal: spacing.sm,
+                      paddingVertical: 6,
+                      borderRadius: radius.pill,
+                      backgroundColor: filter === key ? colors.accent : colors.surfaceMuted,
+                      borderWidth: 1,
+                      borderColor: filter === key ? colors.accent : colors.border,
+                    }}
                   >
-                    {label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+                    <AppText
+                      variant="labelSmall"
+                      weight="700"
+                      color={filter === key ? "#FFFFFF" : colors.textPrimary}
+                    >
+                      {label}
+                    </AppText>
+                  </Pressable>
+                );
+              },
+            )}
           </View>
 
-          {trip.direction === "PICKUP" && trip.status === "IN_PROGRESS" && activeStopId ? (
+          {trip.direction === "PICKUP" &&
+          isDriverTripLocationActive(trip.status, trip.actualDepartAt) &&
+          activeStopId ? (
             <Card variant="outlined">
               <AppText variant="labelMedium" weight="700" style={{ marginBottom: spacing.xs }}>
                 {strings.students.scanQr}
@@ -304,7 +310,14 @@ export function DriverStudentsView() {
               <AppText variant="titleSmall" weight="700" style={{ marginBottom: spacing.xs }}>
                 {strings.students.markAbsent} — Reason
               </AppText>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginBottom: spacing.sm }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.xs,
+                  marginBottom: spacing.sm,
+                }}
+              >
                 {driverAbsenceReasons.map((reason) => (
                   <Pressable
                     key={reason}
@@ -313,10 +326,14 @@ export function DriverStudentsView() {
                       paddingHorizontal: spacing.sm,
                       paddingVertical: 6,
                       borderRadius: radius.md,
-                      backgroundColor: absenceReason === reason ? colors.accent : colors.surfaceMuted,
+                      backgroundColor:
+                        absenceReason === reason ? colors.accent : colors.surfaceMuted,
                     }}
                   >
-                    <AppText variant="labelSmall" color={absenceReason === reason ? "#FFFFFF" : colors.textPrimary}>
+                    <AppText
+                      variant="labelSmall"
+                      color={absenceReason === reason ? "#FFFFFF" : colors.textPrimary}
+                    >
                       {reason.replaceAll("_", " ")}
                     </AppText>
                   </Pressable>
@@ -332,14 +349,21 @@ export function DriverStudentsView() {
                       void recordPassengerEvent(
                         target.studentId,
                         target.stopId,
-                        absenceReason === "NOT_TRAVELLING_TODAY" ? "NOT_TRAVELLING" : "PICKUP_ABSENT",
+                        absenceReason === "NOT_TRAVELLING_TODAY"
+                          ? "NOT_TRAVELLING"
+                          : "PICKUP_ABSENT",
                         absenceReason,
                       );
                     }
                     setAbsenceTargetId(null);
                   }}
                 />
-                <Button label={strings.common.cancel} size="sm" variant="ghost" onPress={() => setAbsenceTargetId(null)} />
+                <Button
+                  label={strings.common.cancel}
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setAbsenceTargetId(null)}
+                />
               </View>
             </Card>
           ) : null}
@@ -350,7 +374,14 @@ export function DriverStudentsView() {
               <AppText variant="titleSmall" weight="700" style={{ marginBottom: spacing.xs }}>
                 {strings.students.guardianHold}
               </AppText>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginBottom: spacing.xs }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.xs,
+                  marginBottom: spacing.xs,
+                }}
+              >
                 {driverHandoverExceptionCategories.map((cat) => (
                   <Pressable
                     key={cat}
@@ -359,10 +390,14 @@ export function DriverStudentsView() {
                       paddingHorizontal: spacing.sm,
                       paddingVertical: 6,
                       borderRadius: radius.md,
-                      backgroundColor: holdReason === cat ? colors.warningText : colors.surfaceMuted,
+                      backgroundColor:
+                        holdReason === cat ? colors.warningText : colors.surfaceMuted,
                     }}
                   >
-                    <AppText variant="labelSmall" color={holdReason === cat ? "#FFFFFF" : colors.textPrimary}>
+                    <AppText
+                      variant="labelSmall"
+                      color={holdReason === cat ? "#FFFFFF" : colors.textPrimary}
+                    >
                       {cat.replaceAll("_", " ")}
                     </AppText>
                   </Pressable>
@@ -379,7 +414,9 @@ export function DriverStudentsView() {
                   label={strings.common.submit}
                   size="sm"
                   onPress={() => {
-                    const reasonText = holdNote.trim() ? `${holdReason}: ${holdNote.trim()}` : holdReason;
+                    const reasonText = holdNote.trim()
+                      ? `${holdReason}: ${holdNote.trim()}`
+                      : holdReason;
                     void recordTripOperation(holdTargetId, {
                       kind: "HANDOVER_HOLD",
                       studentId: holdTargetId,
@@ -391,7 +428,12 @@ export function DriverStudentsView() {
                     setHoldNote("");
                   }}
                 />
-                <Button label={strings.common.cancel} size="sm" variant="ghost" onPress={() => setHoldTargetId(null)} />
+                <Button
+                  label={strings.common.cancel}
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setHoldTargetId(null)}
+                />
               </View>
             </Card>
           ) : null}
@@ -408,139 +450,163 @@ export function DriverStudentsView() {
                 const studentGuardians =
                   tripOps?.guardians?.filter((g) => g.studentId === stu.studentId) ?? [];
                 return (
-                <Card key={stu.studentId} variant="outlined">
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="titleSmall" weight="700">
-                        {stu.name}
-                      </AppText>
-                      <AppText variant="bodySmall" color={colors.textSecondary}>
-                        {stu.admissionNumber} • {stu.classLabel} • Stop {stu.stopOrder}: {stu.stopName}
-                      </AppText>
-                      {trip.direction === "DROP" && studentGuardians.length > 0 ? (
-                        <AppText variant="labelSmall" color={colors.accent} style={{ marginTop: 2 }}>
-                          Authorized Pickup:{" "}
-                          {studentGuardians
-                            .map((g) => `${g.guardianName} (${g.relationship})`)
-                            .join(", ")}
+                  <Card key={stu.studentId} variant="outlined">
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="titleSmall" weight="700">
+                          {stu.name}
                         </AppText>
-                      ) : trip.direction === "DROP" ? (
-                        <AppText variant="labelSmall" color={colors.textMuted} style={{ marginTop: 2 }}>
-                          {strings.students.noGuardianBypass}
+                        <AppText variant="bodySmall" color={colors.textSecondary}>
+                          {stu.admissionNumber} • {stu.classLabel} • Stop {stu.stopOrder}:{" "}
+                          {stu.stopName}
                         </AppText>
-                      ) : null}
+                        {trip.direction === "DROP" && studentGuardians.length > 0 ? (
+                          <AppText
+                            variant="labelSmall"
+                            color={colors.accent}
+                            style={{ marginTop: 2 }}
+                          >
+                            Authorized Pickup:{" "}
+                            {studentGuardians
+                              .map((g) => `${g.guardianName} (${g.relationship})`)
+                              .join(", ")}
+                          </AppText>
+                        ) : trip.direction === "DROP" ? (
+                          <AppText
+                            variant="labelSmall"
+                            color={colors.textMuted}
+                            style={{ marginTop: 2 }}
+                          >
+                            {strings.students.noGuardianBypass}
+                          </AppText>
+                        ) : null}
+                      </View>
+                      <Badge
+                        label={stu.latestEvent ?? "EXPECTED"}
+                        tone={
+                          stu.latestEvent === "BOARDED" ||
+                          stu.latestEvent === "DROPPED" ||
+                          stu.latestEvent === "ARRIVED_AT_SCHOOL"
+                            ? "success"
+                            : stu.latestEvent === "GUARDIAN_UNAVAILABLE"
+                              ? "error"
+                              : "neutral"
+                        }
+                      />
                     </View>
-                    <Badge
-                      label={stu.latestEvent ?? "EXPECTED"}
-                      tone={
-                        stu.latestEvent === "BOARDED" ||
-                        stu.latestEvent === "DROPPED" ||
-                        stu.latestEvent === "ARRIVED_AT_SCHOOL"
-                          ? "success"
-                          : stu.latestEvent === "GUARDIAN_UNAVAILABLE"
-                            ? "error"
-                            : "neutral"
-                      }
-                    />
-                  </View>
 
-                  {stu.earlyReleased ? (
-                    <View style={{ marginTop: spacing.xs }}>
-                      <Badge label={strings.students.earlyDepartureBadge} tone="warning" />
-                    </View>
-                  ) : null}
+                    {stu.earlyReleased ? (
+                      <View style={{ marginTop: spacing.xs }}>
+                        <Badge label={strings.students.earlyDepartureBadge} tone="warning" />
+                      </View>
+                    ) : null}
 
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.sm }}>
-                    {trip.direction === "PICKUP" ? (
-                      <>
-                        <Button
-                          label={strings.students.markBoarded}
-                          size="sm"
-                          variant="primary"
-                          loading={busyStudentId === stu.studentId}
-                          disabled={!parkedConfirmed}
-                          onPress={() => void recordPassengerEvent(stu.studentId, stu.stopId, "BOARDED")}
-                        />
-                        <Button
-                          label={strings.students.markAbsent}
-                          size="sm"
-                          variant="outline"
-                          disabled={!parkedConfirmed}
-                          onPress={() => setAbsenceTargetId(stu.studentId)}
-                        />
-                        {stu.latestEvent === "BOARDED" ? (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: spacing.xs,
+                        marginTop: spacing.sm,
+                      }}
+                    >
+                      {trip.direction === "PICKUP" ? (
+                        <>
                           <Button
-                            label={strings.students.schoolReceived}
+                            label={strings.students.markBoarded}
+                            size="sm"
+                            variant="primary"
+                            loading={busyStudentId === stu.studentId}
+                            disabled={!parkedConfirmed}
+                            onPress={() =>
+                              void recordPassengerEvent(stu.studentId, stu.stopId, "BOARDED")
+                            }
+                          />
+                          <Button
+                            label={strings.students.markAbsent}
+                            size="sm"
+                            variant="outline"
+                            disabled={!parkedConfirmed}
+                            onPress={() => setAbsenceTargetId(stu.studentId)}
+                          />
+                          {stu.latestEvent === "BOARDED" ? (
+                            <Button
+                              label={strings.students.schoolReceived}
+                              size="sm"
+                              variant="secondary"
+                              disabled={!parkedConfirmed}
+                              onPress={() =>
+                                void recordTripOperation(stu.studentId, {
+                                  kind: "SCHOOL_RECEIVED",
+                                  studentId: stu.studentId,
+                                  stopped: true,
+                                })
+                              }
+                            />
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          {!stu.latestEvent ? (
+                            <>
+                              <Button
+                                label={strings.students.campusBoarded}
+                                size="sm"
+                                variant="primary"
+                                disabled={!parkedConfirmed}
+                                onPress={() =>
+                                  void recordTripOperation(stu.studentId, {
+                                    kind: "CAMPUS_BOARDED",
+                                    studentId: stu.studentId,
+                                    stopped: true,
+                                  })
+                                }
+                              />
+                              <Button
+                                label={strings.students.campusAbsent}
+                                size="sm"
+                                variant="outline"
+                                disabled={!parkedConfirmed}
+                                onPress={() =>
+                                  void recordTripOperation(stu.studentId, {
+                                    kind: "CAMPUS_ABSENT",
+                                    studentId: stu.studentId,
+                                    stopped: true,
+                                  })
+                                }
+                              />
+                            </>
+                          ) : null}
+                          <Button
+                            label={strings.students.confirmHandover}
                             size="sm"
                             variant="secondary"
                             disabled={!parkedConfirmed}
                             onPress={() =>
                               void recordTripOperation(stu.studentId, {
-                                kind: "SCHOOL_RECEIVED",
+                                kind: "HANDOVER",
                                 studentId: stu.studentId,
                                 stopped: true,
+                                identityMatched: true,
                               })
                             }
                           />
-                        ) : null}
-                      </>
-                    ) : (
-                      <>
-                        {!stu.latestEvent ? (
-                          <>
-                            <Button
-                              label={strings.students.campusBoarded}
-                              size="sm"
-                              variant="primary"
-                              disabled={!parkedConfirmed}
-                              onPress={() =>
-                                void recordTripOperation(stu.studentId, {
-                                  kind: "CAMPUS_BOARDED",
-                                  studentId: stu.studentId,
-                                  stopped: true,
-                                })
-                              }
-                            />
-                            <Button
-                              label={strings.students.campusAbsent}
-                              size="sm"
-                              variant="outline"
-                              disabled={!parkedConfirmed}
-                              onPress={() =>
-                                void recordTripOperation(stu.studentId, {
-                                  kind: "CAMPUS_ABSENT",
-                                  studentId: stu.studentId,
-                                  stopped: true,
-                                })
-                              }
-                            />
-                          </>
-                        ) : null}
-                        <Button
-                          label={strings.students.confirmHandover}
-                          size="sm"
-                          variant="secondary"
-                          disabled={!parkedConfirmed}
-                          onPress={() =>
-                            void recordTripOperation(stu.studentId, {
-                              kind: "HANDOVER",
-                              studentId: stu.studentId,
-                              stopped: true,
-                              identityMatched: true,
-                            })
-                          }
-                        />
-                        <Button
-                          label={strings.students.guardianHold}
-                          size="sm"
-                          variant="outline"
-                          disabled={!parkedConfirmed}
-                          onPress={() => setHoldTargetId(stu.studentId)}
-                        />
-                      </>
-                    )}
-                  </View>
-                </Card>
+                          <Button
+                            label={strings.students.guardianHold}
+                            size="sm"
+                            variant="outline"
+                            disabled={!parkedConfirmed}
+                            onPress={() => setHoldTargetId(stu.studentId)}
+                          />
+                        </>
+                      )}
+                    </View>
+                  </Card>
                 );
               })}
             </View>

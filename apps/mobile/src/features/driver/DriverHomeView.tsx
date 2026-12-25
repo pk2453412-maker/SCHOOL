@@ -21,18 +21,19 @@ import {
   Users,
   Wrench,
 } from "lucide-react-native";
-import {
-  ErrorState,
-  ListSkeleton,
-  useAppTheme,
-} from "@/design-system";
+import { ErrorState, ListSkeleton, useAppTheme } from "@/design-system";
 import { AppText, Badge, Button, Card } from "./DriverUiAdapters";
 import { EmptyState } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { DriverShell } from "./DriverShell";
-import { useDriverWorkspaceQuery } from "./driver-api";
+import { selectDriverTripAllocations, useDriverWorkspaceQuery } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
-import { buildVoiceGuidanceCue, openExternalStopNavigation, speakGuidanceIfSupported } from "./driver-navigation";
+import { isDriverTripLocationActive } from "./driver-location-state";
+import {
+  buildVoiceGuidanceCue,
+  openExternalStopNavigation,
+  speakGuidanceIfSupported,
+} from "./driver-navigation";
 
 export function DriverHomeView() {
   const { colors, radius, spacing } = useAppTheme();
@@ -61,24 +62,30 @@ export function DriverHomeView() {
   }
 
   const activeTrip =
-    data.trips.find((t) => t.status === "IN_PROGRESS" || t.status === "DELAYED") ??
+    data.trips.find((t) => isDriverTripLocationActive(t.status, t.actualDepartAt)) ??
     data.trips[0] ??
     null;
-  const activeRoute = activeTrip ? data.routes.find((r) => r.id === activeTrip.routeId) ?? null : null;
-  const activeVehicle = activeTrip ? data.vehicles.find((v) => v.id === activeTrip.vehicleId) ?? null : null;
-  const activeMeta = activeTrip ? data.tripMetadata?.find((m) => m.id === activeTrip.id) ?? null : null;
+  const activeRoute = activeTrip
+    ? (data.routes.find((r) => r.id === activeTrip.routeId) ?? null)
+    : null;
+  const activeVehicle = activeTrip
+    ? (data.vehicles.find((v) => v.id === activeTrip.vehicleId) ?? null)
+    : null;
+  const activeMeta = activeTrip
+    ? (data.tripMetadata?.find((m) => m.id === activeTrip.id) ?? null)
+    : null;
   const conductor = activeMeta?.attendantEmployeeId
-    ? data.conductors?.find((c) => c.id === activeMeta.attendantEmployeeId) ?? null
-    : data.conductors?.[0] ?? null;
+    ? (data.conductors?.find((c) => c.id === activeMeta.attendantEmployeeId) ?? null)
+    : (data.conductors?.[0] ?? null);
 
   const routeStops = activeTrip ? data.stops.filter((s) => s.routeId === activeTrip.routeId) : [];
-  const activeAllocations = activeTrip
-    ? data.allocations.filter((a) => a.routeId === activeTrip.routeId)
-    : [];
+  const activeAllocations = selectDriverTripAllocations(data.allocations, activeTrip);
   const tripEvents = activeTrip ? data.events.filter((e) => e.tripId === activeTrip.id) : [];
 
   const pickedUpCount = tripEvents.filter((e) => e.eventType === "BOARDED").length;
-  const droppedCount = tripEvents.filter((e) => e.eventType === "DROPPED" || e.eventType === "HANDED_OVER").length;
+  const droppedCount = tripEvents.filter(
+    (e) => e.eventType === "DROPPED" || e.eventType === "HANDED_OVER",
+  ).length;
   const absentCount = tripEvents.filter((e) =>
     ["PICKUP_ABSENT", "NOT_TRAVELLING", "CAMPUS_ABSENT"].includes(e.eventType),
   ).length;
@@ -92,10 +99,15 @@ export function DriverHomeView() {
       ? Math.max(0, schoolBoardedCount - droppedCount)
       : Math.max(0, pickedUpCount - arrivedAtSchoolCount);
   const completedTripCount = data.history.filter((h) => h.status === "COMPLETED").length;
-  const scheduledTripCount = data.trips.filter((t) => ["SCHEDULED", "READY", "AWAITING_READINESS"].includes(t.status)).length;
-  const pendingTripCount = data.trips.filter((t) => t.status !== "COMPLETED" && t.status !== "CANCELLED").length;
+  const scheduledTripCount = data.trips.filter((t) =>
+    ["SCHEDULED", "READY", "AWAITING_READINESS"].includes(t.status),
+  ).length;
+  const pendingTripCount = data.trips.filter(
+    (t) => t.status !== "COMPLETED" && t.status !== "CANCELLED",
+  ).length;
   const doneStops = activeTrip
-    ? (data.stopProgress?.filter((sp) => sp.tripId === activeTrip.id && sp.status === "COMPLETED").length ?? 0)
+    ? (data.stopProgress?.filter((sp) => sp.tripId === activeTrip.id && sp.status === "COMPLETED")
+        .length ?? 0)
     : 0;
   const remainingStops = Math.max(0, routeStops.length - doneStops);
   const pendingAttendance = Math.max(
@@ -105,7 +117,11 @@ export function DriverHomeView() {
 
   const nextStop =
     routeStops.find(
-      (s) => !data.stopProgress?.some((sp) => sp.tripId === activeTrip?.id && sp.routeStopId === s.id && sp.status === "COMPLETED"),
+      (s) =>
+        !data.stopProgress?.some(
+          (sp) =>
+            sp.tripId === activeTrip?.id && sp.routeStopId === s.id && sp.status === "COMPLETED",
+        ),
     ) ??
     routeStops[0] ??
     null;
@@ -121,22 +137,50 @@ export function DriverHomeView() {
   const managerContact = data.schoolContacts?.find((c) => c.phone) ?? null;
 
   const overviewCards = [
-    { label: strings.home.scheduledTrips, value: scheduledTripCount, route: "/(roles)/driver-trip" },
-    { label: strings.home.completedTrips, value: completedTripCount, route: "/(roles)/driver-history" },
+    {
+      label: strings.home.scheduledTrips,
+      value: scheduledTripCount,
+      route: "/(roles)/driver-trip",
+    },
+    {
+      label: strings.home.completedTrips,
+      value: completedTripCount,
+      route: "/(roles)/driver-history",
+    },
     { label: strings.home.pendingTrips, value: pendingTripCount, route: "/(roles)/driver-trip" },
-    { label: strings.home.studentsStops.split(" / ")[0] ?? "Students", value: activeAllocations.length, route: "/(roles)/driver-students" },
-    { label: strings.home.boarded, value: pickedUpCount + schoolBoardedCount, route: "/(roles)/driver-students" },
+    {
+      label: strings.home.studentsStops.split(" / ")[0] ?? "Students",
+      value: activeAllocations.length,
+      route: "/(roles)/driver-students",
+    },
+    {
+      label: strings.home.boarded,
+      value: pickedUpCount + schoolBoardedCount,
+      route: "/(roles)/driver-students",
+    },
     { label: strings.home.dropped, value: droppedCount, route: "/(roles)/driver-students" },
     { label: strings.home.absent, value: absentCount, route: "/(roles)/driver-students" },
-    { label: strings.home.handoverPending, value: handoverHoldCount, route: "/(roles)/driver-students" },
+    {
+      label: strings.home.handoverPending,
+      value: handoverHoldCount,
+      route: "/(roles)/driver-students",
+    },
     { label: strings.home.onboard, value: onboardCount, route: "/(roles)/driver-students" },
-    { label: strings.home.pendingAttendance, value: pendingAttendance, route: "/(roles)/driver-students" },
+    {
+      label: strings.home.pendingAttendance,
+      value: pendingAttendance,
+      route: "/(roles)/driver-students",
+    },
     { label: strings.home.stopsDone, value: doneStops, route: "/(roles)/driver-route" },
     { label: strings.home.stopsRemaining, value: remainingStops, route: "/(roles)/driver-route" },
   ];
 
   const quickActions = [
-    { label: strings.quickActions.attendance, Icon: CalendarCheck, route: "/(roles)/driver-attendance" },
+    {
+      label: strings.quickActions.attendance,
+      Icon: CalendarCheck,
+      route: "/(roles)/driver-attendance",
+    },
     { label: strings.quickActions.checklist, Icon: Bus, route: "/(roles)/driver-trip" },
     { label: strings.quickActions.startTrip, Icon: Play, route: "/(roles)/driver-trip" },
     { label: strings.quickActions.route, Icon: MapPin, route: "/(roles)/driver-route" },
@@ -146,7 +190,11 @@ export function DriverHomeView() {
     { label: strings.quickActions.fuelEntry, Icon: Fuel, route: "/(roles)/driver-fuel" },
     { label: strings.more.lostFound, Icon: PackageSearch, route: "/(roles)/driver-lost-found" },
     { label: strings.more.safetyTraining, Icon: ShieldCheck, route: "/(roles)/driver-safety" },
-    { label: strings.quickActions.emergencySos, Icon: ShieldAlert, route: "/(roles)/driver-emergency" },
+    {
+      label: strings.quickActions.emergencySos,
+      Icon: ShieldAlert,
+      route: "/(roles)/driver-emergency",
+    },
   ];
 
   const handleOpenNavigation = async () => {
@@ -176,13 +224,19 @@ export function DriverHomeView() {
     <DriverShell
       activeTab="home"
       data={data}
-      gpsActive={Boolean(data.locationSharingEnabled && activeTrip?.status === "IN_PROGRESS")}
       onRefresh={() => void refetch()}
       refreshing={isRefetching}
     >
       {/* Today's Duty Card */}
       <Card variant="elevated">
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.xs }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: spacing.xs,
+          }}
+        >
           <AppText variant="titleMedium" weight="700">
             {strings.home.todaysDuty}
           </AppText>
@@ -198,9 +252,18 @@ export function DriverHomeView() {
             </AppText>
             <AppText variant="bodyMedium" color={colors.textSecondary}>
               {activeRoute?.name ?? "Route"} ({activeRoute?.code ?? "—"}) •{" "}
-              {activeTrip.direction === "DROP" ? strings.home.directionDrop : strings.home.directionPickup}
+              {activeTrip.direction === "DROP"
+                ? strings.home.directionDrop
+                : strings.home.directionPickup}
             </AppText>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md, marginTop: spacing.xs }}>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: spacing.md,
+                marginTop: spacing.xs,
+              }}
+            >
               <AppText variant="bodySmall" color={colors.textMuted}>
                 {strings.home.conductor}: {conductor?.displayName ?? "Not assigned"}
               </AppText>
@@ -220,7 +283,14 @@ export function DriverHomeView() {
       {/* Primary Trip Card */}
       {activeTrip ? (
         <Card variant="outlined">
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.xs }}>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: spacing.xs,
+            }}
+          >
             <AppText variant="titleMedium" weight="700">
               {strings.home.primaryTrip}
             </AppText>
@@ -235,8 +305,16 @@ export function DriverHomeView() {
               }
             />
           </View>
-          <AppText variant="bodySmall" color={colors.textSecondary} style={{ marginBottom: spacing.sm }}>
-            {strings.home.scheduledStart}: {new Date(activeTrip.scheduledDepartAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+          <AppText
+            variant="bodySmall"
+            color={colors.textSecondary}
+            style={{ marginBottom: spacing.sm }}
+          >
+            {strings.home.scheduledStart}:{" "}
+            {new Date(activeTrip.scheduledDepartAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
             {nextStop ? ` • Next: ${nextStop.name}` : ""}
             {etaSummary.etaMinutes !== null && etaSummary.distanceKm !== null
               ? ` • ETA ~${etaSummary.etaMinutes}m (${etaSummary.distanceKm} km)`
@@ -256,7 +334,11 @@ export function DriverHomeView() {
           ) : null}
           <View style={{ gap: spacing.sm }}>
             <Button
-              label={activeTrip.status === "IN_PROGRESS" || activeTrip.status === "DELAYED" ? strings.home.openTrip : strings.home.startTrip}
+              label={
+                isDriverTripLocationActive(activeTrip.status, activeTrip.actualDepartAt)
+                  ? strings.home.openTrip
+                  : strings.home.startTrip
+              }
               size="lg"
               variant="primary"
               onPress={() => router.push("/(roles)/driver-trip" as never)}
@@ -328,20 +410,38 @@ export function DriverHomeView() {
             return (
               <Pressable key={t.id} onPress={() => router.push("/(roles)/driver-trip" as never)}>
                 <Card variant="outlined">
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
                     <View style={{ flex: 1 }}>
                       <AppText variant="titleSmall" weight="700">
-                        {t.direction === "DROP" ? strings.home.directionDrop : strings.home.directionPickup} — {r?.name ?? "Route"}
+                        {t.direction === "DROP"
+                          ? strings.home.directionDrop
+                          : strings.home.directionPickup}{" "}
+                        — {r?.name ?? "Route"}
                       </AppText>
                       <AppText variant="bodySmall" color={colors.textSecondary}>
-                        {new Date(t.scheduledDepartAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {new Date(t.scheduledDepartAt).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                         {tMeta?.tripCategory ? ` • ${tMeta.tripCategory}` : ""}
                         {tMeta?.tripNumber ? ` • ${tMeta.tripNumber}` : ""}
                       </AppText>
                     </View>
                     <Badge
                       label={t.status}
-                      tone={t.status === "COMPLETED" ? "success" : t.status === "DELAYED" || t.status === "CANCELLED" ? "warning" : "accent"}
+                      tone={
+                        t.status === "COMPLETED"
+                          ? "success"
+                          : t.status === "DELAYED" || t.status === "CANCELLED"
+                            ? "warning"
+                            : "accent"
+                      }
                     />
                   </View>
                 </Card>
@@ -377,7 +477,10 @@ export function DriverHomeView() {
                   gap: 6,
                 }}
               >
-                <IconComp size={20} color={qa.route.includes("emergency") ? colors.error : colors.accent} />
+                <IconComp
+                  size={20}
+                  color={qa.route.includes("emergency") ? colors.error : colors.accent}
+                />
                 <AppText variant="labelSmall" weight="600" style={{ textAlign: "center" }}>
                   {qa.label}
                 </AppText>

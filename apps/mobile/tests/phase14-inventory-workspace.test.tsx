@@ -78,6 +78,8 @@ import { homeRouteForRole } from "@/features/workspace/role-routes";
 import { TARGET_12_ROLE_REGISTRY } from "@/features/workspace/role-registry";
 import { isRouteAuthorizedForSession } from "@/navigation/route-policy";
 import { useAuthStore } from "@/stores/auth.store";
+import { usePreferencesStore } from "@/stores/preferences.store";
+import { createInventoryCapabilities } from "@/features/inventory/inventory-api";
 import { InventoryHomeScreen } from "@/features/inventory/screens/InventoryHomeScreen";
 import { InventoryStockScreen } from "@/features/inventory/screens/InventoryStockScreen";
 import { InventoryScanFlowScreen } from "@/features/inventory/screens/InventoryScanFlowScreen";
@@ -186,9 +188,53 @@ const mockWorkspace = {
   vendors: [{ id: "v-1", vendorCode: "SUP-01", name: "Vidya Supplies", phone: "+919999999911", paymentTermsDays: 30 }],
   balances: [],
   movements: [],
-  transfers: [],
-  issueRequests: [],
-  stocktakes: [],
+  transfers: [
+    {
+      id: "trf-1",
+      itemId: "it-1",
+      sourceWarehouseId: "wh-1",
+      destinationWarehouseId: "wh-2",
+      quantity: "12",
+      status: "REQUESTED",
+      reason: "Science wing replenishment",
+    },
+  ],
+  issueRequests: [
+    {
+      id: "ir-1",
+      departmentName: "Physics Lab",
+      reason: "Board markers for semester",
+      status: "REQUESTED",
+      warehouseId: "wh-1",
+      lines: [
+        {
+          id: "irl-1",
+          itemId: "it-1",
+          batchId: null,
+          requestedQuantity: "5",
+          approvedQuantity: null,
+          issuedQuantity: "0",
+        },
+      ],
+    },
+  ],
+  stocktakes: [
+    {
+      id: "st-1",
+      reference: "AUD-2026-Q4",
+      warehouseId: "wh-1",
+      status: "IN_PROGRESS",
+      items: [
+        {
+          id: "stl-1",
+          itemId: "it-1",
+          batchKey: "UNTRACKED",
+          systemQuantity: "4",
+          countedQuantity: null,
+        },
+      ],
+    },
+  ],
   reorderRules: [],
   batches: [],
   requisitions: [],
@@ -209,6 +255,7 @@ describe("Phase 14 Inventory Manager Mobile Workspace", () => {
   beforeEach(() => {
     container = document.createElement("div");
     document.body.appendChild(container);
+    usePreferencesStore.setState({ language: "en", themeMode: "light" });
     useAuthStore.setState({ bootstrap: makeInventoryBootstrap() } as never);
     fetchStub.mockImplementation(async () =>
       new Response(JSON.stringify({ ok: true, data: mockWorkspace }), { status: 200, headers: { "Content-Type": "application/json" } }),
@@ -218,6 +265,7 @@ describe("Phase 14 Inventory Manager Mobile Workspace", () => {
   afterEach(async () => {
     await act(async () => {
       root?.unmount();
+      root = null;
     });
     container.remove();
     vi.clearAllMocks();
@@ -226,7 +274,9 @@ describe("Phase 14 Inventory Manager Mobile Workspace", () => {
   function renderMobile(node: React.ReactElement) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return act(async () => {
-      root = createRoot(container);
+      if (!root) {
+        root = createRoot(container);
+      }
       root.render(
         <QueryClientProvider client={qc}>
           <AppThemeProvider>
@@ -293,5 +343,77 @@ describe("Phase 14 Inventory Manager Mobile Workspace", () => {
     });
     expect(queued.draft.status).toBe("PENDING_SYNC");
     expect((await loadInventoryDrafts("s1:u1")).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("enforces strict role permissions on createInventoryCapabilities for Clerk vs Full Manager", () => {
+    const clerkCaps = createInventoryCapabilities(["inventory.view", "inventory.issue", "inventory.receive"]);
+    expect(clerkCaps.canView).toBe(true);
+    expect(clerkCaps.canIssue).toBe(true);
+    expect(clerkCaps.canReceive).toBe(true);
+    expect(clerkCaps.canExport).toBe(false);
+    expect(clerkCaps.canViewProcurement).toBe(false);
+    expect(clerkCaps.canViewAssets).toBe(false);
+    expect(clerkCaps.canApproveIssues).toBe(false);
+    expect(clerkCaps.canStocktake).toBe(false);
+
+    const mgrCaps = createInventoryCapabilities([
+      "inventory.view",
+      "inventory.create",
+      "inventory.export",
+      "procurement.view",
+      "procurement.receive",
+      "inventory.receive",
+      "assets.view",
+    ]);
+    expect(mgrCaps.canExport).toBe(true);
+    expect(mgrCaps.canViewProcurement).toBe(true);
+    expect(mgrCaps.canReceiveProcurement).toBe(true);
+    expect(mgrCaps.canViewAssets).toBe(true);
+  });
+
+  it("executes real Issue Decision (PATCH), Transfer Decision (PATCH), Stocktake Count (PATCH), and CSV Item Import (POST)", async () => {
+    await renderMobile(<InventoryRequestsScreen mode="requests" />);
+    const reqQueries = getQueriesForElement(container);
+    await waitFor(() => expect(reqQueries.getByText("Physics Lab")).toBeTruthy());
+    fireEvent.click(reqQueries.getByText("Approve & Reserve"));
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledWith(
+        expect.stringContaining("/api/v1/school/inventory/issue-requests/ir-1/decision"),
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+
+    await renderMobile(<InventoryScanFlowScreen mode="transfers" />);
+    const trfQueries = getQueriesForElement(container);
+    await waitFor(() => expect(trfQueries.getByText(/Science wing replenishment/)).toBeTruthy());
+    fireEvent.click(trfQueries.getByText("Approve"));
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledWith(
+        expect.stringContaining("/api/v1/school/inventory/transfers/trf-1/decision"),
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+
+    await renderMobile(<InventoryAssetsAuditScreen mode="audit" />);
+    const audQueries = getQueriesForElement(container);
+    await waitFor(() => expect(audQueries.getByText("AUD-2026-Q4")).toBeTruthy());
+    fireEvent.click(audQueries.getByText("Save Count"));
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledWith(
+        expect.stringContaining("/api/v1/school/inventory/stocktakes/st-1/items/stl-1/count"),
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+
+    await renderMobile(<InventoryMoreAndAccountScreen mode="imports" />);
+    const impQueries = getQueriesForElement(container);
+    await waitFor(() => expect(impQueries.getByText("Import Items to Catalog")).toBeTruthy());
+    fireEvent.click(impQueries.getByText("Import Items to Catalog"));
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledWith(
+        expect.stringContaining("/api/v1/school/inventory/items"),
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
   });
 });

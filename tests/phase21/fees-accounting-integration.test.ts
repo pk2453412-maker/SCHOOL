@@ -230,6 +230,28 @@ describe("Phase 21 Fees, Receipts, Refunds & Double-Entry Accounting Integration
 
     const verifiedUpi = await verifyClaimedPayment(claimedUpi.payment.id);
     expect(verifiedUpi.payment?.status ?? verifiedUpi.status).toBe("VERIFIED");
+    expect(verifiedUpi.receipt?.receiptNumber).toBeTruthy();
+
+    // Verified UPI receipt now includes full PDF buffer, student snapshot, and QR signature hash
+    const verifiedUpiPdf = await getReceiptAndDownloadPdf(verifiedUpi.receipt!.id, "COMPACT_80MM");
+    expect(Buffer.from(verifiedUpiPdf.base64, "base64").subarray(0, 4).toString("utf8")).toBe("%PDF");
+
+    // Bounced/Returned cheque moves to FAILED and cannot be later verified into a paid receipt
+    const badCheque = await collectStudentFeePayment({
+      studentId: studentA,
+      branchId: BRANCH_A,
+      amountDecimal: "500.00",
+      method: "CHEQUE",
+      chequeNumber: "889012",
+      chequeBankName: "HDFC Bank",
+      idempotencyKey: "pay-cheque-bounced",
+      allocations: [],
+      verifyImmediately: false,
+    });
+    expect(badCheque.payment.status).toBe("PENDING_VERIFICATION");
+    await verifyClaimedPayment(badCheque.payment.id, "DEPOSITED");
+    await verifyClaimedPayment(badCheque.payment.id, "RETURNED");
+    await expect(verifyClaimedPayment(badCheque.payment.id)).rejects.toThrow(/Cannot verify a failed payment/i);
 
     // Confirm student ledger shows 8,000 invoiced, 10,000 collected, 2,000 available credit, 0 pending!
     const ledger = await getStudentFinancialLedger(studentA);

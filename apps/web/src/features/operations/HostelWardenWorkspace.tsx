@@ -351,9 +351,13 @@ export function HostelWardenWorkspace() {
               "assignedUserId",
               "Assigned / receiving employee",
               "नियुक्त / प्राप्त करने वाला कर्मचारी",
-              (data?.assignments ?? [])
-                .filter((a) => a.hostelId === activeHostel)
-                .map((a) => ({ value: a.userId, label: a.userId })),
+              ((data?.staffDirectory?.length ?? 0) > 0
+                ? data!.staffDirectory!
+                    .filter((st) => st.hostelId === activeHostel)
+                    .map((st) => ({ value: st.userId, label: st.displayName }))
+                : (data?.assignments ?? [])
+                    .filter((a) => a.hostelId === activeHostel)
+                    .map((a) => ({ value: a.userId, label: a.userId }))),
             )}
           {["MENU", "MEAL"].includes(form.kind ?? "") && (
             <>
@@ -724,11 +728,10 @@ export function HostelWardenWorkspace() {
                   </h2>
                   <button className="min-h-11 text-left" onClick={() => setTab("attendance")}>
                     {tr("Attendance pending", "उपस्थिति बाकी")}:{" "}
-                    {
+                    {data.todaySummary?.pendingAttendance ??
                       residents.filter(
                         (a) => !data.observations.some((o) => o.allocationId === a.id),
-                      ).length
-                    }
+                      ).length}
                   </button>
                   <button className="min-h-11 text-left" onClick={() => setTab("requests")}>
                     {tr("Leave review", "छुट्टी समीक्षा")}:{" "}
@@ -826,9 +829,17 @@ export function HostelWardenWorkspace() {
                         className="flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm"
                         onClick={() => {
                           setTab(al.targetTab);
-                          if (al.targetScreen === "EMERGENCY" || al.targetScreen === "COMPLAINT" || al.targetScreen === "MAINTENANCE" || al.targetScreen === "WELFARE") {
-                            setKind(al.targetScreen as HostelRecordKind);
-                          }
+                          const codeMap: Record<string, HostelRecordKind> = {
+                            EMERGENCY_ACTIVE: "EMERGENCY",
+                            OVERDUE_RETURN: "EXCEPTION",
+                            ATTENDANCE_EXCEPTION: "EXCEPTION",
+                            UNVERIFIED_VISITOR: "VISITOR",
+                            URGENT_MAINTENANCE: "MAINTENANCE",
+                            PENDING_WELFARE: "WELFARE",
+                            CRITICAL_COMPLAINT: "COMPLAINT",
+                          };
+                          const mapped = codeMap[al.code];
+                          if (mapped) setKind(mapped);
                         }}
                       >
                         <span>{language === "hi" ? al.titleHi : al.titleEn}</span>
@@ -889,7 +900,7 @@ export function HostelWardenWorkspace() {
                               can("hostel.manage_rooms") &&
                               setForm({ action: "bed-status", id: b.id })
                             }
-                            className={`rounded-xl border-2 p-3 text-left ${b.status === "AVAILABLE" ? "border-green-600" : b.status === "OCCUPIED" ? "border-blue-500" : b.status === "RESERVED" ? "border-orange-500" : "border-red-500"}`}
+                            className={`rounded-xl border-2 p-3 text-left ${b.status === "AVAILABLE" ? "border-green-600" : b.status === "OCCUPIED" ? "border-blue-500" : b.status === "RESERVED" ? "border-orange-500" : b.status === "INACTIVE" || b.status === "OUT_OF_SERVICE" ? "border-slate-400" : "border-red-500"}`}
                           >
                             <BedDouble size={22} />
                             <strong className="mt-2 block">{b.code}</strong>
@@ -1518,10 +1529,15 @@ export function HostelWardenWorkspace() {
                         "assignedUserId",
                         "Assign employee (for assignment)",
                         "कर्मचारी चुनें (नियुक्ति के लिए)",
-                        (data?.assignments ?? []).map((a) => ({
-                          value: a.userId,
-                          label: a.userId,
-                        })),
+                        ((data?.staffDirectory?.length ?? 0) > 0
+                          ? data!.staffDirectory!.map((st) => ({
+                              value: st.userId,
+                              label: st.displayName,
+                            }))
+                          : (data?.assignments ?? []).map((a) => ({
+                              value: a.userId,
+                              label: a.userId,
+                            }))),
                       )}
                       {selected.kind === "VISITOR" &&
                         checkbox("identity", "Visitor identity verified", "आगंतुक पहचान सत्यापित")}

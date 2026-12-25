@@ -23,7 +23,7 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { hasCoordPermission } from "@/features/coordinator/coordinator-api";
+import { getSchoolTodayIso, hasCoordPermission } from "@/features/coordinator/coordinator-api";
 import { useCoordinatorLocale } from "@/features/coordinator/coordinator-locale";
 import { ReportsWorkspaceScreen } from "@/features/reports/ReportsWorkspaceScreen";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
@@ -85,7 +85,7 @@ export default function AcademicCoordinatorReportsScreen() {
 
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getSchoolTodayIso(bootstrap?.school.timezone);
   const yearMonth = todayIso.slice(0, 7);
 
   const academicQ = useQuery({

@@ -40,7 +40,10 @@ export default async function AcademicsOverviewPage() {
           subjectsCount: subjectsRes.subjects.length,
           classroomsCount: facilityRes.classrooms.length,
           publishedTimetables: timetables.filter((t) => t.lifecycle_status === "PUBLISHED").length,
-          draftHardConflicts: 0,
+          draftHardConflicts: timetables.reduce(
+            (sum, t) => sum + Number((t as { draft_hard_conflict_count?: number }).draft_hard_conflict_count ?? 0),
+            0,
+          ),
         }}
         sessionName={currentSession?.name ?? "All Sessions"}
         sessionLocked={Boolean(currentSession?.isLocked)}

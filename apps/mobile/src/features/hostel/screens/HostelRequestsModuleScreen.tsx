@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { Linking, Share, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { AlertTriangle, CheckCircle2, FileText, QrCode, ShieldCheck, Users } from "lucide-react-native";
+import { QrCode, Users } from "lucide-react-native";
 import {
   hostelLeaveCategories,
-  hostelOutpassCategories,
   isParentConsentStaleAfterEdit,
   validateGuardianHandover,
 } from "@arclivo/operations/hostel";
@@ -17,7 +16,6 @@ import {
   EmptyState,
   FilterChip,
   ICON_STROKE_WIDTH,
-  ListRow,
   ListSkeleton,
   SectionHeader,
   SelectInput,
@@ -31,6 +29,7 @@ import { useNetInfo } from "@react-native-community/netinfo";
 import { toConciseErrorMessage } from "@/api/session-client";
 import {
   useHostelDerived,
+  useHostelEndpointMutation,
   useHostelMutation,
   useHostelWorkspace,
 } from "../hostel-api";
@@ -53,12 +52,14 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
   const [leaveFilter, setLeaveFilter] = useState("ALL");
   const [visitorFilter, setVisitorFilter] = useState("ALL");
 
-  // Create Leave / Outpass / Visitor sheets
-  const [sheet, setSheet] = useState<null | "createLeave" | "reviseLeave" | "issuePass" | "handover" | "visitor" | "outpassPreview">(null);
+  const [sheet, setSheet] = useState<
+    null | "createLeave" | "reviseLeave" | "issuePass" | "handover" | "visitor" | "outpassPreview"
+  >(null);
   const [selectedLeaveId, setSelectedLeaveId] = useState("");
   const [selectedPassId, setSelectedPassId] = useState("");
   const [allocationId, setAllocationId] = useState("");
-  const [leaveCategory, setLeaveCategory] = useState<string>("HOME");
+  const [leaveGuardianId, setLeaveGuardianId] = useState("");
+  const [leaveCategory, setLeaveCategory] = useState<string>("HOME_LEAVE");
   const [destination, setDestination] = useState("");
   const [reason, setReason] = useState("");
   const [departureDate, setDepartureDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -70,14 +71,13 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
     studentName: string;
   } | null>(null);
 
-  // Handover verification
   const [pickupName, setPickupName] = useState("");
   const [pickupRelationshipId, setPickupRelationshipId] = useState("");
   const [verificationMethod, setVerificationMethod] = useState("GUARDIAN_ID");
 
-  // Visitor fields
   const [visitorName, setVisitorName] = useState("");
   const [visitorPhone, setVisitorPhone] = useState("");
+  const [visitorPurpose, setVisitorPurpose] = useState("");
   const [visitorCategory, setVisitorCategory] = useState("PARENT");
   const [visitorStudentId, setVisitorStudentId] = useState("");
   const [visitorCheckoutDate, setVisitorCheckoutDate] = useState(() =>
@@ -91,11 +91,16 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
   const derived = useHostelDerived(data, hostelId);
   const caps = derived.capabilities;
 
-  const leaveMut = useHostelMutation("/api/v1/school/hostel/leave-requests");
-  const leaveReviseMut = useHostelMutation("/api/v1/school/hostel/workspace/leave-revise");
-  const passMut = useHostelMutation("/api/v1/school/hostel/gate-passes");
+  const consentMut = useHostelMutation("/api/v1/school/hostel/workspace/consent-request");
+  const endpointMut = useHostelEndpointMutation();
+  const issuePassMut = useHostelMutation("/api/v1/school/hostel/gate-passes");
   const recordCreateMut = useHostelMutation("/api/v1/school/hostel/workspace");
   const recordDecisionMut = useHostelMutation("/api/v1/school/hostel/workspace", "PATCH");
+
+  const selectedCreateResident = useMemo(
+    () => derived.residents.find((r) => r.allocation.id === allocationId) ?? derived.residents[0],
+    [derived.residents, allocationId],
+  );
 
   const filteredLeaves = useMemo(() => {
     const list = data?.leaves ?? [];
@@ -170,7 +175,6 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             </View>
           ) : null}
 
-          {/* LEAVES & PARENT CONSENT */}
           {segment === "leaves" ? (
             <View style={{ gap: spacing.sm }}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
@@ -192,9 +196,19 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
 
               <SectionHeader
                 title={strings.tr("Hostel Leave Requests", "छुट्टी के आवेदन")}
-                actionLabel={`+ ${strings.tr("Apply Leave", "छुट्टी आवेदन")}`}
+                actionLabel={
+                  caps.canApproveLeave
+                    ? `+ ${strings.tr("Request Consent", "सहमति अनुरोध")}`
+                    : undefined
+                }
                 onActionPress={() => {
-                  setAllocationId(derived.allocations[0]?.id ?? "");
+                  const firstRes = derived.residents[0];
+                  setAllocationId(firstRes?.allocation.id ?? "");
+                  setLeaveGuardianId(
+                    firstRes?.guardians.find((g) => g.isAuthorizedPickup)?.relationshipId ??
+                      (data?.guardians ?? []).find((g) => g.studentId === firstRes?.allocation.studentId)?.id ??
+                      "",
+                  );
                   setDestination("");
                   setReason("");
                   setSheet("createLeave");
@@ -207,6 +221,7 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                 filteredLeaves.map((lv) => {
                   const res = derived.residents.find((r) => r.allocation.id === lv.allocationId);
                   const guardian = res?.guardians.find((g) => g.phone);
+                  const passAlreadyIssued = data.passes.some((p) => p.leaveRequestId === lv.id);
                   return (
                     <SurfaceGroup key={lv.id}>
                       <View style={{ padding: spacing.md, gap: spacing.xs }}>
@@ -264,20 +279,24 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                               />
                             </>
                           ) : null}
-                          {lv.status === "APPROVED" && caps.canIssueOutpass ? (
+                          {lv.status === "APPROVED" && !passAlreadyIssued && caps.canIssueOutpass ? (
                             <AppButton
                               compact
                               variant="secondary"
                               label={strings.tr("Issue Outpass", "आउटपास जारी करें")}
                               onPress={() => {
                                 setSelectedLeaveId(lv.id);
-                                setPickupName(guardian?.fullName ?? "Guardian");
-                                setPickupRelationshipId(guardian?.relationshipId ?? "");
+                                setPickupName(
+                                  guardian?.fullName ??
+                                    (data?.guardians ?? []).find((g) => g.id === lv.guardianRelationshipId)?.name ??
+                                    "Guardian",
+                                );
+                                setPickupRelationshipId(lv.guardianRelationshipId);
                                 setSheet("issuePass");
                               }}
                             />
                           ) : null}
-                          {lv.status === "PENDING" ? (
+                          {lv.status === "PENDING" && caps.canApproveLeave ? (
                             <AppButton
                               compact
                               variant="ghost"
@@ -309,7 +328,6 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             </View>
           ) : null}
 
-          {/* OUTPASSES, GUARDIAN HANDOVER & RETURN */}
           {segment === "outpasses" ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title={`${strings.tr("Digital Outpasses & Handover", "डिजिटल आउटपास व हैंडओवर")} (${data.passes.length})`} />
@@ -364,6 +382,7 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                               label={strings.tr("Verify & Handover", "सत्यापन व प्रस्थान")}
                               onPress={() => {
                                 setSelectedPassId(pass.id);
+                                setPickupName(pass.pickupPersonName);
                                 setVerificationMethod("GUARDIAN_ID");
                                 setSheet("handover");
                               }}
@@ -373,10 +392,13 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                             <AppButton
                               compact
                               label={strings.tr("Confirm Return", "वापसी दर्ज करें")}
-                              loading={passMut.isPending}
+                              loading={endpointMut.isPending}
                               onPress={() =>
-                                passMut.mutate(
-                                  { action: "RETURN", id: pass.id },
+                                endpointMut.mutate(
+                                  {
+                                    path: `/api/v1/school/hostel/gate-passes/${pass.id}/return`,
+                                    skipIdempotencyKey: true,
+                                  },
                                   {
                                     onSuccess: () =>
                                       setToast({ msg: strings.tr("Student return confirmed.", "वापसी दर्ज की गई।"), tone: "success" }),
@@ -395,11 +417,10 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             </View>
           ) : null}
 
-          {/* VISITORS */}
           {segment === "visitors" ? (
             <View style={{ gap: spacing.sm }}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-                {["ALL", "SUBMITTED", "CHECKED_IN", "CHECKED_OUT", "OVERDUE"].map((f) => (
+                {["ALL", "SUBMITTED", "APPROVED", "CHECKED_IN", "CHECKED_OUT", "OVERDUE"].map((f) => (
                   <FilterChip
                     key={f}
                     label={f.replace(/_/g, " ")}
@@ -416,6 +437,7 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                     ? () => {
                         setVisitorName("");
                         setVisitorPhone("");
+                        setVisitorPurpose("");
                         setVisitorStudentId("");
                         setSheet("visitor");
                       }
@@ -435,31 +457,56 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                         <AppText variant="bodyMedium" style={{ flex: 1 }}>
                           {vis.title}
                         </AppText>
-                        <StatusIndicator label={vis.status} tone={vis.status === "CHECKED_IN" ? "warning" : "info"} showIcon={false} />
+                        <StatusIndicator
+                          label={vis.status}
+                          tone={vis.status === "CHECKED_IN" ? "warning" : vis.status === "CHECKED_OUT" ? "success" : "info"}
+                          showIcon={false}
+                        />
                       </View>
                       {vis.dueAt ? (
                         <AppText variant="micro" tone="secondary">
                           {strings.tr("Expected checkout", "अपेक्षित निकासी")}: {vis.dueAt.slice(0, 16).replace("T", " ")} · VISITOR:{vis.id.slice(0, 8)}
                         </AppText>
                       ) : null}
-                      {caps.canManageVisitors && (vis.status === "SUBMITTED" || vis.status === "CHECKED_IN") ? (
+                      {caps.canManageVisitors &&
+                      (vis.status === "SUBMITTED" || vis.status === "APPROVED" || vis.status === "CHECKED_IN") ? (
                         <AppButton
                           compact
                           variant="secondary"
-                          label={vis.status === "SUBMITTED" ? strings.tr("Check In Visitor", "आगंतुक प्रवेश") : strings.tr("Check Out Visitor", "आगंतुक निकासी")}
-                          onPress={() =>
+                          label={
+                            vis.status === "SUBMITTED"
+                              ? strings.tr("Approve Visitor", "आगंतुक स्वीकृत करें")
+                              : vis.status === "APPROVED"
+                                ? strings.tr("Verify ID & Check In", "पहचान सत्यापन व प्रवेश")
+                                : strings.tr("Check Out Visitor", "आगंतुक निकासी")
+                          }
+                          onPress={() => {
+                            const action =
+                              vis.status === "SUBMITTED"
+                                ? "APPROVE"
+                                : vis.status === "APPROVED"
+                                  ? "CHECK_IN"
+                                  : "CHECK_OUT";
                             recordDecisionMut.mutate(
                               {
                                 id: vis.id,
-                                action: vis.status === "SUBMITTED" ? "CHECK_IN" : "CHECK_OUT",
+                                expectedVersion: vis.version,
+                                action,
+                                ...(action === "CHECK_IN" ? { identityVerified: true } : {}),
+                                remarks:
+                                  action === "APPROVE"
+                                    ? "Visitor visit approved by warden"
+                                    : action === "CHECK_IN"
+                                      ? "Visitor identity verified at gate"
+                                      : "Visitor checked out cleanly",
                               },
                               {
                                 onSuccess: () =>
                                   setToast({ msg: strings.tr("Visitor updated.", "आगंतुक स्थिति अपडेट हुई।"), tone: "success" }),
                                 onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
                               },
-                            )
-                          }
+                            );
+                          }}
                         />
                       ) : null}
                     </View>
@@ -471,12 +518,11 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
         </View>
       )}
 
-      {/* Create / Revise Leave / Issue Pass / Handover / Visitor Sheets */}
       <BottomSheet
         visible={Boolean(sheet)}
         title={
           sheet === "createLeave"
-            ? strings.tr("Apply Hostel Leave", "छुट्टी आवेदन")
+            ? strings.tr("Request Guardian Leave Consent", "छुट्टी व अभिभावक सहमति अनुरोध")
             : sheet === "reviseLeave"
               ? strings.tr("Revise Request (Resets Parent Consent)", "आवेदन संशोधन")
               : sheet === "issuePass"
@@ -495,7 +541,24 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
               label={strings.tr("Resident", "निवासी")}
               value={allocationId}
               options={derived.residents.map((r) => ({ label: `${r.fullName} (Room ${r.room?.roomNumber ?? "-"})`, value: r.allocation.id }))}
-              onSelect={setAllocationId}
+              onSelect={(allocId) => {
+                setAllocationId(allocId);
+                const r = derived.residents.find((x) => x.allocation.id === allocId);
+                const firstPickup =
+                  r?.guardians.find((g) => g.isAuthorizedPickup)?.relationshipId ??
+                  (data?.guardians ?? []).find((g) => g.studentId === r?.allocation.studentId)?.id ??
+                  "";
+                setLeaveGuardianId(firstPickup);
+              }}
+            />
+            <SelectInput
+              label={strings.tr("Verified pickup guardian", "सत्यापित अभिभावक")}
+              value={leaveGuardianId}
+              options={(selectedCreateResident?.guardians ?? []).map((g) => ({
+                label: `${g.fullName} (${g.relationshipType})`,
+                value: g.relationshipId,
+              }))}
+              onSelect={setLeaveGuardianId}
             />
             <SelectInput
               label={strings.tr("Leave category", "छुट्टी प्रकार")}
@@ -509,11 +572,13 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             <TextInputField label={strings.tr("Return date (YYYY-MM-DD)", "वापसी तिथि")} value={returnDate} onChangeText={setReturnDate} />
             <AppButton
               label={strings.actions.submit}
-              loading={leaveMut.isPending}
+              loading={consentMut.isPending}
+              disabled={!allocationId || !leaveGuardianId || !destination.trim() || !reason.trim()}
               onPress={() => {
-                leaveMut.mutate(
+                consentMut.mutate(
                   {
                     allocationId,
+                    guardianRelationshipId: leaveGuardianId,
                     destination: destination.trim(),
                     reason: `${leaveCategory}: ${reason.trim()}`,
                     departureAt: `${departureDate}T09:00:00.000Z`,
@@ -555,15 +620,19 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             <TextInputField label={strings.tr("Return date", "वापसी तिथि")} value={returnDate} onChangeText={setReturnDate} />
             <AppButton
               label={strings.actions.save}
-              loading={leaveReviseMut.isPending}
+              loading={endpointMut.isPending}
               onPress={() => {
-                leaveReviseMut.mutate(
+                endpointMut.mutate(
                   {
-                    id: selectedLeave.id,
-                    destination: destination.trim(),
-                    reason: reason.trim(),
-                    departureAt: `${departureDate}T09:00:00.000Z`,
-                    returnBy: `${returnDate}T18:00:00.000Z`,
+                    path: "/api/v1/school/hostel/workspace/leave-revise",
+                    skipIdempotencyKey: true,
+                    payload: {
+                      requestId: selectedLeave.id,
+                      destination: destination.trim(),
+                      reason: reason.trim(),
+                      departureAt: `${departureDate}T09:00:00.000Z`,
+                      returnBy: `${returnDate}T18:00:00.000Z`,
+                    },
                   },
                   {
                     onSuccess: () => {
@@ -584,16 +653,17 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             <TextInputField label={strings.tr("Purpose", "उद्देश्य")} value={reason || selectedLeave.reason} onChangeText={setReason} />
             <AppButton
               label={strings.tr("Issue Digital Outpass", "आउटपास जारी करें")}
-              loading={passMut.isPending}
+              loading={issuePassMut.isPending}
               onPress={() => {
-                passMut.mutate(
+                issuePassMut.mutate(
                   {
-                    action: "ISSUE",
+                    studentId: selectedLeave.studentId,
                     leaveRequestId: selectedLeave.id,
-                    pickupGuardianRelationshipId: pickupRelationshipId || undefined,
+                    guardianAuthorizationId: selectedLeave.guardianRelationshipId,
+                    pickupGuardianRelationshipId: pickupRelationshipId || selectedLeave.guardianRelationshipId,
                     pickupPersonName: pickupName.trim(),
                     purpose: (reason || selectedLeave.reason).trim(),
-                    validUntil: selectedLeave.returnBy,
+                    expectedReturnAt: selectedLeave.returnBy,
                   },
                   {
                     onSuccess: () => {
@@ -614,6 +684,12 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             <AppText variant="bodyMedium">
               #{selectedPass.passNumber} · {selectedPass.pickupPersonName}
             </AppText>
+            <TextInputField
+              label={strings.tr("Verified pickup person name", "सत्यापित लेने वाले का नाम")}
+              required
+              value={pickupName}
+              onChangeText={setPickupName}
+            />
             <SelectInput
               label={strings.tr("Approved verification method", "सत्यापन माध्यम")}
               value={verificationMethod}
@@ -628,13 +704,13 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             />
             <AppButton
               label={strings.tr("Confirm Identity & Release Student", "पहचान सत्यापित कर प्रस्थान दर्ज करें")}
-              loading={passMut.isPending}
+              loading={endpointMut.isPending}
               onPress={() => {
                 const check = validateGuardianHandover({
                   passStatus: selectedPass.status,
                   validUntilIso: selectedPass.validUntil,
                   expectedPickupPersonName: selectedPass.pickupPersonName,
-                  verifiedPickupPersonName: selectedPass.pickupPersonName,
+                  verifiedPickupPersonName: pickupName,
                   verificationMethod,
                   identityConfirmed: true,
                 });
@@ -642,8 +718,15 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                   setToast({ msg: check.reason ?? "Handover blocked.", tone: "error" });
                   return;
                 }
-                passMut.mutate(
-                  { action: "RELEASE", id: selectedPass.id, pickupIdentityVerified: true },
+                endpointMut.mutate(
+                  {
+                    path: `/api/v1/school/hostel/gate-passes/${selectedPass.id}/release`,
+                    skipIdempotencyKey: true,
+                    payload: {
+                      verifiedPickupPersonName: pickupName.trim(),
+                      pickupIdentityConfirmed: true,
+                    },
+                  },
                   {
                     onSuccess: () => {
                       setSheet(null);
@@ -701,6 +784,7 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
               onSelect={setVisitorCategory}
             />
             <TextInputField label={strings.tr("Visitor full name", "आगंतुक नाम")} required value={visitorName} onChangeText={setVisitorName} />
+            <TextInputField label={strings.tr("Visit purpose / details", "मुलाकात उद्देश्य")} required value={visitorPurpose} onChangeText={setVisitorPurpose} />
             <TextInputField label={strings.tr("Phone / ID reference", "संपर्क / पहचान संदर्भ")} value={visitorPhone} onChangeText={setVisitorPhone} />
             <SelectInput
               label={strings.tr("Related student (optional)", "संबंधित विद्यार्थी")}
@@ -719,6 +803,7 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
             <AppButton
               label={strings.actions.submit}
               loading={recordCreateMut.isPending}
+              disabled={visitorName.trim().length < 2}
               onPress={() => {
                 const dueIso = new Date(
                   visitorCheckoutDate.length === 16 ? `${visitorCheckoutDate}:00.000Z` : visitorCheckoutDate,
@@ -726,13 +811,17 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
                 recordCreateMut.mutate(
                   {
                     hostelId: derived.activeHostelId,
-                    studentId: visitorStudentId || undefined,
+                    studentId: visitorStudentId || null,
                     kind: "VISITOR",
                     title: `${visitorCategory}: ${visitorName.trim()}`,
+                    description:
+                      visitorPurpose.trim().length >= 3
+                        ? visitorPurpose.trim()
+                        : `${visitorCategory} visit for ${visitorName.trim()}`,
                     dueAt: dueIso,
                     data: {
                       visitorCategory,
-                      contact: visitorPhone.trim(),
+                      contact: visitorPhone.trim() || undefined,
                       meetingLocation: "Hostel Reception / Visitor Lounge",
                     },
                   },
@@ -759,19 +848,26 @@ export function HostelRequestsModuleScreen({ mode = "all" }: { mode?: RequestsSc
         }
         message={`${confirmDecision?.studentName ?? ""} — ${confirmDecision?.action ?? ""}`}
         destructive={confirmDecision?.action === "REJECT"}
-        busy={leaveMut.isPending}
+        busy={endpointMut.isPending}
         onCancel={() => setConfirmDecision(null)}
         onConfirm={() => {
           if (!confirmDecision) return;
-          leaveMut.mutate(
+          endpointMut.mutate(
             {
-              action: confirmDecision.action,
-              id: confirmDecision.leaveId,
-              decisionReason: decisionNote.trim() || confirmDecision.action,
+              path: `/api/v1/school/hostel/leave-requests/${confirmDecision.leaveId}/decision`,
+              method: "PATCH",
+              skipIdempotencyKey: true,
+              payload: {
+                decision: confirmDecision.action === "APPROVE" ? "APPROVED" : "REJECTED",
+                ...(confirmDecision.action === "REJECT"
+                  ? { reason: decisionNote.trim() || "Rejected by Hostel Warden" }
+                  : {}),
+              },
             },
             {
               onSuccess: () => {
                 setConfirmDecision(null);
+                setDecisionNote("");
                 setToast({ msg: strings.tr("Leave decision recorded.", "निर्णय दर्ज किया गया।"), tone: "success" });
               },
               onError: (err) => {

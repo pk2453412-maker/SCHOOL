@@ -177,14 +177,16 @@ export function AdmissionFormBuilder({
 
 export function AdmissionApplicationWizard({
   schoolName,
-  academicSession = "2027-2028",
-  availableClasses = ["Nursery", "Kindergarten", "Grade 1", "Grade 5", "Grade 9", "Grade 11"],
+  academicSession,
+  availableClasses,
+  preferredBranchId,
   submitEndpoint = "/api/v1/public/forms/admission-application/submit",
   uploadEndpoint = "/api/v1/public/forms/admission-application/upload",
 }: {
   schoolName: string;
-  academicSession?: string;
-  availableClasses?: readonly string[];
+  academicSession: string;
+  availableClasses: readonly string[];
+  preferredBranchId?: string | null;
   submitEndpoint?: string;
   uploadEndpoint?: string;
 }) {
@@ -218,10 +220,20 @@ export function AdmissionApplicationWizard({
 
   async function handleDocumentUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
+    const remainingSlots = Math.max(0, 6 - documentAssetIds.length);
+    if (remainingSlots === 0) {
+      setError("You can attach up to 6 documents.");
+      return;
+    }
+    const selectedFiles = Array.from(files);
+    if (selectedFiles.length > remainingSlots) {
+      setError(`You can attach ${remainingSlots} more document${remainingSlots === 1 ? "" : "s"}.`);
+      return;
+    }
     setUploading(true);
     setError(null);
     try {
-      for (const file of Array.from(files).slice(0, 3)) {
+      for (const file of selectedFiles) {
         const fd = new FormData();
         fd.append("file", file);
         const res = await fetch(uploadEndpoint, { method: "POST", body: fd });
@@ -237,6 +249,25 @@ export function AdmissionApplicationWizard({
     }
   }
 
+  function handleNextStep() {
+    setError(null);
+    if (step === 1 && (studentName.trim().length < 2 || availableClasses.length === 0)) {
+      setError(availableClasses.length === 0
+        ? "Applications are not open for any class right now."
+        : "Enter the student's full name before continuing.");
+      return;
+    }
+    if (step === 2 && (guardianName.trim().length < 2 || relationship.trim().length < 2 || guardianPhone.trim().length < 6)) {
+      setError("Enter the guardian name, relationship, and a valid contact number before continuing.");
+      return;
+    }
+    if (step === 3 && (addressLine.trim().length < 3 || !city.trim() || !stateProvince.trim() || postalCode.trim().length < 2)) {
+      setError("Complete the address, city, state, and postal code before continuing.");
+      return;
+    }
+    setStep((current) => Math.min(6, current + 1));
+  }
+
   async function handleSubmit() {
     setError(null);
     setSubmitting(true);
@@ -249,6 +280,7 @@ export function AdmissionApplicationWizard({
           applyingClass,
           studentName,
           ...(dateOfBirth ? { dateOfBirth } : {}),
+          ...(preferredBranchId ? { preferredBranchId } : {}),
           guardianName,
           relationship,
           guardianPhone,
@@ -418,7 +450,7 @@ export function AdmissionApplicationWizard({
           />
           {uploadedNames.length > 0 ? (
             <ul className="list-disc pl-4 text-emerald-700">
-              {uploadedNames.map((n, i) => <li key={i}>{n} (verified private upload)</li>)}
+              {uploadedNames.map((n, i) => <li key={i}>{n} (private upload received)</li>)}
             </ul>
           ) : null}
         </div>
@@ -455,7 +487,7 @@ export function AdmissionApplicationWizard({
         {step < 6 ? (
           <button
             type="button"
-            onClick={() => setStep((s) => Math.min(6, s + 1))}
+            onClick={handleNextStep}
             className="h-9 rounded bg-indigo-600 px-4 text-xs font-medium text-white hover:bg-indigo-700"
           >
             Next Step

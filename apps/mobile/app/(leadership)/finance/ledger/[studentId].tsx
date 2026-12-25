@@ -63,13 +63,14 @@ export default function StudentFeeLedgerScreen() {
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const caps = useMobileCapabilities();
 
+  const canAccessLedger = caps.canViewFinanceDashboard || caps.canCollectFees;
   const q = useQuery({
     queryKey: ["leadership-student-ledger", schoolId, studentId, epoch],
     queryFn: () => mobileApi.get<StudentLedgerRes>(`/api/v1/school/fees/students/${studentId}/ledger`),
-    enabled: caps.canViewFinanceDashboard && Boolean(studentId),
+    enabled: canAccessLedger && Boolean(studentId),
   });
 
-  if (!caps.canViewFinanceDashboard) {
+  if (!canAccessLedger) {
     return (
       <AppScreen header={<AppHeader title={t("Student Fee Ledger")} showBack />}>
         <PermissionDeniedState message={t("You don't have access.")} />

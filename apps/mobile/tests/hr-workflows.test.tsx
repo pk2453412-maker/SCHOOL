@@ -315,12 +315,69 @@ describe("HR mobile workspace screens (Phase 1)", () => {
     expect(tree.getByText(/EMP-001/)).toBeTruthy();
   });
 
-  it("renders Staff Attendance register with missing checkouts count", async () => {
+  it("requires an authorized target branch and sends it for branch transfers", async () => {
+    const bootstrap = makeHrBootstrap();
+    bootstrap.branch.authorizedBranches = [
+      { id: "br-1", name: "Main Campus", code: "MAIN" },
+      { id: "br-2", name: "East Campus", code: "EAST" },
+    ];
+    useAuthStore.getState().setBootstrap(bootstrap);
+
+    fetchStub.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.includes("/transfer")) {
+        const payload = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return Response.json({ data: { transferId: "tr-1", ...payload } });
+      }
+      return Response.json({ data: {} });
+    });
+
+    const tree = renderHr(<HrLifecycleScreen />);
+    await act(async () => {
+      fireEvent.click(tree.getByText("BRANCH TRANSFER"));
+    });
+    await waitFor(() => expect(tree.getByText("Target Branch")).toBeTruthy());
+
+    fireEvent.change(tree.getByPlaceholderText("Paste UUID or open from Staff Profile"), {
+      target: { value: "11111111-1111-4111-8111-111111111111" },
+    });
+    fireEvent.change(tree.getByPlaceholderText("Detailed HR reason for audit history"), {
+      target: { value: "Approved branch reassignment" },
+    });
+    fireEvent.click(tree.getByText("Submit Transfer"));
+    expect(await tree.findByText("Select a target branch.")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(tree.getByText("East Campus"));
+    });
+    await act(async () => {
+      fireEvent.click(tree.getByText("Submit Transfer"));
+    });
+    await waitFor(() => {
+      const call = fetchStub.mock.calls.find(([input]) =>
+        String(input).includes("/employees/11111111-1111-4111-8111-111111111111/transfer"),
+      );
+      expect(call).toBeTruthy();
+      expect(JSON.parse(String(call?.[1]?.body)).toBranchId).toBe("br-2");
+    });
+  });
+
+  it("renders paged Staff Attendance totals and school-local check-in/out times", async () => {
     fetchStub.mockImplementation(async () =>
       Response.json({
         data: {
           attendanceDate: "2026-12-21",
-          totalEmployees: 10,
+          page: 0,
+          pageSize: 50,
+          totalEmployees: 110,
+          summary: {
+            presentCount: 36,
+            lateCount: 2,
+            absentCount: 3,
+            leaveCount: 4,
+            notMarkedCount: 67,
+            incompleteCheckoutCount: 2,
+          },
           incompleteCheckoutCount: 2,
           rows: [
             {
@@ -329,7 +386,9 @@ describe("HR mobile workspace screens (Phase 1)", () => {
               displayName: "Vikram Rao",
               status: "PRESENT",
               lateMinutes: 12,
-              checkInTime: "08:42:00",
+              firstCheckInAt: "2026-12-25T03:12:00.000Z",
+              lastCheckOutAt: "2026-12-25T11:30:00.000Z",
+              workedMinutes: 480,
             },
           ],
         },
@@ -338,8 +397,12 @@ describe("HR mobile workspace screens (Phase 1)", () => {
 
     const tree = renderHr(<HrAttendanceScreen />);
     await waitFor(() => expect(tree.getByText("Vikram Rao")).toBeTruthy());
-    expect(tree.getByText("10")).toBeTruthy();
+    expect(tree.getByText("110")).toBeTruthy();
     expect(tree.getByText("2")).toBeTruthy();
+    expect(tree.getByText("Page 1 of 3")).toBeTruthy();
+    expect(tree.getByText(/08:42/)).toBeTruthy();
+    expect(tree.getByText(/17:00/)).toBeTruthy();
+    expect(tree.getByText(/480m worked/)).toBeTruthy();
   });
 
   it("renders Approval Center with Leave Requests & Attendance Corrections switch", async () => {

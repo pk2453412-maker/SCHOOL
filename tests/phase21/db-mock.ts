@@ -511,33 +511,64 @@ function matchesCondition(row: Record<string, unknown>, cond: Record<string, unk
 
 function makeModelDelegate(table: keyof typeof dbStore, tenantSchoolId?: string) {
   const map = dbStore[table] as Map<string, Record<string, unknown>>;
-  const filterByTenant = (where: Record<string, unknown> = {}) => {
+  const applyInclude = (row: Record<string, unknown>, include?: Record<string, unknown>) => {
+    if (table === "studentFeeInvoices" && include?.paymentAllocations && typeof include.paymentAllocations === "object") {
+      const paWhere = (include.paymentAllocations as { where?: { payment?: { is?: { status?: string }; status?: string } } }).where;
+      const reqStatus = paWhere?.payment?.is?.status ?? paWhere?.payment?.status;
+      if (reqStatus && Array.isArray(row.paymentAllocations)) {
+        return {
+          ...row,
+          paymentAllocations: (row.paymentAllocations as Array<{ payment?: { status?: string } }>).filter(
+            (a) => a.payment?.status === reqStatus,
+          ),
+        };
+      }
+    }
+    return row;
+  };
+
+  const filterByTenant = (where: Record<string, unknown> = {}, include?: Record<string, unknown>) => {
     return [...map.values()]
       .filter((row) => (!tenantSchoolId || !row.schoolId || row.schoolId === tenantSchoolId))
       .filter((row) => matchesCondition(row, where, table))
-      .map((row) => hydrateRow(table, row));
+      .map((row) => applyInclude(hydrateRow(table, row), include));
+  };
+
+  const findFirst = async ({ where, include }: { where?: Record<string, unknown>; include?: Record<string, unknown> } = {}) =>
+    filterByTenant(where, include)[0] ?? null;
+  const findUnique = async ({ where, include }: { where: Record<string, unknown>; include?: Record<string, unknown> }) => {
+    if (where.id) {
+      const row = map.get(String(where.id));
+      if (!row) return null;
+      if (tenantSchoolId && row.schoolId && row.schoolId !== tenantSchoolId) return null;
+      return applyInclude(hydrateRow(table, row), include);
+    }
+    const entries = [...map.values()].filter((r) => !tenantSchoolId || !r.schoolId || r.schoolId === tenantSchoolId);
+    for (const val of Object.values(where)) {
+      if (val && typeof val === "object") {
+        const hit = entries.find((r) => Object.entries(val as Record<string, unknown>).every(([k, v]) => r[k] === v));
+        if (hit) return applyInclude(hydrateRow(table, hit), include);
+      }
+    }
+    const direct = entries.find((r) => Object.entries(where).every(([k, v]) => r[k] === v));
+    return direct ? applyInclude(hydrateRow(table, direct), include) : null;
   };
 
   return {
-    findFirst: async ({ where }: { where?: Record<string, unknown> } = {}) => filterByTenant(where)[0] ?? null,
-    findUnique: async ({ where }: { where: Record<string, unknown> }) => {
-      if (where.id) {
-        const row = map.get(String(where.id));
-        if (!row) return null;
-        if (tenantSchoolId && row.schoolId && row.schoolId !== tenantSchoolId) return null;
-        return hydrateRow(table, row);
-      }
-      const entries = [...map.values()].filter((r) => !tenantSchoolId || !r.schoolId || r.schoolId === tenantSchoolId);
-      for (const val of Object.values(where)) {
-        if (val && typeof val === "object") {
-          const hit = entries.find((r) => Object.entries(val as Record<string, unknown>).every(([k, v]) => r[k] === v));
-          if (hit) return hydrateRow(table, hit);
-        }
-      }
-      const direct = entries.find((r) => Object.entries(where).every(([k, v]) => r[k] === v));
-      return direct ? hydrateRow(table, direct) : null;
+    findFirst,
+    findFirstOrThrow: async (args?: { where?: Record<string, unknown>; include?: Record<string, unknown> }) => {
+      const hit = await findFirst(args);
+      if (!hit) throw new Error(`Record not found in ${String(table)}`);
+      return hit;
     },
-    findMany: async ({ where }: { where?: Record<string, unknown> } = {}) => filterByTenant(where),
+    findUnique,
+    findUniqueOrThrow: async (args: { where: Record<string, unknown>; include?: Record<string, unknown> }) => {
+      const hit = await findUnique(args);
+      if (!hit) throw new Error(`Record not found in ${String(table)}`);
+      return hit;
+    },
+    findMany: async ({ where, include }: { where?: Record<string, unknown>; include?: Record<string, unknown> } = {}) =>
+      filterByTenant(where, include),
     count: async ({ where }: { where?: Record<string, unknown> } = {}) => filterByTenant(where).length,
     aggregate: async ({ where }: { where?: Record<string, unknown> } = {}) => {
       const rows = filterByTenant(where);

@@ -1,0 +1,8 @@
+# Phase 19 — Cross-Portal Health & Emergency Workflows
+
+| Flow ID | Source Role / Screen | Destination Role / Screen | Expected Behavior | Evidence | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **X19-01** | Authorized Student Admin (`students.view_sensitive` + `students.update`) updates `StudentProfile` health summary on Web | Authorized Mobile Leadership (`students/[id].tsx`) & authorized Admin view | Saved `bloodGroup`, `medicalAlertSummary`, `allergiesSummary`, `dietaryNotes` render with `ALERT` / `ALLERGY` indicators on Android & Web; unauthorized roles see masked nulls | `tests/qa/phase19-health-profile-web.test.tsx` + `apps/mobile/tests/phase19-health-profile-mobile.test.tsx` | **PASS** |
+| **X19-02** | Hostel Warden / Health staff (`hostel.manage_sensitive`) logs `MEDICAL` / `WELFARE` referral | Hostel Dashboard & Notifications | Confidential flag forced `true`; `queueHostelInAppNotice` sends content-free `"Hostel workspace update"` notice (zero leak); `PENDING_WELFARE` alert withheld from staff lacking `hostel.manage_sensitive` | `tests/qa/phase19-health-privacy-backend.test.ts` + `hostel-notifications.ts` audit | **PASS** |
+| **X19-03** | Student / Guardian emergency contact configured during Admission (`StudentAdmissionWizard`) | Web `StudentProfile` & Android `students/[id].tsx` | Visible cleanly to holders of `guardians.view`; omitted cleanly when `guardians.view` is absent | `tests/qa/phase19-health-profile-web.test.tsx` + `apps/mobile/tests/phase19-health-profile-mobile.test.tsx` | **PASS** |
+| **X19-04** | Live PostgreSQL E2E save on Web -> Mobile refresh | Multi-device PostgreSQL sync | Real DB commit & refresh | Unavailable (Docker PostgreSQL & `adb` absent) | **BLOCKED** |

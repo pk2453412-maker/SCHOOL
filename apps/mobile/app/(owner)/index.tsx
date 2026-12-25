@@ -32,6 +32,7 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
+import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
   formatOwnerMoney,
   readOwnerWidgetMetric,
@@ -90,7 +91,17 @@ export default function OwnerExecutiveHomeScreen() {
   const finCollected =
     period === "TODAY"
       ? finQ.data?.feesCollectedTodayMinor
-      : finQ.data?.feesCollectedThisMonthMinor ?? adminQ.data?.financeSummary?.feesCollectedThisMonthMinor;
+      : period === "THIS_SESSION"
+        ? finQ.data?.schoolIncomeMinor ??
+          finQ.data?.feesCollectedThisMonthMinor ??
+          adminQ.data?.financeSummary?.feesCollectedThisMonthMinor
+        : finQ.data?.feesCollectedThisMonthMinor ?? adminQ.data?.financeSummary?.feesCollectedThisMonthMinor;
+  const finCollectedLabel =
+    period === "TODAY"
+      ? t("Collected Today")
+      : period === "THIS_SESSION"
+        ? t("Total Income")
+        : t("Collected This Month");
   const finOutstanding =
     finQ.data?.totalOutstandingMinor ?? adminQ.data?.financeSummary?.totalOutstandingMinor;
   const finOverdue = finQ.data?.totalOverdueMinor ?? null;
@@ -169,6 +180,8 @@ export default function OwnerExecutiveHomeScreen() {
     >
       <NetworkStatusBanner />
 
+      <LeadershipContextBar />
+
       {bootstrap && activeRole ? (
         <WorkspaceSwitcher
           bootstrap={bootstrap}
@@ -202,7 +215,7 @@ export default function OwnerExecutiveHomeScreen() {
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                 <View style={{ flexBasis: "46%", flexGrow: 1, minWidth: 140 }}>
                   <MetricTile
-                    label={period === "TODAY" ? t("Collected Today") : t("Collected This Month")}
+                    label={finCollectedLabel}
                     value={finQ.isLoading && !finCollected ? "—" : fmt(finCollected)}
                     tone="success"
                     onPress={() => router.push("/(owner)/finance" as never)}

@@ -6,7 +6,10 @@ import { classifyVehicleLocationStatus } from "@arclivo/operations/transport";
 import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
 import { listEmployeeAttendanceRegister } from "@/server/attendance/attendance-employee.service";
 import { getAttendanceAndLeaveReportSummary } from "@/server/attendance/leave.service";
-import { getDailyTimetableSchedule, listTimetables } from "@/server/academics/academics-timetable.service";
+import {
+  getDailyTimetableSchedule,
+  listTimetables,
+} from "@/server/academics/academics-timetable.service";
 import {
   getTeacherWorkloadSummary,
   listAcademicCalendar,
@@ -21,11 +24,22 @@ import {
 import { listSchoolAnnouncements } from "@/server/communication/inbox-announcements.service";
 import { getAuthorizedDashboardPayload } from "@/server/dashboard/dashboard.service";
 import { listExaminations } from "@/server/examinations/exams-setup-schedule.service";
-import { getFinanceDashboardSummary, getStudentFinancialLedger } from "@/server/finance/fees.service";
+import {
+  getFinanceDashboardSummary,
+  getStudentFinancialLedger,
+} from "@/server/finance/fees.service";
 import { listSchoolStudents } from "@/server/students/student-core.service";
-import { loadExtendedTransportDashboardExtras } from "@/server/operations/transport-dashboard-enricher";
+import {
+  countAvailableTransportDrivers,
+  loadExtendedTransportDashboardExtras,
+  loadLatestVehicleLocationEvents,
+  loadTransportAllocationMetrics,
+} from "@/server/operations/transport-dashboard-enricher";
 import { canRenewLoan } from "@arclivo/library";
-import { listVerifiedOwnStudentResults, listVerifiedGuardianStudentResults } from "@/server/examinations/marks-results.service";
+import {
+  listVerifiedOwnStudentResults,
+  listVerifiedGuardianStudentResults,
+} from "@/server/examinations/marks-results.service";
 import {
   getOwnStudentAttendanceWorkspace,
   getOwnStudentExaminationsWorkspace,
@@ -52,13 +66,13 @@ import {
   listSyllabuses,
   listTeacherLessonPlans,
 } from "@/server/lms/lms-content.service";
-import { getLmsAnalyticsAndProgress, getLmsOverviewSummary } from "@/server/lms/lms-operations.service";
+import {
+  getLmsAnalyticsAndProgress,
+  getLmsOverviewSummary,
+} from "@/server/lms/lms-operations.service";
 import { saveLmsPrivateFile } from "@/server/lms/lms-auth";
 import { listOwnEmployeePayslips } from "@/server/payroll/payroll.service";
-import {
-  getSchoolPendingTasks,
-  listSchoolNotifications,
-} from "@/server/school/school-erp.service";
+import { getSchoolPendingTasks, listSchoolNotifications } from "@/server/school/school-erp.service";
 import {
   getOwnEmployeeAttendance,
   getOwnEmployeeLeaveOverview,
@@ -139,20 +153,15 @@ export async function getMobileStudentDashboard() {
       unavailableSections,
       { academicSessionId: null, isArchivedSession: false, examinations: [] },
     ),
-    resolveStudentDashboardSection(
-      getOwnStudentFeesIfPermitted(),
-      "fees",
-      unavailableSections,
-      {
-        allowedByPolicy: false,
-        reason: "Fee information is temporarily unavailable.",
-        currency: "INR",
-        outstandingMinor: 0,
-        invoices: [],
-        payments: [],
-        receipts: [],
-      },
-    ),
+    resolveStudentDashboardSection(getOwnStudentFeesIfPermitted(), "fees", unavailableSections, {
+      allowedByPolicy: false,
+      reason: "Fee information is temporarily unavailable.",
+      currency: "INR",
+      outstandingMinor: 0,
+      invoices: [],
+      payments: [],
+      receipts: [],
+    }),
   ]);
 
   const studentCampusServices = await withTenantTransaction(
@@ -160,7 +169,12 @@ export async function getMobileStudentDashboard() {
     { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
     async (tx) => {
       const link = await tx.studentAccountLink.findFirst({
-        where: { schoolId, userId: verified.actor.userId, membershipId: verified.actor.membershipId!, status: "ACTIVE" },
+        where: {
+          schoolId,
+          userId: verified.actor.userId,
+          membershipId: verified.actor.membershipId!,
+          status: "ACTIVE",
+        },
         select: { studentId: true },
       });
       if (!link) return { libraryLoans: [], transport: null, hostel: null };
@@ -173,7 +187,11 @@ export async function getMobileStudentDashboard() {
               id: true,
               loans: {
                 where: { status: "ACTIVE" },
-                include: { copy: { include: { edition: { include: { title: { select: { title: true } } } } } } },
+                include: {
+                  copy: {
+                    include: { edition: { include: { title: { select: { title: true } } } } },
+                  },
+                },
                 orderBy: { dueAt: "asc" },
                 take: 10,
               },
@@ -187,7 +205,13 @@ export async function getMobileStudentDashboard() {
           tx.studentTransportAllocation.findFirst({
             where: { schoolId, studentId: link.studentId, status: "ACTIVE" },
             orderBy: { effectiveFrom: "desc" },
-            select: { id: true, routeId: true, serviceMode: true, pickupRouteStopId: true, dropRouteStopId: true },
+            select: {
+              id: true,
+              routeId: true,
+              serviceMode: true,
+              pickupRouteStopId: true,
+              dropRouteStopId: true,
+            },
           }),
           "transport",
           unavailableSections,
@@ -230,18 +254,32 @@ export async function getMobileStudentDashboard() {
     const subs = Array.isArray((a as { submissions?: Array<{ status: string }> }).submissions)
       ? (a as { submissions: Array<{ status: string }> }).submissions
       : [];
-    return !subs.some((s) => ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED", "UNDER_REVIEW", "REVIEWED", "GRADED"].includes(s.status));
+    return !subs.some((s) =>
+      ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED", "UNDER_REVIEW", "REVIEWED", "GRADED"].includes(
+        s.status,
+      ),
+    );
   });
 
-  const teachingSlots = (timetable.slots ?? []).filter((s) => !s.isBreak && s.activeOverride?.overrideType !== "CANCELLED");
-  const ongoingClass = teachingSlots.find((s) => timetable.currentMinutesOfDay >= s.startMinute && timetable.currentMinutesOfDay < s.endMinute) ?? null;
-  const upcomingSlot = teachingSlots.find((s) => s.startMinute > timetable.currentMinutesOfDay) ?? null;
+  const teachingSlots = (timetable.slots ?? []).filter(
+    (s) => !s.isBreak && s.activeOverride?.overrideType !== "CANCELLED",
+  );
+  const ongoingClass =
+    teachingSlots.find(
+      (s) =>
+        timetable.currentMinutesOfDay >= s.startMinute &&
+        timetable.currentMinutesOfDay < s.endMinute,
+    ) ?? null;
+  const upcomingSlot =
+    teachingSlots.find((s) => s.startMinute > timetable.currentMinutesOfDay) ?? null;
   const nextClass = ongoingClass ?? upcomingSlot ?? null;
   const dayExamSchedules = timetable.examSchedules ?? [];
 
   const activeExamPeriod =
     examsWs.examinations.find((e) => e.bucket === "ACTIVE") ??
-    (dayExamSchedules.length > 0 ? examsWs.examinations.find((e) => e.schedule.some((s) => s.examDate === timetable.date)) : null) ??
+    (dayExamSchedules.length > 0
+      ? examsWs.examinations.find((e) => e.schedule.some((s) => s.examDate === timetable.date))
+      : null) ??
     null;
 
   const scheduleState = getStudentScheduleState({
@@ -272,7 +310,12 @@ export async function getMobileStudentDashboard() {
     scheduleState,
     todayHolidayName: timetable.holidayTitle,
     activeExamPeriod: activeExamPeriod
-      ? { id: activeExamPeriod.id, name: activeExamPeriod.name, startDate: activeExamPeriod.startDate, endDate: activeExamPeriod.endDate }
+      ? {
+          id: activeExamPeriod.id,
+          name: activeExamPeriod.name,
+          startDate: activeExamPeriod.startDate,
+          endDate: activeExamPeriod.endDate,
+        }
       : null,
     nextClass,
     todayClasses: timetable.slots ?? [],
@@ -314,10 +357,16 @@ export async function getStudentLibraryAndTransportOverview() {
     { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
     async (tx) => {
       const link = await tx.studentAccountLink.findFirst({
-        where: { schoolId, userId: verified.actor.userId, membershipId: verified.actor.membershipId!, status: "ACTIVE" },
+        where: {
+          schoolId,
+          userId: verified.actor.userId,
+          membershipId: verified.actor.membershipId!,
+          status: "ACTIVE",
+        },
         select: { studentId: true },
       });
-      if (!link) throw new MobileServiceError("Active student link required.", 403, "STUDENT_LINK_REQUIRED");
+      if (!link)
+        throw new MobileServiceError("Active student link required.", 403, "STUDENT_LINK_REQUIRED");
 
       const [members, catalog, policies, transportAlloc, hostelAlloc] = await Promise.all([
         tx.libraryMember
@@ -328,7 +377,11 @@ export async function getStudentLibraryAndTransportOverview() {
               loans: {
                 include: {
                   copy: { include: { edition: { include: { title: true } } } },
-                  renewals: { select: { renewalNumber: true }, orderBy: { renewalNumber: "desc" }, take: 1 },
+                  renewals: {
+                    select: { renewalNumber: true },
+                    orderBy: { renewalNumber: "desc" },
+                    take: 1,
+                  },
                 },
                 orderBy: { issuedAt: "desc" },
                 take: 25,
@@ -462,7 +515,9 @@ export async function getStudentLibraryAndTransportOverview() {
               direction: t.direction,
               status: t.status,
             })),
-            lastTrackingUpdate: locationEvent?.recordedAt ? locationEvent.recordedAt.toISOString() : null,
+            lastTrackingUpdate: locationEvent?.recordedAt
+              ? locationEvent.recordedAt.toISOString()
+              : null,
           };
         }
       }
@@ -471,16 +526,37 @@ export async function getStudentLibraryAndTransportOverview() {
         hostelName: string;
         roomNumber: string;
         bedCode: string;
-        leaveRequests: Array<{ id: string; reason: string; status: string; departureAt: string; returnBy: string }>;
+        leaveRequests: Array<{
+          id: string;
+          reason: string;
+          status: string;
+          departureAt: string;
+          returnBy: string;
+        }>;
         attendanceSummary: Array<{ date: string; session: string; status: string }>;
-        messMenu: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+        messMenu: Array<{
+          id: string;
+          title: string;
+          date: string | null;
+          meal: string | null;
+          items: string | null;
+        }>;
         hostelNotices: Array<{ id: string; title: string; createdAt: string; priority: string }>;
       } | null = null;
       if (hostelAlloc) {
         const [hostel, room, bed, leaves, obsRows, hostelRecs] = await Promise.all([
-          tx.hostel.findFirst({ where: { id: hostelAlloc.hostelId, schoolId }, select: { name: true } }),
-          tx.hostelRoom.findFirst({ where: { id: hostelAlloc.roomId, schoolId }, select: { roomNumber: true } }),
-          tx.hostelBed.findFirst({ where: { id: hostelAlloc.bedId, schoolId }, select: { code: true } }),
+          tx.hostel.findFirst({
+            where: { id: hostelAlloc.hostelId, schoolId },
+            select: { name: true },
+          }),
+          tx.hostelRoom.findFirst({
+            where: { id: hostelAlloc.roomId, schoolId },
+            select: { roomNumber: true },
+          }),
+          tx.hostelBed.findFirst({
+            where: { id: hostelAlloc.bedId, schoolId },
+            select: { code: true },
+          }),
           tx.hostelLeaveRequest.findMany({
             where: { schoolId, studentId: link.studentId, allocationId: hostelAlloc.id },
             orderBy: { createdAt: "desc" },
@@ -501,14 +577,24 @@ export async function getStudentLibraryAndTransportOverview() {
             },
             orderBy: { createdAt: "desc" },
             take: 25,
-            select: { id: true, kind: true, title: true, status: true, priority: true, payload: true, createdAt: true },
+            select: {
+              id: true,
+              kind: true,
+              title: true,
+              status: true,
+              priority: true,
+              payload: true,
+              createdAt: true,
+            },
           }),
         ]);
         const pubMenus = hostelRecs
           .filter((r) => r.kind === "MENU" && ["PUBLISHED", "APPROVED"].includes(r.status))
           .slice(0, 6)
           .map((r) => {
-            const req = ((r.payload as { request?: { data?: Record<string, unknown> } } | null)?.request?.data) ?? {};
+            const req =
+              (r.payload as { request?: { data?: Record<string, unknown> } } | null)?.request
+                ?.data ?? {};
             return {
               id: r.id,
               title: r.title,
@@ -550,14 +636,18 @@ export async function getStudentLibraryAndTransportOverview() {
       const now = new Date();
       const member = members[0];
       const libraryIds = new Set(members.map((entry) => entry.libraryId));
-      const memberLoans = members.flatMap((entry) => entry.loans)
-        .sort((a, b) => Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE") || b.issuedAt.getTime() - a.issuedAt.getTime());
-      const reservations = members.flatMap((entry) => entry.reservations)
+      const memberLoans = members
+        .flatMap((entry) => entry.loans)
+        .sort(
+          (a, b) =>
+            Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE") ||
+            b.issuedAt.getTime() - a.issuedAt.getTime(),
+        );
+      const reservations = members
+        .flatMap((entry) => entry.reservations)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const reservedEditions = new Set(
-        reservations
-          .filter((r) => ["WAITING", "READY"].includes(r.status))
-          .map((r) => r.editionId),
+        reservations.filter((r) => ["WAITING", "READY"].includes(r.status)).map((r) => r.editionId),
       );
 
       return {
@@ -599,8 +689,11 @@ export async function getStudentLibraryAndTransportOverview() {
             const primaryEdition = c.editions[0] ?? null;
             const copies = primaryEdition?.copies ?? [];
             const availableCopies = copies.filter((cp) => cp.status === "AVAILABLE").length;
-            const primaryLibId = copies.find((copy) => libraryIds.has(copy.libraryId))?.libraryId ??
-              copies[0]?.libraryId ?? member?.libraryId ?? null;
+            const primaryLibId =
+              copies.find((copy) => libraryIds.has(copy.libraryId))?.libraryId ??
+              copies[0]?.libraryId ??
+              member?.libraryId ??
+              null;
             return {
               id: c.id,
               title: c.title,
@@ -632,14 +725,10 @@ export async function uploadStudentHomeworkAttachment(
   const verified = await getVerifiedSchoolActorWithSession();
   if (!verified) throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
   const cleanId = z.string().uuid().safeParse(assignmentId);
-  if (!cleanId.success) throw new MobileServiceError("Invalid assignment ID.", 400, "INVALID_INPUT");
+  if (!cleanId.success)
+    throw new MobileServiceError("Invalid assignment ID.", 400, "INVALID_INPUT");
 
-  const allowedMimeTypes = new Set([
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/pdf",
-  ]);
+  const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
   if (!allowedMimeTypes.has(fileMeta.mimeType)) {
     throw new MobileServiceError(
       "Only JPEG, PNG, WebP images and PDF documents are permitted for homework uploads.",
@@ -648,7 +737,11 @@ export async function uploadStudentHomeworkAttachment(
     );
   }
   if (fileMeta.data.length === 0 || fileMeta.data.length > 20 * 1024 * 1024) {
-    throw new MobileServiceError("Attachment must be between 1 byte and 20 MB.", 400, "INVALID_FILE_SIZE");
+    throw new MobileServiceError(
+      "Attachment must be between 1 byte and 20 MB.",
+      400,
+      "INVALID_FILE_SIZE",
+    );
   }
 
   return withTenantTransaction(
@@ -669,7 +762,11 @@ export async function uploadStudentHomeworkAttachment(
         select: { studentId: true },
       });
       if (!studentLink) {
-        throw new MobileServiceError("Active student link is required.", 403, "STUDENT_LINK_REQUIRED");
+        throw new MobileServiceError(
+          "Active student link is required.",
+          403,
+          "STUDENT_LINK_REQUIRED",
+        );
       }
 
       const assignment = await tx.assignment.findFirst({
@@ -677,7 +774,11 @@ export async function uploadStudentHomeworkAttachment(
         select: { id: true, branchId: true, academicSessionId: true },
       });
       if (!assignment) {
-        throw new MobileServiceError("Assignment not found or unavailable.", 404, "ASSIGNMENT_NOT_FOUND");
+        throw new MobileServiceError(
+          "Assignment not found or unavailable.",
+          404,
+          "ASSIGNMENT_NOT_FOUND",
+        );
       }
 
       const enrollment = await tx.studentEnrollment.findFirst({
@@ -691,7 +792,11 @@ export async function uploadStudentHomeworkAttachment(
         select: { id: true },
       });
       if (!enrollment) {
-        throw new MobileServiceError("Active enrollment required for upload.", 403, "ENROLLMENT_REQUIRED");
+        throw new MobileServiceError(
+          "Active enrollment required for upload.",
+          403,
+          "ENROLLMENT_REQUIRED",
+        );
       }
 
       const saved = await saveLmsPrivateFile({
@@ -739,7 +844,7 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
   }
 
   const foundChild = selectedStudentId
-    ? children.find((c) => c.id === selectedStudentId) ?? null
+    ? (children.find((c) => c.id === selectedStudentId) ?? null)
     : children[0]!;
   if (!foundChild) {
     throw new MobileServiceError(
@@ -750,69 +855,77 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
   }
   const activeChild = foundChild;
   const unavailableSections = new Set<ParentDashboardSection>();
-  const [homework, results, feeLedger, meetings, announcements, attendanceDetail, timetableToday, examOverview] =
-    await Promise.all([
-      resolveParentDashboardSection(
-        activeChild.can_access_academics
-          ? listVerifiedGuardianAssignments(activeChild.id)
-          : Promise.resolve([]),
-        "homework",
-        unavailableSections,
-        [],
-      ),
-      resolveParentDashboardSection(
-        activeChild.can_access_academics
-          ? listVerifiedGuardianStudentResults(activeChild.id)
-          : Promise.resolve([]),
-        "results",
-        unavailableSections,
-        [],
-      ),
-      resolveParentDashboardSection(
-        activeChild.can_access_fees
-          ? getStudentFinancialLedger(activeChild.id)
-          : Promise.resolve(null),
-        "fees",
-        unavailableSections,
-        null,
-      ),
-      resolveParentDashboardSection(
-        getParentTeacherMeetingOverview(),
-        "meetings",
-        unavailableSections,
-        null,
-      ),
-      resolveParentDashboardSection(
-        listSchoolAnnouncements(),
-        "announcements",
-        unavailableSections,
-        [],
-      ),
-      resolveParentDashboardSection(
-        activeChild.can_access_attendance
-          ? getVerifiedGuardianAttendanceDetail(activeChild.id)
-          : Promise.resolve(null),
-        "attendance",
-        unavailableSections,
-        null,
-      ),
-      resolveParentDashboardSection(
-        activeChild.can_access_academics
-          ? getVerifiedGuardianChildTimetable(activeChild.id)
-          : Promise.resolve(null),
-        "timetable",
-        unavailableSections,
-        null,
-      ),
-      resolveParentDashboardSection(
-        activeChild.can_access_academics
-          ? getVerifiedGuardianExaminationsOverview(activeChild.id)
-          : Promise.resolve(null),
-        "examinations",
-        unavailableSections,
-        null,
-      ),
-    ]);
+  const [
+    homework,
+    results,
+    feeLedger,
+    meetings,
+    announcements,
+    attendanceDetail,
+    timetableToday,
+    examOverview,
+  ] = await Promise.all([
+    resolveParentDashboardSection(
+      activeChild.can_access_academics
+        ? listVerifiedGuardianAssignments(activeChild.id)
+        : Promise.resolve([]),
+      "homework",
+      unavailableSections,
+      [],
+    ),
+    resolveParentDashboardSection(
+      activeChild.can_access_academics
+        ? listVerifiedGuardianStudentResults(activeChild.id)
+        : Promise.resolve([]),
+      "results",
+      unavailableSections,
+      [],
+    ),
+    resolveParentDashboardSection(
+      activeChild.can_access_fees
+        ? getStudentFinancialLedger(activeChild.id)
+        : Promise.resolve(null),
+      "fees",
+      unavailableSections,
+      null,
+    ),
+    resolveParentDashboardSection(
+      getParentTeacherMeetingOverview(),
+      "meetings",
+      unavailableSections,
+      null,
+    ),
+    resolveParentDashboardSection(
+      listSchoolAnnouncements(),
+      "announcements",
+      unavailableSections,
+      [],
+    ),
+    resolveParentDashboardSection(
+      activeChild.can_access_attendance
+        ? getVerifiedGuardianAttendanceDetail(activeChild.id)
+        : Promise.resolve(null),
+      "attendance",
+      unavailableSections,
+      null,
+    ),
+    resolveParentDashboardSection(
+      activeChild.can_access_academics
+        ? getVerifiedGuardianChildTimetable(activeChild.id)
+        : Promise.resolve(null),
+      "timetable",
+      unavailableSections,
+      null,
+    ),
+    resolveParentDashboardSection(
+      activeChild.can_access_academics
+        ? getVerifiedGuardianExaminationsOverview(activeChild.id)
+        : Promise.resolve(null),
+      "examinations",
+      unavailableSections,
+      null,
+    ),
+  ]);
 
   const transportHostel = await withTenantTransaction(
     getPrismaClient(),
@@ -847,7 +960,9 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
           include: {
             submission: {
               select: {
-                assignment: { select: { id: true, title: true, subject: { select: { name: true } } } },
+                assignment: {
+                  select: { id: true, title: true, subject: { select: { name: true } } },
+                },
               },
             },
           },
@@ -863,7 +978,14 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
           },
           orderBy: { createdAt: "desc" },
           take: 5,
-          select: { id: true, title: true, summary: true, category: true, priority: true, createdAt: true },
+          select: {
+            id: true,
+            title: true,
+            summary: true,
+            category: true,
+            priority: true,
+            createdAt: true,
+          },
         }),
       ]);
 
@@ -881,11 +1003,20 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
       } | null = null;
       if (alloc) {
         const [route, latestTrip, latestEvent] = await Promise.all([
-          tx.transportRoute.findFirst({ where: { id: alloc.routeId, schoolId }, select: { name: true } }),
+          tx.transportRoute.findFirst({
+            where: { id: alloc.routeId, schoolId },
+            select: { name: true },
+          }),
           tx.transportTrip.findFirst({
             where: { schoolId, routeId: alloc.routeId },
             orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }],
-            select: { id: true, vehicleId: true, status: true, actualDepartAt: true, direction: true },
+            select: {
+              id: true,
+              vehicleId: true,
+              status: true,
+              actualDepartAt: true,
+              direction: true,
+            },
           }),
           tx.transportTripEvent.findFirst({
             where: { schoolId, studentId: activeChild.id },
@@ -895,19 +1026,26 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
         ]);
         const activeTrackingTrip = await tx.transportTrip.findFirst({
           where: {
-            schoolId, routeId: alloc.routeId, status: "IN_PROGRESS",
+            schoolId,
+            routeId: alloc.routeId,
+            status: { in: ["IN_PROGRESS", "DELAYED"] },
             actualDepartAt: { not: null },
             ...(alloc.serviceMode !== "BOTH" ? { direction: alloc.serviceMode } : {}),
           },
           orderBy: { actualDepartAt: "desc" },
-          select: { id: true, vehicleId: true, actualDepartAt: true },
+          select: { id: true, vehicleId: true, status: true, actualDepartAt: true },
         });
         const loc = activeTrackingTrip?.actualDepartAt
           ? await tx.vehicleLocationEvent.findFirst({
               where: {
-                schoolId, vehicleId: activeTrackingTrip.vehicleId,
-                expiresAt: { gt: new Date() }, recordedAt: { gte: activeTrackingTrip.actualDepartAt },
-                OR: [{ deviceId: "driver-trip:" + activeTrackingTrip.id }, { deviceId: { not: { startsWith: "driver-trip:" } } }],
+                schoolId,
+                vehicleId: activeTrackingTrip.vehicleId,
+                expiresAt: { gt: new Date() },
+                recordedAt: { gte: activeTrackingTrip.actualDepartAt },
+                OR: [
+                  { deviceId: "driver-trip:" + activeTrackingTrip.id },
+                  { deviceId: { not: { startsWith: "driver-trip:" } } },
+                ],
               },
               orderBy: { recordedAt: "desc" },
             })
@@ -916,17 +1054,23 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
         transport = {
           routeName: route?.name ?? "Assigned route",
           serviceMode: alloc.serviceMode,
-          latestTripStatus: activeTrackingTrip ? "IN_PROGRESS" : latestTrip?.status ?? null,
-          latestTripEvent: latestEvent ? `${latestEvent.eventType} (${latestEvent.occurredAt.toISOString()})` : null,
+          latestTripStatus: activeTrackingTrip?.status ?? latestTrip?.status ?? null,
+          latestTripEvent: latestEvent
+            ? `${latestEvent.eventType} (${latestEvent.occurredAt.toISOString()})`
+            : null,
           liveLocation: loc
             ? {
                 available: true,
                 recordedAt: loc.recordedAt.toISOString(),
-                freshnessSeconds: Math.max(0, Math.floor((Date.now() - loc.recordedAt.getTime()) / 1000)),
+                freshnessSeconds: Math.max(
+                  0,
+                  Math.floor((Date.now() - loc.recordedAt.getTime()) / 1000),
+                ),
               }
             : {
                 available: false,
-                reason: "Live GPS tracking requires an active approved vehicle tracking integration.",
+                reason:
+                  "Live GPS tracking requires an active approved vehicle tracking integration.",
               },
         };
       }
@@ -934,9 +1078,18 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
       let hostel: { hostelName: string; roomNumber: string; bedCode: string } | null = null;
       if (hostelAlloc) {
         const [h, r, b] = await Promise.all([
-          tx.hostel.findFirst({ where: { id: hostelAlloc.hostelId, schoolId }, select: { name: true } }),
-          tx.hostelRoom.findFirst({ where: { id: hostelAlloc.roomId, schoolId }, select: { roomNumber: true } }),
-          tx.hostelBed.findFirst({ where: { id: hostelAlloc.bedId, schoolId }, select: { code: true } }),
+          tx.hostel.findFirst({
+            where: { id: hostelAlloc.hostelId, schoolId },
+            select: { name: true },
+          }),
+          tx.hostelRoom.findFirst({
+            where: { id: hostelAlloc.roomId, schoolId },
+            select: { roomNumber: true },
+          }),
+          tx.hostelBed.findFirst({
+            where: { id: hostelAlloc.bedId, schoolId },
+            select: { code: true },
+          }),
         ]);
         hostel = {
           hostelName: h?.name ?? "Hostel",
@@ -985,8 +1138,8 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
   });
 
   const upcomingExam =
-    (examOverview?.examinations ?? []).find((ex) =>
-      ex.status === "SCHEDULE_PUBLISHED" || ex.status === "IN_PROGRESS",
+    (examOverview?.examinations ?? []).find(
+      (ex) => ex.status === "SCHEDULE_PUBLISHED" || ex.status === "IN_PROGRESS",
     ) ?? null;
 
   return {
@@ -1381,7 +1534,9 @@ export async function getMobileTeacherDashboard() {
   const pendingReviews = submissions.filter((s) =>
     ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED"].includes(s.status),
   ).length;
-  const bookingRows = Array.isArray((meetings as { bookings?: Array<{ status?: string }> }).bookings)
+  const bookingRows = Array.isArray(
+    (meetings as { bookings?: Array<{ status?: string }> }).bookings,
+  )
     ? (meetings as { bookings: Array<{ status?: string }> }).bookings
     : [];
   const pendingMeetingsCount = bookingRows.filter((b) => b.status === "PENDING").length;
@@ -1424,16 +1579,23 @@ export async function getMobileEmployeeDashboard() {
     { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
     async (tx) => {
       const link = await tx.employeeAccountLink.findFirst({
-        where: { schoolId, userId: verified.actor.userId, membershipId: verified.actor.membershipId!, status: "ACTIVE" },
+        where: {
+          schoolId,
+          userId: verified.actor.userId,
+          membershipId: verified.actor.membershipId!,
+          status: "ACTIVE",
+        },
         select: { employeeId: true },
       });
       if (!link) return [];
       const currentYear = new Date().getUTCFullYear();
-      const rows = await tx.leaveBalance.findMany({
-        where: { schoolId, employeeId: link.employeeId, yearCycle: currentYear },
-        include: { leaveType: { select: { name: true, code: true } } },
-        take: 20,
-      }).catch(() => []);
+      const rows = await tx.leaveBalance
+        .findMany({
+          where: { schoolId, employeeId: link.employeeId, yearCycle: currentYear },
+          include: { leaveType: { select: { name: true, code: true } } },
+          take: 20,
+        })
+        .catch(() => []);
       return rows.map((r) => ({
         leaveType: r.leaveType.name,
         code: r.leaveType.code,
@@ -1453,7 +1615,8 @@ export async function getMobileEmployeeDashboard() {
     monthlyAttendance: attendance,
     leaveBalances: employeeBalances,
     leaveApplications: leaveOverview.applications.slice(0, 5),
-    pendingTasksCount: tasks.tasks.filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS").length,
+    pendingTasksCount: tasks.tasks.filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS")
+      .length,
     publishedPayslipsCount: payslips.length,
     latestPayslip: payslips[0] ?? null,
     announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
@@ -1509,7 +1672,7 @@ export async function getMobileAdminDashboard() {
         ? getAttendanceAndLeaveReportSummary({
             branchId:
               workspace.context.branchScopeMode === "SINGLE_BRANCH"
-                ? workspace.context.branchId ?? undefined
+                ? (workspace.context.branchId ?? undefined)
                 : undefined,
           }).catch(() => null)
         : Promise.resolve(null),
@@ -1517,7 +1680,7 @@ export async function getMobileAdminDashboard() {
         ? getFinanceDashboardSummary({
             branchId:
               workspace.context.branchScopeMode === "SINGLE_BRANCH"
-                ? workspace.context.branchId ?? undefined
+                ? (workspace.context.branchId ?? undefined)
                 : undefined,
           }).catch(() => null)
         : Promise.resolve(null),
@@ -1531,7 +1694,10 @@ export async function getMobileAdminDashboard() {
     pendingApprovalsCount: pendingTasks.items.length,
     pendingApprovals: pendingTasks.items.slice(0, 20),
     announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
-    webPortalOrigin: (process.env.APP_URL ?? "https://portal.school.arclivolabs.com").replace(/\/$/, ""),
+    webPortalOrigin: (process.env.APP_URL ?? "https://portal.school.arclivolabs.com").replace(
+      /\/$/,
+      "",
+    ),
   };
 }
 
@@ -1565,9 +1731,7 @@ export async function getMobilePrincipalDashboard() {
   }
   const branchId =
     workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
-  const todayIso = getPrincipalDashboardDateIso(
-    workspace.context.timezone ?? "Asia/Kolkata",
-  );
+  const todayIso = getPrincipalDashboardDateIso(workspace.context.timezone ?? "Asia/Kolkata");
 
   const [
     dashboard,
@@ -1582,15 +1746,25 @@ export async function getMobilePrincipalDashboard() {
     calendarItems,
     announcements,
   ] = await Promise.all([
-    getAuthorizedDashboardPayload({ actor: verified.actor, presetOverride: "PRINCIPAL" }).catch(() => null),
+    getAuthorizedDashboardPayload({ actor: verified.actor, presetOverride: "PRINCIPAL" }).catch(
+      () => null,
+    ),
     perms.has("attendance.view") || perms.has("attendance.reports")
-      ? getAttendanceAndLeaveReportSummary({ branchId: branchId ?? undefined, targetDate: todayIso }).catch(() => null)
+      ? getAttendanceAndLeaveReportSummary({
+          branchId: branchId ?? undefined,
+          targetDate: todayIso,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("attendance.view")
-      ? listEmployeeAttendanceRegister({ branchId: branchId ?? undefined, attendanceDate: todayIso }).catch(() => null)
+      ? listEmployeeAttendanceRegister({
+          branchId: branchId ?? undefined,
+          attendanceDate: todayIso,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("timetable.view")
-      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(() => null)
+      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(
+          () => null,
+        )
       : Promise.resolve(null),
     perms.has("examinations.view") || perms.has("school.exams.view")
       ? listExaminations({
@@ -1621,11 +1795,16 @@ export async function getMobilePrincipalDashboard() {
   ]);
 
   const registerRows =
-    employeeRegister && typeof employeeRegister === "object" && "rows" in employeeRegister && Array.isArray((employeeRegister as { rows?: unknown[] }).rows)
-      ? ((employeeRegister as { rows: Array<Record<string, unknown>> }).rows)
+    employeeRegister &&
+    typeof employeeRegister === "object" &&
+    "rows" in employeeRegister &&
+    Array.isArray((employeeRegister as { rows?: unknown[] }).rows)
+      ? (employeeRegister as { rows: Array<Record<string, unknown>> }).rows
       : [];
   const absentTeachers = registerRows.filter(
-    (r) => r.isTeacher !== false && (r.status === "ABSENT" || r.status === "ON_LEAVE" || r.status === "LEAVE"),
+    (r) =>
+      r.isTeacher !== false &&
+      (r.status === "ABSENT" || r.status === "ON_LEAVE" || r.status === "LEAVE"),
   );
   const absentTeacherNames = new Set(
     absentTeachers.map((t) => String(t.displayName ?? t.employeeName ?? "")).filter(Boolean),
@@ -1640,12 +1819,11 @@ export async function getMobilePrincipalDashboard() {
 
   const planRows = Array.isArray(lessonPlans) ? lessonPlans : [];
   const pendingLessonPlansCount = planRows.filter(
-    (p: { status?: string }) => p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
+    (p: { status?: string }) =>
+      p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
   ).length;
 
-  const academicTasks = pendingTasks.items.filter(
-    (t) => t.category !== "SUBSCRIPTION_RENEWAL",
-  );
+  const academicTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
 
   return {
     dashboard,
@@ -1728,19 +1906,30 @@ export async function getMobileAcademicCoordinatorDashboard() {
     pendingTasks,
   ] = await Promise.all([
     perms.has("classes.view") || perms.has("academics.view")
-      ? listAcademicClasses({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listAcademicClasses({
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => [])
       : Promise.resolve([]),
     perms.has("sections.view") || perms.has("academics.view")
-      ? listClassSections({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listClassSections({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(
+          () => [],
+        )
       : Promise.resolve([]),
     perms.has("subjects.view") || perms.has("academics.view")
       ? listSubjectsAndGroups().catch(() => ({ subjects: [], subjectGroups: [] }))
       : Promise.resolve({ subjects: [], subjectGroups: [] }),
     perms.has("academics.view")
-      ? listTeacherAssignments({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listTeacherAssignments({
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => [])
       : Promise.resolve([]),
     perms.has("academics.view_workload") || perms.has("academics.view")
-      ? getTeacherWorkloadSummary({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      ? getTeacherWorkloadSummary({
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("school.lms.view") || perms.has("curriculum.view")
       ? listSyllabuses(sessionId).catch(() => [])
@@ -1755,23 +1944,33 @@ export async function getMobileAcademicCoordinatorDashboard() {
       ? getLmsAnalyticsAndProgress().catch(() => null)
       : Promise.resolve(null),
     perms.has("timetable.view")
-      ? listTimetables({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listTimetables({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(
+          () => [],
+        )
       : Promise.resolve([]),
     perms.has("timetable.view")
-      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(() => null)
+      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(
+          () => null,
+        )
       : Promise.resolve(null),
     perms.has("examinations.view") || perms.has("school.exams.view")
-      ? listExaminations({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listExaminations({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(
+          () => [],
+        )
       : Promise.resolve([]),
     perms.has("academics.view") || perms.has("school.calendar.view")
-      ? listAcademicCalendar({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listAcademicCalendar({
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => [])
       : Promise.resolve([]),
     getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
   ]);
 
   const planRows = Array.isArray(lessonPlans) ? lessonPlans : [];
   const pendingPlans = planRows.filter(
-    (p: { status?: string }) => p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
+    (p: { status?: string }) =>
+      p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
   );
   const revisionPlans = planRows.filter(
     (p: { status?: string }) => p.status === "REVISION_REQUESTED",
@@ -1779,7 +1978,11 @@ export async function getMobileAcademicCoordinatorDashboard() {
 
   const syllabusList = Array.isArray(syllabuses) ? syllabuses : [];
   const completionPcts = syllabusList
-    .map((s) => (s as { completionSummary?: { completionPercent?: number } }).completionSummary?.completionPercent)
+    .map(
+      (s) =>
+        (s as { completionSummary?: { completionPercent?: number } }).completionSummary
+          ?.completionPercent,
+    )
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const avgSyllabusCompletionPercent =
     completionPcts.length > 0
@@ -1804,12 +2007,10 @@ export async function getMobileAcademicCoordinatorDashboard() {
     .filter((e) => e.status !== "ARCHIVED" && e.status !== "CANCELLED")
     .slice(0, 6);
 
-  const academicTasks = pendingTasks.items.filter(
-    (t) => t.category !== "SUBSCRIPTION_RENEWAL",
-  );
+  const academicTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
   const calendarItemList = Array.isArray(calendarItems)
     ? calendarItems
-    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+    : ((calendarItems as { items?: unknown[] } | null)?.items ?? []);
 
   return {
     timezone,
@@ -1834,7 +2035,8 @@ export async function getMobileAcademicCoordinatorDashboard() {
       assignmentsCount: lmsOverview?.assignmentsCount ?? 0,
       quizzesCount: lmsOverview?.quizzesCount ?? 0,
       materialsCount: lmsOverview?.materialsCount ?? 0,
-      pendingGradingCount: lmsAnalytics?.cohort?.pendingGradingCount ?? lmsOverview?.pendingGradingCount ?? 0,
+      pendingGradingCount:
+        lmsAnalytics?.cohort?.pendingGradingCount ?? lmsOverview?.pendingGradingCount ?? 0,
       upcomingExamsCount: upcomingExams.length,
       upcomingEventsCount: calendarItemList.length,
       pendingTasksCount: academicTasks.length,
@@ -1897,19 +2099,35 @@ export async function getMobileVicePrincipalDashboard() {
     announcements,
   ] = await Promise.all([
     perms.has("attendance.view") || perms.has("attendance.reports")
-      ? getAttendanceAndLeaveReportSummary({ branchId: branchId ?? undefined, targetDate: todayIso }).catch(() => null)
+      ? getAttendanceAndLeaveReportSummary({
+          branchId: branchId ?? undefined,
+          targetDate: todayIso,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("attendance.view")
-      ? listEmployeeAttendanceRegister({ branchId: branchId ?? undefined, attendanceDate: todayIso }).catch(() => null)
+      ? listEmployeeAttendanceRegister({
+          branchId: branchId ?? undefined,
+          attendanceDate: todayIso,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("timetable.view")
-      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(() => null)
+      ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(
+          () => null,
+        )
       : Promise.resolve(null),
     perms.has("students.view")
-      ? listSchoolStudents({ page: 0, pageSize: 1, branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      ? listSchoolStudents({
+          page: 0,
+          pageSize: 1,
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("academics.view")
-      ? listFacilityAndTimingConfig({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      ? listFacilityAndTimingConfig({
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("school.lms.view") || perms.has("homework.view")
       ? getLmsOverviewSummary().catch(() => null)
@@ -1918,14 +2136,22 @@ export async function getMobileVicePrincipalDashboard() {
       ? listLessonPlans().catch(() => [])
       : Promise.resolve([]),
     perms.has("examinations.view") || perms.has("school.exams.view")
-      ? listExaminations({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listExaminations({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(
+          () => [],
+        )
       : Promise.resolve([]),
     getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
     perms.has("academics.view_workload") || perms.has("academics.view")
-      ? getTeacherWorkloadSummary({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => null)
+      ? getTeacherWorkloadSummary({
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => null)
       : Promise.resolve(null),
     perms.has("academics.view") || perms.has("school.calendar.view")
-      ? listAcademicCalendar({ branchId: branchId ?? undefined, academicSessionId: sessionId }).catch(() => [])
+      ? listAcademicCalendar({
+          branchId: branchId ?? undefined,
+          academicSessionId: sessionId,
+        }).catch(() => [])
       : Promise.resolve([]),
     perms.has("school.communication.view") || perms.has("communication.view")
       ? listSchoolAnnouncements().catch(() => [])
@@ -1933,8 +2159,11 @@ export async function getMobileVicePrincipalDashboard() {
   ]);
 
   const registerRows =
-    employeeRegister && typeof employeeRegister === "object" && "rows" in employeeRegister && Array.isArray((employeeRegister as { rows?: unknown[] }).rows)
-      ? ((employeeRegister as { rows: Array<Record<string, unknown>> }).rows)
+    employeeRegister &&
+    typeof employeeRegister === "object" &&
+    "rows" in employeeRegister &&
+    Array.isArray((employeeRegister as { rows?: unknown[] }).rows)
+      ? (employeeRegister as { rows: Array<Record<string, unknown>> }).rows
       : [];
   const teacherRows = registerRows.filter((r) => r.isTeacher !== false);
   const absentTeachers = teacherRows.filter(
@@ -1961,13 +2190,14 @@ export async function getMobileVicePrincipalDashboard() {
 
   const planRows = Array.isArray(lessonPlans) ? lessonPlans : [];
   const pendingLessonPlansCount = planRows.filter(
-    (p: { status?: string }) => p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
+    (p: { status?: string }) =>
+      p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
   ).length;
 
   const academicTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
   const calendarItemList = Array.isArray(calendarItems)
     ? calendarItems
-    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+    : ((calendarItems as { items?: unknown[] } | null)?.items ?? []);
 
   return {
     timezone,
@@ -2037,7 +2267,11 @@ export async function getMobileReceptionistDashboard() {
     perms.has("visitors.view") ||
     perms.has("school.admission_enquiries.view");
   if (!hasReceptionAccess) {
-    throw new MobileServiceError("Receptionist front-desk workspace access denied.", 403, "FORBIDDEN");
+    throw new MobileServiceError(
+      "Receptionist front-desk workspace access denied.",
+      403,
+      "FORBIDDEN",
+    );
   }
 
   const schoolId = workspace.context.schoolId;
@@ -2166,26 +2400,22 @@ export async function getMobileReceptionistDashboard() {
             },
           }),
           perms.has("school.admission_enquiries.view")
-            ? tx
-                .$queryRaw<Array<{ total: bigint; pending: bigint }>>`
+            ? tx.$queryRaw<Array<{ total: bigint; pending: bigint }>>`
                   SELECT
                     COUNT(*)::bigint AS total,
                     COUNT(*) FILTER (WHERE "status" IN ('NEW', 'CONTACTED', 'FOLLOW_UP', 'INTERESTED'))::bigint AS pending
                   FROM "admission_enquiries"
                   WHERE "school_id" = ${schoolId}::uuid
-                `
-                .catch(() => [{ total: 0n, pending: 0n }])
+                `.catch(() => [{ total: 0n, pending: 0n }])
             : Promise.resolve([{ total: 0n, pending: 0n }]),
           perms.has("school.contact_enquiries.view")
-            ? tx
-                .$queryRaw<Array<{ total: bigint; open_cnt: bigint }>>`
+            ? tx.$queryRaw<Array<{ total: bigint; open_cnt: bigint }>>`
                   SELECT
                     COUNT(*)::bigint AS total,
                     COUNT(*) FILTER (WHERE "status" IN ('NEW', 'ASSIGNED', 'IN_PROGRESS'))::bigint AS open_cnt
                   FROM "contact_enquiries"
                   WHERE "school_id" = ${schoolId}::uuid
-                `
-                .catch(() => [{ total: 0n, open_cnt: 0n }])
+                `.catch(() => [{ total: 0n, open_cnt: 0n }])
             : Promise.resolve([{ total: 0n, open_cnt: 0n }]),
           perms.has("school.communication.inbox.view")
             ? tx.communicationConversation
@@ -2223,7 +2453,13 @@ export async function getMobileReceptionistDashboard() {
           gatePassLeaveIds.length > 0
             ? await tx.hostelLeaveRequest.findMany({
                 where: { schoolId, id: { in: gatePassLeaveIds } },
-                select: { id: true, studentId: true, allocationId: true, departureAt: true, returnBy: true },
+                select: {
+                  id: true,
+                  studentId: true,
+                  allocationId: true,
+                  departureAt: true,
+                  returnBy: true,
+                },
               })
             : [];
         const hostelStudentIds = [...new Set(gatePassLeaves.map((l) => l.studentId))];
@@ -2305,7 +2541,9 @@ export async function getMobileReceptionistDashboard() {
   const relMap = new Map(deskData.guardianRels.map((r) => [r.id, r]));
   const passLeaveMap = new Map(deskData.gatePassLeaves.map((l) => [l.id, l]));
   const passHostelMap = new Map(deskData.passHostels.map((h) => [h.id, h.name]));
-  const passAllocHostelMap = new Map(deskData.gatePassAllocs.map((a) => [a.id, passHostelMap.get(a.hostelId) ?? null]));
+  const passAllocHostelMap = new Map(
+    deskData.gatePassAllocs.map((a) => [a.id, passHostelMap.get(a.hostelId) ?? null]),
+  );
 
   const now = new Date();
   const activeVisitors = deskData.visitors.filter((v) => v.status === "CHECKED_IN");
@@ -2324,7 +2562,7 @@ export async function getMobileReceptionistDashboard() {
   const frontDeskTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
   const calendarList = Array.isArray(calendarItems)
     ? calendarItems
-    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+    : ((calendarItems as { items?: unknown[] } | null)?.items ?? []);
 
   return {
     timezone,
@@ -2358,7 +2596,7 @@ export async function getMobileReceptionistDashboard() {
       visitorName: v.visitorName,
       organization: v.organization,
       hostEmployeeId: v.hostEmployeeId,
-      hostName: v.hostEmployeeId ? hostMap.get(v.hostEmployeeId) ?? null : null,
+      hostName: v.hostEmployeeId ? (hostMap.get(v.hostEmployeeId) ?? null) : null,
       purpose: v.purpose,
       visitorCount: v.visitorCount,
       status: v.status,
@@ -2373,7 +2611,7 @@ export async function getMobileReceptionistDashboard() {
       visitorName: a.visitorName,
       contactPhone: a.contactPhone,
       hostEmployeeId: a.hostEmployeeId,
-      hostName: a.hostEmployeeId ? hostMap.get(a.hostEmployeeId) ?? null : null,
+      hostName: a.hostEmployeeId ? (hostMap.get(a.hostEmployeeId) ?? null) : null,
       purpose: a.purpose,
       scheduledAt: a.scheduledAt.toISOString(),
       status: a.status,
@@ -2426,7 +2664,7 @@ export async function getMobileReceptionistDashboard() {
         passNumber: gp.passNumber,
         studentName: stu?.preferredDisplayName ?? null,
         admissionNumber: stu?.admissionNumber ?? null,
-        hostelName: lv ? passAllocHostelMap.get(lv.allocationId) ?? null : null,
+        hostelName: lv ? (passAllocHostelMap.get(lv.allocationId) ?? null) : null,
         pickupPersonName: gp.pickupPersonName,
         purpose: gp.purpose,
         status: gp.status,
@@ -2493,11 +2731,24 @@ export async function getMobileTransportManagerDashboard() {
   const schoolId = workspace.context.schoolId;
   const branchId =
     workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
+  const authorizedBranchIds = workspace.context.authorizedBranchIds;
+  const hasSchoolWideAccess = workspace.context.hasSchoolWideAccess;
+  const branchWhere = branchId
+    ? { branchId }
+    : hasSchoolWideAccess
+      ? {}
+      : { branchId: { in: authorizedBranchIds } };
+  const employeeBranchWhere = branchId
+    ? { currentBranchId: branchId }
+    : hasSchoolWideAccess
+      ? {}
+      : { currentBranchId: { in: authorizedBranchIds } };
   const timezone = workspace.context.timezone ?? "Asia/Kolkata";
   const localClock = getLocalClockInTimezone(timezone);
   const todayIso = localClock.dateIso;
   const todayDate = new Date(`${todayIso}T00:00:00.000Z`);
-  const gpsConfigured = Boolean(process.env.TRANSPORT_TELEMETRY_SECRET?.trim()) || process.env.TRANSPORT_DRIVER_GPS_ENABLED === "true";
+  const externalTelemetryEnabled = Boolean(process.env.TRANSPORT_TELEMETRY_SECRET?.trim());
+  const driverLocationSharingEnabled = process.env.TRANSPORT_DRIVER_GPS_ENABLED === "true";
 
   const [fleetData, pendingTasks, calendarItems] = await Promise.all([
     withTenantTransaction(
@@ -2509,15 +2760,12 @@ export async function getMobileTransportManagerDashboard() {
         actorMembershipId: verified.actor.membershipId!,
       },
       async (tx) => {
-        const branchWhere = branchId ? { branchId } : {};
         const [
           schoolMeta,
           vehicles,
-          vehicleDocuments,
           routes,
           allocations,
           trips,
-          locationEvents,
           crewRoleAssignments,
           transportExpenses,
           complaints,
@@ -2538,16 +2786,12 @@ export async function getMobileTransportManagerDashboard() {
               vehicleType: true,
               manufacturer: true,
               model: true,
+              gpsDeviceRef: true,
               passengerCapacity: true,
               fuelType: true,
               odometerKm: true,
               status: true,
             },
-          }),
-          tx.transportVehicleDocument.findMany({
-            where: { schoolId },
-            orderBy: [{ expiresAt: "asc" }, { createdAt: "desc" }],
-            take: 200,
           }),
           tx.transportRoute.findMany({
             where: { schoolId, ...branchWhere },
@@ -2590,13 +2834,6 @@ export async function getMobileTransportManagerDashboard() {
             orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "asc" }],
             take: 100,
           }),
-          tx.vehicleLocationEvent
-            .findMany({
-              where: { schoolId },
-              orderBy: [{ recordedAt: "desc" }],
-              take: 150,
-            })
-            .catch(() => []),
           tx.schoolRoleAssignment
             .findMany({
               where: {
@@ -2704,6 +2941,20 @@ export async function getMobileTransportManagerDashboard() {
             .catch(() => []),
         ]);
 
+        const allocationMetrics = await loadTransportAllocationMetrics(tx, schoolId, branchWhere);
+
+        const vehicleIds = vehicles.map((vehicle) => vehicle.id);
+        const [vehicleDocuments, locationEvents] = await Promise.all([
+          vehicleIds.length > 0
+            ? tx.transportVehicleDocument.findMany({
+                where: { schoolId, vehicleId: { in: vehicleIds } },
+                orderBy: [{ expiresAt: "asc" }, { createdAt: "desc" }],
+                take: 200,
+              })
+            : Promise.resolve([]),
+          loadLatestVehicleLocationEvents(tx, schoolId, vehicleIds).catch(() => []),
+        ]);
+
         const routeIds = routes.map((r) => r.id);
         const tripIds = trips.map((t) => t.id);
         const allocatedStudentIds = [...new Set(allocations.map((a) => a.studentId))];
@@ -2712,12 +2963,8 @@ export async function getMobileTransportManagerDashboard() {
             ...crewRoleAssignments
               .map((a) => a.membership.employeeAccountLinks[0]?.employeeId)
               .filter((id): id is string => Boolean(id)),
-            ...trips
-              .map((t) => t.driverEmployeeId)
-              .filter((id): id is string => Boolean(id)),
-            ...trips
-              .map((t) => t.attendantEmployeeId)
-              .filter((id): id is string => Boolean(id)),
+            ...trips.map((t) => t.driverEmployeeId).filter((id): id is string => Boolean(id)),
+            ...trips.map((t) => t.attendantEmployeeId).filter((id): id is string => Boolean(id)),
           ]),
         ];
 
@@ -2727,9 +2974,6 @@ export async function getMobileTransportManagerDashboard() {
           students,
           enrollments,
           crewEmployees,
-          crewAttendance,
-          crewLeaves,
-          crewDocuments,
           transportInvoiceItems,
         ] = await Promise.all([
           routeIds.length > 0
@@ -2752,7 +2996,12 @@ export async function getMobileTransportManagerDashboard() {
             : Promise.resolve([]),
           allocatedStudentIds.length > 0
             ? tx.studentEnrollment.findMany({
-                where: { schoolId, studentId: { in: allocatedStudentIds }, status: "ACTIVE" },
+                where: {
+                  schoolId,
+                  ...branchWhere,
+                  studentId: { in: allocatedStudentIds },
+                  status: "ACTIVE",
+                },
                 select: { studentId: true, className: true, sectionName: true },
               })
             : Promise.resolve([]),
@@ -2763,7 +3012,7 @@ export async function getMobileTransportManagerDashboard() {
                   id: { in: crewEmpIds },
                   status: "ACTIVE",
                   archivedAt: null,
-                  ...(branchId ? { currentBranchId: branchId } : {}),
+                  ...employeeBranchWhere,
                 },
                 orderBy: [{ displayName: "asc" }],
                 select: {
@@ -2776,44 +3025,6 @@ export async function getMobileTransportManagerDashboard() {
                   currentDesignation: { select: { name: true } },
                 },
               })
-            : Promise.resolve([]),
-          crewEmpIds.length > 0
-            ? tx.employeeDailyAttendance
-                .findMany({
-                  where: { schoolId, employeeId: { in: crewEmpIds }, attendanceDate: todayDate },
-                  select: { employeeId: true, status: true },
-                })
-                .catch(() => [])
-            : Promise.resolve([]),
-          crewEmpIds.length > 0
-            ? tx.leaveApplication
-                .findMany({
-                  where: {
-                    schoolId,
-                    applicantKind: "EMPLOYEE",
-                    employeeId: { in: crewEmpIds },
-                    status: "APPROVED",
-                    startDate: { lte: todayDate },
-                    endDate: { gte: todayDate },
-                  },
-                  select: { employeeId: true, startDate: true, endDate: true },
-                })
-                .catch(() => [])
-            : Promise.resolve([]),
-          crewEmpIds.length > 0
-            ? tx.employeeDocument
-                .findMany({
-                  where: { schoolId, employeeId: { in: crewEmpIds }, isArchived: false },
-                  select: {
-                    id: true,
-                    employeeId: true,
-                    category: true,
-                    title: true,
-                    verificationStatus: true,
-                    expiresAt: true,
-                  },
-                })
-                .catch(() => [])
             : Promise.resolve([]),
           allocatedStudentIds.length > 0
             ? tx.studentFeeInvoiceItem
@@ -2828,6 +3039,7 @@ export async function getMobileTransportManagerDashboard() {
                     },
                     invoice: {
                       studentId: { in: allocatedStudentIds },
+                      ...branchWhere,
                       status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID", "OVERDUE"] },
                     },
                   },
@@ -2841,6 +3053,93 @@ export async function getMobileTransportManagerDashboard() {
             : Promise.resolve([]),
         ]);
 
+        const visibleCrewIds = crewEmployees.map((employee) => employee.id);
+        const [crewAttendance, crewLeaves, crewDocuments] = await Promise.all([
+          visibleCrewIds.length > 0
+            ? tx.employeeDailyAttendance
+                .findMany({
+                  where: {
+                    schoolId,
+                    employeeId: { in: visibleCrewIds },
+                    attendanceDate: todayDate,
+                  },
+                  select: { employeeId: true, status: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          visibleCrewIds.length > 0
+            ? tx.leaveApplication
+                .findMany({
+                  where: {
+                    schoolId,
+                    employeeId: { in: visibleCrewIds },
+                    applicantKind: "EMPLOYEE",
+                    status: "APPROVED",
+                    startDate: { lte: todayDate },
+                    endDate: { gte: todayDate },
+                  },
+                  select: { employeeId: true, startDate: true, endDate: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          visibleCrewIds.length > 0
+            ? tx.employeeDocument
+                .findMany({
+                  where: { schoolId, employeeId: { in: visibleCrewIds }, isArchived: false },
+                  select: {
+                    id: true,
+                    employeeId: true,
+                    category: true,
+                    title: true,
+                    verificationStatus: true,
+                    expiresAt: true,
+                  },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+        ]);
+
+        const crewRoleByEmployee = new Map<string, "DRIVER" | "ATTENDANT">();
+        for (const assignment of crewRoleAssignments) {
+          const employeeId = assignment.membership.employeeAccountLinks[0]?.employeeId;
+          if (employeeId) {
+            crewRoleByEmployee.set(
+              employeeId,
+              assignment.role.key === "BUS_ATTENDANT" ? "ATTENDANT" : "DRIVER",
+            );
+          }
+        }
+        for (const trip of trips) {
+          if (trip.driverEmployeeId && !crewRoleByEmployee.has(trip.driverEmployeeId)) {
+            crewRoleByEmployee.set(trip.driverEmployeeId, "DRIVER");
+          }
+          if (trip.attendantEmployeeId && !crewRoleByEmployee.has(trip.attendantEmployeeId)) {
+            crewRoleByEmployee.set(trip.attendantEmployeeId, "ATTENDANT");
+          }
+        }
+        const dashboardDriverIds = crewEmployees
+          .filter((employee) => crewRoleByEmployee.get(employee.id) === "DRIVER")
+          .map((employee) => employee.id);
+        const busyDriverIds = new Set(
+          trips
+            .filter(
+              (trip) =>
+                trip.tripDate.getTime() === todayDate.getTime() &&
+                ["SCHEDULED", "AWAITING_READINESS", "READY", "IN_PROGRESS", "DELAYED"].includes(
+                  trip.status,
+                ),
+            )
+            .map((trip) => trip.driverEmployeeId)
+            .filter((id): id is string => Boolean(id)),
+        );
+        const availableDrivers = countAvailableTransportDrivers(
+          dashboardDriverIds,
+          busyDriverIds,
+          new Set(
+            crewLeaves.map((leave) => leave.employeeId).filter((id): id is string => Boolean(id)),
+          ),
+        );
+
         const stopIds = [...new Set(routeStops.map((s) => s.stopId))];
         const stops =
           stopIds.length > 0
@@ -2850,19 +3149,26 @@ export async function getMobileTransportManagerDashboard() {
               })
             : [];
 
-        const extendedExtras = await loadExtendedTransportDashboardExtras(tx, schoolId, branchWhere, {
-          totalVehicles: vehicles.length,
-          availableVehicles: vehicles.filter((v) => v.status === "AVAILABLE").length,
-          underMaintenance: vehicles.filter((v) => v.status === "UNDER_MAINTENANCE").length,
-          activeRoutes: routes.filter((r) => r.isActive).length,
-          runningTrips: trips.filter((t) => t.status === "IN_PROGRESS").length,
-          delayedTrips: trips.filter((t) => t.status === "DELAYED").length,
-          assignedStudents: allocations.filter((a) => a.status === "ACTIVE").length,
-          studentsOnboard: 0,
-          availableDrivers: crewRoleAssignments.length,
-          expiringDocs: vehicleDocuments.filter((d) => d.expiresAt !== null && d.expiresAt <= new Date(Date.now() + 30 * 86_400_000)).length,
-          openComplaints: complaints.length + commThreads.length,
-        });
+        const extendedExtras = await loadExtendedTransportDashboardExtras(
+          tx,
+          schoolId,
+          branchWhere,
+          {
+            totalVehicles: vehicles.length,
+            availableVehicles: vehicles.filter((v) => v.status === "AVAILABLE").length,
+            underMaintenance: vehicles.filter((v) => v.status === "UNDER_MAINTENANCE").length,
+            activeRoutes: routes.filter((r) => r.isActive).length,
+            runningTrips: trips.filter((t) => t.status === "IN_PROGRESS").length,
+            delayedTrips: trips.filter((t) => t.status === "DELAYED").length,
+            assignedStudents: allocationMetrics.activeAllocationCount,
+            studentsOnboard: 0,
+            availableDrivers,
+            expiringDocs: vehicleDocuments.filter(
+              (d) => d.expiresAt !== null && d.expiresAt <= new Date(Date.now() + 30 * 86_400_000),
+            ).length,
+            openComplaints: complaints.length + commThreads.length,
+          },
+        );
 
         return {
           currency: schoolMeta?.defaultCurrency ?? "INR",
@@ -2872,6 +3178,7 @@ export async function getMobileTransportManagerDashboard() {
           routeStops,
           stops,
           allocations,
+          allocationMetrics,
           trips,
           tripEvents,
           locationEvents,
@@ -2880,6 +3187,7 @@ export async function getMobileTransportManagerDashboard() {
           crewAttendance,
           crewLeaves,
           crewDocuments,
+          availableDrivers,
           students,
           enrollments,
           transportExpenses,
@@ -2897,6 +3205,11 @@ export async function getMobileTransportManagerDashboard() {
       : Promise.resolve([]),
   ]);
 
+  const gpsConfigured =
+    driverLocationSharingEnabled ||
+    (externalTelemetryEnabled &&
+      fleetData.vehicles.some((vehicle) => Boolean(vehicle.gpsDeviceRef)));
+
   const now = new Date();
   const in30Days = new Date(now.getTime() + 30 * 86_400_000);
   const branchVehicleIds = new Set(fleetData.vehicles.map((v) => v.id));
@@ -2911,11 +3224,14 @@ export async function getMobileTransportManagerDashboard() {
   );
 
   const activeRoutes = fleetData.routes.filter((r) => r.isActive);
-  const activeAllocations = fleetData.allocations.filter((a) => a.status === "ACTIVE");
-  const todaysTrips = fleetData.trips.filter((t) => t.tripDate.toISOString().slice(0, 10) === todayIso);
+  const todaysTrips = fleetData.trips.filter(
+    (t) => t.tripDate.toISOString().slice(0, 10) === todayIso,
+  );
   const runningTrips = todaysTrips.filter((t) => t.status === "IN_PROGRESS");
   const delayedTrips = todaysTrips.filter((t) => t.status === "DELAYED");
-  const scheduledDepartures = todaysTrips.filter((t) => t.status === "SCHEDULED" || t.status === "READY");
+  const scheduledDepartures = todaysTrips.filter(
+    (t) => t.status === "SCHEDULED" || t.status === "READY",
+  );
 
   const onboardCount = runningTrips.reduce((sum, trip) => {
     const evs = fleetData.tripEvents.filter((e) => e.tripId === trip.id);
@@ -2940,10 +3256,15 @@ export async function getMobileTransportManagerDashboard() {
   for (const ra of fleetData.crewRoleAssignments) {
     const empId = ra.membership.employeeAccountLinks[0]?.employeeId;
     if (empId) {
-      roleKeyByEmpId.set(
-        empId,
-        ra.role.key === "BUS_ATTENDANT" ? "ATTENDANT" : "DRIVER",
-      );
+      roleKeyByEmpId.set(empId, ra.role.key === "BUS_ATTENDANT" ? "ATTENDANT" : "DRIVER");
+    }
+  }
+  for (const trip of fleetData.trips) {
+    if (trip.driverEmployeeId && !roleKeyByEmpId.has(trip.driverEmployeeId)) {
+      roleKeyByEmpId.set(trip.driverEmployeeId, "DRIVER");
+    }
+    if (trip.attendantEmployeeId && !roleKeyByEmpId.has(trip.attendantEmployeeId)) {
+      roleKeyByEmpId.set(trip.attendantEmployeeId, "ATTENDANT");
     }
   }
   const attByEmpId = new Map(fleetData.crewAttendance.map((a) => [a.employeeId, a.status]));
@@ -2957,16 +3278,7 @@ export async function getMobileTransportManagerDashboard() {
   const expiringCrewDocs = fleetData.crewDocuments.filter(
     (d) => d.expiresAt !== null && d.expiresAt <= in30Days,
   );
-  const availableDrivers = fleetData.crewEmployees.filter(
-    (e) =>
-      (roleKeyByEmpId.get(e.id) ?? "DRIVER") === "DRIVER" &&
-      !leaveEmpIds.has(e.id),
-  );
-
-  const routeActiveCountMap = new Map<string, number>();
-  for (const alloc of activeAllocations) {
-    routeActiveCountMap.set(alloc.routeId, (routeActiveCountMap.get(alloc.routeId) ?? 0) + 1);
-  }
+  const routeActiveCountMap = fleetData.allocationMetrics.routeAllocationCounts;
 
   const unresolvedExceptionsCount = fleetData.tripEvents.filter(
     (e) => e.eventType === "EXCEPTION",
@@ -2990,7 +3302,7 @@ export async function getMobileTransportManagerDashboard() {
   const transportTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
   const calendarList = Array.isArray(calendarItems)
     ? calendarItems
-    : (calendarItems as { items?: unknown[] } | null)?.items ?? [];
+    : ((calendarItems as { items?: unknown[] } | null)?.items ?? []);
 
   return {
     timezone,
@@ -3000,15 +3312,16 @@ export async function getMobileTransportManagerDashboard() {
       totalVehicles: fleetData.vehicles.length,
       activeVehicles: fleetData.vehicles.filter((v) => v.status === "ASSIGNED").length,
       availableVehicles: fleetData.vehicles.filter((v) => v.status === "AVAILABLE").length,
-      maintenanceVehicles: fleetData.vehicles.filter((v) => v.status === "UNDER_MAINTENANCE").length,
+      maintenanceVehicles: fleetData.vehicles.filter((v) => v.status === "UNDER_MAINTENANCE")
+        .length,
       outOfServiceVehicles: fleetData.vehicles.filter((v) => v.status === "OUT_OF_SERVICE").length,
       activeRoutes: activeRoutes.length,
       runningTrips: runningTrips.length,
       delayedTrips: delayedTrips.length,
       scheduledDepartures: scheduledDepartures.length,
-      studentsAssigned: activeAllocations.length,
+      studentsAssigned: fleetData.allocationMetrics.activeAllocationCount,
       studentsOnboard: onboardCount,
-      availableDrivers: availableDrivers.length,
+      availableDrivers: fleetData.availableDrivers,
       pendingComplaints: pendingComplaintsCount,
       expiringDocuments: expiringVehicleDocs.length + expiringCrewDocs.length,
       unresolvedExceptions: unresolvedExceptionsCount,
@@ -3019,13 +3332,14 @@ export async function getMobileTransportManagerDashboard() {
       configured: gpsConfigured,
       liveVehicleCount: [...latestGpsByVehicle.values()].filter((e) => e.expiresAt > now).length,
       providerNotice: gpsConfigured
-        ? "GPS signature verification is active; displaying device-reported coordinates."
-        : "No external live GPS hardware provider is configured on this school server.",
+        ? "Authorized driver phone sharing and configured tracker pings are shown with their last-update time."
+        : "No driver phone sharing or configured vehicle GPS tracker is available in this branch.",
     },
     vehicles: fleetData.vehicles.map((v) => {
       const gpsEvent = latestGpsByVehicle.get(v.id) ?? null;
       const gpsState = classifyVehicleLocationStatus(gpsEvent, {
-        configured: gpsConfigured,
+        configured:
+          driverLocationSharingEnabled || (externalTelemetryEnabled && Boolean(v.gpsDeviceRef)),
         now,
       });
       const assignedRoutes = activeRoutes.filter((r) => r.vehicleId === v.id);
@@ -3042,6 +3356,7 @@ export async function getMobileTransportManagerDashboard() {
         vehicleType: v.vehicleType,
         manufacturer: v.manufacturer,
         model: v.model,
+        gpsDeviceRef: v.gpsDeviceRef,
         passengerCapacity: v.passengerCapacity,
         allocatedSeats,
         fuelType: v.fuelType,

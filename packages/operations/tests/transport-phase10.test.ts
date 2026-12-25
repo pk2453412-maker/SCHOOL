@@ -5,6 +5,7 @@ import {
   assertTransportCapacity,
   classifyVehicleLocationStatus,
   computeSeatOccupancy,
+  createVehicleSchema,
   replaceRouteVehicleSchema,
   transportOperationalExpenseSchema,
   transportTelemetryIngestSchema,
@@ -100,6 +101,18 @@ describe("Phase 10 — Transport Manager domain integrity & safety", () => {
 
   it("validates vehicle update, replacement reason, fuel/maintenance expense, and signed telemetry schemas", () => {
     expect(updateVehicleSchema.safeParse({ odometerKm: 45200, status: "UNDER_MAINTENANCE" }).success).toBe(true);
+    expect(
+      createVehicleSchema.safeParse({
+        vehicleNo: "BUS-09",
+        registrationNo: "DL01AB0009",
+        name: "GPS Fixture Bus",
+        vehicleType: "BUS",
+        passengerCapacity: 40,
+        fuelType: "DIESEL",
+        gpsDeviceRef: "gps-bus-09",
+      }).success,
+    ).toBe(true);
+    expect(updateVehicleSchema.safeParse({ gpsDeviceRef: "driver-trip:reserved" }).success).toBe(false);
     expect(
       replaceRouteVehicleSchema.safeParse({
         vehicleId: "00000000-0000-4000-8000-000000000010",

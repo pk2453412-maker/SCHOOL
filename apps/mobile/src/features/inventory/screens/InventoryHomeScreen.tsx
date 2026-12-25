@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useNetInfo } from "@react-native-community/netinfo";
 import {
+  ApiQueryErrorState,
   AppText,
   EmptyState,
   MetricTile,
@@ -42,8 +43,8 @@ export function InventoryHomeScreen() {
         { label: strings.actions.requests, route: "/(roles)/inventory-requests", visible: caps.canView },
         { label: strings.actions.requisitions, route: "/(roles)/inventory-requisitions", visible: caps.canViewProcurement },
         { label: strings.actions.purchaseOrders, route: "/(roles)/inventory-orders", visible: caps.canViewProcurement },
-        { label: strings.actions.goodsReceipts, route: "/(roles)/inventory-receipts", visible: caps.canReceive },
-        { label: strings.actions.transfers, route: "/(roles)/inventory-transfers", visible: caps.canTransfer },
+        { label: strings.actions.goodsReceipts, route: "/(roles)/inventory-receipts", visible: caps.canReceiveProcurement },
+        { label: strings.actions.transfers, route: "/(roles)/inventory-transfers", visible: caps.canTransfer || caps.canApproveTransfers || caps.canReceive },
         { label: strings.actions.assets, route: "/(roles)/inventory-assets", visible: caps.canViewAssets },
         { label: strings.actions.audit, route: "/(roles)/inventory-audit", visible: caps.canStocktake },
         { label: strings.actions.damage, route: "/(roles)/inventory-damage", visible: caps.canUpdate },
@@ -77,6 +78,8 @@ export function InventoryHomeScreen() {
           <Skeleton height={92} />
           <Skeleton height={92} />
         </View>
+      ) : ws.isError && !data ? (
+        <ApiQueryErrorState error={ws.error} onRetry={() => void ws.refetch()} />
       ) : null}
 
       {data ? (
@@ -99,11 +102,13 @@ export function InventoryHomeScreen() {
                 value={`${ov?.totalStores ?? 0} / ${ov?.totalSuppliers ?? 0}`}
                 onPress={() => router.push("/(roles)/inventory-stores")}
               />
-              <MetricTile
-                label={strings.tr("Assets (Assigned)", "संपत्ति (आवंटित)")}
-                value={`${ov?.totalAssets ?? 0} (${ov?.assignedAssets ?? 0})`}
-                onPress={() => router.push("/(roles)/inventory-assets")}
-              />
+              {caps.canViewAssets ? (
+                <MetricTile
+                  label={strings.tr("Assets (Assigned)", "संपत्ति (आवंटित)")}
+                  value={`${ov?.totalAssets ?? 0} (${ov?.assignedAssets ?? 0})`}
+                  onPress={() => router.push("/(roles)/inventory-assets")}
+                />
+              ) : null}
             </View>
           </SurfaceGroup>
 
@@ -120,11 +125,13 @@ export function InventoryHomeScreen() {
                 value={`${ov?.pendingIssueRequests ?? 0} / ${ov?.pendingTransfers ?? 0}`}
                 onPress={() => router.push("/(roles)/inventory-requests")}
               />
-              <MetricTile
-                label={strings.tr("Pending POs / Work Orders", "लंबित आदेश / रखरखाव")}
-                value={`${ov?.pendingPurchaseOrders ?? 0} / ${ov?.openWorkOrders ?? 0}`}
-                onPress={() => router.push("/(roles)/inventory-orders")}
-              />
+              {caps.canViewProcurement || caps.canViewAssets ? (
+                <MetricTile
+                  label={strings.tr("Pending POs / Work Orders", "लंबित आदेश / रखरखाव")}
+                  value={`${ov?.pendingPurchaseOrders ?? 0} / ${ov?.openWorkOrders ?? 0}`}
+                  onPress={() => router.push(caps.canViewProcurement ? "/(roles)/inventory-orders" : "/(roles)/inventory-maintenance")}
+                />
+              ) : null}
             </View>
             <StatusIndicator
               label={`${strings.tr("Reserved Stock", "आरक्षित स्टॉक")}: ${ov?.totalReservedFormatted ?? "0"} · ${strings.tr("Categories", "श्रेणियाँ")}: ${ov?.activeCategories ?? 0}`}

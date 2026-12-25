@@ -18,11 +18,7 @@ import { getIsoWeekRange, getLocalClockInTimezone } from "./portal-time";
 import { resolveSchoolWorkspaceContext, WorkspaceError } from "./workspace.service";
 
 export type GuardianPermissionGate =
-  | "academics"
-  | "attendance"
-  | "fees"
-  | "documents"
-  | "notifications";
+  "academics" | "attendance" | "fees" | "documents" | "notifications";
 
 export interface LinkedGuardianPortalContext {
   schoolId: string;
@@ -242,10 +238,7 @@ export async function runLinkedGuardianPortalTx<T>(
             where: {
               schoolId,
               academicClassId: cls.id,
-              OR: [
-                { name: chosenEnrollment.sectionName },
-                { code: chosenEnrollment.sectionName },
-              ],
+              OR: [{ name: chosenEnrollment.sectionName }, { code: chosenEnrollment.sectionName }],
             },
             select: { id: true },
           });
@@ -308,15 +301,14 @@ export async function getVerifiedGuardianChildProfile(
   academicSessionId?: string | null,
 ) {
   return runLinkedGuardianPortalTx({ studentId, academicSessionId }, async (tx, ctx) => {
-    const classTeacher =
-      ctx.enrollment?.classSectionId
-        ? await tx.classSection.findFirst({
-            where: { id: ctx.enrollment.classSectionId, schoolId: ctx.schoolId },
-            include: {
-              classTeacherEmployee: { select: { id: true, displayName: true, officialEmail: true } },
-            },
-          })
-        : null;
+    const classTeacher = ctx.enrollment?.classSectionId
+      ? await tx.classSection.findFirst({
+          where: { id: ctx.enrollment.classSectionId, schoolId: ctx.schoolId },
+          include: {
+            classTeacherEmployee: { select: { id: true, displayName: true, officialEmail: true } },
+          },
+        })
+      : null;
 
     const assignedClassTeacher =
       !classTeacher?.classTeacherEmployee && ctx.enrollment?.classSectionId
@@ -333,8 +325,7 @@ export async function getVerifiedGuardianChildProfile(
           })
         : null;
 
-    const teacherRow =
-      classTeacher?.classTeacherEmployee ?? assignedClassTeacher?.employee ?? null;
+    const teacherRow = classTeacher?.classTeacherEmployee ?? assignedClassTeacher?.employee ?? null;
 
     return {
       student: {
@@ -391,7 +382,11 @@ export async function readVerifiedGuardianAsset(
       targetAssetId = ctx.school.logoAssetId;
     } else if (kind === "ASSIGNMENT_FILE" && fileAssetId) {
       if (!ctx.relationship.canAccessAcademics) {
-        throw new WorkspaceError("Academic file access is disabled for this child.", 403, "FORBIDDEN");
+        throw new WorkspaceError(
+          "Academic file access is disabled for this child.",
+          403,
+          "FORBIDDEN",
+        );
       }
       const [att, subAtt, fbAtt] = await Promise.all([
         tx.assignmentAttachment.findFirst({
@@ -736,7 +731,9 @@ export async function getVerifiedGuardianAcademicsOverview(
             studentId: ctx.student.id,
           },
           include: {
-            grade: { select: { gradeStatus: true, obtainedMarks: true, isFeedbackPublished: true } },
+            grade: {
+              select: { gradeStatus: true, obtainedMarks: true, isFeedbackPublished: true },
+            },
           },
         }),
         tx.studentExaminationResult.findMany({
@@ -1025,7 +1022,12 @@ export async function getVerifiedGuardianExaminationsOverview(
               academicClassId: classId,
               scheduleVersion: { status: "PUBLISHED" },
               ...(ctx.enrollment?.classSectionId
-                ? { OR: [{ classSectionId: ctx.enrollment.classSectionId }, { classSectionId: null }] }
+                ? {
+                    OR: [
+                      { classSectionId: ctx.enrollment.classSectionId },
+                      { classSectionId: null },
+                    ],
+                  }
                 : {}),
             },
             include: {
@@ -1096,9 +1098,7 @@ export async function getVerifiedGuardianExaminationsOverview(
               endMinute: s.endMinute,
               sessionSlot: s.sessionSlot,
               roomName:
-                s.examinationRoom?.classroom?.name ??
-                s.examinationRoom?.classroom?.code ??
-                null,
+                s.examinationRoom?.classroom?.name ?? s.examinationRoom?.classroom?.code ?? null,
               instructions: s.instructions ?? null,
             })),
             admitCard: admitCard
@@ -1353,7 +1353,7 @@ export async function getVerifiedGuardianTeachersAndThreads(studentId?: string |
             ? lastIn.receivedAt >= lastOut.createdAt
               ? lastIn.bodyText
               : lastOut.bodyText
-            : lastIn?.bodyText ?? lastOut?.bodyText ?? "";
+            : (lastIn?.bodyText ?? lastOut?.bodyText ?? "");
         return {
           id: c.id,
           subject: c.subject,
@@ -1369,10 +1369,7 @@ export async function getVerifiedGuardianTeachersAndThreads(studentId?: string |
   });
 }
 
-export async function getVerifiedGuardianThreadDetail(
-  studentId: string,
-  conversationId: string,
-) {
+export async function getVerifiedGuardianThreadDetail(studentId: string, conversationId: string) {
   return runLinkedGuardianPortalTx({ studentId }, async (tx, ctx) => {
     const convo = await tx.communicationConversation.findFirst({
       where: {
@@ -1679,8 +1676,12 @@ export async function getVerifiedGuardianLibraryOverview(studentId?: string | nu
         fineQuotedMinor: l.fineQuotedMinor?.toString() ?? "0",
         renewalCount: l.renewals[0]?.renewalNumber ?? 0,
         canRenew: Boolean(
-          l.status === "ACTIVE" && policies.some((policy) =>
-            policy.libraryId === l.libraryId && (l.renewals[0]?.renewalNumber ?? 0) < policy.maxRenewals),
+          l.status === "ACTIVE" &&
+          policies.some(
+            (policy) =>
+              policy.libraryId === l.libraryId &&
+              (l.renewals[0]?.renewalNumber ?? 0) < policy.maxRenewals,
+          ),
         ),
       })),
     };
@@ -1723,7 +1724,11 @@ export async function renewVerifiedGuardianLibraryLoan(studentId: string, loanId
       }),
     ]);
     if (!policy) {
-      throw new WorkspaceError("Library circulation policy is not configured.", 409, "POLICY_NOT_CONFIGURED");
+      throw new WorkspaceError(
+        "Library circulation policy is not configured.",
+        409,
+        "POLICY_NOT_CONFIGURED",
+      );
     }
     const renewalCount = loan.renewals[0]?.renewalNumber ?? 0;
     if (
@@ -1734,7 +1739,11 @@ export async function renewVerifiedGuardianLibraryLoan(studentId: string, loanId
         hasActiveReservation: activeReservation > 0,
       })
     ) {
-      throw new WorkspaceError("This loan cannot be renewed right now.", 409, "RENEWAL_NOT_ALLOWED");
+      throw new WorkspaceError(
+        "This loan cannot be renewed right now.",
+        409,
+        "RENEWAL_NOT_ALLOWED",
+      );
     }
     const now = new Date();
     const baseDate = loan.dueAt > now ? loan.dueAt : now;
@@ -1810,7 +1819,13 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         tx.transportTrip.findFirst({
           where: { schoolId: ctx.schoolId, routeId: transportAlloc.routeId },
           orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }],
-          select: { id: true, vehicleId: true, status: true, actualDepartAt: true, direction: true },
+          select: {
+            id: true,
+            vehicleId: true,
+            status: true,
+            actualDepartAt: true,
+            direction: true,
+          },
         }),
         tx.transportTripEvent.findMany({
           where: { schoolId: ctx.schoolId, studentId: ctx.student.id },
@@ -1819,12 +1834,17 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         }),
       ]);
       const activeTrackingTrip = await tx.transportTrip.findFirst({
-        where: { schoolId: ctx.schoolId, routeId: transportAlloc.routeId, status: "IN_PROGRESS",
+        where: {
+          schoolId: ctx.schoolId,
+          routeId: transportAlloc.routeId,
+          status: { in: ["IN_PROGRESS", "DELAYED"] },
           actualDepartAt: { not: null },
-          ...(transportAlloc.serviceMode !== "BOTH" ? { direction: transportAlloc.serviceMode } : {}),
+          ...(transportAlloc.serviceMode !== "BOTH"
+            ? { direction: transportAlloc.serviceMode }
+            : {}),
         },
         orderBy: { actualDepartAt: "desc" },
-        select: { id: true, vehicleId: true, actualDepartAt: true },
+        select: { id: true, vehicleId: true, status: true, actualDepartAt: true },
       });
       const vehicle = route?.vehicleId
         ? await tx.transportVehicle.findFirst({
@@ -1851,7 +1871,10 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
                 vehicleId: activeTrackingTrip.vehicleId,
                 expiresAt: { gt: new Date() },
                 recordedAt: { gte: activeTrackingTrip.actualDepartAt },
-                OR: [{ deviceId: "driver-trip:" + activeTrackingTrip.id }, { deviceId: { not: { startsWith: "driver-trip:" } } }],
+                OR: [
+                  { deviceId: "driver-trip:" + activeTrackingTrip.id },
+                  { deviceId: { not: { startsWith: "driver-trip:" } } },
+                ],
               },
               orderBy: { recordedAt: "desc" },
             })
@@ -1864,12 +1887,12 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         routeCode: route?.code ?? "",
         vehicleNumber: vehicle?.vehicleNo ?? null,
         vehicleName: vehicle?.name ?? null,
-        pickupPoint: pickupRs ? stopNameMap.get(pickupRs.stopId) ?? null : null,
+        pickupPoint: pickupRs ? (stopNameMap.get(pickupRs.stopId) ?? null) : null,
         pickupTime: pickupRs?.pickupTime ?? null,
-        dropoffPoint: dropRs ? stopNameMap.get(dropRs.stopId) ?? null : null,
+        dropoffPoint: dropRs ? (stopNameMap.get(dropRs.stopId) ?? null) : null,
         dropoffTime: dropRs?.dropTime ?? null,
         serviceMode: transportAlloc.serviceMode,
-        latestTripStatus: activeTrackingTrip ? "IN_PROGRESS" : latestTrip?.status ?? null,
+        latestTripStatus: activeTrackingTrip?.status ?? latestTrip?.status ?? null,
         recentEvents: events.map((ev) => ({
           id: ev.id,
           eventType: ev.eventType,
@@ -1901,7 +1924,13 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         decisionReason: string | null;
       }>;
       attendanceSummary?: Array<{ date: string; session: string; status: string }>;
-      messMenu?: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+      messMenu?: Array<{
+        id: string;
+        title: string;
+        date: string | null;
+        meal: string | null;
+        items: string | null;
+      }>;
       hostelNotices?: Array<{ id: string; title: string; createdAt: string; priority: string }>;
     } | null = null;
 
@@ -1930,7 +1959,15 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           },
           orderBy: { createdAt: "desc" },
           take: 20,
-          select: { id: true, kind: true, title: true, status: true, priority: true, payload: true, createdAt: true },
+          select: {
+            id: true,
+            kind: true,
+            title: true,
+            status: true,
+            priority: true,
+            payload: true,
+            createdAt: true,
+          },
         }),
       ]);
       const building = r?.buildingId
@@ -1964,7 +2001,9 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           .filter((rec) => rec.kind === "MENU" && ["PUBLISHED", "APPROVED"].includes(rec.status))
           .slice(0, 6)
           .map((rec) => {
-            const req = ((rec.payload as { request?: { data?: Record<string, unknown> } } | null)?.request?.data) ?? {};
+            const req =
+              (rec.payload as { request?: { data?: Record<string, unknown> } } | null)?.request
+                ?.data ?? {};
             return {
               id: rec.id,
               title: rec.title,
@@ -2013,21 +2052,66 @@ export async function submitVerifiedGuardianHostelLeave(studentId: string, rawIn
       select: { id: true, branchId: true, effectiveFrom: true, effectiveUntil: true },
     });
     if (!allocation) {
-      throw new WorkspaceError("No active hostel allocation for this student.", 404, "HOSTEL_NOT_ALLOCATED");
+      throw new WorkspaceError(
+        "No active hostel allocation for this student.",
+        404,
+        "HOSTEL_NOT_ALLOCATED",
+      );
     }
     const departureAt = new Date(input.departureAt);
     const returnBy = new Date(input.returnBy);
-    if (departureAt < allocation.effectiveFrom || (allocation.effectiveUntil && returnBy >= new Date(allocation.effectiveUntil.getTime() + 86400000)) || returnBy <= new Date()) {
-      throw new WorkspaceError("Leave must be within the active hostel allocation.", 409, "LEAVE_OUTSIDE_ALLOCATION");
+    if (
+      departureAt < allocation.effectiveFrom ||
+      (allocation.effectiveUntil &&
+        returnBy >= new Date(allocation.effectiveUntil.getTime() + 86400000)) ||
+      returnBy <= new Date()
+    ) {
+      throw new WorkspaceError(
+        "Leave must be within the active hostel allocation.",
+        409,
+        "LEAVE_OUTSIDE_ALLOCATION",
+      );
     }
     await tx.$queryRaw`SELECT id FROM hostel_allocations WHERE id = ${allocation.id}::uuid AND school_id = ${ctx.schoolId}::uuid FOR UPDATE`;
-    if (!await tx.hostelAllocation.findFirst({ where: { id: allocation.id, schoolId: ctx.schoolId, status: "ACTIVE" } })) {
+    if (
+      !(await tx.hostelAllocation.findFirst({
+        where: { id: allocation.id, schoolId: ctx.schoolId, status: "ACTIVE" },
+      }))
+    ) {
       throw new WorkspaceError("This hostel allocation has ended.", 409, "HOSTEL_NOT_ALLOCATED");
     }
-    const guardian = await tx.studentGuardianRelationship.findFirst({ where: { id: ctx.relationship.id, schoolId: ctx.schoolId, studentId: ctx.student.id, status: "ACTIVE", isAuthorizedPickup: true, verifiedAt: { not: null } } });
-    if (!guardian) throw new WorkspaceError("A verified pickup guardian must authorize hostel leave.", 403, "GUARDIAN_NOT_AUTHORIZED");
-    if (await tx.hostelLeaveRequest.findFirst({ where: { schoolId: ctx.schoolId, allocationId: allocation.id, status: { in: ["PENDING", "APPROVED"] }, departureAt: { lt: returnBy }, returnBy: { gt: departureAt } } })) {
-      throw new WorkspaceError("An overlapping hostel request already exists.", 409, "OVERLAPPING_LEAVE");
+    const guardian = await tx.studentGuardianRelationship.findFirst({
+      where: {
+        id: ctx.relationship.id,
+        schoolId: ctx.schoolId,
+        studentId: ctx.student.id,
+        status: "ACTIVE",
+        isAuthorizedPickup: true,
+        verifiedAt: { not: null },
+      },
+    });
+    if (!guardian)
+      throw new WorkspaceError(
+        "A verified pickup guardian must authorize hostel leave.",
+        403,
+        "GUARDIAN_NOT_AUTHORIZED",
+      );
+    if (
+      await tx.hostelLeaveRequest.findFirst({
+        where: {
+          schoolId: ctx.schoolId,
+          allocationId: allocation.id,
+          status: { in: ["PENDING", "APPROVED"] },
+          departureAt: { lt: returnBy },
+          returnBy: { gt: departureAt },
+        },
+      })
+    ) {
+      throw new WorkspaceError(
+        "An overlapping hostel request already exists.",
+        409,
+        "OVERLAPPING_LEAVE",
+      );
     }
     const req = await tx.hostelLeaveRequest.create({
       data: {
@@ -2074,7 +2158,8 @@ export async function getVerifiedGuardianAttendanceDetail(
     { studentId, academicSessionId, requirePermission: "attendance" },
     async (tx, ctx) => {
       const clock = getLocalClockInTimezone(ctx.school.defaultTimezone);
-      const month = yearMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(yearMonth) ? yearMonth : clock.monthIso;
+      const month =
+        yearMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(yearMonth) ? yearMonth : clock.monthIso;
       const [y, m] = month.split("-").map(Number);
       const start = new Date(Date.UTC(y!, m! - 1, 1));
       const end = new Date(Date.UTC(y!, m!, 1));
@@ -2178,16 +2263,15 @@ export async function getVerifiedGuardianAttendanceDetail(
         availableSessions: ctx.availableSessions,
         academicSessionId: sessionId,
         monthSummary: {
-          present: monthRecords.filter((r) => r.status === "PRESENT" || r.status === "HALF_DAY").length,
+          present: monthRecords.filter((r) => r.status === "PRESENT" || r.status === "HALF_DAY")
+            .length,
           absent: monthRecords.filter((r) => r.status === "ABSENT").length,
           leave: monthRecords.filter((r) => r.status === "APPROVED_LEAVE").length,
           late: monthRecords.filter((r) => r.status === "LATE" || r.isLate).length,
           unmarked: monthRecords.filter((r) => r.status === "NOT_MARKED").length,
-          percentage:
-            monthPct.status === "AVAILABLE" ? monthPct.percentage : null,
+          percentage: monthPct.status === "AVAILABLE" ? monthPct.percentage : null,
         },
-        overallPercentage:
-          overallPct.status === "AVAILABLE" ? overallPct.percentage : null,
+        overallPercentage: overallPct.status === "AVAILABLE" ? overallPct.percentage : null,
         days: monthRecords.map((r) => ({
           date: r.attendanceDate.toISOString().slice(0, 10),
           status: r.status,
@@ -2439,7 +2523,9 @@ export async function getVerifiedGuardianSchoolCalendar(
             where: {
               schoolId: ctx.schoolId,
               archivedAt: null,
-              status: { in: ["SCHEDULE_PUBLISHED", "IN_PROGRESS", "RESULT_PUBLISHED", "COMPLETED"] },
+              status: {
+                in: ["SCHEDULE_PUBLISHED", "IN_PROGRESS", "RESULT_PUBLISHED", "COMPLETED"],
+              },
               startDate: { lt: end },
               endDate: { gte: start },
               examClasses: {

@@ -37,6 +37,8 @@ import { useAuthStore } from "@/stores/auth.store";
 
 type PickupFilter = "ALL" | "REQUESTED" | "RELEASED" | "REJECTED";
 
+type HostelPassSummary = NonNullable<ReceptionistDashboardPayload["hostelGatePasses"]>[number];
+
 export default function ReceptionistPickupReleasesScreen() {
   const queryClient = useQueryClient();
   const { colors, spacing } = useAppTheme();
@@ -51,6 +53,7 @@ export default function ReceptionistPickupReleasesScreen() {
 
   const [filter, setFilter] = useState<PickupFilter>("REQUESTED");
   const [selected, setSelected] = useState<PickupReleaseRow | null>(null);
+  const [selectedPass, setSelectedPass] = useState<HostelPassSummary | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<"RELEASE" | "REJECT" | null>(null);
@@ -254,31 +257,81 @@ export default function ReceptionistPickupReleasesScreen() {
         <View style={{ gap: spacing.sm }}>
           <SectionHeader title={`${t("Authorized Hostel Gate Passes")} (${dashQ.data!.hostelGatePasses!.length})`} />
           <SurfaceGroup>
-            {dashQ.data!.hostelGatePasses!.map((gp, idx, arr) => (
-              <ListRow
-                key={gp.id}
-                title={`${gp.studentName ?? gp.passNumber} · #${gp.passNumber}`}
-                subtitle={[
-                  gp.hostelName ?? "Hostel",
-                  `Pickup: ${gp.pickupPersonName}`,
-                  gp.purpose,
-                  `Valid until ${new Date(gp.validUntil).toLocaleString()}`,
-                ]
-                  .filter(Boolean)
-                  .join(" • ")}
-                trailing={
-                  <StatusIndicator
-                    label={gp.status}
-                    tone={gp.status === "RELEASED" ? "warning" : gp.status === "RETURNED" ? "success" : "info"}
-                    showIcon={false}
-                  />
-                }
-                showDivider={idx < arr.length - 1}
-              />
-            ))}
+            {dashQ.data!.hostelGatePasses!.map((gp, idx, arr) => {
+              const expired = gp.status === "APPROVED" && Date.parse(gp.validUntil) <= Date.now();
+              return (
+                <ListRow
+                  key={gp.id}
+                  title={`${gp.studentName ?? gp.passNumber} · #${gp.passNumber}`}
+                  subtitle={[
+                    gp.hostelName ?? "Hostel",
+                    `Pickup: ${gp.pickupPersonName}`,
+                    gp.purpose,
+                    `Valid until ${new Date(gp.validUntil).toLocaleString()}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" • ")}
+                  trailing={
+                    <StatusIndicator
+                      label={expired ? t("Pass Expired") : gp.status}
+                      tone={expired ? "error" : gp.status === "RELEASED" ? "warning" : gp.status === "RETURNED" ? "success" : "info"}
+                      showIcon={false}
+                    />
+                  }
+                  showChevron
+                  showDivider={idx < arr.length - 1}
+                  onPress={() => setSelectedPass(gp)}
+                />
+              );
+            })}
           </SurfaceGroup>
         </View>
       ) : null}
+
+      <BottomSheet
+        visible={Boolean(selectedPass)}
+        title={selectedPass ? `Hostel Gate Pass #${selectedPass.passNumber}` : "Hostel Gate Pass"}
+        onClose={() => setSelectedPass(null)}
+      >
+        {selectedPass ? (
+          <View style={{ gap: spacing.md }}>
+            <SurfaceGroup>
+              <ListRow
+                title="Resident Student"
+                subtitle={`${selectedPass.studentName ?? "Hostel Student"}${selectedPass.admissionNumber ? ` (${selectedPass.admissionNumber})` : ""} • ${selectedPass.hostelName ?? "Hostel"}`}
+                showDivider
+              />
+              <ListRow
+                title={t("Pickup Person")}
+                subtitle={`${selectedPass.pickupPersonName} • Purpose: ${selectedPass.purpose}`}
+                showDivider
+              />
+              <ListRow
+                title="Gate Pass Status"
+                subtitle={`Valid until ${new Date(selectedPass.validUntil).toLocaleString()}`}
+                trailing={
+                  <StatusIndicator
+                    label={
+                      selectedPass.status === "APPROVED" && Date.parse(selectedPass.validUntil) <= Date.now()
+                        ? t("Pass Expired")
+                        : selectedPass.status
+                    }
+                    tone={
+                      selectedPass.status === "APPROVED" && Date.parse(selectedPass.validUntil) <= Date.now()
+                        ? "error"
+                        : "info"
+                    }
+                  />
+                }
+                showDivider={false}
+              />
+            </SurfaceGroup>
+            <AppText variant="micro" tone="secondary">
+              Front-desk gate check is read-only. Hostel Warden approval, valid time window, and in-person guardian ID verification are required for hostel release.
+            </AppText>
+          </View>
+        ) : null}
+      </BottomSheet>
 
       <BottomSheet
         visible={Boolean(selected) && !confirmKind}

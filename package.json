@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run && pnpm test:mobile",
+    "test:phase22": "vitest run --config vitest.phase22.config.ts",
     "qa:visual:check": "vitest run --config vitest.visual.config.ts",
     "qa:visual:registry": "vitest run --config vitest.visual.config.ts",
     "qa:documents": "vitest run --config vitest.documents.config.ts",

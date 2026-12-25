@@ -6,6 +6,7 @@ import {
   decryptSensitiveBankField,
   encryptSensitiveBankField,
   executeHrmsBackgroundJob,
+  employeeTransferPromotionSchema,
   findDuplicateEmployeeCandidates,
   formatEmployeeCode,
   generateEmployeeCertificatePdf,
@@ -23,6 +24,22 @@ import {
 } from "../src/index";
 
 describe("@arclivo/hrms core domain policies, crypto, PDFs, imports & jobs", () => {
+  it("requires a destination branch for branch transfer actions", () => {
+    const base = {
+      actionKind: "BRANCH_TRANSFER" as const,
+      effectiveDate: "2026-12-25",
+      reason: "Approved branch reassignment",
+    };
+
+    expect(employeeTransferPromotionSchema.safeParse(base).success).toBe(false);
+    expect(
+      employeeTransferPromotionSchema.safeParse({
+        ...base,
+        toBranchId: "11111111-1111-4111-8111-111111111111",
+      }).success,
+    ).toBe(true);
+  });
+
   it("enforces employee lifecycle and recruitment stage state machines", () => {
     expect(isValidEmployeeLifecycleTransition("ONBOARDING", "ACTIVE")).toBe(true);
     expect(isValidEmployeeLifecycleTransition("TERMINATED", "ACTIVE")).toBe(false);

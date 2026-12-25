@@ -13,7 +13,11 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { toConciseErrorMessage } from "@/api/session-client";
-import { useCreateHrEmployee, useHrMetadata } from "@/features/hr/hr-api";
+import {
+  getIsoCalendarDateInTimeZone,
+  useCreateHrEmployee,
+  useHrMetadata,
+} from "@/features/hr/hr-api";
 import { useHrLocale } from "@/features/hr/hr-locale";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -49,7 +53,9 @@ export default function HrAddEmployeeScreen() {
   const [categoryKey, setCategoryKey] = useState("TEACHING");
   const [employmentType, setEmploymentType] =
     useState<(typeof EMPLOYMENT_TYPES)[number]>("PERMANENT");
-  const [joiningDate, setJoiningDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [joiningDate, setJoiningDate] = useState(() =>
+    getIsoCalendarDateInTimeZone(new Date(), bootstrap?.school.timezone),
+  );
   const [departmentId, setDepartmentId] = useState("");
   const [designationId, setDesignationId] = useState("");
   const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);

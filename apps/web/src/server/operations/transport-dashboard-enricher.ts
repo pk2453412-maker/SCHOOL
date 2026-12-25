@@ -2,6 +2,66 @@ import "server-only";
 import type { Prisma } from "@arclivo/database/client";
 import { classifyDocumentExpiryBucket, classifyTelemetryFreshness } from "@arclivo/operations/transport";
 
+function employeeBranchWhere(branchWhere: Record<string, unknown>): Record<string, unknown> {
+  if (branchWhere.branchId !== undefined) return { currentBranchId: branchWhere.branchId };
+  const or = branchWhere.OR;
+  if (!Array.isArray(or)) return {};
+  return { OR: or.map((condition) => ({ currentBranchId: (condition as { branchId?: unknown }).branchId })) };
+}
+
+export async function loadLatestVehicleLocationEvents(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  vehicleIds: string[],
+) {
+  if (vehicleIds.length === 0) return [];
+  const newestTimestamps = await tx.vehicleLocationEvent.groupBy({
+    by: ["vehicleId"],
+    where: { schoolId, vehicleId: { in: vehicleIds } },
+    _max: { recordedAt: true },
+  });
+  const newestRows = newestTimestamps
+    .filter((row) => row._max.recordedAt !== null)
+    .map((row) => ({ vehicleId: row.vehicleId, recordedAt: row._max.recordedAt! }));
+  if (newestRows.length === 0) return [];
+  return tx.vehicleLocationEvent.findMany({
+    where: { schoolId, OR: newestRows },
+    orderBy: [{ vehicleId: "asc" }, { receivedAt: "desc" }],
+  });
+}
+
+export async function loadTransportAllocationMetrics(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  branchWhere: Record<string, unknown>,
+) {
+  const where = { schoolId, ...branchWhere, status: "ACTIVE" as const };
+  const [activeAllocationCount, routeCounts] = await Promise.all([
+    tx.studentTransportAllocation.count({ where }),
+    tx.studentTransportAllocation.groupBy({
+      by: ["routeId"],
+      where,
+      _count: { _all: true },
+    }),
+  ]);
+  return {
+    activeAllocationCount,
+    routeAllocationCounts: new Map(routeCounts.map((row) => [row.routeId, row._count._all])),
+  };
+}
+
+export function countAvailableTransportDrivers(
+  driverEmployeeIds: Iterable<string>,
+  busyDriverIds: ReadonlySet<string>,
+  onLeaveEmployeeIds: ReadonlySet<string>,
+): number {
+  let available = 0;
+  for (const id of new Set(driverEmployeeIds)) {
+    if (!busyDriverIds.has(id) && !onLeaveEmployeeIds.has(id)) available += 1;
+  }
+  return available;
+}
+
 export async function loadExtendedTransportDashboardExtras(
   tx: Prisma.TransactionClient,
   schoolId: string,
@@ -22,6 +82,7 @@ export async function loadExtendedTransportDashboardExtras(
 ) {
   const now = new Date();
   const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const employeeBranchScope = employeeBranchWhere(branchWhere);
 
   const [
     vehicles,
@@ -39,7 +100,6 @@ export async function loadExtendedTransportDashboardExtras(
     schoolEvents,
     activeLeavesCount,
     driverEmployees,
-    documentRecords,
     activeRoutesAll,
     allRouteStops,
   ] = await Promise.all([
@@ -62,22 +122,28 @@ export async function loadExtendedTransportDashboardExtras(
     tx.transportRequestRecord.findMany({ where: { schoolId, ...branchWhere }, orderBy: { createdAt: "desc" }, take: 40 }),
     tx.transportEmployeeVerification.findMany({ where: { schoolId, ...branchWhere } }),
     tx.transportTripEvent.findMany({
-      where: { schoolId, occurredAt: { gte: todayStart } },
+      where: { schoolId, ...branchWhere, occurredAt: { gte: todayStart } },
       orderBy: { occurredAt: "desc" },
       take: 300,
     }),
     tx.schoolEvent.findMany({
-      where: { schoolId, archivedAt: null, startAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
+      where: {
+        schoolId,
+        ...branchWhere,
+        archivedAt: null,
+        startAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+      },
       select: { id: true, title: true, category: true, startAt: true, venue: true, status: true },
       orderBy: { startAt: "asc" },
       take: 15,
     }),
     tx.leaveApplication.count({
-      where: { schoolId, status: "APPROVED", startDate: { lte: todayStart }, endDate: { gte: todayStart } },
+      where: { schoolId, ...branchWhere, status: "APPROVED", startDate: { lte: todayStart }, endDate: { gte: todayStart } },
     }),
     tx.employee.findMany({
       where: {
         schoolId,
+        ...(Object.keys(employeeBranchScope).length ? { AND: [employeeBranchScope] } : {}),
         status: "ACTIVE",
         OR: [
           { categoryKey: { in: ["TRANSPORT", "DRIVER", "CONDUCTOR"] } },
@@ -88,10 +154,15 @@ export async function loadExtendedTransportDashboardExtras(
       select: { id: true, displayName: true, employeeCode: true, personalPhone: true, categoryKey: true, currentDesignation: { select: { name: true } } },
       take: 100,
     }),
-    tx.transportVehicleDocument.findMany({ where: { schoolId } }),
     tx.transportRoute.findMany({ where: { schoolId, isActive: true, ...branchWhere }, select: { id: true, vehicleId: true, code: true, name: true } }),
     tx.transportRouteStop.findMany({ where: { schoolId }, orderBy: { stopOrder: "asc" } }),
   ]);
+
+  const documentRecords = vehicles.length
+    ? await tx.transportVehicleDocument.findMany({
+        where: { schoolId, vehicleId: { in: vehicles.map((vehicle) => vehicle.id) } },
+      })
+    : [];
 
   const activeVehiclesCount = vehicles.filter((v) =>
     ["AVAILABLE", "ASSIGNED", "ON_TRIP"].includes(v.status),
@@ -122,11 +193,7 @@ export async function loadExtendedTransportDashboardExtras(
     ["SUBMITTED", "UNDER_REVIEW", "FORWARDED"].includes(r.status),
   ).length;
 
-  const latestPings = await tx.vehicleLocationEvent.findMany({
-    where: { schoolId, vehicleId: { in: vehicles.map((v) => v.id) } },
-    orderBy: { recordedAt: "desc" },
-    take: Math.max(vehicles.length * 2, 10),
-  });
+  const latestPings = await loadLatestVehicleLocationEvents(tx, schoolId, vehicles.map((vehicle) => vehicle.id));
   const latestPingByVehicle = new Map<string, (typeof latestPings)[number]>();
   for (const ping of latestPings) {
     if (!latestPingByVehicle.has(ping.vehicleId)) latestPingByVehicle.set(ping.vehicleId, ping);

@@ -122,13 +122,47 @@ export interface BankAccountItem {
   unreconciledCount?: number;
 }
 
+export interface CashSessionSummaryItem {
+  id: string;
+  registerName: string;
+  status: string;
+  openedAt?: string;
+  closedAt?: string | null;
+  openingBalanceMinor: string;
+  expectedClosingMinor: string;
+  varianceMinor?: string | null;
+  requiresVarianceReview?: boolean;
+}
+
+export interface BankbookSummaryItem {
+  bankAccountId?: string;
+  id?: string;
+  label?: string;
+  bankName?: string;
+  maskedAccount?: string;
+  accountNumberMasked?: string;
+  accountNumber?: string;
+  closingBalanceMinor?: string;
+  balanceMinor?: string;
+  unreconciledCount?: number;
+}
+
 export interface CashbookAndBankbookPayload {
   currency?: string;
   cashBalanceMinor?: string;
   closingCashMinor?: string;
   bankBalanceMinor?: string;
   closingBankMinor?: string;
-  bankAccounts?: BankAccountItem[];
+  cashSessions?: CashSessionSummaryItem[];
+  bankbooks?: BankbookSummaryItem[];
+  bankAccounts?: BankbookSummaryItem[];
+  transfers?: Array<{
+    id: string;
+    transferDate?: string;
+    description?: string;
+    amountMinor?: string;
+    status?: string;
+  }>;
   unmatchedTransactions?: Array<{
     id: string;
     date?: string;
@@ -229,6 +263,26 @@ export function computeSingleInvoiceAllocationMinor(
 ): bigint {
   if (paymentMinor <= 0n || invoiceOutstandingMinor <= 0n) return 0n;
   return paymentMinor < invoiceOutstandingMinor ? paymentMinor : invoiceOutstandingMinor;
+}
+
+/**
+ * Allocates a payment FIFO across multiple unpaid invoices using exact BigInt minor units.
+ */
+export function computeMultiInvoiceAllocationsMinor(
+  paymentMinor: bigint,
+  targets: ReadonlyArray<{ invoiceId: string; outstandingMinor: bigint }>,
+): { allocations: Array<{ invoiceId: string; allocatedMinor: bigint }>; unappliedCreditMinor: bigint } {
+  let remaining = paymentMinor > 0n ? paymentMinor : 0n;
+  const allocations: Array<{ invoiceId: string; allocatedMinor: bigint }> = [];
+  for (const target of targets) {
+    if (remaining <= 0n) break;
+    const alloc = computeSingleInvoiceAllocationMinor(remaining, target.outstandingMinor);
+    if (alloc > 0n) {
+      allocations.push({ invoiceId: target.invoiceId, allocatedMinor: alloc });
+      remaining -= alloc;
+    }
+  }
+  return { allocations, unappliedCreditMinor: remaining };
 }
 
 /**

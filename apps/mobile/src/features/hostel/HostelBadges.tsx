@@ -57,7 +57,9 @@ export function BedStatusBadge({
         ? "BLUE"
         : normalized === "RESERVED"
           ? "ORANGE"
-          : normalized === "MAINTENANCE" || normalized === "BLOCKED"
+          : normalized === "MAINTENANCE" ||
+              normalized === "UNDER_MAINTENANCE" ||
+              normalized === "BLOCKED"
             ? "RED"
             : "GREY";
   const palette = useStatusPalette(paletteKey);
@@ -71,7 +73,7 @@ export function BedStatusBadge({
         ? UserCheck
         : normalized === "RESERVED"
           ? Clock
-          : normalized === "MAINTENANCE"
+          : normalized === "MAINTENANCE" || normalized === "UNDER_MAINTENANCE"
             ? Wrench
             : normalized === "BLOCKED"
               ? Ban
@@ -207,7 +209,9 @@ export function HostelVisualBedGrid({
               ? colors.info
               : s === "RESERVED"
                 ? colors.warning
-                : s === "MAINTENANCE" || s === "BLOCKED"
+                : s === "MAINTENANCE" ||
+                    s === "UNDER_MAINTENANCE" ||
+                    s === "BLOCKED"
                   ? colors.error
                   : colors.border;
 
@@ -248,9 +252,11 @@ export function HostelVisualBedGrid({
                   ? strings.tr("Tap to allocate", "आवंटन हेतु टैप करें")
                   : s === "RESERVED"
                     ? strings.tr("Reserved bed", "आरक्षित बिस्तर")
-                    : s === "MAINTENANCE"
+                    : s === "MAINTENANCE" || s === "UNDER_MAINTENANCE"
                       ? strings.tr("Needs repair", "मरम्मत आवश्यक")
-                      : strings.tr("Tap for actions", "विकल्प देखें")}
+                      : s === "OUT_OF_SERVICE" || s === "INACTIVE"
+                        ? strings.tr("Out of service", "सेवा से बाहर")
+                        : strings.tr("Tap for actions", "विकल्प देखें")}
               </AppText>
             )}
             {item.allocationDate ? (

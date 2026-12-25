@@ -1,18 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import {
-  driverLostFoundSchema,
-} from "@arclivo/operations/transport";
+import { driverLostFoundSchema } from "@arclivo/operations/transport";
 import { classifyDriverOfflineQueueState } from "@arclivo/operations/transport";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import {
-  EmptyState,
-  ErrorState,
-  ListSkeleton,
-  TextInputField,
-  useAppTheme,
-} from "@/design-system";
+import { EmptyState, ErrorState, ListSkeleton, TextInputField, useAppTheme } from "@/design-system";
 import { mobileApi } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
@@ -27,6 +19,7 @@ import {
   useReportDriverLostFoundMutation,
 } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
+import { isDriverTripLocationActive } from "./driver-location-state";
 import {
   TransportUploadAndPreview,
   type TransportUploadedAsset,
@@ -47,15 +40,17 @@ async function uploadDriverLostFoundFile(input: {
   mimeType: string;
   base64Data: string;
 }): Promise<TransportUploadedAsset> {
-  const res = await mobileApi.post<{ asset?: TransportUploadedAsset; fileAssetId?: string; originalFilename?: string; mimeType?: string }>(
-    MOBILE_ENDPOINTS.driverFiles,
-    {
-      bucket: input.bucket,
-      fileName: input.fileName,
-      mimeType: input.mimeType,
-      base64Data: input.base64Data,
-    },
-  );
+  const res = await mobileApi.post<{
+    asset?: TransportUploadedAsset;
+    fileAssetId?: string;
+    originalFilename?: string;
+    mimeType?: string;
+  }>(MOBILE_ENDPOINTS.driverFiles, {
+    bucket: input.bucket,
+    fileName: input.fileName,
+    mimeType: input.mimeType,
+    base64Data: input.base64Data,
+  });
   if (res.asset) return res.asset;
   return {
     fileAssetId: res.fileAssetId ?? "",
@@ -71,7 +66,7 @@ export function DriverLostFoundScreen() {
   const strings = useDriverStrings(language);
   const { data } = useDriverWorkspaceQuery();
   const activeTrip =
-    data?.trips.find((t) => t.status === "IN_PROGRESS" || t.status === "DELAYED") ??
+    data?.trips.find((t) => isDriverTripLocationActive(t.status, t.actualDepartAt)) ??
     data?.trips[0] ??
     null;
   const { data: lfData, isLoading, error, refetch } = useDriverLostFoundQuery();
@@ -164,7 +159,14 @@ export function DriverLostFoundScreen() {
           onChangeText={setItemName}
           placeholder="Water bottle, school bag, ID card..."
         />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginVertical: spacing.xs }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: spacing.xs,
+            marginVertical: spacing.xs,
+          }}
+        >
           {LOST_FOUND_CATEGORIES.map((cat) => (
             <Pressable
               key={cat}
@@ -176,7 +178,10 @@ export function DriverLostFoundScreen() {
                 backgroundColor: category === cat ? colors.accent : colors.surfaceMuted,
               }}
             >
-              <AppText variant="labelSmall" color={category === cat ? "#FFFFFF" : colors.textPrimary}>
+              <AppText
+                variant="labelSmall"
+                color={category === cat ? "#FFFFFF" : colors.textPrimary}
+              >
                 {cat.replaceAll("_", " ")}
               </AppText>
             </Pressable>
@@ -209,9 +214,17 @@ export function DriverLostFoundScreen() {
         </View>
         <Pressable
           onPress={() => setHandedToDesk(!handedToDesk)}
-          style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, marginBottom: spacing.sm }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.xs,
+            marginBottom: spacing.sm,
+          }}
         >
-          <Badge label={handedToDesk ? "HANDED OVER" : "ON BUS"} tone={handedToDesk ? "success" : "warning"} />
+          <Badge
+            label={handedToDesk ? "HANDED OVER" : "ON BUS"}
+            tone={handedToDesk ? "success" : "warning"}
+          />
           <AppText variant="bodySmall">Handed over to Transport Desk / Reception</AppText>
         </Pressable>
         <Button
@@ -229,14 +242,23 @@ export function DriverLostFoundScreen() {
           Recent Found Items ({lfData?.items.length ?? 0})
         </AppText>
         {(lfData?.items.length ?? 0) === 0 ? (
-          <EmptyState title="No items logged" description="Found items recorded after bus sweeps appear here." />
+          <EmptyState
+            title="No items logged"
+            description="Found items recorded after bus sweeps appear here."
+          />
         ) : (
           lfData?.items.map((item) => (
             <View
               key={item.id}
               style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
                 <AppText variant="bodyMedium" weight="700">
                   {String(item.payload.itemName ?? "Item")}
                 </AppText>
@@ -289,7 +311,9 @@ export function DriverSafetyScreen() {
   }
 
   const toggleRule = (id: string) => {
-    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+    setCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
   };
 
   const acknowledgeAll = async () => {
@@ -316,7 +340,9 @@ export function DriverSafetyScreen() {
       ) : null}
 
       <Card variant="elevated">
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <View
+          style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+        >
           <AppText variant="titleMedium" weight="700">
             Compliance Status
           </AppText>
@@ -339,7 +365,14 @@ export function DriverSafetyScreen() {
           return (
             <Pressable key={rule.id} onPress={() => toggleRule(rule.id)}>
               <Card variant={isChecked ? "elevated" : "outlined"}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.sm }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: spacing.sm,
+                  }}
+                >
                   <View style={{ flex: 1 }}>
                     <AppText variant="bodyMedium" weight="600">
                       {language === "hi" ? rule.titleHi : rule.titleEn}
@@ -348,7 +381,10 @@ export function DriverSafetyScreen() {
                       SOP {rule.version} • {rule.id}
                     </AppText>
                   </View>
-                  <Badge label={isChecked ? "READ" : "TAP"} tone={isChecked ? "success" : "neutral"} />
+                  <Badge
+                    label={isChecked ? "READ" : "TAP"}
+                    tone={isChecked ? "success" : "neutral"}
+                  />
                 </View>
               </Card>
             </Pressable>
@@ -388,7 +424,8 @@ export function DriverOfflineQueueScreen() {
 
   const handleSyncNow = async () => {
     const syncable = queued.filter(
-      (op) => op.status === "PENDING_SYNC" || op.status === "LOCAL_DRAFT" || op.status === "REJECTED",
+      (op) =>
+        op.status === "PENDING_SYNC" || op.status === "LOCAL_DRAFT" || op.status === "REJECTED",
     );
     if (syncable.length === 0) {
       setFeedback("No pending queued operations to sync.");
@@ -434,14 +471,18 @@ export function DriverOfflineQueueScreen() {
       ) : null}
 
       <Card variant="elevated">
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <View
+          style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+        >
           <View>
             <AppText variant="titleMedium" weight="700">
               Pending & Conflicted Operations ({queued.length})
             </AppText>
             <AppText variant="bodySmall" color={colors.textMuted}>
               Last Sync:{" "}
-              {lastSuccessfulSyncAt ? new Date(lastSuccessfulSyncAt).toLocaleString() : "Not yet run"}
+              {lastSuccessfulSyncAt
+                ? new Date(lastSuccessfulSyncAt).toLocaleString()
+                : "Not yet run"}
             </AppText>
           </View>
         </View>
@@ -477,13 +518,21 @@ export function DriverOfflineQueueScreen() {
           });
           return (
             <Card key={op.localOperationId} variant="outlined">
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
                 <AppText variant="titleSmall" weight="700">
                   {op.operationType}
                 </AppText>
                 <Badge
                   label={state}
-                  tone={state === "REQUIRES_REVIEW" || state === "SYNC_FAILED" ? "error" : "warning"}
+                  tone={
+                    state === "REQUIRES_REVIEW" || state === "SYNC_FAILED" ? "error" : "warning"
+                  }
                 />
               </View>
               <AppText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 4 }}>
@@ -602,7 +651,10 @@ export function DriverSupportScreen() {
           Driver Operations FAQ
         </AppText>
         {faqs.map((faq) => (
-          <View key={faq.q} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <View
+            key={faq.q}
+            style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}
+          >
             <AppText variant="bodySmall" weight="700">
               {faq.q}
             </AppText>

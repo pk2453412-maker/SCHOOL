@@ -37,11 +37,36 @@ import {
   assertAppointmentTransition,
   assertStudentRelease,
   assertVisitorCanCheckOut,
+  findAppointmentConflict,
+  formatSchoolDateTime,
+  getSchoolDateIso,
   guardianPickupRequestSchema,
+  toSchoolDateTimeIso,
   visitorCheckInSchema,
 } from "../src/front-office/index";
 
 describe("Phase 24 operational integrity rules", () => {
+  it("converts and formats school-local dates and appointment times without using the device timezone", () => {
+    expect(toSchoolDateTimeIso("2026-12-23 11:30", "Asia/Kolkata")).toBe("2026-12-23T06:00:00.000Z");
+    expect(toSchoolDateTimeIso("2026-12-23T11:30:45", "Asia/Kolkata")).toBe("2026-12-23T06:00:45.000Z");
+    expect(getSchoolDateIso(new Date("2026-12-24T19:00:00.000Z"), "Asia/Kolkata")).toBe("2026-12-25");
+    expect(formatSchoolDateTime("2026-12-23T06:00:00.000Z", "Asia/Kolkata", "en-GB")).toContain("23 Dec 2026");
+    expect(toSchoolDateTimeIso("2026-02-30 11:30", "Asia/Kolkata")).toBeNull();
+    expect(toSchoolDateTimeIso("2026-03-29 02:30", "Europe/Berlin")).toBeNull();
+    expect(toSchoolDateTimeIso("2026-12-23 11:30", "Not/A-Timezone")).toBeNull();
+  });
+
+  it("blocks only same-host appointments within the conflict window and ignores terminal appointments", () => {
+    const target = "2026-12-23T06:00:00.000Z";
+    const appointment = { hostEmployeeId: "host-a", scheduledAt: "2026-12-23T06:15:00.000Z", status: "REQUESTED" };
+    expect(findAppointmentConflict([appointment], "host-a", target)).toBe(appointment);
+    expect(findAppointmentConflict([appointment], "host-b", target)).toBeNull();
+    expect(findAppointmentConflict([{ ...appointment, status: "CANCELLED" }], "host-a", target)).toBeNull();
+    expect(findAppointmentConflict([{ ...appointment, status: "NO_SHOW" }], "host-a", target)).toBeNull();
+    expect(findAppointmentConflict([{ ...appointment, status: "COMPLETED" }], "host-a", target)).toBeNull();
+    expect(findAppointmentConflict([{ ...appointment, scheduledAt: "2026-12-23T06:30:00.000Z" }], "host-a", target)).toBeNull();
+  });
+
   it("orders route stops and enforces vehicle availability and capacity", () => {
     expect(
       sortAndValidateStops([

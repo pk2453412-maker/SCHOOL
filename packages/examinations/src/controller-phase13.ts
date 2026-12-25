@@ -479,7 +479,10 @@ export function calculateComponentWeightedScore(input: {
   }
   let weightedPctScaled10k = 0n;
   for (const c of input.components) {
-    if (c.attendanceStatus === "EXEMPTED" || c.attendanceStatus === "DEFERRED") continue;
+    if (c.attendanceStatus === "EXEMPTED") continue;
+    if (c.attendanceStatus === "DEFERRED") {
+      return { incomplete: true, weightedObtainedMarks: null, percentage: null, totalWeightBps };
+    }
     if (c.obtainedMarks === null || c.attendanceStatus === "NOT_MARKED") {
       return { incomplete: true, weightedObtainedMarks: null, percentage: null, totalWeightBps };
     }

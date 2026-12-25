@@ -128,6 +128,7 @@ const EMPTY_TABLES = [
   "marksImportBatches",
   "marksImportRows",
   "academicClasses",
+  "classSections",
   "subjects",
   "classrooms",
   "academicHolidays",
@@ -310,6 +311,7 @@ function matchesCondition(row: Record<string, unknown>, where: Record<string, un
       const obj = v as Record<string, unknown>;
       if ("in" in obj && Array.isArray(obj.in)) { if (!obj.in.includes(val)) return false; continue; }
       if ("notIn" in obj && Array.isArray(obj.notIn)) { if (obj.notIn.includes(val)) return false; continue; }
+      if ("not" in obj) { if (val === obj.not) return false; continue; }
       if ("lte" in obj && obj.lte instanceof Date) { if (!(val instanceof Date) || val.getTime() > obj.lte.getTime()) return false; continue; }
       if ("gte" in obj && obj.gte instanceof Date) { if (!(val instanceof Date) || val.getTime() < obj.gte.getTime()) return false; continue; }
       if ("lt" in obj && typeof obj.lt === "number") { if (Number(val) >= obj.lt) return false; continue; }
@@ -507,6 +509,7 @@ function buildTx(schoolId: string) {
     marksImportBatch: makeDelegate("marksImportBatches", schoolId),
     marksImportRow: makeDelegate("marksImportRows", schoolId),
     academicClass: makeDelegate("academicClasses", schoolId),
+    classSection: makeDelegate("classSections", schoolId),
     subject: makeDelegate("subjects", schoolId),
     classroom: makeDelegate("classrooms", schoolId),
     academicHoliday: makeDelegate("academicHolidays", schoolId),

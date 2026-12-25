@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Linking, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Phone, UserPlus, Users } from "lucide-react-native";
+import { Users } from "lucide-react-native";
 import {
   ApiQueryErrorState,
   AppButton,
@@ -25,6 +25,7 @@ import {
 } from "@/design-system";
 import { toConciseErrorMessage } from "@/api/session-client";
 import { useNetInfo } from "@react-native-community/netinfo";
+import { useAuthStore } from "@/stores/auth.store";
 import {
   useEligibleHostelStudents,
   useHostelDerived,
@@ -44,6 +45,7 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
   const { colors, spacing } = useAppTheme();
   const strings = useHostelStrings();
   const isOnline = useNetInfo().isConnected !== false;
+  const currentSessionId = useAuthStore((s) => s.bootstrap?.academicSession?.currentSession?.id ?? "");
 
   const [hostelId, setHostelId] = useState("");
   const [search, setSearch] = useState("");
@@ -56,8 +58,8 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
   const [allocBuildingId, setAllocBuildingId] = useState("");
   const [allocRoomId, setAllocRoomId] = useState(params.roomId ?? "");
   const [allocBedId, setAllocBedId] = useState(params.bedId ?? "");
-  const [allocNotes, setAllocNotes] = useState("");
-  const [messEnrolled, setMessEnrolled] = useState(true);
+  const [allocFromDate, setAllocFromDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [allocUntilDate, setAllocUntilDate] = useState("");
 
   // Transfer & Checkout state
   const [transferAllocId, setTransferAllocId] = useState("");
@@ -65,9 +67,19 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
   const [transferTargetBedId, setTransferTargetBedId] = useState("");
   const [transferKind, setTransferKind] = useState("ROOM_CHANGE");
   const [transferTemporary, setTransferTemporary] = useState(false);
+  const [transferReturnDate, setTransferReturnDate] = useState(() =>
+    new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+  );
   const [transferReason, setTransferReason] = useState("");
   const [confirmCheckInAlloc, setConfirmCheckInAlloc] = useState<string | null>(null);
-  const [confirmCheckoutAlloc, setConfirmCheckoutAlloc] = useState<string | null>(null);
+  const [checkoutAllocId, setCheckoutAllocId] = useState<string | null>(null);
+  const [checkoutChecks, setCheckoutChecks] = useState({
+    bedConditionOk: true,
+    keysReturned: true,
+    itemsReturned: true,
+    messCleared: true,
+  });
+  const [checkoutRemarks, setCheckoutRemarks] = useState("");
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
 
   const query = useHostelWorkspace({ hostelId });
@@ -78,13 +90,21 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
   const integrationsQ = useHostelIntegrations(derived.activeHostelId, mode === "allocate" || mode === "profile");
 
   const allocateMut = useHostelMutation("/api/v1/school/hostel/allocations");
-  const residentActionMut = useHostelMutation("/api/v1/school/hostel/workspace/resident");
+  const checkInMut = useHostelMutation("/api/v1/school/hostel/workspace/check-in");
+  const checkoutMut = useHostelMutation("/api/v1/school/hostel/workspace/checkout");
+  const transferMut = useHostelMutation("/api/v1/school/hostel/workspace/transfer");
+  const transferReturnMut = useHostelMutation("/api/v1/school/hostel/workspace/transfer-return");
+
+  const selectedEligibleStudent = useMemo(
+    () => (eligibleQ.data ?? []).find((st) => st.id === allocStudentId) ?? null,
+    [eligibleQ.data, allocStudentId],
+  );
 
   const availableRooms = useMemo(
     () =>
       derived.rooms.filter(
         (r) =>
-          r.status !== "MAINTENANCE" &&
+          r.status === "ACTIVE" &&
           (!allocBuildingId || r.buildingId === allocBuildingId) &&
           derived.beds.some((b) => b.roomId === r.id && b.status === "AVAILABLE"),
       ),
@@ -101,6 +121,17 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
         (b) => (!transferTargetRoomId || b.roomId === transferTargetRoomId) && b.status === "AVAILABLE",
       ),
     [derived.beds, transferTargetRoomId],
+  );
+
+  const activeTemporaryTransfers = useMemo(
+    () =>
+      (data?.records ?? []).filter(
+        (r) =>
+          r.kind === "TRANSFER" &&
+          r.status === "COMPLETED" &&
+          Boolean((r.payload as { request?: { isTemporary?: boolean } })?.request?.isTemporary),
+      ),
+    [data?.records],
   );
 
   const filteredResidents = useMemo(() => {
@@ -197,47 +228,50 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
                 options={availableBedsForRoom.map((b) => ({ label: `Bed ${b.code}`, value: b.id }))}
                 onSelect={setAllocBedId}
               />
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-                <FilterChip
-                  label={
-                    messEnrolled
-                      ? strings.tr("Mess enrolled: YES", "मेस नामांकन: हाँ")
-                      : strings.tr("Mess enrolled: NO", "मेस नामांकन: नहीं")
-                  }
-                  selected={messEnrolled}
-                  onPress={() => setMessEnrolled((v) => !v)}
-                />
-              </View>
+              <TextInputField
+                label={strings.tr("Allocation start date (YYYY-MM-DD)", "प्रारंभ तिथि")}
+                value={allocFromDate}
+                onChangeText={setAllocFromDate}
+              />
+              <TextInputField
+                label={strings.tr("Expected end date (optional YYYY-MM-DD)", "अपेक्षित समाप्ति तिथि")}
+                value={allocUntilDate}
+                onChangeText={setAllocUntilDate}
+              />
               {(integrationsQ.data?.fees ?? []).length > 0 ? (
                 <AppText variant="micro" tone="secondary">
                   {strings.tr("Configured hostel fee records", "उपलब्ध छात्रावास शुल्क रिकॉर्ड")}:{" "}
                   {integrationsQ.data!.fees.slice(0, 3).map((f) => f.category).join(", ")}
                 </AppText>
               ) : null}
-              <TextInputField
-                label={strings.tr("Allocation notes / special instructions", "आवंटन टिप्पणी")}
-                value={allocNotes}
-                onChangeText={setAllocNotes}
-              />
               <AppButton
                 label={strings.tr("Confirm Student Allocation", "आवंटन सुरक्षित करें")}
                 disabled={!allocStudentId || !allocRoomId || !allocBedId || !caps.canAllocate}
                 loading={allocateMut.isPending}
                 onPress={() => {
+                  const academicSessionId =
+                    selectedEligibleStudent?.enrollment?.academicSessionId ||
+                    derived.allocations[0]?.academicSessionId ||
+                    currentSessionId;
+                  if (!academicSessionId) {
+                    setToast({
+                      msg: strings.tr("Active academic session required for this student.", "सक्रिय शैक्षणिक सत्र आवश्यक है।"),
+                      tone: "error",
+                    });
+                    return;
+                  }
                   allocateMut.mutate(
                     {
-                      hostelId: derived.activeHostelId,
                       studentId: allocStudentId,
-                      roomId: allocRoomId,
                       bedId: allocBedId,
-                      messEnrolled,
-                      notes: allocNotes.trim() || undefined,
+                      academicSessionId,
+                      effectiveFrom: allocFromDate.trim(),
+                      ...(allocUntilDate.trim() ? { effectiveUntil: allocUntilDate.trim() } : {}),
                     },
                     {
                       onSuccess: () => {
                         setAllocStudentId("");
                         setAllocBedId("");
-                        setAllocNotes("");
                         setToast({
                           msg: strings.tr(
                             "Allocation saved. Complete physical check-in when student arrives.",
@@ -254,7 +288,6 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
             </View>
           </SurfaceGroup>
 
-          {/* Pending Check-in Queue */}
           <SectionHeader title={strings.tr("Pending Physical Check-In", "भौतिक चेक-इन प्रतीक्षित")} />
           <SurfaceGroup>
             {derived.residents.filter((r) => !r.allocation.checkedIn).length === 0 ? (
@@ -303,9 +336,13 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
                   { label: strings.tr("Room change", "कमरा परिवर्तन"), value: "ROOM_CHANGE" },
                   { label: strings.tr("Floor change", "मंजिल परिवर्तन"), value: "FLOOR_CHANGE" },
                   { label: strings.tr("Building change", "भवन परिवर्तन"), value: "BUILDING_CHANGE" },
-                  { label: strings.tr("Maintenance transfer", "रखरखाव स्थानांतरण"), value: "MAINTENANCE" },
+                  { label: strings.tr("Temporary accommodation", "अस्थायी आवास"), value: "TEMPORARY_ACCOMMODATION" },
+                  { label: strings.tr("Maintenance transfer", "रखरखाव स्थानांतरण"), value: "MAINTENANCE_TRANSFER" },
                 ]}
-                onSelect={setTransferKind}
+                onSelect={(v) => {
+                  setTransferKind(v);
+                  if (v === "TEMPORARY_ACCOMMODATION") setTransferTemporary(true);
+                }}
               />
               <FilterChip
                 label={
@@ -316,6 +353,14 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
                 selected={transferTemporary}
                 onPress={() => setTransferTemporary((v) => !v)}
               />
+              {transferTemporary ? (
+                <TextInputField
+                  label={strings.tr("Expected return date (YYYY-MM-DD)", "अपेक्षित वापसी तिथि")}
+                  required
+                  value={transferReturnDate}
+                  onChangeText={setTransferReturnDate}
+                />
+              ) : null}
               <SelectInput
                 label={strings.tr("Target room", "नया कमरा")}
                 value={transferTargetRoomId}
@@ -339,15 +384,17 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
               />
               <AppButton
                 label={strings.tr("Execute Transfer", "स्थानांतरण लागू करें")}
-                disabled={!transferAllocId || !transferTargetBedId || !transferReason.trim() || !caps.canTransfer}
-                loading={residentActionMut.isPending}
+                disabled={!transferAllocId || !transferTargetBedId || transferReason.trim().length < 3 || !caps.canTransfer}
+                loading={transferMut.isPending}
                 onPress={() => {
-                  residentActionMut.mutate(
+                  transferMut.mutate(
                     {
-                      action: "TRANSFER",
                       allocationId: transferAllocId,
                       targetBedId: transferTargetBedId,
-                      temporary: transferTemporary,
+                      category: transferKind,
+                      isTemporary: transferTemporary,
+                      effectiveDate: new Date().toISOString().slice(0, 10),
+                      expectedReturnDate: transferTemporary ? transferReturnDate.trim() : null,
                       reason: `${transferKind}: ${transferReason.trim()}`,
                     },
                     {
@@ -364,9 +411,45 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
               />
             </View>
           </SurfaceGroup>
+
+          {activeTemporaryTransfers.length > 0 ? (
+            <View style={{ gap: spacing.xs }}>
+              <SectionHeader title={strings.tr("Active Temporary Transfers", "सक्रिय अस्थायी स्थानांतरण")} />
+              <SurfaceGroup>
+                {activeTemporaryTransfers.map((trRec, idx, arr) => {
+                  const res = derived.residents.find((r) => r.allocation.id === trRec.allocationId);
+                  return (
+                    <ListRow
+                      key={trRec.id}
+                      title={res?.fullName ?? trRec.title}
+                      subtitle={trRec.createdAt.slice(0, 10)}
+                      trailing={
+                        <AppButton
+                          compact
+                          variant="secondary"
+                          label={strings.tr("Restore Bed", "मूल बिस्तर बहाल")}
+                          loading={transferReturnMut.isPending}
+                          onPress={() =>
+                            transferReturnMut.mutate(
+                              { recordId: trRec.id },
+                              {
+                                onSuccess: () =>
+                                  setToast({ msg: strings.tr("Permanent bed restored.", "स्थायी बिस्तर बहाल हुआ।"), tone: "success" }),
+                                onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
+                              },
+                            )
+                          }
+                        />
+                      }
+                      showDivider={idx < arr.length - 1}
+                    />
+                  );
+                })}
+              </SurfaceGroup>
+            </View>
+          ) : null}
         </View>
       ) : (
-        /* Directory & Profile */
         <View style={{ gap: spacing.md }}>
           <SearchInput
             value={search}
@@ -405,7 +488,7 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
         </View>
       )}
 
-      {/* 13-Tab Student Hostel Profile Sheet */}
+      {/* Student Hostel Profile Sheet */}
       <BottomSheet
         visible={Boolean(activeResident)}
         title={activeResident?.fullName ?? ""}
@@ -426,7 +509,6 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
               </View>
             </View>
 
-            {/* Profile Tab Switcher */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
               {[
                 { key: "OVERVIEW", label: strings.tr("Overview", "सारांश") },
@@ -546,9 +628,8 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
               </SurfaceGroup>
             ) : null}
 
-            {/* Action buttons */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-              {!activeResident.allocation.checkedIn && caps.canAllocate ? (
+              {!activeResident.allocation.checkedIn && caps.canApproveLeave ? (
                 <AppButton
                   compact
                   label={strings.tr("Physical Check-In", "भौतिक चेक-इन")}
@@ -567,12 +648,21 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
                   }}
                 />
               ) : null}
-              {caps.canAllocate ? (
+              {caps.canApproveLeave ? (
                 <AppButton
                   compact
                   variant="outline"
                   label={strings.modules.checkout}
-                  onPress={() => setConfirmCheckoutAlloc(activeResident.allocation.id)}
+                  onPress={() => {
+                    setCheckoutChecks({
+                      bedConditionOk: true,
+                      keysReturned: true,
+                      itemsReturned: true,
+                      messCleared: true,
+                    });
+                    setCheckoutRemarks("");
+                    setCheckoutAllocId(activeResident.allocation.id);
+                  }}
                 />
               ) : null}
             </View>
@@ -580,7 +670,6 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
         ) : null}
       </BottomSheet>
 
-      {/* Check-in confirmation */}
       <ConfirmationDialog
         visible={Boolean(confirmCheckInAlloc)}
         title={strings.tr("Confirm Physical Hostel Check-In", "भौतिक छात्रावास चेक-इन पुष्टि")}
@@ -589,15 +678,17 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
           "क्या विद्यार्थी की पहचान, कमरा/बिस्तर स्थिति और दस्तावेज़ जाँच पूर्ण हो चुकी है?",
         )}
         confirmLabel={strings.tr("Complete Check-In", "चेक-इन पूर्ण करें")}
-        busy={residentActionMut.isPending}
+        busy={checkInMut.isPending}
         onCancel={() => setConfirmCheckInAlloc(null)}
         onConfirm={() => {
           if (!confirmCheckInAlloc) return;
-          residentActionMut.mutate(
+          checkInMut.mutate(
             {
-              action: "CHECK_IN",
               allocationId: confirmCheckInAlloc,
-              reason: "Resident identity and room handover verified on arrival",
+              documentsVerified: true,
+              roomConditionOk: true,
+              issuedItems: [],
+              remarks: "Resident identity and room handover verified on arrival",
             },
             {
               onSuccess: () => {
@@ -613,40 +704,79 @@ export function HostelAdmissionsScreen({ mode = "students" }: { mode?: Admission
         }}
       />
 
-      {/* Final Checkout confirmation */}
-      <ConfirmationDialog
-        visible={Boolean(confirmCheckoutAlloc)}
+      {/* Explicit Clearance Checklist Sheet for Checkout */}
+      <BottomSheet
+        visible={Boolean(checkoutAllocId)}
         title={strings.tr("Permanent Hostel Checkout & Clearance", "स्थायी निकासी व क्लीयरेंस")}
-        message={strings.tr(
-          "Confirm keys, issued inventory, and room inspection are completed? Historical accommodation records will be preserved.",
-          "क्या चाबी, सामग्री वापसी और कमरा निरीक्षण पूर्ण हो गया है? पुराने रिकॉर्ड सुरक्षित रहेंगे।",
-        )}
-        confirmLabel={strings.tr("Confirm Checkout", "निकासी पूर्ण करें")}
-        destructive
-        busy={residentActionMut.isPending}
-        onCancel={() => setConfirmCheckoutAlloc(null)}
-        onConfirm={() => {
-          if (!confirmCheckoutAlloc) return;
-          residentActionMut.mutate(
-            {
-              action: "CHECKOUT",
-              allocationId: confirmCheckoutAlloc,
-              reason: "Clearance checklist verified; bed released",
-            },
-            {
-              onSuccess: () => {
-                setConfirmCheckoutAlloc(null);
-                setSelectedStudentId("");
-                setToast({ msg: strings.tr("Hostel checkout completed and bed released.", "निकासी पूर्ण हुई और बिस्तर मुक्त हुआ।"), tone: "success" });
-              },
-              onError: (err) => {
-                setConfirmCheckoutAlloc(null);
-                setToast({ msg: toConciseErrorMessage(err), tone: "error" });
-              },
-            },
-          );
-        }}
-      />
+        onClose={() => setCheckoutAllocId(null)}
+      >
+        <View style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+            <FilterChip
+              label={strings.tr("Bed condition OK", "बिस्तर स्थिति ठीक")}
+              selected={checkoutChecks.bedConditionOk}
+              onPress={() => setCheckoutChecks((c) => ({ ...c, bedConditionOk: !c.bedConditionOk }))}
+            />
+            <FilterChip
+              label={strings.tr("Keys returned", "चाबी वापस")}
+              selected={checkoutChecks.keysReturned}
+              onPress={() => setCheckoutChecks((c) => ({ ...c, keysReturned: !c.keysReturned }))}
+            />
+            <FilterChip
+              label={strings.tr("Issued items returned", "सामग्री वापस")}
+              selected={checkoutChecks.itemsReturned}
+              onPress={() => setCheckoutChecks((c) => ({ ...c, itemsReturned: !c.itemsReturned }))}
+            />
+            <FilterChip
+              label={strings.tr("Mess cleared", "मेस क्लीयरेंस")}
+              selected={checkoutChecks.messCleared}
+              onPress={() => setCheckoutChecks((c) => ({ ...c, messCleared: !c.messCleared }))}
+            />
+          </View>
+          <TextInputField
+            label={strings.tr("Clearance remarks", "निकासी टिप्पणी")}
+            value={checkoutRemarks}
+            onChangeText={setCheckoutRemarks}
+          />
+          <AppButton
+            label={strings.tr("Confirm Checkout", "निकासी पूर्ण करें")}
+            loading={checkoutMut.isPending}
+            disabled={
+              !checkoutChecks.bedConditionOk ||
+              !checkoutChecks.keysReturned ||
+              !checkoutChecks.itemsReturned ||
+              !checkoutChecks.messCleared
+            }
+            onPress={() => {
+              if (!checkoutAllocId) return;
+              checkoutMut.mutate(
+                {
+                  allocationId: checkoutAllocId,
+                  category: "HOSTEL_WITHDRAWAL",
+                  roomInspected: true,
+                  bedConditionOk: checkoutChecks.bedConditionOk,
+                  keysReturned: checkoutChecks.keysReturned,
+                  itemsReturned: checkoutChecks.itemsReturned,
+                  messCleared: checkoutChecks.messCleared,
+                  accountsCleared: false,
+                  remarks: checkoutRemarks.trim() || "Clearance checklist verified; bed released",
+                },
+                {
+                  onSuccess: () => {
+                    setCheckoutAllocId(null);
+                    setSelectedStudentId("");
+                    setToast({
+                      msg: strings.tr("Hostel checkout completed and bed released.", "निकासी पूर्ण हुई और बिस्तर मुक्त हुआ।"),
+                      tone: "success",
+                    });
+                  },
+                  onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
+                },
+              );
+            }}
+          />
+        </View>
+      </BottomSheet>
     </HostelShell>
   );
 }

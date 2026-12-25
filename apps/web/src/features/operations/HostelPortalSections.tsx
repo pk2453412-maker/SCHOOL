@@ -36,22 +36,27 @@ export function HostelPortalView({ section }: { section: HostelSection }) {
   const refresh = useCallback(async () => {
     try {
       setError(null);
-      const [hostelData, roomData, allocationData, leaveData, passData] = await Promise.all([
+      const [hostelData, roomData, allocationData] = await Promise.all([
         api<{ hostels: Hostel[] }>("/api/v1/school/hostel/hostels?limit=100"),
         api<{ rooms: Room[] }>("/api/v1/school/hostel/rooms?limit=100"),
         api<{ allocations: Allocation[] }>("/api/v1/school/hostel/allocations?limit=100"),
-        api<{ requests: LeaveRequest[] }>("/api/v1/school/hostel/leave-requests?limit=100"),
-        api<{ passes: GatePass[] }>("/api/v1/school/hostel/gate-passes?limit=100"),
       ]);
       setHostels(hostelData.hostels);
       setRooms(roomData.rooms);
       setAllocations(allocationData.allocations);
-      setLeaveRequests(leaveData.requests);
-      setPasses(passData.passes);
+
+      const [leaveRes, passRes] = await Promise.allSettled([
+        api<{ requests: LeaveRequest[] }>("/api/v1/school/hostel/leave-requests?limit=100"),
+        api<{ passes: GatePass[] }>("/api/v1/school/hostel/gate-passes?limit=100"),
+      ]);
+      if (leaveRes.status === "fulfilled") setLeaveRequests(leaveRes.value.requests);
+      else if (section === "leave") throw leaveRes.reason;
+      if (passRes.status === "fulfilled") setPasses(passRes.value.passes);
+      else if (section === "gatepasses") throw passRes.reason;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load authorized hostel records.");
     }
-  }, []);
+  }, [section]);
 
   useEffect(() => { void Promise.resolve().then(refresh); }, [refresh]);
 

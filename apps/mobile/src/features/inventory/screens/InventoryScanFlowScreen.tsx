@@ -141,6 +141,30 @@ export function InventoryScanFlowScreen({
     }
   }
 
+  async function transferAction(
+    transferId: string,
+    action: "decision" | "dispatch" | "receive",
+    body?: Record<string, unknown>,
+  ) {
+    setBusy(true);
+    setError("");
+    try {
+      if (action === "decision") {
+        await mobileApi.patch(MOBILE_ENDPOINTS.inventoryTransferDecision(transferId), body ?? {});
+      } else if (action === "dispatch") {
+        await mobileApi.post(MOBILE_ENDPOINTS.inventoryTransferDispatch(transferId), {});
+      } else {
+        await mobileApi.post(MOBILE_ENDPOINTS.inventoryTransferReceive(transferId), {});
+      }
+      setFeedback(strings.tr(`Transfer ${action} updated.`, `स्थानांतरण ${action} सहेजा गया।`));
+      await qc.invalidateQueries({ queryKey: ["inventory"] });
+    } catch (e) {
+      setError(toConciseErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const labelQr = buildOpaqueInventoryQrPayload({ entityKind: "ITEM", code: labelCode || "ITEM-01" });
   const labelBarcodeCheck = validateInventoryBarcode(labelCode || "ITEM-01");
 
@@ -220,38 +244,88 @@ export function InventoryScanFlowScreen({
       {mode === "returns" ? (
         <SurfaceGroup style={{ gap: spacing.sm }}>
           <AppText variant="rowTitle">{strings.actions.returns}</AppText>
+          <SelectInput
+            label={strings.tr("Returned Item", "वापस आया सामान")}
+            value={activeItem?.id ?? ""}
+            options={items.map((i) => ({ value: i.id, label: `${i.name} (${i.sku})` }))}
+            onSelect={setItemId}
+          />
           <TextInputField label={strings.tr("Issue Reference", "जारी संदर्भ संख्या")} value={issueRef} onChangeText={setIssueRef} />
           <TextInputField label={strings.tr("Originally Issued Qty", "कुल जारी मात्रा")} value={issuedQty} onChangeText={setIssuedQty} keyboardType="numeric" />
           <TextInputField label={strings.tr("Good Return Qty (Restored to Store)", "सही वापसी (उपलब्ध स्टॉक)")} value={goodQty} onChangeText={setGoodQty} keyboardType="numeric" />
           <TextInputField label={strings.tr("Damaged Qty (Quarantined Only)", "क्षतिग्रस्त वापसी (अलग क्वारंटाइन)")} value={damagedQty} onChangeText={setDamagedQty} keyboardType="numeric" />
           <TextInputField label={strings.tr("Lost Qty", "गुम मात्रा")} value={lostQty} onChangeText={setLostQty} keyboardType="numeric" />
-          <AppButton label={strings.tr("Inspect & Record Return", "निरीक्षण व वापसी दर्ज करें")} loading={mut.isPending} onPress={() => void submitReturn()} />
+          <AppButton label={strings.tr("Inspect & Record Return", "निरीक्षण व वापसी दर्ज करें")} disabled={!activeItem || !activeWhId} loading={mut.isPending} onPress={() => void submitReturn()} />
         </SurfaceGroup>
       ) : null}
 
       {mode === "transfers" ? (
         <SurfaceGroup style={{ gap: spacing.sm }}>
           <AppText variant="rowTitle">{strings.actions.transfers}</AppText>
-          <SelectInput
-            label={strings.tr("Item to Transfer", "स्थानांतरित सामान")}
-            value={activeItem?.id ?? ""}
-            options={items.map((i) => ({ value: i.id, label: `${i.name} · ${i.available} ${i.unitCode}` }))}
-            onSelect={setItemId}
-          />
-          <SelectInput
-            label={strings.tr("Destination Store", "गंतव्य भंडार")}
-            value={destWarehouseId || warehouses.find((w) => w.id !== activeWhId)?.id || ""}
-            options={warehouses.filter((w) => w.id !== activeWhId).map((w) => ({ value: w.id, label: w.name }))}
-            onSelect={setDestWarehouseId}
-          />
-          <QuantityStepper value={qty} onChange={setQty} />
-          <AppButton label={strings.tr("Request Inter-Store Transfer", "स्थानांतरण अनुरोध भेजें")} loading={busy} onPress={() => void requestTransfer()} />
-          {(ws.data?.transfers ?? []).map((t) => (
-            <View key={t.id} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4 }}>
-              <AppText variant="meta" style={{ flex: 1 }}>{t.quantity} units · {t.reason}</AppText>
-              <StockStatusBadge status={t.status} compact />
-            </View>
-          ))}
+          {caps.canTransfer ? (
+            <>
+              <SelectInput
+                label={strings.tr("Item to Transfer", "स्थानांतरित सामान")}
+                value={activeItem?.id ?? ""}
+                options={items.map((i) => ({ value: i.id, label: `${i.name} · ${i.available} ${i.unitCode}` }))}
+                onSelect={setItemId}
+              />
+              <SelectInput
+                label={strings.tr("Destination Store", "गंतव्य भंडार")}
+                value={destWarehouseId || warehouses.find((w) => w.id !== activeWhId)?.id || ""}
+                options={warehouses.filter((w) => w.id !== activeWhId).map((w) => ({ value: w.id, label: w.name }))}
+                onSelect={setDestWarehouseId}
+              />
+              <QuantityStepper value={qty} onChange={setQty} />
+              <AppButton label={strings.tr("Request Inter-Store Transfer", "स्थानांतरण अनुरोध भेजें")} loading={busy} onPress={() => void requestTransfer()} />
+            </>
+          ) : null}
+          {(ws.data?.transfers ?? []).map((t) => {
+            const itName = items.find((i) => i.id === t.itemId)?.name ?? t.itemId;
+            return (
+              <SurfaceGroup key={t.id} style={{ gap: 6 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <AppText variant="meta" style={{ flex: 1 }}>{itName} · {t.quantity} units · {t.reason}</AppText>
+                  <StockStatusBadge status={t.status} compact />
+                </View>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {t.status === "REQUESTED" && caps.canApproveTransfers ? (
+                    <>
+                      <AppButton
+                        compact
+                        label={strings.tr("Approve", "स्वीकृत करें")}
+                        loading={busy}
+                        onPress={() => void transferAction(t.id, "decision", { decision: "APPROVE", reason: "Approved for warehouse transfer." })}
+                      />
+                      <AppButton
+                        compact
+                        variant="secondary"
+                        label={strings.tr("Reject", "अस्वीकार")}
+                        loading={busy}
+                        onPress={() => void transferAction(t.id, "decision", { decision: "REJECT", reason: "Rejected by inventory manager." })}
+                      />
+                    </>
+                  ) : null}
+                  {t.status === "APPROVED" && caps.canTransfer ? (
+                    <AppButton
+                      compact
+                      label={strings.tr("Dispatch", "भेजें")}
+                      loading={busy}
+                      onPress={() => void transferAction(t.id, "dispatch")}
+                    />
+                  ) : null}
+                  {t.status === "DISPATCHED" && caps.canReceive ? (
+                    <AppButton
+                      compact
+                      label={strings.tr("Receive", "प्राप्त करें")}
+                      loading={busy}
+                      onPress={() => void transferAction(t.id, "receive")}
+                    />
+                  ) : null}
+                </View>
+              </SurfaceGroup>
+            );
+          })}
         </SurfaceGroup>
       ) : null}
 

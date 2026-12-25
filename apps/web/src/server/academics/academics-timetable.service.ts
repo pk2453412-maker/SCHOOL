@@ -355,14 +355,17 @@ export async function listTimetables(filters?: { branchId?: string; academicSess
           lifecycle_status: string;
           current_draft_version_id: string | null;
           published_version_id: string | null;
+          draft_hard_conflict_count: number;
         }>
       >`
         SELECT t."id"::text, t."branch_id"::text, b."name" AS "branch_name",
                t."academic_session_id"::text, t."code", t."name",
                t."effective_from", t."effective_to", t."lifecycle_status"::text,
-               t."current_draft_version_id"::text, t."published_version_id"::text
+               t."current_draft_version_id"::text, t."published_version_id"::text,
+               COALESCE(tv."hard_conflict_count", 0)::int AS "draft_hard_conflict_count"
         FROM "timetables" t
         JOIN "branches" b ON b."id" = t."branch_id" AND b."school_id" = t."school_id"
+        LEFT JOIN "timetable_versions" tv ON tv."id" = t."current_draft_version_id" AND tv."school_id" = t."school_id"
         WHERE t."school_id" = ${scope.schoolId}::uuid
           AND t."archived_at" IS NULL
           AND (${branchIds}::text[] IS NULL OR t."branch_id"::text = ANY(${branchIds}::text[]))
@@ -414,6 +417,30 @@ export async function createTimetable(rawInput: unknown) {
     },
     { requestedBranchId: input.branchId, requireFeatureKey: "timetable" },
   );
+}
+
+function enrichEntriesWithRequirements(
+  entries: TimetableValidationEntry[],
+  requirements: SolverTeachingRequirement[],
+): TimetableValidationEntry[] {
+  return entries.map((entry) => {
+    const req =
+      requirements.find(
+        (r) =>
+          r.subjectId === entry.subjectId &&
+          r.academicClassId === entry.academicClassId &&
+          (r.sectionId ?? null) === (entry.sectionId ?? null) &&
+          (r.teachingGroupId ?? null) === (entry.teachingGroupId ?? null),
+      ) ??
+      requirements.find(
+        (r) => r.subjectId === entry.subjectId && r.academicClassId === entry.academicClassId,
+      );
+    return {
+      ...entry,
+      requiredRoomType: entry.requiredRoomType ?? req?.requiredRoomType ?? null,
+      studentCount: entry.studentCount ?? req?.studentCount,
+    };
+  });
 }
 
 /**
@@ -538,7 +565,7 @@ export async function saveTimetableVersionEntries(timetableId: string, rawInput:
       }
 
       const report = validateTimetableVersion({
-        entries: materialized,
+        entries: enrichEntriesWithRequirements(materialized, env.requirements),
         slots: env.slots,
         rooms: env.rooms,
         teachers: env.teachers,
@@ -813,7 +840,10 @@ export async function publishTimetableVersion(
         tt.branch_id,
         tt.academic_session_id,
       );
-      const entries = await loadVersionEntriesInTx(tx, scope.schoolId, ver.id);
+      const entries = enrichEntriesWithRequirements(
+        await loadVersionEntriesInTx(tx, scope.schoolId, ver.id),
+        env.requirements,
+      );
       const report = validateTimetableVersion({
         entries,
         slots: env.slots,

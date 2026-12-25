@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -21,11 +21,8 @@ import {
 import {
   ApiQueryErrorState,
   AppButton,
-  AppText,
   BottomSheet,
   ConfirmationDialog,
-  EmptyState,
-  FilterChip,
   ICON_STROKE_WIDTH,
   ListRow,
   ListSkeleton,
@@ -42,6 +39,7 @@ import { useNetInfo } from "@react-native-community/netinfo";
 import { toConciseErrorMessage } from "@/api/session-client";
 import {
   useHostelDerived,
+  useHostelEndpointMutation,
   useHostelIntegrations,
   useHostelMutation,
   useHostelWorkspace,
@@ -60,6 +58,7 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
   const [hostelId, setHostelId] = useState("");
   const [sheet, setSheet] = useState<null | "menu" | "meal" | "inspection" | "housekeeping" | "maintenance" | "inventory" | "feeQuery">(null);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [mealType, setMealType] = useState("BREAKFAST");
   const [mealDate, setMealDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [mealCount, setMealCount] = useState("40");
@@ -68,6 +67,7 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [priority, setPriority] = useState("NORMAL");
   const [itemId, setItemId] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
   const [itemQty, setItemQty] = useState("1");
   const [confirmClearRoom, setConfirmClearRoom] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
@@ -83,8 +83,8 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
 
   const createMut = useHostelMutation("/api/v1/school/hostel/workspace");
   const decideMut = useHostelMutation("/api/v1/school/hostel/workspace", "PATCH");
-  const facilityMut = useHostelMutation("/api/v1/school/hostel/workspace/facilities");
-  const invMut = useHostelMutation("/api/v1/school/inventory/requests");
+  const endpointMut = useHostelEndpointMutation();
+  const invMut = useHostelMutation("/api/v1/school/hostel/workspace/integrations");
 
   const recordsByKind = (k: string) => (data?.records ?? []).filter((r) => r.kind === k);
 
@@ -197,20 +197,42 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
                 title={`${rec.kind}: ${rec.title}`}
                 subtitle={rec.createdAt.slice(0, 10)}
                 trailing={
-                  rec.kind === "MENU" && rec.status === "SUBMITTED" && caps.canManageMess ? (
+                  rec.kind === "MENU" && (rec.status === "SUBMITTED" || rec.status === "APPROVED") && caps.canManageMess ? (
                     <AppButton
                       compact
                       variant="secondary"
-                      label={strings.tr("Publish", "प्रकाशित करें")}
+                      label={
+                        rec.status === "SUBMITTED"
+                          ? strings.tr("Approve", "स्वीकृत करें")
+                          : strings.tr("Publish", "प्रकाशित करें")
+                      }
                       onPress={() =>
-                        decideMut.mutate({ id: rec.id, action: "PUBLISH" }, {
-                          onSuccess: () => setToast({ msg: strings.tr("Menu published.", "मेनू प्रकाशित हुआ।"), tone: "success" }),
-                          onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
-                        })
+                        decideMut.mutate(
+                          {
+                            id: rec.id,
+                            expectedVersion: rec.version,
+                            action: rec.status === "SUBMITTED" ? "APPROVE" : "PUBLISH",
+                            remarks:
+                              rec.status === "SUBMITTED"
+                                ? "Menu approved for hostel residents"
+                                : "Menu published to notice feed",
+                          },
+                          {
+                            onSuccess: () =>
+                              setToast({
+                                msg:
+                                  rec.status === "SUBMITTED"
+                                    ? strings.tr("Menu approved.", "मेनू स्वीकृत हुआ।")
+                                    : strings.tr("Menu published.", "मेनू प्रकाशित हुआ।"),
+                                tone: "success",
+                              }),
+                            onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
+                          },
+                        )
                       }
                     />
                   ) : (
-                    <StatusIndicator label={rec.status} tone="info" showIcon={false} />
+                    <StatusIndicator label={rec.status} tone={rec.status === "PUBLISHED" ? "success" : "info"} showIcon={false} />
                   )
                 }
                 showDivider={idx < arr.length - 1}
@@ -258,10 +280,18 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
                       variant="secondary"
                       label={strings.tr("Complete", "पूर्ण")}
                       onPress={() =>
-                        decideMut.mutate({ id: rec.id, action: "COMPLETE" }, {
-                          onSuccess: () => setToast({ msg: strings.tr("Completed.", "पूर्ण हुआ।"), tone: "success" }),
-                          onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
-                        })
+                        decideMut.mutate(
+                          {
+                            id: rec.id,
+                            expectedVersion: rec.version,
+                            action: rec.status === "SUBMITTED" ? "START" : "COMPLETE",
+                            remarks: "Checklist verified by hostel staff",
+                          },
+                          {
+                            onSuccess: () => setToast({ msg: strings.tr("Completed.", "पूर्ण हुआ।"), tone: "success" }),
+                            onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
+                          },
+                        )
                       }
                     />
                   ) : (
@@ -298,10 +328,18 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
                       <AppButton
                         compact
                         variant="secondary"
-                        label={rec.status === "SUBMITTED" ? strings.tr("In Progress", "प्रगति पर") : strings.tr("Complete", "पूर्ण")}
+                        label={rec.status === "SUBMITTED" ? strings.tr("Start", "शुरू करें") : strings.tr("Complete", "पूर्ण")}
                         onPress={() =>
                           decideMut.mutate(
-                            { id: rec.id, action: rec.status === "SUBMITTED" ? "IN_PROGRESS" : "COMPLETE" },
+                            {
+                              id: rec.id,
+                              expectedVersion: rec.version,
+                              action: rec.status === "SUBMITTED" ? "START" : "COMPLETE",
+                              remarks:
+                                rec.status === "SUBMITTED"
+                                  ? "Maintenance work started"
+                                  : "Repair completed and ready for inspection",
+                            },
                             {
                               onSuccess: () => setToast({ msg: strings.tr("Ticket updated.", "अपडेट किया गया।"), tone: "success" }),
                               onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
@@ -320,13 +358,13 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
           </SurfaceGroup>
         </View>
       ) : (
-        /* INVENTORY */
         <View style={{ gap: spacing.md }}>
           <SectionHeader
             title={strings.modules.inventory}
             actionLabel={`+ ${strings.tr("Stock Request", "सामग्री मांग")}`}
             onActionPress={() => {
               setItemId(integrationsQ.data?.items[0]?.id ?? "");
+              setWarehouseId(integrationsQ.data?.warehouses[0]?.id ?? "");
               setSheet("inventory");
             }}
           />
@@ -355,7 +393,6 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
         </View>
       )}
 
-      {/* Action Bottom Sheet */}
       <BottomSheet
         visible={Boolean(sheet)}
         title={strings.tr("Record Entry", "नया रिकॉर्ड")}
@@ -370,7 +407,7 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
                 { label: "Breakfast", value: "BREAKFAST" },
                 { label: "Mid-morning", value: "MID_MORNING" },
                 { label: "Lunch", value: "LUNCH" },
-                { label: "Evening Snack", value: "SNACK" },
+                { label: "Evening Snack", value: "EVENING_SNACK" },
                 { label: "Dinner", value: "DINNER" },
               ]}
               onSelect={setMealType}
@@ -381,18 +418,25 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
             <AppButton
               label={strings.actions.submit}
               loading={createMut.isPending}
+              disabled={foodItems.trim().length < 3}
               onPress={() => {
                 createMut.mutate(
                   {
                     hostelId: derived.activeHostelId,
                     kind: "MENU",
                     title: `${mealType} Menu (${mealDate})`,
-                    data: { date: mealDate, meal: mealType, items: foodItems.trim(), dietaryNote: allergens.trim() },
+                    description: foodItems.trim(),
+                    data: {
+                      date: mealDate,
+                      meal: mealType,
+                      ...(allergens.trim() ? { allergens: allergens.trim() } : {}),
+                    },
                   },
                   {
                     onSuccess: () => {
                       setSheet(null);
                       setFoodItems("");
+                      setAllergens("");
                       setToast({ msg: strings.tr("Menu saved.", "मेनू सहेजा गया।"), tone: "success" });
                     },
                     onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
@@ -411,7 +455,7 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
               options={[
                 { label: "Breakfast", value: "BREAKFAST" },
                 { label: "Lunch", value: "LUNCH" },
-                { label: "Snack", value: "SNACK" },
+                { label: "Evening Snack", value: "EVENING_SNACK" },
                 { label: "Dinner", value: "DINNER" },
               ]}
               onSelect={setMealType}
@@ -427,6 +471,7 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
                     hostelId: derived.activeHostelId,
                     kind: "MEAL",
                     title: `${mealType} Participation (${mealDate})`,
+                    description: `${mealType} served count logged for ${mealDate}: ${mealCount}`,
                     data: { date: mealDate, meal: mealType, count: Number(mealCount || 0) },
                   },
                   {
@@ -455,7 +500,8 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
                 onSelect={setSelectedRoomId}
               />
             ) : null}
-            <TextInputField label={strings.tr("Description / Title", "विवरण")} required value={title} onChangeText={setTitle} />
+            <TextInputField label={strings.tr("Title", "शीर्षक")} required value={title} onChangeText={setTitle} />
+            <TextInputField label={strings.tr("Details / Notes", "विवरण / टिप्पणी")} value={description} onChangeText={setDescription} />
             <SelectInput
               label={strings.tr("Priority", "प्राथमिकता")}
               value={priority}
@@ -470,6 +516,7 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
             <AppButton
               label={strings.actions.submit}
               loading={createMut.isPending}
+              disabled={title.trim().length < 3}
               onPress={() => {
                 const recordKind =
                   sheet === "inspection"
@@ -482,15 +529,17 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
                 createMut.mutate(
                   {
                     hostelId: derived.activeHostelId,
-                    roomId: selectedRoomId || undefined,
+                    roomId: selectedRoomId || null,
                     kind: recordKind,
                     title: title.trim(),
+                    description: description.trim().length >= 3 ? description.trim() : title.trim(),
                     priority,
                   },
                   {
                     onSuccess: () => {
                       setSheet(null);
                       setTitle("");
+                      setDescription("");
                       setToast({ msg: strings.tr("Record created.", "रिकॉर्ड सहेजा गया।"), tone: "success" });
                     },
                     onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
@@ -504,23 +553,31 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
         {sheet === "inventory" ? (
           <>
             <SelectInput
+              label={strings.tr("Warehouse", "भंडार")}
+              value={warehouseId}
+              options={(integrationsQ.data?.warehouses ?? []).map((w) => ({ label: w.name, value: w.id }))}
+              onSelect={setWarehouseId}
+            />
+            <SelectInput
               label={strings.tr("Inventory item", "सामग्री चुनें")}
               value={itemId}
               options={(integrationsQ.data?.items ?? []).map((i) => ({ label: `${i.name} (${i.unitCode})`, value: i.id }))}
               onSelect={setItemId}
             />
             <TextInputField label={strings.tr("Quantity", "मात्रा")} keyboardType="numeric" value={itemQty} onChangeText={setItemQty} />
-            <TextInputField label={strings.tr("Notes", "टिप्पणी")} value={title} onChangeText={setTitle} />
+            <TextInputField label={strings.tr("Reason / Notes", "कारण / टिप्पणी")} required value={title} onChangeText={setTitle} />
             <AppButton
               label={strings.actions.submit}
               loading={invMut.isPending}
+              disabled={!itemId || !warehouseId}
               onPress={() => {
                 invMut.mutate(
                   {
+                    hostelId: derived.activeHostelId,
                     itemId,
-                    requestType: "ISSUE",
-                    quantity: Number(itemQty || 1),
-                    notes: title.trim() || `Hostel allocation (${derived.activeHostel?.name ?? "Hostel"})`,
+                    warehouseId,
+                    quantity: Math.max(1, Number(itemQty || 1)),
+                    reason: title.trim().length >= 3 ? title.trim() : `Hostel requisition (${derived.activeHostel?.name ?? "Hostel"})`,
                   },
                   {
                     onSuccess: () => {
@@ -544,12 +601,20 @@ export function HostelOperationsPart1({ mode = "hub" }: { mode?: OpsPart1Mode })
           "Confirm repairs and inspection are complete before restoring room availability?",
           "क्या मरम्मत व जाँच पूर्ण हो चुकी है और कमरे को पुनः उपलब्ध किया जाए?",
         )}
-        busy={facilityMut.isPending}
+        busy={endpointMut.isPending}
         onCancel={() => setConfirmClearRoom(null)}
         onConfirm={() => {
           if (!confirmClearRoom) return;
-          facilityMut.mutate(
-            { action: "room-status", hostelId: derived.activeHostelId, roomId: confirmClearRoom, status: "ACTIVE" },
+          endpointMut.mutate(
+            {
+              path: "/api/v1/school/hostel/workspace/room-update",
+              skipIdempotencyKey: true,
+              payload: {
+                id: confirmClearRoom,
+                status: "ACTIVE",
+                reason: "Maintenance completed and room cleared by warden",
+              },
+            },
             {
               onSuccess: () => {
                 setConfirmClearRoom(null);

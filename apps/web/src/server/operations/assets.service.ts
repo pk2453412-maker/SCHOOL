@@ -46,8 +46,16 @@ export async function assignSchoolAsset(rawInput: unknown) {
     }
     await tx.$queryRaw`SELECT "id" FROM "school_assets" WHERE "id" = ${input.assetId}::uuid AND "school_id" = ${scope.schoolId}::uuid FOR UPDATE`;
     const asset = await tx.schoolAsset.findFirst({ where: { id: input.assetId, schoolId: scope.schoolId } });
-    if (!asset || ["DISPOSED", "RETIRED", "LOST"].includes(asset.status)) throw new OperationsServiceError("This asset is unavailable for assignment.", 409, "ASSET_UNAVAILABLE");
+    if (!asset || ["DISPOSED", "RETIRED", "LOST", "UNDER_MAINTENANCE"].includes(asset.status) || asset.condition === "DAMAGED") {
+      throw new OperationsServiceError("This asset is damaged, under maintenance, or unavailable for assignment.", 409, "ASSET_UNAVAILABLE");
+    }
     await assertOperationsBranchAccess(tx, scope, "assets.assign", asset.branchId);
+    const activeWorkOrders = await tx.assetWorkOrder.count({
+      where: { schoolId: scope.schoolId, assetId: asset.id, status: { in: ["OPEN", "SCHEDULED", "IN_PROGRESS"] } },
+    });
+    if (activeWorkOrders > 0) {
+      throw new OperationsServiceError("Asset has an active maintenance work order and cannot be assigned.", 409, "ASSET_UNDER_MAINTENANCE");
+    }
     if (input.branchId && asset.branchId && input.branchId !== asset.branchId) throw new OperationsServiceError("Assignment branch does not match the asset branch.", 409, "BRANCH_MISMATCH");
     const current = await tx.assetAssignment.count({ where: { schoolId: scope.schoolId, assetId: asset.id, status: "ACTIVE" } });
     if (current > 0) throw new OperationsServiceError("Asset already has an active assignment; return it first.", 409, "ASSET_ALREADY_ASSIGNED");

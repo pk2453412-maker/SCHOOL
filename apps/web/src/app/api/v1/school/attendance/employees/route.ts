@@ -10,6 +10,8 @@ export async function GET(req: NextRequest) {
       branchId: sp.get("branchId"),
       attendanceDate: sp.get("date") ?? undefined,
       employeeId: sp.get("employeeId"),
+      page: Number(sp.get("page") ?? 0),
+      pageSize: Number(sp.get("pageSize") ?? 50),
     });
     return successResponse(data);
   } catch (error) {

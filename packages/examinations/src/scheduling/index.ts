@@ -29,6 +29,20 @@ export interface ScheduleConflict {
   message: string;
   entryAIndex: number;
   entryBIndex?: number;
+  conflictingScheduleId?: string;
+}
+
+export function countCandidatesInScheduleScope(
+  candidates: readonly { className: string; sectionName: string | null }[],
+  className: string,
+  sectionName?: string | null,
+): number {
+  const normalize = (value: string) => value.trim().toLowerCase();
+  const classCandidates = candidates.filter((candidate) => normalize(candidate.className) === normalize(className));
+  if (!sectionName) return classCandidates.length;
+  return classCandidates.filter(
+    (candidate) => candidate.sectionName && normalize(candidate.sectionName) === normalize(sectionName),
+  ).length;
 }
 
 function intervalsOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
@@ -42,6 +56,7 @@ export function validateExamScheduleEntries(input: {
   examEndDateIso: string;
   holidayDateIsos?: ReadonlySet<string>;
   roomsById?: ReadonlyMap<string, RoomCapacityInfo>;
+  existingEntries?: readonly ExamSlotCandidate[];
   regularTimetableBlockedIntervals?: ReadonlyArray<{ academicClassId: string; dateIso: string; startMinute: number; endMinute: number }>;
 }): { valid: boolean; conflicts: ScheduleConflict[] } {
   const conflicts: ScheduleConflict[] = [];
@@ -121,6 +136,31 @@ export function validateExamScheduleEntries(input: {
         });
       }
     }
+
+    for (const existing of input.existingEntries ?? []) {
+      if (a.examDateIso !== existing.examDateIso || !intervalsOverlap(a.startMinute, a.endMinute, existing.startMinute, existing.endMinute)) {
+        continue;
+      }
+      const sameClassScope =
+        a.academicClassId === existing.academicClassId &&
+        (!a.classSectionId || !existing.classSectionId || a.classSectionId === existing.classSectionId);
+      if (sameClassScope) {
+        conflicts.push({
+          code: "CLASS_OVERLAP",
+          message: `Overlapping examination with an existing published schedule on ${a.examDateIso} for the same class/section cohort`,
+          entryAIndex: i,
+          conflictingScheduleId: existing.id,
+        });
+      }
+      if (a.examinationRoomId && existing.examinationRoomId && a.examinationRoomId === existing.examinationRoomId) {
+        conflicts.push({
+          code: "ROOM_OVERLAP",
+          message: `Examination hall is already booked by a published schedule on ${a.examDateIso}`,
+          entryAIndex: i,
+          conflictingScheduleId: existing.id,
+        });
+      }
+    }
   }
 
   return { valid: conflicts.length === 0, conflicts };
@@ -138,6 +178,8 @@ export interface AutoScheduleSolverInput {
   availableDates: readonly string[];
   dailySlots: ReadonlyArray<{ sessionSlot: string; startMinute: number; endMinute: number }>;
   rooms: readonly RoomCapacityInfo[];
+  examStartDateIso?: string;
+  examEndDateIso?: string;
   holidayDateIsos?: ReadonlySet<string>;
 }
 
@@ -152,13 +194,18 @@ export function solveExaminationSchedule(input: AutoScheduleSolverInput): {
   diagnostics: string[];
 } {
   const holidays = input.holidayDateIsos ?? new Set<string>();
-  const validDates = input.availableDates.filter((d) => !holidays.has(d)).sort();
+  const validDates = input.availableDates
+    .filter(
+      (dateIso) =>
+        !holidays.has(dateIso) &&
+        (!input.examStartDateIso || dateIso >= input.examStartDateIso) &&
+        (!input.examEndDateIso || dateIso <= input.examEndDateIso),
+    )
+    .sort();
   const sortedRooms = [...input.rooms].sort((a, b) => a.examCapacity - b.examCapacity);
   const subjects = [...input.subjectsToSchedule].sort((a, b) => b.candidateCount - a.candidateCount);
 
   const scheduled: ExamSlotCandidate[] = [];
-  const usedClassSlot = new Set<string>();
-  const usedRoomSlot = new Set<string>();
   const classDayLoad = new Map<string, number>();
   const unscheduledSubjectIds: string[] = [];
   const diagnostics: string[] = [];
@@ -174,18 +221,22 @@ export function solveExaminationSchedule(input: AutoScheduleSolverInput): {
       if (placed) break;
       for (const slot of input.dailySlots) {
         if (slot.endMinute - slot.startMinute < subj.durationMinutes) continue;
-        const cKey = `${subj.academicClassId}:${subj.classSectionId ?? "*"}:${dateIso}:${slot.startMinute}`;
-        if (usedClassSlot.has(cKey)) continue;
+        const endMinute = slot.startMinute + subj.durationMinutes;
+        const conflictsWithScheduled = (roomId: string) => scheduled.some((entry) => {
+          if (entry.examDateIso !== dateIso || !intervalsOverlap(slot.startMinute, endMinute, entry.startMinute, entry.endMinute)) {
+            return false;
+          }
+          const sameClassScope =
+            entry.academicClassId === subj.academicClassId &&
+            (!entry.classSectionId || !subj.classSectionId || entry.classSectionId === subj.classSectionId);
+          return sameClassScope || entry.examinationRoomId === roomId;
+        });
 
         const room = sortedRooms.find(
-          (r) =>
-            r.examCapacity >= subj.candidateCount &&
-            !usedRoomSlot.has(`${r.roomId}:${dateIso}:${slot.startMinute}`),
+          (r) => r.examCapacity >= subj.candidateCount && !conflictsWithScheduled(r.roomId),
         );
         if (!room) continue;
 
-        usedClassSlot.add(cKey);
-        usedRoomSlot.add(`${room.roomId}:${dateIso}:${slot.startMinute}`);
         classDayLoad.set(`${subj.academicClassId}:${dateIso}`, (classDayLoad.get(`${subj.academicClassId}:${dateIso}`) ?? 0) + 1);
         scheduled.push({
           examinationSubjectId: subj.examinationSubjectId,
@@ -195,7 +246,7 @@ export function solveExaminationSchedule(input: AutoScheduleSolverInput): {
           examinationRoomId: room.roomId,
           examDateIso: dateIso,
           startMinute: slot.startMinute,
-          endMinute: slot.startMinute + subj.durationMinutes,
+          endMinute,
           candidateCount: subj.candidateCount,
         });
         placed = true;

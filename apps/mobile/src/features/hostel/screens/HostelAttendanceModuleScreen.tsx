@@ -28,6 +28,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import {
   invalidateHostelQueries,
   useHostelDerived,
+  useHostelEndpointMutation,
   useHostelMutation,
   useHostelWorkspace,
 } from "../hostel-api";
@@ -46,7 +47,6 @@ const SESSION_OPTIONS = [
   "EVENING",
   "NIGHT",
   "STUDY",
-  "MESS",
   "SPECIAL",
 ] as const;
 
@@ -86,7 +86,7 @@ export function HostelAttendanceModuleScreen({
 
   const attendanceMut = useHostelMutation("/api/v1/school/hostel/workspace/attendance");
   const recordMut = useHostelMutation("/api/v1/school/hostel/workspace");
-  const passMut = useHostelMutation("/api/v1/school/hostel/gate-passes");
+  const endpointMut = useHostelEndpointMutation();
 
   const effectiveStatus = (allocationId: string) =>
     draftStatuses[allocationId] ??
@@ -323,8 +323,11 @@ export function HostelAttendanceModuleScreen({
                               compact
                               label={strings.tr("Returned", "वापसी दर्ज")}
                               onPress={() =>
-                                passMut.mutate(
-                                  { action: "RETURN", id: pass.id },
+                                endpointMut.mutate(
+                                  {
+                                    path: `/api/v1/school/hostel/gate-passes/${pass.id}/return`,
+                                    skipIdempotencyKey: true,
+                                  },
                                   {
                                     onSuccess: () =>
                                       setToast({ msg: strings.tr("Student return recorded.", "वापसी दर्ज की गई।"), tone: "success" }),
@@ -369,8 +372,9 @@ export function HostelAttendanceModuleScreen({
                                 studentId: res.allocation.studentId,
                                 allocationId: res.allocation.id,
                                 roomId: res.allocation.roomId,
-                                kind: "ATTENDANCE_EXCEPTION",
+                                kind: "EXCEPTION",
                                 title: `Unresolved attendance follow-up for ${res.fullName}`,
+                                description: `Session ${session} on ${date} lacked confirmation for ${res.fullName}`,
                                 priority: "HIGH",
                               },
                               {
@@ -527,10 +531,10 @@ export function HostelAttendanceModuleScreen({
                           <StudentPresenceBadge presence={res.presence} />
                         </View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                          {["PRESENT", "ABSENT", "ON_LEAVE", "OUTPASS_ACTIVE", "VERIFICATION_PENDING"].map((st) => (
+                          {(["PRESENT", "ABSENT", "ON_LEAVE", "OUTPASS_ACTIVE", "UNKNOWN"] as const).map((st) => (
                             <FilterChip
                               key={st}
-                              label={st.replace(/_/g, " ")}
+                              label={st === "UNKNOWN" ? strings.tr("Pending verify", "सत्यापन बाकी") : st.replace(/_/g, " ")}
                               selected={chosen === st}
                               onPress={() =>
                                 setDraftStatuses((prev) => ({

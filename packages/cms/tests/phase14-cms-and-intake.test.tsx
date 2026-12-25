@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getAdmissionIntakeAvailability,
   allPhase14PageTypes,
   assertHoneypotEmpty,
   assertSafeAdmissionFormFields,
@@ -67,8 +68,15 @@ describe("Phase 14 CMS Lifecycle, Policies & 26 Page Registry", () => {
     ).toEqual({ allowed: true });
 
     expect(isContentEligibleForPublicSnapshot({ status: "APPROVED", archivedAt: null })).toBe(true);
-    expect(isContentEligibleForPublicSnapshot({ status: "IN_REVIEW", archivedAt: null })).toBe(false);
-    expect(isContentEligibleForPublicSnapshot({ status: "APPROVED", archivedAt: "2026-12-01T00:00:00Z" })).toBe(false);
+    expect(isContentEligibleForPublicSnapshot({ status: "IN_REVIEW", archivedAt: null })).toBe(
+      false,
+    );
+    expect(
+      isContentEligibleForPublicSnapshot({
+        status: "APPROVED",
+        archivedAt: "2026-12-01T00:00:00Z",
+      }),
+    ).toBe(false);
   });
 
   it("supports all 26 canonical public page types, nested collection routes, and localized fallback", () => {
@@ -110,7 +118,8 @@ describe("Phase 14 CMS Lifecycle, Policies & 26 Page Registry", () => {
   });
 
   it("strips unsafe scripts, inline handlers, and javascript hrefs from rich text documents", () => {
-    const dirty = "## Annual Notice\n\nWelcome <script>alert('xss')</script><img onerror=\"hack()\" src=x> parents.";
+    const dirty =
+      "## Annual Notice\n\nWelcome <script>alert('xss')</script><img onerror=\"hack()\" src=x> parents.";
     const cleaned = stripUnsafeHtmlMarkup(dirty);
     expect(cleaned).not.toContain("<script");
     expect(cleaned).not.toContain("onerror");
@@ -146,7 +155,11 @@ describe("Phase 14 CMS Lifecycle, Policies & 26 Page Registry", () => {
 
 describe("Phase 14 Public Form Security, CSV Defense & Application Handoff", () => {
   it("blocks restricted sensitive identity keys, honeypots, and excessive rate bursts", () => {
-    const sensitive = assertSafeAdmissionFormFields(["guardianOccupation", "aadhaarNumber", "bankAccountNumber"]);
+    const sensitive = assertSafeAdmissionFormFields([
+      "guardianOccupation",
+      "aadhaarNumber",
+      "bankAccountNumber",
+    ]);
     expect(sensitive.safe).toBe(false);
     expect(sensitive.blockedKeys).toEqual(["aadhaarNumber", "bankAccountNumber"]);
 
@@ -190,7 +203,7 @@ describe("Phase 14 Public Form Security, CSV Defense & Application Handoff", () 
     expect(resolveAllowlistedVideoEmbed("https://evil.example/iframe.html").allowed).toBe(false);
     expect(resolveAllowlistedVideoEmbed("http://youtube.com/watch?v=123456").allowed).toBe(false);
 
-    expect(escapeCsvCell("=CMD('calc')")).toBe('"\'=CMD(\'calc\')"');
+    expect(escapeCsvCell("=CMD('calc')")).toBe("\"'=CMD('calc')\"");
     expect(escapeCsvCell("+SUM(A1:A2)")).toBe('"\'+SUM(A1:A2)"');
 
     const imported = parseCsvRowsForImport(
@@ -295,18 +308,81 @@ describe("Phase 14 Worker Queue & Interactive UI Components", () => {
   });
 
   it("navigates AdmissionApplicationWizard through student, guardian, address, previous education, documents & review steps", () => {
-    render(<AdmissionApplicationWizard schoolName="Sunrise Public School" />);
+    render(
+      <AdmissionApplicationWizard
+        schoolName="Sunrise Public School"
+        academicSession="2026-2027"
+        availableClasses={["Grade 1", "Grade 2"]}
+      />,
+    );
     expect(screen.getByText(/Step 1 of 6/i)).toBeTruthy();
     expect(screen.getByText(/Student Full Name \*/i)).toBeTruthy();
 
+    fireEvent.change(screen.getByLabelText(/Student Full Name/i), {
+      target: { value: "Aanya Sharma" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
     expect(screen.getByText(/Step 2 of 6/i)).toBeTruthy();
     expect(screen.getByText(/Parent \/ Guardian Name \*/i)).toBeTruthy();
 
+    fireEvent.change(screen.getByLabelText(/Parent \/ Guardian Name/i), {
+      target: { value: "Ravi Sharma" },
+    });
+    fireEvent.change(screen.getByLabelText(/Relationship to Student/i), {
+      target: { value: "Father" },
+    });
+    fireEvent.change(screen.getByLabelText(/Contact Number/i), { target: { value: "9876543210" } });
     fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
     expect(screen.getByText(/Step 3 of 6/i)).toBeTruthy();
 
+    fireEvent.change(screen.getByLabelText(/Residential Street Address/i), {
+      target: { value: "12 School Road" },
+    });
+    fireEvent.change(screen.getByLabelText(/^City/i), { target: { value: "Delhi" } });
+    fireEvent.change(screen.getByLabelText(/State \/ Province/i), { target: { value: "Delhi" } });
+    fireEvent.change(screen.getByLabelText(/Postal Code/i), { target: { value: "110001" } });
+    fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
+    expect(screen.getByText(/Step 4 of 6/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
+    expect(screen.getByText(/Step 5 of 6/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
+    expect(screen.getByText(/Step 6 of 6/i)).toBeTruthy();
+
     fireEvent.click(screen.getByRole("button", { name: /Previous/i }));
-    expect(screen.getByText(/Step 2 of 6/i)).toBeTruthy();
+    expect(screen.getByText(/Step 5 of 6/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Previous/i }));
+    expect(screen.getByText(/Step 4 of 6/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Previous/i }));
+    expect(screen.getByText(/Step 3 of 6/i)).toBeTruthy();
+  });
+
+  it("blocks invalid admission steps and respects the configured school-timezone window and class list", () => {
+    render(
+      <AdmissionApplicationWizard
+        schoolName="Sunrise Public School"
+        academicSession="2026-2027"
+        availableClasses={["Grade 1"]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
+    expect(screen.getByText(/Enter the student's full name/i)).toBeTruthy();
+    expect(screen.getByText(/Step 1 of 6/i)).toBeTruthy();
+
+    const config = {
+      isOpen: true,
+      opensOn: "2026-04-01",
+      closesOn: "2026-04-30",
+      availableClasses: ["Grade 1"],
+    };
+    expect(getAdmissionIntakeAvailability(config, "2026-03-31")).toBe("NOT_YET_OPEN");
+    expect(getAdmissionIntakeAvailability(config, "2026-04-30", "Grade 1")).toBe("AVAILABLE");
+    expect(getAdmissionIntakeAvailability(config, "2026-05-01", "Grade 1")).toBe("DEADLINE_PASSED");
+    expect(getAdmissionIntakeAvailability(config, "2026-04-15", "Grade 2")).toBe(
+      "CLASS_UNAVAILABLE",
+    );
+    expect(getAdmissionIntakeAvailability({ ...config, isOpen: false }, "2026-04-15")).toBe(
+      "CLOSED",
+    );
   });
 });

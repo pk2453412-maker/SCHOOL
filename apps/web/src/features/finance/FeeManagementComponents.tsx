@@ -903,3 +903,223 @@ export function OutstandingFeeTable({
     </div>
   );
 }
+
+interface DeskLedgerPayload {
+  currency: string;
+  student: { id: string; admissionNumber: string; name: string; className: string; branchName: string };
+  totals: {
+    totalInvoicedMinor: string;
+    totalCollectedMinor: string;
+    availableCreditMinor: string;
+    totalOutstandingMinor: string;
+    totalOverdueMinor: string;
+  };
+  ledger: {
+    rows: Array<{
+      dateIso: string;
+      reference: string;
+      description: string;
+      chargeMinor: string;
+      paymentMinor: string;
+      creditMinor: string;
+      adjustmentMinor: string;
+      runningBalanceMinor: string;
+    }>;
+  };
+  invoices: Array<{ id: string; invoiceNumber: string; outstandingMinor: string; derivedStatus: string }>;
+  payments: Array<{
+    id: string;
+    amountMinor: string;
+    method: string;
+    status: string;
+    reference?: string | null;
+    receipt?: { id: string; receiptNumber: string; cancelledAt?: string | null } | null;
+  }>;
+}
+
+export function FeeCollectionDesk({
+  defaultBranchId = "",
+  currency = "INR",
+  canCollect = true,
+  canVerify = true,
+}: {
+  defaultBranchId?: string;
+  currency?: string;
+  canCollect?: boolean;
+  canVerify?: boolean;
+}) {
+  const [search, setSearch] = useState("");
+  const [students, setStudents] = useState<Array<{ id: string; preferredDisplayName?: string; displayName?: string; admissionNumber?: string; currentBranchId?: string | null }>>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [ledger, setLedger] = useState<DeskLedgerPayload | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function runSearch() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/school/students?search=${encodeURIComponent(search.trim())}&page=1&pageSize=12`);
+      const json = (await res.json()) as { data?: { items?: typeof students; students?: typeof students }; error?: { message?: string } };
+      if (!res.ok) throw new Error(json.error?.message ?? "Student lookup failed");
+      setStudents(json.data?.items ?? json.data?.students ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Student search failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadLedger(studentId: string) {
+    setSelectedStudentId(studentId);
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/school/fees/students/${encodeURIComponent(studentId)}/ledger`);
+      const json = (await res.json()) as { data?: DeskLedgerPayload; error?: { message?: string } };
+      if (!res.ok || !json.data) throw new Error(json.error?.message ?? "Unable to load student fee ledger");
+      setLedger(json.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load ledger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyPayment(paymentId: string, chequeStatus?: "CLEARED") {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/v1/school/fees/payments/${encodeURIComponent(paymentId)}/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(chequeStatus ? { chequeStatus } : {}),
+      });
+      const json = (await res.json()) as { error?: { message?: string } };
+      if (!res.ok) throw new Error(json.error?.message ?? "Verification failed");
+      setNotice("Payment verified and official receipt issued.");
+      if (selectedStudentId) await loadLedger(selectedStudentId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Verification failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const selectedStudent = students.find((s) => s.id === selectedStudentId);
+  const unpaid = (ledger?.invoices ?? []).filter((i) => BigInt(i.outstandingMinor || "0") > 0n);
+
+  return (
+    <div className="space-y-4">
+      <Card className="border-border">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">Cashier Student Fee Lookup &amp; Collection</CardTitle>
+            <p className="text-xs text-muted-foreground">Search by name or admission number to collect fees, verify UTR/cheques, or reprint PDF receipts.</p>
+          </div>
+          {ledger && canCollect ? (
+            <Button size="sm" onClick={() => setDialogOpen(true)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> Collect Payment
+            </Button>
+          ) : null}
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {error ? <InlineAlert variant="destructive" title="Cashier error">{error}</InlineAlert> : null}
+          {notice ? <InlineAlert variant="success" title="Updated">{notice}</InlineAlert> : null}
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="min-w-56 flex-1"
+              placeholder="Search student name or admission #"
+              aria-label="Search student fee account"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void runSearch()}>
+              <Search className="mr-1.5 h-3.5 w-3.5" /> Search Student
+            </Button>
+          </div>
+          {students.length > 0 ? (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {students.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => void loadLedger(st.id)}
+                  className={`rounded-lg border p-2.5 text-left text-xs transition-colors ${
+                    st.id === selectedStudentId ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                  }`}
+                >
+                  <p className="font-semibold text-foreground">{st.preferredDisplayName ?? st.displayName ?? "Student"}</p>
+                  <p className="font-mono text-muted-foreground">{st.admissionNumber ?? st.id.slice(0, 8)}</p>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {ledger ? (
+        <>
+          <StudentFeeLedger
+            student={ledger.student}
+            totals={ledger.totals}
+            rows={ledger.ledger?.rows ?? []}
+            currency={ledger.currency || currency}
+          />
+          {ledger.payments.length > 0 ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              {ledger.payments.map((pay) =>
+                pay.receipt ? (
+                  <ReceiptPreview
+                    key={pay.id}
+                    receiptId={pay.receipt.id}
+                    receiptNumber={pay.receipt.receiptNumber}
+                    studentName={ledger.student.name}
+                    amountMinor={pay.amountMinor}
+                    method={pay.method}
+                    cancelled={Boolean(pay.receipt.cancelledAt)}
+                    currency={ledger.currency || currency}
+                  />
+                ) : (
+                  <Card key={pay.id} className="border-border p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-semibold">{pay.method} • {pay.status}</p>
+                        <p className="text-xs text-muted-foreground">{pay.reference ?? "Awaiting clearance"}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-bold">{formatMinorString(pay.amountMinor, ledger.currency || currency)}</span>
+                        {pay.status === "PENDING_VERIFICATION" && canVerify ? (
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void verifyPayment(pay.id, pay.method === "CHEQUE" ? "CLEARED" : undefined)}
+                          >
+                            Verify &amp; Issue Receipt
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </Card>
+                ),
+              )}
+            </div>
+          ) : null}
+          <FeeCollectionDialog
+            open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            studentId={ledger.student.id}
+            studentName={ledger.student.name}
+            branchId={selectedStudent?.currentBranchId || defaultBranchId}
+            unpaidInvoices={unpaid}
+            currency={ledger.currency || currency}
+            onCollected={() => void loadLedger(ledger.student.id)}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}

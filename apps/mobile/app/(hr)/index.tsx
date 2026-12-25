@@ -30,6 +30,7 @@ import {
 } from "@/design-system";
 import { WorkspaceSwitcher } from "@/components/navigation/workspace-bars";
 import {
+  getIsoCalendarDateInTimeZone,
   useHrAttendanceDashboard,
   useHrReports,
 } from "@/features/hr/hr-api";
@@ -46,7 +47,7 @@ export default function HrHomeScreen() {
   const activeRole = useAuthStore((s) => s.activeRole);
   const setActiveRole = useAuthStore((s) => s.setActiveRole);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getIsoCalendarDateInTimeZone(new Date(), bootstrap?.school.timezone);
   const perms = new Set(bootstrap?.capabilities.permissions ?? []);
   const canViewHr =
     perms.has("hr.reports.view") ||

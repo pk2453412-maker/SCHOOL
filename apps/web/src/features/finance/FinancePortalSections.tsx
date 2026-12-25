@@ -18,12 +18,12 @@ import {
 } from "@/server/finance/accounting.service";
 import { FinanceDashboard } from "./FinanceDashboard";
 import {
+  FeeCollectionDesk,
   FeeDiscountEditor,
   FeeInvoiceTable,
   FeeStructureEditor,
   OutstandingFeeTable,
   ScholarshipManager,
-  StudentFeeLedger,
 } from "./FeeManagementComponents";
 import {
   BankReconciliationTable,
@@ -178,11 +178,19 @@ export async function FeePortalView({ section }: { section: FeePortalSectionKey 
         />
       ) : section === "collect" || section === "receipts" ? (
         <div className="space-y-5">
-          <InlineAlert title="Accountant Fee Collection & Receipt Verification">
-            Select any student invoice via GET /api/v1/school/fees/students/:id/ledger or collect payment via POST /api/v1/school/fees/payments. Official PDF receipts and QR verification stay strictly non-editable after issuance.
-          </InlineAlert>
+          <FeeCollectionDesk
+            defaultBranchId={branchId ?? ""}
+            currency={currency}
+            canCollect={
+              workspace.context.permissions.includes("school.fees.collect") ||
+              workspace.context.permissions.includes("fees.collect")
+            }
+            canVerify={
+              workspace.context.permissions.includes("school.fees.verify_payment") ||
+              workspace.context.permissions.includes("payments.reconcile")
+            }
+          />
           {outstanding && <OutstandingFeeTable data={outstanding as never} />}
-          <StudentFeeLedger rows={[]} currency={currency} />
         </div>
       ) : section === "refunds" || section === "reminders" ? (
         <Card className="border-border">

@@ -692,4 +692,131 @@ describe("Phase 12 Hostel Warden Mobile Workspace & Security", () => {
     });
     view.unmount();
   });
+
+  it("unlocks full HOSTEL_WARDEN capabilities from real backend permission strings", () => {
+    const backendWardenGrants = [
+      "hostel.view",
+      "hostel.manage_rooms",
+      "hostel.assign_beds",
+      "hostel.manage_residents",
+      "hostel.mark_attendance",
+      "hostel.manage_operations",
+      "hostel.manage_sensitive",
+      "hostel.manage_mess",
+      "hostel.view_fees",
+      "hostel.communicate",
+      "hostel.export",
+    ];
+    const caps = createHostelCapabilities(backendWardenGrants);
+    expect(caps.canViewHostel).toBe(true);
+    expect(caps.canManageRooms).toBe(true);
+    expect(caps.canAllocate).toBe(true);
+    expect(caps.canTransfer).toBe(true);
+    expect(caps.canMarkAttendance).toBe(true);
+    expect(caps.canApproveLeave).toBe(true);
+    expect(caps.canIssueOutpass).toBe(true);
+    expect(caps.canManageVisitors).toBe(true);
+    expect(caps.canInspectMaintenance).toBe(true);
+    expect(caps.canManageInventory).toBe(false);
+    expect(caps.canManageComplaints).toBe(false);
+    expect(caps.canManageDiscipline).toBe(true);
+    expect(caps.canManageSensitive).toBe(true);
+    expect(caps.canManageEmergency).toBe(true);
+    expect(caps.canManageStaff).toBe(true);
+    expect(caps.canManageNotices).toBe(true);
+    expect(caps.canManageMess).toBe(true);
+    expect(caps.canViewFees).toBe(true);
+    expect(caps.canExportReports).toBe(true);
+  });
+
+  it("displays UNDER_MAINTENANCE beds cleanly and blocks non-ACTIVE rooms during allocation", async () => {
+    const originalBeds = [...workspaceFixture.beds];
+    const originalRooms = [...workspaceFixture.rooms];
+    workspaceFixture.rooms.push({
+      id: "40000000-0000-4000-8000-000000000099",
+      hostelId: HOSTEL_ID,
+      buildingId: BUILDING_ID,
+      floorId: FLOOR_ID,
+      roomNumber: "999",
+      buildingName: "North Wing",
+      floorName: "First Floor",
+      approvedOccupancy: 1,
+      status: "UNDER_MAINTENANCE",
+    });
+    workspaceFixture.beds.push({
+      id: "50000000-0000-4000-8000-000000000099",
+      roomId: ROOM_ID,
+      code: "B99",
+      status: "UNDER_MAINTENANCE",
+    });
+    try {
+      const roomsView = renderWithHostelProviders(<HostelRoomsRoute />);
+      await waitFor(() => {
+        expect(roomsView.container.textContent).toContain("B99");
+        expect(roomsView.container.textContent).toContain("Under maintenance");
+      });
+      roomsView.unmount();
+
+      const allocView = renderWithHostelProviders(<HostelAllocateRoute />);
+      const roomSelectTrigger = await allocView.queries.findByLabelText(/Select available room:/);
+      act(() => {
+        fireEvent.click(roomSelectTrigger);
+      });
+      await waitFor(() => {
+        expect(allocView.container.textContent).toContain("Room 101");
+      });
+      expect(allocView.container.textContent).not.toContain("Room 999");
+      allocView.unmount();
+    } finally {
+      workspaceFixture.beds.length = 0;
+      workspaceFixture.beds.push(...originalBeds);
+      workspaceFixture.rooms.length = 0;
+      workspaceFixture.rooms.push(...originalRooms);
+    }
+  });
+
+  it("submits real backend leave decision and gate-pass handover endpoints without calling removed endpoints", async () => {
+    const reqView = renderWithHostelProviders(<HostelRequestsRoute />);
+    await waitFor(() => {
+      expect(reqView.container.textContent).toContain("Jaipur");
+    });
+
+    act(() => {
+      fireEvent.click(reqView.queries.getByText("Approve"));
+    });
+    const confirmBtn = await reqView.queries.findByText("Confirm");
+    act(() => {
+      fireEvent.click(confirmBtn);
+    });
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledWith(
+        expect.stringContaining(`/api/v1/school/hostel/leave-requests/${LEAVE_ID}/decision`),
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+
+    act(() => {
+      fireEvent.click(reqView.queries.getByText(/Outpasses & Handover/));
+    });
+    await waitFor(() => {
+      expect(reqView.container.textContent).toContain("GP-9001");
+    });
+    act(() => {
+      fireEvent.click(reqView.queries.getByText("Verify & Handover"));
+    });
+    const releaseBtn = await reqView.queries.findByText("Confirm Identity & Release Student");
+    act(() => {
+      fireEvent.click(releaseBtn);
+    });
+    await waitFor(() => {
+      expect(fetchStub).toHaveBeenCalledWith(
+        expect.stringContaining(`/api/v1/school/hostel/gate-passes/${PASS_ID}/release`),
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+    expect(
+      fetchStub.mock.calls.some(([url]) => String(url).includes("/workspace/facilities") || String(url).includes("/workspace/resident")),
+    ).toBe(false);
+    reqView.unmount();
+  });
 });

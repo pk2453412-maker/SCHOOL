@@ -98,6 +98,9 @@ describe("website-builder registry, templates & demo schools", () => {
       "editorial",
     ]);
     expect(websitePageTypeRegistry.length).toBeGreaterThanOrEqual(20);
+    expect(
+      websitePageTypeRegistry.find((page) => page.type === "online-application")?.phase11Supported,
+    ).toBe(true);
   });
 
   it("validates all 20+ complete 7-page templates and 6+ fictional demo school snapshots", () => {

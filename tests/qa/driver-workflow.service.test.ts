@@ -4,6 +4,7 @@ const { tx, scope, branchAccess, runDriverTransaction } = vi.hoisted(() => ({
   tx: {
     $queryRaw: vi.fn(),
     transportTrip: { findFirst: vi.fn() },
+    transportTripStopProgress: { upsert: vi.fn() },
     employeeAccountLink: { findFirst: vi.fn() },
     driverTripRecord: { findMany: vi.fn(), create: vi.fn() },
     transportTripEvent: { findMany: vi.fn(), create: vi.fn() },
@@ -169,6 +170,18 @@ describe("assigned driver workflow service", () => {
       recordDriverTripOperation(tripId, { kind: "STOP_COMPLETED", stopped: true, stopId }),
     ).rejects.toThrow("Resolve all passengers");
   });
+  it("keeps passenger stop actions available after an active trip is marked delayed", async () => {
+    tx.transportTrip.findFirst.mockResolvedValue({
+      ...trip,
+      direction: "PICKUP",
+      status: "DELAYED",
+    });
+    tx.driverTripRecord.findMany.mockResolvedValue([departure]);
+    await expect(
+      recordDriverTripOperation(tripId, { kind: "STOP_ARRIVED", stopped: true, stopId }),
+    ).resolves.toMatchObject({ kind: "STOP_ARRIVED" });
+    expect(tx.driverTripRecord.create).toHaveBeenCalledTimes(1);
+  });
   it("requires final approval even after passenger reconciliation", async () => {
     tx.driverTripRecord.findMany.mockResolvedValue([
       departure,
@@ -197,6 +210,28 @@ describe("device location service", () => {
     await expect(shareDriverTripLocation(tripId, sample())).rejects.toThrow(
       "outside the live tracking window",
     );
+  });
+  it("does not open GPS tracking for a delayed trip that has not departed", async () => {
+    tx.transportTrip.findFirst.mockResolvedValue({
+      ...trip,
+      actualDepartAt: null,
+      status: "DELAYED",
+    });
+    await expect(shareDriverTripLocation(tripId, sample())).rejects.toThrow(
+      "outside the live tracking window",
+    );
+    expect(tx.vehicleLocationEvent.create).not.toHaveBeenCalled();
+  });
+  it("continues accepting location updates for an active delayed trip", async () => {
+    tx.transportTrip.findFirst.mockResolvedValue({ ...trip, status: "DELAYED" });
+    tx.vehicleLocationEvent.create.mockResolvedValue({
+      recordedAt: new Date(),
+      expiresAt: new Date(Date.now() + 90_000),
+    });
+    await expect(shareDriverTripLocation(tripId, sample())).resolves.toMatchObject({
+      recordedAt: expect.any(Date),
+    });
+    expect(tx.vehicleLocationEvent.create).toHaveBeenCalledTimes(1);
   });
   it("acknowledges recent duplicates without adding rows", async () => {
     const previous = { recordedAt: new Date(), expiresAt: new Date(Date.now() + 90_000) };

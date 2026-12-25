@@ -123,6 +123,7 @@ export function HostelScanner({
         allocationId: string;
         studentId?: string;
         studentName?: string;
+        displayName?: string;
         admissionNumber?: string;
         roomNumber?: string;
         bedCode?: string;
@@ -133,7 +134,11 @@ export function HostelScanner({
       );
       if (request.signal.aborted) return;
 
-      const info: ScannedResidentInfo = { ...result, code };
+      const info: ScannedResidentInfo = {
+        ...result,
+        studentName: result.studentName ?? result.displayName,
+        code,
+      };
       setLastFound(info);
       seenCodes.current.add(code);
 
@@ -150,7 +155,7 @@ export function HostelScanner({
       onResident(result.allocationId, info);
       setState("RECORDED");
       setScanHistory((h) => [
-        { code, name: result.studentName ?? result.allocationId, status: "Verified", at: new Date().toLocaleTimeString() },
+        { code, name: info.studentName ?? info.allocationId, status: "Verified", at: new Date().toLocaleTimeString() },
         ...h.slice(0, 9),
       ]);
     } catch (e) {

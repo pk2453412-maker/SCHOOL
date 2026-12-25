@@ -160,7 +160,7 @@ export function calculateStudentExaminationResult(input: {
         absentScoredZeroPolicy: Boolean(input.absentScoredZeroPolicy),
       });
       if (comp.attendanceStatus !== "ABSENT") allAbsent = false;
-      if (comp.attendanceStatus !== "EXEMPTED" && comp.attendanceStatus !== "DEFERRED") allExempt = false;
+      if (comp.attendanceStatus !== "EXEMPTED") allExempt = false;
 
       if (attInterp.excludedFromDenominator) {
         componentBreakdown.push({

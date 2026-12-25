@@ -188,7 +188,7 @@ describe("Phase 22 — Approval Gate, Scheduled/Cancelled Release, 10 Report Car
 
     const prevEnv = process.env.NODE_ENV;
     (process.env as Record<string, string>).NODE_ENV = "production";
-    await expect(DevExaminationsPlaygroundPage()).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(DevExaminationsPlaygroundPage()).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
     (process.env as Record<string, string>).NODE_ENV = prevEnv;
   });
 });

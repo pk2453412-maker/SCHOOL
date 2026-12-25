@@ -3,6 +3,7 @@ import { createIdempotencyKey, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
+import { isDriverTripLocationActive } from "./driver-location-state";
 
 export interface DriverWorkspaceTrip {
   id: string;
@@ -10,6 +11,7 @@ export interface DriverWorkspaceTrip {
   vehicleId: string;
   direction: "PICKUP" | "DROP" | string;
   status: string;
+  actualDepartAt?: string | null;
   tripDate: string;
   scheduledDepartAt: string;
 }
@@ -292,7 +294,27 @@ export function useDriverWorkspaceQuery() {
 }
 
 export function hasActiveDriverTrip(data: DriverWorkspaceData | undefined): boolean {
-  return Boolean(data?.trips.some((t) => t.status === "IN_PROGRESS" || t.status === "DELAYED"));
+  return Boolean(
+    data?.trips.some((trip) => isDriverTripLocationActive(trip.status, trip.actualDepartAt)),
+  );
+}
+
+export function selectDriverTripAllocations(
+  allocations: DriverWorkspaceData["allocations"],
+  trip: Pick<DriverWorkspaceTrip, "routeId" | "direction" | "tripDate"> | null | undefined,
+) {
+  if (!trip) return [];
+  const tripDate = trip.tripDate.slice(0, 10);
+  return allocations.filter((allocation) => {
+    const effectiveFrom = allocation.effectiveFrom.slice(0, 10);
+    const effectiveUntil = allocation.effectiveUntil?.slice(0, 10);
+    return (
+      allocation.routeId === trip.routeId &&
+      effectiveFrom <= tripDate &&
+      (!effectiveUntil || effectiveUntil >= tripDate) &&
+      (allocation.serviceMode === "BOTH" || allocation.serviceMode === trip.direction)
+    );
+  });
 }
 
 export function useDriverTripDelayMutation() {
@@ -479,7 +501,10 @@ export async function dispatchDriverActionWithOfflineFallback(
     return { queuedOffline: false };
   } catch (err) {
     // Only queue offline on transport/connectivity errors, never bypass server validation 4xx rejections.
-    const status = typeof err === "object" && err !== null && "status" in err ? Number((err as { status: unknown }).status) : 0;
+    const status =
+      typeof err === "object" && err !== null && "status" in err
+        ? Number((err as { status: unknown }).status)
+        : 0;
     if (status === 0 && schoolId && userId) {
       useOfflineQueueStore.getState().upsertDraftOperation({
         schoolId,
@@ -684,7 +709,8 @@ export function useDriverSafetyTrainingQuery() {
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   return useQuery<DriverSafetyTrainingResponse>({
     queryKey: ["driver-safety-training", schoolId, epoch],
-    queryFn: () => mobileApi.get<DriverSafetyTrainingResponse>(MOBILE_ENDPOINTS.driverSafetyTraining),
+    queryFn: () =>
+      mobileApi.get<DriverSafetyTrainingResponse>(MOBILE_ENDPOINTS.driverSafetyTraining),
     enabled: Boolean(schoolId),
   });
 }
@@ -694,7 +720,11 @@ export function useAcknowledgeDriverSafetyMutation() {
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id ?? null);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   return useMutation({
-    mutationFn: (input: { guidelineVersion: string; acknowledgedRuleIds: string[]; notes?: string }) =>
+    mutationFn: (input: {
+      guidelineVersion: string;
+      acknowledgedRuleIds: string[];
+      notes?: string;
+    }) =>
       mobileApi.post(MOBILE_ENDPOINTS.driverSafetyTraining, {
         ...input,
         idempotencyKey: createIdempotencyKey("drv_safety"),

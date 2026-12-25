@@ -51,9 +51,11 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
   const [studentId, setStudentId] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("HIGH");
   const [concernsWarden, setConcernsWarden] = useState(false);
-  const [audience, setAudience] = useState("RESIDENTS");
+  const [welfareKind, setWelfareKind] = useState<"WELFARE" | "MEDICAL">("WELFARE");
+  const [audience, setAudience] = useState<"HOSTEL" | "BUILDING" | "FLOOR" | "ROOM" | "STAFF" | "PARENTS">("HOSTEL");
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
 
   const query = useHostelWorkspace({ hostelId });
@@ -155,7 +157,7 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
                           variant="secondary"
                           label={strings.tr("Resolve", "सुलझाएँ")}
                           onPress={() =>
-                            decideMut.mutate({ id: rec.id, action: "RESOLVE" }, {
+                            decideMut.mutate({ id: rec.id, expectedVersion: rec.version, action: "RESOLVE", remarks: "Complaint resolved by hostel warden" }, {
                               onSuccess: () => setToast({ msg: strings.tr("Complaint resolved.", "शिकायत सुलझाई गई।"), tone: "success" }),
                               onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
                             })
@@ -166,7 +168,7 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
                           variant="outline"
                           label={strings.tr("Escalate", "उच्चाधिकारी को भेजें")}
                           onPress={() =>
-                            decideMut.mutate({ id: rec.id, action: "ESCALATE" }, {
+                            decideMut.mutate({ id: rec.id, expectedVersion: rec.version, action: "ESCALATE", remarks: "Escalated to school administration" }, {
                               onSuccess: () => setToast({ msg: strings.tr("Escalated to leadership.", "प्रबंधन को भेजा गया।"), tone: "success" }),
                               onError: (err) => setToast({ msg: toConciseErrorMessage(err), tone: "error" }),
                             })
@@ -272,13 +274,13 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
                             compact
                             variant="secondary"
                             label={strings.tr("Acknowledge", "स्वीकारें")}
-                            onPress={() => decideMut.mutate({ id: rec.id, action: "ACKNOWLEDGE" })}
+                            onPress={() => decideMut.mutate({ id: rec.id, expectedVersion: rec.version, action: "ACKNOWLEDGE", remarks: "Emergency acknowledged by warden" })}
                           />
                         ) : null}
                         <AppButton
                           compact
                           label={strings.tr("Resolve", "समाप्त करें")}
-                          onPress={() => decideMut.mutate({ id: rec.id, action: "RESOLVE" })}
+                          onPress={() => decideMut.mutate({ id: rec.id, expectedVersion: rec.version, action: "RESOLVE", remarks: "Emergency situation resolved" })}
                         />
                       </View>
                     ) : null}
@@ -333,7 +335,7 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
                     subtitle={rec.createdAt.slice(0, 16).replace("T", " ")}
                     trailing={
                       rec.status === "SUBMITTED" ? (
-                        <AppButton compact variant="secondary" label={strings.tr("Acknowledge", "स्वीकारें")} onPress={() => decideMut.mutate({ id: rec.id, action: "ACKNOWLEDGE" })} />
+                        <AppButton compact variant="secondary" label={strings.tr("Acknowledge", "स्वीकारें")} onPress={() => decideMut.mutate({ id: rec.id, expectedVersion: rec.version, action: "ACKNOWLEDGE", remarks: "Shift handover acknowledged" })} />
                       ) : (
                         <StatusIndicator label={rec.status} tone="success" showIcon={false} />
                       )
@@ -382,6 +384,17 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
             onSelect={setStudentId}
           />
         ) : null}
+        {sheet === "welfare" ? (
+          <SelectInput
+            label={strings.tr("Record category", "रिकॉर्ड प्रकार")}
+            value={welfareKind}
+            options={[
+              { label: strings.modules.welfare, value: "WELFARE" },
+              { label: strings.tr("Medical Assistance", "चिकित्सा सहायता"), value: "MEDICAL" },
+            ]}
+            onSelect={(v) => setWelfareKind(v as "WELFARE" | "MEDICAL")}
+          />
+        ) : null}
         {(sheet === "duty" || sheet === "handover") ? (
           <SelectInput
             label={strings.tr("Assigned hostel employee", "नियत कर्मचारी")}
@@ -395,15 +408,16 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
             label={strings.tr("Recipient audience", "प्राप्तकर्ता समूह")}
             value={audience}
             options={[
-              { label: strings.tr("Hostel residents & wardens", "सभी निवासी व वार्डन"), value: "RESIDENTS" },
+              { label: strings.tr("Hostel residents & wardens", "सभी निवासी व वार्डन"), value: "HOSTEL" },
               { label: strings.tr("Parents & guardians", "अभिभावक"), value: "PARENTS" },
               { label: strings.tr("Specific building", "विशिष्ट भवन"), value: "BUILDING" },
               { label: strings.tr("Hostel staff only", "केवल स्टाफ"), value: "STAFF" },
             ]}
-            onSelect={setAudience}
+            onSelect={(v) => setAudience(v as typeof audience)}
           />
         ) : null}
-        <TextInputField label={strings.tr("Title / Details", "शीर्षक / विवरण")} required value={title} onChangeText={setTitle} />
+        <TextInputField label={strings.tr("Title", "शीर्षक")} required value={title} onChangeText={setTitle} />
+        <TextInputField label={strings.tr("Details / Description", "विवरण")} value={description} onChangeText={setDescription} />
         {sheet === "complaint" ? (
           <FilterChip
             label={concernsWarden ? strings.tr("Concerns assigned staff (Independent Escalation)", "स्टाफ के विरुद्ध शिकायत") : strings.tr("Standard complaint", "सामान्य शिकायत")}
@@ -414,11 +428,12 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
         <AppButton
           label={strings.actions.submit}
           loading={createMut.isPending}
+          disabled={title.trim().length < 3}
           onPress={() => {
             const kindMap: Record<string, string> = {
               complaint: "COMPLAINT",
               discipline: "DISCIPLINE",
-              welfare: "WELFARE",
+              welfare: welfareKind,
               emergency: "EMERGENCY",
               duty: "DUTY",
               handover: "HANDOVER",
@@ -429,19 +444,21 @@ export function HostelOperationsPart2({ mode = "safety" }: { mode?: OpsPart2Mode
             createMut.mutate(
               {
                 hostelId: derived.activeHostelId,
-                studentId: studentId || undefined,
-                assignedUserId: assigneeId || undefined,
+                studentId: studentId || null,
+                assignedUserId: assigneeId || null,
                 kind,
                 title: title.trim(),
+                description: description.trim().length >= 3 ? description.trim() : title.trim(),
                 priority: sheet === "emergency" ? "URGENT" : priority,
                 confidential: sheet === "welfare" || concernsWarden,
                 concernsAssignedWarden: concernsWarden,
-                audience: sheet === "notice" ? audience : undefined,
+                ...(sheet === "notice" ? { data: { audience } } : {}),
               },
               {
                 onSuccess: () => {
                   setSheet(null);
                   setTitle("");
+                  setDescription("");
                   setConcernsWarden(false);
                   setToast({ msg: strings.tr("Submitted successfully.", "सफलतापूर्वक दर्ज हुआ।"), tone: "success" });
                 },

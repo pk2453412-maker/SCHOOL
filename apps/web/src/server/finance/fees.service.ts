@@ -1111,11 +1111,34 @@ export async function verifyClaimedPayment(
       await tx.$executeRaw`SELECT id FROM "fee_payments" WHERE id = ${paymentId}::uuid AND school_id = ${scope.schoolId}::uuid FOR UPDATE`;
       const payment = await tx.feePayment.findFirst({
         where: { id: paymentId, schoolId: scope.schoolId },
-        include: { allocations: { include: { invoice: true } }, student: true, receipt: true },
+        include: {
+          allocations: { include: { invoice: true } },
+          student: {
+            include: {
+              enrollments: {
+                orderBy: { enrollmentDate: "desc" },
+                take: 1,
+                include: { academicSession: true, branch: true },
+              },
+            },
+          },
+          receipt: true,
+        },
       });
       if (!payment)
         throw new FinanceServiceError("Fee payment not found.", 404, "PAYMENT_NOT_FOUND");
       assertFinanceBranchAuthorized(scope, payment.branchId);
+
+      if (payment.status === "VERIFIED" && payment.receipt) {
+        return serializeBigIntFields(payment);
+      }
+      if (["FAILED", "REVERSED", "REFUNDED", "CANCELLED"].includes(payment.status)) {
+        throw new FinanceServiceError(
+          `Cannot verify a ${payment.status.toLowerCase()} payment.`,
+          409,
+          "PAYMENT_NOT_VERIFIABLE",
+        );
+      }
 
       if (payment.method === "CHEQUE" && chequeNextStatus) {
         assertCanTransitionChequeStatus(payment.chequeStatus as "RECEIVED", chequeNextStatus);
@@ -1129,10 +1152,6 @@ export async function verifyClaimedPayment(
           }
           return serializeBigIntFields({ paymentId: payment.id, chequeStatus: chequeNextStatus });
         }
-      }
-
-      if (payment.status === "VERIFIED" && payment.receipt) {
-        return serializeBigIntFields(payment);
       }
 
       const baseline = await ensureSchoolFinanceBaselineInTx(tx, scope.schoolId, scope.currency);
@@ -1210,21 +1229,79 @@ export async function verifyClaimedPayment(
         });
       }
 
+      let totalRemainingInvoiceBalance = 0n;
       for (const alloc of payment.allocations) {
-        const invAllocSum = await tx.feePaymentAllocation.aggregate({
-          where: {
-            schoolId: scope.schoolId,
-            invoiceId: alloc.invoiceId,
-            payment: { is: { status: "VERIFIED" } },
-          },
-          _sum: { amountMinor: true },
-        });
-        const paid = invAllocSum._sum.amountMinor ?? 0n;
+        const [invAllocSum, invCreditSum] = await Promise.all([
+          tx.feePaymentAllocation.aggregate({
+            where: {
+              schoolId: scope.schoolId,
+              invoiceId: alloc.invoiceId,
+              payment: { is: { status: "VERIFIED" } },
+            },
+            _sum: { amountMinor: true },
+          }),
+          tx.creditAllocation.aggregate({
+            where: { schoolId: scope.schoolId, invoiceId: alloc.invoiceId },
+            _sum: { amountMinor: true },
+          }),
+        ]);
+        const paid = (invAllocSum._sum.amountMinor ?? 0n) + (invCreditSum._sum.amountMinor ?? 0n);
+        const remaining = alloc.invoice.totalMinor > paid ? alloc.invoice.totalMinor - paid : 0n;
+        totalRemainingInvoiceBalance += remaining;
         await tx.studentFeeInvoice.update({
           where: { id: alloc.invoiceId },
-          data: { status: paid >= alloc.invoice.totalMinor ? "PAID" : "PARTIALLY_PAID" },
+          data: { status: remaining === 0n ? "PAID" : "PARTIALLY_PAID" },
         });
       }
+
+      const school = await tx.school.findUnique({ where: { id: scope.schoolId } });
+      const snap: FeeReceiptSnapshotData = buildFeeReceiptSnapshot({
+        schoolName: school?.name ?? "Arclivo School",
+        schoolAddress: payment.student.enrollments[0]?.branch?.city ?? "School Campus",
+        branchName: payment.student.enrollments[0]?.branch?.name ?? "Main Branch",
+        receiptNumber,
+        studentName: payment.student.preferredDisplayName,
+        admissionNumber: payment.student.admissionNumber,
+        className: payment.student.enrollments[0]?.className ?? "Enrolled",
+        sectionName: payment.student.enrollments[0]?.sectionName ?? null,
+        academicSessionName: payment.student.enrollments[0]?.academicSession?.name ?? "Current Session",
+        paymentDateIso: new Date().toISOString(),
+        currency: scope.currency,
+        paymentAmountMinor: payment.amountMinor,
+        allocatedAmountMinor: allocatedMinor,
+        unappliedCreditMinor: advanceMinor > 0n ? advanceMinor : 0n,
+        remainingBalanceMinor: totalRemainingInvoiceBalance,
+        paymentMethod: payment.method as FeeReceiptSnapshotData["paymentMethod"],
+        paymentReference: payment.reference ?? receiptNumber,
+        collectorName: "Authorized Accounts Desk",
+        breakdown: payment.allocations.map((a) => ({
+          categoryCode: "FEE",
+          categoryName: a.invoice.invoiceNumber ?? "Fee Invoice",
+          amountMinor: a.amountMinor,
+        })),
+      });
+
+      const pdfBytes = await renderFeeReceiptPdfBuffer(snap, { layout: "A4" });
+      const storedPdf = await saveFinancePrivateFile({
+        tx,
+        schoolId: scope.schoolId,
+        branchId: payment.branchId,
+        actorUserId: scope.actorId,
+        bucket: "receipts",
+        originalName: `${receiptNumber}.pdf`,
+        mimeType: "application/pdf",
+        data: pdfBytes,
+      });
+
+      const qrJson = createReceiptQrPayload({
+        schoolId: scope.schoolId,
+        receiptNumber,
+        issuedAtIso: new Date().toISOString(),
+        amountFormatted: formatMinorUnits(payment.amountMinor, scope.currency),
+        cancelled: false,
+        secret: process.env.AUTH_SECRET ?? "dev-receipt-verify-secret",
+      });
+      const qrHash = createHash("sha256").update(qrJson).digest("hex");
 
       const receipt = await tx.feeReceipt.create({
         data: {
@@ -1232,11 +1309,12 @@ export async function verifyClaimedPayment(
           paymentId: payment.id,
           receiptNumber,
           snapshot: serializeBigIntFields({
-            receiptNumber,
-            admissionNumber: payment.student.admissionNumber,
-            paymentAmountMinor: payment.amountMinor,
-            method: payment.method,
+            ...snap,
+            qrPayload: qrJson,
           }) as unknown as Prisma.InputJsonValue,
+          storageKey: storedPdf.storageKey,
+          pdfFileId: storedPdf.fileAssetId,
+          verificationCodeHash: qrHash,
           issuedByUserId: scope.actorId,
         },
       });

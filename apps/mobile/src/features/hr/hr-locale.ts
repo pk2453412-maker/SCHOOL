@@ -77,6 +77,9 @@ export const HR_HINDI: Record<string, string> = {
   Retry: "पुनः प्रयास करें",
   Today: "आज",
   Prev: "पिछला",
+  Page: "पृष्ठ",
+  of: "में से",
+  "Target Branch": "लक्ष्य शाखा",
 
   // Form fields
   "Search by name, code, or email": "नाम, कोड या ईमेल से खोजें",

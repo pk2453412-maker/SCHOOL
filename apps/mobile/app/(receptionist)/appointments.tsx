@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CalendarClock, Plus } from "lucide-react-native";
 import { createIdempotencyKey, MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { formatSchoolDateTime, getSchoolDateIso, toSchoolDateTimeIso } from "@arclivo/operations/front-office";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
@@ -85,7 +86,9 @@ export default function ReceptionistAppointmentsScreen() {
 
   const appointments = useMemo(() => dashQ.data?.appointments ?? [], [dashQ.data?.appointments]);
   const hosts = useMemo(() => dashQ.data?.hosts ?? [], [dashQ.data?.hosts]);
-  const todayIso = dashQ.data?.todayIso ?? new Date().toISOString().slice(0, 10);
+  const schoolTimezone = dashQ.data?.timezone ?? bootstrap?.school.timezone ?? "UTC";
+  const todayIso = dashQ.data?.todayIso ?? getSchoolDateIso(new Date(), schoolTimezone);
+  const appointmentDateLabel = (value: string) => formatSchoolDateTime(value, schoolTimezone) ?? value;
 
   const hostOptions = useMemo(
     () => [
@@ -100,11 +103,9 @@ export default function ReceptionistAppointmentsScreen() {
   );
 
   const parsedScheduledIso = useMemo(() => {
-    const clean = dateTimeText.trim().replace(" ", "T");
-    if (!clean) return "";
-    const dt = new Date(clean);
-    return Number.isNaN(dt.getTime()) ? "" : dt.toISOString();
-  }, [dateTimeText]);
+    if (!dateTimeText.trim()) return "";
+    return toSchoolDateTimeIso(dateTimeText, schoolTimezone) ?? "";
+  }, [dateTimeText, schoolTimezone]);
 
   const conflictAppt = useMemo(
     () => findHostAppointmentConflict(appointments, hostEmployeeId || undefined, parsedScheduledIso),
@@ -114,7 +115,7 @@ export default function ReceptionistAppointmentsScreen() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return appointments.filter((a) => {
-      if (filter === "TODAY" && a.scheduledAt.slice(0, 10) !== todayIso) return false;
+      if (filter === "TODAY" && getSchoolDateIso(new Date(a.scheduledAt), schoolTimezone) !== todayIso) return false;
       if (filter === "REQUESTED" && a.status !== "REQUESTED") return false;
       if (filter === "CONFIRMED" && a.status !== "CONFIRMED") return false;
       if (filter === "COMPLETED" && a.status !== "COMPLETED") return false;
@@ -126,7 +127,7 @@ export default function ReceptionistAppointmentsScreen() {
         a.purpose.toLowerCase().includes(q)
       );
     });
-  }, [appointments, filter, todayIso, search]);
+  }, [appointments, filter, todayIso, search, schoolTimezone]);
 
   const createMut = useMutation({
     mutationFn: (payload: {
@@ -197,7 +198,7 @@ export default function ReceptionistAppointmentsScreen() {
     }
     if (conflictAppt) {
       setFormError(
-        `Host already has an appointment with ${conflictAppt.visitorName} around ${new Date(conflictAppt.scheduledAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`,
+        `Host already has an appointment with ${conflictAppt.visitorName} around ${appointmentDateLabel(conflictAppt.scheduledAt)}.`,
       );
       return;
     }
@@ -296,7 +297,7 @@ export default function ReceptionistAppointmentsScreen() {
             <ListRow
               key={appt.id}
               title={appt.visitorName}
-              subtitle={`${appt.purpose}${appt.hostName ? ` • Host: ${appt.hostName}` : ""} • ${new Date(appt.scheduledAt).toLocaleString()}`}
+              subtitle={`${appt.purpose}${appt.hostName ? ` • Host: ${appt.hostName}` : ""} • ${appointmentDateLabel(appt.scheduledAt)}`}
               leading={<CalendarClock size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
               trailing={
                 <StatusIndicator
@@ -377,7 +378,7 @@ export default function ReceptionistAppointmentsScreen() {
               </View>
               <AppText variant="micro" tone="secondary">
                 {conflictAppt.visitorName} is already booked at{" "}
-                {new Date(conflictAppt.scheduledAt).toLocaleString()}.
+                {appointmentDateLabel(conflictAppt.scheduledAt)}.
               </AppText>
             </SurfaceGroup>
           ) : null}
@@ -406,7 +407,7 @@ export default function ReceptionistAppointmentsScreen() {
               {selectedAppt.hostName ? ` • Host: ${selectedAppt.hostName}` : ""}
             </AppText>
             <AppText variant="micro" tone="secondary">
-              {new Date(selectedAppt.scheduledAt).toLocaleString()} • {selectedAppt.status}
+              {appointmentDateLabel(selectedAppt.scheduledAt)} • {selectedAppt.status}
             </AppText>
             <TextInputField
               label="Decision / Cancellation Reason"

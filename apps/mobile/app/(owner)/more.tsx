@@ -48,6 +48,12 @@ export default function OwnerMoreScreen() {
   const brandedApp = getMobilePublicEnvironment().brandedApp;
   const canSwitchWorkspace = (bootstrap?.workspaces.availableRoles.length ?? 0) > 1;
   const hasEmployeeLink = Boolean(bootstrap?.workspaces.identities.employee);
+  const perms = new Set(bootstrap?.capabilities.permissions ?? []);
+  const canViewHr = perms.has("hr.reports.view");
+  const canViewPayroll = perms.has("payroll.view") || perms.has("school.payroll.view");
+  const canViewWebsite = perms.has("school.website.view");
+  const canViewActivity = perms.has("school.activity.view") || perms.has("audit_logs.view");
+  const canViewBilling = perms.has("school.billing.view");
 
   return (
     <AppScreen header={<AppHeader title={t("More")} subtitle={bootstrap?.school.name} />}>
@@ -66,8 +72,12 @@ export default function OwnerMoreScreen() {
             {caps.canViewAdmissions ? (
               <ListRow title={t("Admissions")} leading={<UserPlus size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/admissions" as never)} />
             ) : null}
-            <ListRow title={t("Employees & HR")} leading={<Briefcase size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/hr" as never)} />
-            <ListRow title={t("Payroll")} leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/payroll" as never)} />
+            {canViewHr ? (
+              <ListRow title={t("Employees & HR")} leading={<Briefcase size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/hr" as never)} />
+            ) : null}
+            {canViewPayroll ? (
+              <ListRow title={t("Payroll")} leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/payroll" as never)} />
+            ) : null}
             {caps.canViewExams ? (
               <ListRow title={t("Examinations")} leading={<Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/examinations" as never)} />
             ) : null}
@@ -83,9 +93,15 @@ export default function OwnerMoreScreen() {
             {caps.canViewCalendar ? (
               <ListRow title={t("Calendar")} leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/calendar" as never)} />
             ) : null}
-            <ListRow title={t("School Website")} leading={<Globe size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/website" as never)} />
-            <ListRow title={t("Activity History")} leading={<Activity size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(owner)/activity" as never)} />
-            <ListRow title={t("Subscription & Plan")} leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron showDivider={false} onPress={() => router.push("/(owner)/subscription" as never)} />
+            {canViewWebsite ? (
+              <ListRow title={t("School Website")} leading={<Globe size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(leadership)/website" as never)} />
+            ) : null}
+            {canViewActivity ? (
+              <ListRow title={t("Activity History")} leading={<Activity size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(owner)/activity" as never)} />
+            ) : null}
+            {canViewBilling ? (
+              <ListRow title={t("Subscription & Plan")} leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron showDivider={false} onPress={() => router.push("/(owner)/subscription" as never)} />
+            ) : null}
           </SurfaceGroup>
         </View>
 

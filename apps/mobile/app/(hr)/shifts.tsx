@@ -18,14 +18,20 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { toConciseErrorMessage } from "@/api/session-client";
-import { useAssignHrShift, useCreateHrShift, useHrShifts } from "@/features/hr/hr-api";
+import {
+  getIsoCalendarDateInTimeZone,
+  useAssignHrShift,
+  useCreateHrShift,
+  useHrShifts,
+} from "@/features/hr/hr-api";
 import { useHrLocale } from "@/features/hr/hr-locale";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function HrShiftsScreen() {
   const { colors, spacing } = useAppTheme();
   const { t } = useHrLocale();
-  const branchId = useAuthStore((s) => s.bootstrap?.branch.currentBranch?.id ?? null);
+  const bootstrap = useAuthStore((s) => s.bootstrap);
+  const branchId = bootstrap?.branch.currentBranch?.id ?? null;
 
   const shiftsQ = useHrShifts(true);
   const createM = useCreateHrShift();
@@ -34,7 +40,9 @@ export default function HrShiftsScreen() {
   const [open, setOpen] = useState(false);
   const [assignShiftId, setAssignShiftId] = useState<string | null>(null);
   const [assignEmployeeId, setAssignEmployeeId] = useState("");
-  const [assignEffective, setAssignEffective] = useState(() => new Date().toISOString().slice(0, 10));
+  const [assignEffective, setAssignEffective] = useState(() =>
+    getIsoCalendarDateInTimeZone(new Date(), bootstrap?.school.timezone),
+  );
   const [name, setName] = useState("");
   const [startTime, setStartTime] = useState("08:30");
   const [endTime, setEndTime] = useState("15:30");

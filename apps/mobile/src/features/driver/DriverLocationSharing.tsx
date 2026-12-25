@@ -7,13 +7,13 @@ import { MobileApiError, mobileApi } from "@/api/session-client";
 import { AppButton, AppText, useAppTheme } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
+import { isDriverLocationFresh, type DriverLocationSharingState } from "./driver-location-state";
 
 const task = "arclivo-driver-trip-location";
 type Consent = { tripId: string; epoch: number; background: boolean };
-type SharingState = "off" | "waiting" | "denied" | "weak" | "unavailable" | "pending" | "sent";
 const useSharing = create<{
   consent: Consent | null;
-  state: SharingState;
+  state: DriverLocationSharingState;
   expiresAt: number;
   recordedAt: string;
 }>(() => ({ consent: null, state: "off", expiresAt: 0, recordedAt: "" }));
@@ -102,6 +102,33 @@ if (Platform.OS === "android" && !TaskManager.isTaskDefined(task)) {
 
 export function stopDriverLocation() {
   useSharing.setState({ consent: null, state: "off", expiresAt: 0, recordedAt: "" });
+  void stopNativeTracking().catch(() => {
+    useSharing.setState({ state: "unavailable" });
+  });
+}
+
+export function useDriverLocationIsLive(tripId?: string): boolean {
+  const consent = useSharing((state) => state.consent);
+  const state = useSharing((sharing) => sharing.state);
+  const expiresAt = useSharing((sharing) => sharing.expiresAt);
+  const workspaceEpoch = useAuthStore((auth) => auth.workspaceEpoch);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!tripId || consent?.tripId !== tripId) return;
+    const timer = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(timer);
+  }, [consent?.tripId, tripId]);
+
+  return isDriverLocationFresh({
+    tripId,
+    consentTripId: consent?.tripId,
+    consentEpoch: consent?.epoch,
+    workspaceEpoch,
+    state,
+    expiresAt,
+    now,
+  });
 }
 
 export function DriverLocationController() {
@@ -155,16 +182,18 @@ export function DriverLocationController() {
         const background = consent?.background && (await Location.getBackgroundPermissionsAsync());
         if (!live) return;
         if (background && background.granted) {
-          await Location.startLocationUpdatesAsync(task, {
-            accuracy: Location.Accuracy.Balanced,
-            distanceInterval: 25,
-            timeInterval: 15_000,
-            foregroundService: {
-              notificationTitle: "School trip location sharing",
-              notificationBody: "This active trip is sharing location with school transport.",
-              killServiceOnDestroy: true,
-            },
-          });
+          if (!(await Location.hasStartedLocationUpdatesAsync(task))) {
+            await Location.startLocationUpdatesAsync(task, {
+              accuracy: Location.Accuracy.Balanced,
+              distanceInterval: 25,
+              timeInterval: 15_000,
+              foregroundService: {
+                notificationTitle: "School trip location sharing",
+                notificationBody: "This active trip is sharing location with school transport.",
+                killServiceOnDestroy: true,
+              },
+            });
+          }
           if (!live) await stopNativeTracking();
           return;
         }
@@ -234,12 +263,21 @@ export function DriverLocationControls({
         useSharing.setState({ state: "denied" });
         return;
       }
-      if (background && Platform.OS === "android")
-        await Location.requestBackgroundPermissionsAsync();
+      let backgroundGranted = false;
+      if (background && Platform.OS === "android") {
+        try {
+          backgroundGranted = (await Location.requestBackgroundPermissionsAsync()).granted;
+        } catch {
+          backgroundGranted = false;
+        }
+      }
       if (useAuthStore.getState().workspaceEpoch === epoch) {
         useSharing.setState({
-          consent: { tripId, epoch, background },
-          state: "waiting",
+          consent: { tripId, epoch, background: backgroundGranted },
+          state:
+            background && Platform.OS === "android" && !backgroundGranted
+              ? "foreground-only"
+              : "waiting",
           expiresAt: 0,
           recordedAt: "",
         });
@@ -252,9 +290,13 @@ export function DriverLocationControls({
   }
 
   if (!active || !enabled) return null;
-  const status = {
+  const sharingStatus = {
     off: tr("Location sharing is off", "लोकेशन शेयरिंग बंद है"),
     waiting: tr("Waiting for location", "लोकेशन की प्रतीक्षा"),
+    "foreground-only": tr(
+      "Background permission not granted. Sharing works while the app is open.",
+      "बैकग्राउंड अनुमति नहीं मिली। ऐप खुला होने पर लोकेशन साझा होगी।",
+    ),
     denied: tr("Location permission required", "लोकेशन अनुमति आवश्यक"),
     weak: tr("GPS accuracy is too weak", "GPS सटीकता कम है"),
     unavailable: tr("Location unavailable", "लोकेशन उपलब्ध नहीं"),
@@ -267,6 +309,19 @@ export function DriverLocationControls({
         ? tr("Location shared", "लोकेशन साझा हुई")
         : tr("Location update delayed", "लोकेशन अपडेट में देरी"),
   }[state];
+  const foregroundOnly =
+    ownTrip &&
+    Platform.OS === "android" &&
+    !consent?.background &&
+    state !== "foreground-only" &&
+    state !== "denied" &&
+    state !== "unavailable";
+  const status = foregroundOnly
+    ? `${tr(
+        "Foreground only: sharing pauses when the app is not open.",
+        "केवल ऐप खुला होने पर: ऐप बंद या बैकग्राउंड में जाने पर लोकेशन रुक जाएगी।",
+      )} · ${sharingStatus}`
+    : sharingStatus;
 
   return (
     <View style={{ gap: spacing.xs }}>

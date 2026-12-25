@@ -263,7 +263,14 @@ export const createTransportVehicleExtendedSchema = z.object({
   approvedStudentCapacity: z.number().int().min(1).max(120).optional().nullable(),
   fuelType: z.enum(["DIESEL", "PETROL", "CNG", "ELECTRIC", "OTHER"]).default("DIESEL"),
   odometerKm: z.number().int().min(0).max(5_000_000).default(0),
-  gpsDeviceRef: z.string().trim().max(100).optional().nullable(),
+  gpsDeviceRef: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .refine((value) => !value.startsWith("driver-trip:"), "This device reference is reserved for driver phone tracking.")
+    .optional()
+    .nullable(),
   purchaseDate: z.string().date().optional().nullable(),
   photoFileAssetId: z.string().uuid().optional().nullable(),
   assignedDriverEmployeeId: z.string().uuid().optional().nullable(),

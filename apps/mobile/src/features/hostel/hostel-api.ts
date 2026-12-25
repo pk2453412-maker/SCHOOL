@@ -56,23 +56,25 @@ export function createHostelCapabilities(permissions: string[] | undefined): Hos
   return {
     canViewHostel: perms.has("hostel.view"),
     canManageRooms: perms.has("hostel.manage_rooms"),
-    canAllocate: perms.has("hostel.allocate"),
-    canTransfer: perms.has("hostel.transfer"),
+    canAllocate: perms.has("hostel.assign_beds") || perms.has("hostel.allocate"),
+    canTransfer: perms.has("hostel.assign_beds") || perms.has("hostel.transfer"),
     canMarkAttendance: perms.has("hostel.mark_attendance"),
-    canApproveLeave: perms.has("hostel.approve_leave"),
-    canIssueOutpass: perms.has("hostel.issue_outpass"),
-    canManageVisitors: perms.has("hostel.manage_visitors"),
+    canApproveLeave: perms.has("hostel.manage_residents") || perms.has("hostel.approve_leave"),
+    canIssueOutpass: perms.has("hostel.manage_residents") || perms.has("hostel.issue_outpass"),
+    canManageVisitors: perms.has("hostel.manage_residents") || perms.has("hostel.manage_visitors"),
     canManageMess: perms.has("hostel.manage_mess"),
     canViewFees: perms.has("hostel.view_fees"),
-    canInspectMaintenance: perms.has("hostel.inspect_and_maintain"),
+    canInspectMaintenance:
+      perms.has("hostel.manage_operations") || perms.has("hostel.inspect_and_maintain"),
     canManageInventory: perms.has("hostel.manage_inventory"),
     canManageComplaints: perms.has("hostel.manage_complaints"),
-    canManageDiscipline: perms.has("hostel.manage_discipline"),
+    canManageDiscipline:
+      perms.has("hostel.manage_sensitive") || perms.has("hostel.manage_discipline"),
     canManageSensitive: perms.has("hostel.manage_sensitive"),
-    canManageEmergency: perms.has("hostel.manage_emergency"),
-    canManageStaff: perms.has("hostel.manage_staff"),
-    canManageNotices: perms.has("hostel.manage_notices"),
-    canViewReports: perms.has("hostel.view_reports"),
+    canManageEmergency: perms.has("hostel.manage_residents") || perms.has("hostel.manage_emergency"),
+    canManageStaff: perms.has("hostel.manage_operations") || perms.has("hostel.manage_staff"),
+    canManageNotices: perms.has("hostel.communicate") || perms.has("hostel.manage_notices"),
+    canViewReports: perms.has("hostel.view_reports") || perms.has("hostel.export"),
     canExportReports: perms.has("hostel.export"),
   };
 }
@@ -183,6 +185,27 @@ export function useHostelMutation<TResponse = unknown>(
       return method === "PATCH"
         ? mobileApi.patch<TResponse>(path, withKey)
         : mobileApi.post<TResponse>(path, withKey);
+    },
+    onSuccess: () => invalidateHostelQueries(qc),
+  });
+}
+
+export function useHostelEndpointMutation<TResponse = unknown>() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (req: {
+      path: string;
+      method?: "POST" | "PATCH";
+      payload?: Record<string, unknown>;
+      skipIdempotencyKey?: boolean;
+    }) => {
+      const body = req.payload ?? {};
+      const finalBody = req.skipIdempotencyKey || body.idempotencyKey
+        ? body
+        : { ...body, idempotencyKey: createIdempotencyKey("hostel") };
+      return req.method === "PATCH"
+        ? mobileApi.patch<TResponse>(req.path, finalBody)
+        : mobileApi.post<TResponse>(req.path, finalBody);
     },
     onSuccess: () => invalidateHostelQueries(qc),
   });

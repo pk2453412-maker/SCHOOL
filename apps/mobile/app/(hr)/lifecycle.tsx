@@ -15,11 +15,13 @@ import {
 } from "@/design-system";
 import { toConciseErrorMessage } from "@/api/session-client";
 import {
+  getIsoCalendarDateInTimeZone,
   useHrMetadata,
   useInitiateEmployeeSeparation,
   useTransferEmployee,
 } from "@/features/hr/hr-api";
 import { useHrLocale } from "@/features/hr/hr-locale";
+import { useAuthStore } from "@/stores/auth.store";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TRANSFER_KINDS = ["DEPARTMENT_TRANSFER", "PROMOTION", "BRANCH_TRANSFER"] as const;
@@ -30,15 +32,19 @@ export default function HrLifecycleScreen() {
   const router = useRouter();
   const { spacing } = useAppTheme();
   const { t } = useHrLocale();
+  const bootstrap = useAuthStore((s) => s.bootstrap);
 
   const metaQ = useHrMetadata(true);
   const transferM = useTransferEmployee();
   const separationM = useInitiateEmployeeSeparation();
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const timezone = bootstrap?.school.timezone;
+  const authorizedBranches = bootstrap?.branch.authorizedBranches ?? [];
+  const todayIso = getIsoCalendarDateInTimeZone(new Date(), timezone);
   const [mode, setMode] = useState<"TRANSFER" | "SEPARATION">("TRANSFER");
   const [employeeId, setEmployeeId] = useState(params.employeeId ?? "");
   const [actionKind, setActionKind] = useState<(typeof TRANSFER_KINDS)[number]>("DEPARTMENT_TRANSFER");
+  const [toBranchId, setToBranchId] = useState("");
   const [toDepartmentId, setToDepartmentId] = useState("");
   const [toDesignationId, setToDesignationId] = useState("");
   const [sepType, setSepType] = useState<(typeof SEP_TYPES)[number]>("RESIGNATION");
@@ -60,10 +66,15 @@ export default function HrLifecycleScreen() {
       return;
     }
     if (mode === "TRANSFER") {
+      if (actionKind === "BRANCH_TRANSFER" && !toBranchId) {
+        setNotice({ text: "Select a target branch.", tone: "error" });
+        return;
+      }
       transferM.mutate(
         {
           employeeId: employeeId.trim(),
           actionKind,
+          toBranchId: actionKind === "BRANCH_TRANSFER" ? toBranchId : null,
           toDepartmentId: toDepartmentId || null,
           toDesignationId: toDesignationId || null,
           effectiveDate: effectiveDate.trim(),
@@ -130,10 +141,36 @@ export default function HrLifecycleScreen() {
                     key={k}
                     label={k.replace(/_/g, " ")}
                     selected={actionKind === k}
-                    onPress={() => setActionKind(k)}
+                    onPress={() => {
+                      setActionKind(k);
+                      setNotice(null);
+                    }}
                   />
                 ))}
               </View>
+
+              {actionKind === "BRANCH_TRANSFER" ? (
+                <View style={{ gap: spacing.xs }}>
+                  <AppText variant="micro" tone="secondary">
+                    {t("Target Branch")}
+                  </AppText>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                    {authorizedBranches.map((branch) => (
+                      <FilterChip
+                        key={branch.id}
+                        label={branch.name}
+                        selected={toBranchId === branch.id}
+                        onPress={() => setToBranchId(branch.id)}
+                      />
+                    ))}
+                  </View>
+                  {authorizedBranches.length === 0 ? (
+                    <AppText variant="micro" tone="secondary">
+                      No authorized target branches are available.
+                    </AppText>
+                  ) : null}
+                </View>
+              ) : null}
 
               {departments.length > 0 ? (
                 <View style={{ gap: spacing.xs }}>

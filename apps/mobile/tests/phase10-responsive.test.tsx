@@ -9,6 +9,7 @@ import { AppThemeProvider } from "@/theme/ThemeProvider";
 import { useAuthStore } from "@/stores/auth.store";
 import {
   TransportInteractiveMap,
+  resolveTransportVehicleMarkerColor,
   type LiveVehicleMapItem,
 } from "@/features/transport-manager/TransportInteractiveMap";
 import {
@@ -255,6 +256,18 @@ describe("Phase 10 Responsive & Visual Matrix Across All 12 Widths", () => {
     expect(view.container.querySelector("svg")).not.toBeNull();
     expect(view.container.textContent).toContain("BUS-01");
     expect(view.container.textContent).toContain("BUS-02");
+  });
+
+  it("does not color an in-progress vehicle as live when its GPS location is offline", () => {
+    const liveVehicle = SAMPLE_VEHICLES[0]!;
+    expect(resolveTransportVehicleMarkerColor(liveVehicle)).toBe("#16A34A");
+    expect(
+      resolveTransportVehicleMarkerColor({
+        ...liveVehicle,
+        freshnessState: "GPS_OFFLINE",
+        providerStatus: "OFFLINE",
+      }),
+    ).toBe("#64748B");
   });
 
   it.each(REQUIRED_12_WIDTHS)("renders Transport Home & Offline Banner cleanly at width %ipx", (width) => {

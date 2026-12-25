@@ -568,11 +568,18 @@ export async function getHostelWorkspace(raw: unknown) {
       else pendingAttendance += 1;
     }
 
+    const canManageSensitive = permissions.includes("hostel.manage_sensitive");
     const openRecords = await tx.hostelWorkspaceRecord.findMany({
       where: {
         schoolId: s.schoolId,
         hostelId: { in: hostelIds },
         status: { notIn: ["CLOSED", "COMPLETED", "RESOLVED", "REJECTED", "CLEARED", "CHECKED_OUT", "RETURNED"] },
+        ...(canManageSensitive
+          ? {}
+          : {
+              kind: { notIn: ["WELFARE", "MEDICAL"] },
+              OR: [{ confidential: false }, { kind: "COMPLAINT" }],
+            }),
       },
       select: { id: true, kind: true, status: true, priority: true, assignedUserId: true },
       take: 300,
@@ -588,7 +595,9 @@ export async function getHostelWorkspace(raw: unknown) {
     const openComplaints = openRecords.filter((r) => r.kind === "COMPLAINT").length;
     const criticalComplaints = openRecords.filter((r) => r.kind === "COMPLAINT" && ["HIGH", "URGENT"].includes(r.priority)).length;
     const activeEmergencies = openRecords.filter((r) => r.kind === "EMERGENCY").length;
-    const pendingWelfare = openRecords.filter((r) => ["WELFARE", "MEDICAL"].includes(r.kind)).length;
+    const pendingWelfare = canManageSensitive
+      ? openRecords.filter((r) => ["WELFARE", "MEDICAL"].includes(r.kind)).length
+      : 0;
     const pendingInspections = openRecords.filter((r) => r.kind === "INSPECTION").length;
     const pendingExceptions = openRecords.filter((r) => r.kind === "EXCEPTION").length;
     const pendingMaintenance = openRecords.filter((r) => r.kind === "MAINTENANCE").length;

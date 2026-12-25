@@ -6,19 +6,18 @@ import {
   detectRouteDeviation,
   evaluateStopGeofenceProximity,
 } from "@arclivo/operations/transport";
-import {
-  EmptyState,
-  ErrorState,
-  ListSkeleton,
-  SearchInput,
-  useAppTheme,
-} from "@/design-system";
+import { EmptyState, ErrorState, ListSkeleton, SearchInput, useAppTheme } from "@/design-system";
 import { AppText, Badge, Button, Card } from "./DriverUiAdapters";
 import { useAppLocale } from "@/localization/i18n";
 import { TransportInteractiveMap } from "@/features/transport-manager/TransportInteractiveMap";
 import { DriverShell } from "./DriverShell";
-import { dispatchDriverActionWithOfflineFallback, useDriverWorkspaceQuery } from "./driver-api";
+import {
+  dispatchDriverActionWithOfflineFallback,
+  selectDriverTripAllocations,
+  useDriverWorkspaceQuery,
+} from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
+import { isDriverTripLocationActive } from "./driver-location-state";
 import {
   buildVoiceGuidanceCue,
   openExternalStopNavigation,
@@ -40,14 +39,14 @@ export function DriverRouteView() {
   const trip = useMemo(
     () =>
       data?.trips.find((t) => t.id === selectedTripId) ??
-      data?.trips.find((t) => t.status === "IN_PROGRESS" || t.status === "DELAYED") ??
+      data?.trips.find((t) => isDriverTripLocationActive(t.status, t.actualDepartAt)) ??
       data?.trips[0] ??
       null,
     [data, selectedTripId],
   );
-  const route = trip ? data?.routes.find((r) => r.id === trip.routeId) ?? null : null;
-  const vehicle = trip ? data?.vehicles.find((v) => v.id === trip.vehicleId) ?? null : null;
-  const meta = trip ? data?.tripMetadata?.find((m) => m.id === trip.id) ?? null : null;
+  const route = trip ? (data?.routes.find((r) => r.id === trip.routeId) ?? null) : null;
+  const vehicle = trip ? (data?.vehicles.find((v) => v.id === trip.vehicleId) ?? null) : null;
+  const meta = trip ? (data?.tripMetadata?.find((m) => m.id === trip.id) ?? null) : null;
   const routeStops = useMemo(() => {
     if (!data || !trip) return [];
     const sorted = [...data.stops.filter((s) => s.routeId === trip.routeId)].sort(
@@ -79,6 +78,7 @@ export function DriverRouteView() {
   const telemetryCoords = data.lastTripTelemetry
     ? { latitude: data.lastTripTelemetry.latitude, longitude: data.lastTripTelemetry.longitude }
     : null;
+  const tripAllocations = selectDriverTripAllocations(data.allocations, trip);
   const geofence = evaluateStopGeofenceProximity(telemetryCoords, routeStops);
   const deviation = detectRouteDeviation(telemetryCoords, routeStops);
 
@@ -116,7 +116,6 @@ export function DriverRouteView() {
       title={route ? `${route.name} (${route.code})` : strings.tabs.route}
       subtitle={vehicle?.vehicleNo}
       data={data}
-      gpsActive={Boolean(data.locationSharingEnabled && trip?.status === "IN_PROGRESS")}
       parkedConfirmed={parkedConfirmed}
       onToggleParked={setParkedConfirmed}
       onRefresh={() => void refetch()}
@@ -150,7 +149,10 @@ export function DriverRouteView() {
                       backgroundColor: trip.id === t.id ? colors.accent : colors.surfaceMuted,
                     }}
                   >
-                    <AppText variant="labelSmall" color={trip.id === t.id ? "#FFFFFF" : colors.textPrimary}>
+                    <AppText
+                      variant="labelSmall"
+                      color={trip.id === t.id ? "#FFFFFF" : colors.textPrimary}
+                    >
                       {rt?.code ?? t.direction} ({t.direction})
                     </AppText>
                   </Pressable>
@@ -161,13 +163,16 @@ export function DriverRouteView() {
           {deviation.offRoute ? (
             <Card variant="subtle">
               <AppText variant="bodySmall" color={colors.error} weight="700">
-                {strings.home.routeDeviation} ({Math.round((deviation.nearestStopDistanceMeters ?? 0) / 100) / 10} km from nearest stop)
+                {strings.home.routeDeviation} (
+                {Math.round((deviation.nearestStopDistanceMeters ?? 0) / 100) / 10} km from nearest
+                stop)
               </AppText>
             </Card>
           ) : geofence.isWithinGeofence && geofence.nearestStop ? (
             <Card variant="subtle">
               <AppText variant="bodySmall" color={colors.accent} weight="700">
-                {strings.home.geofenceNearby} ({geofence.nearestStop.name} • {geofence.distanceMeters}m)
+                {strings.home.geofenceNearby} ({geofence.nearestStop.name} •{" "}
+                {geofence.distanceMeters}m)
               </AppText>
             </Card>
           ) : null}
@@ -231,16 +236,22 @@ export function DriverRouteView() {
               const progress = data.stopProgress?.find(
                 (sp) => sp.tripId === trip.id && sp.routeStopId === stop.id,
               );
-              const stopStudentCount = data.allocations.filter(
-                (a) =>
-                  a.routeId === route.id &&
-                  (trip.direction === "PICKUP" ? a.pickupRouteStopId === stop.id : a.dropRouteStopId === stop.id),
+              const stopStudentCount = tripAllocations.filter((a) =>
+                trip.direction === "PICKUP"
+                  ? a.pickupRouteStopId === stop.id
+                  : a.dropRouteStopId === stop.id,
               ).length;
               const isSelected = selectedStopId === stop.id;
               const stopEta = computeStopSmartEtaMinutes(telemetryCoords, stop);
               return (
                 <Card key={stop.id} variant={isSelected ? "elevated" : "outlined"}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
                     <View style={{ flex: 1, paddingRight: spacing.sm }}>
                       <AppText variant="titleSmall" weight="700">
                         {stop.stopOrder}. {stop.name}
@@ -249,7 +260,9 @@ export function DriverRouteView() {
                         Scheduled:{" "}
                         {(trip.direction === "PICKUP" ? stop.pickupTime : stop.dropTime) ?? "—"} •{" "}
                         {stopStudentCount} student(s)
-                        {stopEta.etaMinutes !== null ? ` • ~${stopEta.etaMinutes}m (${stopEta.distanceKm} km)` : ""}
+                        {stopEta.etaMinutes !== null
+                          ? ` • ~${stopEta.etaMinutes}m (${stopEta.distanceKm} km)`
+                          : ""}
                       </AppText>
                     </View>
                     <Badge
@@ -263,7 +276,14 @@ export function DriverRouteView() {
                       }
                     />
                   </View>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.sm }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: spacing.xs,
+                      marginTop: spacing.sm,
+                    }}
+                  >
                     <Button
                       label="Navigate"
                       size="sm"
@@ -291,7 +311,10 @@ export function DriverRouteView() {
                         size="sm"
                         variant="secondary"
                         loading={busyStopId === stop.id}
-                        disabled={!parkedConfirmed || trip.status !== "IN_PROGRESS"}
+                        disabled={
+                          !parkedConfirmed ||
+                          !isDriverTripLocationActive(trip.status, trip.actualDepartAt)
+                        }
                         onPress={() => void handleStopAction(stop.id, "STOP_ARRIVED")}
                       />
                     ) : null}

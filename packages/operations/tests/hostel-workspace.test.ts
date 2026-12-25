@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  hostelLabels,
   hostelRecordSchema,
   hostelSessionSchema,
   nextHostelRecordStatus,
   hostelOccupancy,
   canQueueHostelDraft,
-} from "../src/hostel/workspace";
+} from "../src/hostel/index";
 const id = "11111111-1111-4111-8111-111111111111";
 describe("Hostel operational invariants", () => {
-  it("counts reservations and unavailable beds separately", () => {
+  it("counts reservations, under maintenance, and out-of-service beds accurately", () => {
     expect(
       hostelOccupancy(
         ["AVAILABLE", "OCCUPIED", "RESERVED", "MAINTENANCE", "INACTIVE"].map((status) => ({
@@ -24,6 +25,23 @@ describe("Hostel operational invariants", () => {
       inactive: 1,
       percentage: 20,
     });
+    expect(
+      hostelOccupancy(
+        ["AVAILABLE", "OCCUPIED", "UNDER_MAINTENANCE", "OUT_OF_SERVICE"].map((status) => ({
+          status,
+        })),
+      ),
+    ).toEqual({
+      total: 4,
+      available: 1,
+      occupied: 1,
+      reserved: 0,
+      unavailable: 1,
+      inactive: 1,
+      percentage: 25,
+    });
+    expect(hostelLabels.UNDER_MAINTENANCE).toEqual(["Under maintenance", "रखरखाव में"]);
+    expect(hostelLabels.OUT_OF_SERVICE).toEqual(["Out of service", "सेवा से बाहर"]);
     expect(hostelOccupancy([]).percentage).toBe(0);
   });
   it("does not allow visitor arrival without prior approval", () => {

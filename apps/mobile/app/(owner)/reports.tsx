@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
+import { getSchoolDateIso } from "@arclivo/operations/front-office";
 import {
   ApiQueryErrorState,
   AppHeader,
@@ -20,13 +21,17 @@ import {
 } from "@/features/owner/owner-api";
 import { useOwnerLocale } from "@/features/owner/owner-locale";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
+import { useAuthStore } from "@/stores/auth.store";
 
 export default function OwnerReportsScreen() {
   const router = useRouter();
   const { spacing } = useAppTheme();
   const { t } = useOwnerLocale();
   const caps = useMobileCapabilities();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const schoolTimezone = useAuthStore((s) => s.bootstrap?.school.timezone);
+  const todayIso =
+    getSchoolDateIso(new Date(), schoolTimezone?.trim() || "Asia/Kolkata") ||
+    new Date().toISOString().slice(0, 10);
 
   const [tab, setTab] = useState<"HR" | "ATTENDANCE" | "SAVED">("HR");
   const hrQ = useOwnerHrReports(tab === "HR");

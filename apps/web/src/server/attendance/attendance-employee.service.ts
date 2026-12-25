@@ -31,6 +31,7 @@ import {
   ensureAttendanceMonthUnlocked,
   getAllowedAttendanceBranchFilterList,
   getHolidayDatesInRangeInTx,
+  getCurrentSchoolDateIso,
   invalidateAttendanceWorkspaceCaches,
   recordAttendanceAudit,
   resolveEffectiveAttendancePolicyInTx,
@@ -451,32 +452,67 @@ export async function listEmployeeAttendanceRegister(params?: {
   branchId?: string | null;
   attendanceDate?: string;
   employeeId?: string | null;
+  page?: number;
+  pageSize?: number;
 }) {
   return runAttendanceTransaction(
     ["attendance.view", "hr.view"],
     async (tx, scope) => {
       const allowed = getAllowedAttendanceBranchFilterList(scope, params?.branchId);
-      const targetDate = params?.attendanceDate ?? new Date().toISOString().slice(0, 10);
+      const targetDate = params?.attendanceDate ?? getCurrentSchoolDateIso(scope.timezone);
       const dateObj = new Date(`${targetDate}T00:00:00.000Z`);
+      const requestedPage = Number.isSafeInteger(params?.page) ? Number(params?.page) : 0;
+      const requestedPageSize = Number.isSafeInteger(params?.pageSize)
+        ? Number(params?.pageSize)
+        : 50;
+      const requestedPageIndex = Math.max(0, requestedPage);
+      const pageSize = Math.min(Math.max(requestedPageSize, 1), 100);
+      const employeeWhere: Prisma.EmployeeWhereInput = {
+        schoolId: scope.schoolId,
+        status: { in: ["ACTIVE", "ON_LEAVE", "ONBOARDING"] },
+        ...(params?.employeeId ? { id: params.employeeId } : {}),
+        ...(allowed ? { currentBranchId: { in: allowed } } : {}),
+      };
 
-      const employees = await tx.employee.findMany({
-        where: {
-          schoolId: scope.schoolId,
-          status: { in: ["ACTIVE", "ON_LEAVE", "ONBOARDING"] },
-          ...(params?.employeeId ? { id: params.employeeId } : {}),
-          ...(allowed ? { currentBranchId: { in: allowed } } : {}),
-        },
-        select: {
-          id: true,
-          employeeCode: true,
-          displayName: true,
-          categoryKey: true,
-          isTeacher: true,
-          currentBranchId: true,
-        },
-        orderBy: [{ displayName: "asc" }],
-        take: 150,
-      });
+      const totalEmployees = await tx.employee.count({ where: employeeWhere });
+      const page = Math.min(
+        requestedPageIndex,
+        Math.max(0, Math.ceil(totalEmployees / pageSize) - 1),
+      );
+      const [employees, attendanceByStatus, incompleteCheckoutCount] = await Promise.all([
+        tx.employee.findMany({
+          where: employeeWhere,
+          select: {
+            id: true,
+            employeeCode: true,
+            displayName: true,
+            categoryKey: true,
+            isTeacher: true,
+            currentBranchId: true,
+            currentDepartment: { select: { name: true } },
+          },
+          orderBy: [{ displayName: "asc" }, { id: "asc" }],
+          skip: page * pageSize,
+          take: pageSize,
+        }),
+        tx.employeeDailyAttendance.groupBy({
+          by: ["status"],
+          where: {
+            schoolId: scope.schoolId,
+            attendanceDate: dateObj,
+            employee: { is: employeeWhere },
+          },
+          _count: { _all: true },
+        }),
+        tx.employeeDailyAttendance.count({
+          where: {
+            schoolId: scope.schoolId,
+            attendanceDate: dateObj,
+            isIncompleteCheckout: true,
+            employee: { is: employeeWhere },
+          },
+        }),
+      ]);
 
       const dailies = await tx.employeeDailyAttendance.findMany({
         where: {
@@ -495,14 +531,18 @@ export async function listEmployeeAttendanceRegister(params?: {
           displayName: e.displayName,
           categoryKey: e.categoryKey,
           isTeacher: e.isTeacher,
+          departmentName: e.currentDepartment?.name ?? null,
           branchId: e.currentBranchId,
           dailyRecordId: d?.id ?? null,
           attendanceDate: targetDate,
           status: d?.status ?? "NOT_MARKED",
           firstCheckInAt: d?.firstCheckInAt ?? null,
           lastCheckOutAt: d?.lastCheckOutAt ?? null,
+          checkInTime: d?.firstCheckInAt?.toISOString() ?? null,
+          checkOutTime: d?.lastCheckOutAt?.toISOString() ?? null,
           scheduledMinutes: d?.scheduledMinutes ?? 0,
           workedMinutes: d?.workedMinutes ?? 0,
+          workingMinutes: d?.workedMinutes ?? 0,
           lateMinutes: d?.lateMinutes ?? 0,
           earlyDepartureMinutes: d?.earlyDepartureMinutes ?? 0,
           approvedOvertimeMinutes: d?.approvedOvertimeMinutes ?? 0,
@@ -512,10 +552,32 @@ export async function listEmployeeAttendanceRegister(params?: {
         };
       });
 
+      const statusCounts = new Map(
+        attendanceByStatus.map((item) => [item.status, item._count._all]),
+      );
+      const recordedEmployeeCount = attendanceByStatus.reduce(
+        (total, item) => total + item._count._all,
+        0,
+      );
+      const presentCount =
+        (statusCounts.get("PRESENT") ?? 0) + (statusCounts.get("LATE") ?? 0);
+      const leaveCount =
+        (statusCounts.get("PAID_LEAVE") ?? 0) + (statusCounts.get("UNPAID_LEAVE") ?? 0);
+
       return {
         attendanceDate: targetDate,
-        totalEmployees: rows.length,
-        incompleteCheckoutCount: rows.filter((r) => r.isIncompleteCheckout).length,
+        page,
+        pageSize,
+        totalEmployees,
+        summary: {
+          presentCount,
+          lateCount: statusCounts.get("LATE") ?? 0,
+          absentCount: statusCounts.get("ABSENT") ?? 0,
+          leaveCount,
+          notMarkedCount: Math.max(0, totalEmployees - recordedEmployeeCount),
+          incompleteCheckoutCount,
+        },
+        incompleteCheckoutCount,
         rows,
       };
     },

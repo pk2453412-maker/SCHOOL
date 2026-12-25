@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { nextTenantNumber } from "@arclivo/database/numbering";
 import type { Prisma } from "@arclivo/database/client";
 import { assertOperationsBranchAccess, lockOperationsIdempotencyKey, OperationsServiceError, runOperationsTransaction, type OperationsTransactionScope } from "./operations-auth";
-import { appointmentTransitionSchema, assertAppointmentTransition, guardianPickupRequestSchema, lostFoundClaimSchema, lostFoundDecisionSchema, lostFoundSchema, pickupDecisionSchema, pickupReleaseSchema, visitorAppointmentSchema, visitorCheckInSchema, visitorCheckoutSchema } from "@arclivo/operations/front-office";
+import { appointmentTransitionSchema, assertAppointmentTransition, findAppointmentConflict, guardianPickupRequestSchema, lostFoundClaimSchema, lostFoundDecisionSchema, lostFoundSchema, pickupDecisionSchema, pickupReleaseSchema, visitorAppointmentSchema, visitorCheckInSchema, visitorCheckoutSchema } from "@arclivo/operations/front-office";
 
 async function audit(tx: Prisma.TransactionClient, scope: OperationsTransactionScope, action: string, entityType: string, entityId: string, metadata: Record<string, string | number | boolean | null> = {}) {
   const { writeAuditEvent } = await import("@arclivo/database/audit");
@@ -14,13 +14,115 @@ export async function listFrontOfficeRecords(input: { limit?: number } = {}) {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
   return runOperationsTransaction("visitors.view", async (tx, scope) => {
     const branch = scope.branchId ? { branchId: scope.branchId } : {};
-    const [visitors, appointments, pickups, lostFound] = await Promise.all([
+    const [visitors, appointments, pickups, lostFound, hostelPasses] = await Promise.all([
       tx.frontOfficeVisitor.findMany({ where: { schoolId: scope.schoolId, ...branch }, orderBy: [{ checkedInAt: "desc" }], take: limit, select: { id: true, visitorName: true, organization: true, hostEmployeeId: true, purpose: true, visitorCount: true, status: true, checkedInAt: true, passExpiresAt: true, checkedOutAt: true, branchId: true } }),
       tx.frontOfficeAppointment.findMany({ where: { schoolId: scope.schoolId, ...branch }, orderBy: [{ scheduledAt: "asc" }], take: limit }),
       tx.studentPickupRelease.findMany({ where: { schoolId: scope.schoolId, ...branch }, orderBy: [{ createdAt: "desc" }], take: limit, select: { id: true, studentId: true, pickupPersonName: true, reason: true, status: true, guardianConsentAt: true, identityVerifiedAt: true, releasedAt: true, createdAt: true, branchId: true, guardianId: true } }),
       tx.lostFoundItem.findMany({ where: { schoolId: scope.schoolId, ...branch }, orderBy: [{ foundAt: "desc" }], take: limit, select: { id: true, reference: true, description: true, foundAt: true, storageLocation: true, status: true, claimNotes: true, returnedAt: true, branchId: true } }),
+      tx.hostelGatePass.findMany({ where: { schoolId: scope.schoolId, ...branch, status: { in: ["APPROVED", "RELEASED"] } }, orderBy: [{ createdAt: "desc" }], take: Math.min(limit, 50), select: { id: true, leaveRequestId: true, passNumber: true, pickupPersonName: true, purpose: true, status: true, validUntil: true, releasedAt: true, returnedAt: true, branchId: true } }),
     ]);
-    return { visitors, appointments, pickupReleases: pickups, lostFound };
+
+    const hostIds = [...new Set([...visitors.map((v) => v.hostEmployeeId), ...appointments.map((a) => a.hostEmployeeId)].filter((id): id is string => Boolean(id)))];
+    const leaveIds = [...new Set(hostelPasses.map((p) => p.leaveRequestId))];
+    const leaves = leaveIds.length > 0
+      ? await tx.hostelLeaveRequest.findMany({ where: { schoolId: scope.schoolId, id: { in: leaveIds } }, select: { id: true, studentId: true } })
+      : [];
+    const studentIds = [...new Set([...pickups.map((p) => p.studentId), ...leaves.map((l) => l.studentId)])];
+    const relIds = [...new Set(pickups.map((p) => p.guardianId))];
+
+    const [hosts, students, guardianRels] = await Promise.all([
+      hostIds.length > 0 ? tx.employee.findMany({ where: { schoolId: scope.schoolId, id: { in: hostIds } }, select: { id: true, displayName: true } }) : Promise.resolve([]),
+      studentIds.length > 0 ? tx.student.findMany({ where: { schoolId: scope.schoolId, id: { in: studentIds } }, select: { id: true, preferredDisplayName: true, admissionNumber: true } }) : Promise.resolve([]),
+      relIds.length > 0 ? tx.studentGuardianRelationship.findMany({ where: { schoolId: scope.schoolId, id: { in: relIds } }, select: { id: true, relationshipType: true, isAuthorizedPickup: true, status: true, revokedAt: true, verifiedAt: true, guardian: { select: { fullName: true } } } }) : Promise.resolve([]),
+    ]);
+
+    const hostMap = new Map(hosts.map((h) => [h.id, h.displayName]));
+    const studentMap = new Map(students.map((s) => [s.id, s]));
+    const relMap = new Map(guardianRels.map((r) => [r.id, r]));
+    const leaveMap = new Map(leaves.map((l) => [l.id, l]));
+    const now = new Date();
+
+    return {
+      visitors: visitors.map((v) => ({
+        ...v,
+        hostName: v.hostEmployeeId ? (hostMap.get(v.hostEmployeeId) ?? null) : null,
+        passExpired: v.status === "CHECKED_IN" && v.passExpiresAt < now,
+      })),
+      appointments: appointments.map((a) => ({
+        ...a,
+        hostName: a.hostEmployeeId ? (hostMap.get(a.hostEmployeeId) ?? null) : null,
+      })),
+      pickupReleases: pickups.map((p) => {
+        const stu = studentMap.get(p.studentId);
+        const rel = relMap.get(p.guardianId);
+        const authorizationValid = Boolean(
+          rel && rel.status === "ACTIVE" && rel.isAuthorizedPickup && !rel.revokedAt && rel.verifiedAt,
+        );
+        return {
+          ...p,
+          studentName: stu?.preferredDisplayName ?? null,
+          admissionNumber: stu?.admissionNumber ?? null,
+          guardianName: rel?.guardian?.fullName ?? null,
+          relationshipType: rel?.relationshipType ?? null,
+          authorizationValid,
+        };
+      }),
+      lostFound,
+      hostelGatePasses: hostelPasses.map((gp) => {
+        const lv = leaveMap.get(gp.leaveRequestId);
+        const stu = lv ? studentMap.get(lv.studentId) : undefined;
+        return {
+          ...gp,
+          studentName: stu?.preferredDisplayName ?? null,
+          admissionNumber: stu?.admissionNumber ?? null,
+          passExpired: gp.status === "APPROVED" && gp.validUntil <= now,
+        };
+      }),
+    };
+  });
+}
+
+export async function verifyFrontOfficeVisitorPass(rawToken: string) {
+  const token = rawToken.trim().replace(/^VISITOR:/i, "").trim();
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(token)) {
+    throw new OperationsServiceError("Enter a valid visitor pass token UUID.", 400, "INVALID_PASS_TOKEN");
+  }
+  return runOperationsTransaction("visitors.view", async (tx, scope) => {
+    const visitor = await tx.frontOfficeVisitor.findFirst({
+      where: {
+        schoolId: scope.schoolId,
+        passToken: token,
+        ...(scope.branchId ? { branchId: scope.branchId } : {}),
+      },
+      select: {
+        id: true,
+        visitorName: true,
+        organization: true,
+        purpose: true,
+        status: true,
+        checkedInAt: true,
+        passExpiresAt: true,
+        checkedOutAt: true,
+        branchId: true,
+      },
+    });
+    if (!visitor) {
+      return { verified: false, state: "NOT_FOUND" as const, visitor: null };
+    }
+    await assertOperationsBranchAccess(tx, scope, "visitors.view", visitor.branchId);
+    const now = new Date();
+    const state =
+      visitor.status === "CHECKED_OUT"
+        ? ("CHECKED_OUT" as const)
+        : visitor.passExpiresAt <= now
+          ? ("EXPIRED" as const)
+          : ("ACTIVE" as const);
+    return {
+      verified: state === "ACTIVE",
+      state,
+      visitor,
+    };
   });
 }
 
@@ -81,6 +183,23 @@ export async function createVisitorAppointment(rawInput: unknown) {
       const employee = await tx.employee.findFirst({ where: { id: input.hostEmployeeId, schoolId: scope.schoolId, status: "ACTIVE" }, select: { currentBranchId: true } });
       if (!employee) throw new OperationsServiceError("Active appointment host was not found.", 404, "HOST_NOT_FOUND");
       if (scope.branchId && employee.currentBranchId !== scope.branchId) throw new OperationsServiceError("Appointment host belongs to another branch.", 409, "BRANCH_MISMATCH");
+      const lockKey = `${scope.schoolId}:front-office-appointment:${input.hostEmployeeId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      const scheduledAt = new Date(input.scheduledAt);
+      const windowMs = 30 * 60 * 1000;
+      const nearbyAppointments = await tx.frontOfficeAppointment.findMany({
+        where: {
+          schoolId: scope.schoolId,
+          hostEmployeeId: input.hostEmployeeId,
+          status: { notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] },
+          scheduledAt: { gt: new Date(scheduledAt.getTime() - windowMs), lt: new Date(scheduledAt.getTime() + windowMs) },
+        },
+        select: { id: true, visitorName: true, hostEmployeeId: true, scheduledAt: true, status: true },
+      });
+      const conflict = findAppointmentConflict(nearbyAppointments, input.hostEmployeeId, scheduledAt);
+      if (conflict) {
+        throw new OperationsServiceError("Host already has an appointment within 30 minutes of the requested time.", 409, "HOST_APPOINTMENT_CONFLICT");
+      }
     }
     return tx.frontOfficeAppointment.create({ data: { schoolId: scope.schoolId, branchId: scope.branchId, visitorName: input.visitorName, contactPhone: input.contactPhone, hostEmployeeId: input.hostEmployeeId, purpose: input.purpose, scheduledAt: new Date(input.scheduledAt), createdByUserId: scope.actor.userId, idempotencyKey: input.idempotencyKey } });
   });
@@ -144,7 +263,34 @@ export async function releaseStudentPickup(pickupId: string, rawInput: unknown) 
     const pickup = await tx.studentPickupRelease.findFirst({ where: { id: pickupId, schoolId: scope.schoolId } });
     if (!pickup || pickup.status !== "REQUESTED") throw new OperationsServiceError("Pending pickup request was not found.", 404, "PICKUP_NOT_PENDING");
     await assertOperationsBranchAccess(tx, scope, "visitors.update", pickup.branchId);
+    if (!pickup.guardianConsentAt) throw new OperationsServiceError("Guardian consent timestamp is missing for this pickup request.", 409, "GUARDIAN_CONSENT_REQUIRED");
     if (pickup.guardianUserId === scope.actor.userId) throw new OperationsServiceError("Guardian consent and release verification must be completed by different people.", 403, "SEPARATION_OF_DUTIES");
+    const relationship = await tx.studentGuardianRelationship.findFirst({
+      where: {
+        id: pickup.guardianId,
+        schoolId: scope.schoolId,
+        studentId: pickup.studentId,
+        status: "ACTIVE",
+        isAuthorizedPickup: true,
+        revokedAt: null,
+        verifiedAt: { not: null },
+      },
+      select: { id: true },
+    });
+    if (!relationship) {
+      throw new OperationsServiceError(
+        "Guardian pickup authorization is no longer active or has been revoked.",
+        403,
+        "GUARDIAN_NOT_AUTHORIZED",
+      );
+    }
+    const student = await tx.student.findFirst({
+      where: { id: pickup.studentId, schoolId: scope.schoolId, status: "ACTIVE" },
+      select: { id: true },
+    });
+    if (!student) {
+      throw new OperationsServiceError("Active student record is required before release.", 409, "STUDENT_NOT_ACTIVE");
+    }
     const updated = await tx.studentPickupRelease.update({ where: { id: pickup.id }, data: { status: "RELEASED", identityVerifiedAt: new Date(), verifiedByUserId: scope.actor.userId, releasedAt: new Date(), releasedByUserId: scope.actor.userId } });
     await audit(tx, scope, "STUDENT_PICKUP_RELEASED", "StudentPickupRelease", pickup.id, { idempotencyKey: input.idempotencyKey, studentId: pickup.studentId });
     return updated;

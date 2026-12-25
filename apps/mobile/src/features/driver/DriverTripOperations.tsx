@@ -22,6 +22,7 @@ import {
   saveDriverReportDraft,
 } from "@/security/secure-storage";
 import { useAuthStore } from "@/stores/auth.store";
+import { isDriverTripLocationActive } from "./driver-location-state";
 
 type Command = { kind: string; [key: string]: string | number | boolean };
 type OperationRecord = {
@@ -87,6 +88,7 @@ export function DriverTripOperations({
   tripId,
   direction,
   status,
+  actualDepartAt,
   vehicleId,
   stops,
   manager = false,
@@ -95,6 +97,7 @@ export function DriverTripOperations({
   tripId: string;
   direction: "PICKUP" | "DROP";
   status: string;
+  actualDepartAt?: string | null;
   vehicleId: string;
   stops: { id: string; name: string }[];
   manager?: boolean;
@@ -260,7 +263,7 @@ export function DriverTripOperations({
   const precheckReady = inspectionItems.every(
     ({ key }) => precheck?.payload[key] === "PASS" && precheck.payload.vehicleId === vehicleId,
   );
-  const active = status === "IN_PROGRESS" && Boolean(data.manifest);
+  const active = isDriverTripLocationActive(status, actualDepartAt) && Boolean(data.manifest);
   const preDeparture = !data.manifest && ["SCHEDULED", "READY", "DELAYED"].includes(status);
   const nextStopId = data.reconciled?.stopsPending[0];
   const numericOdometer = /^\d{1,8}$/.test(odometer) ? Number(odometer) : null;

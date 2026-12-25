@@ -254,7 +254,7 @@ export default function TransportVehiclesScreen() {
                 Reg: {selectedVehicle.registrationNo} • Fuel: {selectedVehicle.fuelType} • Seats: {selectedVehicle.allocatedSeats}/{selectedVehicle.passengerCapacity}
               </AppText>
               <AppText variant="micro" tone="secondary">
-                GPS: {selectedVehicle.gpsStatus}
+                GPS: {selectedVehicle.gpsStatus} • Device: {selectedVehicle.gpsDeviceRef ?? "Not configured"}
               </AppText>
             </SurfaceGroup>
             {canManage ? (

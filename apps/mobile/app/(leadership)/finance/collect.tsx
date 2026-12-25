@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Linking, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, createIdempotencyKey } from "@arclivo/api-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
+import { getMobilePublicEnvironment } from "@/config/public-env";
 import {
-  computeSingleInvoiceAllocationMinor,
+  computeMultiInvoiceAllocationsMinor,
   formatMinorMoney,
   invalidateAccountant,
   minorToDecimalString,
@@ -14,6 +15,7 @@ import {
 import {
   AppButton,
   AppHeader,
+  AppText,
   TextInputField,
   AppScreen,
   ConfirmationDialog,
@@ -24,6 +26,7 @@ import {
   PermissionDeniedState,
   SearchInput,
   SectionHeader,
+  StatusIndicator,
   SurfaceGroup,
   Toast,
   useAppTheme,
@@ -62,11 +65,15 @@ export default function CollectFeeScreen() {
   const [search, setSearch] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(params.studentId ?? null);
   const [amountDecimal, setAmountDecimal] = useState("");
-  const [method, setMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CARD">("CASH");
+  const [method, setMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE" | "CARD">("CASH");
   const [reference, setReference] = useState("");
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBankName, setChequeBankName] = useState("");
+  const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [receiptInfo, setReceiptInfo] = useState<PaymentResult | null>(null);
   const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
+  const { portalBaseUrl } = getMobilePublicEnvironment();
 
   const idempotencyKeyRef = useRef<string>(createIdempotencyKey("fee"));
 
@@ -99,40 +106,56 @@ export default function CollectFeeScreen() {
     enabled: caps.canCollectFees && Boolean(selectedStudentId),
   });
 
+  const unpaidInvoices = useMemo(
+    () =>
+      (ledgerQ.data?.invoices ?? []).filter((i) => {
+        try {
+          return BigInt(i.outstandingMinor || "0") > 0n;
+        } catch {
+          return false;
+        }
+      }),
+    [ledgerQ.data?.invoices],
+  );
+
   const collectM = useMutation({
     mutationFn: () => {
       const amountMinor = parseDecimalToMinorBigInt(amountDecimal);
       if (amountMinor === null || amountMinor <= 0n) {
         throw new Error("Enter a valid positive payment amount.");
       }
+      if (method === "CHEQUE" && (!chequeNumber.trim() || !chequeBankName.trim())) {
+        throw new Error("Enter cheque number and issuing bank.");
+      }
       const exactDecimal = minorToDecimalString(amountMinor);
-      const pendingInvoice = ledgerQ.data?.invoices.find((i) => {
-        try {
-          return BigInt(i.outstandingMinor || "0") > 0n;
-        } catch {
-          return false;
-        }
-      });
-      const pendingOutMinor = pendingInvoice ? BigInt(pendingInvoice.outstandingMinor || "0") : 0n;
-      const allocMinor = pendingInvoice
-        ? computeSingleInvoiceAllocationMinor(amountMinor, pendingOutMinor)
-        : 0n;
+      const targetList =
+        selectedInvoiceIds.length > 0
+          ? unpaidInvoices.filter((i) => selectedInvoiceIds.includes(i.id))
+          : unpaidInvoices;
+      const allocPlan = computeMultiInvoiceAllocationsMinor(
+        amountMinor,
+        targetList.map((inv) => ({
+          invoiceId: inv.id,
+          outstandingMinor: BigInt(inv.outstandingMinor || "0"),
+        })),
+      );
       return mobileApi.post<PaymentResult>("/api/v1/school/fees/payments", {
         studentId: selectedStudentId,
         branchId: defaultBranchId,
         amountDecimal: exactDecimal,
         method,
         externalReference: reference.trim() || undefined,
+        ...(method === "CHEQUE"
+          ? { chequeNumber: chequeNumber.trim(), chequeBankName: chequeBankName.trim() }
+          : {}),
         idempotencyKey: idempotencyKeyRef.current,
         verifyImmediately: method === "CASH",
-        ...(pendingInvoice && allocMinor > 0n
+        ...(allocPlan.allocations.length > 0
           ? {
-              allocations: [
-                {
-                  invoiceId: pendingInvoice.id,
-                  amountDecimal: minorToDecimalString(allocMinor),
-                },
-              ],
+              allocations: allocPlan.allocations.map((a) => ({
+                invoiceId: a.invoiceId,
+                amountDecimal: minorToDecimalString(a.allocatedMinor),
+              })),
             }
           : {}),
       });
@@ -140,10 +163,15 @@ export default function CollectFeeScreen() {
     onSuccess: (res) => {
       setConfirmOpen(false);
       setReceiptInfo(res);
+      setAmountDecimal("");
+      setReference("");
+      setChequeNumber("");
+      setChequeBankName("");
+      setSelectedInvoiceIds([]);
       setNotice({
         text: res.receipt?.receiptNumber
           ? `Payment verified. Receipt ${res.receipt.receiptNumber} generated.`
-          : "Payment recorded cleanly.",
+          : "Payment recorded as pending verification (no final receipt issued yet).",
         tone: "success",
       });
       idempotencyKeyRef.current = createIdempotencyKey("fee");
@@ -227,6 +255,31 @@ export default function CollectFeeScreen() {
             />
           </SurfaceGroup>
 
+          {unpaidInvoices.length > 0 ? (
+            <View style={{ gap: spacing.xs }}>
+              <SectionHeader title={t("Invoices to Settle (Optional Selection)")} />
+              <SurfaceGroup>
+                {unpaidInvoices.map((inv, idx, arr) => {
+                  const picked = selectedInvoiceIds.includes(inv.id);
+                  return (
+                    <ListRow
+                      key={inv.id}
+                      title={inv.invoiceNumber}
+                      subtitle={`Due: ${formatMinorMoney(inv.outstandingMinor, currency, language)}`}
+                      trailing={<StatusIndicator label={picked ? "Selected" : inv.derivedStatus} tone={picked ? "success" : "warning"} showIcon={false} />}
+                      showDivider={idx < arr.length - 1}
+                      onPress={() =>
+                        setSelectedInvoiceIds((prev) =>
+                          prev.includes(inv.id) ? prev.filter((id) => id !== inv.id) : [...prev, inv.id],
+                        )
+                      }
+                    />
+                  );
+                })}
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
           <TextInputField
             label="Amount *"
             value={amountDecimal}
@@ -237,16 +290,29 @@ export default function CollectFeeScreen() {
 
           <SectionHeader title="Payment Mode" />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-            {(["CASH", "UPI", "BANK_TRANSFER", "CARD"] as const).map((m) => (
+            {(["CASH", "UPI", "BANK_TRANSFER", "CHEQUE", "CARD"] as const).map((m) => (
               <FilterChip key={m} label={m.replace("_", " ")} selected={method === m} onPress={() => setMethod(m)} />
             ))}
           </View>
+
+          {method === "CHEQUE" ? (
+            <View style={{ gap: spacing.sm }}>
+              <TextInputField label="Cheque Number *" value={chequeNumber} onChangeText={setChequeNumber} placeholder="441209" />
+              <TextInputField label="Issuing Bank *" value={chequeBankName} onChangeText={setChequeBankName} placeholder="State Bank" />
+            </View>
+          ) : null}
+
+          {method !== "CASH" ? (
+            <AppText variant="micro" tone="secondary">
+              Non-cash transfers (UPI, Bank Transfer, Cheque) are recorded as PENDING_VERIFICATION until funds are verified.
+            </AppText>
+          ) : null}
 
           <TextInputField
             label="Reference / Transaction Note"
             value={reference}
             onChangeText={setReference}
-            placeholder="Optional UPI ref / counter receipt note"
+            placeholder="Optional UPI UTR / counter receipt note"
           />
 
           <AppButton
@@ -256,7 +322,7 @@ export default function CollectFeeScreen() {
           />
 
           {receiptInfo ? (
-            <SurfaceGroup>
+            <SurfaceGroup style={{ padding: spacing.sm, gap: spacing.xs }}>
               <ListRow
                 title={receiptInfo.receipt ? `Receipt #${receiptInfo.receipt.receiptNumber}` : "Payment Recorded"}
                 subtitle={`Status: ${receiptInfo.payment.status}`}
@@ -266,6 +332,17 @@ export default function CollectFeeScreen() {
                   router.push({ pathname: "/(leadership)/finance/ledger/[studentId]", params: { studentId: selectedStudentId } } as never)
                 }
               />
+              {receiptInfo.receipt ? (
+                <AppButton
+                  variant="secondary"
+                  label="Download / Print Receipt PDF"
+                  onPress={() =>
+                    void Linking.openURL(
+                      `${portalBaseUrl}/api/v1/school/fees/receipts/${receiptInfo.receipt!.id}/pdf`,
+                    )
+                  }
+                />
+              ) : null}
             </SurfaceGroup>
           ) : null}
         </View>

@@ -252,7 +252,7 @@ export function hostelOccupancy(beds: { status: string }[]) {
     if (bed.status === "OCCUPIED") counts.occupied++;
     else if (bed.status === "AVAILABLE") counts.available++;
     else if (bed.status === "RESERVED") counts.reserved++;
-    else if (bed.status === "INACTIVE") counts.inactive++;
+    else if (bed.status === "INACTIVE" || bed.status === "OUT_OF_SERVICE") counts.inactive++;
     else counts.unavailable++;
   }
   counts.percentage = counts.total ? Math.round((counts.occupied / counts.total) * 100) : 0;

@@ -26,6 +26,7 @@ import {
   ensureAttendanceMonthUnlocked,
   getAllowedAttendanceBranchFilterList,
   getHolidayDatesInRangeInTx,
+  getCurrentSchoolDateIso,
   invalidateAttendanceWorkspaceCaches,
   recordAttendanceAudit,
   resolveEffectiveAttendancePolicyInTx,
@@ -1377,7 +1378,7 @@ export async function getAttendanceAndLeaveReportSummary(params?: {
     ["attendance.reports", "attendance.view", "leave.reports", "leave.view"],
     async (tx, scope) => {
       const allowed = getAllowedAttendanceBranchFilterList(scope, params?.branchId);
-      const targetDate = params?.targetDate ?? new Date().toISOString().slice(0, 10);
+      const targetDate = params?.targetDate ?? getCurrentSchoolDateIso(scope.timezone);
       const dateObj = new Date(`${targetDate}T00:00:00.000Z`);
 
       const [

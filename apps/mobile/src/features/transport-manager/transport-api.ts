@@ -25,6 +25,7 @@ export interface TransportVehicleRow {
   vehicleType: string;
   manufacturer: string | null;
   model: string | null;
+  gpsDeviceRef?: string | null;
   passengerCapacity: number;
   allocatedSeats: number;
   fuelType: string;

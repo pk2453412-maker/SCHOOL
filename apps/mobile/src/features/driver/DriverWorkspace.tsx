@@ -27,6 +27,7 @@ import { DriverLocationControls, stopDriverLocation } from "./DriverLocationShar
 import { DriverStudentScanner } from "./DriverStudentScanner";
 import { DriverTripOperations, useDriverOperations } from "./DriverTripOperations";
 import { useAuthStore } from "@/stores/auth.store";
+import { isDriverTripLocationActive } from "./driver-location-state";
 
 type Trip = {
   id: string;
@@ -34,6 +35,7 @@ type Trip = {
   vehicleId: string;
   direction: "PICKUP" | "DROP";
   status: string;
+  actualDepartAt?: string | null;
   tripDate: string;
   scheduledDepartAt: string;
 };
@@ -111,7 +113,7 @@ export function DriverWorkspace({
   const data = query.data;
   const trip =
     data?.trips.find((row) => row.id === selectedId) ??
-    data?.trips.find((row) => row.status === "IN_PROGRESS") ??
+    data?.trips.find((row) => isDriverTripLocationActive(row.status, row.actualDepartAt)) ??
     data?.trips[0];
   const operationsQ = useDriverOperations(trip?.id);
   const route = data?.routes.find((row) => row.id === trip?.routeId);
@@ -144,7 +146,7 @@ export function DriverWorkspace({
         ...(status === "DELAYED" ? { reason: delayReason.trim() } : {}),
       }),
     onSuccess: (_response, status) => {
-      if (status === "COMPLETED" || status === "DELAYED") stopDriverLocation();
+      if (status === "COMPLETED") stopDriverLocation();
       setDelayReason("");
       refresh();
     },
@@ -358,7 +360,8 @@ export function DriverWorkspace({
                     subtitle={`${events.length} / ${allocations.length}`}
                   />
                 </SurfaceGroup>
-                {trip.status === "READY" || trip.status === "DELAYED" ? (
+                {(trip.status === "READY" || trip.status === "DELAYED") &&
+                !isDriverTripLocationActive(trip.status, trip.actualDepartAt) ? (
                   <AppButton
                     label={tr("Start trip", "यात्रा शुरू करें")}
                     disabled={!operationsQ.data?.departureCleared && !operationsQ.data?.manifest}
@@ -366,7 +369,7 @@ export function DriverWorkspace({
                     onPress={() => statusM.mutate("IN_PROGRESS")}
                   />
                 ) : null}
-                {trip.status === "IN_PROGRESS" ? (
+                {isDriverTripLocationActive(trip.status, trip.actualDepartAt) ? (
                   <AppButton
                     label={tr("End trip", "यात्रा समाप्त करें")}
                     disabled={
@@ -415,7 +418,7 @@ export function DriverWorkspace({
                   )}
                 </AppText>
                 {trip.direction === "PICKUP" &&
-                trip.status === "IN_PROGRESS" &&
+                isDriverTripLocationActive(trip.status, trip.actualDepartAt) &&
                 canScan &&
                 openStopId ? (
                   <DriverStudentScanner
@@ -451,7 +454,7 @@ export function DriverWorkspace({
                           showDivider={index < allocations.length - 1}
                         />
                         {trip.direction === "PICKUP" &&
-                        trip.status === "IN_PROGRESS" &&
+                        isDriverTripLocationActive(trip.status, trip.actualDepartAt) &&
                         stopOpen &&
                         stopId &&
                         !event ? (
@@ -495,7 +498,7 @@ export function DriverWorkspace({
               <DriverLocationControls
                 tripId={trip.id}
                 enabled={!!data?.locationSharingEnabled}
-                active={trip.status === "IN_PROGRESS"}
+                active={isDriverTripLocationActive(trip.status, trip.actualDepartAt)}
               />
             ) : null}
             {page !== "home" ? (
@@ -505,6 +508,7 @@ export function DriverWorkspace({
                 vehicleId={trip.vehicleId}
                 direction={trip.direction}
                 status={trip.status}
+                actualDepartAt={trip.actualDepartAt}
                 stops={stops}
                 section={page}
               />

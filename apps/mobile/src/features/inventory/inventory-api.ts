@@ -10,6 +10,7 @@ export interface InventoryCapabilities {
   canCreate: boolean;
   canUpdate: boolean;
   canReceive: boolean;
+  canReceiveProcurement: boolean;
   canIssue: boolean;
   canApproveIssues: boolean;
   canTransfer: boolean;
@@ -30,16 +31,17 @@ export function createInventoryCapabilities(permissions: string[] | undefined): 
     canCreate: p.has("inventory.create"),
     canUpdate: p.has("inventory.update"),
     canReceive: p.has("inventory.receive") || p.has("procurement.receive"),
+    canReceiveProcurement: p.has("procurement.receive") && p.has("inventory.receive"),
     canIssue: p.has("inventory.issue"),
     canApproveIssues: p.has("inventory.approve_issues"),
     canTransfer: p.has("inventory.transfer"),
     canApproveTransfers: p.has("inventory.approve_transfers"),
     canStocktake: p.has("inventory.stocktake"),
-    canExport: p.has("inventory.export") || p.has("inventory.view"),
-    canViewProcurement: p.has("procurement.view") || p.has("inventory.view"),
+    canExport: p.has("inventory.export"),
+    canViewProcurement: p.has("procurement.view"),
     canManageProcurement: p.has("procurement.create") || p.has("procurement.manage_quotes") || p.has("procurement.issue_order"),
     canApproveProcurement: p.has("procurement.approve"),
-    canViewAssets: p.has("assets.view") || p.has("inventory.view"),
+    canViewAssets: p.has("assets.view"),
     canManageAssets: p.has("assets.create") || p.has("assets.assign") || p.has("assets.manage_work_orders"),
   };
 }
@@ -110,8 +112,34 @@ export interface InventoryWorkspaceData {
     reason: string | null;
   }>;
   transfers: Array<{ id: string; itemId: string; sourceWarehouseId: string; destinationWarehouseId: string; quantity: string; status: string; reason: string }>;
-  issueRequests: Array<{ id: string; departmentName: string; reason: string; status: string; warehouseId: string }>;
-  stocktakes: Array<{ id: string; reference: string; warehouseId: string; status: string }>;
+  issueRequests: Array<{
+    id: string;
+    departmentName: string;
+    reason: string;
+    status: string;
+    warehouseId: string;
+    lines?: Array<{
+      id: string;
+      itemId: string;
+      batchId: string | null;
+      requestedQuantity: string;
+      approvedQuantity: string | null;
+      issuedQuantity: string;
+    }>;
+  }>;
+  stocktakes: Array<{
+    id: string;
+    reference: string;
+    warehouseId: string;
+    status: string;
+    items?: Array<{
+      id: string;
+      itemId: string;
+      batchKey: string;
+      systemQuantity: string;
+      countedQuantity: string | null;
+    }>;
+  }>;
   reorderRules: Array<{
     id: string;
     itemId: string;
@@ -123,8 +151,24 @@ export interface InventoryWorkspaceData {
     suggestedOrder: string;
   }>;
   batches: Array<{ id: string; itemId: string; batchNumber: string; expiresAt: string | null }>;
-  requisitions: Array<{ id: string; requisitionNo: string; departmentName: string; reason: string; status: string; currency: string }>;
-  orders: Array<{ id: string; orderNo: string; vendorId: string; status: string; totalMinor: string; currency: string }>;
+  requisitions: Array<{
+    id: string;
+    requisitionNo: string;
+    departmentName: string;
+    reason: string;
+    status: string;
+    currency: string;
+    lines?: Array<{ id: string; itemId: string; description: string; quantity: string }>;
+  }>;
+  orders: Array<{
+    id: string;
+    orderNo: string;
+    vendorId: string;
+    status: string;
+    totalMinor: string;
+    currency: string;
+    lines?: Array<{ id: string; itemId: string; quantity: string; receivedQuantity: string }>;
+  }>;
   receipts: Array<{ id: string; receiptNo: string; orderId: string; receivedAt: string }>;
   returns: Array<{ id: string; returnNo: string; status: string; reason: string }>;
   assets: Array<{ id: string; assetCode: string; name: string; status: string; condition: string; location: string | null; warrantyUntil: string | null }>;

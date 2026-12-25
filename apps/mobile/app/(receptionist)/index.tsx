@@ -13,6 +13,7 @@ import {
   UserPlus,
 } from "lucide-react-native";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { getSchoolDateIso } from "@arclivo/operations/front-office";
 import { clearPrivateMobileQueryCache } from "@/api/query-client";
 import { mobileApi } from "@/api/session-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
@@ -97,7 +98,7 @@ export default function ReceptionistHomeScreen() {
     canViewInbox: canInbox,
   });
 
-  const todayLabel = data?.todayIso ?? new Date().toISOString().slice(0, 10);
+  const todayLabel = data?.todayIso ?? getSchoolDateIso(new Date(), data?.timezone ?? bootstrap.school.timezone ?? "UTC");
 
   return (
     <AppScreen

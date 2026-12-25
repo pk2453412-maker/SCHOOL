@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe, Plus, Rocket, RotateCcw } from "lucide-react-native";
+import { getSchoolDateIso } from "@arclivo/operations/front-office";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
@@ -50,6 +51,7 @@ export default function PrincipalWebsiteCmsScreen() {
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
+  const schoolTimezone = useAuthStore((s) => s.bootstrap?.school.timezone);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const [tab, setTab] = useState<"CMS" | "ANALYTICS" | "VERSIONS">("CMS");
@@ -57,7 +59,11 @@ export default function PrincipalWebsiteCmsScreen() {
   const [releaseLabel, setReleaseLabel] = useState("");
   const [eventOpen, setEventOpen] = useState(false);
   const [eventTitle, setEventTitle] = useState("");
-  const [eventDate, setEventDate] = useState(new Date().toISOString().slice(0, 10));
+  const [eventDate, setEventDate] = useState(
+    () =>
+      getSchoolDateIso(new Date(), schoolTimezone?.trim() || "Asia/Kolkata") ||
+      new Date().toISOString().slice(0, 10),
+  );
   const [confirmOp, setConfirmOp] = useState<{ label: string; destructive?: boolean; run: () => Promise<unknown> } | null>(
     null,
   );
@@ -305,6 +311,13 @@ export default function PrincipalWebsiteCmsScreen() {
             <PrincipalSectionCard>
               {releases.map((rel, idx, arr) => {
                 const isLive = publishedId === rel.id;
+                const statusUpper = (rel.status ?? "DRAFT").toUpperCase();
+                const isHistoricalPublished = ["PUBLISHED", "ROLLED_BACK", "ARCHIVED", "SUPERSEDED"].includes(
+                  statusUpper,
+                );
+                const isPendingApproval = ["SUBMITTED", "IN_REVIEW", "PENDING_APPROVAL", "PENDING"].includes(
+                  statusUpper,
+                );
                 return (
                   <ListRow
                     key={rel.id}
@@ -313,42 +326,56 @@ export default function PrincipalWebsiteCmsScreen() {
                     trailing={
                       isLive ? (
                         <StatusIndicator label="LIVE" tone="success" showIcon={false} />
-                      ) : caps.canPublishWebsite ? (
-                        rel.status === "APPROVED" ? (
-                          <AppButton
-                            label={t("Publish")}
-                            compact
-                            onPress={() =>
-                              setConfirmOp({
-                                label: `Publish v${rel.version} to live school website?`,
-                                run: () =>
-                                  mobileApi.post("/api/v1/school/website/releases", {
-                                    action: "PUBLISH",
-                                    releaseId: rel.id,
-                                  }),
-                              })
-                            }
-                            icon={<Rocket size={13} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
-                          />
-                        ) : (
-                          <AppButton
-                            label={t("Rollback")}
-                            variant="outline"
-                            compact
-                            onPress={() =>
-                              setConfirmOp({
-                                label: `Roll back live site to v${rel.version}?`,
-                                destructive: true,
-                                run: () =>
-                                  mobileApi.post("/api/v1/school/website/releases", {
-                                    action: "ROLLBACK",
-                                    releaseId: rel.id,
-                                  }),
-                              })
-                            }
-                            icon={<RotateCcw size={13} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />}
-                          />
-                        )
+                      ) : caps.canPublishWebsite && statusUpper === "APPROVED" ? (
+                        <AppButton
+                          label={t("Publish")}
+                          compact
+                          onPress={() =>
+                            setConfirmOp({
+                              label: `Publish v${rel.version} to live school website?`,
+                              run: () =>
+                                mobileApi.post("/api/v1/school/website/releases", {
+                                  action: "PUBLISH",
+                                  releaseId: rel.id,
+                                }),
+                            })
+                          }
+                          icon={<Rocket size={13} color={colors.primaryForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+                        />
+                      ) : caps.canPublishWebsite && isPendingApproval ? (
+                        <AppButton
+                          label={t("Approve")}
+                          variant="outline"
+                          compact
+                          onPress={() =>
+                            setConfirmOp({
+                              label: `Approve v${rel.version} for live school website publication?`,
+                              run: () =>
+                                mobileApi.post("/api/v1/school/website/releases", {
+                                  action: "APPROVE",
+                                  releaseId: rel.id,
+                                }),
+                            })
+                          }
+                        />
+                      ) : caps.canPublishWebsite && isHistoricalPublished ? (
+                        <AppButton
+                          label={t("Rollback")}
+                          variant="outline"
+                          compact
+                          onPress={() =>
+                            setConfirmOp({
+                              label: `Roll back live site to v${rel.version}?`,
+                              destructive: true,
+                              run: () =>
+                                mobileApi.post("/api/v1/school/website/releases", {
+                                  action: "ROLLBACK",
+                                  releaseId: rel.id,
+                                }),
+                            })
+                          }
+                          icon={<RotateCcw size={13} color={colors.warning} strokeWidth={ICON_STROKE_WIDTH} />}
+                        />
                       ) : (
                         <StatusIndicator label={rel.status} tone="neutral" showIcon={false} />
                       )

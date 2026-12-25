@@ -1,18 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { createIdempotencyKey, MOBILE_ENDPOINTS } from "@arclivo/api-client";
-import {
-  driverDelayPresetMinutes,
-  driverDelayReasons,
-} from "@arclivo/operations/transport";
-import {
-  EmptyState,
-  ErrorState,
-  ListSkeleton,
-  TextInputField,
-  useAppTheme,
-} from "@/design-system";
+import { driverDelayPresetMinutes, driverDelayReasons } from "@arclivo/operations/transport";
+import { EmptyState, ErrorState, ListSkeleton, TextInputField, useAppTheme } from "@/design-system";
 import { AppText, Badge, Button, Card } from "./DriverUiAdapters";
 import {
   TransportUploadAndPreview,
@@ -20,14 +11,16 @@ import {
 } from "@/features/transport-manager/TransportUploadAndPreview";
 import { mobileApi } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
-import { DriverLocationControls } from "./DriverLocationSharing";
+import { DriverLocationControls, stopDriverLocation } from "./DriverLocationSharing";
 import { DriverShell } from "./DriverShell";
 import {
   dispatchDriverActionWithOfflineFallback,
+  selectDriverTripAllocations,
   useDriverTripDelayMutation,
   useDriverWorkspaceQuery,
 } from "./driver-api";
 import { useDriverStrings } from "./driver-locale";
+import { isDriverTripLocationActive } from "./driver-location-state";
 
 export function DriverTripView() {
   const { colors, radius, spacing } = useAppTheme();
@@ -39,10 +32,10 @@ export function DriverTripView() {
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [parkedConfirmed, setParkedConfirmed] = useState(false);
   const [odometerInput, setOdometerInput] = useState("");
-  const [vehicleCheck, setVehicleCheck] = useState<"PASS" | "ISSUE">("PASS");
-  const [docsCheck, setDocsCheck] = useState<"PASS" | "ISSUE">("PASS");
-  const [equipCheck, setEquipCheck] = useState<"PASS" | "ISSUE">("PASS");
-  const [fuelCheck, setFuelCheck] = useState<"PASS" | "ISSUE">("PASS");
+  const [vehicleCheck, setVehicleCheck] = useState<"PASS" | "ISSUE" | "PENDING">("PENDING");
+  const [docsCheck, setDocsCheck] = useState<"PASS" | "ISSUE" | "PENDING">("PENDING");
+  const [equipCheck, setEquipCheck] = useState<"PASS" | "ISSUE" | "PENDING">("PENDING");
+  const [fuelCheck, setFuelCheck] = useState<"PASS" | "ISSUE" | "PENDING">("PENDING");
   const [checkNote, setCheckNote] = useState("");
   const [precheckPhotoId, setPrecheckPhotoId] = useState<string | null>(null);
   const [precheckPhotoName, setPrecheckPhotoName] = useState<string | null>(null);
@@ -54,6 +47,19 @@ export function DriverTripView() {
   const [emptyChecked, setEmptyChecked] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVehicleCheck("PENDING");
+    setDocsCheck("PENDING");
+    setEquipCheck("PENDING");
+    setFuelCheck("PENDING");
+    setOdometerInput("");
+    setCheckNote("");
+    setPrecheckPhotoId(null);
+    setPrecheckPhotoName(null);
+    setFinalOdometer("");
+    setEmptyChecked(false);
+  }, [selectedTripId]);
 
   if (isLoading) {
     return (
@@ -75,18 +81,21 @@ export function DriverTripView() {
 
   const trip =
     data.trips.find((t) => t.id === selectedTripId) ??
-    data.trips.find((t) => t.status === "IN_PROGRESS" || t.status === "DELAYED") ??
+    data.trips.find((t) => isDriverTripLocationActive(t.status, t.actualDepartAt)) ??
     data.trips[0] ??
     null;
-  const route = trip ? data.routes.find((r) => r.id === trip.routeId) ?? null : null;
-  const vehicle = trip ? data.vehicles.find((v) => v.id === trip.vehicleId) ?? null : null;
-  const checklist = trip ? data.preTripChecklists?.find((c) => c.tripId === trip.id) ?? null : null;
+  const route = trip ? (data.routes.find((r) => r.id === trip.routeId) ?? null) : null;
+  const vehicle = trip ? (data.vehicles.find((v) => v.id === trip.vehicleId) ?? null) : null;
+  const checklist = trip
+    ? (data.preTripChecklists?.find((c) => c.tripId === trip.id) ?? null)
+    : null;
   const routeStops = trip ? data.stops.filter((s) => s.routeId === trip.routeId) : [];
-  const tripAllocs = trip ? data.allocations.filter((a) => a.routeId === trip.routeId) : [];
+  const tripAllocs = selectDriverTripAllocations(data.allocations, trip);
   const tripEvents = trip ? data.events.filter((e) => e.tripId === trip.id) : [];
 
   const doneStops = trip
-    ? (data.stopProgress?.filter((sp) => sp.tripId === trip.id && sp.status === "COMPLETED").length ?? 0)
+    ? (data.stopProgress?.filter((sp) => sp.tripId === trip.id && sp.status === "COMPLETED")
+        .length ?? 0)
     : 0;
   const resolvedStudents = new Set(
     tripEvents
@@ -133,8 +142,12 @@ export function DriverTripView() {
     try {
       await mobileApi.post(MOBILE_ENDPOINTS.driverTripStatus(trip.id), {
         status,
-        reason: status === "IN_PROGRESS" ? "Driver started authorized trip" : "Driver completed reconciled trip",
+        reason:
+          status === "IN_PROGRESS"
+            ? "Driver started authorized trip"
+            : "Driver completed reconciled trip",
       });
+      if (status === "COMPLETED") stopDriverLocation();
       setFeedback(status === "IN_PROGRESS" ? "Trip started." : strings.trip.shiftCompleted);
       await refetch();
     } catch (err) {
@@ -173,7 +186,6 @@ export function DriverTripView() {
       title={strings.tabs.trip}
       subtitle={trip ? `${vehicle?.vehicleNo ?? ""} • ${route?.name ?? ""}` : undefined}
       data={data}
-      gpsActive={Boolean(data.locationSharingEnabled && trip?.status === "IN_PROGRESS")}
       parkedConfirmed={parkedConfirmed}
       onToggleParked={setParkedConfirmed}
       onRefresh={() => void refetch()}
@@ -199,7 +211,10 @@ export function DriverTripView() {
                     backgroundColor: trip.id === t.id ? colors.accent : colors.surfaceMuted,
                   }}
                 >
-                  <AppText variant="labelSmall" color={trip.id === t.id ? "#FFFFFF" : colors.textPrimary}>
+                  <AppText
+                    variant="labelSmall"
+                    color={trip.id === t.id ? "#FFFFFF" : colors.textPrimary}
+                  >
                     {t.direction} ({t.status})
                   </AppText>
                 </Pressable>
@@ -210,7 +225,7 @@ export function DriverTripView() {
           <DriverLocationControls
             tripId={trip.id}
             enabled={data.locationSharingEnabled}
-            active={trip.status === "IN_PROGRESS" || trip.status === "DELAYED"}
+            active={isDriverTripLocationActive(trip.status, trip.actualDepartAt)}
           />
 
           {feedback ? (
@@ -223,12 +238,19 @@ export function DriverTripView() {
 
           {/* Step 1: Pre-Trip Safety Checklist & Start Trip */}
           <Card variant="outlined">
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.xs }}>
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: spacing.xs,
+              }}
+            >
               <AppText variant="titleMedium" weight="700">
                 {strings.trip.preTripChecklist}
               </AppText>
               <Badge
-                label={checklist?.clearedAt ? "CLEARED" : checklist?.status ?? "PENDING"}
+                label={checklist?.clearedAt ? "CLEARED" : (checklist?.status ?? "PENDING")}
                 tone={checklist?.clearedAt ? "success" : "warning"}
               />
             </View>
@@ -236,7 +258,11 @@ export function DriverTripView() {
             <View style={{ gap: spacing.xs }}>
               {(
                 [
-                  ["Vehicle Roadworthiness (Brakes, Tyres, Lights, Horn)", vehicleCheck, setVehicleCheck],
+                  [
+                    "Vehicle Roadworthiness (Brakes, Tyres, Lights, Horn)",
+                    vehicleCheck,
+                    setVehicleCheck,
+                  ],
                   ["Vehicle & Driver Documents (RC, Insurance, DL)", docsCheck, setDocsCheck],
                   ["Safety Kit, Fire Extinguisher, CCTV & GPS", equipCheck, setEquipCheck],
                   ["Fuel Level & Cleanliness Ready", fuelCheck, setFuelCheck],
@@ -244,10 +270,21 @@ export function DriverTripView() {
               ).map(([label, val, setter]) => (
                 <View
                   key={label}
-                  style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.xs }}
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: spacing.xs,
+                  }}
                 >
                   <View style={{ flex: 1 }}>
                     <AppText variant="bodySmall">{label}</AppText>
+                    <AppText
+                      variant="labelSmall"
+                      color={val === "ISSUE" ? colors.error : colors.textSecondary}
+                    >
+                      {val}
+                    </AppText>
                   </View>
                   <View style={{ flexDirection: "row", gap: spacing.xs }}>
                     <Button
@@ -316,18 +353,23 @@ export function DriverTripView() {
                     void runOperation("PRECHECK", {
                       kind: "PRECHECK",
                       stopped: true,
-                      odometer: Number.parseInt(odometerInput || String(vehicle?.odometerKm ?? 0), 10) || 0,
+                      odometer:
+                        Number.parseInt(odometerInput || String(vehicle?.odometerKm ?? 0), 10) || 0,
                       vehicleId: trip.vehicleId,
                       vehicle: vehicleCheck,
                       documents: docsCheck,
                       equipment: equipCheck,
                       fuel: fuelCheck,
-                      note: [checkNote.trim(), precheckPhotoId ? `photo:${precheckPhotoId}` : ""].filter(Boolean).join(" | ") || undefined,
+                      note:
+                        [checkNote.trim(), precheckPhotoId ? `photo:${precheckPhotoId}` : ""]
+                          .filter(Boolean)
+                          .join(" | ") || undefined,
                       operationId: createIdempotencyKey("chk").slice(0, 48),
                     })
                   }
                 />
-                {trip.status !== "IN_PROGRESS" && trip.status !== "COMPLETED" ? (
+                {!isDriverTripLocationActive(trip.status, trip.actualDepartAt) &&
+                trip.status !== "COMPLETED" ? (
                   <Button
                     label={strings.trip.startTrip}
                     size="lg"
@@ -342,12 +384,19 @@ export function DriverTripView() {
           </Card>
 
           {/* Active Trip Quick Actions & Delay Reporting */}
-          {trip.status === "IN_PROGRESS" || trip.status === "DELAYED" ? (
+          {isDriverTripLocationActive(trip.status, trip.actualDepartAt) ? (
             <Card variant="outlined">
               <AppText variant="titleMedium" weight="700" style={{ marginBottom: spacing.xs }}>
                 {strings.trip.reportDelay}
               </AppText>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginBottom: spacing.xs }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.xs,
+                  marginBottom: spacing.xs,
+                }}
+              >
                 {driverDelayPresetMinutes.map((mins) => (
                   <Pressable
                     key={mins}
@@ -359,7 +408,10 @@ export function DriverTripView() {
                       paddingHorizontal: spacing.sm,
                       paddingVertical: 6,
                       borderRadius: radius.pill,
-                      backgroundColor: !customDelay && delayMinutes === mins ? colors.warningText : colors.surfaceMuted,
+                      backgroundColor:
+                        !customDelay && delayMinutes === mins
+                          ? colors.warningText
+                          : colors.surfaceMuted,
                     }}
                   >
                     <AppText
@@ -372,7 +424,14 @@ export function DriverTripView() {
                   </Pressable>
                 ))}
               </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginBottom: spacing.xs }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.xs,
+                  marginBottom: spacing.xs,
+                }}
+              >
                 {driverDelayReasons.map((r) => (
                   <Pressable
                     key={r}
@@ -384,7 +443,10 @@ export function DriverTripView() {
                       backgroundColor: delayReason === r ? colors.accent : colors.surfaceMuted,
                     }}
                   >
-                    <AppText variant="labelSmall" color={delayReason === r ? "#FFFFFF" : colors.textPrimary}>
+                    <AppText
+                      variant="labelSmall"
+                      color={delayReason === r ? "#FFFFFF" : colors.textPrimary}
+                    >
                       {r.replaceAll("_", " ")}
                     </AppText>
                   </Pressable>
@@ -439,7 +501,11 @@ export function DriverTripView() {
             <AppText variant="titleMedium" weight="700" style={{ marginBottom: spacing.xs }}>
               {strings.trip.reconciliation}
             </AppText>
-            <AppText variant="bodySmall" color={colors.textSecondary} style={{ marginBottom: spacing.xs }}>
+            <AppText
+              variant="bodySmall"
+              color={colors.textSecondary}
+              style={{ marginBottom: spacing.xs }}
+            >
               Stops completed: {doneStops} / {routeStops.length} • Students pending reconciliation:{" "}
               {unresolvedCount}
             </AppText>
@@ -474,7 +540,10 @@ export function DriverTripView() {
                 paddingVertical: spacing.sm,
               }}
             >
-              <Badge label={emptyChecked ? "CHECKED" : "UNCHECKED"} tone={emptyChecked ? "success" : "warning"} />
+              <Badge
+                label={emptyChecked ? "CHECKED" : "UNCHECKED"}
+                tone={emptyChecked ? "success" : "warning"}
+              />
               <AppText variant="bodySmall" style={{ flex: 1 }}>
                 {strings.trip.emptyVehicleAck}
               </AppText>
@@ -491,7 +560,8 @@ export function DriverTripView() {
                   void runOperation("FINAL_CHECK", {
                     kind: "FINAL_CHECK",
                     stopped: true,
-                    odometer: Number.parseInt(finalOdometer || String(vehicle?.odometerKm ?? 0), 10) || 0,
+                    odometer:
+                      Number.parseInt(finalOdometer || String(vehicle?.odometerKm ?? 0), 10) || 0,
                     emptyVehicleChecked: true,
                   })
                 }
@@ -501,7 +571,12 @@ export function DriverTripView() {
                   label={strings.trip.endTrip}
                   size="lg"
                   variant="primary"
-                  disabled={!parkedConfirmed || !emptyChecked || unresolvedCount > 0 || doneStops < routeStops.length}
+                  disabled={
+                    !parkedConfirmed ||
+                    !emptyChecked ||
+                    unresolvedCount > 0 ||
+                    doneStops < routeStops.length
+                  }
                   loading={busyAction === "COMPLETED"}
                   onPress={() => void updateTripStatus("COMPLETED")}
                 />

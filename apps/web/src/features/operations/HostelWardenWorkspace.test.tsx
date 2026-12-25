@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostelWardenWorkspace } from "./HostelWardenWorkspace";
+import { HostelPortalView } from "./HostelPortalSections";
 import type { HostelWorkspaceData } from "@arclivo/operations/hostel";
 
 const hostelId = "c6588a7c-3dc5-4a8b-919f-fa7be16b44b6";
@@ -122,5 +123,89 @@ describe("Hostel Warden responsive portal workflows", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Attendance$/ }));
     expect(screen.getByText(/Test Resident/)).toBeTruthy();
     expect(screen.queryByLabelText("Record observation")).toBeNull();
+  });
+
+  it("routes EMERGENCY_ACTIVE dashboard alert into Emergency records view instead of an invalid route string", async () => {
+    stubWorkspace({
+      ...fixture,
+      importantAlerts: [
+        {
+          id: "al-emerg-1",
+          code: "EMERGENCY_ACTIVE",
+          severity: "CRITICAL",
+          titleEn: "Medical emergency reported",
+          titleHi: "चिकित्सा आपातकाल",
+          detailEn: "1 active emergency alert",
+          detailHi: "1 सक्रिय अलर्ट",
+          targetTab: "more",
+          targetScreen: "safety",
+          count: 1,
+        },
+      ],
+    });
+    render(<HostelWardenWorkspace />);
+    const alertBtn = await screen.findByText(/Medical emergency reported/);
+    fireEvent.click(alertBtn);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Emergency center|आपातकाल केंद्र/ })).toBeTruthy();
+    });
+  });
+
+  it("keeps HostelPortalView operational for /rooms when leave-requests returns 403 Forbidden", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/leave-requests") || url.includes("/gate-passes")) {
+          return new Response(JSON.stringify({ error: { message: "Forbidden" } }), { status: 403 });
+        }
+        if (url.includes("/hostels")) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                hostels: [
+                  {
+                    id: hostelId,
+                    code: "NORTH",
+                    name: "North Hall",
+                    branchId: null,
+                    approvedCapacity: 40,
+                    status: "ACTIVE",
+                    genderPolicy: "MALE",
+                  },
+                ],
+              },
+            }),
+          );
+        }
+        if (url.includes("/rooms")) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                rooms: [
+                  {
+                    id: roomId,
+                    hostelId,
+                    buildingName: "Main Hall",
+                    floorName: "Floor 1",
+                    roomNumber: "101",
+                    approvedOccupancy: 2,
+                    beds: [{ id: "b1", code: "B1", status: "AVAILABLE" }],
+                  },
+                ],
+              },
+            }),
+          );
+        }
+        return new Response(JSON.stringify({ data: { allocations: [] } }));
+      }),
+    );
+
+    render(<HostelPortalView section="rooms" />);
+    await waitFor(() => {
+      expect(screen.getByText("101")).toBeTruthy();
+      expect(screen.getByText("Main Hall")).toBeTruthy();
+    });
+    expect(screen.queryByText(/Forbidden/)).toBeNull();
   });
 });

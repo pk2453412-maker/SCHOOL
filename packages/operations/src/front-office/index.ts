@@ -86,3 +86,116 @@ export function assertStudentRelease(input: {
 }): void {
   if (!input.guardianLinkVerified || !input.consentVerified || !input.pickupIdentityVerified || !input.staffApprovalVerified) throw new Error("Student release is denied until guardian consent, pickup identity, and staff approval are verified.");
 }
+
+export function getSchoolDateIso(date: Date, timeZone: string): string {
+  if (!Number.isFinite(date.getTime())) return "";
+  try {
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const parts = new Map(formatter.formatToParts(date).map((part) => [part.type, part.value]));
+    return `${parts.get("year")}-${parts.get("month")}-${parts.get("day")}`;
+  } catch {
+    return "";
+  }
+}
+
+export function toSchoolDateTimeIso(value: string, timeZone: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText = "00"] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  if (hour > 23 || minute > 59 || second > 59) return null;
+
+  const localAsUtc = Date.parse(`${yearText}-${monthText}-${dayText}T${hourText}:${minuteText}:${secondText}.000Z`);
+  if (!Number.isFinite(localAsUtc)) return null;
+  const requested = new Date(localAsUtc);
+  if (
+    requested.getUTCFullYear() !== year ||
+    requested.getUTCMonth() + 1 !== month ||
+    requested.getUTCDate() !== day
+  ) return null;
+
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+  } catch {
+    return null;
+  }
+
+  let candidate = localAsUtc;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const parts = new Map(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value]));
+    const renderedAsUtc = Date.UTC(
+      Number(parts.get("year")),
+      Number(parts.get("month")) - 1,
+      Number(parts.get("day")),
+      Number(parts.get("hour")),
+      Number(parts.get("minute")),
+      Number(parts.get("second")),
+    );
+    const difference = localAsUtc - renderedAsUtc;
+    if (difference === 0) return new Date(candidate).toISOString();
+    candidate += difference;
+  }
+  return null;
+}
+
+export interface AppointmentConflictCandidate {
+  hostEmployeeId?: string | null;
+  scheduledAt: string | Date;
+  status: string;
+}
+
+export function findAppointmentConflict<T extends AppointmentConflictCandidate>(
+  appointments: readonly T[],
+  hostEmployeeId: string | null | undefined,
+  scheduledAt: string | Date,
+  windowMinutes = 30,
+): T | null {
+  if (!hostEmployeeId) return null;
+  const targetMs = new Date(scheduledAt).getTime();
+  if (!Number.isFinite(targetMs)) return null;
+  const windowMs = windowMinutes * 60 * 1000;
+  return appointments.find((appointment) => {
+    if (appointment.hostEmployeeId !== hostEmployeeId) return false;
+    if (["CANCELLED", "NO_SHOW", "COMPLETED"].includes(appointment.status)) return false;
+    const existingMs = new Date(appointment.scheduledAt).getTime();
+    return Number.isFinite(existingMs) && Math.abs(existingMs - targetMs) < windowMs;
+  }) ?? null;
+}
+
+export function formatSchoolDateTime(
+  value: string | Date,
+  timeZone: string,
+  locale = "en",
+): string | null {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone,
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
+  } catch {
+    return null;
+  }
+}

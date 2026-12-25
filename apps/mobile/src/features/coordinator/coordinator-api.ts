@@ -1,5 +1,30 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { MobileBootstrapPayload } from "@arclivo/api-client";
+import { getSchoolDateIso } from "@arclivo/operations/front-office";
+
+export function getSchoolTodayIso(timeZone?: string | null, referenceDate = new Date()): string {
+  const tz = timeZone?.trim() || "Asia/Kolkata";
+  return getSchoolDateIso(referenceDate, tz) || referenceDate.toISOString().slice(0, 10);
+}
+
+export function getSchoolMinutesOfDay(timeZone?: string | null, referenceDate = new Date()): number {
+  const tz = timeZone?.trim() || "Asia/Kolkata";
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(referenceDate);
+    const map = new Map(parts.map((p) => [p.type, p.value]));
+    const hour = Number.parseInt(map.get("hour") ?? "", 10);
+    const minute = Number.parseInt(map.get("minute") ?? "", 10);
+    if (Number.isFinite(hour) && Number.isFinite(minute)) return hour * 60 + minute;
+  } catch {
+    // Fallback below if timezone identifier is invalid
+  }
+  return referenceDate.getHours() * 60 + referenceDate.getMinutes();
+}
 
 export interface CoordinatorDashboardPayload {
   timezone?: string;

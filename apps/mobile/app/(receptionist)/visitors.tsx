@@ -48,12 +48,19 @@ interface QrVerifyRes {
   kind: string;
   verified: boolean;
   requiresStaffIdentityCheck?: boolean;
+  notice?: string;
   record?: {
     visitorId?: string;
     visitorName?: string;
+    passId?: string;
+    passNumber?: string;
+    studentName?: string | null;
+    pickupPersonName?: string;
+    guardianAuthorizationValid?: boolean;
     status?: string;
     purpose?: string;
     expiresAt?: string;
+    validUntil?: string;
   } | null;
 }
 
@@ -177,7 +184,9 @@ export default function ReceptionistVisitorsScreen() {
     mutationFn: (rawContent: string) =>
       mobileApi.post<QrVerifyRes>(MOBILE_ENDPOINTS.verifyQr, {
         rawContent,
-        expectedKind: "VISITOR_PASS",
+        expectedKind: rawContent.trim().toUpperCase().startsWith("GATEPASS:")
+          ? "GATE_PASS"
+          : "VISITOR_PASS",
       }),
     onSuccess: (res) => {
       setScanResult(res);
@@ -367,21 +376,41 @@ export default function ReceptionistVisitorsScreen() {
             <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <AppText variant="rowTitle">
-                  {scanResult.record?.visitorName ?? "Unrecognized Pass"}
+                  {scanResult.record?.visitorName ??
+                    (scanResult.record?.passNumber
+                      ? `${scanResult.record.studentName ?? "Hostel Resident"} · #${scanResult.record.passNumber}`
+                      : "Unrecognized Pass")}
                 </AppText>
                 <StatusIndicator
-                  label={scanResult.verified ? t("Pass Valid") : t("Pass Expired")}
+                  label={
+                    scanResult.verified
+                      ? t("Pass Valid")
+                      : !scanResult.record
+                        ? "Not Found"
+                        : scanResult.record.status === "CHECKED_OUT"
+                          ? "Checked Out"
+                          : scanResult.kind === "GATE_PASS" && scanResult.record.guardianAuthorizationValid === false
+                            ? t("Authorization Revoked")
+                            : t("Pass Expired")
+                  }
                   tone={scanResult.verified ? "success" : "error"}
                 />
               </View>
               {scanResult.record ? (
                 <>
                   <AppText variant="body" tone="secondary">
-                    {scanResult.record.purpose ?? ""} • Status: {scanResult.record.status}
+                    {scanResult.record.purpose ??
+                      (scanResult.record.pickupPersonName ? `Pickup: ${scanResult.record.pickupPersonName}` : "")}{" "}
+                    • Status: {scanResult.record.status}
                   </AppText>
-                  {scanResult.record.expiresAt ? (
+                  {scanResult.record.expiresAt ?? scanResult.record.validUntil ? (
                     <AppText variant="micro" tone="secondary">
-                      Expires {new Date(scanResult.record.expiresAt).toLocaleString()}
+                      Valid until {new Date((scanResult.record.expiresAt ?? scanResult.record.validUntil)!).toLocaleString()}
+                    </AppText>
+                  ) : null}
+                  {scanResult.notice ? (
+                    <AppText variant="micro" tone="secondary">
+                      {scanResult.notice}
                     </AppText>
                   ) : null}
                   {scanResult.record.status === "CHECKED_IN" &&
@@ -402,7 +431,7 @@ export default function ReceptionistVisitorsScreen() {
                 </>
               ) : (
                 <AppText variant="body" tone="secondary">
-                  No active school visitor pass matches this reference token.
+                  No active school visitor or gate pass matches this reference token.
                 </AppText>
               )}
             </SurfaceGroup>

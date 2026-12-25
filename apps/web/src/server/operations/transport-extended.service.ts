@@ -104,6 +104,27 @@ function toPrismaVehicleType(vehicleType: "BUS" | "VAN" | "CAR" | "MINI_BUS" | "
   return vehicleType;
 }
 
+async function assertUniqueGpsDeviceReference(
+  tx: Prisma.TransactionClient,
+  scope: OperationsTransactionScope,
+  gpsDeviceRef: string | null | undefined,
+  exceptVehicleId?: string,
+) {
+  if (!gpsDeviceRef) return;
+  await lockOperationsIdempotencyKey(tx, scope, `transport-gps-device:${gpsDeviceRef}`);
+  const existing = await tx.transportVehicle.findFirst({
+    where: {
+      schoolId: scope.schoolId,
+      gpsDeviceRef,
+      ...(exceptVehicleId ? { id: { not: exceptVehicleId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (existing) {
+    throw new OperationsServiceError("This GPS device reference is already assigned to another vehicle.", 409, "GPS_DEVICE_IN_USE");
+  }
+}
+
 export async function createTransportVehicleExtended(rawInput: unknown) {
   const input = createTransportVehicleExtendedSchema.parse(rawInput);
   try {
@@ -117,6 +138,7 @@ export async function createTransportVehicleExtended(rawInput: unknown) {
           });
           if (!asset) throw new OperationsServiceError("Vehicle photograph asset was not found.", 404, "ASSET_NOT_FOUND");
         }
+        await assertUniqueGpsDeviceReference(tx, scope, input.gpsDeviceRef);
         const vehicle = await tx.transportVehicle.create({
           data: {
             schoolId: scope.schoolId,
@@ -168,6 +190,7 @@ export async function updateTransportVehicleExtended(vehicleId: string, rawInput
     const vehicle = await tx.transportVehicle.findFirst({ where: { id: vehicleId, schoolId: scope.schoolId } });
     if (!vehicle) throw new OperationsServiceError("Transport vehicle was not found.", 404, "VEHICLE_NOT_FOUND");
     await assertOperationsBranchAccess(tx, scope, "transport.manage_vehicles", vehicle.branchId);
+    await assertUniqueGpsDeviceReference(tx, scope, input.gpsDeviceRef, vehicle.id);
 
     if (input.status && ["UNDER_MAINTENANCE", "BREAKDOWN", "OUT_OF_SERVICE", "RETIRED"].includes(input.status)) {
       const runningTrip = await tx.transportTrip.findFirst({

@@ -2050,13 +2050,21 @@ export async function verifyMobileScannedCode(rawInput: unknown) {
       if (
         input.expectedKind === "GATE_PASS" ||
         prefix === "GATEPASS" ||
-        (input.expectedKind === "AUTO" && perms.has("hostel.view"))
+        (input.expectedKind === "AUTO" && (perms.has("hostel.view") || perms.has("visitors.view")))
       ) {
-        if (perms.has("hostel.view")) {
+        if (perms.has("hostel.view") || perms.has("visitors.view")) {
+          const canAllBranches =
+            schoolWidePermissions.has("hostel.view") || schoolWidePermissions.has("visitors.view");
           const pass = await tx.hostelGatePass.findFirst({
-            where: { schoolId, passNumber: cleanCode },
+            where: {
+              schoolId,
+              passNumber: cleanCode,
+              ...(canAllBranches ? {} : { branchId: { in: branchIds } }),
+            },
             select: {
               id: true,
+              leaveRequestId: true,
+              pickupGuardianRelationshipId: true,
               passNumber: true,
               pickupPersonName: true,
               status: true,
@@ -2064,17 +2072,72 @@ export async function verifyMobileScannedCode(rawInput: unknown) {
             },
           });
           if (pass) {
+            const now = new Date();
+            const leave = await tx.hostelLeaveRequest.findFirst({
+              where: { id: pass.leaveRequestId, schoolId },
+              select: {
+                studentId: true,
+                allocationId: true,
+                guardianRelationshipId: true,
+                status: true,
+                guardianAuthorizedAt: true,
+                departureAt: true,
+                returnBy: true,
+              },
+            });
+            const [allocation, guardian, student] = await Promise.all([
+              leave
+                ? tx.hostelAllocation.findFirst({
+                    where: { id: leave.allocationId, schoolId, status: "ACTIVE" },
+                    select: { id: true },
+                  })
+                : Promise.resolve(null),
+              leave
+                ? tx.studentGuardianRelationship.findFirst({
+                    where: {
+                      id: pass.pickupGuardianRelationshipId ?? leave.guardianRelationshipId,
+                      schoolId,
+                      studentId: leave.studentId,
+                      status: "ACTIVE",
+                      isAuthorizedPickup: true,
+                      revokedAt: null,
+                      verifiedAt: { not: null },
+                    },
+                    select: { id: true },
+                  })
+                : Promise.resolve(null),
+              leave
+                ? tx.student.findFirst({
+                    where: { id: leave.studentId, schoolId, status: "ACTIVE" },
+                    select: { preferredDisplayName: true, admissionNumber: true },
+                  })
+                : Promise.resolve(null),
+            ]);
+            const guardianValid = Boolean(guardian && allocation && student);
+            const leaveValid = Boolean(
+              leave &&
+                leave.status === "APPROVED" &&
+                leave.guardianAuthorizedAt &&
+                leave.departureAt <= now &&
+                leave.returnBy > now,
+            );
+            const verifiedPass =
+              pass.status === "APPROVED" && pass.validUntil > now && leaveValid && guardianValid;
             return {
               kind: "GATE_PASS" as const,
-              verified: pass.status === "APPROVED" && pass.validUntil > new Date(),
+              verified: verifiedPass,
               // Never authorize child release by QR possession alone.
               requiresStaffIdentityCheck: true,
-              notice:
-                "QR verification alone never authorizes child release. Verify guardian identity and complete staff sign-off.",
+              notice: verifiedPass
+                ? "QR verification alone never authorizes child release. Verify guardian identity and complete staff sign-off."
+                : "Gate pass cannot be released: check pass expiry, leave window, and guardian pickup authorization.",
               record: {
                 passId: pass.id,
                 passNumber: pass.passNumber,
+                studentName: student?.preferredDisplayName ?? null,
+                admissionNumber: student?.admissionNumber ?? null,
                 pickupPersonName: pass.pickupPersonName,
+                guardianAuthorizationValid: guardianValid,
                 status: pass.status,
                 validUntil: pass.validUntil.toISOString(),
               },

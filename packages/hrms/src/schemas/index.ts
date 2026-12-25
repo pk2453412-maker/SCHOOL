@@ -426,7 +426,16 @@ export const employeeTransferPromotionSchema = z
     reason: z.string().trim().min(5).max(400),
     optionalCompensation: compensationAssignmentInputSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((input, ctx) => {
+    if (input.actionKind === "BRANCH_TRANSFER" && !input.toBranchId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["toBranchId"],
+        message: "A target branch is required for a branch transfer.",
+      });
+    }
+  });
 
 export const employeeSeparationInputSchema = z
   .object({

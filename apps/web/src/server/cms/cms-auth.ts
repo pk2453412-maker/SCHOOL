@@ -26,7 +26,7 @@ export async function runSchoolCmsTransaction<T>(
   requiredPermission: string,
   fn: (
     tx: Prisma.TransactionClient,
-    ctx: { schoolId: string; userId: string; membershipId: string; actor: VerifiedSchoolActor },
+      ctx: { schoolId: string; userId: string; membershipId: string; actor: VerifiedSchoolActor; branchScopeId?: string },
   ) => Promise<T>,
 ): Promise<T> {
   const actor = await getVerifiedSchoolActor();
@@ -55,11 +55,23 @@ export async function runSchoolCmsTransaction<T>(
         );
       }
       await tx.$executeRaw`SELECT set_config('app.current_user_id', ${actor.userId}::text, true)`;
+      const branchScopeId = decision.scope === "BRANCH" && actor.branchMembershipId
+        ? (await tx.branchMembership.findFirst({
+            where: {
+              id: actor.branchMembershipId,
+              membershipId: actor.membershipId,
+              schoolId: actor.schoolId,
+              isActive: true,
+            },
+            select: { branchId: true },
+          }))?.branchId
+        : undefined;
       return fn(tx, {
         schoolId: actor.schoolId!,
         userId: actor.userId,
         membershipId: actor.membershipId!,
         actor,
+        ...(branchScopeId ? { branchScopeId } : {}),
       });
     },
   );

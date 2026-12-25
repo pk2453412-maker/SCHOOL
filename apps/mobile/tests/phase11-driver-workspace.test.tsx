@@ -64,7 +64,8 @@ vi.mock("expo-task-manager", () => ({
   isTaskDefined: vi.fn(() => false),
 }));
 vi.mock("expo-camera", () => ({
-  CameraView: ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
+  CameraView: ({ children }: { children?: React.ReactNode }) =>
+    React.createElement("div", null, children),
   useCameraPermissions: () => [{ granted: true }, vi.fn(async () => ({ granted: true }))],
 }));
 vi.mock("@/api/session-client", () => ({
@@ -173,7 +174,12 @@ const driverBootstrap: MobileBootstrapPayload = {
     },
     identities: {
       student: null,
-      employee: { id: "emp-1", employeeCode: "DRV-09", designation: "Driver", department: "Transport" },
+      employee: {
+        id: "emp-1",
+        employeeCode: "DRV-09",
+        designation: "Driver",
+        department: "Transport",
+      },
       children: [],
     },
     roleKeys: ["TRANSPORT_DRIVER"],
@@ -286,8 +292,28 @@ function makeDriverWorkspacePayload(overrides?: Record<string, unknown>) {
       },
     ],
     stops: [
-      { id: STOP_1, routeId: ROUTE_ID, stopOrder: 1, pickupTime: "07:20", dropTime: "14:20", stopId: "st-1", name: "Sector 14 Gate", latitude: 28.61, longitude: 77.21 },
-      { id: STOP_2, routeId: ROUTE_ID, stopOrder: 2, pickupTime: "07:35", dropTime: "14:35", stopId: "st-2", name: "Model Town Chowk", latitude: 28.62, longitude: 77.22 },
+      {
+        id: STOP_1,
+        routeId: ROUTE_ID,
+        stopOrder: 1,
+        pickupTime: "07:20",
+        dropTime: "14:20",
+        stopId: "st-1",
+        name: "Sector 14 Gate",
+        latitude: 28.61,
+        longitude: 77.21,
+      },
+      {
+        id: STOP_2,
+        routeId: ROUTE_ID,
+        stopOrder: 2,
+        pickupTime: "07:35",
+        dropTime: "14:35",
+        stopId: "st-2",
+        name: "Model Town Chowk",
+        latitude: 28.62,
+        longitude: 77.22,
+      },
     ],
     driverProfile: {
       employeeId: "emp-1",
@@ -314,7 +340,9 @@ function makeDriverWorkspacePayload(overrides?: Record<string, unknown>) {
         documentFileAssetId: null,
       },
     },
-    conductors: [{ id: "cond-1", employeeCode: "CND-04", displayName: "Suresh Yadav", officialEmail: null }],
+    conductors: [
+      { id: "cond-1", employeeCode: "CND-04", displayName: "Suresh Yadav", officialEmail: null },
+    ],
     todayAttendance: {
       id: "att-1",
       attendanceDate: "2026-12-23",
@@ -325,21 +353,86 @@ function makeDriverWorkspacePayload(overrides?: Record<string, unknown>) {
       workedMinutes: 120,
     },
     attendanceSummary: { presentDays: 20, lateDays: 1, absentDays: 0, totalRecorded: 21 },
-    leaveOverview: { pendingCount: 0, balances: [{ id: "lb-1", code: "CL", name: "Casual Leave", availableDays: 5 }], requests: [] },
-    preTripChecklists: [{ id: "chk-1", tripId: TRIP_ID, status: "CLEARED", mandatoryPassed: true, clearedAt: "2026-12-23T07:05:00.000Z", clearanceRemarks: "All good" }],
-    stopProgress: [{ id: "sp-1", tripId: TRIP_ID, routeStopId: STOP_1, status: "COMPLETED", actualArriveAt: "2026-12-23T07:20:00.000Z", actualDepartAt: "2026-12-23T07:23:00.000Z" }],
+    leaveOverview: {
+      pendingCount: 0,
+      balances: [{ id: "lb-1", code: "CL", name: "Casual Leave", availableDays: 5 }],
+      requests: [],
+    },
+    preTripChecklists: [
+      {
+        id: "chk-1",
+        tripId: TRIP_ID,
+        status: "CLEARED",
+        mandatoryPassed: true,
+        clearedAt: "2026-12-23T07:05:00.000Z",
+        clearanceRemarks: "All good",
+      },
+    ],
+    stopProgress: [
+      {
+        id: "sp-1",
+        tripId: TRIP_ID,
+        routeStopId: STOP_1,
+        status: "COMPLETED",
+        actualArriveAt: "2026-12-23T07:20:00.000Z",
+        actualDepartAt: "2026-12-23T07:23:00.000Z",
+      },
+    ],
     maintenanceRecords: [],
     fuelLogs: [],
     expenseEntries: [],
     incidents: [],
     emergencies: [],
     earlyDepartures: [{ studentId: STUDENT_2, releasedAt: "2026-12-23T12:15:00.000Z" }],
-    notifications: [{ id: "not-1", category: "transport", severity: "INFO", title: "Route timing reminder", body: "Start morning trip on time.", readAt: null, createdAt: "2026-12-23T06:40:00.000Z", actionHref: null }],
-    studentExtras: [{ studentId: STUDENT_1, className: "Grade 5", sectionName: "A", photoAssetId: null }],
-    schoolContacts: [{ roleLabel: "School Emergency Desk", displayName: "Arclivo Public School", phone: "+911123456789" }],
-    lastTripTelemetry: { vehicleId: VEHICLE_ID, latitude: 28.615, longitude: 77.215, recordedAt: "2026-12-23T07:25:00.000Z", expiresAt: "2026-12-23T07:27:00.000Z" },
-    historyDetailed: [{ id: "hist-1", tripNumber: "TRP-100", tripDate: "2026-12-22", direction: "PICKUP", status: "COMPLETED", delayMinutes: 0, actualDepartAt: "2026-12-22T07:15:00.000Z", actualArriveAt: "2026-12-22T08:05:00.000Z" }],
-    importantAlerts: [{ code: "EARLY_DEPARTURE", severity: "INFO", title: "Early campus releases today", message: "1 assigned student(s) marked released early." }],
+    notifications: [
+      {
+        id: "not-1",
+        category: "transport",
+        severity: "INFO",
+        title: "Route timing reminder",
+        body: "Start morning trip on time.",
+        readAt: null,
+        createdAt: "2026-12-23T06:40:00.000Z",
+        actionHref: null,
+      },
+    ],
+    studentExtras: [
+      { studentId: STUDENT_1, className: "Grade 5", sectionName: "A", photoAssetId: null },
+    ],
+    schoolContacts: [
+      {
+        roleLabel: "School Emergency Desk",
+        displayName: "Arclivo Public School",
+        phone: "+911123456789",
+      },
+    ],
+    lastTripTelemetry: {
+      vehicleId: VEHICLE_ID,
+      latitude: 28.615,
+      longitude: 77.215,
+      recordedAt: "2026-12-23T07:25:00.000Z",
+      expiresAt: "2026-12-23T07:27:00.000Z",
+    },
+    historyDetailed: [
+      {
+        id: "hist-1",
+        tripNumber: "TRP-100",
+        tripDate: "2026-12-22",
+        direction: "PICKUP",
+        status: "COMPLETED",
+        delayMinutes: 0,
+        actualDepartAt: "2026-12-22T07:15:00.000Z",
+        actualArriveAt: "2026-12-22T08:05:00.000Z",
+      },
+    ],
+    importantAlerts: [
+      {
+        code: "EARLY_DEPARTURE",
+        severity: "INFO",
+        title: "Early campus releases today",
+        message: "1 assigned student(s) marked released early.",
+      },
+    ],
     ...overrides,
   };
 }
@@ -392,7 +485,7 @@ afterEach(() => {
 });
 
 describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
-  it("authorizes all 16 Driver routes while blocking Transport Manager fleet admin routes", () => {
+  it("authorizes all 21 Driver routes while blocking Transport Manager fleet admin routes", () => {
     const routes = [
       "/(roles)/driver",
       "/(roles)/driver-route",
@@ -411,12 +504,20 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
       "/(roles)/driver-notifications",
       "/(roles)/driver-workspace",
       "/(roles)/driver-settings",
+      "/(roles)/driver-safety",
+      "/(roles)/driver-lost-found",
+      "/(roles)/driver-offline-queue",
+      "/(roles)/driver-support",
     ];
     for (const r of routes) {
       expect(isRouteAuthorizedForSession(r, driverBootstrap, "EMPLOYEE")).toBe(true);
     }
-    expect(isRouteAuthorizedForSession("/(transport)/vehicles", driverBootstrap, "EMPLOYEE")).toBe(false);
-    expect(isRouteAuthorizedForSession("/(transport)/expenses", driverBootstrap, "EMPLOYEE")).toBe(false);
+    expect(isRouteAuthorizedForSession("/(transport)/vehicles", driverBootstrap, "EMPLOYEE")).toBe(
+      false,
+    );
+    expect(isRouteAuthorizedForSession("/(transport)/expenses", driverBootstrap, "EMPLOYEE")).toBe(
+      false,
+    );
   });
 
   it("renders DriverHomeView with Duty Card, 10 overview cards, conductor, alerts, and Hindi switch", async () => {
@@ -439,6 +540,7 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
   it("renders DriverTripView with Pre-Trip Checklist, Delay Presets, Reconciliation gate, and submits delay", async () => {
     const ui = renderScreen(React.createElement(DriverTripScreen));
     await waitFor(() => expect(ui.getByText(/Pre-Trip Safety Checklist/i)).toBeTruthy());
+    expect(ui.getAllByText("PENDING").length).toBeGreaterThanOrEqual(4);
     expect(ui.getByText(/\+10m/)).toBeTruthy();
     const submitDelayButtons = ui.getAllByText(/Report Delay/i);
     fireEvent.click(submitDelayButtons[submitDelayButtons.length - 1]);
@@ -448,6 +550,31 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
         expect.objectContaining({ delayMinutes: 10, reason: "TRAFFIC" }),
       ),
     );
+  });
+
+  it("resets pre-trip inspection values when selecting another scheduled trip", async () => {
+    const workspace = makeDriverWorkspacePayload() as { trips: Array<Record<string, unknown>> };
+    mockApiGet.mockResolvedValue({
+      ...workspace,
+      trips: [
+        ...workspace.trips,
+        {
+          id: "88888888-8888-4888-8888-888888888888",
+          routeId: ROUTE_ID,
+          vehicleId: VEHICLE_ID,
+          direction: "DROP",
+          status: "SCHEDULED",
+          tripDate: "2026-12-23T00:00:00.000Z",
+          scheduledDepartAt: "2026-12-23T14:15:00.000Z",
+        },
+      ],
+    });
+    const ui = renderScreen(React.createElement(DriverTripScreen));
+    await waitFor(() => expect(ui.getAllByText("PENDING").length).toBeGreaterThanOrEqual(4));
+    fireEvent.click(ui.getAllByText("PASS")[0]);
+    await waitFor(() => expect(ui.getAllByText("PENDING").length).toBeLessThan(4));
+    fireEvent.click(ui.getByText("DROP (SCHEDULED)"));
+    await waitFor(() => expect(ui.getAllByText("PENDING").length).toBeGreaterThanOrEqual(4));
   });
 
   it("renders DriverStudentsView with Early Departure badge, Search, Parked Safety Lock, and Absence Reason picker", async () => {
@@ -484,7 +611,12 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     await waitFor(() => expect(container.textContent).toContain("Confirm Emergency SOS Alert"));
     const confirmBtns = sosUi.getAllByText(/Confirm/i);
     fireEvent.click(confirmBtns[confirmBtns.length - 1]);
-    await waitFor(() => expect(mockApiPost).toHaveBeenCalledWith(expect.stringContaining("/operations"), expect.objectContaining({ kind: "SOS" })));
+    await waitFor(() =>
+      expect(mockApiPost).toHaveBeenCalledWith(
+        expect.stringContaining("/operations"),
+        expect.objectContaining({ kind: "SOS" }),
+      ),
+    );
     act(() => root.unmount());
 
     const docUi = renderScreen(React.createElement(DriverDocumentsRoute));
@@ -501,7 +633,9 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     await waitFor(() => expect(settingsUi.getByLabelText(/Sign Out/i)).toBeTruthy());
     fireEvent.click(settingsUi.getByLabelText(/Sign Out/i));
     await waitFor(() =>
-      expect(container.textContent).toContain("Finish or pause your active trip reconciliation before signing out"),
+      expect(container.textContent).toContain(
+        "Finish or pause your active trip reconciliation before signing out",
+      ),
     );
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
@@ -509,7 +643,17 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
   it("allows Sign Out when all trips are completed", async () => {
     mockApiGet.mockResolvedValue(
       makeDriverWorkspacePayload({
-        trips: [{ id: TRIP_ID, routeId: ROUTE_ID, vehicleId: VEHICLE_ID, direction: "PICKUP", status: "COMPLETED", tripDate: "2026-12-23T00:00:00.000Z", scheduledDepartAt: "2026-12-23T07:15:00.000Z" }],
+        trips: [
+          {
+            id: TRIP_ID,
+            routeId: ROUTE_ID,
+            vehicleId: VEHICLE_ID,
+            direction: "PICKUP",
+            status: "COMPLETED",
+            tripDate: "2026-12-23T00:00:00.000Z",
+            scheduledDepartAt: "2026-12-23T07:15:00.000Z",
+          },
+        ],
       }),
     );
     const settingsUi = renderScreen(React.createElement(DriverSettingsRoute));
@@ -522,7 +666,16 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     mockApiGet.mockResolvedValue(
       makeDriverWorkspacePayload({
         maintenanceRecords: [
-          { id: "m1", vehicleId: VEHICLE_ID, category: "TYRE", reportedIssue: "Rear tyre tread worn", maintenanceDate: "2026-12-24", nextServiceDate: "2027-01-15", status: "SCHEDULED", clearanceStatus: "PENDING" },
+          {
+            id: "m1",
+            vehicleId: VEHICLE_ID,
+            category: "TYRE",
+            reportedIssue: "Rear tyre tread worn",
+            maintenanceDate: "2026-12-24",
+            nextServiceDate: "2027-01-15",
+            status: "SCHEDULED",
+            clearanceStatus: "PENDING",
+          },
         ],
       }),
     );
@@ -535,7 +688,11 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     const ui = renderScreen(React.createElement(DriverDutyRoute));
     await waitFor(() => expect(ui.getByText(/Acknowledge Duty/i)).toBeTruthy());
     fireEvent.click(ui.getByText(/Acknowledge Duty/i));
-    await waitFor(() => expect(mockApiPost).toHaveBeenCalledWith(expect.stringContaining("/operations"), { kind: "DUTY_ACK" }));
+    await waitFor(() =>
+      expect(mockApiPost).toHaveBeenCalledWith(expect.stringContaining("/operations"), {
+        kind: "DUTY_ACK",
+      }),
+    );
   });
 
   it("renders DriverIncidentsRoute, DriverCommunicationRoute, DriverNotificationsRoute, and DriverWorkspaceRoute", async () => {
@@ -546,7 +703,12 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     const commUi = renderScreen(React.createElement(DriverCommunicationRoute));
     await waitFor(() => expect(commUi.getByText(/Quick Message Templates/i)).toBeTruthy());
     fireEvent.click(commUi.getByText(/Send Template Message/i));
-    await waitFor(() => expect(mockApiPost).toHaveBeenCalledWith("/api/v1/school/transport/driver/communication", expect.objectContaining({ templateCode: "TRIP_STARTED" })));
+    await waitFor(() =>
+      expect(mockApiPost).toHaveBeenCalledWith(
+        "/api/v1/school/transport/driver/communication",
+        expect.objectContaining({ templateCode: "TRIP_STARTED" }),
+      ),
+    );
     act(() => root.unmount());
 
     const notifUi = renderScreen(React.createElement(DriverNotificationsRoute));
@@ -562,14 +724,36 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
       if (url.includes("/lost-found")) return { items: [] };
       if (url.includes("/safety-training")) {
         return {
-          guidelines: [{ id: "G1", version: "2026.1", titleEn: "Walkaround Check", titleHi: "निरीक्षण" }],
-          verification: { trainingCompleted: false, trainingCompletedAt: null, medicalFitnessStatus: "PENDING", medicalExpiresAt: null, schoolVerificationStatus: "VERIFIED" },
+          guidelines: [
+            { id: "G1", version: "2026.1", titleEn: "Walkaround Check", titleHi: "निरीक्षण" },
+          ],
+          verification: {
+            trainingCompleted: false,
+            trainingCompletedAt: null,
+            medicalFitnessStatus: "PENDING",
+            medicalExpiresAt: null,
+            schoolVerificationStatus: "VERIFIED",
+          },
           acknowledgements: [],
         };
       }
       if (url.includes("/profile")) {
         return {
-          profile: { employeeId: "emp-1", employeeCode: "DRV-09", displayName: "Ramesh Kumar", officialEmail: null, personalEmail: null, personalPhone: "9876543210", joiningDate: "2025-01-01", employmentType: "PERMANENT", photoAssetId: null, schoolName: "Arclivo Public School", schoolCode: "APS01", branchName: "Main Campus", schoolEmergencyPhone: "9111000222" },
+          profile: {
+            employeeId: "emp-1",
+            employeeCode: "DRV-09",
+            displayName: "Ramesh Kumar",
+            officialEmail: null,
+            personalEmail: null,
+            personalPhone: "9876543210",
+            joiningDate: "2025-01-01",
+            employmentType: "PERMANENT",
+            photoAssetId: null,
+            schoolName: "Arclivo Public School",
+            schoolCode: "APS01",
+            branchName: "Main Campus",
+            schoolEmergencyPhone: "9111000222",
+          },
           verification: null,
         };
       }
@@ -580,10 +764,18 @@ describe("Phase 11 Driver Complete Mobile Workspace UI & Integration", () => {
     await waitFor(() => expect(emptyHome.getByText(/No trips assigned for today/i)).toBeTruthy());
     act(() => root.unmount());
 
-    expect(isRouteAuthorizedForSession("/(roles)/driver-lost-found", driverBootstrap, "EMPLOYEE")).toBe(true);
-    expect(isRouteAuthorizedForSession("/(roles)/driver-safety", driverBootstrap, "EMPLOYEE")).toBe(true);
-    expect(isRouteAuthorizedForSession("/(roles)/driver-offline-queue", driverBootstrap, "EMPLOYEE")).toBe(true);
-    expect(isRouteAuthorizedForSession("/(roles)/driver-support", driverBootstrap, "EMPLOYEE")).toBe(true);
+    expect(
+      isRouteAuthorizedForSession("/(roles)/driver-lost-found", driverBootstrap, "EMPLOYEE"),
+    ).toBe(true);
+    expect(isRouteAuthorizedForSession("/(roles)/driver-safety", driverBootstrap, "EMPLOYEE")).toBe(
+      true,
+    );
+    expect(
+      isRouteAuthorizedForSession("/(roles)/driver-offline-queue", driverBootstrap, "EMPLOYEE"),
+    ).toBe(true);
+    expect(
+      isRouteAuthorizedForSession("/(roles)/driver-support", driverBootstrap, "EMPLOYEE"),
+    ).toBe(true);
 
     const lfUi = renderScreen(React.createElement(DriverLostFoundRoute));
     await waitFor(() => expect(lfUi.getByText(/Log Found Bus Item/i)).toBeTruthy());

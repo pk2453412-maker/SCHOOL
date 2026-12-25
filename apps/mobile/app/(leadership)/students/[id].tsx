@@ -48,7 +48,18 @@ interface StudentProfileResponse {
     nationality?: string | null;
     mother_tongue?: string | null;
     blood_group?: string | null;
+    medical_alert_summary?: string | null;
+    allergies_summary?: string | null;
+    dietary_notes?: string | null;
   } | null;
+  emergencyContacts?: Array<{
+    id: string;
+    contact_name: string;
+    relationship: string;
+    phone: string;
+    priority: number;
+    is_authorized_pickup?: boolean;
+  }>;
   enrollments: Array<{
     id: string;
     branch_id?: string | null;
@@ -95,6 +106,7 @@ const STUDENT_CERT_TYPES = [
   "STUDY",
   "ATTENDANCE",
   "ACHIEVEMENT",
+  "SPORTS_ACHIEVEMENT",
   "PARTICIPATION",
 ] as const;
 
@@ -370,9 +382,54 @@ export default function LeadershipStudentDetailScreen() {
             <SurfaceGroup>
               <ListRow title="Gender" trailing={<AppText variant="bodyMedium">{d.student.gender ?? "—"}</AppText>} />
               <ListRow title="Date of Birth" trailing={<AppText variant="bodyMedium" tabular>{d.student.date_of_birth ?? "—"}</AppText>} />
-              <ListRow title="Blood Group" showDivider={false} trailing={<AppText variant="bodyMedium">{d.profile?.blood_group ?? "—"}</AppText>} />
+              <ListRow
+                title="Blood Group"
+                showDivider={Boolean(
+                  d.profile?.medical_alert_summary || d.profile?.allergies_summary || d.profile?.dietary_notes,
+                )}
+                trailing={<AppText variant="bodyMedium">{d.profile?.blood_group ?? "—"}</AppText>}
+              />
+              {d.profile?.medical_alert_summary ? (
+                <ListRow
+                  title="Medical Alert"
+                  subtitle={d.profile.medical_alert_summary}
+                  trailing={<StatusIndicator label="ALERT" tone="error" showIcon={false} />}
+                  showDivider={Boolean(d.profile?.allergies_summary || d.profile?.dietary_notes)}
+                />
+              ) : null}
+              {d.profile?.allergies_summary ? (
+                <ListRow
+                  title="Allergies"
+                  subtitle={d.profile.allergies_summary}
+                  trailing={<StatusIndicator label="ALLERGY" tone="warning" showIcon={false} />}
+                  showDivider={Boolean(d.profile?.dietary_notes)}
+                />
+              ) : null}
+              {d.profile?.dietary_notes ? (
+                <ListRow
+                  title="Dietary Notes"
+                  subtitle={d.profile.dietary_notes}
+                  showDivider={false}
+                />
+              ) : null}
             </SurfaceGroup>
           </View>
+
+          {(d.emergencyContacts ?? []).length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title="Emergency Contacts" />
+              <SurfaceGroup>
+                {(d.emergencyContacts ?? []).map((ec, idx, arr) => (
+                  <ListRow
+                    key={ec.id}
+                    title={`${ec.contact_name} (${ec.relationship})`}
+                    subtitle={`Priority ${ec.priority} • ${ec.phone}`}
+                    showDivider={idx < arr.length - 1}
+                  />
+                ))}
+              </SurfaceGroup>
+            </View>
+          ) : null}
 
           {caps.canViewAttendance ? (
             <View style={{ gap: spacing.sm }}>

@@ -14,14 +14,8 @@ import {
   type DriverAction,
 } from "@arclivo/operations/transport";
 import { z } from "zod";
-import {
-  OperationsServiceError,
-  type OperationsTransactionScope,
-} from "./operations-auth";
-import {
-  assertDriverTripBranchAccess,
-  runDriverOperationsTransaction,
-} from "./driver-auth.helper";
+import { OperationsServiceError, type OperationsTransactionScope } from "./operations-auth";
+import { assertDriverTripBranchAccess, runDriverOperationsTransaction } from "./driver-auth.helper";
 
 const managerActions = new Set(["PRECHECK_APPROVED", "FINAL_APPROVED", "HANDOVER_APPROVED"]);
 const preDepartureActions = new Set(["DUTY_ACK", "PRECHECK", "PRECHECK_APPROVED"]);
@@ -46,6 +40,10 @@ export async function lockDriverTrip(
 }
 
 type Trip = Awaited<ReturnType<typeof lockDriverTrip>>;
+
+function hasStartedTrip(trip: Pick<Trip, "actualDepartAt" | "status">): boolean {
+  return Boolean(trip.actualDepartAt && ["IN_PROGRESS", "DELAYED"].includes(trip.status));
+}
 
 async function requireAssignedDriver(
   tx: Prisma.TransactionClient,
@@ -222,7 +220,7 @@ export async function getDriverTripOperations(rawTripId: string, manager: boolea
     const handoverPassengers =
       reconciled?.passengers.filter((row) => row.onboard && atDropStop.has(row.stopId)) ?? [];
     const guardians =
-      manager && manifest && trip.direction === "DROP" && trip.status === "IN_PROGRESS"
+      manager && manifest && trip.direction === "DROP" && hasStartedTrip(trip)
         ? await tx.studentGuardianRelationship.findMany({
             where: {
               schoolId: scope.schoolId,
@@ -236,7 +234,7 @@ export async function getDriverTripOperations(rawTripId: string, manager: boolea
           })
         : [];
     const verifiedRecipients: { studentId: string; name: string }[] = [];
-    if (!manager && trip.direction === "DROP" && trip.status === "IN_PROGRESS") {
+    if (!manager && trip.direction === "DROP" && hasStartedTrip(trip)) {
       for (const student of handoverPassengers) {
         const approval = latestApproval(records, student.studentId);
         if (!approval) continue;
@@ -405,7 +403,7 @@ export async function recordDriverTripOperation(tripId: string, rawInput: unknow
       );
     } else {
       requireState(
-        manifest && trip.status === "IN_PROGRESS",
+        manifest && hasStartedTrip(trip),
         "This action requires an active trip and saved manifest.",
       );
     }
@@ -800,7 +798,7 @@ export async function resolveDriverStudentCard(rawTripId: string, rawInput: unkn
     await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
     await requireAssignedDriver(tx, scope, trip);
     requireState(
-      trip.status === "IN_PROGRESS" && trip.direction === "PICKUP",
+      hasStartedTrip(trip) && trip.direction === "PICKUP",
       "School identity scans require an active pickup trip.",
     );
     const records = await tripRecords(tx, trip);
@@ -848,7 +846,7 @@ export async function shareDriverTripLocation(tripId: string, rawInput: unknown)
     await assertDriverTripBranchAccess(tx, scope, "transport.record_attendance", trip.branchId);
     await requireAssignedDriver(tx, scope, trip);
     requireState(
-      trip.actualDepartAt && trip.status === "IN_PROGRESS",
+      trip.actualDepartAt && ["IN_PROGRESS", "DELAYED"].includes(trip.status),
       "This trip is outside the live tracking window.",
     );
     if (!driverLocationWindow(input.timestamp, trip.actualDepartAt.getTime(), Date.now())) {

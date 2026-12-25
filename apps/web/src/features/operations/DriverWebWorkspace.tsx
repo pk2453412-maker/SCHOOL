@@ -9,6 +9,7 @@ type Trip = {
   vehicleId: string;
   direction: "PICKUP" | "DROP";
   status: string;
+  actualDepartAt?: string | null;
   scheduledDepartAt: string;
 };
 type Stop = {
@@ -90,7 +91,9 @@ export function DriverWebWorkspace() {
   const tr = (en: string, hi: string) => (hindi ? hi : en);
   const trip =
     workspace?.trips.find((item) => item.id === selected) ??
-    workspace?.trips.find((item) => item.status === "IN_PROGRESS") ??
+    workspace?.trips.find(
+      (item) => item.status === "IN_PROGRESS" || (item.status === "DELAYED" && item.actualDepartAt),
+    ) ??
     workspace?.trips[0];
   const tripId = trip?.id;
   const operations = ops?.tripId === tripId ? ops?.data : undefined;
@@ -113,7 +116,13 @@ export function DriverWebWorkspace() {
     startTransition(() => {
       void refresh();
     });
-    const timer = setInterval(() => startTransition(() => { void refresh(); }), 30_000);
+    const timer = setInterval(
+      () =>
+        startTransition(() => {
+          void refresh();
+        }),
+      30_000,
+    );
     return () => clearInterval(timer);
   }, [refresh]);
   useEffect(() => {
@@ -131,7 +140,7 @@ export function DriverWebWorkspace() {
     if (
       !watchActive ||
       !tripId ||
-      trip?.status !== "IN_PROGRESS" ||
+      !(trip?.status === "IN_PROGRESS" || (trip?.status === "DELAYED" && trip.actualDepartAt)) ||
       !workspace?.locationSharingEnabled ||
       !navigator.geolocation
     )
@@ -238,7 +247,9 @@ export function DriverWebWorkspace() {
       {label}
     </button>
   );
-  const active = trip?.status === "IN_PROGRESS";
+  const active = Boolean(
+    trip && (trip.status === "IN_PROGRESS" || (trip.status === "DELAYED" && trip.actualDepartAt)),
+  );
   const vehicle = workspace?.vehicles.find((row) => row.id === trip?.vehicleId);
   const route = workspace?.routes.find((row) => row.id === trip?.routeId);
   const numbered = /^\d{1,8}$/.test(odo);
@@ -427,7 +438,7 @@ export function DriverWebWorkspace() {
                   </button>
                 </>
               ) : null}
-              {["READY", "DELAYED"].includes(trip.status) ? (
+              {["READY", "DELAYED"].includes(trip.status) && !active ? (
                 <button
                   className={buttonStyle}
                   type="button"

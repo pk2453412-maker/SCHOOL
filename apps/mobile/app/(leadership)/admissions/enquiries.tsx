@@ -6,6 +6,8 @@ import {
   ApiQueryErrorState,
   AppButton,
   AppScreen,
+  AppText,
+  BottomSheet,
   EmptyState,
   FilterChip,
   ListRow,
@@ -13,6 +15,7 @@ import {
   ScreenHeader,
   StatusIndicator,
   SurfaceGroup,
+  TextInputField,
   Toast,
   useAppTheme,
 } from "@/design-system";
@@ -47,6 +50,9 @@ export default function AdmissionEnquiriesScreen() {
   const permissions = new Set(bootstrap?.capabilities.permissions ?? []);
   const canManage = permissions.has("school.admission_enquiries.manage");
   const [filter, setFilter] = useState("ALL");
+  const [selectedEnquiry, setSelectedEnquiry] = useState<EnquiryRow | null>(null);
+  const [nextStatus, setNextStatus] = useState("FOLLOW_UP");
+  const [followUpNotes, setFollowUpNotes] = useState("");
   const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   const q = useQuery({
@@ -54,9 +60,14 @@ export default function AdmissionEnquiriesScreen() {
     queryFn: ({ signal }) => mobileApi.get<EnquiryRow[]>("/api/v1/school/cms/admission-enquiries", { signal }),
   });
   const updateM = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      mobileApi.patch("/api/v1/school/cms/admission-enquiries", { id, status }),
+    mutationFn: ({ id, status, notes }: { id: string; status: string; notes?: string }) =>
+      mobileApi.patch("/api/v1/school/cms/admission-enquiries", {
+        id,
+        status,
+        ...(notes !== undefined ? { followUpNotes: notes } : {}),
+      }),
     onSuccess: () => {
+      setSelectedEnquiry(null);
       setToast({ text: "Enquiry follow-up updated.", tone: "success" });
       void queryClient.invalidateQueries({ queryKey: ["admissions-enquiries"] });
     },
@@ -81,29 +92,77 @@ export default function AdmissionEnquiriesScreen() {
         <ApiQueryErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : rows.length === 0 ? <EmptyState title="No admission enquiries" /> : (
         <SurfaceGroup>
-          {rows.map((row, idx, arr) => {
-            const next = NEXT_STATUS[row.status];
-            return (
-              <ListRow
+          {rows.map((row, idx, arr) => (
+            <ListRow
                 key={row.id}
                 title={`${row.guardian_name} · ${row.interested_class}`}
                 subtitle={`${row.reference_code} • ${row.phone ?? row.email ?? ""}${row.message ? ` • ${row.message}` : ""}${row.follow_up_notes ? ` • Note: ${row.follow_up_notes}` : ""}`}
-                trailing={canManage && next ? (
-                  <AppButton
-                    label={next === "CONTACTED" ? "Mark contacted" : next === "FOLLOW_UP" ? "Follow up" : next === "INTERESTED" ? "Interested" : "Converted"}
-                    compact
-                    variant="outline"
-                    loading={updateM.isPending}
-                    disabled={updateM.isPending}
-                    onPress={() => updateM.mutate({ id: row.id, status: next })}
+                trailing={
+                  <StatusIndicator
+                    label={row.status.replace(/_/g, " ")}
+                    tone={row.status === "CLOSED" ? "neutral" : row.status === "CONVERTED_TO_APPLICATION" ? "success" : "info"}
+                    showIcon={false}
                   />
-                ) : <StatusIndicator label={row.status.replace(/_/g, " ")} tone={row.status === "CLOSED" ? "neutral" : row.status === "CONVERTED_TO_APPLICATION" ? "success" : "info"} showIcon={false} />}
+                }
                 showDivider={idx < arr.length - 1}
+                showChevron={canManage}
+                onPress={
+                  canManage
+                    ? () => {
+                        setSelectedEnquiry(row);
+                        setNextStatus(NEXT_STATUS[row.status] ?? row.status);
+                        setFollowUpNotes(row.follow_up_notes ?? "");
+                      }
+                    : undefined
+                }
               />
-            );
-          })}
+          ))}
         </SurfaceGroup>
       )}
+
+      <BottomSheet
+        visible={Boolean(selectedEnquiry)}
+        title={selectedEnquiry ? `${selectedEnquiry.guardian_name} • ${selectedEnquiry.reference_code}` : "Update Follow-Up"}
+        onClose={() => setSelectedEnquiry(null)}
+      >
+        {selectedEnquiry ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppText variant="micro" tone="secondary">
+              Class: {selectedEnquiry.interested_class}
+              {selectedEnquiry.phone ? ` • ${selectedEnquiry.phone}` : ""}
+            </AppText>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+              {STATUS_FLOW.filter((s) => s !== "NEW").map((status) => (
+                <FilterChip
+                  key={status}
+                  label={status.replace(/_/g, " ")}
+                  selected={nextStatus === status}
+                  onPress={() => setNextStatus(status)}
+                />
+              ))}
+            </View>
+            <TextInputField
+              label="Follow-up Notes"
+              value={followUpNotes}
+              onChangeText={setFollowUpNotes}
+              placeholder="Record call/visit outcome or next follow-up"
+              multiline
+            />
+            <AppButton
+              label="Save Follow-Up"
+              loading={updateM.isPending}
+              disabled={updateM.isPending}
+              onPress={() =>
+                updateM.mutate({
+                  id: selectedEnquiry.id,
+                  status: nextStatus,
+                  notes: followUpNotes.trim() || undefined,
+                })
+              }
+            />
+          </View>
+        ) : null}
+      </BottomSheet>
     </AppScreen>
   );
 }
