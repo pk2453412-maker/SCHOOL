@@ -1,6 +1,39 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { MobileBootstrapPayload } from "@arclivo/api-client";
 
+export function getVpLocalClockInTimezone(timezone: string, referenceDate = new Date()) {
+  try {
+    const dateParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(referenceDate);
+    const datePart = (type: "year" | "month" | "day") =>
+      dateParts.find((part) => part.type === type)?.value ?? "00";
+    const dateIso = `${datePart("year")}-${datePart("month")}-${datePart("day")}`;
+    const timeParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(referenceDate);
+    const timePart = (type: "hour" | "minute") => {
+      const value = Number(timeParts.find((part) => part.type === type)?.value ?? "0");
+      return type === "hour" ? value % 24 : value;
+    };
+    return {
+      dateIso,
+      minutesOfDay: timePart("hour") * 60 + timePart("minute"),
+    };
+  } catch {
+    return {
+      dateIso: referenceDate.toISOString().slice(0, 10),
+      minutesOfDay: referenceDate.getUTCHours() * 60 + referenceDate.getUTCMinutes(),
+    };
+  }
+}
+
 export interface VicePrincipalDashboardPayload {
   timezone?: string;
   todayIso?: string;

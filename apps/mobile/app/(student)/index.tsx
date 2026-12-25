@@ -195,6 +195,20 @@ export default function StudentHomeScreen() {
         />
       ) : (
         <View style={{ gap: spacing.lg }}>
+          {data.unavailableSections?.length ? (
+            <View accessibilityRole="alert">
+              <SurfaceGroup style={{ padding: spacing.md, gap: spacing.xs }}>
+                <StatusIndicator
+                  label={t("Some dashboard information is temporarily unavailable.")}
+                  tone="warning"
+                />
+                <AppText variant="meta" tone="secondary">
+                  {t("Pull to refresh after reconnecting.")}
+                </AppText>
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
           {/* Context-aware Next Class / Exam / Holiday Focus */}
           <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -326,7 +340,8 @@ export default function StudentHomeScreen() {
             {data.pendingHomework.length > 0 ? (
               <SurfaceGroup>
                 {data.pendingHomework.slice(0, 4).map((hw, idx, arr) => {
-                  const isOverdue = Boolean(hw.dueAt && new Date(hw.dueAt).getTime() < Date.now());
+                  const dueDate = hw.dueAt?.slice(0, 10);
+                  const isOverdue = Boolean(dueDate && dueDate < data.todayDate);
                   return (
                     <ListRow
                       key={hw.id}

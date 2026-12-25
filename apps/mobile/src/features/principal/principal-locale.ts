@@ -11,6 +11,11 @@ export const PRINCIPAL_HINDI: Record<string, string> = {
 
   // Dashboard
   Principal: "प्रधानाचार्य",
+  "School Overview": "विद्यालय का अवलोकन",
+  "Active students": "सक्रिय छात्र",
+  "Teaching faculty": "शिक्षक दल",
+  Staff: "कर्मचारी",
+  "Active employees": "सक्रिय कर्मचारी",
   "Today at School": "आज विद्यालय में",
   "Needs My Attention": "त्वरित ध्यान आवश्यक",
   "Academic Progress": "शैक्षणिक प्रगति",

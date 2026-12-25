@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@arclivo/ui";
 import { portalApi } from "@arclivo/api-client";
 import type { RazorpayCheckoutResult } from "@/types/razorpay-checkout";
+import { useParentContext } from "@/features/parent-portal/ParentContextProvider";
 import { usePortalLocale } from "./PortalLocaleProvider";
 
 type ChildOption = { id: string; name: string; admissionNumber: string };
@@ -52,29 +53,32 @@ function formatMinorUnits(currency: string, value: string, locale: string) {
 
 export function ParentFinanceCenter({ students: children, cashfreeProviderOrderId }: { students: ChildOption[]; cashfreeProviderOrderId?: string }) {
   const { t, locale } = usePortalLocale();
-  const [selectedStudentId, setSelectedStudentId] = useState(children[0]?.id ?? "");
-  const [ledger, setLedger] = useState<FeeLedger | null>(null);
-  const [loading, setLoading] = useState(Boolean(children[0]));
+  const { activeChildId, setActiveChildId } = useParentContext();
+  const selectedStudentId = children.some((item) => item.id === activeChildId) ? activeChildId! : "";
+  const selectedStudentIdRef = useRef(selectedStudentId);
+  useLayoutEffect(() => {
+    selectedStudentIdRef.current = selectedStudentId;
+  }, [selectedStudentId]);
+  const [ledgerState, setLedgerState] = useState<{ studentId: string; data: FeeLedger } | null>(null);
+  const [loading, setLoading] = useState(Boolean(selectedStudentId));
   const [error, setError] = useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<"RAZORPAY" | "CASHFREE">("RAZORPAY");
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const ledger = ledgerState?.studentId === selectedStudentId ? ledgerState.data : null;
   const child = children.find((item) => item.id === selectedStudentId);
-
-  useEffect(() => {
-    void Promise.resolve().then(() => {
-      if (!children.some((item) => item.id === selectedStudentId)) {
-        setSelectedStudentId(children[0]?.id ?? "");
-      }
-    });
-  }, [children, selectedStudentId]);
+  const showChildSelector =
+    children.length > 1 ||
+    (children.length === 1 && Boolean(activeChildId) && activeChildId !== children[0]?.id);
 
   useEffect(() => {
     const controller = new AbortController();
     if (!selectedStudentId) {
       void Promise.resolve().then(() => {
         if (controller.signal.aborted) return;
-        setLedger(null);
+        setLedgerState(null);
+        setError(null);
+        setNotice(null);
         setLoading(false);
       });
       return () => controller.abort();
@@ -83,14 +87,18 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
       if (controller.signal.aborted) return;
       setLoading(true);
       setError(null);
-      setLedger(null);
+      setLedgerState(null);
     });
     void portalApi
       .get<FeeLedger>(
         "/api/v1/school/fees/students/" + encodeURIComponent(selectedStudentId) + "/ledger",
         { signal: controller.signal },
       )
-      .then(setLedger)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setLedgerState({ studentId: selectedStudentId, data });
+        }
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(cause instanceof Error ? cause.message : "Fee information could not be loaded.");
@@ -110,10 +118,18 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
       setNotice("Checking payment status with Cashfree…");
     });
     void portalApi.post<{ status: string }>("/api/v1/school/payments/verify", { provider: "CASHFREE", providerOrderId: cashfreeProviderOrderId })
-      .then((result) => {
+      .then(async (result) => {
         if (!active) return;
         setNotice(result.status === "CAPTURED" ? "Payment verified and recorded." : result.status === "PENDING" ? "Cashfree has not confirmed this payment yet. Transaction history will update after confirmation." : `Payment status: ${result.status.replaceAll("_", " ")}.`);
-        if (selectedStudentId) return portalApi.get<FeeLedger>("/api/v1/school/fees/students/" + encodeURIComponent(selectedStudentId) + "/ledger").then(setLedger);
+        if (selectedStudentId) {
+          const verifiedStudentId = selectedStudentId;
+          const refreshed = await portalApi.get<FeeLedger>(
+            "/api/v1/school/fees/students/" + encodeURIComponent(verifiedStudentId) + "/ledger",
+          );
+          if (active && selectedStudentIdRef.current === verifiedStudentId) {
+            setLedgerState({ studentId: verifiedStudentId, data: refreshed });
+          }
+        }
       })
       .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Payment status could not be checked."); });
     return () => { active = false; };
@@ -143,11 +159,12 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
 
   async function beginCheckout(invoiceId: string) {
     if (!selectedProvider) return;
+    const checkoutStudentId = selectedStudentId;
     let razorpayModalOpen = false;
     setPayingInvoiceId(invoiceId); setError(null); setNotice(null);
     try {
       const result = await portalApi.post<{ order: CheckoutResponse }>("/api/v1/school/payments/checkout", {
-        studentId: selectedStudentId,
+        studentId: checkoutStudentId,
         invoiceId,
         provider: selectedProvider,
         idempotencyKey: crypto.randomUUID(),
@@ -176,8 +193,12 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
                 signature: result.razorpay_signature,
               });
               setNotice(verification.status === "CAPTURED" ? "Payment verified and recorded." : "Payment submitted; confirmation is pending from the payment provider.");
-              const refreshed = await portalApi.get<FeeLedger>("/api/v1/school/fees/students/" + encodeURIComponent(selectedStudentId) + "/ledger");
-              setLedger(refreshed);
+              const refreshed = await portalApi.get<FeeLedger>(
+                "/api/v1/school/fees/students/" + encodeURIComponent(checkoutStudentId) + "/ledger",
+              );
+              if (selectedStudentIdRef.current === checkoutStudentId) {
+                setLedgerState({ studentId: checkoutStudentId, data: refreshed });
+              }
             } catch (cause: unknown) { setError(cause instanceof Error ? t(cause.message) : t("Payment verification is pending. Contact the school only after checking transaction history.")); }
             finally { setPayingInvoiceId(null); }
           },
@@ -201,15 +222,20 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
         <CardTitle>{child ? child.name + " · " + t("Fees and receipts") : t("Fees and receipts")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        {children.length > 1 ? (
+        {showChildSelector ? (
           <label className="grid max-w-md gap-1 text-sm">
             {t("Child")}
             <select
               aria-label="Fees child"
               value={selectedStudentId}
-              onChange={(event) => setSelectedStudentId(event.currentTarget.value)}
+              onChange={(event) => {
+                const nextStudentId = event.currentTarget.value;
+                selectedStudentIdRef.current = nextStudentId;
+                if (nextStudentId) setActiveChildId(nextStudentId);
+              }}
               className="border-input bg-background min-h-10 rounded-md border px-3"
             >
+              {!selectedStudentId ? <option value="">{t("Choose a child")}</option> : null}
               {children.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name} · {item.admissionNumber}
@@ -218,7 +244,12 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
             </select>
           </label>
         ) : null}
-        {loading ? (
+        {!selectedStudentId && children.length > 0 ? (
+          <p role="status" className="text-muted-foreground text-sm">
+            {t("Select a child with fee access to view fees.")}
+          </p>
+        ) : null}
+        {loading || (Boolean(selectedStudentId) && !ledger && !error) ? (
           <p role="status" className="text-muted-foreground text-sm">
             {t("Loading authorized fee ledger…")}
           </p>
@@ -226,6 +257,11 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
         {error ? (
           <p role="alert" className="text-destructive text-sm">
             {t(error)}
+          </p>
+        ) : null}
+        {notice ? (
+          <p role="status" className="text-muted-foreground text-sm">
+            {t(notice)}
           </p>
         ) : null}
         {ledger ? (
@@ -342,7 +378,7 @@ export function ParentFinanceCenter({ students: children, cashfreeProviderOrderI
             </section>
           </>
         ) : null}
-        {!loading && !error && !selectedStudentId ? (
+        {!loading && !error && !selectedStudentId && children.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             {t("No verified child relationship currently grants fee access.")}
           </p>

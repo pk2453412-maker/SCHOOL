@@ -114,22 +114,40 @@ export default function TeacherHomeScreen() {
         <ApiQueryErrorState error={dashQ.error} onRetry={() => void dashQ.refetch()} />
       ) : data ? (
         <View style={{ gap: spacing.lg }}>
-          {data.nextPeriod ? (
+          {data.currentPeriod || data.nextPeriod ? (
             <SurfaceGroup>
-              <ListRow
-                title={`${t("Next Class")}: ${data.nextPeriod.subjectName}`}
-                subtitle={`${data.nextPeriod.startTime}–${data.nextPeriod.endTime} · ${data.nextPeriod.className}${data.nextPeriod.sectionName ? ` ${data.nextPeriod.sectionName}` : ""}${data.nextPeriod.roomCode ? ` · ${t("Room")} ${data.nextPeriod.roomCode}` : ""}`}
-                trailing={
-                  <StatusIndicator
-                    label={data.nextPeriod.isSubstitute ? t("Substitute") : t("Scheduled")}
-                    tone={data.nextPeriod.isSubstitute ? "warning" : "accent"}
-                    showIcon={false}
-                  />
-                }
-                showChevron
-                showDivider={false}
-                onPress={() => router.push("/(teacher)/schedule")}
-              />
+              {data.currentPeriod ? (
+                <ListRow
+                  title={`${t("Current Class")}: ${data.currentPeriod.subjectName}`}
+                  subtitle={`${data.currentPeriod.startTime}–${data.currentPeriod.endTime} · ${data.currentPeriod.className}${data.currentPeriod.sectionName ? ` ${data.currentPeriod.sectionName}` : ""}${data.currentPeriod.roomCode ? ` · ${t("Room")} ${data.currentPeriod.roomCode}` : ""}`}
+                  trailing={
+                    <StatusIndicator
+                      label={data.currentPeriod.isSubstitute ? t("Substitute") : t("Now")}
+                      tone={data.currentPeriod.isSubstitute ? "warning" : "success"}
+                      showIcon={false}
+                    />
+                  }
+                  showChevron
+                  showDivider={Boolean(data.nextPeriod)}
+                  onPress={() => router.push("/(teacher)/schedule")}
+                />
+              ) : null}
+              {data.nextPeriod ? (
+                <ListRow
+                  title={`${t("Next Class")}: ${data.nextPeriod.subjectName}`}
+                  subtitle={`${data.nextPeriod.startTime}–${data.nextPeriod.endTime} · ${data.nextPeriod.className}${data.nextPeriod.sectionName ? ` ${data.nextPeriod.sectionName}` : ""}${data.nextPeriod.roomCode ? ` · ${t("Room")} ${data.nextPeriod.roomCode}` : ""}`}
+                  trailing={
+                    <StatusIndicator
+                      label={data.nextPeriod.isSubstitute ? t("Substitute") : t("Scheduled")}
+                      tone={data.nextPeriod.isSubstitute ? "warning" : "accent"}
+                      showIcon={false}
+                    />
+                  }
+                  showChevron
+                  showDivider={false}
+                  onPress={() => router.push("/(teacher)/schedule")}
+                />
+              ) : null}
             </SurfaceGroup>
           ) : null}
 

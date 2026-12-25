@@ -3,6 +3,18 @@ import { portalApi } from "@arclivo/api-client";
 export interface TeacherDashboardPayload {
   todayDate: string;
   isClassTeacher: boolean;
+  currentPeriod?: {
+    id: string;
+    startTime: string;
+    endTime: string;
+    startMinute: number;
+    endMinute: number;
+    subjectName: string;
+    className: string;
+    sectionName: string | null;
+    roomCode: string | null;
+    isSubstitute?: boolean;
+  } | null;
   nextPeriod: {
     id: string;
     startTime: string;

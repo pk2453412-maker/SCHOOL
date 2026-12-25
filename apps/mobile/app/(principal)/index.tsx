@@ -34,6 +34,7 @@ import {
   StatusIndicator,
 } from "@/design-system";
 import { formatMinorMoney } from "@/features/accountant/accountant-api";
+import { readAdminWidgetMetric } from "@/features/admin/admin-api";
 import { usePrincipalTheme } from "@/features/principal/PrincipalTheme";
 import {
   PrincipalActionGrid,
@@ -135,6 +136,10 @@ export default function PrincipalDashboardScreen() {
   }
 
   const data = principalQ.data;
+  const widgets = data?.dashboard?.widgets;
+  const activeStudents = readAdminWidgetMetric(widgets, "students.active_total");
+  const teacherCount = readAdminWidgetMetric(widgets, "hr.teacher_count");
+  const staffCount = readAdminWidgetMetric(widgets, "hr.employee_count");
   const stuAtt = data?.attendanceSummary?.studentAttendance;
   const attPct =
     typeof stuAtt?.percentage?.value === "number" ? Math.round(stuAtt.percentage.value) : null;
@@ -149,6 +154,7 @@ export default function PrincipalDashboardScreen() {
   const finCurrency = fin?.currency ?? bootstrap.school.currency ?? "INR";
   const unreadCount = bootstrap.unreadNotificationCount ?? 0;
   const todayLabel = new Date().toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN", {
+    timeZone: bootstrap.school.timezone,
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -424,6 +430,46 @@ export default function PrincipalDashboardScreen() {
         />
       ) : (
         <View style={{ gap: spacing.lg }}>
+          <View style={{ gap: spacing.sm }}>
+            <PrincipalSectionHeader title={t("School Overview")} />
+            <PrincipalKpiStrip
+              items={[
+                ...(caps.canViewStudents
+                  ? [
+                      {
+                        label: t("Students"),
+                        value: activeStudents ?? "—",
+                        hint: t("Active students"),
+                        tone: "primary" as const,
+                        icon: <GraduationCap size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+                        onPress: () => router.push("/(principal)/people" as never),
+                      },
+                    ]
+                  : []),
+                ...(caps.canViewEmployees
+                  ? [
+                      {
+                        label: t("Teachers"),
+                        value: teacherCount ?? "—",
+                        hint: t("Teaching faculty"),
+                        tone: "accent" as const,
+                        icon: <UserCheck size={16} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />,
+                        onPress: () => router.push("/(leadership)/principal/hr-teachers" as never),
+                      },
+                      {
+                        label: t("Staff"),
+                        value: staffCount ?? "—",
+                        hint: t("Active employees"),
+                        tone: "success" as const,
+                        icon: <Users size={16} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />,
+                        onPress: () => router.push("/(leadership)/principal/hr-org" as never),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </View>
+
           {/* Primary Executive KPIs */}
           <PrincipalKpiStrip
             items={[

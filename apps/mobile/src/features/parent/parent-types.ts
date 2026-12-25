@@ -8,6 +8,7 @@ export interface ParentSessionOption {
 }
 
 export interface ParentDashboardPayload {
+  unavailableSections?: string[];
   children: Array<{
     id: string;
     fullName: string;

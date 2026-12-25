@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "export:android": "node scripts/export-android.mjs",
+    "test:visual:student": "vitest run --config vitest.student-visual.config.ts",
     "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {

@@ -116,6 +116,36 @@ export function TeacherDashboardView({
         <TeacherErrorState message={error} onRetry={() => void load()} />
       ) : data ? (
         <div className="space-y-6">
+          {/* Current class is distinct from the next upcoming class. */}
+          {data.currentPeriod ? (
+            <Link
+              href="/portal/teacher/schedule"
+              data-slot="surface"
+              className="flex flex-col gap-3 rounded-[10px] border border-success/25 bg-[var(--success)]/10 p-4 transition-colors hover:border-success/50 sm:flex-row sm:items-center sm:justify-between focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-success text-success-foreground">
+                  <Clock className="size-4.5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-success">{t("Current Class")}</p>
+                  <p className="truncate text-base font-semibold text-foreground">
+                    {data.currentPeriod.subjectName} · {data.currentPeriod.className}
+                    {data.currentPeriod.sectionName ? ` ${data.currentPeriod.sectionName}` : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {data.currentPeriod.startTime}–{data.currentPeriod.endTime}
+                    {data.currentPeriod.roomCode ? ` · ${t("Room")} ${data.currentPeriod.roomCode}` : ""}
+                  </p>
+                </div>
+              </div>
+              <TeacherStatusIndicator
+                label={data.currentPeriod.isSubstitute ? t("Substitute") : t("Now")}
+                tone={data.currentPeriod.isSubstitute ? "warning" : "success"}
+              />
+            </Link>
+          ) : null}
+
           {/* Next class spotlight (matches mobile app priority) */}
           {data.nextPeriod ? (
             <Link

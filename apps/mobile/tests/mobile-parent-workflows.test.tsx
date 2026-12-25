@@ -77,6 +77,7 @@ vi.mock("expo-web-browser", () => ({
 
 import { AppLocalizationProvider } from "@/localization/i18n";
 import { clearParentChildQueryCache } from "@/features/workspace/parent-child-query-cache";
+import { useSwitchParentChild } from "@/features/parent/parent-queries";
 import { useAuthStore } from "@/stores/auth.store";
 import { AppThemeProvider } from "@/theme/ThemeProvider";
 import ParentHomeScreen from "../app/(parent)/index";
@@ -169,6 +170,15 @@ function makeParentBootstrap(childrenCount: 1 | 2): MobileBootstrapPayload {
     appVersionPolicy: { minSupportedVersion: "1.0.0", recommendedVersion: "2.0.0", forceUpdate: false },
     featureFlags: {},
   } as unknown as MobileBootstrapPayload;
+}
+
+function ParentChildSwitchControl() {
+  const switchChild = useSwitchParentChild();
+  return React.createElement(
+    "button",
+    { type: "button", onClick: () => void switchChild("child-2") },
+    "Switch to child 2",
+  );
 }
 
 const mountedRoots: Array<{ root: ReturnType<typeof createRoot>; container: HTMLDivElement }> = [];
@@ -293,6 +303,43 @@ describe("Parent mobile workspace (Phase 5)", () => {
     expect(tree.getByText("Well structured work.")).toBeTruthy();
   });
 
+  it("shows a warning when the dashboard contains partial data", async () => {
+    useAuthStore.getState().setAccessToken("tok-parent");
+    useAuthStore.getState().setBootstrap(makeParentBootstrap(1));
+    useAuthStore.getState().setSelectedChildId("child-1");
+
+    fetchStub.mockImplementation(async () =>
+      Response.json({
+        data: {
+          children: [],
+          selectedChild: null,
+          unavailableSections: ["fees"],
+          todayAttendance: null,
+          todayTimetable: [],
+          upcomingExam: null,
+          homeworkCount: 0,
+          homework: [],
+          resultsCount: 0,
+          latestResults: [],
+          feeSummary: null,
+          meetings: null,
+          announcements: [],
+          notices: [],
+          upcomingEvents: [],
+          recentFeedback: [],
+        },
+      }),
+    );
+
+    const tree = renderParent(<ParentHomeScreen />);
+    await waitFor(() =>
+      expect(
+        tree.getByText("Some dashboard information is temporarily unavailable."),
+      ).toBeTruthy(),
+    );
+    expect(tree.getByText("Pull to refresh after reconnecting.")).toBeTruthy();
+  });
+
   it("blocks fee data access for child without can_access_fees permission", async () => {
     useAuthStore.getState().setAccessToken("tok-parent");
     useAuthStore.getState().setBootstrap(makeParentBootstrap(2));
@@ -314,6 +361,43 @@ describe("Parent mobile workspace (Phase 5)", () => {
     expect(qc.getQueryData(["parent-dashboard", "school-sps", "parent-user-1", "child-1", 1])).toBeUndefined();
     expect(qc.getQueryData(["parent-fee-ledger", "child-1", 1])).toBeUndefined();
     expect(qc.getQueryData(["parent-fee-ledger", "child-2", 1])).toEqual({ amount: 200000 });
+  });
+
+  it("keeps the newly selected child's in-flight request alive", async () => {
+    useAuthStore.getState().setAccessToken("tok-parent");
+    useAuthStore.getState().setBootstrap(makeParentBootstrap(2));
+    useAuthStore.getState().setSelectedChildId("child-1");
+
+    const tree = renderParent(<ParentChildSwitchControl />);
+    let resolveRequest!: (value: { childId: string }) => void;
+    let newChildRequestAborted = false;
+    const request = tree.qc
+      .fetchQuery({
+        queryKey: ["parent-dashboard", "school-sps", "parent-user-1", "child-2", 1],
+        queryFn: ({ signal }) =>
+          new Promise<{ childId: string }>((resolve, reject) => {
+            resolveRequest = resolve;
+            signal.addEventListener(
+              "abort",
+              () => {
+                newChildRequestAborted = true;
+                reject(new Error("Child request was cancelled"));
+              },
+              { once: true },
+            );
+          }),
+      })
+      .catch(() => undefined);
+
+    act(() => fireEvent.click(tree.getByText("Switch to child 2")));
+    await waitFor(() => expect(useAuthStore.getState().selectedChildId).toBe("child-2"));
+    expect(tree.qc.getQueryState(["parent-dashboard", "school-sps", "parent-user-1", "child-2", 1])?.fetchStatus).toBe(
+      "fetching",
+    );
+    expect(newChildRequestAborted).toBe(false);
+
+    resolveRequest({ childId: "child-2" });
+    await request;
   });
 
   it("renders Hindi labels cleanly in Parent workspace", async () => {

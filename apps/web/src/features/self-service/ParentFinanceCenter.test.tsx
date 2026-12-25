@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 
@@ -8,18 +9,100 @@ vi.mock("@arclivo/api-client", () => ({ portalApi: { get } }));
 
 import { PortalLocaleProvider } from "./PortalLocaleProvider";
 import { ParentFinanceCenter } from "./ParentFinanceCenter";
+import { ParentContextProvider, useParentContext } from "@/features/parent-portal/ParentContextProvider";
 
 const students = [
   { id: "child-a", name: "Asha Rao", admissionNumber: "A-01" },
   { id: "child-b", name: "Dev Rao", admissionNumber: "A-02" },
 ];
-const parentFinanceProps: Parameters<typeof ParentFinanceCenter>[0] = {
-  students,
-};
+
+function ActiveChildProbe() {
+  const { activeChildId } = useParentContext();
+  return createElement("span", { "data-testid": "active-child" }, activeChildId ?? "none");
+}
+
+function renderParentFinanceCenter({
+  feeStudents = students,
+  selectedChildId,
+}: {
+  feeStudents?: typeof students;
+  selectedChildId?: string;
+} = {}) {
+  const queryClient = new QueryClient();
+  const linkedStudents =
+    selectedChildId && !students.some((student) => student.id === selectedChildId)
+      ? [
+          ...students,
+          { id: selectedChildId, name: "No Fee Access Child", admissionNumber: "A-03" },
+        ]
+      : students;
+  const children = linkedStudents.map((student, index) => ({
+    id: student.id,
+    relationshipId: `relationship-${student.id}`,
+    relationshipType: "MOTHER",
+    isPrimaryContact: index === 0,
+    name: student.name,
+    admissionNumber: student.admissionNumber,
+    rollNumber: null,
+    className: "Grade 5",
+    sectionName: "A",
+    branchName: "Main Campus",
+    academicSessionId: "session-2026",
+    academicSessionName: "2026–27",
+    enrollmentStatus: "ACTIVE",
+    photoUrl: null,
+    permissions: {
+      academics: true,
+      attendance: true,
+      fees: feeStudents.some((feeStudent) => feeStudent.id === student.id),
+      documents: true,
+      notifications: true,
+    },
+  }));
+
+  if (selectedChildId) {
+    window.localStorage.setItem(
+      "arclivo.parent.activeChildId:parent-finance-test-school",
+      selectedChildId,
+    );
+  }
+
+  return render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(
+        PortalLocaleProvider,
+        null,
+        createElement(
+          ParentContextProvider,
+          {
+            schoolId: "parent-finance-test-school",
+            initialContext: {
+              guardianName: "Parent Rao",
+              guardianEmail: "parent@example.test",
+              guardianPhone: null,
+              schoolLogoUrl: null,
+              schoolTimezone: "Asia/Kolkata",
+              children,
+            },
+          },
+          createElement(
+              "div",
+              null,
+              createElement(ParentFinanceCenter, { students: feeStudents }),
+              createElement(ActiveChildProbe),
+            ),
+        ),
+      ),
+    ),
+  );
+}
 
 describe("parent fee history", () => {
   beforeEach(() => {
     get.mockReset();
+    window.localStorage.removeItem("arclivo.parent.activeChildId:parent-finance-test-school");
     get.mockImplementation((path: string) =>
       Promise.resolve({
         currency: "INR",
@@ -62,13 +145,7 @@ describe("parent fee history", () => {
   });
 
   it("loads only the selected child's ledger and displays its verified receipt link", async () => {
-    render(
-      createElement(
-        PortalLocaleProvider,
-        null,
-        createElement(ParentFinanceCenter, parentFinanceProps),
-      ),
-    );
+    renderParentFinanceCenter();
     expect(await screen.findByText("INV-001 · OVERDUE")).toBeTruthy();
     expect(screen.queryByText(/DRAFT-PRIVATE/)).toBeNull();
     expect(screen.getByRole("link", { name: "Receipt" }).getAttribute("href")).toBe(
@@ -80,6 +157,76 @@ describe("parent fee history", () => {
       expect(get).toHaveBeenLastCalledWith(
         "/api/v1/school/fees/students/child-b/ledger",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    expect(screen.getByTestId("active-child").textContent).toBe("child-b");
+  });
+
+  it("opens the globally selected child ledger by default", async () => {
+    renderParentFinanceCenter({ selectedChildId: "child-b" });
+
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith(
+        "/api/v1/school/fees/students/child-b/ledger",
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    expect(screen.getByTestId("active-child").textContent).toBe("child-b");
+  });
+
+  it("does not select another child's ledger when the active child lacks fee access", async () => {
+    renderParentFinanceCenter({
+      feeStudents: [students[0]!],
+      selectedChildId: "child-no-fees",
+    });
+
+    expect(await screen.findByText("Select a child with fee access to view fees.")).toBeTruthy();
+    expect(screen.getByTestId("active-child").textContent).toBe("child-no-fees");
+    expect(screen.queryByRole("button", { name: "Pay online" })).toBeNull();
+    expect(get.mock.calls.every(([path]) => !String(path).includes("child-no-fees"))).toBe(true);
+  });
+
+  it("does not replace the selected child's ledger with a late response from the previous child", async () => {
+    let resolveChildA!: (value: unknown) => void;
+    let resolveChildB!: (value: unknown) => void;
+    get.mockImplementation((path: string) =>
+      new Promise<unknown>((resolve) => {
+        if (path.includes("child-a")) resolveChildA = resolve;
+        else if (path.includes("child-b")) resolveChildB = resolve;
+      }),
+    );
+    const makeLedger = (receiptId: string) => ({
+      currency: "INR",
+      totals: { totalOutstandingMinor: "0", totalOverdueMinor: "0" },
+      invoices: [],
+      payments: [
+        {
+          id: `payment-${receiptId}`,
+          status: "VERIFIED",
+          method: "ONLINE",
+          amountMinor: "10000",
+          verifiedAt: "2026-12-01T00:00:00.000Z",
+          receipt: { id: receiptId, receiptNumber: `REC-${receiptId}` },
+        },
+      ],
+      onlinePaymentOrders: [],
+      onlinePaymentProviders: [],
+    });
+
+    renderParentFinanceCenter();
+    await waitFor(() => expect(resolveChildA).toBeTypeOf("function"));
+    fireEvent.change(screen.getByLabelText("Fees child"), { target: { value: "child-b" } });
+    await waitFor(() => expect(resolveChildB).toBeTypeOf("function"));
+
+    resolveChildB(makeLedger("receipt-b"));
+    expect((await screen.findByRole("link", { name: "Receipt" })).getAttribute("href")).toBe(
+      "/api/v1/school/fees/receipts/receipt-b/pdf",
+    );
+
+    resolveChildA(makeLedger("receipt-a"));
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Receipt" }).getAttribute("href")).toBe(
+        "/api/v1/school/fees/receipts/receipt-b/pdf",
       ),
     );
   });

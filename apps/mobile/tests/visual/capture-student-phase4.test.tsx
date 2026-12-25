@@ -203,7 +203,13 @@ function buildStudentBootstrap(): MobileBootstrapPayload {
   };
 }
 
-function seedPhase4StudentQueries(qc: QueryClient, opts?: { scheduleState?: StudentDashboardData["scheduleState"] }) {
+function seedPhase4StudentQueries(
+  qc: QueryClient,
+  opts?: {
+    scheduleState?: StudentDashboardData["scheduleState"];
+    unavailableSections?: string[];
+  },
+) {
   const profile: StudentExtendedProfile = {
     studentId: "stu-1",
     schoolId: SCHOOL_ID,
@@ -1127,6 +1133,7 @@ function seedPhase4StudentQueries(qc: QueryClient, opts?: { scheduleState?: Stud
     hasTransport: true,
     hasHostel: false,
     hasFeesAccess: false,
+    unavailableSections: opts?.unavailableSections,
   };
 
   qc.setQueryData(studentKeys.dashboard(SCHOOL_ID, USER_ID), dashboard);
@@ -1168,7 +1175,10 @@ function renderPhase4Html(
   scheme: "light" | "dark",
   language: "en" | "hi",
   renderNode: () => React.ReactNode,
-  opts?: { scheduleState?: StudentDashboardData["scheduleState"] },
+  opts?: {
+    scheduleState?: StudentDashboardData["scheduleState"];
+    unavailableSections?: string[];
+  },
 ) {
   const qc = new QueryClient({
     defaultOptions: { queries: { enabled: false, retry: false, staleTime: Infinity } },
@@ -1229,12 +1239,14 @@ describe(`capture student phase4 snapshots (${STAGE})`, () => {
       lang: "en" | "hi";
       params?: Record<string, string>;
       scheduleState?: StudentDashboardData["scheduleState"];
+      unavailableSections?: string[];
       render: () => React.ReactNode;
     }> = [
       { file: "01-student-home-light-en.html", scheme: "light", lang: "en", render: () => <StudentHomeScreen /> },
       { file: "01-student-home-dark-en.html", scheme: "dark", lang: "en", render: () => <StudentHomeScreen /> },
       { file: "01-student-home-light-hi.html", scheme: "light", lang: "hi", render: () => <StudentHomeScreen /> },
       { file: "01b-student-home-holiday-en.html", scheme: "light", lang: "en", scheduleState: "HOLIDAY", render: () => <StudentHomeScreen /> },
+      { file: "01c-student-home-partial-data-en.html", scheme: "light", lang: "en", unavailableSections: ["attendance", "homework"], render: () => <StudentHomeScreen /> },
       { file: "02-student-classes-light-en.html", scheme: "light", lang: "en", render: () => <StudentClassesScreen /> },
       { file: "02-student-classes-dark-en.html", scheme: "dark", lang: "en", render: () => <StudentClassesScreen /> },
       { file: "03-student-calendar-light-en.html", scheme: "light", lang: "en", render: () => <StudentCalendarScreen /> },
@@ -1270,7 +1282,11 @@ describe(`capture student phase4 snapshots (${STAGE})`, () => {
       routeParamsState.current = c.params ?? {};
       const html = renderPhase4Html(c.file, c.scheme, c.lang, c.render, {
         scheduleState: c.scheduleState,
+        unavailableSections: c.unavailableSections,
       });
+      if (c.unavailableSections?.length) {
+        expect(html).toContain("Some dashboard information is temporarily unavailable.");
+      }
       fs.writeFileSync(path.join(SNAP_DIR, c.file), html, "utf8");
     }
 

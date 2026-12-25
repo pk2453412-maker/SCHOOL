@@ -36,6 +36,7 @@ import {
 import {
   classifyDailySlots,
   formatAttendanceMetric,
+  getVpLocalClockInTimezone,
   hasVpPermission,
   offsetDateIso,
   type DailyTimetableSlot,
@@ -84,11 +85,13 @@ export default function VicePrincipalOperationsScreen() {
   const canViewDepartments =
     hasVpPermission(bootstrap, "hr.view", "hr.departments.manage") || caps.canUseOperationsDesk;
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const schoolClock = getVpLocalClockInTimezone(bootstrap?.school.timezone ?? "Asia/Kolkata");
+  const todayIso = schoolClock.dateIso;
   const tomorrowIso = offsetDateIso(todayIso, 1);
 
   const [tab, setTab] = useState<"TODAY" | "ATTENDANCE" | "COORDINATION">("TODAY");
-  const [dateIso, setDateIso] = useState(todayIso);
+  const [dayOffset, setDayOffset] = useState<0 | 1>(0);
+  const dateIso = dayOffset === 0 ? todayIso : tomorrowIso;
   const [classFilter, setClassFilter] = useState("ALL");
   const [teacherFilter, setTeacherFilter] = useState("ALL");
   const [staffStatusFilter, setStaffStatusFilter] = useState<"ALL" | "PRESENT" | "UNAVAILABLE">("ALL");
@@ -169,7 +172,7 @@ export default function VicePrincipalOperationsScreen() {
     return teachersOnly;
   }, [staffRegQ.data?.rows, staffStatusFilter]);
 
-  const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
+  const nowMinutes = schoolClock.minutesOfDay;
   const isToday = dateIso === todayIso;
   const buckets = isToday
     ? classifyDailySlots(filteredSlots, nowMinutes)
@@ -213,7 +216,7 @@ export default function VicePrincipalOperationsScreen() {
             label={`${t("Today")} (${todayIso.slice(5)})`}
             selected={dateIso === todayIso}
             onPress={() => {
-              setDateIso(todayIso);
+              setDayOffset(0);
               setClassFilter("ALL");
               setTeacherFilter("ALL");
             }}
@@ -222,7 +225,7 @@ export default function VicePrincipalOperationsScreen() {
             label={`${t("Tomorrow")} (${tomorrowIso.slice(5)})`}
             selected={dateIso === tomorrowIso}
             onPress={() => {
-              setDateIso(tomorrowIso);
+              setDayOffset(1);
               setClassFilter("ALL");
               setTeacherFilter("ALL");
             }}

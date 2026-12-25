@@ -127,6 +127,20 @@ export default function ParentHomeScreen() {
         <ApiQueryErrorState error={dashboardQ.error} onRetry={() => void dashboardQ.refetch()} />
       ) : (
         <View style={{ gap: spacing.lg }}>
+          {data?.unavailableSections?.length ? (
+            <View accessibilityRole="alert">
+              <SurfaceGroup style={{ padding: spacing.md, gap: spacing.xs }}>
+                <StatusIndicator
+                  label={t("Some dashboard information is temporarily unavailable.")}
+                  tone="warning"
+                />
+                <AppText variant="meta" tone="secondary">
+                  {t("Pull to refresh after reconnecting.")}
+                </AppText>
+              </SurfaceGroup>
+            </View>
+          ) : null}
+
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
             <View style={{ width: "48.5%", flexGrow: 1 }}>
               <MetricTile

@@ -192,7 +192,7 @@ describe("Teacher mobile workspace (Phase 5)", () => {
         data: {
           todayDate: "2026-12-19",
           isClassTeacher: false,
-          nextPeriod: {
+          currentPeriod: {
             id: "p-1",
             startTime: "09:00",
             endTime: "09:45",
@@ -202,6 +202,18 @@ describe("Teacher mobile workspace (Phase 5)", () => {
             className: "Grade 9",
             sectionName: "A",
             roomCode: "LAB-1",
+            isSubstitute: false,
+          },
+          nextPeriod: {
+            id: "p-2",
+            startTime: "10:00",
+            endTime: "10:45",
+            startMinute: 600,
+            endMinute: 645,
+            subjectName: "Biology",
+            className: "Grade 8",
+            sectionName: "B",
+            roomCode: null,
             isSubstitute: false,
           },
           todayPeriods: [],
@@ -220,7 +232,8 @@ describe("Teacher mobile workspace (Phase 5)", () => {
     );
 
     const tree = renderTeacher(<TeacherHomeScreen />);
-    await waitFor(() => expect(tree.getByText(/Physics/)).toBeTruthy());
+    await waitFor(() => expect(tree.getByText(/Current Class: Physics/)).toBeTruthy());
+    expect(tree.getByText(/Next Class: Biology/)).toBeTruthy();
     expect(tree.queryByText("Class Teacher Workspace")).toBeNull();
     expect(tree.getByText("Term 2")).toBeTruthy();
   });

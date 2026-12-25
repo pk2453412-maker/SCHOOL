@@ -313,6 +313,8 @@ export const TEACHER_HINDI_LABELS: Record<string, string> = {
   "Good afternoon": "नमस्कार",
   "Good evening": "शुभ संध्या",
   "Next Class": "अगली कक्षा",
+  "Current Class": "वर्तमान कक्षा",
+  Now: "अभी",
   "Today's Timetable": "आज की समय-सारणी",
   "Today's Classes": "आज की कक्षाएँ",
   "Quick Actions": "त्वरित कार्य",

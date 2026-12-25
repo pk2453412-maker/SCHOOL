@@ -31,7 +31,7 @@ export function ParentContextProvider({
 }: {
   schoolId: string;
   initialContext: ParentShellContext | null;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const queryClient = useQueryClient();
   const childrenList = useMemo(() => initialContext?.children ?? [], [initialContext?.children]);

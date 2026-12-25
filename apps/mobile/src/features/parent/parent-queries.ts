@@ -87,9 +87,6 @@ export function useSwitchParentChild() {
     if (prevId) {
       await clearParentChildQueryCache(qc, prevId);
     }
-    await qc.cancelQueries({
-      predicate: (q) => typeof q.queryKey[0] === "string" && q.queryKey[0].startsWith("parent-"),
-    });
   };
 }
 

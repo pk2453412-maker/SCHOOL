@@ -307,6 +307,7 @@ export interface StudentDashboardData {
   hasTransport: boolean;
   hasHostel: boolean;
   hasFeesAccess: boolean;
+  unavailableSections?: string[];
 }
 
 export interface StudentSubjectItem {

@@ -266,7 +266,13 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
       if (url.pathname.includes("/mobile/dashboards/principal")) {
         return Response.json({
           data: {
-            dashboard: null,
+            dashboard: {
+              widgets: [
+                { widgetKey: "students.active_total", metric: { status: "AVAILABLE", value: 1240, displayValue: "1,240" } },
+                { widgetKey: "hr.teacher_count", metric: { status: "AVAILABLE", value: 76, displayValue: "76" } },
+                { widgetKey: "hr.employee_count", metric: { status: "AVAILABLE", value: 94, displayValue: "94" } },
+              ],
+            },
             attendanceSummary: { studentAttendance: { presentCount: 790, absentCount: 50, totalRecords: 840, percentage: { value: 94.0 } } },
             scheduledClassesToday: 18,
             absentTeachersCount: 2,
@@ -292,6 +298,10 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
     expect(tree.getByText("Mr. Verma")).toBeTruthy();
     expect(tree.getByText("Term 2 Assessment")).toBeTruthy();
     expect(tree.getByText("11")).toBeTruthy();
+    expect(tree.getByText("School Overview")).toBeTruthy();
+    expect(tree.getByText("1,240")).toBeTruthy();
+    expect(tree.getByText("76")).toBeTruthy();
+    expect(tree.getByText("94")).toBeTruthy();
   });
 
   it("renders Syllabus Progress and supports Lesson Plan REQUEST_CHANGES with comments", async () => {

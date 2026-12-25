@@ -81,6 +81,7 @@ import { homeRouteForRole } from "@/features/workspace/role-routes";
 import {
   buildNeedsAttentionItems,
   classifyDailySlots,
+  getVpLocalClockInTimezone,
   splitSubstituteCandidates,
 } from "@/features/vice-principal/vp-api";
 import { isRouteAuthorizedForSession } from "@/navigation/route-policy";
@@ -243,6 +244,12 @@ afterEach(() => {
 });
 
 describe("Phase 07 — Complete Vice Principal Premium Mobile Workspace", () => {
+  it("uses the school's local date and clock for daily operations", () => {
+    expect(
+      getVpLocalClockInTimezone("Asia/Kolkata", new Date("2026-06-01T20:00:00.000Z")),
+    ).toEqual({ dateIso: "2026-06-02", minutesOfDay: 90 });
+  });
+
   it("routes VICE_PRINCIPAL to /(vice-principal) and enforces strict role isolation", () => {
     const vp = makeVpBootstrap();
     expect(homeRouteForRole("ADMIN", vp)).toBe("/(vice-principal)");

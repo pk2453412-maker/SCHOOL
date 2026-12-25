@@ -1,10 +1,10 @@
 export function GET() {
   return Response.json({
-    id: "/portal/self-service",
+    id: "/portal/",
     name: "Arclivo School Cloud",
     short_name: "Arclivo",
-    description: "Secure school learning and self-service workspace.",
-    start_url: "/portal/self-service",
+    description: "Secure role-based school workspace.",
+    start_url: "/portal/",
     scope: "/portal/",
     display: "standalone",
     orientation: "any",

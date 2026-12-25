@@ -69,6 +69,8 @@ describe("Teacher Portal V1 configuration & isolation", () => {
         expect(TEACHER_HINDI_LABELS[item.label], `missing item label ${item.label}`).toBeTruthy();
       }
     }
+    expect(TEACHER_HINDI_LABELS["Current Class"]).toBe("वर्तमान कक्षा");
+    expect(TEACHER_HINDI_LABELS.Now).toBe("अभी");
   });
 
   it("matches active routes and page titles accurately", () => {

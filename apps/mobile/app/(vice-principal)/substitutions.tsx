@@ -26,6 +26,7 @@ import {
   useAppTheme,
 } from "@/design-system";
 import {
+  getVpLocalClockInTimezone,
   splitSubstituteCandidates,
   type DailyTimetableSlot,
   type SubstituteCandidate,
@@ -53,7 +54,7 @@ export default function VicePrincipalSubstitutionsScreen() {
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const caps = useMobileCapabilities();
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getVpLocalClockInTimezone(bootstrap?.school.timezone ?? "Asia/Kolkata").dateIso;
   const [filter, setFilter] = useState<"UNCOVERED" | "ALL" | "COVERED">("UNCOVERED");
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
   const [multiSelect, setMultiSelect] = useState(false);
