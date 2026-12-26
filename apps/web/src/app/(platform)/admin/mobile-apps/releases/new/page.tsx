@@ -1,12 +1,18 @@
 import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
-import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { CreateReleaseWorkflowPanel } from "@/features/mobile-admin/Phase2AdminPanels";
+import { authorizeAnyPlatformPagePermission } from "@/server/platform/platform-page-guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewMobileAppReleasePage() {
-  const actor = await getVerifiedPlatformActor();
-  if (!actor) return <AccessDeniedState />;
+  if (
+    !(await authorizeAnyPlatformPagePermission([
+      "platform.mobile_apps.manage_releases",
+      "platform.mobile.manage_releases",
+    ]))
+  ) {
+    return <AccessDeniedState />;
+  }
   return (
     <PageContainer className="space-y-5">
       <PageHeader

@@ -32,7 +32,10 @@ export function SchoolSetupView({
             <div>
               <CardTitle className="text-base">School workspace onboarding readiness</CardTitle>
               <p className="text-xs text-muted-foreground">
-                {requiredDone} of {requiredTotal} verified current-phase setup steps complete
+                {requiredDone} of {requiredTotal} required onboarding steps complete
+                {requiredTotal > requiredDone
+                  ? ` · ${requiredTotal - requiredDone} required step${requiredTotal - requiredDone === 1 ? "" : "s"} remaining`
+                  : " · Core setup ready"}
               </p>
             </div>
             <Badge variant="default" className="text-xs">
@@ -47,7 +50,7 @@ export function SchoolSetupView({
 
       <div className="space-y-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Available Phase 01–16 steps
+          School onboarding milestones
         </h2>
         <div className="grid gap-3 md:grid-cols-2">
           {currentSteps.map((step) => (
@@ -84,7 +87,7 @@ export function SchoolSetupView({
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <Clock className="size-3.5" aria-hidden="true" />
-            Future academic ERP onboarding prerequisites (Non-blocking in Phase 16)
+            Academic & operational module adoption
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">

@@ -592,6 +592,14 @@ export function InviteSchoolUserForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !firstName.trim() || !lastName.trim()) {
+      setErrorMsg("Enter first name, last name, and work email.");
+      return;
+    }
+    if (branches.length > 0 && selectedBranches.length === 0) {
+      setErrorMsg("Select at least one authorized branch for the invited user.");
+      return;
+    }
     setBusy(true);
     setErrorMsg(null);
     try {
@@ -599,20 +607,22 @@ export function InviteSchoolUserForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email,
-          firstName,
-          lastName,
+          email: email.trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
           roleId,
           branchIds: selectedBranches,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
         setErrorMsg(json?.error?.message ?? "Failed to invite user.");
         return;
       }
       router.push("/portal/settings/users");
       router.refresh();
+    } catch {
+      setErrorMsg("Unable to reach the server. Check your connection and retry sending the invitation.");
     } finally {
       setBusy(false);
     }

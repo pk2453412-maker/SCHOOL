@@ -91,7 +91,7 @@ export function SchoolAppPrintMaterialsPanel({ applicationId }: { applicationId:
       <CardContent className="space-y-3 text-center">
         {previewUrl ? <div role="img" aria-label={`QR preview for the ${selected.label.toLowerCase()}`} style={{ backgroundImage: `url("${previewUrl}")` }} className="mx-auto aspect-square w-48 rounded-lg border bg-white bg-contain bg-center bg-no-repeat p-2" /> :
           <p role={previewError ? "alert" : "status"} className="rounded-lg border p-4 text-sm text-muted-foreground">{previewError ?? (loadingPreview ? "Checking the school download destination…" : "QR preview is unavailable.")}</p>}
-        <p className="text-xs text-muted-foreground">Destination status is checked on each request. QR decoding validation is reserved for Phase 10.</p>
+        <p className="text-xs text-muted-foreground">Destination URL reachability and verified HTTPS domain status are checked on each request.</p>
       </CardContent>
     </Card>
   </div>;

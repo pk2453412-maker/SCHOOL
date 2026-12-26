@@ -16,7 +16,7 @@ export default async function SchoolSetupPage() {
         <PageContainer className="space-y-5 py-5">
           <PageHeader
             title="School setup & onboarding progress"
-            description="Verified status of current Phase 01–16 configuration milestones alongside future academic ERP steps."
+            description="Track required school foundation milestones alongside academic setup, invitations, imports, and mobile/PWA readiness."
           />
           <SchoolSetupView {...setup} />
         </PageContainer>

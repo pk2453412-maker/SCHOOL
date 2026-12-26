@@ -1,12 +1,13 @@
 import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
-import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { PlatformAnalyticsSection } from "@/features/analytics";
+import { authorizeAnyPlatformPagePermission } from "@/server/platform/platform-page-guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlatformAnalyticsOverviewPage() {
-  const actor = await getVerifiedPlatformActor();
-  if (!actor) return <AccessDeniedState />;
+  if (!(await authorizeAnyPlatformPagePermission(["platform.analytics.view"]))) {
+    return <AccessDeniedState />;
+  }
 
   return (
     <PageContainer className="space-y-6">

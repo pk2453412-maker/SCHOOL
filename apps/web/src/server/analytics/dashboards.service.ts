@@ -1,5 +1,7 @@
 import "server-only";
 import { $Enums, getPrismaClient, type Prisma } from "@arclivo/database/client";
+import { withPlatformTransaction } from "@arclivo/database/tenant";
+import { authorizePlatformPermissionInTransaction } from "@arclivo/permissions/server";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import {
   assertSeparateSaasAndSchoolFinances,
@@ -531,29 +533,66 @@ export async function getPlatformSaasAnalyticsOverview() {
   if (!actor) {
     throw new AnalyticsServiceError("Verified platform session is required.", 401, "UNAUTHENTICATED");
   }
+  if (!actor.platformMembershipId) {
+    throw new AnalyticsServiceError("Active platform membership is required.", 403, "FORBIDDEN");
+  }
 
   assertSeparateSaasAndSchoolFinances({
     scope: "PLATFORM_SAAS",
     sourceTable: "school_subscriptions,billing_invoices,billing_payments",
   });
 
-  const [billingAnalytics, biUsageAgg, subscriptionBreakdown] = await Promise.all([
-    getPlatformBillingAnalytics(actor),
-    getPrismaClient().analyticsUsageRecord.aggregate({
-      _sum: {
-        queriesExecuted: true,
-        reportsExported: true,
-        scheduledRuns: true,
-        activeDashboards: true,
-        exportBytesTotal: true,
-      },
-      _count: { schoolId: true },
-    }),
-    getPrismaClient().schoolSubscription.groupBy({
-      by: ["status"],
-      _count: { id: true },
-    }),
-  ]);
+  const { biUsageAgg, subscriptionBreakdown, canViewBilling } = await withPlatformTransaction(
+    getPrismaClient(),
+    { userId: actor.userId, platformMembershipId: actor.platformMembershipId },
+    async (tx) => {
+      const [analyticsDecision, billingDecision] = await Promise.all([
+        authorizePlatformPermissionInTransaction(tx, {
+          actor,
+          permission: "platform.analytics.view",
+        }),
+        authorizePlatformPermissionInTransaction(tx, {
+          actor,
+          permission: "platform.billing.invoices.view",
+        }),
+      ]);
+
+      const analyticsAllowed = analyticsDecision.allowed && analyticsDecision.scope === "PLATFORM";
+      const billingAllowed = billingDecision.allowed && billingDecision.scope === "PLATFORM";
+      if (!analyticsAllowed && !billingAllowed) {
+        throw new AnalyticsServiceError(
+          "Platform analytics or billing visibility permission is required.",
+          403,
+          "FORBIDDEN",
+        );
+      }
+
+      const [usageAgg, subscriptions] = await Promise.all([
+        tx.analyticsUsageRecord.aggregate({
+          _sum: {
+            queriesExecuted: true,
+            reportsExported: true,
+            scheduledRuns: true,
+            activeDashboards: true,
+            exportBytesTotal: true,
+          },
+          _count: { schoolId: true },
+        }),
+        tx.schoolSubscription.groupBy({
+          by: ["status"],
+          _count: { id: true },
+        }),
+      ]);
+
+      return {
+        biUsageAgg: usageAgg,
+        subscriptionBreakdown: subscriptions,
+        canViewBilling: billingAllowed,
+      };
+    },
+  );
+
+  const billingAnalytics = canViewBilling ? await getPlatformBillingAnalytics(actor) : undefined;
 
   return serializeAnalyticsBigInt({
     scope: "PLATFORM_SAAS_ONLY",

@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
+import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { LeadershipContextBar } from "@/components/navigation/LeadershipContextHeader";
 import {
   ApiQueryErrorState,
@@ -45,8 +46,13 @@ function mapSetupHrefToNative(href: string): string {
   if (href.includes("/academic-sessions")) return "/(leadership)/academics/sessions";
   if (href.includes("/classes")) return "/(leadership)/academics/classes";
   if (href.includes("/subjects")) return "/(leadership)/academics/subjects";
+  if (href.includes("/timetable")) return "/(leadership)/academics/timetables";
+  if (href.includes("/calendar")) return "/(leadership)/calendar";
+  if (href.includes("/students/import")) return "/(leadership)/students/import-export";
   if (href.includes("/website")) return "/(leadership)/principal/website-cms";
-  if (href.includes("/users")) return "/(leadership)/users";
+  if (href.includes("/users") || href.includes("/roles")) return "/(leadership)/users";
+  if (href.includes("/billing")) return "/(leadership)/subscription";
+  if (href.includes("/mobile")) return "/(leadership)/branding";
   return "/(leadership)/principal/school-settings";
 }
 
@@ -55,7 +61,8 @@ export default function PrincipalSetupProgressScreen() {
   const { colors, spacing } = usePrincipalTheme();
   const { t } = usePrincipalLocale();
   const caps = useMobileCapabilities();
-  const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
+  const bootstrap = useAuthStore((s) => s.bootstrap);
+  const schoolId = bootstrap?.school.id;
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
   const q = useQuery({
@@ -63,12 +70,16 @@ export default function PrincipalSetupProgressScreen() {
     enabled: Boolean(schoolId) && caps.canViewSetup,
     queryFn: ({ signal }) =>
       mobileApi.get<{
+        completionPercent?: number;
         completionPercentage?: number;
+        requiredDone?: number;
+        requiredTotal?: number;
         completedCount?: number;
         totalCount?: number;
         currentSteps?: SetupStep[];
+        futureSteps?: Array<{ key?: string; label: string; phase?: string; description?: string; status?: string; href?: string }>;
         futureModules?: Array<{ label: string; description?: string; status?: string }>;
-      }>("/api/v1/school/setup", { signal }),
+      }>(MOBILE_ENDPOINTS.schoolSetup, { signal }),
   });
 
   if (!caps.canViewSetup) {
@@ -80,10 +91,30 @@ export default function PrincipalSetupProgressScreen() {
   }
 
   const steps = q.data?.currentSteps ?? [];
-  const completedCount = q.data?.completedCount ?? steps.filter((s) => s.completed).length;
-  const totalCount = q.data?.totalCount ?? steps.length;
+  const completedCount =
+    q.data?.requiredDone ??
+    q.data?.completedCount ??
+    steps.filter((s) => (s.required ? s.completed : false)).length;
+  const totalCount =
+    q.data?.requiredTotal ??
+    q.data?.totalCount ??
+    (steps.some((s) => s.required) ? steps.filter((s) => s.required).length : steps.length);
   const pct =
-    q.data?.completionPercentage ?? (totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0);
+    q.data?.completionPercent ??
+    q.data?.completionPercentage ??
+    (totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0);
+  type SetupAdoptionItem = {
+    key?: string;
+    label: string;
+    phase?: string;
+    description?: string;
+    status?: string;
+    href?: string;
+  };
+  const adoptionItems: SetupAdoptionItem[] =
+    (q.data?.futureSteps as SetupAdoptionItem[] | undefined) ??
+    (q.data?.futureModules as SetupAdoptionItem[] | undefined) ??
+    [];
 
   return (
     <PrincipalScreen
@@ -91,8 +122,8 @@ export default function PrincipalSetupProgressScreen() {
       onRefresh={() => void q.refetch()}
       header={
         <PrincipalHeader
-          title={t("Setup Progress")}
-          subtitle={t("Principal")}
+          title="Setup Readiness"
+          subtitle={bootstrap?.school.name ?? t("School")}
           showBack
         />
       }
@@ -164,16 +195,20 @@ export default function PrincipalSetupProgressScreen() {
             </PrincipalSectionCard>
           </View>
 
-          {(q.data?.futureModules?.length ?? 0) > 0 ? (
+          {adoptionItems.length > 0 ? (
             <View style={{ gap: spacing.xs }}>
-              <PrincipalSectionHeader title="Module Readiness" />
+              <PrincipalSectionHeader title="Module Adoption" />
               <PrincipalSectionCard>
-                {q.data!.futureModules!.slice(0, 8).map((fm, idx, arr) => (
+                {adoptionItems.slice(0, 8).map((fm, idx, arr) => (
                   <ListRow
                     key={`${fm.label}-${idx}`}
                     title={fm.label}
-                    subtitle={fm.description}
-                    trailing={<AppText variant="micro" color={colors.textMuted}>{fm.status ?? "Active"}</AppText>}
+                    subtitle={fm.description ?? fm.phase}
+                    trailing={
+                      <AppText variant="micro" color={colors.textMuted}>
+                        {fm.status ?? fm.phase ?? "Configured"}
+                      </AppText>
+                    }
                     showDivider={idx < arr.length - 1}
                   />
                 ))}

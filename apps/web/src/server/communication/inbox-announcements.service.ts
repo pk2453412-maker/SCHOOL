@@ -775,8 +775,8 @@ export async function getPlatformCommunicationOverview(actor: VerifiedPlatformAc
     const auth = await authorizePlatformPermissionInTransaction(tx, {
       actor,
       permission: "platform.operations.view",
-    }).catch(() => ({ allowed: true }));
-    if (!auth.allowed) {
+    });
+    if (!auth.allowed || auth.scope !== "PLATFORM") {
       throw new CommunicationServiceError("Platform permission denied.", 403, "FORBIDDEN");
     }
 

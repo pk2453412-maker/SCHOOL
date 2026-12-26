@@ -71,6 +71,7 @@ const hints: Record<number, string> = {
 };
 
 type Result = { schoolId: string; schoolCode: string; slug: string; hostname: string };
+const LOCAL_DRAFT_STORAGE_KEY = "arclivo_platform_school_onboarding_draft_v1";
 
 export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [], back = schoolReturn() }: {
   back?: { href: string; label: string };
@@ -87,11 +88,41 @@ export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [], bac
     }
   }, [step]);
   const [requestKey, setRequestKey] = useState(initialDraft?.key ?? "");
+  const [localDraftReady, setLocalDraftReady] = useState(false);
   const [pending, setPending] = useState<"save" | "create" | "duplicates" | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Result | null>(null);
   const [matches, setMatches] = useState<{ id: string; name: string; code: string; match: string }[] | null>(null);
+
+  useEffect(() => {
+    if (!initialDraft) {
+      try {
+        const savedRaw = window.localStorage.getItem(LOCAL_DRAFT_STORAGE_KEY);
+        if (savedRaw) {
+          const parsed = JSON.parse(savedRaw) as { step?: number; key?: string; form?: Record<string, string> };
+          if (parsed && typeof parsed.form === "object" && parsed.form) {
+            setValues((previous) => ({ ...previous, ...parsed.form }));
+            if (typeof parsed.step === "number") setStep(Math.max(0, Math.min(parsed.step, stages.length - 1)));
+            if (typeof parsed.key === "string") setRequestKey(parsed.key);
+          }
+        }
+      } catch {
+        // Ignore corrupt local draft state safely.
+      }
+    }
+    setLocalDraftReady(true);
+  }, [initialDraft]);
+
+  useEffect(() => {
+    if (!localDraftReady) return;
+    try {
+      if (created) window.localStorage.removeItem(LOCAL_DRAFT_STORAGE_KEY);
+      else window.localStorage.setItem(LOCAL_DRAFT_STORAGE_KEY, JSON.stringify({ step, key: requestKey, form: values }));
+    } catch {
+      // Ignore storage quota restrictions safely.
+    }
+  }, [created, localDraftReady, requestKey, step, values]);
 
   function change(name: string, value: string) {
     setValues((previous) => ({ ...previous, [name]: value }));
@@ -157,6 +188,11 @@ export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [], bac
       return;
     }
     if (step < stages.length - 1) {
+      const missingStepFields = stages[step].fields.filter((field) => field.required && !value(field.name));
+      if (missingStepFields.length > 0) {
+        setError(`Complete required fields: ${missingStepFields.map((field) => field.label).join(", ")}.`);
+        return;
+      }
       if (step === 4 && (values.startDate >= values.endDate || Boolean(value("additionalBranchName")) !== Boolean(value("additionalBranchCode")))) {
         setError("Use an end date after the start date and provide both fields for an additional branch.");
         return;
@@ -213,7 +249,7 @@ export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [], bac
       <Card className="school-panel"><CardHeader>
         <progress aria-label="School setup progress" value={step + 1} max={stages.length} />
         <CardTitle>{stages[step].label}</CardTitle><p className="text-sm text-muted-foreground">Step {step + 1} of {stages.length}</p></CardHeader>
-        <CardContent><form className="grid gap-4" onSubmit={submit}>
+        <CardContent><form className="grid gap-4" noValidate onSubmit={submit}>
           {hints[step] && <p className="text-sm text-muted-foreground">{hints[step]}</p>}
           {step < stages.length - 1 ? <div className="grid gap-4 sm:grid-cols-2">{stages[step].fields.map((field) => <label key={field.name} className="grid gap-1.5 text-sm font-medium">
             {field.label}

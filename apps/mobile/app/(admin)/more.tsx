@@ -107,6 +107,15 @@ export default function AdminMoreScreen() {
         <View style={{ gap: spacing.sm }}>
           <SectionHeader title={t("School Administration")} />
           <SurfaceGroup>
+            {caps.canViewSetup ? (
+              <ListRow
+                title="Setup Readiness"
+                subtitle="School onboarding checklist & remaining steps"
+                leading={<Settings size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                showChevron
+                onPress={() => router.push("/(leadership)/principal/setup" as never)}
+              />
+            ) : null}
             <ListRow
               title={t("School Settings")}
               subtitle="Profile, branches, regional & defaults"

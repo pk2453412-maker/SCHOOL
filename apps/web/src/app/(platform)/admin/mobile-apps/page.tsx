@@ -1,14 +1,18 @@
 import { z } from "zod";
 import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
-import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { MobileAppsDashboard } from "@/features/mobile-admin/MobileAppsDashboard";
+import { authorizeAnyPlatformPagePermission } from "@/server/platform/platform-page-guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function MobileAppsPage({ searchParams }: { searchParams: Promise<{ schoolId?: string }> }) {
-  const actor = await getVerifiedPlatformActor();
-  if (!actor) return <AccessDeniedState />;
+  const authorized = await authorizeAnyPlatformPagePermission([
+    "platform.mobile_apps.view",
+    "platform.mobile.view",
+  ]);
+  if (!authorized) return <AccessDeniedState />;
+  const { actor } = authorized;
   const createDecision = await authorizePlatformPermission({
     actor,
     permission: "platform.mobile_apps.create",

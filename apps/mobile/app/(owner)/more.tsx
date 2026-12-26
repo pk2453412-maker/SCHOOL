@@ -100,7 +100,10 @@ export default function OwnerMoreScreen() {
               <ListRow title={t("Activity History")} leading={<Activity size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron onPress={() => router.push("/(owner)/activity" as never)} />
             ) : null}
             {canViewBilling ? (
-              <ListRow title={t("Subscription & Plan")} leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron showDivider={false} onPress={() => router.push("/(owner)/subscription" as never)} />
+              <ListRow title={t("Subscription & Plan")} leading={<CreditCard size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron showDivider={caps.canViewSetup} onPress={() => router.push("/(owner)/subscription" as never)} />
+            ) : null}
+            {caps.canViewSetup ? (
+              <ListRow title="Setup Readiness" leading={<Settings size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />} showChevron showDivider={false} onPress={() => router.push("/(leadership)/principal/setup" as never)} />
             ) : null}
           </SurfaceGroup>
         </View>

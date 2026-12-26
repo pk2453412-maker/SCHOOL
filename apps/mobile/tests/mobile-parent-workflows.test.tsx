@@ -440,7 +440,7 @@ describe("Parent mobile workspace (Phase 5)", () => {
 
     fetchStub.mockImplementation(async (input) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/fees/students/child-1")) {
+      if (url.pathname.endsWith("/fees/students/child-1/ledger")) {
         return Response.json({
           data: {
             currency: "INR",

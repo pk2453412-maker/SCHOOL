@@ -127,6 +127,8 @@ export function BulkImportWizard({
         return;
       }
       setPreview(json.data);
+    } catch {
+      setErrorMsg("Network error while uploading spreadsheet preview. Retry when connected.");
     } finally {
       setBusy(false);
     }
@@ -148,6 +150,8 @@ export function BulkImportWizard({
         return;
       }
       setExecResult(json.data);
+    } catch {
+      setErrorMsg("Network error while running import batch. Retry safely using the same batch.");
     } finally {
       setBusy(false);
     }

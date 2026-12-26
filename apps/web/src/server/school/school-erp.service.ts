@@ -515,15 +515,38 @@ export async function getSchoolSetupChecklistData(options?: {
       actorMembershipId: ws.context.membershipId,
     },
     async (tx) => {
-      const [profile, website, subscription, verifiedDomains, twoFactorCount, acCountRows, subjCountRows, pubTtRows] = await Promise.all([
+      const [
+        profile,
+        website,
+        subscription,
+        verifiedDomains,
+        twoFactorCount,
+        membershipCount,
+        schoolApp,
+        acCountRows,
+        subjCountRows,
+        pubTtRows,
+        calendarRows,
+        studentRows,
+        attendanceRows,
+        feeStructureRows,
+        examRows,
+      ] = await Promise.all([
         tx.schoolProfile.findUnique({ where: { schoolId: ws.context.schoolId } }),
         tx.website.findUnique({ where: { schoolId: ws.context.schoolId } }),
         tx.schoolSubscription.findFirst({ where: { schoolId: ws.context.schoolId }, orderBy: { createdAt: "desc" } }),
         tx.domain.count({ where: { schoolId: ws.context.schoolId, verificationStatus: "VERIFIED" } }),
         tx.twoFactorMethod.count({ where: { userId: ws.context.userId, isEnabled: true } }),
+        tx.schoolMembership.count({ where: { schoolId: ws.context.schoolId, status: "ACTIVE" } }),
+        tx.schoolApplication.findFirst({ where: { schoolId: ws.context.schoolId }, select: { id: true, status: true } }),
         tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS "cnt" FROM "academic_classes" WHERE "school_id" = ${ws.context.schoolId}::uuid AND "archived_at" IS NULL`.catch(() => [{ cnt: 0n }]),
         tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS "cnt" FROM "subjects" WHERE "school_id" = ${ws.context.schoolId}::uuid AND "archived_at" IS NULL`.catch(() => [{ cnt: 0n }]),
         tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS "cnt" FROM "timetable_publications" WHERE "school_id" = ${ws.context.schoolId}::uuid AND "is_active" = true`.catch(() => [{ cnt: 0n }]),
+        tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS "cnt" FROM "school_calendar_events" WHERE "school_id" = ${ws.context.schoolId}::uuid`.catch(() => [{ cnt: 0n }]),
+        tx.student.count({ where: { schoolId: ws.context.schoolId, archivedAt: null } }),
+        tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS "cnt" FROM "attendance_records" WHERE "school_id" = ${ws.context.schoolId}::uuid`.catch(() => [{ cnt: 0n }]),
+        tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS "cnt" FROM "fee_structures" WHERE "school_id" = ${ws.context.schoolId}::uuid AND "archived_at" IS NULL`.catch(() => [{ cnt: 0n }]),
+        tx.$queryRaw<Array<{ cnt: bigint }>>`SELECT COUNT(*)::bigint AS "cnt" FROM "examinations" WHERE "school_id" = ${ws.context.schoolId}::uuid`.catch(() => [{ cnt: 0n }]),
       ]);
 
       const currentSteps = [
@@ -623,13 +646,57 @@ export async function getSchoolSetupChecklistData(options?: {
           required: false,
           href: "/portal/timetable",
         },
+        {
+          key: "school_calendar",
+          label: "Set up academic calendar & holidays",
+          description: "Add term dates, holidays, and school calendar events.",
+          completed: Number(calendarRows[0]?.cnt ?? 0) > 0,
+          required: false,
+          href: "/portal/calendar",
+        },
+        {
+          key: "team_invitations",
+          label: "Invite staff & assign branch roles",
+          description: "Invite School Admin, teachers, accountants, and staff with branch access.",
+          completed: membershipCount > 1,
+          required: false,
+          href: "/portal/settings/users/invite",
+        },
+        {
+          key: "student_onboarding",
+          label: "Enroll or bulk-import students",
+          description: "Add students or import verified CSV/Excel rosters without auto-enabling logins.",
+          completed: studentRows > 0,
+          required: false,
+          href: "/portal/students/import",
+        },
+        {
+          key: "mobile_pwa_access",
+          label: "Configure PWA & mobile app access",
+          description: "Review school branding colors, offline policy, PWA install links, and APK readiness.",
+          completed: Boolean(schoolApp && ["CONFIGURED", "READY", "PUBLISHED"].includes(schoolApp.status)),
+          required: false,
+          href: "/portal/settings/mobile",
+        },
       ];
 
       const futureSteps = [
-        { key: "attendance_daily", label: "Daily student & staff attendance", phase: "Phase 20" },
-        { key: "fee_structure", label: "Configure fee structure & payroll", phase: "Phase 21" },
-        { key: "homework", label: "Homework & study materials", phase: "Phase 22" },
-        { key: "examinations", label: "Examinations & report cards", phase: "Phase 23" },
+        {
+          key: "attendance_daily",
+          label: "Daily student & staff attendance",
+          phase: Number(attendanceRows[0]?.cnt ?? 0) > 0 ? "Active" : "Ready to configure",
+        },
+        {
+          key: "fee_structure",
+          label: "Configure fee structure & payroll",
+          phase: Number(feeStructureRows[0]?.cnt ?? 0) > 0 ? "Active" : "Ready to configure",
+        },
+        { key: "homework", label: "Homework & study materials", phase: "Enabled via LMS" },
+        {
+          key: "examinations",
+          label: "Examinations & report cards",
+          phase: Number(examRows[0]?.cnt ?? 0) > 0 ? "Active" : "Ready to configure",
+        },
       ];
 
       const requiredDone = currentSteps.filter((s) => s.required && s.completed).length;

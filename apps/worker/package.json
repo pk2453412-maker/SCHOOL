@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "node --conditions=react-server --import tsx src/index.ts",
     "qa:worker": "node --conditions=react-server --import tsx src/qa/qa-control-worker.ts",
-    "build": "tsc --noEmit",
+    "build": "node --max-old-space-size=8192 ../../node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint .",
     "typecheck": "node --max-old-space-size=8192 ../../node_modules/typescript/bin/tsc --noEmit"
   },

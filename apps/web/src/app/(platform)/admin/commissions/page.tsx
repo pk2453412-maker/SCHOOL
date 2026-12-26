@@ -1,5 +1,12 @@
+import { AccessDeniedState } from "@arclivo/ui";
 import { AdminPartnerFinanceWorkspace } from "@/features/sales/PartnerFinancialWorkspace";
+import { authorizeAnyPlatformPagePermission } from "@/server/platform/platform-page-guard";
 
-export default function AdminPartnerCommissionsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function AdminPartnerCommissionsPage() {
+  if (!(await authorizeAnyPlatformPagePermission(["platform.billing.manage"]))) {
+    return <AccessDeniedState />;
+  }
   return <AdminPartnerFinanceWorkspace />;
 }

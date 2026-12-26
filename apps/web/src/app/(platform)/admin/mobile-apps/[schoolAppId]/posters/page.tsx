@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { SchoolAppPrintMaterialsPanel } from "@/features/mobile-admin/SchoolAppPrintMaterialsPanel";
@@ -14,7 +15,17 @@ export default async function SchoolApplicationPrintMaterialsPage({
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <PageContainer><AccessDeniedState /></PageContainer>;
   const { schoolAppId } = await params;
-  const application = await getSchoolMobileAppDetail(actor, schoolAppId);
+  let application;
+  try {
+    application = await getSchoolMobileAppDetail(actor, schoolAppId);
+  } catch (error) {
+    if (error && typeof error === "object" && "status" in error) {
+      const status = (error as { status: number }).status;
+      if (status === 403) return <PageContainer><AccessDeniedState /></PageContainer>;
+      if (status === 404) notFound();
+    }
+    throw error;
+  }
   return <PageContainer className="space-y-5">
     <PageHeader title="QR & installation posters" description={`${application.school.name} · school-specific public download materials`} />
     <SchoolAppSubNav schoolAppId={schoolAppId} />

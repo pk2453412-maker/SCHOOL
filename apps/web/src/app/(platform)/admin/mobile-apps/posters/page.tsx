@@ -8,7 +8,15 @@ export const dynamic = "force-dynamic";
 export default async function PlatformApplicationPrintMaterialsPage() {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <PageContainer><AccessDeniedState /></PageContainer>;
-  const overview = await listMobileAppsOverview(actor);
+  let overview;
+  try {
+    overview = await listMobileAppsOverview(actor);
+  } catch (error) {
+    if (error && typeof error === "object" && "status" in error && (error as { status: number }).status === 403) {
+      return <PageContainer><AccessDeniedState /></PageContainer>;
+    }
+    throw error;
+  }
 
   return <PageContainer className="space-y-5">
     <PageHeader title="QR & installation posters" description="Generate school-specific QR codes and printable installation posters from an active verified school download destination." />

@@ -26,7 +26,7 @@
     "seed": "node --conditions=react-server --import tsx prisma/seed.ts",
     "seed:sales-demo": "node --conditions=react-server --import tsx prisma/seed-sales-demo.ts",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node --max-old-space-size=8192 ../../node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
     "@arclivo/config": "workspace:*",

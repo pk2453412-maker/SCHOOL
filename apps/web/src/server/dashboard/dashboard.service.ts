@@ -1190,8 +1190,8 @@ async function computeWidgetMetric(
           unit: "%",
           calculatedAt: nowIso,
           dateFilterApplied: false,
-          subtitle: `${pct}% of available Phase 16 onboarding steps verified`,
-          definition: "Checklist of verified active school configuration steps (future ERP setup steps stay separated).",
+          subtitle: `${pct}% of required school onboarding steps complete`,
+          definition: "Checklist of verified school foundation milestones for onboarding readiness.",
           items: steps,
         };
       }

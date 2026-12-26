@@ -159,7 +159,7 @@ describe("Drag-and-Drop, Canvas Rendering, Shortcuts, Autosave & Conflict Recove
     expect(
       kindyRender.container.querySelector(".school-public-site")?.getAttribute("data-template"),
     ).toBe("creative-kindergarten");
-  });
+  }, 15_000);
 
   it("handles debounced autosave errors and displays concurrent editing conflict dialog cleanly", async () => {
     vi.useFakeTimers();

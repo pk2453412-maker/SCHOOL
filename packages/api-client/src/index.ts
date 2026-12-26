@@ -318,6 +318,7 @@ export const MOBILE_ENDPOINTS = {
   switchSchool: "/api/v1/school/workspace/switch-school",
   switchBranch: "/api/v1/school/workspace/switch-branch",
   switchSession: "/api/v1/school/workspace/switch-session",
+  schoolSetup: "/api/v1/school/setup",
   sessions: "/api/v1/school/settings/security/sessions",
   registerDevice: "/api/v1/mobile/devices/register",
   revokeDevice: "/api/v1/mobile/devices/revoke",
@@ -362,10 +363,6 @@ export const MOBILE_ENDPOINTS = {
   transportTelemetry: "/api/v1/school/transport/telemetry",
   transportEligibleStudents: "/api/v1/school/operations/eligible-students",
   transportStops: "/api/v1/school/transport/stops",
-  transportStopById: (stopId: string) =>
-    `/api/v1/school/transport/stops/${encodeURIComponent(stopId)}` as const,
-  transportRouteById: (routeId: string) =>
-    `/api/v1/school/transport/routes/${encodeURIComponent(routeId)}` as const,
   transportRouteStops: (routeId: string) =>
     `/api/v1/school/transport/routes/${encodeURIComponent(routeId)}/stops` as const,
   transportAllocationById: (allocationId: string) =>
@@ -475,7 +472,7 @@ export const MOBILE_ENDPOINTS = {
   parentAdmitCardPdf: (admitCardId: string) =>
     `/api/v1/school/examinations/admit-cards/${encodeURIComponent(admitCardId)}/pdf` as const,
   parentFeeLedger: (studentId: string) =>
-    `/api/v1/school/fees/students/${encodeURIComponent(studentId)}` as const,
+    `/api/v1/school/fees/students/${encodeURIComponent(studentId)}/ledger` as const,
   parentFeeStructure: "/api/v1/school/self-service/parent/fees/structure",
   parentFeeCheckout: "/api/v1/school/payments/checkout",
   parentFeeVerify: "/api/v1/school/payments/verify",
