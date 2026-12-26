@@ -8,11 +8,11 @@ ALTER TABLE billing_credit_notes ADD CONSTRAINT billing_credit_notes_refund_id_k
 ALTER TABLE billing_credit_notes ADD CONSTRAINT billing_credit_notes_school_id_refund_id_key UNIQUE (school_id, refund_id);
 
 WITH permission AS (
-  INSERT INTO permissions(id, key, display_name, description, module, action, allowed_scopes, contexts, risk, delegable, status)
+  INSERT INTO permissions(id, key, display_name, description, module, action, allowed_scopes, contexts, risk, delegable, status, updated_at)
   VALUES (gen_random_uuid(), 'platform.billing.coupons.manage', 'Manage billing coupons', 'Manage invoice discount rules.',
-    'platform.billing.coupons', 'manage', ARRAY['PLATFORM'::"AuthorizationScope"], ARRAY['PLATFORM'::"RoleContext"], 'HIGH', false, 'IMPLEMENTED'),
+    'platform.billing.coupons', 'manage', ARRAY['PLATFORM'::"AuthorizationScope"], ARRAY['PLATFORM'::"RoleContext"], 'HIGH', false, 'IMPLEMENTED', CURRENT_TIMESTAMP),
     (gen_random_uuid(), 'platform.billing.invoices.void', 'Void unpaid invoices', 'Void unsettled subscription invoices.',
-    'platform.billing.invoices', 'void', ARRAY['PLATFORM'::"AuthorizationScope"], ARRAY['PLATFORM'::"RoleContext"], 'CRITICAL', false, 'IMPLEMENTED')
+    'platform.billing.invoices', 'void', ARRAY['PLATFORM'::"AuthorizationScope"], ARRAY['PLATFORM'::"RoleContext"], 'CRITICAL', false, 'IMPLEMENTED', CURRENT_TIMESTAMP)
   ON CONFLICT (key) DO UPDATE SET status = 'IMPLEMENTED', updated_at = CURRENT_TIMESTAMP RETURNING id
 )
 INSERT INTO role_permissions(id, role_id, permission_id, allowed_scopes)

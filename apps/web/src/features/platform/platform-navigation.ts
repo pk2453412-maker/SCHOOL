@@ -77,7 +77,6 @@ export const platformNavigation: NavigationSection[] = [
     item("partner-commission-control", "Partner commissions", "/admin/commissions", "reports", "platform.billing.manage"),
     item("partner-payout-batches", "Partner payout batches", "/admin/payouts/batches", "billing", "platform.billing.manage"),
     item("partner-financial-disputes", "Partner financial disputes", "/admin/commissions/disputes", "help", "platform.billing.manage"),
-    item("finance-dashboard", "Financial dashboard", "/admin/billing", "reports", "platform.billing.view"),
     item("company-finance-overview", "Company finance overview", "/admin/finance", "dashboard", "platform.billing.invoices.view"),
     item("company-finance-revenue", "Revenue & SaaS analytics", "/admin/finance/revenue", "reports", "platform.billing.invoices.view"),
     item("company-finance-analytics", "Forecasts & break-even", "/admin/finance/forecast", "reports", "platform.billing.invoices.view"),
@@ -100,6 +99,9 @@ export const platformNavigation: NavigationSection[] = [
     item("company-finance-balance-sheet", "Company balance sheet", "/admin/finance/balance-sheet", "reports", "platform.billing.invoices.view"),
     item("company-finance-transactions", "Company transactions", "/admin/finance/transactions", "reports", "platform.billing.invoices.view"),
     item("company-finance-receivables", "Subscription receivables", "/admin/finance/receivables", "reports", "platform.billing.invoices.view"),
+  ] },
+  { id: "billing", label: "Billing & subscriptions", items: [
+    item("finance-dashboard", "Financial dashboard", "/admin/billing", "reports", "platform.billing.view"),
     item("plans", "Subscription plans", "/admin/billing/plans", "reports", "platform.billing.plans.view"),
     item("subscriptions", "Subscriptions", "/admin/subscriptions", "reports", "platform.subscriptions.view"),
     item("invoices", "Invoices", "/admin/billing/invoices", "reports", "platform.billing.invoices.view"),
@@ -113,7 +115,7 @@ export const platformNavigation: NavigationSection[] = [
     item("billing-reports", "Billing reports", "/admin/billing/reports", "reports", "platform.billing.payments.view"),
     item("subscription-analytics", "Subscription analytics", "/admin/analytics/subscriptions", "reports", "platform.analytics.subscriptions.view"),
   ] },
-  { id: "websites", label: "Websites & school apps", items: [
+  { id: "websites", label: "Websites", items: [
     item("school-websites", "School websites", "/admin/websites", "website", "platform.website_projects.view"),
     item("create-school-website", "Create website", "/admin/websites/new", "website", "platform.websites.manage"),
     item("templates", "Template gallery", "/admin/websites/templates", "website", "platform.websites.templates.view"),
@@ -126,6 +128,8 @@ export const platformNavigation: NavigationSection[] = [
     item("branding-center", "Branding center", "/admin/branding", "website", "platform.websites.view"),
     item("seo", "SEO management", "/admin/websites/seo-issues", "reports", "platform.websites.manage_seo"),
     item("marketing", "Marketing website CMS", "/admin/marketing/content", "website", "platform.marketing.content.edit"),
+  ] },
+  { id: "apps", label: "Mobile apps", items: [
     item("applications", "School mobile applications", "/admin/mobile-apps", "school", "platform.mobile_apps.view"),
     item("mobile-console", "School app version policy", "/admin/mobile", "school", "platform.mobile.view"),
     item("mobile-distribution", "Distribution settings", "/admin/mobile-apps/distribution-settings", "school", "platform.mobile_apps.manage_distribution"),
@@ -160,7 +164,7 @@ export const platformNavigation: NavigationSection[] = [
     item("readiness", "Production readiness", "/admin/readiness", "reports", "platform.system.health"),
     item("support-access", "Support access", "/platform/support-access", "help", "platform.support.grant_access"),
   ] },
-  { id: "system-settings", label: "System & settings", items: [
+  { id: "system-settings", label: "System", items: [
     item("system-overview", "System overview", "/admin/system", "dashboard", "platform.system.health"),
     item("system-infrastructure", "Infrastructure monitoring", "/admin/system/servers", "reports", "platform.system.health"),
     item("system-database", "Database monitoring", "/admin/system/database", "reports", "platform.system.health"),

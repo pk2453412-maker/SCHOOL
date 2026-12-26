@@ -1,3 +1,4 @@
+import { schoolLink, schoolReturn } from "@/features/platform/school-links";
 import Link from "next/link";
 import { z } from "zod";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
@@ -7,13 +8,14 @@ import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getCompanySchoolCatalog } from "@/server/platform/school-catalog.service";
 import { PlatformReportingError } from "@/server/platform/platform-reporting.service";
 
-export default async function SelectedSchoolsPage({ searchParams }: { searchParams: Promise<{ school?: string | string[] }> }) {
+export default async function SelectedSchoolsPage({ searchParams }: { searchParams: Promise<{ school?: string | string[]; returnTo?: string }> }) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <AccessDeniedState />;
-  const { school } = await searchParams;
+  const { school, returnTo } = await searchParams;
+  const backTo = schoolReturn(typeof returnTo === "string" ? returnTo : null).href;
   const requested = [...new Set(Array.isArray(school) ? school : school ? [school] : [])];
   const ids = requested.filter((id) => z.uuid().safeParse(id).success);
-  const back = <Button variant="outline" asChild><Link href="/admin/schools">Back to directory</Link></Button>;
+  const back = <Button variant="outline" asChild><Link href={backTo}>Back to directory</Link></Button>;
   if (!ids.length || requested.length > 50) return <PageContainer className="space-y-4">
     <PageHeader title="Review selected schools" actions={back} />
     <p className="text-sm text-muted-foreground">Select up to 50 schools from the directory.</p>
@@ -36,11 +38,11 @@ export default async function SelectedSchoolsPage({ searchParams }: { searchPara
           <tbody className="divide-y">{rows.map((row) => {
             const base = "/admin/schools/" + row.id;
             return <tr key={row.id}>
-              <td className="p-2"><Link href={base} className="text-primary hover:underline">{row.name}</Link><p className="text-xs text-muted-foreground">{row.code}</p></td>
-              <td className="p-2"><Link href={base + "/subscription"} className="text-primary hover:underline">{row.subscription?.replaceAll("_", " ") ?? "Unassigned"}</Link></td>
+              <td className="p-2"><Link href={schoolLink(base, backTo)} className="text-primary hover:underline">{row.name}</Link><p className="text-xs text-muted-foreground">{row.code}</p></td>
+              <td className="p-2"><Link href={schoolLink(base + "/subscription", backTo)} className="text-primary hover:underline">{row.subscription?.replaceAll("_", " ") ?? "Unassigned"}</Link></td>
               <td className="p-2">{formatBillingDate(row.renewal)}</td>
-              <td className="p-2"><Link href={base + "/onboarding"} className="text-primary hover:underline">{row.status}</Link>{row.follow_up && <p className="text-xs text-muted-foreground">Follow-up {row.follow_up}</p>}</td>
-              <td className="p-2"><Link href={base + "/applications"} className="text-primary hover:underline">{row.application_status ?? "Unconfigured"}</Link></td>
+              <td className="p-2"><Link href={schoolLink(base + "/onboarding", backTo)} className="text-primary hover:underline">{row.status}</Link>{row.follow_up && <p className="text-xs text-muted-foreground">Follow-up {row.follow_up}</p>}</td>
+              <td className="p-2"><Link href={schoolLink(base + "/applications", backTo)} className="text-primary hover:underline">{row.application_status ?? "Unconfigured"}</Link></td>
             </tr>;
           })}</tbody>
         </table>

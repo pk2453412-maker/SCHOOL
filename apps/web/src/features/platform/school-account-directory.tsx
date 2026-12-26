@@ -1,5 +1,6 @@
+import { schoolLink } from "./school-links";
 import Link from "next/link";
-import { AccessDeniedState, Button, Card, CardContent, Input, PageContainer, PageHeader } from "@arclivo/ui";
+import { AccessDeniedState, Button, Card, Input, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getSchoolNetworkAccounts } from "@/server/platform/company-school-insights.service";
 import { PlatformReportingError } from "@/server/platform/platform-reporting.service";
@@ -18,25 +19,32 @@ export async function SchoolAccountDirectory({ administrators = false, searchPar
     const accounts = await getSchoolNetworkAccounts(actor, administrators, search, page);
     const total = accounts[0]?.total ?? 0n;
     const href = (next: number) => "?" + new URLSearchParams({ q: search, page: String(next) });
-    return <PageContainer className="space-y-4">
+    const from = "/admin/schools/" + (administrators ? "administrators" : "owners") + href(page);
+    return <PageContainer className="space-y-5">
       <PageHeader title={title} description="Active school account assignments across the school network." />
-      <form className="flex flex-wrap items-end gap-3">
+      <nav className="school-tabs" aria-label="Account type">
+        <Link href={"/admin/schools/owners" + href(0)} aria-current={!administrators ? "page" : undefined}>Owners</Link>
+        <Link href={"/admin/schools/administrators" + href(0)} aria-current={administrators ? "page" : undefined}>Administrators</Link>
+      </nav>
+      <form className="school-quick" key={from}>
         <label className="grid gap-1 text-xs font-medium">Find an account<Input name="q" maxLength={100} defaultValue={search} placeholder="Name, email or school code" /></label>
         <Button type="submit" size="sm">Search</Button>
+        {search && <Button asChild variant="outline"><Link href={"/admin/schools/" + (administrators ? "administrators" : "owners")}>Clear search</Link></Button>}
       </form>
-      <Card><CardContent className="overflow-x-auto">
-        {accounts.length ? <table className="w-full min-w-[31rem] text-left text-sm">
+      <Card className="school-results">
+        {accounts.length ? <table className="school-table">
           <thead className="border-b border-border text-xs"><tr>{["Name", "School", "Code", "Role", "Scope"].map((label) => <th className="px-3 py-2" key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-border">{accounts.map((row) => <tr key={row.assignment_id}>
-            <td className="px-3 py-2">{row.member_name}</td>
-            <td className="px-3 py-2"><Link href={"/admin/schools/" + row.school_id + "/accounts"} className="text-primary hover:underline">{row.school}</Link></td>
-            <td className="px-3 py-2">{row.code}</td><td className="px-3 py-2">{row.role_key.replaceAll("_", " ")}</td><td className="px-3 py-2">{row.scope_label}</td>
+            <th scope="row">{row.member_name}</th>
+            <td data-label="School"><Link href={schoolLink("/admin/schools/" + row.school_id + "/accounts", from)} className="text-primary hover:underline">{row.school}</Link></td>
+            <td data-label="Code">{row.code}</td><td data-label="Role">{row.role_key.replaceAll("_", " ")}</td><td data-label="Scope">{row.scope_label}</td>
           </tr>)}</tbody>
-        </table> : <p className="text-sm text-muted-foreground">No active assignments match this search.</p>}
-      </CardContent></Card>
-      <nav className="flex gap-4 text-sm text-primary" aria-label="School account pages">
+        </table> : <p className="school-empty">No active assignments match this search.</p>}
+      </Card>
+      <nav className="school-pages" aria-label="School account pages">
+        {accounts.length > 0 && <span>{total.toLocaleString("en-IN")} active assignments</span>}
         {page > 0 && <Link href={href(page - 1)}>Previous</Link>}
-        {BigInt((page + 1) * 30) < total && <Link href={href(page + 1)}>Next</Link>}
+        {page < 10000 && BigInt((page + 1) * 30) < total && <Link href={href(page + 1)}>Next</Link>}
       </nav>
     </PageContainer>;
   } catch (error) {

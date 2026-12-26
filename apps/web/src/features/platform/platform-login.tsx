@@ -77,6 +77,13 @@ export function PlatformLogin({
     if (pending || (school && stage === "recover")) return;
     const form = new FormData(event.currentTarget);
     const field = (key: string) => String(form.get(key) ?? "");
+    // Email copy/paste can include spaces and invisible formatting marks.
+    const code = field("code").replace(/[\s\u200B-\u200F\u2060]/g, "");
+    if (stage === "verify" && !/^(?:[0-9]{6}|[A-Za-z0-9]{8,10})$/.test(code)) {
+      setError("Enter a 6-digit code or a recovery code with 8 to 10 letters or numbers.");
+      event.currentTarget.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
+      return;
+    }
     const request = {
       login: [
         "/api/auth/login",
@@ -88,7 +95,7 @@ export function PlatformLogin({
           deviceType: "WEB",
         },
       ],
-      verify: ["/api/auth/two-factor", { challengeToken, code: field("code").trim() }],
+      verify: ["/api/auth/two-factor", { challengeToken, code }],
       recover: [
         "/api/auth/recovery/request",
         { email: field("email").trim(), context: "platform" },
@@ -127,7 +134,7 @@ export function PlatformLogin({
               : "Check your email and password.",
           );
         else if (response.status === 401 && stage === "verify")
-          setError("Check your verification code and try again.");
+          setError("The code is incorrect or expired. Check the code or sign in again for a new one.");
         else
           setError(
             typeof result.error === "string"
@@ -168,7 +175,7 @@ export function PlatformLogin({
           ? "Use your Arclivo administrator account."
           : "Use the work email linked to your partner account.",
     verify: emailCodeSent
-      ? "Enter the code from your email or authenticator app, or use a recovery code."
+      ? "Enter the latest code from your email within 5 minutes. You can also use your authenticator app or a recovery code."
       : "Enter your authenticator code or a recovery code.",
     recover: school
       ? "Contact your school office to reset your password, or use a recovery code you already have."
@@ -276,9 +283,9 @@ export function PlatformLogin({
                 name="code"
                 autoComplete="one-time-code"
                 required
-                pattern="[0-9]{6}|[A-Za-z0-9]{8,10}"
-                title="Enter six digits or an 8 to 10 character recovery code"
-                maxLength={10}
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={() => setError("")}
                 placeholder="Enter your code"
               />
             </div>

@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { SchoolLink as Link } from "@/features/platform/school-control-navigation";
+import { schoolNavigation } from "@/server/platform/school-navigation";
+import { Circle, CircleCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle } from "@arclivo/ui";
@@ -22,13 +24,13 @@ import { getSchoolControlDocuments, schoolDocumentCategories } from "@/server/pl
 import { getCompanyActivity } from "@/server/platform/company-activity.service";
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <Card className="min-w-0"><CardHeader><CardTitle>{title}</CardTitle></CardHeader><CardContent className="grid gap-3">{children}</CardContent></Card>;
+  return <Card className="school-panel min-w-0"><CardHeader><CardTitle>{title}</CardTitle></CardHeader><CardContent className="grid gap-3">{children}</CardContent></Card>;
 }
 function Empty({ children }: { children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 function Jump({ href, children }: { href: string; children: ReactNode }) {
-  return <Link prefetch={false} className="text-sm font-medium text-primary hover:underline" href={href}>{children}</Link>;
+  return <Link className="text-sm font-medium text-primary hover:underline" href={href}>{children}</Link>;
 }
 function Values({ rows }: { rows: [string, ReactNode][] }) {
   return <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{rows.map(([label, value]) => <div key={label}>
@@ -40,12 +42,18 @@ type Actor = NonNullable<Awaited<ReturnType<typeof getVerifiedPlatformActor>>>;
 type School = NonNullable<Awaited<ReturnType<typeof getPlatformSchoolDetail>>>;
 type Context = { actor: Actor; school: School; path: string; api: string };
 
-const profileFields = [
-  ["name","School name"],["legalName","Legal name"],["shortName","Short name"],["registrationNumber","Registration number"],
-  ["affiliationNumber","Affiliation number"],["udise","UDISE"],["educationBoard","Education board"],["medium","Medium of instruction"],
-  ["email","Official email"],["phone","Official phone"],["addressLine1","Street address"],["addressLine2","Locality"],
-  ["city","City"],["district","District"],["stateProvince","State or province"],["postalCode","Postal code"],
-] as const;
+const profileGroups = [
+  { title: "School identity", fields: [
+    ["name","School name",200],["legalName","Legal name",240],["shortName","Short name",80],
+    ["registrationNumber","Registration number",100],["affiliationNumber","Affiliation number",100],
+    ["udise","UDISE code",11],["educationBoard","Education board",160],["medium","Medium of instruction",80],
+  ] },
+  { title: "Official contact", fields: [["email","Official email",254],["phone","Official phone",40]] },
+  { title: "Address", fields: [
+    ["addressLine1","Street address",200],["addressLine2","Locality",200],["city","City",120],
+    ["district","District",120],["stateProvince","State or province",120],["postalCode","Postal code",24],
+  ] },
+] satisfies { title: string; fields: [string,string,number][] }[];
 
 async function can(actor: Actor, permission: string) {
   const result = await authorizePlatformPermission({ actor, permission });
@@ -65,14 +73,18 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
         {editable && data.status !== "ARCHIVED" ? <SchoolControlForm key={data.updatedAt.toISOString()} endpoint={api + "/profile"} method="PATCH" label="Save profile"
           payload={{ version: data.updatedAt.toISOString() }} nullFields={["schoolType"]} fields={<>
             <Empty>The school code, tenant slug and domain links stay the same when the display name changes.</Empty>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{profileFields.map(([name, label]) =>
-              <ControlField key={name} name={name} label={label} value={fields[name]} required={name === "name"} type={name === "email" ? "email" : name === "phone" ? "tel" : undefined} />)}
-              <ControlField name="schoolType" label="School type" options={schoolTypes} value={data.profile?.schoolType} />
-            </div>
-          </>} /> : <Values rows={profileFields.map(([key, label]) => [label, fields[key]])} />}
+            {profileGroups.map((group,index) => <fieldset key={group.title} className="grid min-w-0 gap-3 border-t pt-3 sm:grid-cols-2 xl:grid-cols-3">
+              <legend className="pr-3 text-sm font-semibold">{group.title}</legend>
+              {group.fields.map(([name,label,limit]) => <ControlField key={name} name={name} label={label}
+                value={fields[name]} maxLength={limit} required={name === "name"} minLength={name === "name" ? 2 : undefined}
+                pattern={name === "udise" ? "[0-9]{11}" : undefined}
+                type={name === "email" ? "email" : name === "phone" ? "tel" : undefined} />)}
+              {index === 0 && <ControlField name="schoolType" label="School type" options={schoolTypes} value={data.profile?.schoolType} />}
+            </fieldset>)}
+          </>} /> : <Values rows={profileGroups.flatMap(({fields: group}) => group.map(([key,label]): [string, ReactNode] => [label, fields[key]]))} />}
         <div className="flex flex-wrap gap-3 border-t pt-3">{data.profile?.email && <Jump href={"mailto:" + data.profile.email}>Email official contact</Jump>}
           {data.profile?.phone && <Jump href={"tel:" + data.profile.phone.replace(/[^+0-9]/g, "")}>Call official contact</Jump>}
-          <Jump href={path + "/documents"}>Registration and branding documents</Jump></div>
+          {await can(actor, "platform.schools.documents.manage") && <Jump href={path + "/documents"}>Registration and branding documents</Jump>}</div>
         {branding && data.status !== "ARCHIVED" && <details className="rounded-lg border p-3">
           <summary className="cursor-pointer font-medium">School logo and favicon</summary>
           <div className="mt-3 space-y-2">
@@ -90,7 +102,7 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
         getSchoolControlAccounts(actor, school.id), getSchoolOnboarding(actor, school.id),
         getSchoolInvitations(actor, school.id), can(actor, "platform.schools.accounts.manage"),
       ]);
-      const branches = manage ? await getSchoolControlBranches(actor, school.id) : [];
+      const branches = manage && await can(actor, "platform.branches.view") ? await getSchoolControlBranches(actor, school.id) : [];
       const notes = intake?.intake && typeof intake.intake === "object" ? intake.intake as Record<string, unknown> : {};
       const intakeField = (key: string) => typeof notes[key] === "string" ? notes[key] as string : undefined;
       const now = new Date();
@@ -147,10 +159,10 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
     case "branches": {
       const [branches, editable] = await Promise.all([getSchoolControlBranches(actor, school.id), can(actor, "platform.branches.manage")]);
       return <Panel title="Branches">
-        {editable && <Jump href={"/admin/create/branch?schoolId=" + school.id}>Add branch</Jump>}
-        {branches.length ? branches.map((branch) => <details className="rounded-lg border p-3" key={branch.id}>
+        {editable && !["ARCHIVED","SUSPENDED","INACTIVE"].includes(school.status) && <Jump href={"/admin/create/branch?origin=school&schoolId=" + school.id}>Add branch</Jump>}
+        {branches.length ? branches.map((branch) => <details id={"branch-" + branch.id} className="scroll-mt-20 rounded-lg border p-3 target:border-primary" key={branch.id}>
           <summary className="cursor-pointer font-medium">{branch.name} · {branch.code} · {branch.isActive ? "Active" : "Inactive"}{branch.isPrimary ? " · Primary" : ""}</summary>
-          <div className="mt-3">{editable ? <SchoolControlForm endpoint={api + "/control/branch"} label="Save branch"
+          <div className="mt-3">{editable && school.status !== "ARCHIVED" ? <SchoolControlForm endpoint={api + "/control/branch"} label="Save branch"
             payload={branch.isPrimary ? { branchId: branch.id, active: true } : { branchId: branch.id }} booleanFields={branch.isPrimary ? [] : ["active"]} fields={<>
               <div className="grid gap-3 md:grid-cols-2">
                 <ControlField name="name" label="Name" value={branch.name} required /><ControlField name="phone" label="Phone" value={branch.phone} />
@@ -158,7 +170,7 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
                 <ControlField name="city" label="City" value={branch.city} /><ControlField name="state" label="State" value={branch.stateProvince} />
               </div>
               {!branch.isPrimary && <label className="flex items-center gap-2 text-sm"><input name="active" type="checkbox" defaultChecked={branch.isActive} />Active branch</label>}
-              <ControlField name="reason" label="Reason" required />
+              <ControlField name="reason" label="Reason (at least 5 characters)" minLength={5} required />
             </>} /> : <Values rows={[["Email", branch.email],["Phone", branch.phone],["City", branch.city]]} />}</div>
         </details>) : <Empty>No branches have been configured.</Empty>}
         <Jump href={"/admin/branches?schoolId=" + school.id}>Open branch directory</Jump>
@@ -409,9 +421,10 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
       </Panel>;
     }
     case "lifecycle": {
-      const [details, canActivate, canPause, canArchive] = await Promise.all([
+      const [details, canActivate, canPause, canArchive, onboarding] = await Promise.all([
         getSchoolLifecyclePanel(actor, school.id), can(actor, "platform.schools.create"),
         can(actor, "platform.schools.suspend"), can(actor, "platform.schools.archive"),
+        ["PENDING","TRIAL"].includes(school.status) ? getSchoolOnboarding(actor, school.id) : null,
       ]);
       const actions = [
         ...(canPause && ["ACTIVE","TRIAL"].includes(school.status) ? [["suspend","Suspend school"]] : []),
@@ -425,7 +438,9 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
           ["Outstanding invoices",details.unpaid],["Unresolved support tickets",details.tickets],["Most recent change",details.state?.operation],["Reason",details.state?.reason],
           ["Review date",details.state?.reviewDate || null]]} />
         <Empty>Suspension restricts school access. Billing and historical records remain available for review. Resolve active transport and student handovers before pausing access.</Empty>
-        {canActivate && (school.status === "PENDING" || school.status === "TRIAL" && details.subscription?.status === "ACTIVE") && <ActivateSchoolAction schoolId={school.id} />}
+        {canActivate && onboarding?.eligible && (onboarding.ready ?
+          <ActivateSchoolAction schoolId={school.id} name={school.name} trial={onboarding.trial} /> :
+          <Jump href={path + "/onboarding"}>Complete requirements before activation →</Jump>)}
         {actions.map(([operation,label]) => <details key={operation} className="rounded border p-3"><summary className="cursor-pointer font-medium">{label}</summary>
           <div className="mt-3"><SchoolControlForm endpoint={api + "/control/lifecycle"} payload={{ operation }} booleanFields={["confirm"]} label={label} fields={<>
             {operation === "suspend" && <><ControlField name="category" label="Suspension category" required options={[
@@ -452,30 +467,54 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
       </Panel>;
     }
     case "onboarding": {
-      const [data, editable] = await Promise.all([getSchoolOnboarding(actor, school.id), can(actor, "platform.schools.onboarding.manage")]);
+      const [data, { keys, visible }] = await Promise.all([getSchoolOnboarding(actor, school.id), schoolNavigation(actor)]);
       if (!data) notFound();
+      const editable = keys.has("platform.schools.onboarding.manage") && school.status !== "ARCHIVED";
       const notes = data.saved;
-      return <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Onboarding milestones">
-          <progress className="w-full accent-primary" max={100} value={data.requiredProgress} aria-label="Required milestones completed" />
-          <p className="text-sm">{data.requiredProgress}% of required milestones complete</p>
-          {data.storageStatus && <Empty>Provisioning storage state {data.storageStatus}</Empty>}
-          <ul className="divide-y">{data.stages.map((stage) => <li key={stage.text} className="flex flex-wrap justify-between gap-2 py-2">
-            <Jump href={path + "/" + stage.section}>{stage.text}</Jump>
-            <Badge variant={stage.done ? "success" : "outline"}>{stage.done ? "Complete" : stage.required ? "Pending" : "Optional · pending"}</Badge>
-          </li>)}</ul>
+      const required = data.stages.filter((stage) => stage.required);
+      const optional = data.stages.filter((stage) => !stage.required);
+      const remaining = required.filter((stage) => !stage.done);
+      const milestones = (steps: typeof required) => <ul className="milestones">
+        {steps.map((step) => <li key={step.text}>
+          {step.done ? <CircleCheck className="shrink-0 text-teal-600 dark:text-teal-300" size={17} aria-hidden /> :
+            <Circle className="shrink-0 text-muted-foreground" size={17} aria-hidden />}
+          {visible.has(step.section) ? <Jump href={path + "/" + step.section}>{step.text}</Jump> : <span>{step.text}</span>}
+          <span className="text-xs text-muted-foreground">{step.done ? "Complete" : step.required ? "Pending" : "Optional"}</span>
+        </li>)}
+      </ul>;
+      return <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Panel title="Activation checklist">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span>{required.length - remaining.length} of {required.length} required steps complete</span>
+            <strong>{data.requiredProgress}%</strong>
+          </div>
+          <progress max={100} value={data.requiredProgress} aria-label="Required milestones completed" />
+          {data.eligible && data.ready ? <div className="grid gap-3 rounded-lg bg-muted p-4 text-sm">
+            <strong>{data.trial ? "Ready to start trial" : "Ready to activate"}</strong>
+            {keys.has("platform.schools.create") ? <ActivateSchoolAction schoolId={school.id} name={school.name} trial={data.trial} /> :
+              <Empty>Ask an authorized administrator to activate the school.</Empty>}
+          </div> : <Empty>{!remaining.length ? "All required steps are complete." :
+            data.eligible ? "Next step · " + remaining[0].text :
+            "Current school status · " + school.status.toLowerCase() + ". Review lifecycle before changing access."}</Empty>}
+          {milestones(required)}
+          {data.storageStatus && <Empty>Storage · {data.storageStatus}</Empty>}
+          <details><summary className="text-sm font-semibold">Additional setup · {optional.filter((item) => item.done).length} of {optional.length} complete</summary>
+            {milestones(optional)}
+          </details>
         </Panel>
         <Panel title="Onboarding review">
           {editable ? <SchoolControlForm endpoint={api + "/control/onboarding"} label="Save review"
             booleanFields={["contactVerified","trainingComplete","dataImportComplete"]} fields={<>
-              <ControlField name="responsible" label="Responsible person" value={notes.responsible} />
+              <ControlField name="responsible" label="Responsible person" value={notes.responsible} maxLength={120} />
               <ControlField name="targetDate" label="Target completion" value={notes.targetDate} type="date" />
               <ControlField name="followUp" label="Follow-up date" value={notes.followUp} type="date" />
-              <ControlField name="remarks" label="Internal remarks" value={notes.remarks} />
+              <label className="grid gap-1.5 text-sm font-medium">Internal remarks
+                <textarea name="remarks" rows={4} maxLength={1000} className="w-full border p-3" defaultValue={notes.remarks} />
+              </label>
               {([["contactVerified","Official contact verified"],["trainingComplete","School training completed"],["dataImportComplete","Data import reviewed"]] as const).map(([name,label]) =>
                 <label className="flex items-center gap-2 text-sm" key={name}><input type="checkbox" name={name} defaultChecked={notes[name]} />{label}</label>)}
-            </>} /> : <Values rows={[["Responsible",notes.responsible],["Target",notes.targetDate],["Remarks",notes.remarks]]} />}
-          <Jump href={path + "/documents"}>Review onboarding documents</Jump>
+            </>} /> : <Values rows={[["Responsible",notes.responsible],["Target",notes.targetDate],["Follow-up",notes.followUp],["Remarks",notes.remarks]]} />}
+          {visible.has("documents") && <Jump href={path + "/documents"}>Review onboarding documents</Jump>}
         </Panel>
       </div>;
     }

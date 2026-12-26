@@ -1,3 +1,4 @@
+import { schoolLink, schoolReturn } from "@/features/platform/school-links";
 import Link from "next/link";
 import { z } from "zod";
 import { notFound } from "next/navigation";
@@ -16,7 +17,7 @@ const options = {
 } as const;
 
 export default async function CompanyCreatePage({ params, searchParams }: {
-  params: Promise<{ kind: string }>; searchParams: Promise<{ q?: string; page?: string; schoolId?: string }>;
+  params: Promise<{ kind: string }>; searchParams: Promise<{ q?: string; page?: string; schoolId?: string; origin?: string; returnTo?: string }>;
 }) {
   const { kind } = await params;
   if (kind !== "branch" && kind !== "ticket" && kind !== "article") notFound();
@@ -41,12 +42,18 @@ export default async function CompanyCreatePage({ params, searchParams }: {
   if (initialSchool && !results.some((row) => row.id === initialSchool.id)) {
     results.unshift({ id: initialSchool.id, name: initialSchool.name, code: initialSchool.schoolCode });
   }
-  const pageHref = (next: number) => "?" + new URLSearchParams({ q: search, page: String(next), ...(selectedId ? { schoolId: selectedId } : {}) });
+  const from = kind === "branch" && typeof input.returnTo === "string" ? schoolReturn(input.returnTo).href : undefined;
+  const schoolOrigin = kind === "branch" && input.origin === "school" && !!initialSchool;
+  const branchBack = schoolOrigin && initialSchool ? schoolLink("/admin/schools/" + initialSchool.id + "/branches", from) :
+    from?.startsWith("/admin/branches") ? from : undefined;
+  const pageHref = (next: number) => "?" + new URLSearchParams({ q: search, page: String(next), ...(from && { returnTo: from }), ...(schoolOrigin && { origin: "school" }), ...(selectedId ? { schoolId: selectedId } : {}) });
   return <PageContainer width="content">
-    <Link className="mb-3 inline-flex text-sm text-primary hover:underline" href={back}>Back to directory</Link>
+    <Link className="mb-3 inline-flex text-sm text-primary hover:underline" href={branchBack ?? back}>{schoolOrigin ? "Back to school branches" : "Back to directory"}</Link>
     <PageHeader title={title} />
     {schools && <div className="mb-4 space-y-2">
       <form className="flex flex-wrap items-end gap-2">
+        {from && <input type="hidden" name="returnTo" value={from} />}
+        {schoolOrigin && <input type="hidden" name="origin" value="school" />}
         {selectedId && <input type="hidden" name="schoolId" value={selectedId} />}
         <label className="grid gap-1 text-xs font-medium">Find a school <Input name="q" defaultValue={search} maxLength={100} /></label>
         <Button type="submit" size="sm" variant="outline">Search</Button>
@@ -59,7 +66,7 @@ export default async function CompanyCreatePage({ params, searchParams }: {
     <Card><CardContent>
       {kind !== "article" && !results.length ? <p className="text-sm text-muted-foreground">No eligible schools on this page.</p> :
         kind === "ticket" && !categories.length ? <p className="text-sm text-muted-foreground">There are no active support categories.</p> :
-        <CompanyCreateRecord key={kind + page + search + (selectedId ?? "")} kind={kind} initialSchoolId={initialSchool?.id} schools={results} categories={categories} />}
+        <CompanyCreateRecord branchBack={branchBack} key={kind + page + search + (selectedId ?? "")} kind={kind} initialSchoolId={initialSchool?.id} schools={results} categories={categories} />}
     </CardContent></Card>
   </PageContainer>;
 }

@@ -4,13 +4,15 @@ import { ChevronDown, ChevronRight, Home, Menu, MoreHorizontal, PanelLeftClose, 
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, ThemeToggle, navigationIconRegistry, type NavigationSection } from "@arclivo/ui";
 import { PartnerInstall } from "../sales/partner-install";
 import { SalesPartnerNotificationBell } from "../sales/SalesPartnerNotificationsWorkspace";
 import { CompanySearch } from "./company-search";
 import { CompanyNotificationBell } from "./company-notifications";
+import { AdminSidebar } from "./admin-sidebar";
 import "./platform-shell.css";
+import "./admin-shell.css";
 
 const sidebarKey = "arclivo:company-sidebar-collapsed";
 const sidebarEvent = "arclivo:company-sidebar-change";
@@ -48,6 +50,27 @@ export function PlatformAppShell({
     }
   }, [setTheme, themePreference]);
   const search = useSearchParams();
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (partner) return;
+    function dismiss(event: PointerEvent | KeyboardEvent | FocusEvent) {
+      const escape = event instanceof KeyboardEvent;
+      if (escape && event.key !== "Escape") return;
+      header.current?.querySelectorAll<HTMLDetailsElement>("details[data-menu][open]").forEach((menu) => {
+        if (!escape && event.target instanceof Node && menu.contains(event.target)) return;
+        menu.open = false;
+        if (escape) menu.querySelector("summary")?.focus();
+      });
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, [partner]);
   const [drawer, setDrawer] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const sidebarStored = useSyncExternalStore(subscribeSidebar, sidebarSnapshot, () => false);
@@ -59,10 +82,10 @@ export function PlatformAppShell({
     if (!href) return false;
     const [path, query] = href.split("?");
     if (path.includes("#")) return false;
-    return path === pathname && (query ? [...new URLSearchParams(query)].every(([key, value]) => search.get(key) === value)
-      : !(path === "/admin/schools" && search.has("status")));
+    return path === pathname && (!query || [...new URLSearchParams(query)].every(([key, value]) => search.get(key) === value));
   };
-  const current = entries.find((entry) => exact(entry.href)) ?? entries
+  const filteredPage = partner ? undefined : entries.find((entry) => entry.href?.includes("?") && exact(entry.href));
+  const current = filteredPage ?? entries.find((entry) => exact(entry.href)) ?? entries
     .filter((entry) => entry.href && entry.href !== root && !entry.href.includes("?") && pathname.startsWith(entry.href + "/"))
     .slice().sort((left, right) => (right.href?.length ?? 0) - (left.href?.length ?? 0))[0];
   const currentGroup = navigation.find((section) => section.items.some((item) => item.id === current?.id));
@@ -95,15 +118,18 @@ export function PlatformAppShell({
   }
 
   function sidebar(compact: boolean, mobile: boolean) {
+    if (!partner) return <AdminSidebar key={currentGroup?.id} navigation={navigation} brand={brand}
+      compact={compact} currentId={current?.id} currentGroup={currentGroup?.id} exactPage={exactPage}
+      expand={toggleSidebar} close={() => setDrawer(false)} logOut={() => void logOut()} />;
     const itemClass = (active: boolean) => "flex min-h-9 w-full items-center gap-2.5 rounded-md text-left text-[13px] focus-visible:outline-2 "
       + (compact ? "justify-center px-0" : "px-2.5") + (active ? " bg-primary/10 font-semibold text-primary" : " text-muted-foreground hover:bg-muted hover:text-foreground");
     return <div className="flex h-full flex-col">
       <Link className="flex h-16 shrink-0 items-center gap-2.5 border-b border-border px-5" href={root} onClick={() => setDrawer(false)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={brand?.logoUrl || "/arclivo.svg"} referrerPolicy="no-referrer" alt={compact ? brand?.name || "Arclivo" : ""} width={30} height={30} className="shrink-0" />
-        {!compact && <span className="min-w-0 leading-tight"><span className="block truncate text-sm font-semibold">{brand?.name ?? "Arclivo School Cloud"}</span><span className="block text-xs text-muted-foreground">{partner ? "Sales Partner" : "Company Admin"}</span></span>}
+        {!compact && <span className="min-w-0 leading-tight"><span className="block truncate text-sm font-semibold">{brand?.name ?? "Arclivo School Cloud"}</span><span className="block text-xs text-muted-foreground">Sales Partner</span></span>}
       </Link>
-      <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3" aria-label={partner ? "Sales Partner" : "Company administration"}>
+      <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3" aria-label="Sales Partner">
         {navigation.map((section) => {
           const links = section.items.map((entry) => {
             const Icon = navigationIconRegistry[entry.icon ?? "documents"];
@@ -129,11 +155,11 @@ export function PlatformAppShell({
     </div>;
   }
 
-  return <div className="company-shell min-h-dvh bg-background text-foreground" style={{ "--company-sidebar": collapsed ? "72px" : "256px" } as CSSProperties}>
+  return <div className={"company-shell min-h-dvh bg-background text-foreground" + (partner ? "" : " admin-shell")} style={{ "--company-sidebar": collapsed ? "72px" : "256px" } as CSSProperties}>
     <a href="#company-content" className="sr-only z-50 rounded bg-card px-3 py-2 focus:not-sr-only focus:absolute focus:left-2 focus:top-2">Skip to content</a>
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--company-sidebar)] border-r border-border bg-card lg:block">{sidebar(collapsed, false)}</aside>
     <div className="min-w-0 lg:pl-[var(--company-sidebar)]">
-      <header className="sticky top-0 z-20 flex min-h-16 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 sm:px-5">
+      <header ref={header} className="sticky top-0 z-20 flex min-h-16 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setDrawer(true)} aria-label="Open navigation"><Menu size={19} /></Button>
           <Button variant="ghost" size="icon" className="hidden lg:inline-flex" onClick={toggleSidebar} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</Button>
@@ -152,7 +178,7 @@ export function PlatformAppShell({
             <PartnerInstall />
           </>}
           {showSearch && <CompanySearch />}
-          {!!quickActions.length && <details className="relative">
+          {!!quickActions.length && <details data-menu="create" className="relative">
             <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground sm:px-3" aria-label="Quick Create"><Plus size={17} /><span className="hidden sm:inline">Quick Create</span></summary>
             <div className="absolute right-0 top-full mt-2 grid w-60 rounded-lg border border-border bg-card p-1 shadow-md">
               {quickActions.map((action) => <Link key={action.href} href={action.href} onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")} className="rounded px-3 py-2 text-sm hover:bg-muted">{action.label}</Link>)}
@@ -160,18 +186,21 @@ export function PlatformAppShell({
           </details>}
           {showNotifications && <CompanyNotificationBell />}
           <ThemeToggle />
-          <details className="relative">
+          <details data-menu className="relative">
             <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-1 hover:bg-muted" aria-label="Account menu">
               {profile.photoUrl ?
                 // eslint-disable-next-line @next/next/no-img-element
                 <img className="size-8 rounded-full object-cover" width={32} height={32} src={profile.photoUrl} alt="" referrerPolicy="no-referrer" /> :
                 <span className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{profile.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>}
-              <span className="hidden max-w-28 truncate text-sm font-medium xl:block">{profile.name}</span>
+              <span className="hidden max-w-28 text-sm font-medium xl:block"><span className="block truncate">{profile.name}</span>{!partner && <span className="block truncate text-left text-xs text-muted-foreground">{profile.role}</span>}</span>
+              {!partner && <ChevronDown size={14} aria-hidden className="hidden text-muted-foreground xl:block" />}
             </summary>
             <div className="absolute right-0 top-full mt-2 grid w-48 rounded-lg border border-border bg-card p-1 text-sm shadow-md">
               <div className="border-b border-border px-3 py-2"><p className="break-words font-semibold">{profile.name}</p><p className="text-xs text-muted-foreground">{profile.role}</p></div>
               {partner && <Link className="rounded px-3 py-2 hover:bg-muted" href="/partner/profile">My profile</Link>}
-              {!partner && <><Link className="rounded px-3 py-2 hover:bg-muted" href="/admin/profile">My profile</Link><Link className="rounded px-3 py-2 hover:bg-muted" href="/admin/settings">Account settings</Link></>}
+              {!partner && <>{[["/admin/profile", "My profile"], ["/admin/settings", "Account settings"]].map(([href, label]) =>
+                <Link key={href} href={href} className="rounded px-3 py-2 hover:bg-muted"
+                  onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>{label}</Link>)}</>}
               <button type="button" className="rounded px-3 py-2 text-left hover:bg-muted" onClick={() => void logOut()}>Sign out</button>
             </div>
           </details>
@@ -181,7 +210,7 @@ export function PlatformAppShell({
       <main id="company-content" tabIndex={-1} className={partner ? "min-w-0 pb-16 lg:pb-0" : "min-w-0"}>{children}</main>
     </div>
     <Sheet open={drawer} onOpenChange={setDrawer}>
-      <SheetContent side="left" className="company-shell w-[min(19rem,88vw)] bg-card p-0">
+      <SheetContent side="left" className={"company-shell w-[min(19rem,88vw)] bg-card p-0" + (partner ? "" : " admin-drawer")}>
         <SheetTitle className="sr-only">Main navigation</SheetTitle><SheetDescription className="sr-only">Browse workspace modules.</SheetDescription>
         {sidebar(false, true)}
       </SheetContent>

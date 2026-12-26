@@ -6,7 +6,7 @@ import { z } from "zod";
 import { companyTransaction } from "./company-access";
 import { PlatformReportingError } from "./platform-reporting.service";
 import { lockSchool, schoolControl } from "./school-control.service";
-import { getSchoolSubscription } from "./school-control-operations.service";
+import { activationSelection, activationReady } from "./school-activation";
 
 const draftSchema = z.object({
   step: z.number().int().min(0).max(12), key: z.uuid(),
@@ -67,25 +67,29 @@ export function saveSchoolOnboarding(actor: VerifiedPlatformActor, schoolId: str
 export function getSchoolOnboarding(actor: VerifiedPlatformActor, schoolId: string) {
   return schoolControl(actor, schoolId, "platform.schools.view", async (tx, id) => {
     const now = new Date();
-    const [school, [progress], subscription, modules, employees, students] = await Promise.all([
+    const selection = activationSelection(now);
+    const [school, [progress], admin, modules, employees, students] = await Promise.all([
       tx.school.findUnique({ where: { id }, select: {
         status: true, profile: { select: { email: true, phone: true, logoAssetId: true } },
-        branches: { where: { isActive: true }, select: { id: true }, take: 1 },
-        academicSessions: { where: { isCurrent: true, status: "ACTIVE" }, select: { id: true }, take: 1 },
+        ...selection,
         provisioningRecord: { select: { status: true, storageStatus: true } },
+        subscriptions: {
+          ...selection.subscriptions,
+          select: { id: true, status: true, planVersion: { select: { configuration: true } } },
+        },
         website: { select: { id: true } },
-        schoolMemberships: { where: {
-          status: "ACTIVE", user: { status: "ACTIVE" }, roleAssignments: { some: {
-            status: "ACTIVE", startsAt: { lte: now }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-            role: { key: { in: ["SCHOOL_OWNER", "SCHOOL_ADMIN"] }, isActive: true, archivedAt: null },
-          } },
-        }, select: { roleAssignments: { where: {
-          status: "ACTIVE", startsAt: { lte: now }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-          role: { key: { in: ["SCHOOL_OWNER", "SCHOOL_ADMIN"] }, isActive: true, archivedAt: null },
-        }, select: { role: { select: { key: true } } } } } },
       } }),
       tx.$queryRaw<Array<{ onboarding: unknown }>>`SELECT onboarding FROM company_school_management WHERE school_id = ${id}::uuid`,
-      getSchoolSubscription(tx, id),
+      tx.schoolMembership.findFirst({
+        where: {
+          schoolId: id, status: "ACTIVE", user: { status: "ACTIVE" },
+          roleAssignments: { some: {
+            status: "ACTIVE", startsAt: { lte: now }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+            role: { key: "SCHOOL_ADMIN", context: "SCHOOL", isActive: true, archivedAt: null },
+          } },
+        },
+        select: { id: true },
+      }),
       tx.schoolFeatureOverride.findMany({ where: { schoolId: id }, select: { enabled: true, feature: { select: { key: true } } } }),
       tx.employee.count({ where: { schoolId: id, archivedAt: null } }),
       tx.student.count({ where: { schoolId: id, archivedAt: null } }),
@@ -94,12 +98,12 @@ export function getSchoolOnboarding(actor: VerifiedPlatformActor, schoolId: stri
     const application = await tx.schoolApplication.findFirst({ where: { schoolId: id }, select: { id: true, status: true } });
     const config = checklist.strip().safeParse(progress?.onboarding);
     const saved = config.success ? config.data : { contactVerified: false, trainingComplete: false, dataImportComplete: false, responsible: "", targetDate: "", followUp: "", remarks: "" };
-    const roles = new Set(school.schoolMemberships.flatMap(({ roleAssignments }) => roleAssignments.map(({ role }) => role.key)));
+    const subscription = school.subscriptions[0];
     const provisioned = school.provisioningRecord?.status === "COMPLETED";
-    const active = ["ACTIVE", "TRIAL"].includes(school.status);
-    const entitled = !!subscription && (subscription.status === "ACTIVE" && subscription.currentPeriodEnd > now ||
-      subscription.status === "TRIALING" && !!subscription.trialEndsAt && subscription.trialEndsAt > now);
-    const readiness = provisioned && roles.has("SCHOOL_OWNER") && school.branches.length > 0 && school.academicSessions.length > 0 && entitled;
+    const entitled = !!subscription;
+    const ready = activationReady(school);
+    const eligible = school.status === "PENDING" || (school.status === "TRIAL" && subscription?.status === "ACTIVE");
+    const active = school.status === "ACTIVE" || (school.status === "TRIAL" && !eligible);
     const plan = planVersionConfigurationSchema.safeParse(subscription?.planVersion.configuration);
     const overrides = new Map(modules.map((item) => [item.feature.key, item.enabled]));
     const modulesConfigured = entitled && (modules.some((item) => item.enabled) ||
@@ -107,9 +111,9 @@ export function getSchoolOnboarding(actor: VerifiedPlatformActor, schoolId: stri
     const stages = [
       { text: "School information", done: true, required: true, section: "profile" },
       { text: "Contact verification", done: saved.contactVerified && !!(school.profile?.email || school.profile?.phone), required: false, section: "profile" },
-      { text: "School profile", done: !!school.profile, required: true, section: "profile" },
-      { text: "Owner account", done: roles.has("SCHOOL_OWNER"), required: true, section: "accounts" },
-      { text: "Administrator account", done: roles.has("SCHOOL_ADMIN"), required: false, section: "accounts" },
+      { text: "School profile", done: !!school.profile, required: false, section: "profile" },
+      { text: "Owner account", done: school.schoolMemberships.length > 0, required: true, section: "accounts" },
+      { text: "Administrator account", done: !!admin, required: false, section: "accounts" },
       { text: "Branch configuration", done: school.branches.length > 0, required: true, section: "branches" },
       { text: "Academic session", done: school.academicSessions.length > 0, required: true, section: "settings" },
       { text: "Subscription configuration", done: entitled, required: true, section: "subscription" },
@@ -121,12 +125,12 @@ export function getSchoolOnboarding(actor: VerifiedPlatformActor, schoolId: stri
       { text: "Student onboarding", done: students > 0, required: false, section: "usage" },
       { text: "Data import review", done: saved.dataImportComplete, required: false, section: "imports" },
       { text: "School training", done: saved.trainingComplete, required: false, section: "settings" },
-      { text: "Activation requirements", done: readiness, required: true, section: "lifecycle" },
+      { text: "School provisioning", done: provisioned, required: true, section: "lifecycle" },
       { text: "School activation", done: active, required: true, section: "lifecycle" },
     ];
     const raw = progress?.onboarding;
     const intake = raw && typeof raw === "object" && "intake" in raw ? raw.intake : null;
-    return { stages, saved, intake, storageStatus: school.provisioningRecord?.storageStatus,
+    return { stages, saved, intake, ready, eligible, trial: subscription?.status === "TRIALING", storageStatus: school.provisioningRecord?.storageStatus,
       requiredProgress: Math.round(100 * stages.filter((stage) => stage.required && stage.done).length / stages.filter((stage) => stage.required).length) };
   });
 }

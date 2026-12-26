@@ -7,8 +7,8 @@ import { Button, Input, NativeSelect } from "@arclivo/ui";
 type SchoolOption = { id: string; name: string; code: string };
 type TicketCategory = { id: string; name: string };
 
-export function CompanyCreateRecord({ kind, schools, categories = [], initialSchoolId = "" }: {
-  kind: "branch" | "ticket" | "article"; schools: SchoolOption[]; categories?: TicketCategory[]; initialSchoolId?: string;
+export function CompanyCreateRecord({ kind, schools, branchBack, categories = [], initialSchoolId = "" }: {
+  kind: "branch" | "ticket" | "article"; schools: SchoolOption[]; branchBack?: string; categories?: TicketCategory[]; initialSchoolId?: string;
 }) {
   const router = useRouter();
   const idempotencyKey = useRef("");
@@ -17,6 +17,7 @@ export function CompanyCreateRecord({ kind, schools, categories = [], initialSch
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const fields = Object.fromEntries([...new FormData(event.currentTarget)].filter((entry) => entry[1] !== ""));
     const endpoint = {
       branch: "/api/v1/platform/company/branches", ticket: "/api/v1/platform/support/tickets", article: "/api/v1/platform/support/knowledge-base",
@@ -34,7 +35,8 @@ export function CompanyCreateRecord({ kind, schools, categories = [], initialSch
         return;
       }
       const destination = {
-        branch: "/admin/branches?schoolId=" + encodeURIComponent(String(fields.schoolId)),
+        branch: branchBack && (!initialSchoolId || initialSchoolId === fields.schoolId) ? branchBack :
+          "/admin/branches?schoolId=" + encodeURIComponent(String(fields.schoolId)),
         ticket: "/admin/support/tickets/" + encodeURIComponent(String(result?.data?.id)),
         article: "/admin/support/knowledge-base",
       }[kind];

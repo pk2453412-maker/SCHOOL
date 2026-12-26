@@ -66,43 +66,45 @@ export default async function SchoolOverviewPage() {
     const maxRegistrations = Math.max(1, ...dashboard.growth.map((row) => row.registrations));
     return <PageContainer className="space-y-5">
       <PageHeader title="School overview" description="School network, registrations and operational follow-up." actions={<>
+        <Button variant="outline" asChild><Link href="/admin/schools">School directory</Link></Button>
+        <Button variant="outline" asChild><Link href="/admin/schools/onboarding">Onboarding</Link></Button>
         <Button variant="outline" asChild><Link href="/admin/schools/reports">School reports</Link></Button>
         {canCreate.allowed && isSchoolDemoWorkspace() && <Button variant="outline" asChild><Link href="/admin/schools/demo">Create demo school</Link></Button>}
-        {canCreate.allowed && <Button asChild><Link href="/admin/schools/new">Add school</Link></Button>}
+        {canCreate.allowed && <Button asChild><Link href="/admin/schools/new?returnTo=/admin/schools/overview">Add school</Link></Button>}
       </>} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {metrics.map(([label, count, href]) => <Card key={label}><CardContent>
+        {metrics.map(([label, count, href]) => <Card key={label} className="school-panel"><CardContent className="p-4">
           <p className="text-2xl font-semibold tabular-nums">{count.toLocaleString()}</p>
           {href ? <Link href={href} className="text-sm text-primary hover:underline">{label}</Link> : <p className="text-sm text-muted-foreground">{label}</p>}
         </CardContent></Card>)}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card><CardContent className="space-y-3"><h2 className="font-semibold">Acquisition and conversions</h2>
+        <Card className="school-panel"><CardContent className="space-y-3"><h2 className="font-semibold">Acquisition and conversions</h2>
           <ul className="space-y-2">{business.map(([label, count, href]) => <li key={label} className="flex justify-between gap-3 text-sm">
             {href ? <Link href={href} className="text-primary hover:underline">{label}</Link> : <span>{label}</span>}
             <span className="tabular-nums">{count.toLocaleString()}</span>
           </li>)}</ul>
         </CardContent></Card>
-        <Card><CardContent className="space-y-3"><h2 className="font-semibold">Follow-up queue</h2>
+        <Card className="school-panel"><CardContent className="space-y-3"><h2 className="font-semibold">Follow-up queue</h2>
           <ul className="space-y-2">{followUps.map(([label, count, href]) => <li key={label} className="flex justify-between gap-3 text-sm">
             <Link href={href} className="text-primary hover:underline">{label}</Link><span className="tabular-nums">{count.toLocaleString()}</span>
           </li>)}</ul>
         </CardContent></Card>
       </div>
       {billing && <div className="grid gap-4 md:grid-cols-2">
-        <Card><CardContent className="space-y-3"><h2 className="font-semibold">Trial-to-paid conversions by month</h2>
+        <Card className="school-panel"><CardContent className="space-y-3"><h2 className="font-semibold">Trial-to-paid conversions by month</h2>
           <ul className="grid gap-2 text-sm">{dashboard.growth.map(({ month: label }) => <li key={label} className="flex justify-between">
             <span>{label}</span><span className="tabular-nums">{billing.trend.find((row) => row.month === label)?.count ?? 0}</span>
           </li>)}</ul>
         </CardContent></Card>
-        <Card><CardContent className="space-y-3"><h2 className="font-semibold">Average active subscription price</h2>
+        <Card className="school-panel"><CardContent className="space-y-3"><h2 className="font-semibold">Average active subscription price</h2>
           {billing.averages.length ? <ul className="space-y-2 text-sm">{billing.averages.map((row) => <li key={row.currency + row.cycle} className="flex justify-between">
             <span>{row.cycle.replaceAll("_", " ")}</span><span>{formatBillingAmount(row.currency, row.average)}</span>
           </li>)}</ul> : <p className="text-sm text-muted-foreground">No current paid subscriptions.</p>}
         </CardContent></Card>
       </div>}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card><CardContent className="space-y-3">
+        <Card className="school-panel"><CardContent className="space-y-3">
           <h2 className="font-semibold">Monthly school registrations</h2>
           <ul className="space-y-2">{dashboard.growth.map((row) => <li key={row.month} className="grid grid-cols-[5rem_1fr_3rem] items-center gap-2 text-sm">
             <span>{row.month}</span><meter className="h-3 w-full accent-primary" min={0} max={maxRegistrations} value={row.registrations} aria-label={row.month + " registrations"} />

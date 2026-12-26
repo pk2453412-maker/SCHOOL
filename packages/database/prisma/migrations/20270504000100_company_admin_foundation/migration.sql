@@ -177,10 +177,10 @@ WITH catalog (module, action, label, risk) AS (VALUES
   ('platform.operations', 'manage_alerts', 'Manage platform alerts', 'LOW'),
   ('platform.schools', 'owners.view', 'View school owner directory', 'HIGH')
 ), saved AS (
-  INSERT INTO permissions (id, key, display_name, description, module, action, allowed_scopes, contexts, risk, delegable, status)
+  INSERT INTO permissions (id, key, display_name, description, module, action, allowed_scopes, contexts, risk, delegable, status, updated_at)
   SELECT gen_random_uuid(), module || '.' || action, label, label, module, action,
     ARRAY['PLATFORM'::"AuthorizationScope"], ARRAY['PLATFORM'::"RoleContext"],
-    risk::"PermissionRisk", risk IN ('LOW', 'MEDIUM'), 'IMPLEMENTED' FROM catalog WHERE true
+    risk::"PermissionRisk", risk IN ('LOW', 'MEDIUM'), 'IMPLEMENTED', CURRENT_TIMESTAMP FROM catalog WHERE true
   ON CONFLICT (key) DO UPDATE SET status = 'IMPLEMENTED', updated_at = CURRENT_TIMESTAMP
   RETURNING id
 )

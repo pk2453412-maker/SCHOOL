@@ -1,8 +1,8 @@
 import "server-only";
-import type { VerifiedPlatformActor } from "@arclivo/permissions/server";
+import { getEffectivePlatformPermissionsInTransaction, type VerifiedPlatformActor } from "@arclivo/permissions/server";
 import type { ReportingPeriod } from "@/features/platform/reporting-period";
 import { getCompanySchoolOwners, getCompanySchoolPopulation } from "./company-school-insights.service";
-import { companyTransaction, hasCompanyPermission } from "./company-access";
+import { companyTransaction } from "./company-access";
 import { getPlatformDashboard, getPlatformSchools } from "./platform-reporting.service";
 
 type Point = { bucket: string; current: string; previous: string };
@@ -163,19 +163,19 @@ function support(actor: VerifiedPlatformActor, range: ReportingPeriod) {
   });
 }
 
-async function recentSchools(actor: VerifiedPlatformActor, input: { search?: string; status?: string; sort?: "recent" | "name"; page: number }) {
+async function recentSchools(actor: VerifiedPlatformActor, input: { search?: string; status?: string; sort?: "recent" | "name"; page: number }, access: { subscriptions: boolean; owners: boolean; analytics: boolean }) {
   const page = await getPlatformSchools(actor, { ...input, pageSize: 6 });
   const ids = page.items.map(({ id }) => id);
   if (!ids.length) return { ...page, subscriptions: [], owners: [], population: [] };
   const [subscriptions, owners, population] = await Promise.all([
-    available("recent school subscriptions", companyTransaction(actor, "platform.subscriptions.view", (tx) =>
+    optional(access.subscriptions, "recent school subscriptions", () => companyTransaction(actor, "platform.subscriptions.view", (tx) =>
     tx.schoolSubscription.findMany({
       where: { schoolId: { in: ids } }, distinct: ["schoolId"],
       orderBy: [{ schoolId: "asc" }, { createdAt: "desc" }, { id: "desc" }],
       select: { id: true, schoolId: true, status: true, renewalAt: true, planVersion: { select: { plan: { select: { code: true } }, configuration: true } } },
     }))),
-    available("school owners", getCompanySchoolOwners(actor, { ids, limit: 100 })),
-    available("recent school population", getCompanySchoolPopulation(actor, ids)),
+    optional(access.owners, "school owners", () => getCompanySchoolOwners(actor, { ids, limit: 100 })),
+    optional(access.analytics, "recent school population", () => getCompanySchoolPopulation(actor, ids)),
   ]);
   return { ...page, owners: owners ?? [], population: population ?? [], subscriptions: subscriptions?.map(({ planVersion, ...row }) => {
     const config = planVersion.configuration;
@@ -195,34 +195,58 @@ async function available<T>(label: string, request: Promise<T>): Promise<T | nul
 
 const optional = <T>(enabled: boolean, label: string, load: () => Promise<T>) => enabled ? available(label, load()) : Promise.resolve(null);
 
-export async function getCompanyDashboard(actor: VerifiedPlatformActor, range: ReportingPeriod, directory: Parameters<typeof recentSchools>[1]) {
-  const access = await companyTransaction(actor, "platform.schools.view", async (tx) => ({
-    finance: await hasCompanyPermission(tx, actor, "platform.billing.view"),
-    subscriptions: await hasCompanyPermission(tx, actor, "platform.subscriptions.view"),
-    sales: await hasCompanyPermission(tx, actor, "platform.sales.leads.assign"),
-    support: await hasCompanyPermission(tx, actor, "platform.support.view"),
-    mobile: await hasCompanyPermission(tx, actor, "platform.mobile_apps.view"),
-  }));
+export async function getCompanyDashboard(
+  actor: VerifiedPlatformActor,
+  range: ReportingPeriod,
+  directory: Parameters<typeof recentSchools>[1],
+  view: "overview" | "reports" | "usage" | "all" = "all",
+) {
+  // The summary export requests all sections. Screen loads only need the visible view.
+  const overview = view === "overview" || view === "all";
+  const reports = view === "reports" || view === "all";
+  const usage = view === "usage" || view === "all";
+  const access = await companyTransaction(actor, "platform.schools.view", async (tx) => {
+    const grants = await getEffectivePlatformPermissionsInTransaction(tx, actor);
+    const keys = new Set(grants.filter((grant) => grant.scopes.includes("PLATFORM")).map((grant) => grant.permissionKey));
+    const finance = keys.has("platform.billing.view");
+    return {
+      finance,
+      payments: finance && keys.has("platform.billing.payments.view"),
+      invoices: finance && keys.has("platform.billing.invoices.view"),
+      subscriptions: keys.has("platform.subscriptions.view"),
+      sales: keys.has("platform.sales.leads.assign"),
+      support: keys.has("platform.support.view"),
+      mobile: keys.has("platform.mobile_apps.view"),
+      distribution: keys.has("platform.mobile_apps.analytics.view"),
+      websites: keys.has("platform.website_projects.view"),
+      websiteUsage: keys.has("platform.websites.view_analytics"),
+      analytics: keys.has("platform.analytics.view"),
+      owners: keys.has("platform.schools.owners.view"),
+      createSchool: keys.has("platform.schools.create"),
+      activity: keys.has("platform.activity.view"),
+      branches: keys.has("platform.branches.view"),
+    };
+  });
   const [network, growth, payments, invoices, plans, salesData, tickets, recent, mobile, pendingPayments, population, websiteUsage, distribution] = await Promise.all([
     available("school network", getPlatformDashboard(actor)),
-    available("school growth", schoolGrowth(actor, range)),
-    optional(access.finance, "collections", () => collections(actor, range)),
-    optional(access.finance, "invoices", () => billingInvoices(actor, range)),
-    optional(access.subscriptions, "subscriptions", () => subscriptions(actor, range)),
-    optional(access.sales, "sales", () => sales(actor, range)),
-    optional(access.support, "support", () => support(actor, range)),
-    available("recent schools", recentSchools(actor, directory)),
-    optional(access.mobile, "published apps", () => companyTransaction(actor, "platform.mobile_apps.view", (tx) =>
+    optional(overview, "school growth", () => schoolGrowth(actor, range)),
+    optional((overview || reports) && access.payments, "collections", () => collections(actor, range)),
+    optional(reports && access.invoices, "invoices", () => billingInvoices(actor, range)),
+    optional((overview || reports) && access.subscriptions, "subscriptions", () => subscriptions(actor, range)),
+    optional(reports && access.sales, "sales", () => sales(actor, range)),
+    optional(reports && access.support, "support", () => support(actor, range)),
+    optional(overview, "recent schools", () => recentSchools(actor, directory, access)),
+    optional(usage && access.mobile, "published apps", () => companyTransaction(actor, "platform.mobile_apps.view", (tx) =>
       tx.schoolApplicationRelease.count({ where: { status: "PUBLISHED" } }))),
-    optional(access.finance, "pending payments", () => companyTransaction(actor, "platform.billing.payments.view", (tx) =>
+    optional(reports && access.payments, "pending payments", () => companyTransaction(actor, "platform.billing.payments.view", (tx) =>
       tx.manualPayment.count({ where: { status: "PENDING_VERIFICATION" } }))),
-    available("school network population", getCompanySchoolPopulation(actor)),
-    available("website usage", companyTransaction(actor, "platform.websites.view_analytics", (tx) =>
+    optional(usage && access.analytics, "school network population", () => getCompanySchoolPopulation(actor)),
+    optional(usage && access.websiteUsage, "website usage", () => companyTransaction(actor, "platform.websites.view_analytics", (tx) =>
       tx.$queryRaw<Array<{ page_views: bigint | null }>>`
         SELECT public.company_website_page_views(${range.start.toISOString().slice(0, 10)}::date,
           ${range.end.toISOString().slice(0, 10)}::date) AS page_views
       `)),
-    available("school app distribution", companyTransaction(actor, "platform.mobile_apps.analytics.view", (tx) =>
+    optional(usage && access.distribution, "school app distribution", () => companyTransaction(actor, "platform.mobile_apps.analytics.view", (tx) =>
       tx.applicationDownloadEvent.groupBy({
         by: ["eventType"], where: { occurredAt: { gte: range.start, lt: range.end },
           eventType: { in: ["ANDROID_DOWNLOAD_REQUESTED", "PWA_STANDALONE_LAUNCH"] } },

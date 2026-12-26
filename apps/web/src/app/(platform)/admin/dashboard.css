@@ -1,0 +1,144 @@
+.admin-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  container-type: inline-size;
+}
+.admin-dashboard :is(button, select, input, a[download]) { border-radius: .55rem; }
+.admin-dashboard :is(button, a[download]) { min-height: 2.25rem; }
+.admin-dashboard select {
+  min-width: 0;
+  width: auto;
+  appearance: auto;
+  padding-right: .45rem;
+}
+.dashboard-toolbar, .dashboard-period, .dashboard-directory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  align-items: center;
+}
+.dashboard-toolbar {
+  justify-content: space-between;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid var(--border);
+}
+.dashboard-toolbar nav { display: flex; gap: 1.5rem; }
+.dashboard-toolbar nav a {
+  position: relative;
+  padding: .55rem 0;
+  font-size: .875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.dashboard-toolbar nav a:hover, .dashboard-toolbar nav a[aria-current] { color: var(--foreground); }
+.dashboard-toolbar nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: -.9rem;
+  inset-inline: 0;
+  border-radius: .25rem;
+  height: 3px;
+  background: var(--primary);
+}
+.dashboard-period label { display: flex; align-items: center; gap: .4rem; font-size: .8rem; }
+.dashboard-period input { min-width: 0; height: 2.25rem; border: 1px solid var(--border); background: var(--card); padding: .25rem .45rem; }
+.dashboard-metrics, .dashboard-focus { display: grid; gap: 1rem; }
+.dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dashboard-focus { grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 1fr); scroll-margin-top: 5rem; }
+.dashboard-metric, .dashboard-chart, .dashboard-actions, .admin-dashboard #recent-schools {
+  background: var(--card);
+  box-shadow: var(--admin-shadow);
+  border: 1px solid var(--border);
+  border-radius: .9rem;
+}
+.dashboard-metric {
+  --accent: #2166d5;
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-metric:nth-child(4n+2) { --accent: #00826d; }
+.dashboard-metric:nth-child(4n+3) { --accent: #7651ca; }
+.dashboard-metric:nth-child(4n+4) { --accent: #b7660a; }
+.dashboard-metric:hover, .dashboard-metric:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 4px 14px #1028490b;
+}
+.metric-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  flex: none;
+  border-radius: .65rem;
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+  color: var(--accent);
+}
+.dark .metric-icon {
+  background: color-mix(in srgb, var(--accent) 26%, var(--card));
+  color: color-mix(in srgb, var(--accent) 45%, white);
+}
+.dashboard-metric strong {
+  margin-block: .8rem .3rem;
+  font-weight: 600;
+  font-size: clamp(1.4rem, 2.25cqw, 1.95rem);
+  line-height: 1.25;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-metric > span:last-child { margin-top: auto; }
+.dashboard-chart > div:first-child, .dashboard-actions > div:first-child { gap: .25rem; }
+.dashboard-chart details { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.dashboard-chart summary { padding: .85rem 0 0; }
+.dashboard-chart summary::after, .dashboard-schools summary::after { content: " +"; }
+.admin-dashboard details[open] > summary::after { content: " −"; }
+.dashboard-chart summary, .dashboard-schools summary { list-style: none; }
+.dashboard-chart table { margin-top: .5rem; }
+.dashboard-usage dl { gap: .6rem; }
+.dashboard-usage dl div { padding: .85rem 1rem; background: var(--background); border-radius: .55rem; }
+.dashboard-usage dd { font-size: 1.05rem; font-weight: 600; margin-top: .2rem; overflow-wrap: anywhere; }
+.dashboard-directory label { flex: 1; max-width: 22rem; }
+.dashboard-schools :is(td, th) { padding: .85rem .75rem; overflow-wrap: anywhere; }
+.dashboard-schools thead { background: var(--background); font-size: .76rem; color: var(--muted-foreground); }
+.dashboard-schools th { font-weight: 500; }
+.dashboard-schools tbody tr { border-bottom: 1px solid var(--border); }
+.dashboard-schools tbody tr:hover { background: var(--background); }
+.dashboard-schools tbody th { width: 32%; }
+.dashboard-schools td { font-size: .82rem; }
+.dashboard-schools td:last-child { min-width: 6rem; }
+.dashboard-schools details a { color: var(--primary); }
+.dashboard-schools details a:hover { text-decoration: underline; }
+
+@container (max-width: 59rem) {
+  .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-focus { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-toolbar { gap: 1rem; }
+  .dashboard-toolbar nav a[aria-current]::after { bottom: 0; }
+}
+@container (max-width: 45rem) {
+  .dashboard-directory label { flex-basis: 100%; max-width: none; }
+  .dashboard-schools, .dashboard-schools tbody, .dashboard-schools tr { display: block; }
+  .dashboard-schools thead { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden; }
+  .dashboard-schools tbody tr { padding-block: .6rem; }
+  .dashboard-schools tbody th { display: block; width: 100%; padding: .5rem 0; }
+  .dashboard-schools td { display: flex; justify-content: space-between; gap: .75rem; text-align: right; padding: .35rem 0; }
+  .dashboard-schools td::before { content: attr(data-label); color: var(--muted-foreground); }
+}
+@container (max-width: 31rem) {
+  .dashboard-metrics { gap: .65rem; }
+  .dashboard-metric { padding: .8rem; }
+  .dashboard-metric > div { flex-direction: column; align-items: flex-start; gap: .5rem; }
+  .dashboard-metric > div > svg { display: none; }
+  .dashboard-metric strong { margin-top: .45rem; font-size: 1.24rem; }
+  .dashboard-period, .dashboard-directory { width: 100%; }
+  .dashboard-period label { width: 100%; }
+  .dashboard-period :is(input,select), .dashboard-directory select { flex: 1; }
+  .dashboard-usage dl { grid-template-columns: minmax(0,1fr); }
+  .admin-dashboard :is(select, input, button, a[download]) { min-height: 2.6rem; }
+  .admin-dashboard label > svg { top: .8rem; }
+}
+@container (max-width: 19rem) {
+  .dashboard-metrics { grid-template-columns: minmax(0,1fr); }
+}

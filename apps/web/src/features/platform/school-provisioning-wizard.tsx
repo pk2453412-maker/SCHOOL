@@ -1,7 +1,8 @@
 "use client";
 
+import { schoolLink, schoolReturn } from "./school-links";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, NativeSelect, PageContainer, PageHeader } from "@arclivo/ui";
 import { type SchoolDraft } from "@/server/platform/school-onboarding.service";
@@ -71,11 +72,20 @@ const hints: Record<number, string> = {
 
 type Result = { schoolId: string; schoolCode: string; slug: string; hostname: string };
 
-export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [] }: {
+export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [], back = schoolReturn() }: {
+  back?: { href: string; label: string };
   initialDraft?: SchoolDraft | null; moduleOptions?: Array<{ key: string; name: string }>;
 }) {
   const [values, setValues] = useState({ ...initial, ...initialDraft?.form });
   const [step, setStep] = useState(Math.min(initialDraft?.step ?? 0, stages.length - 1));
+  const stepList = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = stepList.current;
+    if (list && list.scrollWidth > list.clientWidth) {
+      const current = list.querySelector<HTMLElement>('[aria-current="step"]');
+      if (current) list.scrollLeft += current.getBoundingClientRect().left - list.getBoundingClientRect().left;
+    }
+  }, [step]);
   const [requestKey, setRequestKey] = useState(initialDraft?.key ?? "");
   const [pending, setPending] = useState<"save" | "create" | "duplicates" | null>(null);
   const [message, setMessage] = useState("");
@@ -137,6 +147,15 @@ export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [] }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    if (stages[step].fields.some((field) => field.name === "udise") && value("udise") && !/^[0-9]{11}$/.test(values.udise.trim())) {
+      setError("Enter the 11 digits of the UDISE code or leave it blank.");
+      return;
+    }
+    if (step === 6 && requestedModules.length > 100) {
+      setError("Select up to 100 modules.");
+      return;
+    }
     if (step < stages.length - 1) {
       if (step === 4 && (values.startDate >= values.endDate || Boolean(value("additionalBranchName")) !== Boolean(value("additionalBranchCode")))) {
         setError("Use an end date after the start date and provide both fields for an additional branch.");
@@ -162,7 +181,9 @@ export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [] }: {
     try {
       const response = await fetch("/api/platform/schools", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idempotencyKey: key(), school, setup, academicSession: {
+        body: JSON.stringify({ idempotencyKey: key(), school, setup: {
+          ...setup, requestedModules: requestedModules.length ? requestedModules.map(({ key }) => key) : undefined,
+        }, academicSession: {
           name: values.sessionName, code: values.sessionCode, startDate: values.startDate, endDate: values.endDate,
         } }),
       });
@@ -176,27 +197,31 @@ export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [] }: {
   if (created) return <PageContainer width="content">
     <PageHeader title="School created" description="The school is pending activation." />
     <Card><CardContent className="grid gap-4"><p className="flex items-center gap-2"><CheckCircle2 className="text-primary" size={18} />{values.name} · {created.schoolCode}</p>
-      <Button asChild><Link href={"/admin/schools/" + created.schoolId + "/onboarding"}>Continue onboarding</Link></Button>
-      <Link className="text-sm text-primary hover:underline" href="/admin/schools">Back to schools</Link>
+      <Button asChild><Link href={schoolLink("/admin/schools/" + created.schoolId + "/onboarding", back.href)}>Continue onboarding</Link></Button>
+      <Link className="text-sm text-primary hover:underline" href={back.href}>Back to {back.label}</Link>
     </CardContent></Card>
   </PageContainer>;
 
   return <PageContainer className="space-y-5">
-    <Link href="/admin/schools" className="inline-flex items-center gap-2 text-sm text-primary hover:underline"><ArrowLeft size={16} />All schools</Link>
+    <Link href={back.href} className="inline-flex items-center gap-2 text-sm text-primary hover:underline"><ArrowLeft size={16} />{back.label}</Link>
     <PageHeader title="Add school" description={initialDraft ? "Continue your saved onboarding draft." : "Set up a new school and review remaining activation requirements."} />
     <div className="grid min-w-0 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <Card><CardContent><ol className="grid gap-1">{stages.map(({ label }, index) => <li key={label}>
+      <Card className="wizard-steps"><ol ref={stepList} className="grid gap-1">{stages.map(({ label }, index) => <li key={label}>
         <button type="button" disabled={index > step || !!pending} onClick={() => setStep(index)} aria-current={step === index ? "step" : undefined}
-          className={"w-full rounded-md px-3 py-2 text-left text-sm disabled:opacity-50 " + (index === step ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{index + 1}. {label}</button>
-      </li>)}</ol></CardContent></Card>
-      <Card><CardHeader><CardTitle>{stages[step].label}</CardTitle><p className="text-sm text-muted-foreground">Step {step + 1} of {stages.length}</p></CardHeader>
+          className={"w-full rounded-md px-3 py-2 text-left text-sm disabled:opacity-50 " + (index === step ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}><span>{index < step ? <CheckCircle2 size={16} aria-label="Completed" /> : index + 1}</span>{label}</button>
+      </li>)}</ol></Card>
+      <Card className="school-panel"><CardHeader>
+        <progress aria-label="School setup progress" value={step + 1} max={stages.length} />
+        <CardTitle>{stages[step].label}</CardTitle><p className="text-sm text-muted-foreground">Step {step + 1} of {stages.length}</p></CardHeader>
         <CardContent><form className="grid gap-4" onSubmit={submit}>
           {hints[step] && <p className="text-sm text-muted-foreground">{hints[step]}</p>}
           {step < stages.length - 1 ? <div className="grid gap-4 sm:grid-cols-2">{stages[step].fields.map((field) => <label key={field.name} className="grid gap-1.5 text-sm font-medium">
             {field.label}
             {field.choices ? <NativeSelect value={values[field.name] ?? ""} onChange={(e) => change(field.name,e.currentTarget.value)}>
               <option value="">Choose an option</option>{field.choices.map((option) => <option key={option}>{option}</option>)}
-            </NativeSelect> : <Input type={field.type ?? "text"} required={field.required} maxLength={field.name === "moduleNotes" ? 500 : 240}
+            </NativeSelect> : <Input type={field.type ?? "text"} required={field.required} min={field.name === "trialDays" ? 1 : undefined} max={field.name === "trialDays" ? 365 : undefined}
+              pattern={field.name === "udise" ? "[0-9]{11}" : undefined}
+              maxLength={field.name === "moduleNotes" || field.name === "existingSite" ? 500 : field.name === "udise" ? 11 : 240}
               value={values[field.name] ?? ""} onChange={(e) => change(field.name,e.currentTarget.value)} />}
           </label>)}</div> : <dl className="grid gap-3 text-sm sm:grid-cols-2">
             {stages.flatMap(({ fields }) => fields.filter((field) => !!value(field.name)).map((field) => <div key={field.name}>
@@ -217,7 +242,7 @@ export function SchoolProvisioningWizard({ initialDraft, moduleOptions = [] }: {
             <Button type="button" variant="outline" loading={pending === "duplicates"} disabled={!!pending} onClick={() => void reviewDuplicates()}>Review possible duplicates</Button>
           </div>}
           {matches && <div className="rounded-md border p-3 text-sm" role="status">{matches.length ? <ul className="grid gap-1">{matches.map((match) =>
-            <li key={match.id}><Link className="text-primary hover:underline" href={"/admin/schools/" + match.id}>{match.name} · {match.code}</Link> <span className="text-muted-foreground">({match.match})</span></li>)}</ul> : "No matching records."}</div>}
+            <li key={match.id}><Link className="text-primary hover:underline" href={schoolLink("/admin/schools/" + match.id,back.href)}>{match.name} · {match.code}</Link> <span className="text-muted-foreground">({match.match})</span></li>)}</ul> : "No matching records."}</div>}
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
           <div className="flex flex-wrap gap-2 border-t pt-3">

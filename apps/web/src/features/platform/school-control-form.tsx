@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, Input, NativeSelect } from "@arclivo/ui";
 
-export function ControlField({ name, label, value, type, required, options }: {
-  name: string; label: string; value?: string | null; type?: string; required?: boolean;
+export function ControlField({ name, label, value, type, required, options, minLength, pattern, maxLength = 500 }: {
+  name: string; label: string; value?: string | null; type?: string; required?: boolean; maxLength?: number; minLength?: number; pattern?: string;
   options?: readonly (string | readonly [string, string])[];
 }) {
   return <label className="grid gap-1.5 text-sm font-medium">{label}{options ?
@@ -14,7 +14,7 @@ export function ControlField({ name, label, value, type, required, options }: {
         const [key, title] = typeof option === "string" ? [option, option.replaceAll("_", " ")] : option;
         return <option key={key} value={key}>{title}</option>;
       })}
-    </NativeSelect> : <Input name={name} type={type ?? "text"} defaultValue={value ?? ""} required={required} maxLength={500} />}
+    </NativeSelect> : <Input name={name} type={type ?? "text"} defaultValue={value ?? ""} required={required} minLength={minLength} pattern={pattern} maxLength={maxLength} />}
   </label>;
 }
 
@@ -28,6 +28,7 @@ export function SchoolControlForm({ endpoint, label, method = "POST", fields, pa
   const [status, setStatus] = useState<{ error: boolean; message: string }>();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const request: Record<string, FormDataEntryValue | boolean | number | null> = { ...Object.fromEntries(data), ...payload };
@@ -45,8 +46,8 @@ export function SchoolControlForm({ endpoint, label, method = "POST", fields, pa
     } catch { setStatus({ error: true, message: "Unable to reach the server. Try again." }); }
     finally { setPending(false); }
   }
-  return <form className="grid gap-3" onSubmit={submit}>
-    {fields}
+  return <form className="grid gap-3" onSubmit={submit} aria-busy={pending} onChange={() => setStatus(undefined)}>
+    <fieldset disabled={pending} className="grid min-w-0 gap-3">{fields}</fieldset>
     <div className="flex flex-wrap items-center gap-2">
       <Button type="submit" size="sm" loading={pending}>{label}</Button>
       {status && <p role={status.error ? "alert" : "status"} className={status.error ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{status.message}</p>}

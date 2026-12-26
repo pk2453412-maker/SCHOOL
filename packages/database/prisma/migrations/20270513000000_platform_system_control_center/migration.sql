@@ -201,9 +201,9 @@ WITH catalog(module, action, label, risk) AS (VALUES
   ('platform.operations', 'manage_alerts', 'Manage platform operational alerts', 'HIGH'),
   ('platform.maintenance', 'manage', 'Manage platform maintenance windows', 'HIGH')
 ), saved AS (
-  INSERT INTO permissions(id, key, display_name, description, module, action, allowed_scopes, contexts, risk, delegable, status)
+  INSERT INTO permissions(id, key, display_name, description, module, action, allowed_scopes, contexts, risk, delegable, status, updated_at)
   SELECT gen_random_uuid(), module || '.' || action, label, label, module, action,
-    ARRAY['PLATFORM'::"AuthorizationScope"], ARRAY['PLATFORM'::"RoleContext"], risk::"PermissionRisk", false, 'IMPLEMENTED'
+    ARRAY['PLATFORM'::"AuthorizationScope"], ARRAY['PLATFORM'::"RoleContext"], risk::"PermissionRisk", false, 'IMPLEMENTED', CURRENT_TIMESTAMP
   FROM catalog
   ON CONFLICT (key) DO UPDATE SET status = 'IMPLEMENTED', updated_at = CURRENT_TIMESTAMP
   RETURNING id

@@ -1,3 +1,4 @@
+import { activationSelection, activationReady } from "./school-activation";
 import "server-only";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
@@ -208,39 +209,7 @@ export async function activatePlatformSchool(
           id: true,
           schoolCode: true,
           status: true,
-          provisioningRecord: { select: { status: true } },
-          branches: { where: { isActive: true }, select: { id: true }, take: 1 },
-          academicSessions: {
-            where: { isCurrent: true, status: "ACTIVE" },
-            select: { id: true },
-            take: 1,
-          },
-          subscriptions: {
-            where: { currentPeriodStart: { lte: new Date() }, OR: [
-              { status: "ACTIVE", currentPeriodEnd: { gt: new Date() } },
-              { status: "TRIALING", trialEndsAt: { gt: new Date() } },
-            ] },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            select: { id: true, status: true },
-            take: 1,
-          },
-          schoolMemberships: {
-            where: {
-              membershipType: "SCHOOL_OWNER",
-              status: "ACTIVE",
-              user: { status: "ACTIVE" },
-              roleAssignments: {
-                some: {
-                  status: "ACTIVE",
-                  startsAt: { lte: new Date() },
-                  OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-                  role: { key: "SCHOOL_OWNER", context: "SCHOOL", isActive: true, archivedAt: null },
-                },
-              },
-            },
-            select: { id: true },
-            take: 1,
-          },
+          ...activationSelection(new Date()),
         },
       });
       if (!school) throw new PlatformSchoolProvisioningError("School not found.", 404);
@@ -250,15 +219,9 @@ export async function activatePlatformSchool(
       if (school.status !== "PENDING" && school.status !== "TRIAL") {
         throw new PlatformSchoolProvisioningError("Only a pending school or an operating trial can be activated.", 409);
       }
-      if (
-        school.provisioningRecord?.status !== "COMPLETED" ||
-        school.branches.length === 0 ||
-        school.academicSessions.length === 0 ||
-        school.subscriptions.length === 0 ||
-        school.schoolMemberships.length === 0
-      ) {
+      if (!activationReady(school)) {
         throw new PlatformSchoolProvisioningError(
-          "Complete the school owner, campus, academic session, and valid subscription before activation.",
+          "Complete provisioning, assign an active owner and branch, and check the current academic session and subscription.",
           409,
         );
       }
