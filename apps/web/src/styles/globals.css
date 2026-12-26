@@ -8,6 +8,9 @@
 @source "../../../../packages/ui/src";
 @source "../../../../packages/website-builder/src";
 @source not "../../.next-audit";
+@source not "../../.next-phase10-final";
+@source not "../../.next-phase10-inprocess";
+@source not "../../.next-phase10-verify";
 @source not "../../.next";
 @source not "../../.next-dev-clean";
 @source not "../../.next-dev-turbo";

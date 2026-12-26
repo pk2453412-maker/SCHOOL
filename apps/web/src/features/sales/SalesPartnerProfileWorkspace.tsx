@@ -1,5 +1,6 @@
 "use client";
 
+import { PartnerVerification } from "./PartnerVerification";
 import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, NativeSelect } from "@arclivo/ui";
 import { PageSkeleton } from "@arclivo/ui";
@@ -50,6 +51,11 @@ export function SalesPartnerProfileWorkspace() {
           <div><dt className="text-xs text-muted-foreground">Referral code</dt><dd className="font-mono">{profile.referralCode}</dd></div>
         </dl>
       </CardContent></Card>
+      <PartnerVerification />
+      <nav className="flex flex-wrap gap-4 text-sm text-primary" aria-label="Partner account">
+        <a href="/partner/id-card">Digital ID</a><a href="/partner/payment-methods">Payment methods</a>
+        <a href="/partner/notifications">Device reminders</a><a href="/partner/support">Account support</a>
+      </nav>
       <Card><CardHeader><CardTitle>Contact and territory</CardTitle></CardHeader><CardContent>
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
           {(["state", "district", "city", "postalCode", "workingArea"] as const).map((key) => <div key={key} className="space-y-1.5"><Label htmlFor={`partner-${key}`}>{key === "postalCode" ? "PIN code" : key === "workingArea" ? "Working area" : key[0].toUpperCase() + key.slice(1)}</Label><Input id={`partner-${key}`} maxLength={key === "postalCode" ? 16 : key === "workingArea" ? 160 : 80} value={form[key]} onChange={(event) => setForm((value) => ({ ...value, [key]: event.target.value }))} /></div>)}

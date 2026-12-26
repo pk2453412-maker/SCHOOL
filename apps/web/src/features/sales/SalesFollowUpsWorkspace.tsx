@@ -1,7 +1,10 @@
 "use client";
 
+import { salesDay, salesInstant } from "./sales-time";
+import { SalesContact } from "./SalesContact";
+import { SalesLeadPicker } from "./SalesLeadPicker";
 import { SalesLink as Link } from "./sales-link";
-import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -63,21 +66,19 @@ interface FollowUpItem {
 
 interface FollowUpsResponse {
   canManage: boolean;
-  counts: { overdue: number; today: number; upcoming: number; completed: number };
+  counts: { overdue: number; today: number; upcoming: number; completed: number; cancelled: number };
+  page: number; pageSize: number; total: number;
   groups: {
     overdue: FollowUpItem[];
     today: FollowUpItem[];
     upcoming: FollowUpItem[];
     completed: FollowUpItem[];
+    cancelled: FollowUpItem[];
   };
   items: FollowUpItem[];
 }
 
-interface LeadOption {
-  id: string;
-  schoolName: string;
-  contactName: string | null;
-}
+
 
 export function SalesFollowUpsWorkspace() {
   const [data, setData] = useState<FollowUpsResponse | null>(null);
@@ -86,14 +87,15 @@ export function SalesFollowUpsWorkspace() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<"queue" | "calendar">("queue");
-  const [bucket, setBucket] = useState<"overdue" | "today" | "upcoming" | "completed">("overdue");
+  const [bucket, setBucket] = useState<"overdue" | "today" | "upcoming" | "completed" | "cancelled">("today");
+  const [page, setPage] = useState(0);
+  const request = useRef(0);
   const [q, setQ] = useState("");
   const [priority, setPriority] = useState("");
-  const [selectedDay, setSelectedDay] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedDay, setSelectedDay] = useState(() => salesDay());
 
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [leadOptions, setLeadOptions] = useState<LeadOption[]>([]);
   const [createForm, setCreateForm] = useState({
     leadId: "",
     title: "",
@@ -111,7 +113,13 @@ export function SalesFollowUpsWorkspace() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const params = new URLSearchParams();
+    const current = ++request.current;
+    const params = new URLSearchParams({ page: String(page) });
+    if (viewMode === "queue") params.set("bucket", bucket);
+    else {
+      params.set("dateFrom", selectedDay);
+      params.set("dateTo", selectedDay);
+    }
     if (q.trim()) params.set("q", q.trim());
     if (priority) params.set("priority", priority);
 
@@ -119,13 +127,16 @@ export function SalesFollowUpsWorkspace() {
       const res = await salesApiFetch<FollowUpsResponse>(
         `/api/v1/platform/sales/follow-ups?${params.toString()}`,
       );
-      setData(res);
+      if (current === request.current) {
+        setData(res);
+        setPage(res.page);
+      }
     } catch (err) {
-      setError(err);
+      if (current === request.current) { setError(err); setData(null); }
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
-  }, [priority, q]);
+  }, [priority, q, bucket, selectedDay, page, viewMode]);
 
   useEffect(() => {
     startTransition(() => {
@@ -133,22 +144,7 @@ export function SalesFollowUpsWorkspace() {
     });
   }, [load]);
 
-  async function openCreateModal() {
-    setCreateOpen(true);
-    if (leadOptions.length === 0) {
-      try {
-        const res = await salesApiFetch<{ items: LeadOption[] }>(
-          "/api/v1/platform/sales/leads?pageSize=50",
-        );
-        setLeadOptions(res.items);
-        if (res.items[0] && !createForm.leadId) {
-          setCreateForm((c) => ({ ...c, leadId: res.items[0].id }));
-        }
-      } catch {
-        // Handled when submitting
-      }
-    }
-  }
+  function openCreateModal() { setCreateForm(form => ({ ...form, leadId: "" })); setCreateOpen(true); }
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -163,7 +159,7 @@ export function SalesFollowUpsWorkspace() {
           title: createForm.title,
           followUpType: createForm.followUpType,
           priority: createForm.priority,
-          dueAt: new Date(createForm.dueAt).toISOString(),
+          dueAt: salesInstant(createForm.dueAt),
           notes: createForm.notes || undefined,
         }),
       });
@@ -198,7 +194,7 @@ export function SalesFollowUpsWorkspace() {
         await salesApiFetch(`/api/v1/platform/sales/follow-ups/${actionTask.task.id}`, {
           method: "PATCH",
           body: JSON.stringify({
-            dueAt: new Date(rescheduleDueAt).toISOString(),
+            dueAt: salesInstant(rescheduleDueAt),
             status: "PENDING",
           }),
         });
@@ -232,20 +228,18 @@ export function SalesFollowUpsWorkspace() {
   function shiftDay(delta: number) {
     const d = new Date(`${selectedDay}T00:00:00.000Z`);
     d.setUTCDate(d.getUTCDate() + delta);
-    setSelectedDay(d.toISOString().slice(0, 10));
+    setPage(0); setSelectedDay(d.toISOString().slice(0, 10));
   }
 
-  const dayTasks = useMemo(() => {
-    const all = data?.items ?? [];
-    return all.filter((t) => t.dueAt.slice(0, 10) === selectedDay);
-  }, [data?.items, selectedDay]);
+  const dayTasks = data?.items ?? [];
 
   if (loading && !data) return <PageSkeleton />;
 
-  const counts = data?.counts ?? { overdue: 0, today: 0, upcoming: 0, completed: 0 };
-  const groups = data?.groups ?? { overdue: [], today: [], upcoming: [], completed: [] };
+  const counts = data?.counts ?? { overdue: 0, today: 0, upcoming: 0, completed: 0, cancelled: 0 };
+  const groups = data?.groups ?? { overdue: [], today: [], upcoming: [], completed: [], cancelled: [] };
 
   function renderTaskList(items: FollowUpItem[], emptyMessage: string) {
+    if (loading) return <p role="status">Loading follow-ups…</p>;
     if (items.length === 0) {
       return (
         <Card>
@@ -282,6 +276,7 @@ export function SalesFollowUpsWorkspace() {
                     </>
                   ) : null}
                 </p>
+                <SalesContact phone={task.lead.phone} />
                 {task.notes && <p className="text-xs text-muted-foreground">Notes: {task.notes}</p>}
                 {task.outcomeNotes && <p className="text-xs text-foreground">Outcome: {task.outcomeNotes}</p>}
               </div>
@@ -361,12 +356,12 @@ export function SalesFollowUpsWorkspace() {
               id="fu-search"
               placeholder="Title, school, or contact..."
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => { setPage(0); setQ(e.target.value); }}
             />
           </div>
           <div className="space-y-1">
             <Label htmlFor="fu-priority" className="text-xs">Priority</Label>
-            <NativeSelect id="fu-priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
+            <NativeSelect id="fu-priority" value={priority} onChange={(e) => { setPage(0); setPriority(e.target.value); }}>
               <option value="">All priorities</option>
               <option value="URGENT">Urgent</option>
               <option value="HIGH">High</option>
@@ -380,7 +375,7 @@ export function SalesFollowUpsWorkspace() {
               size="sm"
               disabled={!q && !priority}
               onClick={() => {
-                setQ("");
+                setPage(0); setQ("");
                 setPriority("");
               }}
             >
@@ -391,7 +386,7 @@ export function SalesFollowUpsWorkspace() {
         </CardContent>
       </Card>
 
-      <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "queue" | "calendar")}>
+      <Tabs value={viewMode} onValueChange={(v) => { setPage(0); setViewMode(v as "queue" | "calendar"); }}>
         <TabsList>
           <TabsTrigger value="queue">
             <ListChecks aria-hidden="true" className="mr-1.5 size-4" />
@@ -404,13 +399,15 @@ export function SalesFollowUpsWorkspace() {
         </TabsList>
 
         <TabsContent value="queue" className="mt-4">
-          <Tabs value={bucket} onValueChange={(v) => setBucket(v as typeof bucket)}>
-            <TabsList>
+          <Tabs value={bucket} onValueChange={(v) => { setPage(0); setBucket(v as typeof bucket); }}>
+            <TabsList className="h-auto max-w-full flex-wrap">
               <TabsTrigger value="overdue">Overdue ({counts.overdue})</TabsTrigger>
               <TabsTrigger value="today">Today ({counts.today})</TabsTrigger>
               <TabsTrigger value="upcoming">Upcoming ({counts.upcoming})</TabsTrigger>
               <TabsTrigger value="completed">Completed ({counts.completed})</TabsTrigger>
+              <TabsTrigger value="cancelled">Cancelled ({counts.cancelled})</TabsTrigger>
             </TabsList>
+            <TabsContent value="cancelled" className="mt-4">{renderTaskList(groups.cancelled, "No cancelled follow-ups")}</TabsContent>
             <TabsContent value="overdue" className="mt-4">
               {renderTaskList(groups.overdue, "No overdue follow-ups")}
             </TabsContent>
@@ -441,9 +438,9 @@ export function SalesFollowUpsWorkspace() {
                   aria-label="Select follow-up date"
                   className="w-auto"
                   value={selectedDay}
-                  onChange={(e) => setSelectedDay(e.target.value)}
+                  onChange={(e) => { if (e.target.value) { setPage(0); setSelectedDay(e.target.value); } }}
                 />
-                <Button size="sm" variant="outline" onClick={() => setSelectedDay(new Date().toISOString().slice(0, 10))}>
+                <Button size="sm" variant="outline" onClick={() => { setPage(0); setSelectedDay(salesDay()); }}>
                   Today
                 </Button>
                 <Button size="sm" variant="outline" aria-label="Next day" onClick={() => shiftDay(1)}>
@@ -456,6 +453,11 @@ export function SalesFollowUpsWorkspace() {
         </TabsContent>
       </Tabs>
 
+      {data && data.total > data.pageSize && <div className="flex items-center justify-between gap-2 text-sm">
+        <Button variant="outline" disabled={loading || !page} onClick={() => setPage(page - 1)}>Previous</Button>
+        <span>{data.page + 1} / {Math.ceil(data.total / data.pageSize)} · {data.total} tasks</span>
+        <Button variant="outline" disabled={loading || (page + 1) * data.pageSize >= data.total} onClick={() => setPage(page + 1)}>Next</Button>
+      </div>}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -467,12 +469,7 @@ export function SalesFollowUpsWorkspace() {
           <form onSubmit={handleCreate} className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="cf-lead">Lead *</Label>
-              <NativeSelect id="cf-lead" required value={createForm.leadId} onChange={(e) => setCreateForm({ ...createForm, leadId: e.target.value })}>
-                <option value="">Select lead...</option>
-                {leadOptions.map((l) => (
-                  <option key={l.id} value={l.id}>{l.schoolName} ({l.contactName || "Contact not added"})</option>
-                ))}
-              </NativeSelect>
+              <SalesLeadPicker value={createForm.leadId} change={leadId=>setCreateForm(current=>({...current,leadId}))} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="cf-title">Title *</Label>

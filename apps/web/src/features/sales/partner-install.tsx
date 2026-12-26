@@ -71,7 +71,7 @@ export function PartnerInstall() {
 
   return <>
     <span role="status" aria-live="polite" className={online ? "hidden text-xs text-muted-foreground md:inline" : "text-xs font-medium text-amber-700 dark:text-amber-300"}>
-      {online ? "Online" : "Offline · changes need a connection"}
+      {online ? "Online" : "Offline"}
     </span>
     {updateAvailable && <Button variant="secondary" size="sm" onClick={() => {
       const waiting = navigator.serviceWorker?.controller ? navigator.serviceWorker.ready.then((registration) => registration.waiting) : Promise.resolve(null);

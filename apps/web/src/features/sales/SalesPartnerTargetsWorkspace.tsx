@@ -40,6 +40,6 @@ export function SalesPartnerTargetsWorkspace() {
         {assigned ? <div aria-label={`${metric.label} target progress`} className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div> : <p className="text-sm text-muted-foreground">Admin has not assigned a target for this month.</p>}
       </CardContent></Card>;
     })}</div>
-    <p className="text-xs text-muted-foreground">Progress counts partner-attributed leads, completed demos and school attribution records. Subscription collections and earnings are shown only after the Phase 5 financial ledger is implemented.</p>
+    <p className="text-xs text-muted-foreground">Progress counts partner-attributed leads, completed demos and school attribution records. Review your wallet for verified commissions, holds and payouts.</p>
   </div>;
 }

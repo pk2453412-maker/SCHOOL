@@ -27,6 +27,12 @@ async function requirePartner(tx: Prisma.TransactionClient, actor: VerifiedPlatf
   if (!await hasPlatformPermission(tx, actor, "platform.sales.leads.view")) {
     throw new PartnerFinancialError("Sales Partner financial access is forbidden.", 403, "FORBIDDEN");
   }
+  const [schema] = await tx.$queryRaw<Array<{ ready: boolean }>>`
+    SELECT to_regclass('public.sales_partner_profiles') IS NOT NULL
+      AND to_regclass('public.financial_ledger_accounts') IS NOT NULL AS ready`;
+  if (!schema?.ready) throw new PartnerFinancialError(
+    "Partner finance needs a database update. Please contact your administrator.", 503, "SALES_SCHEMA_UNAVAILABLE"
+  );
   const [profile] = await tx.$queryRaw<Array<{ status: string }>>`
     SELECT status FROM sales_partner_profiles WHERE user_id = ${actor.userId}::uuid`;
   if (!profile) throw new PartnerFinancialError("Sales Partner profile not found.", 404, "NOT_FOUND");
@@ -48,7 +54,7 @@ async function getPartnerAttributedSchools(tx: Prisma.TransactionClient) {
     school_id: string; school_name: string; school_code: string; lifecycle: string; plan_name: string | null;
     subscription_status: string | null; attributed_at: Date; renewal_at: Date | null; total_count: bigint;
   }>>`SELECT school_id, school_name, school_code, lifecycle, plan_name, subscription_status, attributed_at, renewal_at, total_count
-    FROM public.sales_partner_my_schools(NULL, NULL, 0, ${pageSize})`;
+    FROM public.sales_partner_my_schools(NULL, NULL, 0, ${pageSize}::int)`;
   const total = Number(firstPage[0]?.total_count ?? 0n);
   const pages = [firstPage];
   for (let offset = pageSize; offset < total; offset += pageSize) {
@@ -56,7 +62,7 @@ async function getPartnerAttributedSchools(tx: Prisma.TransactionClient) {
       school_id: string; school_name: string; school_code: string; lifecycle: string; plan_name: string | null;
       subscription_status: string | null; attributed_at: Date; renewal_at: Date | null; total_count: bigint;
     }>>`SELECT school_id, school_name, school_code, lifecycle, plan_name, subscription_status, attributed_at, renewal_at, total_count
-      FROM public.sales_partner_my_schools(NULL, NULL, ${offset}, ${pageSize})`);
+      FROM public.sales_partner_my_schools(NULL, NULL, ${offset}::int, ${pageSize}::int)`);
   }
   return pages.flat();
 }
@@ -276,7 +282,7 @@ export async function createPartnerWithdrawal(actor: VerifiedPlatformActor, rawI
     const profile = await requirePartner(tx, actor, true);
     const [duplicate] = await tx.$queryRaw<Array<{ id: string; request_reference: string; amount_minor: string; payment_method_id: string; status: string }>>`
       SELECT id, request_reference, amount_minor, payment_method_id, status FROM partner_withdrawal_requests
-      WHERE idempotency_key = ${parsed.data.idempotencyKey}`;
+      WHERE partner_user_id = ${actor.userId}::uuid AND idempotency_key = ${parsed.data.idempotencyKey}`;
     if (duplicate) {
       if (duplicate.amount_minor !== parsed.data.amountMinor || duplicate.payment_method_id !== parsed.data.paymentMethodId) {
         throw new PartnerFinancialError("This idempotency key was already used for another withdrawal.", 409, "IDEMPOTENCY_CONFLICT");
@@ -301,7 +307,7 @@ export async function createPartnerWithdrawal(actor: VerifiedPlatformActor, rawI
     await tx.$queryRaw`SELECT user_id FROM sales_partner_profiles WHERE user_id = ${actor.userId}::uuid FOR UPDATE`;
     const [racedDuplicate] = await tx.$queryRaw<Array<{ id: string; request_reference: string; amount_minor: string; payment_method_id: string; status: string }>>`
       SELECT id, request_reference, amount_minor, payment_method_id, status FROM partner_withdrawal_requests
-      WHERE idempotency_key = ${parsed.data.idempotencyKey}`;
+      WHERE partner_user_id = ${actor.userId}::uuid AND idempotency_key = ${parsed.data.idempotencyKey}`;
     if (racedDuplicate) {
       if (racedDuplicate.amount_minor !== parsed.data.amountMinor || racedDuplicate.payment_method_id !== parsed.data.paymentMethodId) {
         throw new PartnerFinancialError("This idempotency key was already used for another withdrawal.", 409, "IDEMPOTENCY_CONFLICT");
@@ -1025,7 +1031,7 @@ export async function createPartnerPayoutBatch(actor: VerifiedPlatformActor, raw
   if (monthStartDate.getUTCFullYear() !== year || monthStartDate.getUTCMonth() + 1 !== month) throw new PartnerFinancialError("Choose a valid payout month.", 400, "INVALID_INPUT");
   return platformTx(actor, async (tx) => {
     await requireAdmin(tx, actor);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`partner-payout-month:${input.data.payoutMonth}`}, 0))`;
+    await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${`partner-payout-month:${input.data.payoutMonth}`}, 0))`;
     const [existingBatch] = await tx.$queryRaw<Array<{ id: string; batch_reference: string; payout_date: Date; status: string; total_amount_minor: string; item_count: number }>>`
       SELECT id, batch_reference, payout_date, status, total_amount_minor, item_count FROM partner_payout_batches WHERE payout_month = ${monthStart}::date`;
     if (existingBatch) return { id: existingBatch.id, reference: existingBatch.batch_reference, payoutMonth: input.data.payoutMonth,
@@ -1176,7 +1182,7 @@ export async function grantPartnerBonus(actor: VerifiedPlatformActor, rawInput: 
   assertMinor(input.data.amountMinor);
   return platformTx(actor, async (tx) => {
     await requireAdmin(tx, actor);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`partner-bonus:${input.data.idempotencyKey}`}, 0))`;
+    await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${`partner-bonus:${input.data.idempotencyKey}`}, 0))`;
     const [partner] = await tx.$queryRaw<Array<{ user_id: string; status: string }>>`
       SELECT user_id, status FROM sales_partner_profiles WHERE user_id = ${input.data.partnerUserId}::uuid FOR SHARE`;
     if (!partner) throw new PartnerFinancialError("Sales Partner not found.", 404, "NOT_FOUND");
@@ -1187,7 +1193,7 @@ export async function grantPartnerBonus(actor: VerifiedPlatformActor, rawInput: 
       return { id: existing.id, duplicate: true };
     }
     if (input.data.programId) {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`partner-bonus-program:${input.data.programId}:${input.data.partnerUserId}`}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${`partner-bonus-program:${input.data.programId}:${input.data.partnerUserId}`}, 0))`;
       const [existingProgramGrant] = await tx.$queryRaw<Array<{ id: string; amount_minor: string }>>`
         SELECT id, amount_minor FROM partner_bonus_grants
         WHERE program_id = ${input.data.programId}::uuid AND partner_user_id = ${input.data.partnerUserId}::uuid`;

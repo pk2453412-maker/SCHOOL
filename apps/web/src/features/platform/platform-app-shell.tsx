@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Home, Menu, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, School, Users, WalletCards } from "lucide-react";
+import { ChevronDown, ChevronRight, Home, Menu, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Users, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, ThemeToggle, navigationIconRegistry, type NavigationSection } from "@arclivo/ui";
+import { stopPartnerReminders } from "../sales/PartnerReminders";
 import { PartnerInstall } from "../sales/partner-install";
 import { SalesPartnerNotificationBell } from "../sales/SalesPartnerNotificationsWorkspace";
 import { CompanySearch } from "./company-search";
@@ -52,7 +53,6 @@ export function PlatformAppShell({
   const search = useSearchParams();
   const header = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (partner) return;
     function dismiss(event: PointerEvent | KeyboardEvent | FocusEvent) {
       const escape = event instanceof KeyboardEvent;
       if (escape && event.key !== "Escape") return;
@@ -93,12 +93,21 @@ export function PlatformAppShell({
 
   async function logOut() {
     try {
+      if (partner) {
+        try {
+          const unsent = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+            .some(key => key?.startsWith("arclivo:partner:") && key.includes(":lead:"));
+          if (unsent && !window.confirm("Signing out will delete unsent leads on this device. Sign out anyway?")) return;
+        } catch { /* A restricted browser may block local storage. */ }
+        await stopPartnerReminders().catch(()=>undefined);
+      }
       const result = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       if (!result.ok) throw new Error();
       if (partner) {
         try {
-          for (const key of Object.keys(window.localStorage)) {
-            if (key.startsWith("arclivo:partner:")) window.localStorage.removeItem(key);
+          for (let i = window.localStorage.length - 1; i >= 0; i--) {
+            const key = window.localStorage.key(i);
+            if (key?.startsWith("arclivo:partner:")) window.localStorage.removeItem(key);
           }
         } catch { /* Storage may be unavailable in a restricted browser context. */ }
       }
@@ -155,7 +164,7 @@ export function PlatformAppShell({
     </div>;
   }
 
-  return <div className={"company-shell min-h-dvh bg-background text-foreground" + (partner ? "" : " admin-shell")} style={{ "--company-sidebar": collapsed ? "72px" : "256px" } as CSSProperties}>
+  return <div className={"company-shell min-h-dvh bg-background text-foreground" + (partner ? " partner-shell" : " admin-shell")} style={{ "--company-sidebar": collapsed ? "72px" : "256px" } as CSSProperties}>
     <a href="#company-content" className="sr-only z-50 rounded bg-card px-3 py-2 focus:not-sr-only focus:absolute focus:left-2 focus:top-2">Skip to content</a>
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--company-sidebar)] border-r border-border bg-card lg:block">{sidebar(collapsed, false)}</aside>
     <div className="min-w-0 lg:pl-[var(--company-sidebar)]">
@@ -172,8 +181,11 @@ export function PlatformAppShell({
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {partner && <>
             <SalesPartnerNotificationBell />
-            <Button asChild size="sm" className="min-h-10">
-              <Link href="/partner/leads/new"><Plus size={16} aria-hidden />Add School</Link>
+            <form action="/partner/leads" role="search" className="hidden xl:block">
+              <input name="q" aria-label="Search leads" placeholder="Search school or phone" className="h-9 w-52 rounded-lg border border-border bg-muted/50 px-3 text-sm" />
+            </form>
+            <Button asChild size="sm" className="hidden min-h-10 lg:inline-flex">
+              <Link href="/partner/leads/new"><Plus size={16} aria-hidden />Add lead</Link>
             </Button>
             <PartnerInstall />
           </>}
@@ -197,7 +209,7 @@ export function PlatformAppShell({
             </summary>
             <div className="absolute right-0 top-full mt-2 grid w-48 rounded-lg border border-border bg-card p-1 text-sm shadow-md">
               <div className="border-b border-border px-3 py-2"><p className="break-words font-semibold">{profile.name}</p><p className="text-xs text-muted-foreground">{profile.role}</p></div>
-              {partner && <Link className="rounded px-3 py-2 hover:bg-muted" href="/partner/profile">My profile</Link>}
+              {partner && <Link className="rounded px-3 py-2 hover:bg-muted" href="/partner/profile" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>My profile</Link>}
               {!partner && <>{[["/admin/profile", "My profile"], ["/admin/settings", "Account settings"]].map(([href, label]) =>
                 <Link key={href} href={href} className="rounded px-3 py-2 hover:bg-muted"
                   onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>{label}</Link>)}</>}
@@ -219,11 +231,11 @@ export function PlatformAppShell({
       <Link href="/partner/dashboard" aria-current={pathname === "/partner/dashboard" ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
         <Home size={18} aria-hidden />Home
       </Link>
-      <Link href="/partner/leads" aria-current={pathname.startsWith("/partner/leads") ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
+      <Link href="/partner/leads" aria-current={pathname.startsWith("/partner/leads") && pathname !== "/partner/leads/new" ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
         <Users size={18} aria-hidden />Leads
       </Link>
-      <Link href="/partner/schools" aria-current={pathname.startsWith("/partner/schools") ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
-        <School size={18} aria-hidden />My schools
+      <Link href="/partner/leads/new" aria-label="Add lead" className="grid place-items-center text-[10px] font-semibold text-primary">
+        <span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm"><Plus size={21} aria-hidden /></span>Add lead
       </Link>
       <Link href="/partner/wallet" aria-current={pathname.startsWith("/partner/wallet") || pathname.startsWith("/partner/earnings") ? "page" : undefined} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary">
         <WalletCards size={18} aria-hidden />Wallet

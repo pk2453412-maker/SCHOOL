@@ -1,4 +1,5 @@
 import "server-only";
+import { salesDayBounds } from "@/features/sales/sales-time";
 import { randomBytes, randomUUID } from "node:crypto";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
@@ -82,7 +83,7 @@ async function assertNoDuplicatePublicLead(
     `phone:${phone}`,
     `school:${schoolName.normalize("NFKC").trim().toLocaleLowerCase("en")}:${city.normalize("NFKC").trim().toLocaleLowerCase("en")}`,
   ].sort();
-  for (const key of keys) await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  for (const key of keys) await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
   const [result] = await tx.$queryRaw<Array<{ duplicate: boolean }>>`
     SELECT public.sales_lead_duplicate_exists(${schoolName}, ${city}, ${email || null}, ${phone}) AS duplicate`;
   if (result?.duplicate) throw new SalesCrmError("An active school inquiry with matching contact or school details already exists.", 409, "CONFLICT");
@@ -108,6 +109,7 @@ export function platformTx<T>(
     getPrismaClient(),
     { userId: actor.userId, platformMembershipId: actor.platformMembershipId },
     operation,
+    { maxWait: 10_000, timeout: 15_000 },
   );
 }
 
@@ -475,6 +477,7 @@ export interface ListSalesLeadsFilters {
   dateTo?: string;
   sortBy?: string;
   sortDir?: string;
+  handoff?: boolean;
   assignedToUserId?: string;
   page?: number;
   pageSize?: number;
@@ -518,6 +521,10 @@ export async function listSalesLeads(
       where.status = filters.status as SalesLeadStatusValue;
     }
 
+    if (filters.handoff) {
+      where.status = { in: ["PROPOSAL_SENT", "NEGOTIATION", "WON"] };
+      where.onboarding = null;
+    }
     if (filters.city?.trim()) {
       where.city = { contains: filters.city.trim(), mode: "insensitive" };
     }
@@ -528,11 +535,7 @@ export async function listSalesLeads(
       where.leadSource = filters.leadSource.trim();
     }
 
-    const now = new Date();
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
-    const endOfToday = new Date(now);
-    endOfToday.setHours(23, 59, 59, 999);
+    const { startOfToday, endOfToday } = salesDayBounds();
 
     if (filters.followUp === "overdue") {
       where.tasks = { some: { status: "PENDING", dueAt: { lt: startOfToday } } };
@@ -551,15 +554,14 @@ export async function listSalesLeads(
         if (Number.isNaN(parsedFrom.getTime())) {
           throw new SalesCrmError("Invalid dateFrom filter.", 400, "INVALID_INPUT");
         }
-        createdAtFilter.gte = parsedFrom;
+        createdAtFilter.gte = salesDayBounds(parsedFrom).startOfToday;
       }
       if (filters.dateTo) {
         const parsedTo = new Date(filters.dateTo);
         if (Number.isNaN(parsedTo.getTime())) {
           throw new SalesCrmError("Invalid dateTo filter.", 400, "INVALID_INPUT");
         }
-        parsedTo.setHours(23, 59, 59, 999);
-        createdAtFilter.lte = parsedTo;
+        createdAtFilter.lte = salesDayBounds(parsedTo).endOfToday;
       }
       where.createdAt = createdAtFilter;
     }
@@ -570,6 +572,7 @@ export async function listSalesLeads(
         { schoolName: { contains: q, mode: "insensitive" } },
         { contactName: { contains: q, mode: "insensitive" } },
         { email: { contains: q, mode: "insensitive" } },
+        { phone: { contains: q } },
         { referenceCode: { contains: q, mode: "insensitive" } },
         { city: { contains: q, mode: "insensitive" } },
       ];
@@ -598,9 +601,10 @@ export async function listSalesLeads(
     const [items, total] = await Promise.all([
       tx.salesLead.findMany({
         where,
-        orderBy,
+        orderBy: [orderBy, { id: "asc" }],
         skip: page * pageSize,
         take: pageSize,
+        omit: { idempotencyKey: true, referralPartnerUserId: true },
         include: {
           prospect: { select: { id: true, referenceCode: true, stage: true } },
           activities: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, summary: true } },
@@ -673,6 +677,21 @@ export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: un
       );
     }
 
+    if (input.draftId && input.draftOwner !== actor.userId) {
+      throw new SalesCrmError("Sign in with the account that saved this draft.", 403, "FORBIDDEN");
+    }
+    const idempotencyKey = input.draftId ? "partner:" + actor.userId + ":" + input.draftId : null;
+    if (idempotencyKey) {
+      await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${idempotencyKey}, 0))`;
+      const existing = await tx.salesLead.findUnique({ where: { idempotencyKey } });
+      if (existing) {
+        if (existing.assignedToUserId !== actor.userId || existing.phone !== input.phone.trim() ||
+            existing.schoolName !== sanitizeSalesText(input.schoolName) || existing.city !== sanitizeSalesText(input.city)) {
+          throw new SalesCrmError("Draft already submitted. Review your leads.", 409, "CONFLICT");
+        }
+        return existing;
+      }
+    }
     const normalizedEmail = input.email.trim() ? input.email.trim().toLowerCase() : null;
     const cleanSchool = sanitizeSalesText(input.schoolName);
     const cleanCity = sanitizeSalesText(input.city);
@@ -685,7 +704,7 @@ export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: un
       `school:${normalizedSchool}:${normalizedCity}`,
     ].sort();
     for (const key of duplicateKeys) {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
     }
 
     const duplicateConditions: Prisma.SalesLeadWhereInput[] = [
@@ -726,6 +745,8 @@ export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: un
         id: leadId,
         referenceCode: generateSalesReferenceCode("INQ"),
         inquiryType: input.inquiryType,
+        idempotencyKey,
+        followUpAt: input.followUpDueAt ? new Date(input.followUpDueAt) : null,
         status: "ASSIGNED",
         contactName: input.contactName.trim() ? sanitizeSalesText(input.contactName) : null,
         email: normalizedEmail,
@@ -752,6 +773,12 @@ export async function createSalesLead(actor: VerifiedPlatformActor, rawInput: un
       },
     });
 
+    if (input.followUpDueAt) {
+      await tx.salesFollowUpTask.create({ data: {
+        id: randomUUID(), leadId: created.id, assignedToUserId, title: "First call",
+        followUpType: "CALL", status: "PENDING", priority: "MEDIUM", dueAt: new Date(input.followUpDueAt),
+      } });
+    }
     await tx.salesLeadActivity.create({
       data: {
         id: randomUUID(),
@@ -868,13 +895,14 @@ export async function assignSalesLead(
     }
     const [isPartner] = await tx.$queryRaw<Array<{ value: boolean }>>`SELECT EXISTS (
       SELECT 1 FROM platform_memberships m JOIN platform_role_assignments a ON a.membership_id = m.id
+      JOIN sales_partner_profiles p ON p.user_id=m.user_id AND p.status='ACTIVE'
       JOIN roles r ON r.id = a.role_id WHERE m.user_id = ${assignee.userId}::uuid AND m.status = 'ACTIVE'
         AND a.status = 'ACTIVE' AND a.starts_at <= CURRENT_TIMESTAMP AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)
         AND r.context = 'PLATFORM' AND r.key = 'SALES_EXECUTIVE' AND r.is_system AND r.is_active AND r.archived_at IS NULL
     ) AS value`;
 
-    const nextStatus: SalesLeadStatusValue =
-      lead.status === "NEW" || lead.status === "DEMO_REQUESTED" ? "ASSIGNED" : lead.status;
+    if (!isPartner?.value) throw new SalesCrmError("Choose an active Sales Partner.",400,"INVALID_INPUT");
+    const nextStatus: SalesLeadStatusValue = lead.status === "NEW" ? "ASSIGNED" : lead.status;
 
     const updated = await tx.salesLead.update({
       where: { id: lead.id },
@@ -891,6 +919,10 @@ export async function assignSalesLead(
     });
     await tx.salesDemoRequest.updateMany({
       where: { leadId: lead.id },
+      data: { assignedToUserId: assignee.userId },
+    });
+    await tx.salesFollowUpTask.updateMany({
+      where: { leadId: lead.id, status: "PENDING" },
       data: { assignedToUserId: assignee.userId },
     });
     await tx.salesSchoolOnboarding.updateMany({
@@ -959,7 +991,16 @@ export async function updateSalesLeadWorkflow(
       if (existingProspect) throw new SalesCrmError("A converted prospect must keep its verified contact email.", 409, "CONFLICT");
     }
 
+    if (input.expectedStatus && input.expectedStatus !== lead.status) {
+      throw new SalesCrmError("This lead changed. Refresh the pipeline and try again.", 409, "CONFLICT");
+    }
     const nextStatus = input.status ?? lead.status;
+    if (nextStatus === "LOST" && lead.status !== "LOST" && !input.lostReason?.trim()) {
+      throw new SalesCrmError("Enter a reason for losing the deal.", 400, "INVALID_INPUT");
+    }
+    if (!!input.followUpDueAt !== !!input.followUpTitle?.trim()) {
+      throw new SalesCrmError("Enter both the follow-up title and time.", 400, "INVALID_INPUT");
+    }
     try {
       assertValidSalesTransition(lead.status, nextStatus);
     } catch (err) {
@@ -972,7 +1013,7 @@ export async function updateSalesLeadWorkflow(
     const followUpDue = input.followUpDueAt ? new Date(input.followUpDueAt) : null;
 
     const updated = await tx.salesLead.update({
-      where: { id: lead.id },
+      where: { id: lead.id, status: lead.status, assignedToUserId: lead.assignedToUserId },
       data: {
         status: nextStatus,
         lostReason:
@@ -980,7 +1021,7 @@ export async function updateSalesLeadWorkflow(
             ? input.lostReason
               ? sanitizeSalesText(input.lostReason)
               : lead.lostReason
-            : lead.lostReason,
+            : null,
         followUpAt: followUpDue ?? lead.followUpAt,
         ...(input.contactName !== undefined ? { contactName: sanitizeSalesText(input.contactName) } : {}),
         ...(input.email !== undefined ? { email: input.email.trim() ? input.email.trim().toLowerCase() : null } : {}),

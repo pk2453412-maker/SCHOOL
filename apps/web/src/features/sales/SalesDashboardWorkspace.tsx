@@ -216,7 +216,7 @@ export function SalesDashboardWorkspace() {
             icon={CheckSquare}
           />
           <MetricCard
-            title="Schools Converted"
+            title="Deals won"
             value={metrics.schoolsConverted}
             description="Opportunities marked Won"
             icon={School}

@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
     const data = await listSalesFollowUps(actor, {
+      page: Number(sp.get("page") ?? 0),
       bucket: sp.get("bucket") ?? undefined,
       priority: sp.get("priority") ?? undefined,
       q: sp.get("q") ?? undefined,

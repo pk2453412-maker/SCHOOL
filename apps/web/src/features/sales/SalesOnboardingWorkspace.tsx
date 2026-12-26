@@ -1,5 +1,6 @@
 "use client";
 
+import { SalesLeadPicker } from "./SalesLeadPicker";
 import { SalesLink as Link } from "./sales-link";
 import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -57,12 +58,7 @@ interface OnboardingListResponse {
   canProvisionSchools: boolean;
 }
 
-interface LeadCandidate {
-  id: string;
-  schoolName: string;
-  status: string;
-  onboarding: { id: string } | null;
-}
+
 
 export function SalesOnboardingWorkspace() {
   const [data, setData] = useState<OnboardingListResponse | null>(null);
@@ -75,7 +71,6 @@ export function SalesOnboardingWorkspace() {
 
   const [startOpen, setStartOpen] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [candidates, setCandidates] = useState<LeadCandidate[]>([]);
   const [selectedLeadId, setSelectedLeadId] = useState("");
   const [pendingRequirements, setPendingRequirements] = useState("");
   const [notes, setNotes] = useState("");
@@ -104,21 +99,7 @@ export function SalesOnboardingWorkspace() {
     });
   }, [load]);
 
-  async function openStartModal() {
-    setStartOpen(true);
-    try {
-      const res = await salesApiFetch<{ items: Array<{ id: string; schoolName: string; status: string; onboarding?: { id: string } | null }> }>(
-        "/api/v1/platform/sales/leads?pageSize=50",
-      );
-      const eligible = res.items.filter(
-        (l) => ["PROPOSAL_SENT", "NEGOTIATION", "WON"].includes(l.status) && !l.onboarding,
-      ) as LeadCandidate[];
-      setCandidates(eligible);
-      if (eligible[0]) setSelectedLeadId(eligible[0].id);
-    } catch {
-      // Handled when submitting
-    }
-  }
+  function openStartModal() { setSelectedLeadId(""); setStartOpen(true); }
 
   async function handleStart(e: FormEvent) {
     e.preventDefault();
@@ -238,9 +219,9 @@ export function SalesOnboardingWorkspace() {
         <div className="flex items-start gap-2.5 text-xs">
           <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <div>
-            <p className="font-semibold">Role separation boundary</p>
+            <p className="font-semibold">Submit for review</p>
             <p className="mt-0.5">
-              Sales Executives collect institutional requirements and submit onboarding handoffs for administrative review. Production tenant provisioning, billing activation, custom domains, website publication, and signed Android builds remain strictly restricted to Super Admin, Billing Manager, and Website Design roles.
+              Collect the school’s requirements and submit the checklist. Admin reviews the request and handles setup and activation.
             </p>
           </div>
         </div>
@@ -248,7 +229,7 @@ export function SalesOnboardingWorkspace() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          Showing authorized onboarding handoffs assigned to your account.
+          Track handoffs and remaining requirements.
         </p>
         <Button size="sm" onClick={() => void openStartModal()}>
           <Plus aria-hidden="true" className="mr-1.5 size-4" />
@@ -323,19 +304,7 @@ export function SalesOnboardingWorkspace() {
           <form onSubmit={handleStart} className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="so-lead">Eligible lead *</Label>
-              <NativeSelect
-                id="so-lead"
-                required
-                value={selectedLeadId}
-                onChange={(e) => setSelectedLeadId(e.target.value)}
-              >
-                <option value="">Select eligible lead...</option>
-                {candidates.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.schoolName} ({c.status})
-                  </option>
-                ))}
-              </NativeSelect>
+              <SalesLeadPicker handoff value={selectedLeadId} change={setSelectedLeadId} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="so-pend">Pending requirements</Label>

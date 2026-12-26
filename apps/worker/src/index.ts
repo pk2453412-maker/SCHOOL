@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { deliverPartnerReminders } from "./partner-reminders";
 import Redis from "ioredis";
 import { z } from "zod";
 import { spawn } from "node:child_process";
@@ -134,6 +135,12 @@ async function runWorkerRuntime() {
     { every: 3_600_000 },
     { name: "partner-financial.evaluate-target-bonuses", data: {} },
   );
+  const reminderQueue = new Queue("arclivo-partner-reminders", { connection });
+  await reminderQueue.upsertJobScheduler("partner-reminders", { every: 120000 }, {
+    name: "partner-reminders", data: {}, opts: { removeOnComplete: 100, removeOnFail: 100 },
+  });
+  const reminderWorker = new Worker("arclivo-partner-reminders", async () => deliverPartnerReminders(connection), { connection, concurrency: 1 });
+  reminderWorker.on("error", () => console.error("Partner reminder worker reported an error."));
   const partnerFinancialWorker = new Worker("arclivo-partner-financial", async (job: Job) => {
     const prisma = getPrismaClient();
     if (job.name === "partner-financial.release-matured-commissions") {
@@ -570,6 +577,8 @@ async function runWorkerRuntime() {
       if (shuttingDown) return;
       shuttingDown = true;
       try {
+        await reminderWorker.close();
+        await reminderQueue.close();
         await partnerFinancialWorker.close();
         await companyFinanceWorker.close();
         await partnerFinancialQueue.close();

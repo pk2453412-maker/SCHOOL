@@ -38,5 +38,13 @@ export function respondSalesApiError(err: unknown, fallbackCode: string, fallbac
   }
   if (err instanceof PartnerFinancialError) return errorResponse(err.code, err.message, err.status);
   if (err instanceof CompanyFinanceError) return errorResponse(err.code, err.message, err.status);
+  if (err && typeof err === "object" && "code" in err) {
+    const sqlState = "meta" in err && err.meta && typeof err.meta === "object" && "code" in err.meta
+      ? err.meta.code : undefined;
+    if (err.code === "P2021" || err.code === "P2022" ||
+        (err.code === "P2010" && ["42P01", "42703", "42883"].includes(String(sqlState)))) {
+      return errorResponse("SALES_SCHEMA_UNAVAILABLE", "This feature needs a database update. Please contact your administrator.", 503);
+    }
+  }
   return errorResponse(fallbackCode, fallbackMessage, 500);
 }

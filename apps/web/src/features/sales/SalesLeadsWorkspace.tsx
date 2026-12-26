@@ -1,7 +1,8 @@
 "use client";
 
+import { SalesContact } from "./SalesContact";
 import { SalesLink as Link } from "./sales-link";
-import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -79,13 +80,13 @@ const LEAD_STATUSES = [
   "ON_HOLD",
 ] as const;
 
-export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false }: { initialCreate?: boolean; partnerMode?: boolean } = {}) {
+export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false, initialSearch = "" }: { initialSearch?: string; initialCreate?: boolean; partnerMode?: boolean } = {}) {
   const [data, setData] = useState<LeadsApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialSearch);
   const [status, setStatus] = useState("");
   const [stateProvince, setStateProvince] = useState("");
   const [city, setCity] = useState("");
@@ -120,10 +121,12 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
     notes: "",
   });
 
+  const request = useRef(0);
   const load = useCallback(
     async (overrides?: Partial<{ page: number; pageSize: number }>) => {
       setLoading(true);
       setError(null);
+      const current = ++request.current;
       const targetPage = overrides?.page ?? page;
       const targetSize = overrides?.pageSize ?? pageSize;
       const params = new URLSearchParams();
@@ -144,11 +147,11 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
         const res = await salesApiFetch<LeadsApiResponse>(
           `/api/v1/platform/sales/leads?${params.toString()}`,
         );
-        setData(res);
+        if (current === request.current) setData(res);
       } catch (err) {
-        setError(err);
+        if (current === request.current) { setError(err); setData(null); }
       } finally {
-        setLoading(false);
+        if (current === request.current) setLoading(false);
       }
     },
     [city, dateFrom, dateTo, followUp, leadSource, page, pageSize, q, sortBy, sortDir, stateProvince, status],
@@ -159,6 +162,12 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
       void load();
     });
   }, [load]);
+
+  useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("arclivo:leads-changed",refresh);
+    return () => window.removeEventListener("arclivo:leads-changed",refresh);
+  },[load]);
 
   function resetFilters() {
     setQ("");
@@ -375,7 +384,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
             ? "Showing all platform leads (management scope)."
             : "Showing only school leads assigned directly to your account."}
         </p>
-        {data?.canManage && (
+        {data?.canManage && (partnerMode ? <Button asChild size="sm"><Link href="/partner/leads/new"><Plus size={16} />Add lead</Link></Button> :
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus aria-hidden="true" className="mr-1.5 size-4" />
             Create Lead
@@ -531,6 +540,21 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
         </CardContent>
       </Card>
 
+      {partnerMode && <section className="grid gap-3 lg:hidden" aria-label="School leads">
+        {loading ? <p role="status">Loading leads…</p> : !data?.items.length ? <p className="partner-panel">No leads found.</p> :
+          data.items.map(row => <article key={row.id} className="partner-panel space-y-3">
+            <Link href={"/partner/leads/" + row.id} className="block font-semibold text-primary">{row.schoolName} →</Link>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="partner-caption">{row.city} · {row.contactName || row.phone}</span><SalesStatusBadge status={row.status} /></div>
+            {row.followUpAt && <p className="partner-caption">Next follow-up · {formatSalesDate(row.followUpAt)}</p>}
+            <SalesContact phone={row.phone} />
+          </article>)}
+        {data && data.total > pageSize && <div className="flex items-center justify-between gap-2">
+          <Button variant="outline" disabled={!page} onClick={() => setPage(page-1)}>Previous</Button>
+          <span>{page+1} / {Math.ceil(data.total/pageSize)}</span>
+          <Button variant="outline" disabled={(page+1)*pageSize >= data.total} onClick={() => setPage(page+1)}>Next</Button>
+        </div>}
+      </section>}
+      <div className={partnerMode ? "hidden lg:block" : undefined}>
       <DataTable
         key={`${page}-${pageSize}`}
         columns={columns}
@@ -576,6 +600,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
         )}
       />
 
+      </div>
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>

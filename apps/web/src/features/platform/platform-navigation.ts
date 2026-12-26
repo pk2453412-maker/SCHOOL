@@ -19,27 +19,37 @@ const sales: NavigationItem[] = [
 ];
 
 export const partnerNavigation: NavigationSection[] = [{
-  id: "sales",
-  label: "Workspace",
-  items: [
-    ...sales.map((entry) => ({ ...entry, href: entry.href === "/admin/sales" ? "/partner/dashboard" : entry.href?.replace("/admin/sales", "/partner") })),
+  id: "overview", label: "Daily work", items: [
+    item("sales-dashboard", "Today", "/partner/dashboard", "dashboard", "platform.sales.leads.view"),
+    item("sales-leads", "My leads", "/partner/leads", "users", "platform.sales.leads.view"),
+    item("sales-follow-ups", "Follow-ups", "/partner/follow-ups", "calendar", "platform.sales.leads.view"),
+    item("sales-demos", "Demos", "/partner/demos", "calendar", "platform.sales.book_demos"),
+    item("sales-pipeline", "Pipeline", "/partner/pipeline", "reports", "platform.sales.leads.view"),
+  ] }, { id: "schools", label: "Schools", items: [
+    item("sales-prospects", "Prospects", "/partner/prospects", "school", "platform.sales.view_prospects"),
+    item("sales-onboarding", "Onboarding", "/partner/onboarding", "school", "platform.sales.manage_onboarding"),
     item("partner-schools", "My schools", "/partner/schools", "school", "platform.sales.leads.view"),
+    item("partner-renewals", "Upcoming renewals", "/partner/renewals", "calendar", "platform.sales.leads.view"),
+  ] }, { id: "money", label: "Earnings", items: [
     item("partner-wallet", "Wallet & earnings", "/partner/wallet", "billing", "platform.sales.leads.view"),
     item("partner-commissions", "Commission history", "/partner/commissions", "reports", "platform.sales.leads.view"),
     item("partner-transactions", "Wallet transactions", "/partner/transactions", "billing", "platform.sales.leads.view"),
-    item("partner-renewals", "Upcoming renewals", "/partner/renewals", "calendar", "platform.sales.leads.view"),
-    item("partner-statements", "Financial statements", "/partner/statements", "reports", "platform.sales.leads.view"),
-    item("partner-bonuses", "Bonuses", "/partner/bonuses", "billing", "platform.sales.leads.view"),
     item("partner-school-earnings", "School earnings", "/partner/school-earnings", "school", "platform.sales.leads.view"),
+    item("partner-bonuses", "Bonuses", "/partner/bonuses", "billing", "platform.sales.leads.view"),
     item("partner-withdrawals", "Withdrawals", "/partner/withdrawals", "billing", "platform.sales.leads.view"),
     item("partner-payment-methods", "Payment methods", "/partner/payment-methods", "settings", "platform.sales.leads.view"),
+    item("partner-statements", "Financial statements", "/partner/statements", "reports", "platform.sales.leads.view"),
     item("partner-calculator", "Commission calculator", "/partner/commission-calculator", "reports", "platform.sales.leads.view"),
-    item("partner-referrals", "Referrals", "/partner/referrals", "users", "platform.sales.leads.view"),
-    item("partner-notifications", "Notifications", "/partner/notifications", "reports", "platform.sales.leads.view"),
+    item("partner-disputes", "Payment disputes", "/partner/disputes", "help", "platform.sales.leads.view"),
+  ] }, { id: "performance", label: "Performance", items: [
+    item("sales-analytics", "Sales analytics", "/partner/analytics", "reports", "platform.sales.analytics.view"),
     item("partner-targets", "Monthly targets", "/partner/targets", "reports", "platform.sales.leads.view"),
-    item("partner-id-card", "Digital ID card", "/partner/id-card", "users", "platform.sales.leads.view"),
+    item("partner-referrals", "Referrals", "/partner/referrals", "users", "platform.sales.leads.view"),
+  ] }, { id: "resources", label: "Resources & support", items: [
     item("partner-toolkit", "Sales toolkit", "/partner/toolkit", "documents", "platform.sales.leads.view"),
     item("partner-training", "Training", "/partner/training", "school", "platform.sales.leads.view"),
+    item("partner-id-card", "Digital ID card", "/partner/id-card", "users", "platform.sales.leads.view"),
+    item("partner-notifications", "Notifications", "/partner/notifications", "reports", "platform.sales.leads.view"),
     item("partner-support", "Support", "/partner/support", "help", "platform.sales.leads.view"),
   ],
 }];

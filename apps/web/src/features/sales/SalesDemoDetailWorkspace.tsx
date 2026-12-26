@@ -1,4 +1,5 @@
 "use client";
+import { salesInstant } from "./sales-time";
 
 import { SalesLink as Link } from "./sales-link";
 import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
@@ -80,6 +81,7 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [cancellationReason, setCancellationReason] = useState("");
   const [outcomeSummary, setOutcomeSummary] = useState("");
+  const [meeting,setMeeting] = useState("");
   const [notes, setNotes] = useState("");
 
   const load = useCallback(async () => {
@@ -93,7 +95,10 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
       setTimezone(res.demo.timezone);
       setCancellationReason(res.demo.cancellationReason ?? "");
       setOutcomeSummary(res.demo.outcomeSummary ?? "");
-      setNotes(res.demo.notes ?? "");
+      const noteLines = (res.demo.notes ?? "").split("\n");
+      const meeting = noteLines[0].match(/^Meeting: (https:\/\/\S+)$/)?.[1];
+      setMeeting(meeting ?? "");
+      setNotes((meeting ? noteLines.slice(1) : noteLines).join("\n"));
     } catch (err) {
       setError(err);
     } finally {
@@ -138,13 +143,13 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
           confirmedAt:
             status === "CONFIRMED" || status === "RESCHEDULED"
               ? confirmedAt
-                ? new Date(confirmedAt).toISOString()
+                ? salesInstant(confirmedAt)
                 : null
               : undefined,
           timezone,
           cancellationReason: status === "CANCELLED" ? cancellationReason || null : undefined,
           outcomeSummary: outcomeSummary || null,
-          notes: notes || null,
+          notes: [meeting && "Meeting: " + meeting, notes].filter(Boolean).join("\n") || null,
         }),
       });
       setFeedback("Demo schedule and status updated.");
@@ -256,7 +261,7 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
                   <Input
                     id="dd-confirmed"
                     type="datetime-local"
-                    required={status === "CONFIRMED"}
+                    required
                     disabled={!canBookDemos}
                     value={confirmedAt}
                     onChange={(e) => setConfirmedAt(e.target.value)}
@@ -274,6 +279,9 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
                 <Textarea id="dd-outcome" rows={2} disabled={!canBookDemos} value={outcomeSummary} onChange={(e) => setOutcomeSummary(e.target.value)} />
               </div>
               <div className="space-y-1">
+                <Label htmlFor="meeting-url">Meeting link</Label>
+                <Input id="meeting-url" type="url" pattern="https://.+" maxLength={700} disabled={!canBookDemos} value={meeting} onChange={e=>setMeeting(e.target.value)} />
+                {meeting.startsWith("https://") && <a href={meeting} className="block text-sm text-primary" target="_blank" rel="noreferrer">Join meeting ↗</a>}
                 <Label htmlFor="dd-notes" className="text-xs">Preparation notes</Label>
                 <Textarea id="dd-notes" rows={2} disabled={!canBookDemos} value={notes} onChange={(e) => setNotes(e.target.value)} />
               </div>
@@ -283,7 +291,7 @@ export function SalesDemoDetailWorkspace({ demoId }: { demoId: string }) {
                 </Button>
               )}
               <p className="text-xs text-muted-foreground">
-                Sandbox mode: confirming or rescheduling records an internal audit log without sending live external emails.
+                Times are entered in IST. Share the meeting link with the school after confirming.
               </p>
             </form>
           </CardContent>

@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
     const data = await listSalesLeads(actor, {
+      handoff: sp.get("handoff") === "1",
       q: sp.get("q") ?? undefined,
       status: sp.get("status") ?? undefined,
       city: sp.get("city") ?? undefined,

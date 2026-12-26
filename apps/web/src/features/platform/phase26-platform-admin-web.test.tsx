@@ -205,7 +205,8 @@ describe("Phase 26 — Platform Admin Website UI, Route Integrity & Permission G
       "utf8",
     );
     expect(adminDashSource).toContain('title="Active sales partners"');
-    expect(adminDashSource).toContain('dashboard.access.sales ? "/admin/sales/partners" : undefined');
+    expect(adminDashSource).toContain("const { access: can } = dashboard;");
+    expect(adminDashSource).toMatch(/can\.sales && <Metric title="Active sales partners"[^>]*href="\/admin\/sales\/partners"/);
   });
 
   it("prevents Sales Partner permission set from seeing Admin-only billing/system/school-admin nav items", () => {

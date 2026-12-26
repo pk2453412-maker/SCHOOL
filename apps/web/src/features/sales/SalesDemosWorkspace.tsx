@@ -1,5 +1,7 @@
 "use client";
+import { salesInstant, salesDay } from "./sales-time";
 
+import { SalesLeadPicker } from "./SalesLeadPicker";
 import { SalesLink as Link } from "./sales-link";
 import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -71,12 +73,7 @@ interface DemosResponse {
   canBookDemos: boolean;
 }
 
-interface LeadOption {
-  id: string;
-  schoolName: string;
-  contactName: string | null;
-  referenceCode: string;
-}
+
 
 export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?: boolean } = {}) {
   const [data, setData] = useState<DemosResponse | null>(null);
@@ -93,7 +90,6 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
 
   const [bookOpen, setBookOpen] = useState(initialCreate);
   const [booking, setBooking] = useState(false);
-  const [leadOptions, setLeadOptions] = useState<LeadOption[]>([]);
   const [bookForm, setBookForm] = useState({
     leadId: "",
     demoType: "PLATFORM_WALKTHROUGH",
@@ -107,8 +103,8 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
     setLoading(true);
     setError(null);
     const params = new URLSearchParams();
-    params.set("page", String(viewMode === "calendar" ? 0 : page));
-    params.set("pageSize", String(viewMode === "calendar" ? 50 : pageSize));
+    params.set("page", String(page));
+    params.set("pageSize", String(pageSize));
     if (q.trim()) params.set("q", q.trim());
     if (status) params.set("status", status);
     if (demoType) params.set("demoType", demoType);
@@ -123,7 +119,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
     } finally {
       setLoading(false);
     }
-  }, [demoType, page, pageSize, q, status, viewMode]);
+  }, [demoType, page, pageSize, q, status]);
 
   useEffect(() => {
     startTransition(() => {
@@ -131,25 +127,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
     });
   }, [load]);
 
-  useEffect(() => {
-    if (!bookOpen) return;
-    let active = true;
-    async function loadLeads() {
-      try {
-        const res = await salesApiFetch<{ items: LeadOption[] }>(
-          "/api/v1/platform/sales/leads?pageSize=50",
-        );
-        if (!active) return;
-        setLeadOptions(res.items);
-        const firstLead = res.items[0];
-        if (firstLead) setBookForm((current) => current.leadId ? current : { ...current, leadId: firstLead.id });
-      } catch (error) {
-        if (active) setError(error);
-      }
-    }
-    void loadLeads();
-    return () => { active = false; };
-  }, [bookOpen]);
+
 
   async function handleBookDemo(e: FormEvent) {
     e.preventDefault();
@@ -163,7 +141,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
           leadId: bookForm.leadId,
           demoType: bookForm.demoType,
           requestedDate: bookForm.requestedDate
-            ? new Date(bookForm.requestedDate).toISOString()
+            ? salesInstant(bookForm.requestedDate)
             : undefined,
           preferredTimeSlot: bookForm.preferredTimeSlot || undefined,
           timezone: bookForm.timezone,
@@ -171,7 +149,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
         }),
       });
       setBookOpen(false);
-      setFeedback("Demo request recorded cleanly.");
+      setFeedback("Demo request recorded.");
       await load();
     } catch (err) {
       setError(err);
@@ -262,14 +240,14 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
     [],
   );
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => data?.items ?? [], [data?.items]);
   const hasFilters = Boolean(q || status || demoType);
 
   const calendarGrouped = useMemo(() => {
     const groups = new Map<string, DemoItem[]>();
     for (const demo of items) {
       const dt = demo.confirmedAt ?? demo.requestedDate;
-      const key = dt ? dt.slice(0, 10) : "Unscheduled";
+      const key = dt ? salesDay(dt) : "Unscheduled";
       const list = groups.get(key) ?? [];
       list.push(demo);
       groups.set(key, list);
@@ -287,7 +265,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
           Requested slots remain unconfirmed until explicitly confirmed with the institution. No external invitations are transmitted in local mode.
         </p>
         {data?.canBookDemos && (
-          <Button size="sm" onClick={() => setBookOpen(true)}>
+          <Button size="sm" onClick={() => { setBookForm(form=>({...form,leadId:"",notes:"",requestedDate:""})); setBookOpen(true); }}>
             <Plus aria-hidden="true" className="mr-1.5 size-4" />
             Book Demo
           </Button>
@@ -402,6 +380,11 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
         </TabsContent>
 
         <TabsContent value="calendar" className="mt-4 space-y-4">
+          {data && data.total > pageSize && <div className="flex justify-between gap-2">
+            <Button variant="outline" disabled={loading || !page} onClick={()=>setPage(page-1)}>Previous</Button>
+            <span>{page+1} / {Math.ceil(data.total/pageSize)}</span>
+            <Button variant="outline" disabled={loading || (page+1)*pageSize >= data.total} onClick={()=>setPage(page+1)}>Next</Button>
+          </div>}
           {calendarGrouped.length === 0 ? (
             <Card>
               <CardContent className="py-8">
@@ -456,19 +439,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
           <form onSubmit={handleBookDemo} className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="demo-lead">Assigned school lead *</Label>
-              <NativeSelect
-                id="demo-lead"
-                required
-                value={bookForm.leadId}
-                onChange={(e) => setBookForm({ ...bookForm, leadId: e.target.value })}
-              >
-                <option value="">Select lead...</option>
-                {leadOptions.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.schoolName} ({l.contactName || "Contact not added"})
-                  </option>
-                ))}
-              </NativeSelect>
+              <SalesLeadPicker value={bookForm.leadId} change={leadId=>setBookForm(current=>({...current,leadId}))} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="demo-type-input">Demo type</Label>

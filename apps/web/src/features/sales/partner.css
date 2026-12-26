@@ -1,0 +1,24 @@
+.partner-shell { --primary: #2055d4; --background: #f4f7fc; --border: #dfe6f1; }
+.dark .partner-shell { --primary: #95bafa; --background: #0b1220; --border: #293852; }
+.partner-shell main { overflow-wrap: anywhere; }
+.partner-shell main :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+.partner-shell main [role=tablist] { height: auto; max-width: 100%; flex-wrap: wrap; gap: .25rem; }
+.partner-shell main [role=tab] { min-height: 2.25rem; }
+.partner-shell aside summary { letter-spacing: .06em; text-transform: uppercase; font-size: .65rem; }
+.partner-shell aside nav a { min-height: 2.5rem; }
+.partner-shell aside nav a[aria-current=page] { background: var(--primary); color: var(--primary-foreground); }
+.partner-shell a:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.partner-panel { min-width: 0; border: 1px solid var(--border); background: var(--card); padding: 1.15rem; border-radius: 1rem; box-shadow: 0 2px 4px #14285504; }
+.partner-panel h2 { font-weight: 650; font-size: 1rem; letter-spacing: -.015em; }
+.partner-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; padding-block: .9rem; border-bottom: 1px solid var(--border); }
+.partner-row:last-child { border: 0; padding-bottom: 0; }
+.partner-caption { color: var(--muted-foreground); font-size: .79rem; line-height: 1.55; }
+.partner-balance { color: white; background: radial-gradient(ellipse at top right,#356de7,transparent 68%),#15388b; border-color: transparent; }
+.partner-panel progress { display: block; accent-color: var(--primary); width: 100%; height: .55rem; margin-top: .4rem; }
+@media(max-width:1023px){.partner-shell #company-content{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}}
+@media(max-width:640px){
+  .partner-panel { padding: .95rem; }
+  .partner-shell main :is(input,select,textarea) { font-size: 1rem; }
+  .partner-shell main button { white-space: normal; height: auto; min-height: 2.5rem; }
+  .partner-shell header[role=banner] { padding-inline: .6rem; }
+}

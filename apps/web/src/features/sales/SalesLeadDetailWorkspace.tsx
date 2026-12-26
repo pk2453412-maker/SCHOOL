@@ -1,4 +1,8 @@
 "use client";
+import { SalesQuote } from "./SalesQuote";
+import { PartnerAssignee } from "./PartnerAssignee";
+import { SalesContact } from "./SalesContact";
+import { salesInstant } from "./sales-time";
 
 import { SalesLink as Link } from "./sales-link";
 import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
@@ -236,6 +240,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
       await salesApiFetch(`/api/v1/platform/sales/leads/${lead.id}`, {
         method: "PATCH",
         body: JSON.stringify({
+          expectedStatus: lead.status,
           status: nextStatus !== lead.status ? nextStatus : undefined,
           lostReason: nextStatus === "LOST" ? lostReason.trim() || undefined : undefined,
           note: note.trim() || undefined,
@@ -260,12 +265,12 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
       await salesApiFetch(`/api/v1/platform/sales/leads/${lead.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          contactName: editForm.contactName,
+          contactName: editForm.contactName || undefined,
           email: editForm.email,
           phone: editForm.phone,
-          contactRole: editForm.contactRole,
+          contactRole: editForm.contactRole || undefined,
           city: editForm.city,
-          stateProvince: editForm.stateProvince,
+          stateProvince: editForm.stateProvince || undefined,
           schoolType: editForm.schoolType || null,
           estimatedStudentCount: editForm.estimatedStudentCount
             ? Number(editForm.estimatedStudentCount)
@@ -300,7 +305,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
           title: followUpTitle,
           followUpType,
           priority: followUpPriority,
-          dueAt: new Date(followUpDueAt).toISOString(),
+          dueAt: salesInstant(followUpDueAt),
         }),
       });
       setFollowUpTitle("");
@@ -344,7 +349,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
           leadId: lead.id,
           demoType: demoForm.demoType,
           requestedDate: demoForm.requestedDate
-            ? new Date(demoForm.requestedDate).toISOString()
+            ? salesInstant(demoForm.requestedDate)
             : undefined,
           preferredTimeSlot: demoForm.preferredTimeSlot || undefined,
           timezone: demoForm.timezone,
@@ -408,6 +413,8 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
           Back to Leads
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          <SalesContact phone={lead.phone} />
+          {canManage && lead.status !== "LOST" && <SalesQuote leadId={lead.id} students={lead.estimatedStudentCount} refresh={load} />}
           <SalesStatusBadge status={lead.status} />
           <Badge variant="outline" className="font-mono text-xs">{lead.referenceCode}</Badge>
           {canManage && (
@@ -539,15 +546,10 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
             {canAssignAll && (
               <form onSubmit={assignRepresentative} className="border-t border-border pt-4 space-y-2">
                 <Label htmlFor="lead-assignee-input" className="text-xs">
-                  Assign Platform Representative (User UUID)
+                  Assign a Sales Partner
                 </Label>
                 <div className="flex gap-2">
-                  <Input
-                    id="lead-assignee-input"
-                    placeholder="Platform rep user UUID"
-                    value={assigneeId}
-                    onChange={(e) => setAssigneeId(e.target.value)}
-                  />
+                  <PartnerAssignee value={assigneeId} change={setAssigneeId} />
                   <Button type="submit" variant="outline" size="sm" loading={assigning}>
                     Assign
                   </Button>
@@ -781,11 +783,11 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="el-contact">Contact name</Label>
-                <Input id="el-contact" required value={editForm.contactName} onChange={(e) => setEditForm({ ...editForm, contactName: e.target.value })} />
+                <Input id="el-contact" value={editForm.contactName} onChange={(e) => setEditForm({ ...editForm, contactName: e.target.value })} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="el-role">Contact role</Label>
-                <Input id="el-role" required value={editForm.contactRole} onChange={(e) => setEditForm({ ...editForm, contactRole: e.target.value })} />
+                <Input id="el-role" value={editForm.contactRole} onChange={(e) => setEditForm({ ...editForm, contactRole: e.target.value })} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="el-email">Contact email</Label>
@@ -805,7 +807,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="el-state">State / province</Label>
-                <Input id="el-state" required value={editForm.stateProvince} onChange={(e) => setEditForm({ ...editForm, stateProvince: e.target.value })} />
+                <Input id="el-state" value={editForm.stateProvince} onChange={(e) => setEditForm({ ...editForm, stateProvince: e.target.value })} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="el-students">Estimated students</Label>

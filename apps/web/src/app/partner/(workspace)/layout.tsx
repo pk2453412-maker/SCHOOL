@@ -1,3 +1,5 @@
+import "@/features/sales/partner.css";
+import { DraftSync } from "@/features/sales/PartnerLeadEntry";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
@@ -20,5 +22,7 @@ export default async function PartnerWorkspaceLayout({ children }: { children: R
   if (profile.role === "Admin") redirect("/admin");
   if (profile.role !== "Sales Partner") return <AccessDeniedState />;
   const keys = new Set(grants.map((grant) => grant.permissionKey));
-  return <PlatformAppShell partner navigation={filterNavigationByPermissions(partnerNavigation, keys)} profile={profile}>{children}</PlatformAppShell>;
+  if (keys.has("platform.sales.view_leads")) keys.add("platform.sales.leads.view");
+  if (keys.has("platform.sales.manage_prospects")) keys.add("platform.sales.view_prospects");
+  return <PlatformAppShell partner navigation={filterNavigationByPermissions(partnerNavigation, keys)} profile={profile}><DraftSync owner={actor.userId} />{children}</PlatformAppShell>;
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { salesDay, salesDayBounds } from "@/features/sales/sales-time";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@arclivo/database/client";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
@@ -78,14 +79,12 @@ export async function getSalesDashboardData(actor: VerifiedPlatformActor) {
     const canAssignAll = perms.canAssignAll;
     const assignedScope = canAssignAll ? {} : { assignedToUserId: actor.userId };
     const leadScope: Prisma.SalesLeadWhereInput = assignedScope;
-    const taskScope: Prisma.SalesFollowUpTaskWhereInput = assignedScope;
+    const relatedScope = canAssignAll ? {} : { ...assignedScope, lead: assignedScope };
+    const taskScope: Prisma.SalesFollowUpTaskWhereInput = canAssignAll ? {} : { ...assignedScope, lead: assignedScope };
 
     const now = new Date();
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
-    const endOfToday = new Date(now);
-    endOfToday.setHours(23, 59, 59, 999);
-    const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    const { startOfToday, endOfToday } = salesDayBounds(now);
+    const fourteenDaysAgo = new Date(startOfToday.getTime() - 13 * 86400000);
 
     const [
       leadStatusGroups,
@@ -136,7 +135,7 @@ export async function getSalesDashboardData(actor: VerifiedPlatformActor) {
         orderBy: { dueAt: "asc" },
         take: 6,
         include: {
-          lead: { select: { id: true, schoolName: true, contactName: true, referenceCode: true } },
+          lead: { select: { id: true, schoolName: true, contactName: true, phone: true, referenceCode: true } },
         },
       }),
       tx.salesFollowUpTask.findMany({
@@ -144,15 +143,15 @@ export async function getSalesDashboardData(actor: VerifiedPlatformActor) {
         orderBy: { dueAt: "asc" },
         take: 5,
         include: {
-          lead: { select: { id: true, schoolName: true, contactName: true, referenceCode: true } },
+          lead: { select: { id: true, schoolName: true, contactName: true, phone: true, referenceCode: true } },
         },
       }),
       perms.canViewProspects
-        ? tx.salesProspect.count({ where: assignedScope })
+        ? tx.salesProspect.count({ where: relatedScope })
         : Promise.resolve(0),
       perms.canViewProspects
         ? tx.salesProspect.findMany({
-            where: assignedScope,
+            where: relatedScope,
             orderBy: { updatedAt: "desc" },
             take: 5,
             select: {
@@ -167,12 +166,12 @@ export async function getSalesDashboardData(actor: VerifiedPlatformActor) {
           })
         : Promise.resolve([]),
       perms.canBookDemos
-        ? tx.salesDemoRequest.groupBy({ by: ["status"], where: assignedScope, _count: { _all: true } })
+        ? tx.salesDemoRequest.groupBy({ by: ["status"], where: relatedScope, _count: { _all: true } })
         : Promise.resolve([] as Array<{ status: SalesDemoStatusValue; _count: { _all: number } }>),
       perms.canBookDemos
         ? tx.salesDemoRequest.findMany({
             where: {
-              ...assignedScope,
+              ...relatedScope,
               status: { in: ["REQUESTED", "PENDING_CONFIRMATION", "CONFIRMED", "RESCHEDULED"] },
             },
             orderBy: [{ confirmedAt: "asc" }, { requestedDate: "asc" }, { createdAt: "desc" }],
@@ -185,14 +184,14 @@ export async function getSalesDashboardData(actor: VerifiedPlatformActor) {
       perms.canManageOnboarding
         ? tx.salesSchoolOnboarding.count({
             where: {
-              ...assignedScope,
+              ...relatedScope,
               stage: { not: "IMPLEMENTATION_COMPLETED" },
             },
           })
         : Promise.resolve(0),
       perms.canManageOnboarding
         ? tx.salesSchoolOnboarding.findMany({
-            where: assignedScope,
+            where: relatedScope,
             orderBy: { updatedAt: "desc" },
             take: 5,
             select: {
@@ -209,7 +208,6 @@ export async function getSalesDashboardData(actor: VerifiedPlatformActor) {
         where: { ...leadScope, createdAt: { gte: fourteenDaysAgo } },
         select: { createdAt: true },
         orderBy: { createdAt: "asc" },
-        take: 500,
       }),
     ]);
 
@@ -225,10 +223,10 @@ export async function getSalesDashboardData(actor: VerifiedPlatformActor) {
     const activityByDay = new Map<string, number>();
     for (let i = 13; i >= 0; i -= 1) {
       const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      activityByDay.set(d.toISOString().slice(0, 10), 0);
+      activityByDay.set(salesDay(d), 0);
     }
     for (const row of recentLeadDates) {
-      const key = row.createdAt.toISOString().slice(0, 10);
+      const key = salesDay(row.createdAt);
       if (activityByDay.has(key)) {
         activityByDay.set(key, (activityByDay.get(key) ?? 0) + 1);
       }
@@ -454,7 +452,7 @@ export async function listSalesProspects(
     const pageSize = Math.min(50, Math.max(1, Math.floor(filters.pageSize ?? 25)));
     const scopeWhere: Prisma.SalesProspectWhereInput = perms.canAssignAll
       ? {}
-      : { assignedToUserId: actor.userId };
+      : { assignedToUserId: actor.userId, lead: { assignedToUserId: actor.userId } };
     const where: Prisma.SalesProspectWhereInput = { ...scopeWhere };
 
     if (filters.stage) {
@@ -590,6 +588,7 @@ export async function updateSalesProspect(
     }
 
     const nextStage = input.stage ?? prospect.stage;
+    if (nextStage === "LOST" && prospect.stage !== "LOST" && !input.lostReason?.trim()) throw new SalesCrmError("Provide a reason for the lost deal.",400,"INVALID_INPUT");
     try {
       assertValidProspectTransition(prospect.stage, nextStage);
     } catch (err) {
@@ -639,6 +638,7 @@ export async function updateSalesProspect(
       where: { id: prospect.leadId },
       data: {
         status: nextStage as SalesLeadStatusValue,
+        ...(nextStage !== "LOST" ? { lostReason:null } : {}),
         ...(nextStage === "LOST" && input.lostReason
           ? { lostReason: sanitizeSalesText(input.lostReason) }
           : {}),
@@ -714,7 +714,7 @@ export async function listSalesDemos(
     const pageSize = Math.min(50, Math.max(1, Math.floor(filters.pageSize ?? 25)));
     const scopeWhere: Prisma.SalesDemoRequestWhereInput = perms.canAssignAll
       ? {}
-      : { assignedToUserId: actor.userId };
+      : { assignedToUserId: actor.userId, lead: { assignedToUserId: actor.userId } };
     const where: Prisma.SalesDemoRequestWhereInput = { ...scopeWhere };
 
     if (filters.status) {
@@ -894,7 +894,7 @@ export async function createSalesDemo(actor: VerifiedPlatformActor, rawInput: un
         newStatus: targetLeadStatus,
         summary:
           status === "CONFIRMED"
-            ? `Demo ${demo.referenceCode} confirmed for ${confirmedAt?.toISOString()} (${demo.timezone}). Sandbox notification logged.`
+            ? `Demo ${demo.referenceCode} confirmed for ${confirmedAt?.toISOString()} (${demo.timezone}).`
             : `Demo request ${demo.referenceCode} created (pending confirmation).`,
       },
     });
@@ -964,7 +964,7 @@ export async function updateSalesDemo(
         ? parseOptionalDate(input.requestedDate, "requested")
         : demo.requestedDate;
 
-    if (nextStatus === "CONFIRMED" && !confirmedAt) {
+    if ((nextStatus === "CONFIRMED" || nextStatus === "RESCHEDULED") && !confirmedAt) {
       throw new SalesCrmError(
         "Confirming a demo requires an explicit confirmed date and time.",
         400,
@@ -988,9 +988,9 @@ export async function updateSalesDemo(
           : {}),
         ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
         ...(input.confirmedAt !== undefined ? { confirmedAt } : {}),
-        ...(nextStatus === "RESCHEDULED" ? { rescheduledFrom: demo.confirmedAt ?? demo.requestedDate } : {}),
-        ...(nextStatus === "COMPLETED" ? { completedAt: now } : {}),
-        ...(nextStatus === "CANCELLED" ? { cancelledAt: now } : {}),
+        ...(nextStatus === "RESCHEDULED" && input.confirmedAt && confirmedAt?.getTime() !== demo.confirmedAt?.getTime() ? { rescheduledFrom: demo.confirmedAt ?? demo.requestedDate } : {}),
+        ...(nextStatus === "COMPLETED" ? { completedAt: demo.completedAt ?? now } : {}),
+        ...(nextStatus === "CANCELLED" ? { cancelledAt: demo.cancelledAt ?? now } : { cancelledAt:null, cancellationReason:null }),
         ...(input.cancellationReason !== undefined
           ? {
               cancellationReason: input.cancellationReason
@@ -1016,7 +1016,7 @@ export async function updateSalesDemo(
       },
     });
 
-    if (nextStatus === "CONFIRMED" && ["NEW", "ASSIGNED", "CONTACTED", "QUALIFIED", "DEMO_REQUESTED"].includes(demo.lead.status)) {
+    if ((nextStatus === "CONFIRMED" || nextStatus === "RESCHEDULED") && ["NEW", "ASSIGNED", "CONTACTED", "QUALIFIED", "DEMO_REQUESTED"].includes(demo.lead.status)) {
       await tx.salesLead.update({ where: { id: demo.leadId }, data: { status: "DEMO_SCHEDULED" } });
       if (demo.prospect && demo.prospect.stage === "QUALIFIED") {
         await tx.salesProspect.update({
@@ -1071,6 +1071,7 @@ export async function listSalesFollowUps(
   actor: VerifiedPlatformActor,
   filters: {
     bucket?: string;
+    page?: number;
     priority?: string;
     q?: string;
     dateFrom?: string;
@@ -1094,13 +1095,14 @@ export async function listSalesFollowUps(
 
     if (filters.dateFrom || filters.dateTo) {
       const dueFilter: Prisma.DateTimeFilter = {};
-      const from = parseOptionalDate(filters.dateFrom, "dateFrom");
-      const to = parseOptionalDate(filters.dateTo, "dateTo");
-      if (from) dueFilter.gte = from;
-      if (to) {
-        to.setHours(23, 59, 59, 999);
-        dueFilter.lte = to;
-      }
+      const boundary = (date: string, end: boolean) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return parseOptionalDate(date, "calendar")!;
+        const result = parseOptionalDate(date + (end ? "T23:59:59.999" : "T00:00:00") + "+05:30", "calendar")!;
+        if (salesDay(result) !== date) throw new SalesCrmError("Invalid calendar day.", 400, "INVALID_INPUT");
+        return result;
+      };
+      if (filters.dateFrom) dueFilter.gte = boundary(filters.dateFrom, false);
+      if (filters.dateTo) dueFilter.lte = boundary(filters.dateTo, true);
       where.dueAt = dueFilter;
     }
 
@@ -1113,10 +1115,30 @@ export async function listSalesFollowUps(
       ];
     }
 
+    const { startOfToday, endOfToday } = salesDayBounds();
+    const conditions = {
+      overdue: { status: "PENDING", dueAt: { lt: startOfToday } },
+      today: { status: "PENDING", dueAt: { gte: startOfToday, lte: endOfToday } },
+      upcoming: { status: "PENDING", dueAt: { gt: endOfToday } },
+      completed: { status: "COMPLETED" },
+      cancelled: { status: "CANCELLED" },
+    } satisfies Record<string, Prisma.SalesFollowUpTaskWhereInput>;
+    type Bucket = keyof typeof conditions;
+    const keys = Object.keys(conditions) as Bucket[];
+    const bucket = keys.find(key => key === filters.bucket);
+    if (filters.bucket && !bucket && filters.bucket !== "all") throw new SalesCrmError("Invalid follow-up group.", 400, "INVALID_INPUT");
+    const counts = Object.fromEntries(await Promise.all(keys.map(async key =>
+      [key, await tx.salesFollowUpTask.count({ where: { ...where, AND: conditions[key] } })]
+    ))) as Record<Bucket, number>;
+    const total = bucket ? counts[bucket] : Object.values(counts).reduce((a, b) => a + b, 0);
+    const pageSize = 30;
+    const page = Math.min(Math.max(0, Math.ceil(total / pageSize) - 1),
+      Number.isSafeInteger(filters.page) ? Math.max(0, filters.page ?? 0) : 0);
     const tasks = await tx.salesFollowUpTask.findMany({
-      where,
-      orderBy: [{ dueAt: "asc" }],
-      take: 200,
+      where: bucket ? { ...where, AND: conditions[bucket] } : where,
+      orderBy: [{ dueAt: bucket === "completed" || bucket === "cancelled" ? "desc" : "asc" }, { id: "asc" }],
+      skip: page * pageSize,
+      take: pageSize,
       include: {
         lead: {
           select: {
@@ -1135,48 +1157,14 @@ export async function listSalesFollowUps(
       },
     });
 
-    const now = new Date();
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
-    const endOfToday = new Date(now);
-    endOfToday.setHours(23, 59, 59, 999);
-
-    const overdue: typeof tasks = [];
-    const today: typeof tasks = [];
-    const upcoming: typeof tasks = [];
-    const completed: typeof tasks = [];
-
+    const groups: Record<Bucket, typeof tasks> = { overdue: [], today: [], upcoming: [], completed: [], cancelled: [] };
     for (const task of tasks) {
-      if (task.status === "COMPLETED" || task.status === "CANCELLED") {
-        completed.push(task);
-      } else if (task.dueAt < startOfToday) {
-        overdue.push(task);
-      } else if (task.dueAt <= endOfToday) {
-        today.push(task);
-      } else {
-        upcoming.push(task);
-      }
+      const key = task.status === "COMPLETED" ? "completed" : task.status === "CANCELLED" ? "cancelled"
+        : task.dueAt < startOfToday ? "overdue" : task.dueAt <= endOfToday ? "today" : "upcoming";
+      groups[key].push(task);
     }
-
     return {
-      canManage: perms.canManageLeads,
-      counts: {
-        overdue: overdue.length,
-        today: today.length,
-        upcoming: upcoming.length,
-        completed: completed.length,
-      },
-      groups: { overdue, today, upcoming, completed },
-      items:
-        filters.bucket === "overdue"
-          ? overdue
-          : filters.bucket === "today"
-            ? today
-            : filters.bucket === "upcoming"
-              ? upcoming
-              : filters.bucket === "completed"
-                ? completed
-                : tasks,
+      canManage: perms.canManageLeads, counts, groups, items: tasks, total, pageSize, page,
     };
   });
 }
@@ -1286,8 +1274,7 @@ export async function updateSalesFollowUp(
     if (!task) throw new SalesCrmError("Follow-up task not found.", 404, "NOT_FOUND");
     if (
       !perms.canAssignAll &&
-      task.assignedToUserId !== actor.userId &&
-      task.lead.assignedToUserId !== actor.userId
+      (task.assignedToUserId !== actor.userId || task.lead.assignedToUserId !== actor.userId)
     ) {
       throw new SalesCrmError(
         "You can modify only follow-ups assigned to you.",
@@ -1296,6 +1283,9 @@ export async function updateSalesFollowUp(
       );
     }
 
+    if (task.status !== "PENDING") {
+      throw new SalesCrmError("This follow-up has already been closed. Refresh the queue.", 409, "CONFLICT");
+    }
     const dueAt = input.dueAt !== undefined ? parseOptionalDate(input.dueAt, "dueAt") : task.dueAt;
     if (!dueAt) throw new SalesCrmError("Valid due date is required.", 400, "INVALID_INPUT");
 
@@ -1304,7 +1294,7 @@ export async function updateSalesFollowUp(
       nextStatus === "COMPLETED" ? task.completedAt ?? new Date() : nextStatus === "PENDING" ? null : task.completedAt;
 
     const updated = await tx.salesFollowUpTask.update({
-      where: { id: task.id },
+      where: { id: task.id, status: "PENDING", assignedToUserId: task.assignedToUserId },
       data: {
         status: nextStatus,
         dueAt,
@@ -1379,7 +1369,7 @@ export async function listSalesOnboardings(
 
     const where: Prisma.SalesSchoolOnboardingWhereInput = perms.canAssignAll
       ? {}
-      : { assignedToUserId: actor.userId };
+      : { assignedToUserId: actor.userId, lead: { assignedToUserId: actor.userId } };
 
     if (filters.stage) {
       if (!salesOnboardingStages.includes(filters.stage as SalesOnboardingStageValue)) {
@@ -1400,7 +1390,6 @@ export async function listSalesOnboardings(
     const items = await tx.salesSchoolOnboarding.findMany({
       where,
       orderBy: { updatedAt: "desc" },
-      take: 100,
       include: {
         lead: {
           select: {
@@ -1632,6 +1621,9 @@ export async function updateSalesOnboarding(
     }
 
     const nextStage = input.stage ?? onboarding.stage;
+    if (!perms.canCreateSchools && (!["REQUIREMENTS_RECORDED", "SCHOOL_INFO_COLLECTED", "ADMINISTRATIVE_REVIEW"].includes(onboarding.stage) || nextStage === "PROVISIONING_PENDING")) {
+      throw new SalesCrmError("Admin approval is required to manage provisioning.", 403, "FORBIDDEN");
+    }
     try {
       assertValidSalesOnboardingTransition(onboarding.stage, nextStage, perms.canCreateSchools);
     } catch (err) {
@@ -1653,8 +1645,14 @@ export async function updateSalesOnboarding(
         })
       : (onboarding.checklistJson as Prisma.InputJsonValue);
 
+    if (nextStage === "ADMINISTRATIVE_REVIEW") {
+      const checks = onboardingChecklistSchema.parse(mergedChecklist);
+      if (!checks.primaryContactVerified || !checks.schoolProfileCollected || !checks.handoffPacketReviewed) {
+        throw new SalesCrmError("Check the school profile, primary contact and handoff packet before submission.", 400, "INVALID_INPUT");
+      }
+    }
     const updated = await tx.salesSchoolOnboarding.update({
-      where: { id: onboarding.id },
+      where: { id: onboarding.id, stage: onboarding.stage, assignedToUserId: onboarding.assignedToUserId },
       data: {
         stage: nextStage,
         responsibleDepartment: departmentForOnboardingStage(nextStage),
@@ -1716,30 +1714,16 @@ function resolveAnalyticsRange(input: {
   dateFrom?: string;
   dateTo?: string;
 }): { start: Date; end: Date } {
-  const now = new Date();
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-
-  if (input.preset === "7d") {
-    const start = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
-    start.setHours(0, 0, 0, 0);
-    return { start, end };
+  const { startOfToday, endOfToday: end } = salesDayBounds();
+  if (input.preset === "7d" || input.preset === "30d") {
+    return { start: new Date(startOfToday.getTime() - (input.preset === "7d" ? 6 : 29) * 86400000), end };
   }
-  if (input.preset === "30d") {
-    const start = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
-    start.setHours(0, 0, 0, 0);
-    return { start, end };
-  }
-  if (input.preset === "current_month") {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
-    return { start, end };
-  }
+  const thisMonth = new Date(salesDay(startOfToday).slice(0,7) + "-01T00:00:00+05:30");
+  if (input.preset === "current_month") return { start:thisMonth, end };
   if (input.preset === "previous_month") {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1, 0, 0, 0, 0));
-    const prevEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0, 23, 59, 59, 999));
-    return { start, end: prevEnd };
+    const last = new Date(thisMonth.getTime() - 1);
+    return { start:new Date(salesDay(last).slice(0,7) + "-01T00:00:00+05:30"), end:last };
   }
-
   const start = parseOptionalDate(input.dateFrom, "dateFrom");
   const customEnd = parseOptionalDate(input.dateTo, "dateTo");
   if (!start || !customEnd) {
@@ -1749,8 +1733,8 @@ function resolveAnalyticsRange(input: {
       "INVALID_INPUT",
     );
   }
-  start.setHours(0, 0, 0, 0);
-  customEnd.setHours(23, 59, 59, 999);
+  start.setTime(salesDayBounds(start).startOfToday.getTime());
+  customEnd.setTime(salesDayBounds(customEnd).endOfToday.getTime());
   if (start > customEnd) {
     throw new SalesCrmError("Start date cannot be after end date.", 400, "INVALID_INPUT");
   }
@@ -1799,9 +1783,10 @@ export async function getSalesAnalyticsReport(
     const taskScope: Prisma.SalesFollowUpTaskWhereInput = {
       ...assignedScope,
       createdAt: { gte: start, lte: end },
-      ...(query.leadSource || query.status
+      ...(!canAssignAll || query.leadSource || query.status
         ? {
             lead: {
+              ...assignedScope,
               ...(query.leadSource ? { leadSource: query.leadSource } : {}),
               ...(query.status ? { status: query.status } : {}),
             },
@@ -1812,9 +1797,10 @@ export async function getSalesAnalyticsReport(
     const demoScope: Prisma.SalesDemoRequestWhereInput = {
       ...assignedScope,
       createdAt: { gte: start, lte: end },
-      ...(query.leadSource || query.status
+      ...(!canAssignAll || query.leadSource || query.status
         ? {
             lead: {
+              ...assignedScope,
               ...(query.leadSource ? { leadSource: query.leadSource } : {}),
               ...(query.status ? { status: query.status } : {}),
             },
@@ -1838,7 +1824,6 @@ export async function getSalesAnalyticsReport(
         where: leadWhere,
         select: { id: true, status: true, createdAt: true },
         orderBy: { createdAt: "asc" },
-        take: 1000,
       }),
       tx.salesLead.groupBy({ by: ["status"], where: leadWhere, _count: { _all: true } }),
       tx.salesLead.groupBy({ by: ["leadSource"], where: leadWhere, _count: { _all: true } }),
@@ -1846,9 +1831,10 @@ export async function getSalesAnalyticsReport(
         where: {
           ...assignedScope,
           convertedAt: { gte: start, lte: end },
-          ...(query.leadSource || query.status
+          ...(!canAssignAll || query.leadSource || query.status
             ? {
                 lead: {
+                  ...assignedScope,
                   ...(query.leadSource ? { leadSource: query.leadSource } : {}),
                   ...(query.status ? { status: query.status } : {}),
                 },
@@ -1860,9 +1846,9 @@ export async function getSalesAnalyticsReport(
       tx.salesFollowUpTask.groupBy({ by: ["status"], where: taskScope, _count: { _all: true } }),
       tx.salesFollowUpTask.count({
         where: {
-          ...(canAssignAll ? {} : { assignedToUserId: actor.userId }),
+          ...taskScope,
           status: "PENDING",
-          dueAt: { lt: new Date() },
+          dueAt: { lt: salesDayBounds().startOfToday },
         },
       }),
       tx.salesLeadActivity.findMany({
@@ -1876,7 +1862,6 @@ export async function getSalesAnalyticsReport(
           createdAt: true,
           lead: { select: { createdAt: true } },
         },
-        take: 500,
       }),
       tx.salesLeadActivity.findMany({
         where: {
@@ -1889,7 +1874,6 @@ export async function getSalesAnalyticsReport(
           createdAt: true,
           lead: { select: { createdAt: true } },
         },
-        take: 500,
       }),
       tx.salesLead.groupBy({ by: ["leadSource"], where: assignedScope, _count: { _all: true } }),
     ]);
@@ -1957,15 +1941,15 @@ export async function getSalesAnalyticsReport(
         : null;
 
     const trendMap = new Map<string, { date: string; leads: number; won: number }>();
-    const totalDays = Math.min(90, Math.ceil((end.getTime() - start.getTime()) / 86_400_000) + 1);
+    const totalDays = Math.floor((end.getTime() - start.getTime()) / 86_400_000) + 1;
     if (totalDays <= 45) {
       for (let i = 0; i < totalDays; i += 1) {
         const d = new Date(start.getTime() + i * 86_400_000);
-        const key = d.toISOString().slice(0, 10);
+        const key = salesDay(d);
         trendMap.set(key, { date: key.slice(5), leads: 0, won: 0 });
       }
       for (const lead of leads) {
-        const key = lead.createdAt.toISOString().slice(0, 10);
+        const key = salesDay(lead.createdAt);
         const entry = trendMap.get(key);
         if (entry) {
           entry.leads += 1;
@@ -1974,7 +1958,7 @@ export async function getSalesAnalyticsReport(
       }
     } else {
       for (const lead of leads) {
-        const key = lead.createdAt.toISOString().slice(0, 7);
+        const key = salesDay(lead.createdAt).slice(0, 7);
         const entry = trendMap.get(key) ?? { date: key, leads: 0, won: 0 };
         entry.leads += 1;
         if (lead.status === "WON") entry.won += 1;
@@ -1985,8 +1969,8 @@ export async function getSalesAnalyticsReport(
     return {
       filters: {
         preset: query.preset,
-        dateFrom: start.toISOString().slice(0, 10),
-        dateTo: end.toISOString().slice(0, 10),
+        dateFrom: salesDay(start),
+        dateTo: salesDay(end),
         leadSource: query.leadSource ?? null,
         status: query.status ?? null,
       },

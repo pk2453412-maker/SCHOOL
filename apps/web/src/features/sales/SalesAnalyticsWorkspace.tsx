@@ -221,7 +221,7 @@ export function SalesAnalyticsWorkspace() {
             description={`${summary.demoCompletionRatePct}% completion rate`}
           />
           <MetricCard
-            title="Converted schools (Won)"
+            title="Deals won"
             value={summary.convertedSchools}
             description={`${summary.conversionRatePct}% conversion (${summary.convertedSchools}/${summary.assignedLeads})`}
           />
@@ -263,7 +263,7 @@ export function SalesAnalyticsWorkspace() {
                 xKey="date"
                 series={[
                   { key: "leads", label: "Assigned leads" },
-                  { key: "won", label: "Converted (Won)" },
+                  { key: "won", label: "Deals won" },
                 ]}
                 label="Lead acquisition trend chart"
                 showLegend

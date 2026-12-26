@@ -147,8 +147,10 @@ describe("Sales Partner Permission Matrix & Navigation", () => {
     const keys = role.permissions.map((p) => p.permissionKey);
     const filtered = filterNavigationByPermissions(partnerNavigation, new Set(keys));
 
-    expect(filtered.map((s) => s.id)).toEqual(["sales"]);
-    expect(filtered[0]!.items.map((i) => i.href)).toEqual([
+    expect(filtered.map((s) => s.id)).toEqual(["overview","schools","money","performance","resources"]);
+    expect(filtered.flatMap(section=>section.items.map(i=>i.href)).sort()).toEqual([
+      "/partner/pipeline",
+      "/partner/disputes",
       "/partner/dashboard",
       "/partner/leads",
       "/partner/prospects",
@@ -174,7 +176,7 @@ describe("Sales Partner Permission Matrix & Navigation", () => {
       "/partner/toolkit",
       "/partner/training",
       "/partner/support",
-    ]);
+    ].sort());
   });
 });
 
@@ -629,5 +631,38 @@ describe("Analytics Zero-Denominator Math, XSS Sanitization & Dev-Only Seed Prot
     expect(fixtures.filter((f) => f.demoSpec !== null)).toHaveLength(12);
     expect(fixtures.reduce((n, f) => n + f.followUpSpecs.length, 0)).toBe(25);
     expect(fixtures.filter((f) => f.onboardingSpec !== null)).toHaveLength(5);
+  });
+});
+
+describe("Partner daily queue and offline replay", () => {
+  it("counts every matching task, separates cancellations and paginates the requested bucket", async () => {
+    const findMany = vi.fn().mockResolvedValue([{ id:TASK_B_ID, status:"CANCELLED" }]);
+    const count = vi.fn(async ({where}) => where.AND.status === "CANCELLED" ? 251 : 0);
+    mockPrisma.$transaction.mockImplementationOnce(cb=>cb({salesFollowUpTask:{count,findMany}}));
+    const data = await listSalesFollowUps(EXEC_A_ACTOR,{bucket:"cancelled",page:8});
+    expect(data.counts).toMatchObject({completed:0,cancelled:251});
+    expect(data.groups.cancelled).toHaveLength(1);
+    expect(data.groups.completed).toHaveLength(0);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      skip:240,take:30,where:{assignedToUserId:EXEC_A_ID,lead:{assignedToUserId:EXEC_A_ID},AND:{status:"CANCELLED"}},
+    }));
+  });
+
+  it.each([[EXEC_A_ID,EXEC_B_ID],[EXEC_B_ID,EXEC_A_ID]])("rejects stale assignment when only one owner matches",async (task,lead)=>{
+    const update = vi.fn();
+    mockPrisma.$transaction.mockImplementationOnce(cb=>cb({salesFollowUpTask:{update,
+      findUnique:vi.fn().mockResolvedValue({assignedToUserId:task,lead:{assignedToUserId:lead},status:"PENDING"})}}));
+    await expect(updateSalesFollowUp(EXEC_A_ACTOR,TASK_B_ID,{status:"COMPLETED"})).rejects.toMatchObject({status:403});
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects offline drafts after an account switch and replays a previously submitted lead only for its owner",async()=>{
+    const lead = {schoolName:"River Academy",city:"Pune",phone:"9876543210",assignedToUserId:EXEC_A_ID};
+    const input = {schoolName:lead.schoolName,city:lead.city,phone:lead.phone,draftId:LEAD_A_ID};
+    const create = vi.fn();
+    mockPrisma.$transaction.mockImplementation(cb=>cb({$queryRaw:vi.fn(),salesLead:{create,findUnique:vi.fn().mockResolvedValue(lead)}}));
+    await expect(createSalesLead(EXEC_A_ACTOR,{...input,draftOwner:EXEC_B_ID})).rejects.toMatchObject({status:403});
+    expect(await createSalesLead(EXEC_A_ACTOR,{...input,draftOwner:EXEC_A_ID})).toEqual(lead);
+    expect(create).not.toHaveBeenCalled();
   });
 });

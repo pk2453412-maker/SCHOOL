@@ -72,8 +72,7 @@ export function toDateTimeLocalValue(value: string | Date | null | undefined): s
   if (!value) return "";
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 16);
 }
 
 export function formatEnumLabel(value: string): string {
@@ -127,6 +126,7 @@ export function SalesErrorBanner({
   error: unknown;
   onRetry?: () => void;
 }) {
+  if (error == null) return null;
   const err =
     error instanceof SalesClientError
       ? error

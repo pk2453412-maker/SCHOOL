@@ -157,6 +157,9 @@ export type SalesFollowUpStatusValue = (typeof salesFollowUpStatuses)[number];
 
 export const leadCreateSchema = z
   .object({
+    draftId: z.uuid().optional(),
+    draftOwner: z.uuid().optional(),
+    followUpDueAt: z.iso.datetime().optional(),
     inquiryType: z
       .enum([
         "DEMO_REQUEST",
@@ -193,6 +196,7 @@ export const leadCreateSchema = z
 
 export const leadUpdateSchema = z
   .object({
+    expectedStatus: z.enum(salesLeadStatuses).optional(),
     status: z.enum(salesLeadStatuses).optional(),
     lostReason: z.string().trim().max(500).optional(),
     note: z.string().trim().max(1500).optional(),
@@ -456,6 +460,7 @@ export function assertValidSalesOnboardingTransition(
 
 export const onboardingRequirementsSchema = z
   .object({
+    documentsUrl: z.url({ protocol: /^https$/ }).max(800).nullish(),
     educationBoard: z.string().trim().max(120).optional(),
     schoolType: z.string().trim().max(60).optional(),
     estimatedStudentCount: z.coerce.number().int().min(10).max(100000).optional(),
@@ -492,8 +497,8 @@ export const onboardingCreateSchema = z
 export const onboardingUpdateSchema = z
   .object({
     stage: z.enum(salesOnboardingStages).optional(),
-    requirements: onboardingRequirementsSchema.optional(),
-    checklist: onboardingChecklistSchema.optional(),
+    requirements: onboardingRequirementsSchema.partial().optional(),
+    checklist: onboardingChecklistSchema.partial().optional(),
     pendingRequirements: z.string().trim().max(1500).nullable().optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
     activityNote: z.string().trim().max(1000).optional(),

@@ -37,6 +37,7 @@ interface OnboardingDetailResponse {
     responsibleDepartment: string;
     schoolName: string;
     requirementsJson: {
+      documentsUrl?: string | null;
       educationBoard?: string;
       schoolType?: string;
       estimatedStudentCount?: number;
@@ -115,6 +116,7 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
 
   const [stage, setStage] = useState("");
   const [checklist, setChecklist] = useState<Record<string, boolean>>({});
+  const [documentsUrl,setDocumentsUrl] = useState("");
   const [educationBoard, setEducationBoard] = useState("");
   const [preferredTimezone, setPreferredTimezone] = useState("Asia/Kolkata");
   const [preferredDomainNote, setPreferredDomainNote] = useState("");
@@ -133,6 +135,7 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
       setData(res);
       setStage(res.onboarding.stage);
       setChecklist(res.onboarding.checklistJson ?? {});
+      setDocumentsUrl(res.onboarding.requirementsJson?.documentsUrl ?? "");
       setEducationBoard(res.onboarding.requirementsJson?.educationBoard ?? "");
       setPreferredTimezone(res.onboarding.requirementsJson?.preferredTimezone ?? "Asia/Kolkata");
       setPreferredDomainNote(res.onboarding.requirementsJson?.preferredDomainNote ?? "");
@@ -193,6 +196,7 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
             handoffPacketReviewed: Boolean(checklist.handoffPacketReviewed),
           },
           requirements: {
+            documentsUrl: documentsUrl.trim() || null,
             educationBoard: educationBoard || undefined,
             preferredTimezone: preferredTimezone || "Asia/Kolkata",
             preferredDomainNote: preferredDomainNote || undefined,
@@ -246,7 +250,13 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
             <CardTitle className="text-base">{onboarding.schoolName} — Intake &amp; Requirements</CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSave} className="space-y-4">
+            <form onSubmit={handleSave}>
+              <fieldset className="min-w-0 space-y-4" disabled={!canProvisionSchools && (!isSalesEditableStage || onboarding.stage === "PROVISIONING_PENDING")}>
+              <label className="block text-xs">Private document folder (HTTPS)
+                <Input type="url" pattern="https://.+" maxLength={800} value={documentsUrl} onChange={e=>setDocumentsUrl(e.target.value)} />
+              </label>
+              {documentsUrl.startsWith("https://") && <a className="text-sm text-primary" href={documentsUrl} target="_blank" rel="noreferrer">Open school documents ↗</a>}
+              <p className="text-xs text-muted-foreground">Share only with the review team. Verify the school profile, contact and packet to submit.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="ob-stage" className="text-xs">Sales handoff stage</Label>
@@ -256,7 +266,7 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
                     value={stage}
                     onChange={(e) => setStage(e.target.value)}
                   >
-                    {SALES_STAGES.map((s) => (
+                    {SALES_STAGES.filter(s=>canProvisionSchools || s !== "PROVISIONING_PENDING" || s === onboarding.stage).map((s) => (
                       <option key={s} value={s}>{formatEnumLabel(s)}</option>
                     ))}
                     {canProvisionSchools &&
@@ -327,6 +337,7 @@ export function SalesOnboardingDetailWorkspace({ onboardingId }: { onboardingId:
               <Button type="submit" size="sm" loading={saving} loadingLabel="Saving...">
                 Save Handoff Packet
               </Button>
+              </fieldset>
             </form>
           </CardContent>
         </Card>
