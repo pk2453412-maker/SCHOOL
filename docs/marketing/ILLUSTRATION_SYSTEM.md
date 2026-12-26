@@ -4,8 +4,7 @@ Every visual illustration on the Connected Campus homepage uses cohesive origina
 
 ## Brand Mark Assets (`public/marketing/brand/` & `ArclivoBrandMark.tsx`)
 
-- Geometric stepped-arch portal silhouette forming an interconnected institutional emblem (`#161B22` stone pillar, `#3156D8` cobalt tower, `#FFCB70` amber gateway lintel, `#BCE6CB` mint courtyard keystone).
-- Variants delivered: `arclivo-symbol.svg`, `arclivo-mono.svg`, `arclivo-wordmark-light.svg`, `arclivo-wordmark-dark.svg`.
+Use the original gate silhouette and the light, dark or single-colour artwork listed in [Brand identity](BRAND_IDENTITY.md).
 
 ## Coherent Isometric & Drafting Illustrations
 

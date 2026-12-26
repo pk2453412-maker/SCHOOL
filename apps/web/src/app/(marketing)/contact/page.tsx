@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export default function ContactRoute() {
-  return <ContactSalesPage />;
+export default async function ContactRoute({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const { category } = await searchParams;
+  return <ContactSalesPage key={category} category={category} />;
 }

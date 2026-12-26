@@ -1,4 +1,6 @@
 "use client";
+import { StartPanel } from "../public-pages/Editorial";
+import s from "../public-pages/editorial.module.css";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -14,8 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "@arclivo/ui";
-import { useMarketingLocale } from "@/features/marketing/localization";
-import { MarketingBreadcrumb } from "@/features/marketing/shared/MarketingBreadcrumb";
+
 import type {
   PublicIncidentSummary,
   PublicPlatformStatusSnapshot,
@@ -63,19 +64,19 @@ const STATE_VISUAL_MAP: Record<
   },
   UNKNOWN: {
     label: "Unknown / Stale",
-    badgeClass: "border-[#C5C4BA] bg-[#EFEDE6] text-[#161B22]",
+    badgeClass: "border-[#C5C4BA] bg-[#EFEDE6] text-[#081B38]",
     barClass: "bg-[#6B7280]",
     Icon: HelpCircle,
   },
   NOT_MONITORED: {
     label: "Not Monitored",
-    badgeClass: "border-[#DCDCD5] bg-[#FAF9F5] text-[#565D69]",
+    badgeClass: "border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]",
     barClass: "bg-[#D1D5DB]",
     Icon: Clock,
   },
   NO_DATA: {
     label: "No Telemetry Sample",
-    badgeClass: "border-[#DCDCD5] bg-[#FAF9F5] text-[#565D69]",
+    badgeClass: "border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]",
     barClass: "bg-[#E5E7EB]",
     Icon: Clock,
   },
@@ -86,7 +87,6 @@ export function PlatformStatusOverviewClient({
 }: {
   snapshot: PublicPlatformStatusSnapshot;
 }) {
-  const { pick } = useMarketingLocale();
   const [windowKey, setWindowKey] = useState<"24h" | "7d" | "30d">("24h");
 
   const overallMeta = STATE_VISUAL_MAP[snapshot.overallState];
@@ -94,91 +94,70 @@ export function PlatformStatusOverviewClient({
   const activeBars = snapshot.historyByWindow[windowKey];
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-12 lg:pt-14">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <MarketingBreadcrumb
-              items={[{ label: "Home", href: "/" }, { label: "Platform Status" }]}
-            />
-            <Link
-              href="/status/incidents"
-              className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#161B22] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#161B22] hover:bg-[#161B22] hover:text-white"
+    <main id="main-content" className={s.page}>
+      <StartPanel
+        en={[
+          "Platform status",
+          "How our services",
+          "are running.",
+          snapshot.monitoringHonestyNotice,
+        ]}
+        hi={["सिस्टम की स्थिति", "सेवाओं की", "वर्तमान स्थिति।", snapshot.monitoringHonestyNotice]}
+      >
+        <div className={s.session}>
+          {" "}
+          <p className="font-mono text-[10px] font-semibold text-[#475467] uppercase">
+            Current status
+          </p>
+          <div className="flex items-center gap-2.5">
+            <OverallIcon className="size-5 shrink-0 text-[#081B38]" aria-hidden="true" />
+            <span
+              className={cn(
+                "inline-block rounded-[2px] border px-2.5 py-0.5 font-mono text-xs font-semibold",
+                overallMeta.badgeClass,
+              )}
             >
-              Incident Archive <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
+              {overallMeta.label}
+            </span>
           </div>
-
-          <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:items-end">
-            <div className="space-y-4 lg:col-span-8">
-              <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-                TRANSPARENCY BY DESIGN · REAL OBSERVED TELEMETRY
-              </span>
-              <h1 className="marketing-hero-h1-compact text-[#161B22]">
-                {pick({
-                  en: "Platform Service Status.",
-                  hi: "प्लेटफ़ॉर्म सेवा स्थिति एवं निगरानी।",
-                })}
-              </h1>
-              <p className="max-w-2xl text-base leading-relaxed text-[#565D69]">
-                {snapshot.monitoringHonestyNotice}
-              </p>
-            </div>
-
-            <div className="rounded-[4px] border border-[#161B22] bg-[#FAF9F5] p-5 lg:col-span-4 space-y-2">
-              <p className="font-mono text-[10px] font-semibold uppercase text-[#565D69]">
-                Overall Observed Classification
-              </p>
-              <div className="flex items-center gap-2.5">
-                <OverallIcon className="size-5 shrink-0 text-[#161B22]" aria-hidden="true" />
-                <span
-                  className={cn(
-                    "inline-block rounded-[2px] border px-2.5 py-0.5 font-mono text-xs font-semibold",
-                    overallMeta.badgeClass,
-                  )}
-                >
-                  {overallMeta.label}
-                </span>
-              </div>
-              <p className="font-mono text-[11px] text-[#565D69]">
-                Evaluated: {snapshot.generatedAt}
-              </p>
-            </div>
-          </div>
+          <p className="font-mono text-[11px] text-[#475467]">Evaluated: {snapshot.generatedAt}</p>
+          <Link
+            href="/status/incidents"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#081B38] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#081B38] hover:bg-[#081B38] hover:text-white"
+          >
+            Incident Archive <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
         </div>
-      </section>
-
-      <section className="marketing-container py-10 lg:py-14 space-y-10">
+      </StartPanel>{" "}
+      <section className="marketing-container space-y-10 py-10 lg:py-14">
         {/* Service Group Ledger */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="marketing-h3 text-[#161B22]">Monitored Public Service Components</h2>
-            <span className="font-mono text-[11px] text-[#565D69]">
-              Accessible shape + text indicators (never color-only)
-            </span>
+            <h2 className="marketing-h3 text-[#081B38]">Services</h2>
+            <span className="font-mono text-[11px] text-[#475467]">Latest checks</span>
           </div>
 
-          <div className="divide-y divide-[#DCDCD5] rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF]">
+          <div className="divide-y divide-[#E4E7EC] rounded-2xl border border-[#E4E7EC] bg-[#FFFFFF]">
             {snapshot.services.map((svc) => {
               const meta = STATE_VISUAL_MAP[svc.state];
               const Icon = meta.Icon;
               return (
                 <div
                   key={svc.serviceKey}
-                  className="grid gap-4 p-5 md:grid-cols-12 md:items-center text-xs"
+                  className="grid gap-4 p-5 text-xs md:grid-cols-12 md:items-center"
                 >
-                  <div className="md:col-span-4 space-y-1">
-                    <h3 className="text-sm font-semibold text-[#161B22]">{svc.displayName}</h3>
-                    <p className="text-[#565D69]">{svc.description}</p>
+                  <div className="space-y-1 md:col-span-4">
+                    <h3 className="text-sm font-semibold text-[#081B38]">{svc.displayName}</h3>
+                    <p className="text-[#475467]">{svc.description}</p>
                   </div>
 
-                  <div className="md:col-span-5 space-y-1">
-                    <p className="font-mono text-[10px] font-semibold uppercase text-[#3156D8]">
+                  <div className="space-y-1 md:col-span-5">
+                    <p className="font-mono text-[10px] font-semibold text-[#1746D1] uppercase">
                       Source: {svc.observationSource}
                     </p>
-                    <p className="text-[#565D69] leading-relaxed">{svc.observedDetail}</p>
+                    <p className="leading-relaxed text-[#475467]">{svc.observedDetail}</p>
                     {svc.lastCheckedAt ? (
-                      <p className="font-mono text-[10px] text-[#565D69]">
+                      <p className="font-mono text-[10px] text-[#475467]">
                         Last check: {svc.lastCheckedAt}
                         {svc.responseTimeMs !== null ? ` · ${svc.responseTimeMs}ms` : ""}
                       </p>
@@ -203,14 +182,15 @@ export function PlatformStatusOverviewClient({
         </div>
 
         {/* Historical Availability Visualization (Never fills missing gaps with fake 99.9%) */}
-        <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-4">
+        <div className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-[#FFFFFF] p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="marketing-font-display text-lg font-semibold text-[#161B22]">
-                Observed Historical Telemetry Intervals
+              <h2 className="marketing-font-display text-lg font-semibold text-[#081B38]">
+                Recent availability
               </h2>
-              <p className="text-xs text-[#565D69]">
-                Unrecorded intervals appear clearly gray as “No Telemetry Sample”—gaps are never backfilled as 100% uptime.
+              <p className="text-xs text-[#475467]">
+                Unrecorded intervals appear clearly gray as “No Telemetry Sample”—gaps are never
+                backfilled as 100% uptime.
               </p>
             </div>
             <div className="flex gap-1.5" role="group" aria-label="Availability history window">
@@ -220,10 +200,10 @@ export function PlatformStatusOverviewClient({
                   type="button"
                   onClick={() => setWindowKey(win)}
                   className={cn(
-                    "cursor-pointer rounded-[3px] border px-3 py-1 font-mono text-xs font-semibold",
+                    "cursor-pointer rounded-xl border px-3 py-1 font-mono text-xs font-semibold",
                     windowKey === win
-                      ? "border-[#161B22] bg-[#161B22] text-white"
-                      : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22]",
+                      ? "border-[#081B38] bg-[#081B38] text-white"
+                      : "border-[#E4E7EC] bg-[#F8FAFC] text-[#081B38]",
                   )}
                 >
                   {win}
@@ -233,7 +213,7 @@ export function PlatformStatusOverviewClient({
           </div>
 
           <div
-            className="flex gap-1 h-8 items-stretch"
+            className="flex h-8 items-stretch gap-1"
             role="img"
             aria-label={`Availability interval timeline for last ${windowKey}`}
           >
@@ -249,7 +229,7 @@ export function PlatformStatusOverviewClient({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#565D69]">
+          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#475467]">
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-[1px] bg-[#15803D]" /> Operational
             </span>
@@ -270,12 +250,12 @@ export function PlatformStatusOverviewClient({
 
         {/* Active Incidents & Scheduled Maintenance */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-3">
-            <h2 className="marketing-font-display text-lg font-semibold text-[#161B22]">
+          <div className="space-y-3 rounded-2xl border border-[#E4E7EC] bg-[#FFFFFF] p-6">
+            <h2 className="marketing-font-display text-lg font-semibold text-[#081B38]">
               Active Public Incidents
             </h2>
             {snapshot.activeIncidents.length === 0 ? (
-              <p className="text-xs text-[#565D69]">
+              <p className="text-xs text-[#475467]">
                 {snapshot.publicStatusEnabled && snapshot.databaseConnected
                   ? "Zero active published incidents reported in PlatformIncident."
                   : "Public incident feed activates automatically once status database telemetry (`PUBLIC_STATUS_ENABLED=true`) is commissioned."}
@@ -286,31 +266,31 @@ export function PlatformStatusOverviewClient({
                   <Link
                     key={inc.id}
                     href={`/status/incidents/${inc.slug}`}
-                    className="block rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7]/40 p-3.5 text-xs"
+                    className="block rounded-xl border border-[#F59E0B] bg-[#FEF3C7]/40 p-3.5 text-xs"
                   >
-                    <p className="font-semibold text-[#161B22]">{inc.title}</p>
-                    <p className="mt-1 text-[#565D69]">{inc.publicSummary}</p>
+                    <p className="font-semibold text-[#081B38]">{inc.title}</p>
+                    <p className="mt-1 text-[#475467]">{inc.publicSummary}</p>
                   </Link>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-3">
-            <h2 className="marketing-font-display text-lg font-semibold text-[#161B22]">
+          <div className="space-y-3 rounded-2xl border border-[#E4E7EC] bg-[#FFFFFF] p-6">
+            <h2 className="marketing-font-display text-lg font-semibold text-[#081B38]">
               Scheduled Maintenance Windows
             </h2>
             {snapshot.scheduledMaintenance.length === 0 ? (
-              <p className="text-xs text-[#565D69]">
+              <p className="text-xs text-[#475467]">
                 No upcoming published maintenance announcements currently scheduled.
               </p>
             ) : (
               <div className="space-y-3 text-xs">
                 {snapshot.scheduledMaintenance.map((m) => (
-                  <div key={m.id} className="rounded-[3px] border border-[#DCDCD5] bg-[#FAF9F5] p-3">
-                    <p className="font-semibold text-[#161B22]">{m.title}</p>
-                    <p className="text-[#565D69]">{m.description}</p>
-                    <p className="mt-1 font-mono text-[10px] text-[#3156D8]">
+                  <div key={m.id} className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3">
+                    <p className="font-semibold text-[#081B38]">{m.title}</p>
+                    <p className="text-[#475467]">{m.description}</p>
+                    <p className="mt-1 font-mono text-[10px] text-[#1746D1]">
                       {m.plannedStart} → {m.plannedEnd} ({m.timezoneLabel})
                     </p>
                   </div>
@@ -330,31 +310,25 @@ export function IncidentArchiveClient({
   incidents: readonly PublicIncidentSummary[];
 }) {
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-12">
-          <MarketingBreadcrumb
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Platform Status", href: "/status" },
-              { label: "Incidents" },
-            ]}
-          />
-          <h1 className="mt-4 marketing-section-h2 text-[#161B22]">
-            Published Incident Archive
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#565D69]">
-            Chronological log of formally published PlatformIncident notices. Zero synthetic or fabricated historical disruptions are displayed.
-          </p>
-        </div>
-      </section>
-
+    <main id="main-content" className={s.page}>
+      <StartPanel
+        en={[
+          "Platform status",
+          "Incident",
+          "archive.",
+          "Browse published incidents and the updates for each service.",
+        ]}
+        hi={["सिस्टम की स्थिति", "पिछली", "घटनाएँ।", "सेवाओं पर असर डालने वाली घटनाएँ और अपडेट देखें।"]}
+      />{" "}
       <section className="marketing-container py-10">
         {incidents.length === 0 ? (
-          <div className="rounded-[4px] border border-[#DCDCD5] bg-white p-8 text-sm text-[#565D69]">
-            <Activity className="mb-3 size-5 text-[#3156D8]" aria-hidden="true" />
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-sm text-[#475467]">
+            <Activity className="mb-3 size-5 text-[#1746D1]" aria-hidden="true" />
             <p>No published historical incidents exist in this environment.</p>
-            <Link href="/status" className="mt-4 inline-block text-xs font-semibold text-[#3156D8] hover:underline">
+            <Link
+              href="/status"
+              className="mt-4 inline-block text-xs font-semibold text-[#1746D1] hover:underline"
+            >
               ← Return to Service Status Overview
             </Link>
           </div>
@@ -364,17 +338,17 @@ export function IncidentArchiveClient({
               <Link
                 key={inc.id}
                 href={`/status/incidents/${inc.slug}`}
-                className="block rounded-[4px] border border-[#DCDCD5] bg-white p-6 hover:border-[#3156D8]"
+                className="block rounded-2xl border border-[#E4E7EC] bg-white p-6 hover:border-[#1746D1]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="marketing-font-display text-lg font-semibold text-[#161B22]">
+                  <h2 className="marketing-font-display text-lg font-semibold text-[#081B38]">
                     {inc.title}
                   </h2>
-                  <span className="font-mono text-xs text-[#3156D8]">
+                  <span className="font-mono text-xs text-[#1746D1]">
                     {inc.status} · {inc.severity}
                   </span>
                 </div>
-                <p className="mt-2 text-xs text-[#565D69]">{inc.publicSummary}</p>
+                <p className="mt-2 text-xs text-[#475467]">{inc.publicSummary}</p>
               </Link>
             ))}
           </div>
@@ -386,42 +360,34 @@ export function IncidentArchiveClient({
 
 export function IncidentDetailClient({ incident }: { incident: PublicIncidentSummary }) {
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-12">
-          <MarketingBreadcrumb
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Platform Status", href: "/status" },
-              { label: "Incidents", href: "/status/incidents" },
-              { label: incident.title },
-            ]}
-          />
-          <div className="mt-4 space-y-2">
-            <span className="font-mono text-xs font-semibold uppercase text-[#3156D8]">
-              {incident.status} · Detected {incident.detectedAt}
-            </span>
-            <h1 className="marketing-section-h2 text-[#161B22]">{incident.title}</h1>
-            <p className="max-w-3xl text-base text-[#565D69]">{incident.publicSummary}</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="marketing-container py-10 space-y-6">
-        <div className="rounded-[4px] border border-[#DCDCD5] bg-white p-6 space-y-4">
-          <h2 className="marketing-font-display text-base font-semibold text-[#161B22]">
+    <main id="main-content" className={s.page}>
+      <StartPanel
+        en={[incident.status, incident.title, "", incident.publicSummary]}
+        hi={[incident.status, incident.title, "", incident.publicSummary]}
+      >
+        <p>Detected {incident.detectedAt}</p>
+        <Link href="/status" className={s.link}>
+          Platform status
+        </Link>
+      </StartPanel>{" "}
+      <section className="marketing-container space-y-6 py-10">
+        <div className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-6">
+          <h2 className="marketing-font-display text-base font-semibold text-[#081B38]">
             Published Timeline Updates
           </h2>
           {incident.updates.map((upd) => (
-            <div key={upd.id} className="border-b border-[#DCDCD5] pb-3 last:border-b-0 text-xs">
-              <p className="font-mono font-semibold text-[#3156D8]">
+            <div key={upd.id} className="border-b border-[#E4E7EC] pb-3 text-xs last:border-b-0">
+              <p className="font-mono font-semibold text-[#1746D1]">
                 {upd.status} · {upd.createdAt}
               </p>
-              <p className="mt-1 text-[#161B22]">{upd.publicText}</p>
+              <p className="mt-1 text-[#081B38]">{upd.publicText}</p>
             </div>
           ))}
         </div>
-        <Link href="/status/incidents" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3156D8]">
+        <Link
+          href="/status/incidents"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1746D1]"
+        >
           <ArrowLeft className="size-3.5" /> Back to Incident Archive
         </Link>
       </section>

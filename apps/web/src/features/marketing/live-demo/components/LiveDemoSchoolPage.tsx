@@ -1,11 +1,13 @@
 "use client";
+import { StartPanel } from "../../public-pages/Editorial";
+import s from "../../public-pages/editorial.module.css";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, RotateCcw, Shield, ShieldCheck, ShieldOff } from "lucide-react";
+import { ArrowRight, RotateCcw, ShieldOff } from "lucide-react";
 import { cn } from "@arclivo/ui";
 import { useMarketingLocale } from "@/features/marketing/localization";
-import { MarketingBreadcrumb } from "@/features/marketing/shared/MarketingBreadcrumb";
+
 import { DEMO_ROLE_DEFINITIONS } from "../fixtures/demo-academy-fixtures";
 import {
   blockExternalSideEffectInDemo,
@@ -68,8 +70,7 @@ export function LiveDemoSchoolPage() {
   }, [session]);
 
   const activeRoleDef =
-    DEMO_ROLE_DEFINITIONS.find((r) => r.id === session.activeRole) ??
-    DEMO_ROLE_DEFINITIONS[0]!;
+    DEMO_ROLE_DEFINITIONS.find((r) => r.id === session.activeRole) ?? DEMO_ROLE_DEFINITIONS[0]!;
 
   function handleSelectRole(role: string) {
     const out = switchDemoRole(session, role);
@@ -90,77 +91,47 @@ export function LiveDemoSchoolPage() {
   }
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      {/* Architectural Header */}
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-10 lg:pt-12">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <MarketingBreadcrumb
-              items={[
-                { label: "Home", href: "/" },
-                { label: "Demo Overview", href: "/demo" },
-                { label: "Arclivo Demo Academy" },
-              ]}
-            />
-            <button
-              type="button"
-              onClick={handleResetSession}
-              className="cursor-pointer inline-flex items-center gap-1.5 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#161B22] hover:bg-[#161B22] hover:text-white"
-            >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              <span>{t("demoResetButton")}</span>
-            </button>
-          </div>
-
-          <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:items-end">
-            <div className="space-y-4 lg:col-span-8">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-                  {t("demoBadge")}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#BCE6CB] bg-[#ECFDF3] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#0F3B24]">
-                  <ShieldCheck className="size-3" aria-hidden="true" />
-                  Production DB Isolated · Browser Sandbox
-                </span>
-              </div>
-              <h1 className="marketing-hero-h1-compact text-[#161B22]">
-                {t("demoTitle")}
-              </h1>
-              <p className="max-w-3xl text-base leading-relaxed text-[#565D69]">
-                {t("demoSubtitle")}
-              </p>
-            </div>
-
-            <aside className="rounded-[4px] border border-[#DCDCD5] bg-[#FAF9F5] p-4 text-xs lg:col-span-4 space-y-2">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#161B22]">
-                Session Isolation Telemetry
-              </p>
-              <p className="font-mono text-[11px] text-[#565D69] break-all">
-                ID: {session.sessionId}
-              </p>
-              <p className="text-[#565D69]">
-                Institution: <strong>{session.schoolName}</strong> ({session.schoolCode})
-              </p>
-              <p className="flex items-center gap-1.5 text-[#0F3B24]">
-                <Shield className="size-3.5 shrink-0" aria-hidden="true" />
-                External emails, SMS, WhatsApp, payments &amp; APK builds disabled
-              </p>
-            </aside>
-          </div>
+    <main id="main-content" className={s.page}>
+      <StartPanel
+        en={[
+          "Interactive school",
+          "Arclivo",
+          "Demo Academy",
+          "Try a school role with sample records in your browser. Messages, payments and app builds are disabled.",
+        ]}
+        hi={[
+          "डेमो स्कूल",
+          "आर्कलिवो",
+          "डेमो अकादमी",
+          "उदाहरण के रिकॉर्ड के साथ अलग-अलग भूमिकाएँ आज़माएँ। संदेश और भुगतान बंद हैं।",
+        ]}
+      >
+        <div className={s.session}>
+          <strong>
+            {session.schoolName} · {session.schoolCode}
+          </strong>
+          <span>Session {session.sessionId}</span>
+          <button
+            type="button"
+            onClick={handleResetSession}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#161B22] hover:bg-[#161B22] hover:text-white"
+          >
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            <span>{t("demoResetButton")}</span>
+          </button>
         </div>
-      </section>
-
+      </StartPanel>{" "}
       {/* Role Selector Strip */}
       <section className="border-b border-[#DCDCD5] bg-[#FAF9F5]">
         <div className="marketing-container py-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#565D69]">
-              Choose One of 7 Scoped Roles (Super Admin Intentionally Excluded)
+            <p className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[#565D69] uppercase">
+              Choose a school role
             </p>
             <button
               type="button"
               onClick={() => handleSelectRole("SUPER_ADMIN")}
-              className="cursor-pointer inline-flex items-center gap-1 text-[11px] font-mono text-[#991B1B] underline-offset-4 hover:underline"
+              className="inline-flex cursor-pointer items-center gap-1 font-mono text-[11px] text-[#991B1B] underline-offset-4 hover:underline"
             >
               <ShieldOff className="size-3" aria-hidden="true" />
               Verify Super Admin Blocked
@@ -182,7 +153,7 @@ export function LiveDemoSchoolPage() {
                   aria-selected={selected}
                   onClick={() => handleSelectRole(roleDef.id)}
                   className={cn(
-                    "cursor-pointer flex flex-col justify-between rounded-[4px] border p-3.5 text-left transition-colors",
+                    "flex cursor-pointer flex-col justify-between rounded-[4px] border p-3.5 text-left transition-colors",
                     selected
                       ? "border-[#3156D8] bg-[#3156D8] text-white"
                       : "border-[#DCDCD5] bg-white text-[#161B22] hover:border-[#3156D8]",
@@ -194,18 +165,15 @@ export function LiveDemoSchoolPage() {
                     </span>
                     <span className="mt-1 block text-xs font-semibold">{roleDef.label}</span>
                   </div>
-                  <span className="mt-2 block text-[11px] opacity-80">
-                    {roleDef.personaName}
-                  </span>
+                  <span className="mt-2 block text-[11px] opacity-80">{roleDef.personaName}</span>
                 </button>
               );
             })}
           </div>
         </div>
       </section>
-
       {/* Active Role Workspace & Boundary Ledger */}
-      <section className="marketing-container py-8 lg:py-10 space-y-6">
+      <section className="marketing-container space-y-6 py-8 lg:py-10">
         {statusMessage ? (
           <div
             role="status"
@@ -228,10 +196,10 @@ export function LiveDemoSchoolPage() {
         ) : null}
 
         {/* Role Explanation Plate */}
-        <div className="rounded-[4px] border border-[#DCDCD5] bg-white p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1 max-w-3xl">
+        <div className="flex flex-col gap-4 rounded-[4px] border border-[#DCDCD5] bg-white p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-3xl space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs font-semibold uppercase text-[#3156D8]">
+              <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
                 Active Persona: {activeRoleDef.personaName} ({activeRoleDef.personaTitle})
               </span>
             </div>
@@ -302,11 +270,11 @@ export function LiveDemoSchoolPage() {
 
         {/* Sandbox Audit Log & Architecture Link */}
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="rounded-[4px] border border-[#DCDCD5] bg-white p-5 lg:col-span-8 space-y-3">
+          <div className="space-y-3 rounded-[4px] border border-[#DCDCD5] bg-white p-5 lg:col-span-8">
             <h3 className="marketing-font-display text-base font-semibold text-[#161B22]">
-              Isolated Visitor Session Audit Log
+              Your activity in this demo
             </h3>
-            <ul className="space-y-1.5 text-xs max-h-56 overflow-y-auto">
+            <ul className="max-h-56 space-y-1.5 overflow-y-auto text-xs">
               {session.actionLog.map((entry) => (
                 <li
                   key={entry.id}
@@ -331,15 +299,16 @@ export function LiveDemoSchoolPage() {
             </ul>
           </div>
 
-          <aside className="rounded-[4px] border border-[#2C3442] bg-[#161B22] p-5 text-white lg:col-span-4 space-y-4">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#FFCB70]">
+          <aside className="space-y-4 rounded-[4px] border border-[#2C3442] bg-[#161B22] p-5 text-white lg:col-span-4">
+            <p className="font-mono text-[10px] font-semibold tracking-wider text-[#FFCB70] uppercase">
               Continue Exploring
             </p>
             <h3 className="marketing-font-display text-lg font-semibold">
               Brand your own school website &amp; mobile preview
             </h3>
             <p className="text-xs leading-relaxed text-[#AEB6C1]">
-              Switch directly into Arclivo School Studio or follow our 10-chapter Guided Product Tour.
+              Switch directly into Arclivo School Studio or follow our 10-chapter Guided Product
+              Tour.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               <Link

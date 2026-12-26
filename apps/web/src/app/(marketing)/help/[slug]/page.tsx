@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublishedMarketingArticleBySlug } from "@/server/marketing/marketing-cms.service";
 import { sanitizeMarketingContent } from "@/server/marketing/marketing-schemas";
-import { helpDocumentationCatalog } from "@/features/marketing/help-center/help-catalog";
+import {
+  helpCategories,
+  helpDocumentationCatalog,
+} from "@/features/marketing/help-center/help-catalog";
+import { HelpCenterPage } from "@/features/marketing/help-center/HelpCenterPage";
 import {
   HelpArticlePage,
   type PublicHelpDetailView,
@@ -46,6 +50,15 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const matchedCat = helpCategories.find((c) => c.slug === slug);
+  if (matchedCat) {
+    return {
+      title: `${matchedCat.title} — Arclivo Help Center`,
+      description: `Browse help articles and workflows for ${matchedCat.title} inside Arclivo School Cloud.`,
+      alternates: { canonical: `/help/${matchedCat.slug}` },
+    };
+  }
+
   const guide = await resolveHelpGuide(slug);
   if (!guide) {
     return { title: "Guide Not Found — Arclivo Help Center" };
@@ -57,12 +70,24 @@ export async function generateMetadata({
   };
 }
 
-export default async function HelpDetailRoute({
+export default async function HelpSlugOrCategoryRoute({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+
+  const matchedCat = helpCategories.find((c) => c.slug === slug);
+  if (matchedCat) {
+    return (
+      <HelpCenterPage
+        articles={helpDocumentationCatalog}
+        categories={helpCategories}
+        initialCategory={matchedCat.slug}
+      />
+    );
+  }
+
   const guide = await resolveHelpGuide(slug);
   if (!guide) {
     notFound();

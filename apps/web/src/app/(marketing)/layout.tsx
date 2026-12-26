@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { DM_Sans, Instrument_Serif, Manrope, Noto_Sans_Devanagari } from "next/font/google";
+import { marketingFonts } from "@/features/marketing/styles/fonts";
+import { marketingColorVariables } from "@/features/marketing/brand/identity";
 import { cn } from "@arclivo/ui";
 import { MarketingLocaleProvider } from "@/features/marketing/localization";
 import { MarketingFooter } from "@/features/marketing/navigation/MarketingFooter";
@@ -32,35 +33,6 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/marketing/og/arclivo-connected-campus.png"] },
 };
 
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-marketing-display",
-  display: "swap",
-});
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  variable: "--font-marketing-serif",
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-marketing-sans",
-  display: "swap",
-});
-
-const notoDevanagari = Noto_Sans_Devanagari({
-  subsets: ["devanagari"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-marketing-devanagari",
-  display: "swap",
-});
-
 export default function MarketingLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
@@ -73,12 +45,10 @@ export default function MarketingLayout({
       <MarketingLocaleProvider>
         <MarketingMotionProvider>
           <div
+            style={marketingColorVariables}
             className={cn(
               "marketing-theme min-h-screen flex flex-col antialiased",
-              manrope.variable,
-              instrumentSerif.variable,
-              dmSans.variable,
-              notoDevanagari.variable,
+              marketingFonts,
             )}
           >
             <MarketingHeader />

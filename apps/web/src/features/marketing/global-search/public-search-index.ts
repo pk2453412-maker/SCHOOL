@@ -1,5 +1,6 @@
 import { websiteTemplateRegistry } from "@arclivo/website-builder";
 import { ACADEMY_TUTORIALS } from "@/features/marketing/academy/academy-catalog";
+import { blogArticlesCatalog } from "@/features/marketing/blog/blog-catalog";
 import { listPublishedChangelogEntries } from "@/features/marketing/changelog/changelog-registry";
 import type { MarketingFeatureStatus } from "@/features/marketing/config/marketing-config";
 import { listPublishedDocs } from "@/features/marketing/documentation/docs-catalog";
@@ -313,6 +314,116 @@ const STUDIO_AND_TOOLS_ENTRIES: readonly PublicSearchIndexItem[] = [
     keywords: ["faq", "questions", "answers", "प्रश्न"],
     status: "AVAILABLE",
   },
+  {
+    id: "company-careers",
+    category: "Company",
+    title: "Careers at ArclivoLabs — Areas of Work & Inquiries",
+    description:
+      "Engineering, Product Design, School Implementation, Customer Support, and partnership inquiry paths.",
+    href: "/careers",
+    keywords: ["careers", "jobs", "hiring", "work", "arclivolabs"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "company-support",
+    category: "Help",
+    title: "Customer Support Center & Role Assistance",
+    description:
+      "Help Center guides, product documentation, login help, and portal support paths by user role.",
+    href: "/customer-support",
+    keywords: ["support", "help", "assistance", "ticket", "login help"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "company-trust-center",
+    category: "Company",
+    title: "Security & Trust Center (/trust-center)",
+    description:
+      "PostgreSQL isolation, verified access controls, child safeguarding, and backup architecture.",
+    href: "/trust-center",
+    keywords: ["trust center", "security", "privacy", "safeguarding"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "company-updates",
+    category: "Changelog",
+    title: "Product Updates & Release History (/updates)",
+    description:
+      "Chronological verified improvements, bug fixes, and product announcements.",
+    href: "/updates",
+    keywords: ["updates", "changelog", "releases", "release notes"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "commercial-pricing",
+    category: "Products",
+    title: "Pricing Plans, Comparison & Licensing (/pricing)",
+    description:
+      "Compare school capabilities, student tiers, billing cadences, and optional services.",
+    href: "/pricing",
+    keywords: ["pricing", "plans", "subscription", "tiers", "cost", "quote"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "commercial-calculator",
+    category: "Tools",
+    title: "Interactive School Pricing Calculator (/pricing-calculator)",
+    description:
+      "Calculate plan totals or prepare a structured quotation scope for your campus.",
+    href: "/pricing-calculator",
+    keywords: ["pricing calculator", "calculator", "students", "branches", "quote", "estimate"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "commercial-book-demo",
+    category: "Company",
+    title: "Book a Guided School Demo (/book-demo)",
+    description:
+      "Schedule an institutional walkthrough tailored to your school modules and campuses.",
+    href: "/book-demo",
+    keywords: ["book demo", "walkthrough", "consultation", "schedule", "demo"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "commercial-request-quote",
+    category: "Company",
+    title: "Request a Formal School Quotation (/request-quote)",
+    description:
+      "4-step school proposal request for trustees, directors, principals, and multi-branch groups.",
+    href: "/request-quote",
+    keywords: ["request quote", "quotation", "proposal", "enterprise quote", "pricing"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "commercial-request-callback",
+    category: "Company",
+    title: "Request a School Callback (/request-callback)",
+    description:
+      "Lightweight phone follow-up request with your preferred time window.",
+    href: "/request-callback",
+    keywords: ["callback", "phone call", "call", "request callback"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "commercial-partners",
+    category: "Company",
+    title: "Become an Arclivo School Partner (/partners)",
+    description:
+      "Verified Sales Partner application, status tracking, and partner portal access.",
+    href: "/partners",
+    keywords: ["partner", "partners", "sales partner", "channel", "apply"],
+    status: "AVAILABLE",
+  },
+  {
+    id: "legal-policies",
+    category: "Company",
+    title: "Privacy, Terms, Refund, Cancellation & Cookie Policies",
+    description:
+      "Institutional data governance, child safeguarding, refund, cancellation, cookie, and acceptable use policies.",
+    href: "/privacy",
+    keywords: ["privacy", "terms", "refund", "cancellation", "cookie", "acceptable use", "legal"],
+    status: "AVAILABLE",
+  },
 ];
 
 export function buildPublicMarketingSearchIndex(): PublicSearchIndexItem[] {
@@ -327,6 +438,175 @@ export function buildPublicMarketingSearchIndex(): PublicSearchIndexItem[] {
       href: prod.route,
       keywords: [prod.displayName, prod.category, ...prod.supportedUseCases],
       status: prod.availability,
+    });
+  }
+
+  const dedicatedPhase2Routes: readonly {
+    id: string;
+    title: string;
+    description: string;
+    href: string;
+    keywords: readonly string[];
+    status?: MarketingFeatureStatus;
+  }[] = [
+    {
+      id: "p2-student-management",
+      title: "Student Information System — Student Profiles & Guardians",
+      description: "Student records, sibling mapping, verified guardian links, promotions, and documents.",
+      href: "/products/student-management",
+      keywords: ["students", "sis", "guardians", "promotions", "records"],
+    },
+    {
+      id: "p2-admissions",
+      title: "Admission Management — Enquiries to Enrolled Rolls",
+      description: "Enquiry intake, application dossiers, document checks, and enrolment progression.",
+      href: "/products/admissions",
+      keywords: ["admissions", "enquiries", "applications", "enrollment"],
+    },
+    {
+      id: "p2-timetable",
+      title: "Timetable Management — Class Schedules & Cover",
+      description: "Clash-free period timetables, subject load balance, and faculty substitutions.",
+      href: "/products/timetable",
+      keywords: ["timetable", "schedule", "periods", "substitutions"],
+    },
+    {
+      id: "p2-homework",
+      title: "Homework & Assignments — Classroom Submission Workflow",
+      description: "Create homework, distribute files, track due dates, and share teacher feedback.",
+      href: "/products/homework",
+      keywords: ["homework", "assignments", "worksheets", "submissions"],
+    },
+    {
+      id: "p2-library",
+      title: "Library Management — ISBN Catalogue & Circulation",
+      description: "Book catalogue, barcode issue and return, reservations, overdue tracking, and stock checks.",
+      href: "/products/library",
+      keywords: ["library", "books", "isbn", "barcode", "circulation"],
+    },
+    {
+      id: "p2-transport",
+      title: "Transport Management — Routes, Stops & Vehicles",
+      description: "School buses, stop timings, driver assignments, student transport rosters, and trip logs.",
+      href: "/products/transport",
+      keywords: ["transport", "bus", "routes", "stops", "drivers"],
+    },
+    {
+      id: "p2-hostel",
+      title: "Hostel Management — Rooms, Roll Call & Visitors",
+      description: "Residential blocks, bed allocation, warden attendance, and authorized gate passes.",
+      href: "/products/hostel",
+      keywords: ["hostel", "boarding", "rooms", "wardens", "gate pass"],
+    },
+    {
+      id: "p2-inventory",
+      title: "Inventory Management — Stock Ledgers & Assets",
+      description: "Non-negative stock tracking, purchase orders, department issuances, and asset registers.",
+      href: "/products/inventory",
+      keywords: ["inventory", "stock", "store", "purchase", "assets"],
+    },
+    {
+      id: "p2-communication",
+      title: "School Communication — Circulars & Parent Updates",
+      description: "School notices, circulars, in-app portals, and configurable SMTP/SMS/WhatsApp channels.",
+      href: "/products/communication",
+      keywords: ["communication", "notices", "circulars", "announcements", "parents"],
+    },
+    {
+      id: "p2-documents",
+      title: "ID Cards & Certificates — Print-Ready Documents",
+      description: "Student and employee photo ID cards, transfer certificates, and bonafide letters.",
+      href: "/products/documents",
+      keywords: ["id cards", "certificates", "tc", "transfer", "bonafide"],
+    },
+    {
+      id: "p2-multi-branch",
+      title: "Multi-Branch Management — Campus Group Governance",
+      description: "Manage sister school campuses with branch isolation and central trust visibility.",
+      href: "/products/multi-branch",
+      keywords: ["multi-branch", "branches", "campus", "trust", "group"],
+    },
+    {
+      id: "sol-owners",
+      title: "Solutions for School Owners & Trustees",
+      description: "Financial oversight, staffing accountability, and multi-campus reporting.",
+      href: "/solutions/school-owners",
+      keywords: ["owners", "trustees", "directors", "management"],
+    },
+    {
+      id: "sol-principals",
+      title: "Solutions for Principals & Vice Principals",
+      description: "Daily attendance overview, substitutions, exam moderation, and circular sign-off.",
+      href: "/solutions/principals",
+      keywords: ["principal", "vice principal", "academic head"],
+    },
+    {
+      id: "sol-administrators",
+      title: "Solutions for School Administrators",
+      description: "Admissions workflows, student records, certificates, and front-office operations.",
+      href: "/solutions/administrators",
+      keywords: ["administrators", "office", "clerk", "admissions desk"],
+    },
+    {
+      id: "sol-teachers",
+      title: "Solutions for Teachers",
+      description: "Homeroom registers, daily timetable, homework tasks, and unit marks entry.",
+      href: "/solutions/teachers",
+      keywords: ["teachers", "faculty", "educators"],
+    },
+    {
+      id: "sol-parents",
+      title: "Solutions for Parents & Guardians",
+      description: "Check child attendance, homework, report cards, notices, and fee receipts.",
+      href: "/solutions/parents",
+      keywords: ["parents", "guardians", "family"],
+    },
+    {
+      id: "sol-students",
+      title: "Solutions for Students",
+      description: "Daily timetable, homework uploads, study files, library loans, and results.",
+      href: "/solutions/students",
+      keywords: ["students", "learners"],
+    },
+    {
+      id: "sol-accountants",
+      title: "Solutions for School Accountants & Bursars",
+      description: "Fee schedules, concessions, daily counter reconciliation, and expense logs.",
+      href: "/solutions/accountants",
+      keywords: ["accountants", "bursar", "finance", "fees"],
+    },
+    {
+      id: "sol-multi-branch-schools",
+      title: "Solutions for Multi-Branch Schools",
+      description: "Central governance respecting branch websites, schedules, and ledgers.",
+      href: "/solutions/multi-branch-schools",
+      keywords: ["multi-branch schools", "school chains", "campuses"],
+    },
+    {
+      id: "sol-residential-schools",
+      title: "Solutions for Residential & Boarding Schools",
+      description: "Hostel allocations, evening roll call, visitor logs, and student welfare.",
+      href: "/solutions/residential-schools",
+      keywords: ["residential", "boarding", "hostel"],
+    },
+    {
+      id: "sol-operations",
+      title: "Solutions for School Operations Teams",
+      description: "Dedicated guides for librarians, receptionists, drivers, storekeepers, and exam cells.",
+      href: "/solutions/school-operations",
+      keywords: ["operations", "librarian", "receptionist", "driver", "warden", "inventory"],
+    },
+  ];
+
+  for (const item of dedicatedPhase2Routes) {
+    items.push({
+      id: item.id,
+      category: "Products",
+      title: item.title,
+      description: item.description,
+      href: item.href,
+      keywords: item.keywords,
+      status: item.status ?? "AVAILABLE",
     });
   }
 
@@ -434,6 +714,18 @@ export function buildPublicMarketingSearchIndex(): PublicSearchIndexItem[] {
       description: article.summary,
       href: `/resources/${article.slug}`,
       keywords: [article.categorySlug, article.subtitle, "resource", "guide"],
+      status: "AVAILABLE",
+    });
+  }
+
+  for (const post of blogArticlesCatalog) {
+    items.push({
+      id: `blog-${post.slug}`,
+      category: "Resources",
+      title: post.title,
+      description: post.summary,
+      href: `/blog/${post.slug}`,
+      keywords: [post.topicSlug, "blog", "guide", "school insights"],
       status: "AVAILABLE",
     });
   }

@@ -363,7 +363,7 @@ export function StudioMobilePreviews({
       </div>
 
       {/* Dual Device Stage */}
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-8 [overflow-wrap:anywhere] lg:grid-cols-2">
         {/* Android Signed APK Concept */}
         <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3">

@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { BookDemoPage } from "@/features/marketing/demo-booking/BookDemoPage";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Book a Consultation — Arclivo School Cloud",
   description:
@@ -13,7 +15,7 @@ export default function BookDemoRoute() {
   return (
     <Suspense
       fallback={
-        <div className="marketing-container py-16 text-sm text-[#565D69]">
+        <div className="marketing-container min-h-screen py-16 text-sm text-[#565D69]" role="status">
           Loading consultation form...
         </div>
       }

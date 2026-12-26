@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="160" viewBox="0 0 1440 160" fill="none" stroke="#52718e" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="tree">
+      <path d="M0 160V91m0 43-18-20m18 7 16-16"/>
+      <path d="M-3 147c-21 0-33-23-20-39-7-13 4-25 10-27 3-19 26-18 29 4 12 3 15 20 9 27 10 17-3 35-22 35"/>
+    </g>
+    <g id="poplar">
+      <path d="M0 160V80m-2 63C-33 140-6 36 0 36s33 104 2 107M0 124l-9-18m9 6 7-14"/>
+    </g>
+    <g id="bay">
+      <path d="M0 160V82h45v78M0 117h45M0 121h45M10 160v-22a12.5 12.5 0 0 1 25 0v22M9 108V91h10v17zm17 0V91h10v17z"/>
+    </g>
+    <g id="wing">
+      <path d="M504 82h163v-8H504zm8-8 22-15h133m-151 23v78"/>
+      <use href="#bay" x="525"/><use href="#bay" x="570"/><use href="#bay" x="615"/>
+      <use href="#poplar" x="477"/><use href="#tree" x="428"/>
+      <path d="M149 160v-36h35v36m0-51h69m-63 0V89h57v20m-45 51v-38h7v38m20 0v-38h7v38m-71-46V98h14v16m-22-16h31l-16-13zm75 62V92l34-22 34 22v68m-75-68h82m-56 68v-21a15 15 0 0 1 30 0v21m-34-49h38m-19-33v7"/>
+      <path d="M300 160v-43h42v43m-26-29h8v13h-8zM347 160v-11c-18-23 16-35 26-18 20-8 32 13 18 27M174 121h-26"/>
+      <use href="#tree" x="105"/><use href="#poplar" x="56"/>
+    </g>
+  </defs>
+  <circle cx="1100" cy="85" r="38" stroke="#c89f56"/>
+  <path d="M1048 95h82m-48 9h59" stroke="#c89f56"/>
+  <path d="M146 53h159m-139-1c5-14 19-17 31-13 8-31 52-30 58 2 7-5 19-2 22 10M852 42h118m-94-1c4-10 17-11 23-9 10-19 36-17 40 9M36 76H6m377 0h-65m893-1h80" stroke-opacity=".78"/>
+  <path d="M368 37q9-1 14 7 4-10 14-10m-69-9q7-1 12 5 3-9 11-9m927 18q6-1 12 7 3-8 11-9m-44 16q5-1 9 5 4-8 10-8" stroke="#a4b9ca"/>
+  <use href="#wing"/><use href="#wing" transform="translate(1440) scale(-1 1)"/>
+  <path d="M667 160V68l53-30 53 30v92M660 68l60-35 60 35M667 73h106m-106 5h106m-106 16h106M675 94v66m90 0V94m-81 66v-54h8v54m56 0v-54h8v54m-57 0v-31a21 21 0 0 1 42 0v31m-35 0v-31a14 14 0 0 1 28 0v31m-14 0v-30"/>
+  <path d="M720 33V6l27 7-27 8" stroke="#ffca62"/>
+  <circle cx="720" cy="57" r="10" stroke="#ffca62"/>
+  <path d="M720 51v6l5 2" stroke="#ffca62"/>
+  <path d="M0 159h1440"/>
+</svg>

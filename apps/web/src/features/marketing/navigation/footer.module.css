@@ -1,0 +1,186 @@
+.footer {
+  border-top: 1px solid var(--marketing-navy-border);
+}
+.mast,
+.actions,
+.login,
+.top,
+.bottom,
+.bottom nav {
+  display: flex;
+  align-items: center;
+}
+.mast {
+  justify-content: space-between;
+  padding-block: 38px;
+  border-bottom: 1px solid var(--marketing-navy-border);
+}
+.mast > a {
+  width: 174px;
+}
+.mast img {
+  width: 100%;
+}
+.actions {
+  gap: 26px;
+}
+.login {
+  min-height: 44px;
+  font-weight: 550;
+  font-size: 14px;
+  gap: 8px;
+}
+.top {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #ffffff66;
+  cursor: pointer;
+}
+.top:hover {
+  color: var(--marketing-gold);
+  border-color: currentColor;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1.1fr 1.1fr 1.1fr 1fr auto;
+  gap: clamp(18px, 3vw, 50px);
+  padding-block: 42px 18px;
+}
+.group h2 {
+  color: white;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 15px;
+}
+.group h2 button {
+  display: none;
+}
+.group ul {
+  padding: 0;
+  list-style: none;
+}
+.group a {
+  display: inline-block;
+  font-size: 14px;
+  color: var(--marketing-navy-muted);
+  line-height: 1.4;
+  padding-block: 6px;
+}
+.footer a:not(:global(.marketing-action)):hover {
+  color: var(--marketing-gold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.campus {
+  height: clamp(110px, 11vw, 190px);
+  background: url("/marketing/illustrations/school-skyline.svg") center bottom / auto 100% no-repeat;
+  border-bottom: 1px solid #41617d;
+}
+.bottom {
+  gap: 22px;
+  padding-block: 25px 32px;
+  color: var(--marketing-navy-muted);
+  justify-content: space-between;
+  font-size: 12px;
+}
+.bottom p {
+  flex: none;
+}
+.bottom nav {
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-right: 40px;
+}
+.bottom a {
+  padding-block: 6px;
+}
+@media (max-width: 1100px) {
+  .columns {
+    gap: 24px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .group a {
+    font-size: 13px;
+  }
+  .bottom {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 14px;
+  }
+}
+@media (max-width: 850px) {
+  .mast {
+    padding-block: 26px;
+  }
+  .mast > a {
+    width: 140px;
+  }
+  .columns {
+    display: block;
+    padding-block: 12px 24px;
+  }
+  .group {
+    border-bottom: 1px solid var(--marketing-navy-border);
+  }
+  .group h2 {
+    margin: 0;
+  }
+  .group h2 span,
+  .group ul[data-open="false"] {
+    display: none;
+  }
+  .group h2 button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    min-height: 58px;
+  }
+  .group h2 svg {
+    color: var(--marketing-gold);
+  }
+  .group ul {
+    padding-bottom: 16px;
+  }
+  .group a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .bottom nav {
+    margin: 0;
+    gap: 4px 18px;
+  }
+  .bottom {
+    padding-bottom: 42px;
+  }
+}
+@media (max-width: 560px) {
+  .mast {
+    position: relative;
+    flex-direction: column;
+    align-items: start;
+    gap: 21px;
+  }
+  .top {
+    position: absolute;
+    right: 0;
+    top: 25px;
+  }
+  .actions {
+    gap: 20px;
+    flex-direction: row-reverse;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+  }
+  .login {
+    font-size: 13px;
+  }
+  .campus {
+    height: 92px;
+  }
+}

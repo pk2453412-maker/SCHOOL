@@ -96,7 +96,7 @@ try {
       : Promise.resolve(null),
     prisma.role.findFirst({
       where: {
-        key: "PLATFORM_ADMIN",
+        key: "SUPER_ADMIN",
         context: "PLATFORM",
         schoolId: null,
         isSystem: true,
@@ -235,7 +235,7 @@ try {
           action: "BOOTSTRAPPED",
           actorPlatformMembershipId: membership.id,
           reason: "Local development testing admin bootstrap",
-          changes: { roleId: role.id, roleKey: "PLATFORM_ADMIN" },
+          changes: { roleId: role.id, roleKey: "SUPER_ADMIN" },
         },
       });
       await transaction.authorizationVersion.upsert({

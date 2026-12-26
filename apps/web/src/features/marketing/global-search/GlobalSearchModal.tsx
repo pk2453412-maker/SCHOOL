@@ -1,13 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { ArrowRight, Clock, Search, X } from "lucide-react";
-import { cn } from "@arclivo/ui";
+import { useModalFocus } from "../navigation/useModalFocus";
+import { marketingRoutes as r } from "../config/marketing-config";
+import styles from "./search.module.css";
 import { useMarketingLocale } from "@/features/marketing/localization";
-import { searchPublicMarketingIndex } from "./public-search-index";
+import { searchPublicMarketingIndex, type PublicSearchCategory } from "./public-search-index";
 
 const RECENT_SEARCHES_KEY = "arclivo.marketing.recentSearch.v1";
+
+const destinations = [
+  [r.studio, "School Studio", "स्कूल स्टूडियो"],
+  [r.demoSchool, "Try the demo school", "डेमो स्कूल खोलें"],
+  [r.toolsReadiness, "Check digital readiness", "डिजिटल तैयारी जाँचें"],
+  [r.toolsWebsiteAudit, "Check your school website", "स्कूल की वेबसाइट जाँचें"],
+  [r.compare, "Compare school systems", "स्कूल सॉफ़्टवेयर की तुलना करें"],
+  [r.tour, "Take a product tour", "प्रोडक्ट टूर देखें"],
+] as const;
+const categories: Record<PublicSearchCategory, string> = {
+  Products: "उत्पाद",
+  Features: "सुविधाएँ",
+  Documentation: "दस्तावेज़",
+  Academy: "अकादमी",
+  Changelog: "नए अपडेट",
+  Company: "कंपनी",
+  Tools: "टूल",
+  Templates: "टेम्पलेट",
+  Help: "सहायता",
+  Resources: "संसाधन",
+};
 
 function HighlightMatches({ text, query }: { text: string; query: string }) {
   const cleanQuery = query.trim();
@@ -18,9 +41,7 @@ function HighlightMatches({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((part, idx) =>
         part.toLowerCase() === cleanQuery.toLowerCase() ? (
-          <mark key={idx} className="rounded-[2px] bg-[#FFCB70]/60 px-0.5 text-[#161B22]">
-            {part}
-          </mark>
+          <mark key={idx}>{part}</mark>
         ) : (
           <span key={idx}>{part}</span>
         ),
@@ -29,13 +50,7 @@ function HighlightMatches({ text, query }: { text: string; query: string }) {
   );
 }
 
-export function GlobalSearchModal({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function GlobalSearchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { locale, t } = useMarketingLocale();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -57,11 +72,8 @@ export function GlobalSearchModal({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
-    return () => window.clearTimeout(timer);
-  }, [open]);
+  useModalFocus(containerRef, open, onClose);
+  const hi = locale === "hi";
 
   const searchOut = useMemo(() => searchPublicMarketingIndex(query), [query]);
 
@@ -77,220 +89,154 @@ export function GlobalSearchModal({
     }
   }
 
-  function navigateToResult(href: string) {
-    commitRecentQuery(query);
-    onClose();
-    const link = containerRef.current?.querySelector(`a[href="${CSS.escape(href)}"]`);
-    if (link instanceof HTMLAnchorElement) {
-      link.click();
-    } else if (typeof window !== "undefined") {
-      window.location.assign(href);
+  function handleKey(event: KeyboardEvent<HTMLInputElement>) {
+    const count = searchOut.totalCount;
+    if (!count || event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      document.getElementById("public-result-" + activeIndex)?.click();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = (activeIndex + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
+      setActiveIndex(next);
+      document.getElementById("public-result-" + next)?.scrollIntoView?.({ block: "nearest" });
     }
   }
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key === "ArrowDown" && searchOut.flatItems.length > 0) {
-        event.preventDefault();
-        setActiveIndex((prev) => (prev + 1) % searchOut.flatItems.length);
-        return;
-      }
-      if (event.key === "ArrowUp" && searchOut.flatItems.length > 0) {
-        event.preventDefault();
-        setActiveIndex((prev) =>
-          (prev - 1 + searchOut.flatItems.length) % searchOut.flatItems.length,
-        );
-        return;
-      }
-      if (event.key === "Enter" && searchOut.flatItems.length > 0) {
-        const target = searchOut.flatItems[activeIndex];
-        if (target) {
-          event.preventDefault();
-          navigateToResult(target.href);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, searchOut.flatItems, activeIndex]);
+  function updateQuery(value: string) {
+    setQuery(value);
+    setActiveIndex(0);
+    inputRef.current?.focus();
+  }
 
   if (!open) return null;
-
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("searchModalTitle")}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#161B22]/55 px-4 pt-16 sm:pt-24 backdrop-blur-[2px]"
+      className={styles.overlay}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div
-        ref={containerRef}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl overflow-hidden rounded-[6px] border border-[#161B22] bg-[#FFFFFF] shadow-2xl"
-      >
-        {/* Search Input Header */}
-        <div className="flex items-center gap-3 border-b border-[#DCDCD5] px-4 py-3.5">
-          <Search className="size-4 shrink-0 text-[#3156D8]" aria-hidden="true" />
+      <div className={styles.panel} ref={containerRef}>
+        <div className={styles.bar}>
+          <Search size={21} aria-hidden />
           <input
             ref={inputRef}
+            data-initial-focus
             type="search"
             aria-label={t("searchModalTitle")}
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIndex(0);
-            }}
-            placeholder={t("searchPlaceholder")}
-            className="flex-1 bg-transparent text-sm text-[#161B22] outline-none placeholder:text-[#565D69]"
+            onKeyDown={handleKey}
+            onChange={(e) => updateQuery(e.target.value)}
+            aria-controls={searchOut.totalCount ? "public-results" : undefined}
+            aria-activedescendant={
+              searchOut.totalCount ? "public-result-" + activeIndex : undefined
+            }
+            placeholder={hi ? "आर्कलिवो में खोजें" : "Search Arclivo"}
           />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setActiveIndex(0);
-              }}
-              className="cursor-pointer rounded-[2px] border border-[#DCDCD5] px-2 py-0.5 text-[11px] font-medium text-[#565D69] hover:text-[#161B22]"
-            >
-              Clear
+          {query && (
+            <button type="button" onClick={() => updateQuery("")}>
+              {hi ? "हटाएँ" : "Clear"}
             </button>
-          ) : null}
+          )}
           <button
             type="button"
+            aria-label={hi ? "खोज बंद करें" : "Close search dialog"}
             onClick={onClose}
-            aria-label="Close search dialog"
-            className="cursor-pointer rounded-[3px] p-1 text-[#565D69] hover:text-[#161B22]"
           >
-            <X className="size-4" aria-hidden="true" />
+            <X size={20} aria-hidden />
           </button>
         </div>
-
-        {/* Results or Recent Searches */}
-        <div className="max-h-[65vh] overflow-y-auto p-4 space-y-5">
+        <div
+          className={styles.body}
+          key={query}
+          role={searchOut.totalCount ? "listbox" : undefined}
+          aria-label={searchOut.totalCount ? (hi ? "खोज के नतीजे" : "Search results") : undefined}
+          id="public-results"
+        >
           {!query.trim() ? (
-            <div className="space-y-4">
-              {recentQueries.length > 0 ? (
-                <div className="space-y-2">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#565D69]">
-                    Recent Searches
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
+            <>
+              {recentQueries.length > 0 && (
+                <>
+                  <h3>{hi ? "हाल की खोज" : "Recent searches"}</h3>
+                  <div className={styles.recent}>
                     {recentQueries.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setQuery(item)}
-                        className="cursor-pointer inline-flex items-center gap-1.5 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-2.5 py-1 text-xs text-[#161B22] hover:border-[#3156D8]"
-                      >
-                        <Clock className="size-3 text-[#565D69]" aria-hidden="true" />
-                        <span>{item}</span>
+                      <button type="button" key={item} onClick={() => updateQuery(item)}>
+                        <Clock size={15} aria-hidden />
+                        {item}
                       </button>
                     ))}
                   </div>
-                </div>
-              ) : null}
-
-              <div className="space-y-2">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#3156D8]">
-                  Popular Public Destinations
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {[
-                    { label: "School Studio (/studio)", href: "/studio" },
-                    { label: "Arclivo Demo Academy (/demo/school)", href: "/demo/school" },
-                    { label: "Digital Readiness Audit (/tools/readiness)", href: "/tools/readiness" },
-                    { label: "Website Hygiene Audit (/tools/website-audit)", href: "/tools/website-audit" },
-                    { label: "Compare Campus Systems (/compare)", href: "/compare" },
-                    { label: "10-Chapter Tour (/tour)", href: "/tour" },
-                  ].map((dest) => (
-                    <Link
-                      key={dest.href}
-                      href={dest.href}
-                      onClick={() => onClose()}
-                      className="cursor-pointer flex items-center justify-between rounded-[3px] border border-[#DCDCD5] bg-[#FAF9F5] px-3 py-2 text-left text-xs font-medium text-[#161B22] hover:border-[#3156D8]"
-                    >
-                      <span>{dest.label}</span>
-                      <ArrowRight className="size-3.5 text-[#3156D8]" aria-hidden="true" />
-                    </Link>
-                  ))}
-                </div>
+                </>
+              )}
+              <h3>{hi ? "सीधे यहाँ जाएँ" : "Quick links"}</h3>
+              <div className={styles.links}>
+                {destinations.map(([href, en, hindi]) => (
+                  <Link key={href} href={href} prefetch={false} onClick={onClose}>
+                    {hi ? hindi : en}
+                    <ArrowRight size={16} aria-hidden />
+                  </Link>
+                ))}
               </div>
-            </div>
-          ) : searchOut.totalCount === 0 ? (
-            <div className="py-8 text-center space-y-2">
-              <p className="text-sm font-semibold text-[#161B22]">
-                No approved public matches found for “{searchOut.query}”
-              </p>
-              <p className="text-xs text-[#565D69]">
-                Try searching for attendance, fees, website templates, School Studio, readiness, or Hindi terms like शुल्क / वेबसाइट.
-              </p>
-            </div>
+            </>
+          ) : !searchOut.totalCount ? (
+            <p role="status">
+              {hi
+                ? "कोई नतीजा नहीं मिला। कोई दूसरा शब्द खोजें।"
+                : "No matches. Try a topic like attendance or fees."}
+            </p>
           ) : (
-            <div className="space-y-5">
-              {searchOut.groups.map((group) => (
-                <div key={group.category} className="space-y-2">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#3156D8]">
-                    {group.category}
-                  </p>
-                  <ul className="space-y-1.5" role="listbox" aria-label={`${group.category} results`}>
-                    {group.items.map((item) => {
-                      const flatIdx = searchOut.flatItems.findIndex((f) => f.id === item.id);
-                      const isSelected = flatIdx === activeIndex;
-                      const displayTitle =
-                        locale === "hi" && item.titleHi ? item.titleHi : item.title;
-
-                      return (
-                        <li key={item.id}>
-                          <Link
-                            href={item.href}
-                            role="option"
-                            aria-selected={isSelected}
-                            onMouseEnter={() => setActiveIndex(flatIdx)}
-                            onClick={() => {
-                              commitRecentQuery(query);
-                              onClose();
-                            }}
-                            className={cn(
-                              "cursor-pointer flex w-full items-start justify-between gap-3 rounded-[3px] border p-2.5 text-left transition-colors",
-                              isSelected
-                                ? "border-[#3156D8] bg-[#F5F7FF]"
-                                : "border-transparent bg-[#FAF9F5] hover:border-[#DCDCD5]",
-                            )}
-                          >
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-[#161B22]">
-                                <HighlightMatches text={displayTitle} query={query} />
-                              </p>
-                              <p className="mt-0.5 line-clamp-1 text-[11px] text-[#565D69]">
-                                <HighlightMatches text={item.description} query={query} />
-                              </p>
-                            </div>
-                            <span className="shrink-0 font-mono text-[10px] text-[#565D69]">
-                              {item.href}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            searchOut.groups.map((group) => (
+              <section
+                key={group.category}
+                role="group"
+                aria-label={hi ? categories[group.category] : group.category}
+              >
+                <h3>{hi ? categories[group.category] : group.category}</h3>
+                <ul role="presentation">
+                  {group.items.map((item) => {
+                    const index = searchOut.flatItems.indexOf(item);
+                    return (
+                      <li role="presentation" key={item.id}>
+                        <Link
+                          href={item.href}
+                          prefetch={false}
+                          role="option"
+                          id={"public-result-" + index}
+                          aria-selected={activeIndex === index}
+                          onFocus={() => setActiveIndex(index)}
+                          onMouseMove={() => setActiveIndex(index)}
+                          onClick={() => {
+                            commitRecentQuery(query);
+                            onClose();
+                          }}
+                        >
+                          <span>
+                            <strong>
+                              <HighlightMatches
+                                text={hi && item.titleHi ? item.titleHi : item.title}
+                                query={query}
+                              />
+                            </strong>
+                            <small>
+                              <HighlightMatches text={item.description} query={query} />
+                            </small>
+                          </span>
+                          <ArrowRight size={16} aria-hidden />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
           )}
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCDCD5] bg-[#FAF9F5] px-4 py-2 text-[11px] text-[#565D69]">
-          <span>Navigate: ↑ ↓ · Open: Enter · Close: Esc</span>
-          <span className="font-mono">Public Index Only · Draft &amp; Private Routes Excluded</span>
+        <div className={styles.hint}>
+          {hi ? "↑ ↓ चुनें　 Enter खोलें　 Esc बंद करें" : "↑ ↓ Select　 Enter Open　 Esc Close"}
         </div>
       </div>
     </div>

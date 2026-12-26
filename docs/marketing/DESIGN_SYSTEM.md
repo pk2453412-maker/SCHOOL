@@ -1,15 +1,21 @@
-# Marketing Design System (Phase 1)
+# Public website design system
 
-## Scoping & Isolation Guarantee
+## Scope
 
-The marketing visual language is scoped strictly to `.marketing-theme` inside [`marketing.css`](../../apps/web/src/features/marketing/styles/marketing.css) and mounted exclusively inside [`(marketing)/layout.tsx`](../../apps/web/src/app/(marketing)/layout.tsx).
+[Marketing layout](../../apps/web/src/app/%28marketing%29/layout.tsx) and [public status shell](../../apps/web/src/features/marketing/platform-status/PublicStatusMarketingShell.tsx) apply the same font variables and palette to `.marketing-theme`. All shared styles live under that selector. Keep portal, login, mobile and school website styles independent.
 
-- Existing `.erp-theme` variables inside `packages/ui/src/styles/tokens.css` remain completely unmodified.
-- Multi-tenant school websites rendered under `apps/web/src/app/(sites)/sites/[schoolSlug]` continue compiling per-school theme tokens independently.
-- Even when `.dark` is toggled on `<html>` during prior portal visits, `.dark .marketing-theme` enforces consistent warm editorial daylight grounding with deliberate dark editorial sections (`#161B22`) reserved specifically for Section 03 (School-Day Story), Section 13's provisioning card, and the Enterprise Footer.
+Use [Brand identity](BRAND_IDENTITY.md), [Colour](COLOR_SYSTEM.md) and [Typography](TYPOGRAPHY_SYSTEM.md) together. The public Brand & Media Center at `/brand` shows the working system in English and Hindi.
 
-## Architectural Primitives
+## Building a section
 
-- `.marketing-container`: Editorial container capped at `1440px` (`padding-inline: clamp(1.25rem, 3.5vw, 3.5rem)`).
-- `.marketing-blueprint-grid`: Subtle `32px × 32px` technical drafting hairline grid applied to the Campus Hero and Platform Infrastructure sections.
-- Flat, tactile planes delimited by `#DCDCD5` hairline rules rather than heavy drop shadows, neon accents, or pervasive glassmorphism.
+- Wrap public sections in `.marketing-container` for a maximum width of 88rem and responsive gutters. Use `.marketing-section` for vertical spacing and `.marketing-reading-measure` for long text.
+- Use spacing variables `--marketing-space-1` through `--marketing-space-7` for 4, 8, 12, 16, 24, 32 and 48px at the default text size.
+- Combine `.marketing-eyebrow` and `.marketing-kicker` for a small label with a gold rule. Keep the rule away from long passages.
+- Use `.marketing-inverse` for navy backgrounds, `.marketing-surface-card` for a bordered surface and `.marketing-plate` for raised previews. The three corner radii are 6, 10 and 16px.
+- Use `.marketing-action` on links or buttons. Choose `data-variant="gold"` for a prominent action or `data-variant="outline"` for a supporting action. Use `data-size="small"` in compact spaces.
+- Use `.marketing-field` on form controls, pair each with a visible label, and connect errors with `aria-invalid` and `aria-describedby`.
+- Keep keyboard focus visible against the current background. Honour reduced motion. Validate new content at phone, tablet and desktop widths.
+
+## Checks
+
+Run `pnpm exec vitest run apps/web/src/features/marketing/tests`. Verify that each SVG matches its preview, the text guide downloads, a copied colour has the correct value, and changing language preserves readability.

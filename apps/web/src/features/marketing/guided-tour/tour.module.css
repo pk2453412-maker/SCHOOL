@@ -1,0 +1,288 @@
+.tour {
+  background: var(--marketing-ivory);
+  min-height: 100vh;
+}
+.tour[data-expanded="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tour button {
+  cursor: pointer;
+}
+.intro {
+  background: white;
+  border-bottom: 1px solid var(--marketing-border);
+}
+.top {
+  padding-block: 24px 32px;
+}
+.tools,
+.tools a,
+.tools button,
+.head,
+.counter,
+.controls,
+.controls button,
+.controls a,
+.links,
+.body li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tools a,
+.tools button {
+  gap: 7px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 540;
+}
+.tools {
+  gap: 18px;
+  border-bottom: 1px solid var(--marketing-border);
+  padding-bottom: 14px;
+}
+.tools a {
+  margin-right: auto;
+}
+.tools :is(a, button):hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.head,
+.counter,
+.controls {
+  justify-content: space-between;
+}
+.head {
+  margin: 26px 0;
+  gap: 22px;
+}
+.head h1 {
+  font-size: clamp(38px, 4vw, 62px);
+  max-width: 30ch;
+}
+.head p,
+.body > p,
+.body details,
+.body ul {
+  line-height: 1.6;
+  color: #40566a;
+  margin-top: 12px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 26% 1fr;
+  gap: clamp(24px, 4vw, 64px);
+  padding-block: 44px 90px;
+}
+.layout aside,
+.layout article {
+  min-width: 0;
+}
+.layout aside {
+  align-self: start;
+  position: sticky;
+  top: 98px;
+}
+.counter {
+  font-weight: 600;
+  font-size: 14px;
+}
+.progress {
+  height: 3px;
+  margin: 14px 0 20px;
+  background: #e0e2e4;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  background: #edac2e;
+}
+.layout nav button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  min-height: 46px;
+  width: 100%;
+  border-bottom: 1px solid var(--marketing-border);
+  padding: 12px;
+  text-align: left;
+}
+.layout nav small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #617384;
+}
+.layout nav button:hover {
+  background: #fff;
+}
+.layout nav [aria-current="step"] {
+  background: #ffe4aa;
+  color: var(--marketing-navy);
+  font-weight: 620;
+  border-radius: 6px;
+  border-color: transparent;
+}
+.layout article {
+  border: 1px solid var(--marketing-border);
+  background: white;
+  border-radius: 15px;
+  overflow: hidden;
+  scroll-margin-top: 100px;
+}
+.banner {
+  position: relative;
+  isolation: isolate;
+  background: var(--marketing-navy);
+  display: flex;
+  align-items: center;
+  min-height: 212px;
+  padding: clamp(24px, 3vw, 44px);
+}
+.banner .cover {
+  position: absolute;
+  inset: 0 0 0 40%;
+  z-index: -1;
+  border-radius: 0;
+}
+.cover:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--marketing-navy), #0b2340b3 34%, transparent);
+}
+.banner h2 {
+  font-size: clamp(28px, 2.8vw, 46px);
+  color: white;
+  max-width: 22ch;
+  margin-top: 15px;
+}
+.controls {
+  border-bottom: 1px solid var(--marketing-border);
+  padding: 10px 4%;
+}
+.controls button,
+.controls a {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 580;
+}
+.controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.controls button:enabled:hover {
+  color: #2a4f8e;
+}
+.body {
+  padding: clamp(18px, 3vw, 44px);
+}
+.body [role="tablist"] {
+  margin-bottom: 22px;
+}
+.body > h3 {
+  font-family: var(--marketing-editorial);
+  font-size: 30px;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  margin-top: 32px;
+}
+.body details {
+  padding-block: 16px;
+  margin: 20px 0;
+  border-block: 1px solid var(--marketing-border);
+}
+.body summary {
+  font-weight: 600;
+  color: var(--marketing-navy);
+  cursor: pointer;
+}
+.body details p {
+  margin-top: 12px;
+}
+.body li {
+  flex-wrap: nowrap;
+  align-items: start;
+  margin-top: 10px;
+}
+.body li svg {
+  flex: none;
+  margin-top: 4px;
+}
+.links {
+  gap: 15px 28px;
+}
+@media (max-width: 940px) {
+  .layout {
+    display: block;
+    padding-block: 26px 54px;
+  }
+  .layout aside {
+    position: static;
+  }
+  .layout nav {
+    display: flex;
+    overflow: auto;
+    margin-bottom: 18px;
+  }
+  .layout nav button {
+    white-space: nowrap;
+    width: auto;
+    gap: 7px;
+  }
+  .progress {
+    margin: 8px 0;
+  }
+}
+@media (max-width: 640px) {
+  .top {
+    padding-block: 12px 20px;
+  }
+  .tools {
+    gap: 6px 14px;
+    padding-bottom: 7px;
+  }
+  .tools button,
+  .tools a,
+  .controls button,
+  .controls a {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .head {
+    margin: 18px 0;
+  }
+  .head h1 {
+    font-size: 36px;
+  }
+  .head p {
+    font-size: 15px;
+  }
+  .head a {
+    display: none;
+  }
+  .banner {
+    padding: 20px;
+    min-height: 170px;
+  }
+  .banner .cover {
+    left: 22%;
+    opacity: 0.55;
+  }
+  .body {
+    padding: 14px;
+  }
+  .body [role="tablist"] button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .controls {
+    gap: 6px;
+  }
+}

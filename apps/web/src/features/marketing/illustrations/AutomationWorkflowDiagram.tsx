@@ -3,12 +3,12 @@ import type { ConceptualAutomationFlow } from "../content/roles-automation-data"
 
 export function AutomationWorkflowDiagram({ flow }: { flow: ConceptualAutomationFlow }) {
   return (
-    <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3.5">
-        <span className="font-mono text-[11px] font-semibold tracking-[0.1em] text-[#3156D8] uppercase">
+    <div className="rounded-[4px] border border-[#E4E7EC] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3.5">
+        <span className="font-mono text-[11px] font-semibold tracking-[0.1em] text-[#1746D1] uppercase">
           {flow.triggerLabel}
         </span>
-        <span className="rounded-[2px] border border-[#DCDCD5] bg-[#F5F3EE] px-2.5 py-0.5 text-[11px] font-medium text-[#565D69]">
+        <span className="rounded-[2px] border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-medium text-[#475467]">
           Conceptual Architecture Diagram
         </span>
       </div>
@@ -21,15 +21,15 @@ export function AutomationWorkflowDiagram({ flow }: { flow: ConceptualAutomation
               key={step.stage}
               className={`relative flex flex-col justify-between rounded-[3px] border p-4 ${
                 isFinal
-                  ? "border-[#161B22] bg-[#161B22] text-white"
-                  : "border-[#DCDCD5] bg-[#F9F8F4] text-[#161B22]"
+                  ? "border-[#081B38] bg-[#081B38] text-white"
+                  : "border-[#E4E7EC] bg-[#F8FAFC] text-[#081B38]"
               }`}
             >
               <div>
                 <div className="mb-2.5 flex items-center justify-between">
                   <span
                     className={`font-mono text-[11px] font-semibold ${
-                      isFinal ? "text-[#BCE6CB]" : "text-[#3156D8]"
+                      isFinal ? "text-[#BCE6CB]" : "text-[#1746D1]"
                     }`}
                   >
                     {step.stage}
@@ -37,7 +37,7 @@ export function AutomationWorkflowDiagram({ flow }: { flow: ConceptualAutomation
                   {index < flow.steps.length - 1 ? (
                     <ArrowRight
                       aria-hidden="true"
-                      className="hidden md:block size-3.5 text-[#565D69]"
+                      className="hidden md:block size-3.5 text-[#475467]"
                     />
                   ) : (
                     <CheckCircle2 aria-hidden="true" className="size-3.5 text-[#BCE6CB]" />
@@ -45,14 +45,14 @@ export function AutomationWorkflowDiagram({ flow }: { flow: ConceptualAutomation
                 </div>
                 <p
                   className={`marketing-font-display text-sm font-semibold ${
-                    isFinal ? "text-white" : "text-[#161B22]"
+                    isFinal ? "text-white" : "text-[#081B38]"
                   }`}
                 >
                   {step.label}
                 </p>
                 <p
                   className={`mt-1.5 text-xs leading-relaxed ${
-                    isFinal ? "text-[#AEB6C1]" : "text-[#565D69]"
+                    isFinal ? "text-[#B6C5DC]" : "text-[#475467]"
                   }`}
                 >
                   {step.detail}
@@ -61,14 +61,14 @@ export function AutomationWorkflowDiagram({ flow }: { flow: ConceptualAutomation
 
               <div
                 className={`mt-4 h-1 w-full overflow-hidden rounded-full ${
-                  isFinal ? "bg-white/20" : "bg-[#DCDCD5]"
+                  isFinal ? "bg-white/20" : "bg-[#E4E7EC]"
                 }`}
               >
                 <div
                   className="h-full"
                   style={{
                     width: `${25 * (index + 1)}%`,
-                    backgroundColor: isFinal ? "#BCE6CB" : "#3156D8",
+                    backgroundColor: isFinal ? "#BCE6CB" : "#1746D1",
                   }}
                 />
               </div>
@@ -77,7 +77,7 @@ export function AutomationWorkflowDiagram({ flow }: { flow: ConceptualAutomation
         })}
       </div>
 
-      <p className="mt-4 text-xs text-[#565D69]">{flow.disclaimer}</p>
+      <p className="mt-4 text-xs text-[#475467]">{flow.disclaimer}</p>
     </div>
   );
 }

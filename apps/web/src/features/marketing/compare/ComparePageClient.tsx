@@ -1,4 +1,6 @@
 "use client";
+import { StartPanel } from "../public-pages/Editorial";
+import s from "../public-pages/editorial.module.css";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -6,17 +8,10 @@ import { ChevronDown, Search } from "lucide-react";
 import { cn } from "@arclivo/ui";
 import type { PublicPlanCatalogResult } from "@/server/marketing/public-plans.service";
 import { useMarketingLocale } from "@/features/marketing/localization";
-import { MarketingBreadcrumb } from "@/features/marketing/shared/MarketingBreadcrumb";
-import {
-  COMPARE_CATEGORIES,
-  COMPARE_ROWS,
-  type CompareCapabilityState,
-} from "./compare-data";
 
-const STATE_BADGE_MAP: Record<
-  CompareCapabilityState,
-  { label: string; badgeClass: string }
-> = {
+import { COMPARE_CATEGORIES, COMPARE_ROWS, type CompareCapabilityState } from "./compare-data";
+
+const STATE_BADGE_MAP: Record<CompareCapabilityState, { label: string; badgeClass: string }> = {
   AVAILABLE: {
     label: "Available",
     badgeClass: "border-[#BCE6CB] bg-[#ECFDF3] text-[#0F3B24]",
@@ -40,7 +35,7 @@ const STATE_BADGE_MAP: Record<
 };
 
 export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResult }) {
-  const { pick, t } = useMarketingLocale();
+  const { pick } = useMarketingLocale();
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [diffOnly, setDiffOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,7 +58,8 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
         if (allSame) return false;
       }
       if (q) {
-        const hay = `${row.feature.en} ${row.feature.hi} ${row.explanation.en} ${row.category}`.toLowerCase();
+        const hay =
+          `${row.feature.en} ${row.feature.hi} ${row.explanation.en} ${row.category}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -82,64 +78,57 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
         >
           {meta.label}
         </span>
-        <p className="text-xs text-[#565D69] leading-snug">{note}</p>
+        <p className="text-xs leading-snug text-[#565D69]">{note}</p>
       </div>
     );
   }
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-10 lg:pt-12">
-          <MarketingBreadcrumb items={[{ label: "Home", href: "/" }, { label: "Compare" }]} />
-
-          <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:items-end">
-            <div className="space-y-3 lg:col-span-8">
-              <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-                {t("compareBadge")}
-              </span>
-              <h1 className="marketing-hero-h1-compact text-[#161B22]">{t("compareTitle")}</h1>
-              <p className="max-w-3xl text-base leading-relaxed text-[#565D69]">
-                {pick({
-                  en: "Evaluate manual registers, disconnected point utilities, Arclivo Connected Campus, and published platform plans with transparent Available, Preview, Unavailable, and N/A states.",
-                  hi: "मैन्युअल रजिस्टर, बिखरे सॉफ्टवेयर और आर्कलिवो संयुक्त परिसर की पारदर्शी तुलना करें।",
-                })}
-              </p>
-            </div>
-
-            <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FAF9F5] p-4 text-xs lg:col-span-4 space-y-2">
-              <p className="font-mono text-[10px] font-semibold uppercase text-[#3156D8]">
-                Approved Subscription Catalog Status
-              </p>
-              {catalog.approvedCatalogAvailable && catalog.plans.length > 0 ? (
-                <label className="block">
-                  <span className="font-medium text-[#161B22]">Inspect Published Plan Column</span>
-                  <select
-                    value={selectedPlanCode}
-                    onChange={(e) => setSelectedPlanCode(e.target.value)}
-                    className="mt-1 w-full rounded-[3px] border border-[#DCDCD5] bg-white px-2.5 py-1.5 text-xs"
-                  >
-                    {catalog.plans.map((p) => (
-                      <option key={p.planId} value={p.code}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <p className="text-[#565D69]">
-                  Commercial public plans are pending tariff publication; comparison highlights institutional module mapping truthfully without inventing commercial quotes.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="marketing-container py-10 lg:py-14 space-y-6">
+    <main id="main-content" className={s.page}>
+      <StartPanel
+        en={[
+          "Compare features",
+          "From paper registers",
+          "to one system.",
+          "Compare everyday tasks across paper records, separate apps and Arclivo. Filter by department or show just the differences.",
+        ]}
+        hi={[
+          "तुलना",
+          "काग़ज़ के रजिस्टर से",
+          "एक ही सिस्टम तक।",
+          "रजिस्टर, अलग-अलग ऐप और आर्कलिवो में रोज़ के कामों की तुलना करें।",
+        ]}
+      >
+        {" "}
+        {catalog.approvedCatalogAvailable && catalog.plans.length > 0 ? (
+          <label className="block">
+            <span className="font-medium text-[#161B22]">Compare a published plan</span>
+            <select
+              value={selectedPlanCode}
+              onChange={(e) => setSelectedPlanCode(e.target.value)}
+              className="mt-1 w-full rounded-[3px] border border-[#DCDCD5] bg-white px-2.5 py-1.5 text-xs"
+            >
+              {catalog.plans.map((p) => (
+                <option key={p.planId} value={p.code}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="text-[#565D69]">
+            Pricing is by quote. You can still compare features across the three options.
+          </p>
+        )}
+      </StartPanel>{" "}
+      <section className="marketing-container space-y-6 py-10 lg:py-14">
         {/* Interactive Comparison Controls */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-4">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter comparison categories">
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Filter comparison categories"
+          >
             <button
               type="button"
               onClick={() => setSelectedCategory("ALL")}
@@ -169,9 +158,12 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto">
             <label className="relative flex-1 sm:w-56">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-[#565D69]" aria-hidden="true" />
+              <Search
+                className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-[#565D69]"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 aria-label="Search comparison capabilities"
@@ -195,17 +187,17 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
         </div>
 
         {/* Desktop Architectural Matrix */}
-        <div className="hidden md:block overflow-x-auto rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF]">
-          <table className="w-full text-left border-collapse">
+        <div className="hidden overflow-x-auto rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] md:block">
+          <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#DCDCD5] bg-[#FAF9F5] text-xs font-semibold text-[#161B22]">
-                <th className="p-4 w-[26%]">Institutional Capability</th>
-                <th className="p-4 w-[18%]">Manual Registers &amp; Sheets</th>
-                <th className="p-4 w-[18%]">Separate Point Tools</th>
-                <th className="p-4 w-[20%] bg-[#F5F7FF] text-[#3156D8]">
+                <th className="w-[26%] p-4">Institutional Capability</th>
+                <th className="w-[18%] p-4">Manual Registers &amp; Sheets</th>
+                <th className="w-[18%] p-4">Separate Point Tools</th>
+                <th className="w-[20%] bg-[#F5F7FF] p-4 text-[#3156D8]">
                   Connected Campus (Arclivo)
                 </th>
-                <th className="p-4 w-[18%]">
+                <th className="w-[18%] p-4">
                   {activePlan ? activePlan.name : "Plan Module Scope"}
                 </th>
               </tr>
@@ -213,21 +205,19 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
             <tbody className="divide-y divide-[#DCDCD5]">
               {filteredRows.map((row) => {
                 const expanded = expandedRowId === row.id;
-                const includedInPlan =
-                  activePlan?.features.includes(row.id) ||
-                  activePlan !== null;
+                const includedInPlan = activePlan?.features.includes(row.id) || activePlan !== null;
 
                 return (
                   <tr key={row.id} className="align-top">
                     <td className="p-4">
-                      <span className="block font-mono text-[10px] uppercase text-[#565D69]">
+                      <span className="block font-mono text-[10px] text-[#565D69] uppercase">
                         {row.category}
                       </span>
                       <button
                         type="button"
                         aria-expanded={expanded}
                         onClick={() => setExpandedRowId(expanded ? null : row.id)}
-                        className="cursor-pointer mt-1 flex items-start gap-1.5 text-left text-sm font-semibold text-[#161B22] hover:text-[#3156D8]"
+                        className="mt-1 flex cursor-pointer items-start gap-1.5 text-left text-sm font-semibold text-[#161B22] hover:text-[#3156D8]"
                       >
                         <span>{pick(row.feature)}</span>
                         <ChevronDown
@@ -250,7 +240,7 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
                     <td className="p-4">
                       {renderCellBadge(row.separateTools.state, row.separateTools.note)}
                     </td>
-                    <td className="p-4 bg-[#F5F7FF]/55">
+                    <td className="bg-[#F5F7FF]/55 p-4">
                       {renderCellBadge(row.connectedCampus.state, row.connectedCampus.note)}
                     </td>
                     <td className="p-4 text-xs text-[#161B22]">
@@ -274,10 +264,10 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
           {filteredRows.map((row) => (
             <article
               key={row.id}
-              className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-4 space-y-3"
+              className="space-y-3 rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-4"
             >
               <div>
-                <span className="font-mono text-[10px] uppercase text-[#3156D8]">
+                <span className="font-mono text-[10px] text-[#3156D8] uppercase">
                   {row.category}
                 </span>
                 <h2 className="mt-0.5 text-base font-semibold text-[#161B22]">
@@ -316,7 +306,10 @@ export function ComparePageClient({ catalog }: { catalog: PublicPlanCatalogResul
             Want a scoped recommendation based on your institution size instead of static columns?
           </span>
           <div className="flex gap-3">
-            <Link href="/tools/erp-selector" className="font-semibold text-[#3156D8] hover:underline">
+            <Link
+              href="/tools/erp-selector"
+              className="font-semibold text-[#3156D8] hover:underline"
+            >
               Open ERP Selection Guide →
             </Link>
             <Link href="/demo/school" className="font-semibold text-[#161B22] hover:underline">

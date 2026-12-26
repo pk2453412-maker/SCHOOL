@@ -3,9 +3,9 @@ import { BrandCenterPage } from "@/features/marketing/brand-center/BrandCenterPa
 
 export const metadata = buildLocalizedMarketingMetadata({
   path: "/brand",
-  title: "Brand & Media Center — Approved Marks & Tokens | Arclivo",
+  title: "Brand & Media Center | Arclivo School Cloud",
   description:
-    "Official downloadable Arclivo School Cloud marks, clear-space guidance, color tokens, and approved brand nomenclature.",
+    "Download Arclivo School Cloud logos and find the colours, typefaces and names to use in print and online.",
   hasHindiTranslation: true,
 });
 

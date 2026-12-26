@@ -1,23 +1,33 @@
-# Brand Identity — Arclivo School Cloud
+# Arclivo School Cloud
 
-## Verbal & Visual Identity
+Arclivo helps school offices, teachers and families work from the same school records. Write about tasks people recognise. A teacher takes attendance, an accountant issues a receipt and a parent checks the homework.
 
-- **Product Name:** Arclivo School Cloud
-- **Positioning:** One centralized enterprise educational platform uniting daily school operations, learning delivery, financial accountability, custom school websites, and school-branded mobile companion apps.
-- **Original Mark:** Stepped architectural portal arch forming a symmetric gateway `A` (`arclivo-symbol.svg`, `arclivo-mono.svg`, `arclivo-wordmark-light.svg`, `arclivo-wordmark-dark.svg`).
+## Names
 
-## Product Accent Calibration
+| Name | Use |
+| --- | --- |
+| ArclivoLabs | Company |
+| Arclivo School Cloud | Product name on first mention |
+| Arclivo | Short name in running text |
+| Arclivo School Studio | Website and app design tools |
+| The Connected Campus | Brand theme |
 
-While the brand mark, header, footer, typography, and ivory/ink hierarchy stay uniform across every page, each product department adopts calibrated secondary surface or indicator highlights (configured in `marketing-config.ts` / `product-registry.ts`):
+## The school gate
 
-- **School ERP:** Cobalt (`#3156D8`)
-- **Website Builder:** Warm Amber (`#C2830A` / `#FFCB70`)
-- **Mobile Apps:** Deep Navy (`#1E293B`) & Cobalt (`#3156D8`)
-- **LMS / Learning:** Botanical Mint (`#15803D` / `#BCE6CB`)
-- **Finance & Accounting:** Forest Green (`#166534`)
-- **Attendance:** Warm Ochre-Orange (`#C2410C`)
-- **HR & Payroll:** Muted Terracotta (`#9A3412`)
-- **Examinations:** Deep Indigo (`#3730A3`)
-- **Automation:** Cobalt (`#3156D8`) & Electric Mint (`#10B981`)
-- **Analytics & Reports:** Deep Navy (`#0F172A`)
-- **School & Group Solutions:** Natural Ivory & Sage Slate
+The two sides of the gate form the letter A. The navy side turns white on dark backgrounds. The gold side and dot stay in place. The wordmark uses outlined lettering so the same artwork works in a browser, a slide or a printed circular.
+
+Use the [brand library](../../apps/web/public/marketing/brand) for original artwork. The public Brand & Media Center at `/brand` uses these SVGs for both the previews and the downloads.
+
+| Use | Wordmark | Standalone symbol |
+| --- | --- | --- |
+| White or ivory | arclivo-wordmark-light.svg | arclivo-symbol.svg |
+| Navy | arclivo-wordmark-dark.svg | arclivo-symbol-dark.svg |
+| One-colour printing | arclivo-wordmark-monochrome.svg | arclivo-mono.svg |
+
+Leave one symbol height of clear space around the logo in print and partner artwork. Preserve its proportions. Use the complete wordmark for the first introduction and the symbol for small spaces.
+
+## Photography and language
+
+Show a recognisable school activity in natural light. Give the subject room and keep text off faces. Caption a demonstration as a sample when it could be mistaken for a customer record. Only use customer names, endorsements and results that have been cleared for publication.
+
+Use [the palette](COLOR_SYSTEM.md) and [type scale](TYPOGRAPHY_SYSTEM.md) for public pages. Individual product illustrations can retain their own subject colours.

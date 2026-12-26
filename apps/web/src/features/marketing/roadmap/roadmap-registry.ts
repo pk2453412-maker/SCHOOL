@@ -43,15 +43,15 @@ export const ROADMAP_STATUS_META: Record<
   },
   IN_DEVELOPMENT: {
     label: { en: "In Active Engineering", hi: "विकास प्रक्रिया में" },
-    badgeClass: "border-[#3156D8]/40 bg-[#E8EEFF] text-[#1E3A8A]",
+    badgeClass: "border-[#1746D1]/40 bg-[#EFF5FF] text-[#1746D1]",
   },
   PLANNED: {
     label: { en: "Planned", hi: "नियोजित" },
-    badgeClass: "border-[#DCDCD5] bg-[#FFFFFF] text-[#161B22]",
+    badgeClass: "border-[#E4E7EC] bg-[#FFFFFF] text-[#081B38]",
   },
   EXPLORING: {
     label: { en: "Exploring", hi: "अन्वेषण" },
-    badgeClass: "border-[#DCDCD5] bg-[#F5F3EE] text-[#565D69]",
+    badgeClass: "border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]",
   },
 };
 

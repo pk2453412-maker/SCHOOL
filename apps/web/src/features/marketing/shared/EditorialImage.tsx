@@ -9,9 +9,9 @@ export interface EditorialPhoto {
 }
 
 export const editorialImageSizes = {
-  wide: "(min-width: 1440px) 1328px, calc(100vw - 7vw)",
-  half: "(min-width: 1440px) 640px, (min-width: 1024px) 45vw, calc(100vw - 2.5rem)",
-  third: "(min-width: 1440px) 420px, (min-width: 1024px) 30vw, (min-width: 768px) 45vw, calc(100vw - 2.5rem)",
+  wide: "(min-width: 1380px) 1280px, calc(100vw - 6vw)",
+  half: "(min-width: 1380px) 620px, (min-width: 1024px) 46vw, calc(100vw - 2rem)",
+  third: "(min-width: 1380px) 410px, (min-width: 1024px) 30vw, (min-width: 768px) 45vw, calc(100vw - 2rem)",
 };
 
 export function EditorialImage({
@@ -32,7 +32,7 @@ export function EditorialImage({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[3px] border border-[#DCDCD5]/80 bg-[#E7E4DC]",
+        "relative overflow-hidden rounded-[10px] border border-[#E4E7EC] bg-[#F1F5F9]",
         className,
       )}
     >

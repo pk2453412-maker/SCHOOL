@@ -9,21 +9,36 @@ export default function MarketingError({
   reset: () => void;
 }) {
   return (
-    <main id="main-content" className="min-h-[62vh] bg-[#F5F3EE] px-5 py-20 sm:py-28">
-      <div className="mx-auto max-w-3xl border-l-2 border-[#B45309] pl-6 sm:pl-10">
-        <p className="font-mono text-xs font-semibold tracking-[0.16em] text-[#8A4B08] uppercase">
-          Campus connection interrupted
+    <main id="main-content" className="min-h-[64vh] bg-[#F8FAFC] px-5 py-20 sm:py-28">
+      <div className="mx-auto max-w-3xl rounded-2xl border border-[#E4E7EC] bg-[#FFFFFF] p-8 shadow-2xs sm:p-12">
+        <p className="font-mono text-xs font-semibold tracking-[0.16em] text-[#B45309] uppercase">
+          Temporary Page Interruption
         </p>
-        <h1 className="marketing-section-h2 mt-4 text-[#161B22]">We couldn’t load this page.</h1>
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-[#565D69]">
-          Try the page again, or return to the campus overview. No operational school data was changed by this request.
+        <h1 className="marketing-section-h2 mt-4 text-[#081B38]">
+          We couldn&rsquo;t load this page cleanly.
+        </h1>
+        <p className="mt-4 max-w-xl text-base leading-relaxed text-[#475467]">
+          Please try loading the view again or return to the Arclivo School Cloud homepage. No portal or institutional records were modified.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <button type="button" onClick={() => reset()} className="inline-flex min-h-11 items-center rounded-[3px] bg-[#3156D8] px-5 text-sm font-semibold text-white hover:bg-[#2746B9] transition-colors cursor-pointer">
-            Try again
+          <button
+            type="button"
+            onClick={() => reset()}
+            className="inline-flex min-h-11 items-center rounded-xl bg-[#1746D1] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1238A8] cursor-pointer"
+          >
+            Retry Page
           </button>
-          <Link href="/" className="inline-flex min-h-11 items-center rounded-[3px] border border-[#161B22] bg-white px-5 text-sm font-semibold text-[#161B22] hover:bg-[#F9F8F4] transition-colors">
-            Campus overview
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-5 text-sm font-semibold text-[#081B38] transition-colors hover:border-[#1746D1]"
+          >
+            Return to Homepage
+          </Link>
+          <Link
+            href="/contact"
+            className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-[#1746D1] hover:underline"
+          >
+            Contact Support
           </Link>
         </div>
       </div>

@@ -13,6 +13,24 @@ export const editorialPhotos = {
     width: 1448,
     height: 1086,
   },
+  "school-transport-pickup": {
+    src: "/marketing/images/homepage/school-transport-pickup.webp",
+    alt: "A yellow Indian school bus parked beside a shaded campus gate as an attendant and teacher supervise arriving students.",
+    width: 1600,
+    height: 900,
+  },
+  "school-admissions-desk": {
+    src: "/marketing/images/homepage/school-admissions-desk.webp",
+    alt: "An Indian school admissions coordinator meets with parents across a tidy wooden desk overlooking a green campus courtyard.",
+    width: 1600,
+    height: 900,
+  },
+  "school-inventory-store": {
+    src: "/marketing/images/homepage/school-inventory-store.webp",
+    alt: "An Indian school store coordinator checks an inventory clipboard beside organized shelves of bundled textbooks, storage bins, and sports gear.",
+    width: 1600,
+    height: 900,
+  },
   "connected-classroom": {
     src: "/marketing/images/homepage/connected-classroom.webp",
     alt: "A teacher explains a lesson while students work in their notebooks.",

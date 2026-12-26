@@ -1,12 +1,13 @@
 "use client";
+import { StartPanel } from "../public-pages/Editorial";
+import s from "../public-pages/editorial.module.css";
 
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@arclivo/ui";
-import { EditorialReveal, PlateSwitchPanel } from "../motion/MarketingMotion";
-import { AvailabilityPill } from "../shared/AvailabilityPill";
-import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
+import { PlateSwitchPanel } from "../motion/MarketingMotion";
+
 import { SchoolErpCommandPage } from "../products/erp/SchoolErpCommandPage";
 import { FinanceClarityPage } from "../products/finance/FinanceClarityPage";
 import { LmsDigitalClassroomPage } from "../products/lms/LmsDigitalClassroomPage";
@@ -16,19 +17,20 @@ import { MobileAppsSuitePage } from "../products/mobile-apps/MobileAppsSuitePage
 import { AnalyticsIntelligencePage } from "../products/analytics/AnalyticsIntelligencePage";
 
 type DemoMode = "guided" | "product" | "role";
-type DemoAreaId =
-  | "erp"
-  | "attendance"
-  | "finance"
-  | "lms"
-  | "website"
-  | "mobile"
-  | "analytics";
+type DemoAreaId = "erp" | "attendance" | "finance" | "lms" | "website" | "mobile" | "analytics";
+
+const bookingInterests: Partial<Record<DemoAreaId, string>> = {
+  erp: "school-erp",
+  website: "website-builder",
+  mobile: "mobile-apps",
+  analytics: "other",
+};
 
 const guidedStops: readonly {
   id: DemoAreaId;
   code: string;
   label: string;
+  fullName: string;
   problem: string;
   workflow: string;
   disclosure: string;
@@ -36,68 +38,99 @@ const guidedStops: readonly {
   {
     id: "erp",
     code: "01",
-    label: "School Administration & Admissions",
-    problem: "Disconnected enquiry sheets and duplicate student records across terms.",
-    workflow: "Convert approved applications cleanly into active enrollments with branch & session locks.",
-    disclosure: "Interactive Fictional Concept",
+    fullName: "School Administration & Admissions",
+    label: "Admissions",
+    problem: "How does an applicant join a class?",
+    workflow: "Check an application, offer a place and carry the details into the class register.",
+    disclosure: "Sample school",
   },
   {
     id: "attendance",
     code: "02",
-    label: "Attendance Registers",
-    problem: "Blank homeroom sheets getting tallied silently as absences.",
-    workflow: "Keep Unmarked separated from Absent, Late, and Approved Leave across every period.",
-    disclosure: "Interactive Fictional Concept",
+    fullName: "Attendance Registers",
+    label: "Attendance",
+    problem: "Who was in class today?",
+    workflow: "Review the register and see which students still need an attendance mark.",
+    disclosure: "Sample school",
   },
   {
     id: "finance",
     code: "03",
-    label: "Fees & Double-Entry Accounting",
-    problem: "Tuition receipt books drifting away from accounts journals.",
-    workflow: "Calculate exact integer minor-unit billing synced directly to official receipts.",
-    disclosure: "Interactive Fictional Concept",
+    fullName: "Fees & Double-Entry Accounting",
+    label: "Fees",
+    problem: "Where did a payment go?",
+    workflow: "Follow a fee from the amount due to a receipt and an entry in the accounts.",
+    disclosure: "Sample school",
   },
   {
     id: "lms",
     code: "04",
-    label: "Teacher & Learning Workspace",
-    problem: "Study sheets scattered across public chat threads without deadline audits.",
-    workflow: "Deliver lesson units, rubric homework revisions, and server-timed assessments cleanly.",
-    disclosure: "Interactive Fictional Concept",
+    fullName: "Teacher & Learning Workspace",
+    label: "Learning",
+    problem: "What’s due this week?",
+    workflow: "Open a lesson, check homework and review a student’s submission.",
+    disclosure: "Sample school",
   },
   {
     id: "website",
     code: "05",
-    label: "Website Builder",
-    problem: "Stale static school websites needing developer tickets for routine updates.",
-    workflow: "Edit draft layouts visually, submit for principal review, and publish on your custom domain.",
-    disclosure: "Interactive Fictional Concept",
+    fullName: "Website Builder",
+    label: "Website",
+    problem: "How do families see a new notice?",
+    workflow: "Edit a draft page and follow it through approval and publication.",
+    disclosure: "Sample school",
   },
   {
     id: "mobile",
     code: "06",
-    label: "School-Branded Mobile Identity",
-    problem: "Parents searching third-party brand stores instead of recognizing their own school.",
-    workflow: "Configure Android APK & Safari Web App identities per school (Preview architecture).",
-    disclosure: "Architecture Preview · Not Native Release Build",
+    fullName: "School-Branded Mobile Identity",
+    label: "Mobile",
+    problem: "What would parents see on their phone?",
+    workflow: "Preview school branding for Android and the iPhone web app.",
+    disclosure: "App preview",
   },
   {
     id: "analytics",
     code: "07",
-    label: "Analytics & Institutional Reports",
-    problem: "Combining mismatched chart scales or exporting unsafe CSV spreadsheets.",
-    workflow: "Inspect consistent domain datasets backed by role scoping and formula escaping.",
-    disclosure: "Interactive Fictional Concept",
+    fullName: "Analytics & Institutional Reports",
+    label: "Analytics",
+    problem: "What needs attention this term?",
+    workflow: "Read attendance and fee trends and explore the underlying figures.",
+    disclosure: "Sample school",
   },
 ];
 
 const demoRoles = [
-  { role: "School Owner", stop: "erp" as DemoAreaId, summary: "Oversee branch compliance, billing boundaries, and approvals." },
-  { role: "Principal", stop: "analytics" as DemoAreaId, summary: "Monitor daily campus completion, examination locks, and draft websites." },
-  { role: "Administrator", stop: "attendance" as DemoAreaId, summary: "Coordinate admissions conversions, timetables, and daily registers." },
-  { role: "Teacher", stop: "lms" as DemoAreaId, summary: "Publish lessons, grade assignment rubrics, and mark period attendance." },
-  { role: "Parent", stop: "mobile" as DemoAreaId, summary: "Inspect verified child attendance, fee receipts, and circulars." },
-  { role: "Student", stop: "lms" as DemoAreaId, summary: "Follow active timetables, submit coursework, and sit timed quizzes." },
+  {
+    role: "School Owner",
+    stop: "erp" as DemoAreaId,
+    summary: "Oversee branch compliance, billing boundaries, and approvals.",
+  },
+  {
+    role: "Principal",
+    stop: "analytics" as DemoAreaId,
+    summary: "Monitor daily campus completion, examination locks, and draft websites.",
+  },
+  {
+    role: "Administrator",
+    stop: "attendance" as DemoAreaId,
+    summary: "Coordinate admissions conversions, timetables, and daily registers.",
+  },
+  {
+    role: "Teacher",
+    stop: "lms" as DemoAreaId,
+    summary: "Publish lessons, grade assignment rubrics, and mark period attendance.",
+  },
+  {
+    role: "Parent",
+    stop: "mobile" as DemoAreaId,
+    summary: "Inspect verified child attendance, fee receipts, and circulars.",
+  },
+  {
+    role: "Student",
+    stop: "lms" as DemoAreaId,
+    summary: "Follow active timetables, submit coursework, and sit timed quizzes.",
+  },
 ] as const;
 
 export function GuidedProductDemoPage() {
@@ -108,66 +141,60 @@ export function GuidedProductDemoPage() {
   const activeStop = guidedStops.find((s) => s.id === selectedStop) ?? guidedStops[0]!;
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      {/* Architectural Tour Banner */}
-      <section className="border-b border-[#161B22] bg-[#FFFFFF]">
-        <div className="marketing-container pt-10 pb-10 lg:pt-14">
-          <MarketingBreadcrumb
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Platform", href: "/product" },
-              { label: "Interactive Campus Demo" },
-            ]}
-          />
-
-          <EditorialReveal className="grid gap-8 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-7 space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#3156D8] uppercase">
-                  Step Inside the Digital Campus
-                </span>
-                <AvailabilityPill status="AVAILABLE" detail="Isolated interactive marketing sandbox — zero live ERP mutations." />
-              </div>
-              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
-                Explore workflows before{" "}
-                <span className="marketing-serif-emphasis text-[#3156D8]">
-                  booking a walkthrough.
-                </span>
-              </h1>
-            </div>
-
-            <div className="lg:col-span-5 space-y-3">
-              <p className="text-sm leading-relaxed text-[#565D69]">
-                All views run on deterministic fictional datasets isolated strictly inside your browser session—never connected to live school tenants or Super Admin credentials.
-              </p>
-
-              {/* Mode Switcher */}
-              <div className="inline-flex rounded-[3px] border border-[#161B22] bg-[#F5F3EE] p-1" role="tablist" aria-label="Demo exploration mode">
-                {(
-                  [
-                    { id: "guided", label: "Guided Tour" },
-                    { id: "product", label: "By Product" },
-                    { id: "role", label: "By Role" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === m.id}
-                    onClick={() => setMode(m.id)}
-                    className={cn(
-                      "rounded-[2px] px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
-                      mode === m.id ? "bg-[#161B22] text-white" : "text-[#161B22]",
-                    )}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </EditorialReveal>
-
+    <main id="main-content" className={s.page}>
+      <StartPanel
+        dark
+        en={[
+          "Interactive demo",
+          "A school day,",
+          "step by step.",
+          "Explore admissions, attendance and fees with fictional datasets. Choose a guided tour, a product or a school role.",
+        ]}
+        hi={[
+          "डेमो",
+          "स्कूल का एक दिन,",
+          "क़दम दर क़दम।",
+          "काल्पनिक डेटा के साथ प्रवेश, हाज़िरी और फ़ीस के काम करके देखें। उत्पाद या भूमिका के अनुसार शुरुआत करें।",
+        ]}
+      >
+        <Link href="/demo/school" className="marketing-action" data-variant="gold">
+          Try the demo school <ArrowRight size={17} aria-hidden />
+        </Link>
+      </StartPanel>
+      <section className={s.demo}>
+        <div className="marketing-container">
+          {" "}
+          <div
+            className="inline-flex rounded-[3px] border border-[#161B22] bg-[#F5F3EE] p-1"
+            role="tablist"
+            aria-label="Demo exploration mode"
+          >
+            {(
+              [
+                { id: "guided", label: "Guided Tour" },
+                { id: "product", label: "By Product" },
+                { id: "role", label: "By Role" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.id}
+                onClick={() => {
+                  setMode(m.id);
+                  if (m.id === "role")
+                    setSelectedStop(demoRoles.find((r) => r.role === selectedRole)!.stop);
+                }}
+                className={cn(
+                  "cursor-pointer rounded-[2px] px-3.5 py-2 text-xs font-semibold transition-colors",
+                  mode === m.id ? "bg-[#161B22] text-white" : "text-[#161B22]",
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>{" "}
           {/* Controls per Selected Mode */}
           <div className="mt-8 border-t border-[#DCDCD5] pt-6">
             {mode === "role" ? (
@@ -182,7 +209,7 @@ export function GuidedProductDemoPage() {
                       setSelectedStop(r.stop);
                     }}
                     className={cn(
-                      "rounded-[3px] border p-3 text-left text-xs cursor-pointer transition-colors",
+                      "cursor-pointer rounded-[3px] border p-3 text-left text-xs transition-colors",
                       selectedRole === r.role
                         ? "border-[#3156D8] bg-[#3156D8] text-white"
                         : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
@@ -198,18 +225,21 @@ export function GuidedProductDemoPage() {
                 {guidedStops.map((stop) => (
                   <button
                     key={stop.id}
+                    aria-label={mode === "guided" ? stop.code + " " + stop.fullName : stop.fullName}
                     type="button"
                     role="tab"
                     aria-selected={selectedStop === stop.id}
                     onClick={() => setSelectedStop(stop.id)}
                     className={cn(
-                      "rounded-[3px] border px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors",
+                      "cursor-pointer rounded-[3px] border px-3.5 py-2 text-xs font-semibold transition-colors",
                       selectedStop === stop.id
                         ? "border-[#161B22] bg-[#161B22] text-white"
                         : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
                     )}
                   >
-                    <span className="font-mono opacity-75 mr-1.5">{stop.code}</span>
+                    {mode === "guided" && (
+                      <span className="mr-1.5 font-mono opacity-75">{stop.code}</span>
+                    )}
                     {stop.label}
                   </button>
                 ))}
@@ -217,31 +247,30 @@ export function GuidedProductDemoPage() {
             )}
 
             {/* Context Explanation Strip */}
-            <div className="mt-6 flex flex-col gap-4 rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className={s.demoTask}>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[11px] font-semibold text-[#3156D8] uppercase">
+                    {mode === "guided" ? "Step " + activeStop.code + " of 07 · " : ""}
                     {activeStop.disclosure}
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-[#161B22]">
-                  Challenge: {activeStop.problem}
-                </p>
-                <p className="text-xs text-[#565D69]">Workflow: {activeStop.workflow}</p>
+                <p className="text-sm font-semibold text-[#161B22]">{activeStop.problem}</p>
+                <p className="text-xs text-[#565D69]">{activeStop.workflow}</p>
               </div>
               <div className="flex flex-wrap gap-2.5">
                 <Link
                   href="/demo/school"
                   className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-4 text-xs font-semibold text-[#161B22] transition-colors hover:bg-[#161B22] hover:text-white"
                 >
-                  <span>Launch Arclivo Demo Academy</span>
+                  <span>Try a role</span>
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
                 <Link
-                  href={`/book-demo?source=demo&module=${activeStop.id}`}
+                  href={`/book-demo?source=demo&module=${activeStop.id}&interest=${bookingInterests[activeStop.id] ?? activeStop.id}`}
                   className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[3px] bg-[#3156D8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#2746B9]"
                 >
-                  <span>Request Personalized Demo</span>
+                  <span>Book a guided demo</span>
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </div>

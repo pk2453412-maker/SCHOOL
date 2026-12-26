@@ -1,12 +1,14 @@
 "use client";
+import { StoryHero } from "../public-pages/Editorial";
+import s from "../public-pages/editorial.module.css";
 
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { cn } from "@arclivo/ui";
-import { useMarketingLocale } from "@/features/marketing/localization";
+
 import { AvailabilityPill } from "@/features/marketing/shared/AvailabilityPill";
-import { MarketingBreadcrumb } from "@/features/marketing/shared/MarketingBreadcrumb";
+
 import type { MarketingFeatureStatus } from "@/features/marketing/config/marketing-config";
 
 interface ArchitectureNode {
@@ -47,7 +49,8 @@ const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     height: 58,
     status: "AVAILABLE",
     role: "Renders approved release snapshots onto verified school domains using curated templates managed inside the Website Builder.",
-    securityNote: "Unpublished website drafts stay hidden under database RLS policies until principal approval.",
+    securityNote:
+      "Unpublished website drafts stay hidden under database RLS policies until principal approval.",
     linkHref: "/templates",
   },
   {
@@ -73,7 +76,8 @@ const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     height: 58,
     status: "AVAILABLE",
     role: "Dedicated portals for teachers, employees, learners, and guardians verifying child attendance, homework, receipts, and published exam scores.",
-    securityNote: "Parents only inspect explicitly verified linked students; students cannot inspect unpublished evaluations or payroll.",
+    securityNote:
+      "Parents only inspect explicitly verified linked students; students cannot inspect unpublished evaluations or payroll.",
     linkHref: "/demo/school",
   },
   {
@@ -86,7 +90,8 @@ const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     height: 58,
     status: "PREVIEW",
     role: "School-specific branding configurations for direct domain Android APK delivery concepts and Safari Add-to-Home-Screen iPhone PWA installation.",
-    securityNote: "Mobile white-label building awaits Android signing build-host commissioning; disclosed publicly as Architecture Preview.",
+    securityNote:
+      "Mobile white-label building awaits Android signing build-host commissioning; disclosed publicly as Architecture Preview.",
     linkHref: "/studio/mobile-app",
   },
   {
@@ -99,7 +104,8 @@ const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     height: 64,
     status: "AVAILABLE",
     role: "Validates authenticated memberships, permission scopes, Zod payload boundaries, idempotency keys, and SSRF allowlists on every server route.",
-    securityNote: "Zero client-trusted tenant headers or UI-only hiding; permissions verified in transaction scope.",
+    securityNote:
+      "Zero client-trusted tenant headers or UI-only hiding; permissions verified in transaction scope.",
     linkHref: "/security",
   },
   {
@@ -112,7 +118,8 @@ const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     height: 64,
     status: "AVAILABLE",
     role: "Shared TypeScript monorepo packages coordinating academics, finance, LMS, notifications, automation queues, and publication workflows.",
-    securityNote: "Background queues consume Redis tasks with consent & condition validation before external dispatch.",
+    securityNote:
+      "Background queues consume Redis tasks with consent & condition validation before external dispatch.",
     linkHref: "/products/automation",
   },
   {
@@ -125,7 +132,8 @@ const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     height: 66,
     status: "AVAILABLE",
     role: "Structured institutional relational store paired with transaction-scoped Row-Level Security and local VPS private document streaming.",
-    securityNote: "Non-owner runtime connections prevent cross-school queries while separating public media from private receipts and student PDFs.",
+    securityNote:
+      "Non-owner runtime connections prevent cross-school queries while separating public media from private receipts and student PDFs.",
     linkHref: "/data-protection",
   },
 ] as const;
@@ -162,58 +170,25 @@ const ENGINEERING_PRINCIPLES = [
 ] as const;
 
 export function TechnologyPageClient() {
-  const { pick } = useMarketingLocale();
   const [selectedNodeId, setSelectedNodeId] = useState<string>(ARCHITECTURE_NODES[5]!.id);
 
   const activeNode =
     ARCHITECTURE_NODES.find((n) => n.id === selectedNodeId) ?? ARCHITECTURE_NODES[0]!;
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-12 lg:pt-14">
-          <MarketingBreadcrumb
-            items={[
-              { label: "Home", href: "/" },
-              { label: "About", href: "/about" },
-              { label: "Platform Technology" },
-            ]}
-          />
-
-          <div className="mt-6 max-w-4xl space-y-4">
-            <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-              THE ENGINEERING BEHIND THE CONNECTED CAMPUS
-            </span>
-            <h1 className="marketing-hero-h1-compact text-[#161B22]">
-              {pick({
-                en: "One shared architecture designed for institutional independence.",
-                hi: "संस्थागत स्वतंत्रता और डेटा सुरक्षा के लिए निर्मित एकीकृत वास्तुकला।",
-              })}
-            </h1>
-            <p className="max-w-2xl text-base leading-relaxed text-[#565D69]">
-              {pick({
-                en: "Inspect how Arclivo School Cloud structures public websites, school portals, background queues, and PostgreSQL tenant separation—with zero exposure of private secrets or internal network addresses.",
-                hi: "जानें कि आर्कलिवो किस प्रकार वेबसाइट, पोर्टल, कतार श्रमिक और PostgreSQL सुरक्षा अलगाव को जोड़ता है।",
-              })}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Interactive Platform Topology Explorer */}
-      <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-12 lg:py-16 space-y-6">
+    <main id="main-content" className={s.page}>
+      <StoryHero name="technology" />{" "}
+      <section id="explore" className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
+        <div className="marketing-container space-y-6 py-12 lg:py-16">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <span className="marketing-eyebrow text-[#3156D8]">
                 01 · Interactive System Schematic
               </span>
-              <h2 className="marketing-h3 text-[#161B22]">
-                Select any architectural component to inspect boundaries
-              </h2>
+              <h2 className="marketing-h3 text-[#161B22]">How the parts work together</h2>
             </div>
             <p className="font-mono text-[11px] text-[#565D69]">
-              Public Conceptual Blueprint · Zero Sensitive Hostnames or Keys
+              Select a component to see how it works
             </p>
           </div>
 
@@ -222,7 +197,7 @@ export function TechnologyPageClient() {
             <div className="rounded-[4px] border border-[#161B22] bg-[#161B22] p-4 sm:p-6 lg:col-span-7">
               <svg
                 viewBox="0 0 624 410"
-                className="w-full h-auto"
+                className="h-auto w-full"
                 role="img"
                 aria-label="Interactive Arclivo Connected Campus technology architecture schematic"
               >
@@ -292,7 +267,11 @@ export function TechnologyPageClient() {
               </svg>
 
               {/* Accessible Quick Button List for Screen Readers & Touch */}
-              <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Architecture component buttons">
+              <div
+                className="mt-4 flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Architecture component buttons"
+              >
                 {ARCHITECTURE_NODES.map((node) => (
                   <button
                     key={node.id}
@@ -312,9 +291,9 @@ export function TechnologyPageClient() {
             </div>
 
             {/* Active Component Explanation */}
-            <aside className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-6 lg:col-span-5 space-y-5">
+            <aside className="space-y-5 rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-6 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCDCD5] pb-3.5">
-                <span className="font-mono text-xs font-semibold uppercase text-[#3156D8]">
+                <span className="font-mono text-xs font-semibold text-[#3156D8] uppercase">
                   {activeNode.layer} Layer
                 </span>
                 <AvailabilityPill status={activeNode.status} />
@@ -323,12 +302,12 @@ export function TechnologyPageClient() {
               <h3 className="marketing-h3 text-[#161B22]">{activeNode.name}</h3>
               <p className="text-sm leading-relaxed text-[#565D69]">{activeNode.role}</p>
 
-              <div className="rounded-[3px] border border-[#DCDCD5] bg-[#FAF9F5] p-4 space-y-1.5 text-xs">
+              <div className="space-y-1.5 rounded-[3px] border border-[#DCDCD5] bg-[#FAF9F5] p-4 text-xs">
                 <p className="flex items-center gap-1.5 font-mono font-semibold text-[#0F3B24] uppercase">
                   <ShieldCheck className="size-4 text-[#0F766E]" aria-hidden="true" />
                   Control &amp; Separation Boundary
                 </p>
-                <p className="text-[#161B22] leading-relaxed">{activeNode.securityNote}</p>
+                <p className="leading-relaxed text-[#161B22]">{activeNode.securityNote}</p>
               </div>
 
               <div className="flex flex-wrap gap-3 pt-2">
@@ -349,24 +328,21 @@ export function TechnologyPageClient() {
           </div>
         </div>
       </section>
-
       {/* Engineering Principles & Readiness Distinction */}
       <section className="bg-[#FFFFFF]">
-        <div className="marketing-container py-12 lg:py-16 space-y-8">
+        <div className="marketing-container space-y-8 py-12 lg:py-16">
           <div className="max-w-2xl space-y-2">
             <span className="marketing-eyebrow text-[#3156D8]">
               02 · Verified Engineering Standards
             </span>
-            <h2 className="marketing-h3 text-[#161B22]">
-              Distinguishing implemented architecture from commissioned deployment operations.
-            </h2>
+            <h2 className="marketing-h3 text-[#161B22]">What each school sets up.</h2>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
             {ENGINEERING_PRINCIPLES.map((item) => (
               <article
                 key={item.code}
-                className="rounded-[4px] border border-[#DCDCD5] bg-[#FAF9F5] p-6 space-y-3"
+                className="space-y-3 rounded-[4px] border border-[#DCDCD5] bg-[#FAF9F5] p-6"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-[#3156D8]">
@@ -380,7 +356,7 @@ export function TechnologyPageClient() {
                 <h3 className="marketing-font-display text-lg font-semibold text-[#161B22]">
                   {item.title}
                 </h3>
-                <p className="text-sm text-[#565D69] leading-relaxed">{item.detail}</p>
+                <p className="text-sm leading-relaxed text-[#565D69]">{item.detail}</p>
               </article>
             ))}
           </div>

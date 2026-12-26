@@ -1,5 +1,8 @@
-import type { MarketingFeatureStatus } from "../config/marketing-config";
-import { marketingAvailabilityLabels } from "../config/marketing-config";
+import { cn } from "@arclivo/ui";
+import {
+  marketingAvailabilityLabels,
+  type MarketingFeatureStatus,
+} from "../config/marketing-config";
 
 export function AvailabilityPill({
   status,
@@ -12,25 +15,37 @@ export function AvailabilityPill({
 }) {
   const label = marketingAvailabilityLabels[status];
 
-  const toneClasses =
-    status === "PREVIEW"
-      ? dark
-        ? "border-[#FFCB70]/60 bg-[#FFCB70]/15 text-[#FFCB70]"
-        : "border-[#E3B252] bg-[#FFCB70]/35 text-[#3D2800]"
-      : status === "PLANNED"
-        ? dark
-          ? "border-[#AEB6C1]/40 bg-white/10 text-[#AEB6C1]"
-          : "border-[#DCDCD5] bg-[#EFECE5] text-[#565D69]"
-        : dark
-          ? "border-[#BCE6CB]/50 bg-[#BCE6CB]/15 text-[#BCE6CB]"
-          : "border-[#82C9A0] bg-[#BCE6CB]/45 text-[#0F3B24]";
-
   return (
     <span
       title={detail}
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] ${toneClasses}`}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.04em]",
+        status === "AVAILABLE" &&
+          (dark
+            ? "border-[#1C3764] bg-[#0E274E] text-[#93C5FD]"
+            : "border-[#D5E2FA] bg-[#EFF5FF] text-[#1746D1]"),
+        status === "PREVIEW" &&
+          (dark
+            ? "border-[#92400E] bg-[#451A03]/60 text-[#FCD34D]"
+            : "border-[#FDE68A] bg-[#FEF3C7] text-[#78350F]"),
+        status === "PLANNED" &&
+          (dark
+            ? "border-[#1C3764] bg-[#0E274E] text-[#B6C5DC]"
+            : "border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]"),
+        status === "UNAVAILABLE" &&
+          "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+      )}
     >
-      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full",
+          status === "AVAILABLE" && "bg-[#1746D1]",
+          status === "PREVIEW" && "bg-[#D97706]",
+          status === "PLANNED" && "bg-[#64748B]",
+          status === "UNAVAILABLE" && "bg-[#DC2626]",
+        )}
+      />
       <span>{label}</span>
     </span>
   );

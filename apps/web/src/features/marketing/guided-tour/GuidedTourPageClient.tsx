@@ -1,30 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Compass,
+  Maximize2,
+  Minimize2,
   RotateCcw,
   X,
 } from "lucide-react";
-import { cn } from "@arclivo/ui";
+import { Tabs, More, Photo } from "../homepage/HomeElements";
+import { useModalFocus } from "../navigation/useModalFocus";
+import s from "./tour.module.css";
+import { marketingRoutes } from "@/features/marketing/config/marketing-config";
 import { useMarketingLocale } from "@/features/marketing/localization";
-import { AvailabilityPill } from "@/features/marketing/shared/AvailabilityPill";
-import { MarketingBreadcrumb } from "@/features/marketing/shared/MarketingBreadcrumb";
 import { PlateSwitchPanel } from "@/features/marketing/motion/MarketingMotion";
+import { AvailabilityPill } from "@/features/marketing/shared/AvailabilityPill";
 import {
-  TOUR_AUDIENCE_ROLES,
-  TOUR_CHAPTERS,
-  type TourAudienceRoleId,
-} from "./tour-data";
+  DesktopBrowserMockup,
+  MobileDeviceMockup,
+  TabletFrameMockup,
+} from "@/features/marketing/shared/DeviceMockupFrame";
 
+import { TOUR_AUDIENCE_ROLES, TOUR_CHAPTERS, type TourAudienceRoleId } from "./tour-data";
+
+const chapterPhotos = {
+  administration: "school-admissions-desk",
+  academics: "principal-evening-review",
+  teacher: "teacher-classroom-attendance",
+  parent: "parent-school-connection",
+  student: "student-evening-study",
+  fees: "school-finance-office",
+  library: "campus-library-collaboration",
+  transport: "school-transport-pickup",
+  website: "connected-school-campus",
+  mobile: "school-mobile-experience",
+} as const;
+const shortNames = {
+  administration: "Admissions",
+  academics: "Academic management",
+  teacher: "Teacher workspace",
+  parent: "Family updates",
+  student: "Student workspace",
+  fees: "Fees and accounts",
+  library: "School library",
+  transport: "Bus routes",
+  website: "School website",
+  mobile: "Mobile app",
+};
 export function GuidedTourPageClient() {
-  const { pick, t } = useMarketingLocale();
+  const { pick, t, locale } = useMarketingLocale();
   const [selectedAudience, setSelectedAudience] = useState<TourAudienceRoleId>("all");
   const [chapterIndex, setChapterIndex] = useState(0);
+  const [activePinIdx, setActivePinIdx] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const activeAudienceConfig =
     TOUR_AUDIENCE_ROLES.find((r) => r.id === selectedAudience) ?? TOUR_AUDIENCE_ROLES[0]!;
@@ -39,240 +70,307 @@ export function GuidedTourPageClient() {
 
   const safeIndex = Math.min(chapterIndex, Math.max(0, chapters.length - 1));
   const current = chapters[safeIndex] ?? TOUR_CHAPTERS[0]!;
+  const currentStep = current.interactiveSteps[activePinIdx] ?? current.interactiveSteps[0]!;
 
-  function selectAudience(audienceId: TourAudienceRoleId) {
+  const selectChapter = useCallback((idx: number) => {
+    setChapterIndex(idx);
+    setActivePinIdx(0);
+  }, []);
+
+  const selectAudience = useCallback((audienceId: TourAudienceRoleId) => {
     setSelectedAudience(audienceId);
     setChapterIndex(0);
-  }
+    setActivePinIdx(0);
+  }, []);
+
+  const progressPct = Math.round(((safeIndex + 1) / chapters.length) * 100);
+
+  const renderInteractiveDevicePreview = () => {
+    const screenBody = (
+      <PlateSwitchPanel
+        switchKey={`${current.id}-${activePinIdx}`}
+        className="space-y-4 p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
+          <div>
+            <p className="text-xs font-semibold text-[#244769] uppercase">
+              {pick(currentStep.pinLabel)}
+            </p>
+            <h3 className="text-sm font-bold text-[#081B38] sm:text-base">
+              {pick(currentStep.headline)}
+            </h3>
+          </div>
+          <span className="rounded-md bg-[#EFF5FF] px-2.5 py-1 text-xs font-semibold text-[#244769]">
+            Step {activePinIdx + 1} / {current.interactiveSteps.length}
+          </span>
+        </div>
+
+        <p className="text-xs leading-relaxed text-[#475467]">{pick(currentStep.note)}</p>
+
+        <div className="space-y-2">
+          {currentStep.sampleRows.map((row) => (
+            <div
+              key={row.label}
+              className="flex flex-col gap-1.5 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="font-semibold text-[#081B38]">{row.label}</p>
+                <p className="text-xs text-[#475467]">{row.meta}</p>
+              </div>
+              <span className="w-fit rounded-md border border-[#E4E7EC] bg-[#FFFFFF] px-2.5 py-1 text-xs font-semibold text-[#244769]">
+                {row.status}
+              </span>
+            </div>
+          ))}
+        </div>
+      </PlateSwitchPanel>
+    );
+
+    if (current.deviceType === "mobile") {
+      return (
+        <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-5 sm:p-7">
+          <div className="grid gap-6 md:grid-cols-12 md:items-center">
+            <div className="md:col-span-5">
+              <MobileDeviceMockup
+                schoolName="Arclivo Model School"
+                subtitle={pick(current.title)}
+                platformLabel={
+                  current.status === "PREVIEW"
+                    ? "Android APK / Safari PWA Preview"
+                    : "Verified Parent Access"
+                }
+              >
+                <div className="space-y-2 text-xs">
+                  <div className="rounded-lg bg-[#EFF5FF] p-3">
+                    <p className="font-semibold text-[#244769]">{pick(currentStep.pinLabel)}</p>
+                    <p className="mt-1 font-bold text-[#081B38]">{pick(currentStep.headline)}</p>
+                  </div>
+                  {currentStep.sampleRows.map((row) => (
+                    <div key={row.label} className="rounded-lg border border-[#E4E7EC] p-2.5">
+                      <p className="font-semibold text-[#081B38]">{row.label}</p>
+                      <p className="text-xs text-[#475467]">{row.meta}</p>
+                    </div>
+                  ))}
+                </div>
+              </MobileDeviceMockup>
+            </div>
+            <div className="rounded-2xl border border-[#E4E7EC] bg-[#FFFFFF] md:col-span-7">
+              {screenBody}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (current.deviceType === "tablet") {
+      return (
+        <TabletFrameMockup
+          title={`Arclivo Demo Academy · ${pick(current.title)}`}
+          badgeLabel="Sample data"
+        >
+          {screenBody}
+        </TabletFrameMockup>
+      );
+    }
+
+    return (
+      <DesktopBrowserMockup
+        routeTag="Arclivo Demo School"
+        workspaceTitle={pick(currentStep.pinLabel)}
+        badgeLabel="Sample data"
+      >
+        {screenBody}
+      </DesktopBrowserMockup>
+    );
+  };
+
+  const root = useRef<HTMLElement>(null);
+  const leaveFullscreen = useCallback(() => setIsFullscreen(false), []);
+  useModalFocus(root, isFullscreen, leaveFullscreen);
+  const hi = locale === "hi";
+  const audience = TOUR_AUDIENCE_ROLES.findIndex((item) => item.id === selectedAudience);
+  const picture = chapterPhotos[current.id];
+  useEffect(() => {
+    const selected = root.current?.querySelector<HTMLElement>('nav [aria-current="step"]');
+    if (!selected) return;
+    const nav = selected.parentElement;
+    if (nav && nav.scrollWidth > nav.clientWidth)
+      nav.scrollLeft = selected.offsetLeft - nav.offsetLeft;
+  }, [safeIndex, selectedAudience]);
+  const stepTo = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= chapters.length) return;
+      selectChapter(index);
+      const stage = root.current?.querySelector("article");
+      if (stage && stage.getBoundingClientRect().top < 0)
+        stage.scrollIntoView?.({ block: "start" });
+    },
+    [chapters.length, selectChapter],
+  );
+  useEffect(() => {
+    const keydown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        document.querySelector('[aria-modal="true"]') ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("input,textarea,select,[role=tablist],header"))
+      )
+        return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        stepTo(safeIndex + (e.key === "ArrowRight" ? 1 : -1));
+      }
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [stepTo, safeIndex]);
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      {/* Architectural Tour Header */}
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-10 lg:pt-12">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <MarketingBreadcrumb
-              items={[{ label: "Home", href: "/" }, { label: "Guided Product Tour" }]}
-            />
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setChapterIndex(0)}
-                className="cursor-pointer inline-flex items-center gap-1.5 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-3 py-1.5 text-xs font-medium text-[#161B22] hover:border-[#161B22]"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                {t("tourRestart")}
-              </button>
-              <Link
-                href="/product"
-                className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#161B22] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#161B22] hover:bg-[#161B22] hover:text-white"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-                {t("tourExit")}
-              </Link>
-            </div>
+    <main id="main-content" ref={root} className={s.tour} data-expanded={isFullscreen}>
+      <section className={s.intro}>
+        <div className={"marketing-container " + s.top}>
+          <div className={s.tools}>
+            <Link href="/product">
+              <X size={16} aria-hidden />
+              {t("tourExit")}
+            </Link>
+            <button type="button" onClick={() => selectChapter(0)}>
+              <RotateCcw size={16} aria-hidden />
+              {t("tourRestart")}
+            </button>
+            <button
+              type="button"
+              data-initial-focus
+              aria-pressed={isFullscreen}
+              onClick={() => setIsFullscreen(!isFullscreen)}
+            >
+              {isFullscreen ? (
+                <Minimize2 size={16} aria-hidden />
+              ) : (
+                <Maximize2 size={16} aria-hidden />
+              )}
+              {isFullscreen
+                ? hi
+                  ? "सामान्य स्क्रीन"
+                  : "Exit fullscreen"
+                : hi
+                  ? "पूरी स्क्रीन"
+                  : "Fullscreen"}
+            </button>
           </div>
-
-          <div className="mt-6 max-w-3xl space-y-4">
-            <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-              {t("tourBadge")}
+          <div className={s.head}>
+            <div>
+              <h1 className="marketing-hero-h1-compact">{t("tourTitle")}</h1>
+              <p>
+                {hi
+                  ? "अपनी भूमिका चुनें और हर अध्याय में दिए उदाहरण आज़माएँ।"
+                  : "Choose your role, then try each step with sample school records."}
+              </p>
+            </div>
+            <Link className="marketing-action" href={marketingRoutes.bookDemo}>
+              {t("navBookDemo")}
+              <ArrowRight size={17} aria-hidden />
+            </Link>
+          </div>
+          <Tabs
+            title="Filter product tour by school role"
+            items={TOUR_AUDIENCE_ROLES.map((role) =>
+              role.id === "all" ? (hi ? "सभी अध्याय" : "All chapters") : pick(role.label),
+            )}
+            value={audience}
+            change={(i) => selectAudience(TOUR_AUDIENCE_ROLES[i]!.id)}
+          />
+        </div>
+      </section>
+      <div className={"marketing-container " + s.layout}>
+        <aside>
+          <div className={s.counter}>
+            <span>
+              {hi ? "अध्याय" : "Chapters"} ({safeIndex + 1}/{chapters.length})
             </span>
-            <h1 className="marketing-hero-h1-compact text-[#161B22]">{t("tourTitle")}</h1>
-            <p className="text-base leading-relaxed text-[#565D69]">
-              {pick({
-                en: "Select all ten architectural chapters or filter immediately to your role inside an educational institution.",
-                hi: "सभी दस वास्तुशिल्प अध्यायों की यात्रा करें या विद्यालय में अपनी भूमिका के अनुसार मुख्य अध्याय देखें।",
-              })}
-            </p>
+            <span>{progressPct}%</span>
           </div>
-
-          {/* Role Filter Lenses */}
-          <div
-            className="mt-6 flex flex-wrap gap-2"
-            role="tablist"
-            aria-label="Filter product tour by school role"
-          >
-            {TOUR_AUDIENCE_ROLES.map((roleOpt) => {
-              const selected = selectedAudience === roleOpt.id;
-              return (
-                <button
-                  key={roleOpt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => selectAudience(roleOpt.id)}
-                  className={cn(
-                    "cursor-pointer rounded-[3px] border px-3.5 py-2 text-xs font-semibold transition-colors",
-                    selected
-                      ? "border-[#161B22] bg-[#161B22] text-white"
-                      : "border-[#DCDCD5] bg-[#F5F3EE] text-[#161B22] hover:border-[#3156D8]",
-                  )}
-                >
-                  {pick(roleOpt.label)} ({roleOpt.chapterIds.length})
-                </button>
-              );
-            })}
+          <div className={s.progress}>
+            <i style={{ width: progressPct + "%" }} />
           </div>
-        </div>
-      </section>
-
-      {/* Main Tour Stage */}
-      <section className="marketing-container py-10 lg:py-14">
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          {/* Left Architectural Chapter Index */}
-          <aside className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-4 lg:col-span-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-[#DCDCD5] pb-2.5 text-xs">
-              <span className="font-mono font-semibold uppercase tracking-wider text-[#3156D8]">
-                Chapters ({safeIndex + 1}/{chapters.length})
-              </span>
-              <span className="text-[#565D69]">Jump freely</span>
+          <nav aria-label="Tour chapters list">
+            {chapters.map((chapter, i) => (
+              <button
+                key={chapter.id}
+                type="button"
+                aria-current={safeIndex === i ? "step" : undefined}
+                onClick={() => stepTo(i)}
+              >
+                <small>{String(i + 1).padStart(2, "0")}</small>
+                {hi ? pick(chapter.title) : shortNames[chapter.id]}
+              </button>
+            ))}
+          </nav>
+        </aside>
+        <article>
+          <div className={s.banner}>
+            <Photo name={picture} className={s.cover} />
+            <div>
+              <AvailabilityPill status={current.status} dark />
+              <h2 aria-live="polite" className="marketing-section-h2">
+                {pick(current.title)}
+              </h2>
             </div>
-
-            <nav aria-label="Tour chapters list" className="space-y-1.5">
-              {chapters.map((chapter, idx) => {
-                const isCurrent = idx === safeIndex;
-                return (
-                  <button
-                    key={chapter.id}
-                    type="button"
-                    aria-current={isCurrent ? "step" : undefined}
-                    onClick={() => setChapterIndex(idx)}
-                    className={cn(
-                      "cursor-pointer flex w-full items-center justify-between rounded-[3px] border px-3 py-2.5 text-left text-xs transition-colors",
-                      isCurrent
-                        ? "border-[#3156D8] bg-[#E8EEFF] font-semibold text-[#161B22]"
-                        : "border-transparent bg-[#FAF9F5] text-[#565D69] hover:border-[#DCDCD5] hover:text-[#161B22]",
-                    )}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono text-[11px] font-semibold text-[#3156D8]">
-                        {chapter.number}
-                      </span>
-                      <span className="truncate">{pick(chapter.title)}</span>
-                    </span>
-                    {chapter.status === "PREVIEW" ? (
-                      <span className="shrink-0 rounded-[2px] border border-[#E3B252] bg-[#FFCB70]/35 px-1.5 py-0.5 font-mono text-[9px] text-[#3D2800]">
-                        Preview
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
-
-          {/* Active Chapter Storytelling Canvas */}
-          <div className="lg:col-span-8">
-            <PlateSwitchPanel switchKey={current.id}>
-              <article className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] overflow-hidden shadow-sm">
-                {/* Chapter Header */}
-                <div className="border-b border-[#DCDCD5] bg-[#161B22] p-6 sm:p-8 text-white">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#FFCB70]">
-                      Chapter {current.number} · {pick(activeAudienceConfig.label)}
-                    </span>
-                    <AvailabilityPill status={current.status} />
-                  </div>
-                  <h2 className="mt-3 marketing-section-h2 text-white">
-                    {pick(current.title)}
-                  </h2>
-                </div>
-
-                {/* Progress Indicator */}
-                <div className="h-1.5 w-full bg-[#EFECE5]" aria-hidden="true">
-                  <div
-                    className="h-full bg-[#3156D8] transition-all duration-300"
-                    style={{ width: `${Math.round(((safeIndex + 1) / chapters.length) * 100)}%` }}
-                  />
-                </div>
-
-                {/* Structured Narrative */}
-                <div className="p-6 sm:p-8 space-y-6">
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FAF9F5] p-4 space-y-1.5">
-                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B45309]">
-                        Campus Challenge
-                      </p>
-                      <p className="text-sm leading-relaxed text-[#161B22]">
-                        {pick(current.problem)}
-                      </p>
-                    </div>
-                    <div className="rounded-[4px] border border-[#3156D8]/30 bg-[#F5F7FF] p-4 space-y-1.5">
-                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#3156D8]">
-                        Connected Campus Workflow
-                      </p>
-                      <p className="text-sm leading-relaxed text-[#161B22]">
-                        {pick(current.workflow)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Architectural Safeguards & Outcome */}
-                  <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-5 space-y-3">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#565D69]">
-                      Verified System Behavior
-                    </p>
-                    <ul className="space-y-2.5">
-                      {current.visualPoints.map((pt, i) => (
-                        <li key={i} className="flex items-start gap-2.5 text-sm text-[#161B22]">
-                          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" aria-hidden="true" />
-                          <span>{pick(pt)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="border-t border-[#DCDCD5] pt-3 text-sm text-[#565D69]">
-                      <strong className="text-[#161B22]">Institutional Outcome:</strong>{" "}
-                      {pick(current.outcome)}
-                    </div>
-                  </div>
-
-                  {/* Action Links + Prev/Next */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#DCDCD5] pt-5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <Link
-                        href={current.interactiveRoute}
-                        className="inline-flex h-10 items-center gap-2 rounded-[3px] bg-[#3156D8] px-4 text-xs font-semibold text-white hover:bg-[#2746B9]"
-                      >
-                        <Compass className="size-3.5" aria-hidden="true" />
-                        <span>{pick(current.interactiveLabel)}</span>
-                      </Link>
-                      <Link
-                        href={current.relatedHref}
-                        className="inline-flex h-10 items-center rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-4 text-xs font-semibold text-[#161B22] hover:border-[#161B22]"
-                      >
-                        Read Module Spec
-                      </Link>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={safeIndex === 0}
-                        onClick={() => setChapterIndex((i) => Math.max(0, i - 1))}
-                        className="cursor-pointer inline-flex h-10 items-center gap-1.5 rounded-[3px] border border-[#DCDCD5] bg-white px-3.5 text-xs font-semibold text-[#161B22] disabled:cursor-not-allowed disabled:opacity-45 hover:border-[#161B22]"
-                      >
-                        <ArrowLeft className="size-3.5" aria-hidden="true" />
-                        <span>{t("tourPrev")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={safeIndex >= chapters.length - 1}
-                        onClick={() =>
-                          setChapterIndex((i) => Math.min(chapters.length - 1, i + 1))
-                        }
-                        className="cursor-pointer inline-flex h-10 items-center gap-1.5 rounded-[3px] bg-[#161B22] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45 hover:bg-[#2C3442]"
-                      >
-                        <span>{t("tourNext")}</span>
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            </PlateSwitchPanel>
           </div>
-        </div>
-      </section>
+          <div className={s.controls}>
+            <button type="button" disabled={safeIndex === 0} onClick={() => stepTo(safeIndex - 1)}>
+              <ArrowLeft size={16} aria-hidden />
+              {t("tourPrev")}
+            </button>
+            {safeIndex < chapters.length - 1 ? (
+              <button type="button" onClick={() => stepTo(safeIndex + 1)}>
+                {t("tourNext")}
+                <ArrowRight size={16} aria-hidden />
+              </button>
+            ) : (
+              <Link href={marketingRoutes.bookDemo}>
+                {t("navBookDemo")}
+                <ArrowRight size={16} aria-hidden />
+              </Link>
+            )}
+          </div>
+          <div className={s.body}>
+            <Tabs
+              title="Interactive tour walkthrough steps"
+              items={current.interactiveSteps.map((step) => pick(step.pinLabel))}
+              value={activePinIdx}
+              change={setActivePinIdx}
+            />
+            <div role="tabpanel" aria-label={pick(currentStep.pinLabel)}>
+              {renderInteractiveDevicePreview()}
+            </div>
+            <h3>{hi ? "यह कैसे काम करता है" : "How it works"}</h3>
+            <p>{pick(current.workflow)}</p>
+            <details>
+              <summary>{hi ? "और जानकारी" : "See an example and key features"}</summary>
+              <p>{pick(current.problem)}</p>
+              <ul>
+                {current.visualPoints.map((pt) => (
+                  <li key={pt.en}>
+                    <CheckCircle2 size={17} aria-hidden />
+                    {pick(pt)}
+                  </li>
+                ))}
+              </ul>
+              <p>{pick(current.outcome)}</p>
+            </details>
+            <div className={s.links}>
+              <More href={current.interactiveRoute}>{pick(current.interactiveLabel)}</More>
+              {current.relatedHref !== current.interactiveRoute && (
+                <More href={current.relatedHref}>{hi ? "और जानें" : "Product details"}</More>
+              )}
+            </div>
+          </div>
+        </article>
+      </div>
     </main>
   );
 }

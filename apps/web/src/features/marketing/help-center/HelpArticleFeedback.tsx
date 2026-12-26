@@ -26,10 +26,10 @@ export function HelpArticleFeedback({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FAF9F5] p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+    <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
       <div>
-        <p className="font-semibold text-[#161B22]">Was this help article useful?</p>
-        <p className="mt-0.5 text-[#565D69]">
+        <p className="font-semibold text-[#081B38]">Was this help article useful?</p>
+        <p className="mt-0.5 text-[#475467]">
           Anonymous guide feedback only—never requests contact info or creates support tickets.
         </p>
         {statusText ? (
@@ -46,8 +46,8 @@ export function HelpArticleFeedback({ slug }: { slug: string }) {
           aria-pressed={choice === "yes"}
           className={
             choice === "yes"
-              ? "cursor-pointer inline-flex items-center gap-1.5 rounded-[3px] bg-[#161B22] px-3 py-1.5 font-semibold text-white"
-              : "cursor-pointer inline-flex items-center gap-1.5 rounded-[3px] border border-[#DCDCD5] bg-white px-3 py-1.5 font-semibold text-[#161B22] hover:border-[#3156D8]"
+              ? "cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#081B38] px-3 py-1.5 font-semibold text-white"
+              : "cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-1.5 font-semibold text-[#081B38] hover:border-[#1746D1]"
           }
         >
           <ThumbsUp className="size-3.5" aria-hidden="true" />
@@ -59,8 +59,8 @@ export function HelpArticleFeedback({ slug }: { slug: string }) {
           aria-pressed={choice === "no"}
           className={
             choice === "no"
-              ? "cursor-pointer inline-flex items-center gap-1.5 rounded-[3px] bg-[#161B22] px-3 py-1.5 font-semibold text-white"
-              : "cursor-pointer inline-flex items-center gap-1.5 rounded-[3px] border border-[#DCDCD5] bg-white px-3 py-1.5 font-semibold text-[#161B22] hover:border-[#3156D8]"
+              ? "cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#081B38] px-3 py-1.5 font-semibold text-white"
+              : "cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-1.5 font-semibold text-[#081B38] hover:border-[#1746D1]"
           }
         >
           <ThumbsDown className="size-3.5" aria-hidden="true" />

@@ -30,10 +30,19 @@ export function buildMarketingStructuredData() {
     "@graph": [
       {
         "@type": "Organization",
-        name: "Arclivo School Cloud",
+        name: "ArclivoLabs",
+        brand: {
+          "@type": "Brand",
+          name: "Arclivo School Cloud",
+        },
         url: process.env.APP_URL || undefined,
         description:
-          "Enterprise multi-tenant school operations, learning management, institutional website builder, and school-branded companion mobile architecture.",
+          "Education software engineering company building Arclivo School Cloud for multi-tenant school ERP operations, learning management, institutional websites, and mobile access.",
+      },
+      {
+        "@type": "WebSite",
+        name: "Arclivo School Cloud",
+        url: process.env.APP_URL || undefined,
       },
       {
         "@type": "SoftwareApplication",

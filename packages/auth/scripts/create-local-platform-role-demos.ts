@@ -49,7 +49,7 @@ const localAccounts = [
     requiresTwoFactor: true,
   },
   {
-    roleKey: "PLATFORM_ADMIN",
+    roleKey: "SUPER_ADMIN",
     firstName: "Demo",
     lastName: "Platform Admin",
     displayName: "Demo Platform Admin",

@@ -1,4 +1,4 @@
-import { marketingRoutes, type MarketingFeatureStatus } from "../config/marketing-config";
+import { type MarketingFeatureStatus } from "../config/marketing-config";
 
 export interface CampusBuilding {
   id:
@@ -6,8 +6,8 @@ export interface CampusBuilding {
     | "academics"
     | "finance"
     | "learning"
-    | "website"
-    | "applications"
+    | "transport"
+    | "hostel"
     | "infrastructure";
   code: string;
   name: string;
@@ -20,7 +20,7 @@ export interface CampusBuilding {
   schoolUseCase: string;
   ctaLabel: string;
   ctaHref: string;
-  /** Center coordinates inside the 800x560 isometric SVG canvas for connection lines & keyboard focus indicators */
+  /** Center coordinates inside the 800x560 isometric SVG canvas */
   coords: { x: number; y: number };
   accentHex: string;
 }
@@ -29,127 +29,127 @@ export const campusBuildings: readonly CampusBuilding[] = [
   {
     id: "administration",
     code: "01",
-    name: "Administration Wing",
-    wingLabel: "School ERP & Branches",
+    name: "Reception & Admin Office",
+    wingLabel: "Admissions & Student Records",
     pillar: "Manage",
     status: "AVAILABLE",
-    headline: "Admissions, student records, and multi-branch control from one ledger.",
+    headline: "Admissions enquiries, reception logs, and student dossiers in one place.",
     description:
-      "Unifies applicant intake, enrollment transitions, employee onboarding, custom school roles, and session locks inside a strict school boundary.",
+      "Unifies front-office applicant intake, document review, ID cards, verified guardian links, and active student promotions.",
     useCaseTitle: "In daily school operation",
     schoolUseCase:
-      "An admissions coordinator converts an approved inquiry into an active enrollment, links verified guardians, and assigns a roll section without re-entering records across spreadsheets.",
-    ctaLabel: "Explore ERP workspace",
-    ctaHref: marketingRoutes.sections.productExperience,
+      "A receptionist records an admission enquiry, which moves seamlessly through document verification onto the class roll without retyping student or guardian records.",
+    ctaLabel: "Explore Admissions",
+    ctaHref: "/products/admissions",
     coords: { x: 185, y: 175 },
-    accentHex: "#3156D8",
+    accentHex: "#1746D1",
   },
   {
     id: "academics",
     code: "02",
-    name: "Academic Hall",
-    wingLabel: "Classes, Timetables & Exams",
+    name: "Academic Wing & Classrooms",
+    wingLabel: "Timetables, Attendance & Exams",
     pillar: "Educate",
     status: "AVAILABLE",
-    headline: "Conflict-checked timetables, attendance registers, and result approvals.",
+    headline: "Timetables, classroom registers, homework, and examination report cards.",
     description:
-      "Connects class structures, teacher subject assignments, substitution schedules, daily attendance, and moderated examination results.",
+      "Connects teacher subject schedules, morning homeroom attendance, homework submissions, and moderated term marks.",
     useCaseTitle: "In daily school operation",
     schoolUseCase:
-      "When a mathematics teacher takes approved leave, the coordinator assigns a free period substitute on the active timetable while mark entry remains restricted to authorized class teachers.",
-    ctaLabel: "View academic workflow",
-    ctaHref: marketingRoutes.sections.schoolDay,
+      "Teachers record attendance at assembly close, assign worksheet uploads inside their classroom view, and submit moderated marks behind principal approval.",
+    ctaLabel: "Explore Timetable & Attendance",
+    ctaHref: "/products/timetable",
     coords: { x: 400, y: 112 },
-    accentHex: "#3156D8",
+    accentHex: "#1746D1",
   },
   {
     id: "finance",
     code: "03",
-    name: "Finance Office",
-    wingLabel: "Fees, Accounting & Payroll",
+    name: "Finance & Accounts Desk",
+    wingLabel: "Fees, Receipts & Payroll",
     pillar: "Manage",
     status: "AVAILABLE",
-    headline: "Precision fee ledgers, receipts, and salary slips balanced in integer minor units.",
+    headline: "Precision fee ledgers, receipts, expenses, and private staff payroll.",
     description:
-      "Manages structured fee schedules, concessions, double-entry journal postings, verified receipts, and attendance-aware payroll cycles.",
+      "Manages class-wise fee plans, sibling concessions, sequential receipts, expense vouchers, and attendance-linked staff payslips.",
     useCaseTitle: "In daily school operation",
     schoolUseCase:
-      "A verified fee settlement automatically posts the student ledger credit and balanced accounting journal together, generating an authorized PDF receipt for parents.",
-    ctaLabel: "Inspect fee workspace",
-    ctaHref: marketingRoutes.sections.productExperience,
+      "A settled payment updates the family balance immediately, issues a verified PDF receipt, and balances cleanly inside the school accounts register.",
+    ctaLabel: "Explore Fees & Finance",
+    ctaHref: "/products/fees-finance",
     coords: { x: 615, y: 178 },
-    accentHex: "#FFCB70",
+    accentHex: "#1746D1",
   },
   {
     id: "learning",
     code: "04",
-    name: "Learning Pavilion",
-    wingLabel: "Homework, LMS & Library",
+    name: "Library & Computer Lab",
+    wingLabel: "Books, Circulation & Resources",
     pillar: "Educate",
     status: "AVAILABLE",
-    headline: "Digital classrooms, curated lessons, quizzes, and library lending connected.",
+    headline: "ISBN book cataloguing, barcode checkouts, and practical lab lessons connected.",
     description:
-      "Delivers teacher-paced digital units, homework attachments, rubric grading, timed online quizzes, and physical library catalog tracking.",
+      "Supports library member limits, barcode lending and returns, overdue follow-ups, study worksheets, and lab store equipment.",
     useCaseTitle: "In daily school operation",
     schoolUseCase:
-      "Students read lesson notes, submit worksheet photos cleanly before the server deadline, and check out physical library titles without leaving their class context.",
-    ctaLabel: "Follow the school day",
-    ctaHref: marketingRoutes.sections.schoolDay,
+      "Librarians scan student barcodes to issue reading books while science and computer faculty share structured reference notes with assigned classes.",
+    ctaLabel: "Explore Library Management",
+    ctaHref: "/products/library",
     coords: { x: 165, y: 345 },
-    accentHex: "#BCE6CB",
+    accentHex: "#1746D1",
   },
   {
-    id: "website",
+    id: "transport",
     code: "05",
-    name: "Digital Publishing Studio",
-    wingLabel: "Website Builder & Custom Domains",
+    name: "School Gate & Transport Bay",
+    wingLabel: "Buses, Routes & Gate Passes",
     pillar: "Connect",
     status: "AVAILABLE",
-    headline: "Your school’s public website designed, approved, and published on its own domain.",
+    headline: "Vehicles, bus stops, driver schedules, and student route allocation.",
     description:
-      "Offers twenty structured school website templates, modular section editing, version rollback, sitemap generation, and hostname verification.",
+      "Maintains school vehicle compliance records, pickup and drop stops, route capacities, driver trip checklists, and guardian gate clearance.",
     useCaseTitle: "In daily school operation",
     schoolUseCase:
-      "A school communications coordinator updates admissions calendar highlights in draft mode, routes for principal approval, and publishes straight to the school’s verified custom domain.",
-    ctaLabel: "Open Website Studio",
-    ctaHref: marketingRoutes.sections.websiteStudio,
+      "Bus drivers view their designated morning route stops while office coordinators assign pickup slabs linked straight into student fee accounts.",
+    ctaLabel: "Explore Transport Management",
+    ctaHref: "/products/transport",
     coords: { x: 632, y: 350 },
-    accentHex: "#3156D8",
+    accentHex: "#1746D1",
   },
   {
-    id: "applications",
+    id: "hostel",
     code: "06",
-    name: "Connected App Tower",
-    wingLabel: "School-Branded Mobile Suite",
+    name: "Hostel & Sports Grounds",
+    wingLabel: "Residential Blocks & Campus Store",
     pillar: "Connect",
-    status: "PREVIEW",
-    headline: "Independent Android APK & iPhone PWA identities powered by one core.",
+    status: "AVAILABLE",
+    headline: "Hostel room capacities, warden roll call, visitor passes, and stock stores.",
     description:
-      "Generates school-specific Android configuration, Safari Home Screen PWA manifests, and printable installation posters served from the school’s own site.",
+      "Organizes residential hostel wings, room and bed assignments, warden night roll calls, authorized gate passes, sports equipment, and uniform stores.",
     useCaseTitle: "In daily school operation",
     schoolUseCase:
-      "Parents visit their school website’s download page and choose either direct Android APK installation guidance or one-tap Safari Home Screen setup under their school’s own emblem.",
-    ctaLabel: "Preview school apps",
-    ctaHref: marketingRoutes.sections.mobileApps,
+      "Hostel wardens reconcile evening dormitory roll call alongside parent-approved weekend gate passes while the store team tracks issued sports gear.",
+    ctaLabel: "Explore Hostel Management",
+    ctaHref: "/products/hostel",
     coords: { x: 486, y: 425 },
-    accentHex: "#BCE6CB",
+    accentHex: "#1746D1",
   },
   {
     id: "infrastructure",
     code: "07",
-    name: "Central Dispatch & Core",
-    wingLabel: "Automation, Analytics & Security",
+    name: "Principal Office & Digital Hub",
+    wingLabel: "Websites, Mobile & Multi-Branch",
     pillar: "Understand",
     status: "AVAILABLE",
-    headline: "Tenant-isolated PostgreSQL core orchestrating every workflow cleanly.",
+    headline: "School leadership overview, custom-domain websites, mobile access, and branches.",
     description:
-      "Executes validated automation chains, analytics summaries, and Row-Level Security enforcement behind one centralized backend.",
+      "Connects principal approvals, consolidated multi-branch reporting, school-branded websites, and mobile web/Android delivery on a strict tenant core.",
     useCaseTitle: "In daily school operation",
     schoolUseCase:
-      "Every morning register update, fee confirmation, and notification job runs inside explicit school-scoped transactions so School A records never cross into School B.",
-    ctaLabel: "Inspect platform architecture",
-    ctaHref: marketingRoutes.sections.infrastructure,
+      "The Principal reviews daily attendance completion across classes, approves a school notice update for the public website, and oversees multi-campus progress.",
+    ctaLabel: "Explore Principal Solutions",
+    ctaHref: "/solutions/principals",
     coords: { x: 400, y: 274 },
-    accentHex: "#161B22",
+    accentHex: "#081B38",
   },
 ];

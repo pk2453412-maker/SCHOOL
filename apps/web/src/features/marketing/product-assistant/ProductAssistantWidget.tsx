@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Bot, Send, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, MessageCircleQuestion, Send, ShieldCheck, X } from "lucide-react";
 import { useMarketingLocale } from "@/features/marketing/localization";
 import {
   answerPublicProductQuestion,
@@ -59,17 +59,18 @@ export function ProductAssistantWidget() {
   }
 
   return (
-    <div className="fixed right-4 bottom-4 z-30">
+    <div className="fixed right-3 bottom-3 sm:right-4 sm:bottom-4 z-30">
       {!open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-expanded="false"
           aria-controls="public-product-assistant-panel"
-          className="cursor-pointer inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-[#161B22] bg-[#161B22] px-3 py-2 sm:px-4 sm:py-2.5 text-[11px] sm:text-xs font-semibold text-white shadow-lg transition-colors hover:bg-[#3156D8]"
+          title={t("assistantButtonLabel")}
+          className="marketing-guide"
         >
-          <Bot className="size-4 text-[#FFCB70]" aria-hidden="true" />
-          <span>{t("assistantButtonLabel")}</span>
+          <MessageCircleQuestion size={22} strokeWidth={1.8} aria-hidden="true" />
+          <span className="sr-only">{t("assistantButtonLabel")}</span>
         </button>
       ) : (
         <div
@@ -77,12 +78,12 @@ export function ProductAssistantWidget() {
           role="dialog"
           aria-modal="false"
           aria-label={t("assistantTitle")}
-          className="flex w-[min(25rem,calc(100vw-2rem))] max-h-[78vh] flex-col overflow-hidden rounded-[6px] border border-[#161B22] bg-[#FFFFFF] shadow-2xl"
+          className="flex w-[min(25rem,calc(100vw-2rem))] max-h-[78vh] flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-[#FFFFFF] shadow-2xl"
         >
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-[#DCDCD5] bg-[#161B22] px-4 py-3 text-white">
+          <div className="flex items-start justify-between gap-3 border-b border-[#1C3764] bg-[#081B38] px-4 py-3 text-white">
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#FFCB70]">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#93C5FD]">
                 {t("assistantModeBadge")}
               </p>
               <h2 className="mt-0.5 marketing-font-display text-sm font-semibold">
@@ -93,16 +94,16 @@ export function ProductAssistantWidget() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close product assistant"
-              className="cursor-pointer rounded-[3px] p-1 text-[#AEB6C1] hover:text-white"
+              className="cursor-pointer rounded-md p-1 text-[#B6C5DC] hover:text-white"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
           </div>
 
           {/* Conversation Scroll Body */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FAF9F5] text-xs">
-            <div className="rounded-[4px] border border-[#DCDCD5] bg-white p-3 space-y-2">
-              <p className="text-[#161B22] leading-relaxed">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F8FAFC] text-xs">
+            <div className="rounded-xl border border-[#E4E7EC] bg-white p-3 space-y-2">
+              <p className="text-[#081B38] leading-relaxed">
                 {pick({
                   en: "Ask public questions about Arclivo School Cloud websites, Android/iPhone apps, attendance, fees, or explore via guided tools. No lead details collected.",
                   hi: "वेबसाइट, एंड्रॉइड/आईफोन ऐप, उपस्थिति, शुल्क या लाइव डेमो से जुड़े सार्वजनिक प्रश्न पूछें। कोई संपर्क जानकारी नहीं मांगी जाती।",
@@ -114,7 +115,7 @@ export function ProductAssistantWidget() {
                     key={idx}
                     type="button"
                     onClick={() => handleAsk(pick(q))}
-                    className="cursor-pointer rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-2 py-1 text-left text-[11px] font-medium text-[#161B22] hover:border-[#3156D8]"
+                    className="cursor-pointer rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1 text-left text-[11px] font-medium text-[#081B38] hover:border-[#1746D1]"
                   >
                     {pick(q)}
                   </button>
@@ -124,21 +125,21 @@ export function ProductAssistantWidget() {
 
             {turns.map((turn) => (
               <div key={turn.id} className="space-y-2">
-                <div className="ml-6 rounded-[4px] bg-[#3156D8] px-3 py-2 text-white">
+                <div className="ml-6 rounded-xl bg-[#1746D1] px-3 py-2 text-white">
                   {turn.question}
                 </div>
-                <div className="mr-4 rounded-[4px] border border-[#DCDCD5] bg-white p-3 space-y-2">
-                  <p className="leading-relaxed text-[#161B22]">
+                <div className="mr-4 rounded-xl border border-[#E4E7EC] bg-white p-3 space-y-2">
+                  <p className="leading-relaxed text-[#081B38]">
                     {pick(turn.response.answer)}
                   </p>
                   {turn.response.citations.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 border-t border-[#DCDCD5] pt-2">
+                    <div className="flex flex-wrap gap-1.5 border-t border-[#E4E7EC] pt-2">
                       {turn.response.citations.map((cite) => (
                         <Link
                           key={cite.href + cite.label}
                           href={cite.href}
                           onClick={() => setOpen(false)}
-                          className="inline-flex items-center gap-1 rounded-[2px] border border-[#DCDCD5] bg-[#FAF9F5] px-2 py-0.5 text-[11px] font-semibold text-[#3156D8] hover:border-[#3156D8]"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#E4E7EC] bg-[#EFF5FF] px-2 py-0.5 text-[11px] font-semibold text-[#1746D1] hover:border-[#1746D1]"
                         >
                           <span>{cite.label}</span>
                           <ArrowUpRight className="size-3" aria-hidden="true" />
@@ -151,7 +152,7 @@ export function ProductAssistantWidget() {
             ))}
 
             {rateWarning ? (
-              <p role="alert" className="rounded-[3px] border border-[#FECACA] bg-[#FEF2F2] p-2 text-[#991B1B]">
+              <p role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-2 text-[#991B1B]">
                 {rateWarning}
               </p>
             ) : null}
@@ -163,7 +164,7 @@ export function ProductAssistantWidget() {
               e.preventDefault();
               handleAsk(input);
             }}
-            className="border-t border-[#DCDCD5] bg-white p-3 space-y-2"
+            className="border-t border-[#E4E7EC] bg-white p-3 space-y-2"
           >
             <div className="flex items-center gap-2">
               <input
@@ -172,18 +173,18 @@ export function ProductAssistantWidget() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={t("assistantInputPlaceholder")}
-                className="flex-1 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-2.5 py-2 text-xs text-[#161B22] focus:border-[#3156D8] focus:bg-white"
+                className="flex-1 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-2 text-xs text-[#081B38] focus:border-[#1746D1] focus:bg-white outline-none"
               />
               <button
                 type="submit"
                 aria-label="Send assistant question"
-                className="cursor-pointer inline-flex size-8 items-center justify-center rounded-[3px] bg-[#161B22] text-white hover:bg-[#3156D8]"
+                className="cursor-pointer inline-flex size-8 items-center justify-center rounded-lg bg-[#081B38] text-white hover:bg-[#1746D1]"
               >
                 <Send className="size-3.5" aria-hidden="true" />
               </button>
             </div>
-            <p className="flex items-center gap-1 text-[10px] text-[#565D69]">
-              <ShieldCheck className="size-3 text-[#0F766E]" aria-hidden="true" />
+            <p className="flex items-center gap-1 text-[10px] text-[#475467]">
+              <ShieldCheck className="size-3 text-[#065F46]" aria-hidden="true" />
               Public knowledge base only · Read-only
             </p>
           </form>

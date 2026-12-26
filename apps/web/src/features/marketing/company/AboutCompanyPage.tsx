@@ -1,251 +1,156 @@
 import Link from "next/link";
-import { ArrowRight, Building2, Compass, Layers, ShieldCheck } from "lucide-react";
-import { MarketingBreadcrumb } from "../shared/MarketingBreadcrumb";
-import { ContextualConversionBand } from "../shared/ContextualConversionBand";
-import { editorialPhotos } from "../content/editorial-photos";
-import { EditorialReveal } from "../motion/MarketingMotion";
-import { EditorialImage, editorialImageSizes } from "../shared/EditorialImage";
+import { ArrowRight } from "lucide-react";
+import { StoryHero, Portrait } from "../public-pages/Editorial";
 import { verifiedCompanyRegistry } from "./company-registry";
+import s from "../public-pages/editorial.module.css";
 
-const COMPANY_STORY_SECTIONS = [
-  {
-    code: "01",
-    label: "Our Purpose",
-    title: "Education deserves coherent digital infrastructure.",
-    body: "Schools are complex institutions managing learners, faculty, guardian trust, accounting, compliance documents, and public outreach. Arclivo School Cloud exists to bring those workflows into one structured, predictable platform.",
-  },
-  {
-    code: "02",
-    label: "The Challenge",
-    title: "Eliminating disconnected registers and vendor fragmentation.",
-    body: "Administrators routinely reconcile isolated admissions spreadsheets, separate fee voucher tools, manual report sheets, static agency websites, and informal group chats—multiplying clerical re-entry and audit errors.",
-  },
-  {
-    code: "03",
-    label: "Our Approach",
-    title: "The Connected Campus ecosystem.",
-    body: "Instead of bolting disparate apps together, Connected Campus maps every institutional wing—administration, academics, finances, learning, public website, and companion apps—onto one institutional record.",
-  },
-  {
-    code: "04",
-    label: "Product Philosophy",
-    title: "Role clarity with school-specific identity.",
-    body: "Teachers work inside calm class tools; bursars calculate paise-exact receipts; parents verify only their linked children; and each school speaks publicly under its own name, emblem, and domain.",
-  },
-  {
-    code: "05",
-    label: "Engineering Approach",
-    title: "Centralized core, strict tenant boundaries.",
-    body: "One shared Next.js and PostgreSQL core provides continuous reliability and schema updates together while Row-Level Security isolates each institution’s operational data.",
-  },
-  {
-    code: "06",
-    label: "Education-First Design",
-    title: "Built around authentic campus calendars.",
-    body: "Closed academic sessions lock cleanly against silent retrofits, unmarked registers stay separate from absent learners, and absent exam papers remain explicitly distinguishable from zero.",
-  },
-  {
-    code: "07",
-    label: "Continuous Improvement",
-    title: "Transparent release tracking and roadmap governance.",
-    body: "We distinguish shipped platform foundations cleanly from preview capabilities and planned extensions inside our public Changelog and Product Roadmap.",
-  },
-  {
-    code: "08",
-    label: "Responsible Technology",
-    title: "Verifiable security, data protection & status.",
-    body: "Public trust requires avoiding unverified compliance pledges or fabricated uptime metrics. Inspect implemented defenses and observable status directly in our Trust Center.",
-  },
-] as const;
-
-const ARCHITECTURAL_PRINCIPLES = [
-  {
-    index: "01",
-    title: "Shared Truth Over Disconnected Registers",
-    description:
-      "Most campus friction begins when admissions lists, classroom registers, fee receipts, and public web portals read from incompatible files. Arclivo keeps every module backed by one coherent tenant model.",
-    Icon: Layers,
-  },
-  {
-    index: "02",
-    title: "Institutional Identity Without Fragmented Infrastructure",
-    description:
-      "Each participating institution maintains its own public domain, editorial website studio, academic calendar, and branded companion presence while benefitting from unified security maintenance and continuous engineering improvements.",
-    Icon: Building2,
-  },
-  {
-    index: "03",
-    title: "Privacy and Financial Determinism by Default",
-    description:
-      "Student records sit behind school-verified guardian links and PostgreSQL row-level isolation. Tuition ledgers record exact integer amounts linked to double-entry accounting workflows—never approximated floating-point totals.",
-    Icon: ShieldCheck,
-  },
-  {
-    index: "04",
-    title: "Restrained Design for Quiet Classrooms",
-    description:
-      "Software used daily by teachers, bursars, parents, and principals should never feel noisy. We organize workspaces around predictable daily routines instead of decorative clutter.",
-    Icon: Compass,
-  },
-] as const;
-
+const principles = [
+  [
+    "A single entry",
+    "When an applicant joins a class, the details the office checked at admission carry over to the class register.",
+  ],
+  [
+    "A clear handover",
+    "The accounts team can trace a payment to a receipt. A family can find the same receipt when they need it.",
+  ],
+  [
+    "A private record",
+    "A teacher sees the class they teach. A parent sees their own child’s work. Each school keeps control of its own records.",
+  ],
+];
+const more = [
+  ["Our vision", "/company/vision"],
+  ["Technology", "/technology"],
+  ["Trust Center", "/security"],
+  ["Brand & Media Center", "/brand"],
+  ["Help guides", "/help"],
+  ["Book a demo", "/book-demo?source=about"],
+];
 export function AboutCompanyPage() {
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      {/* EDITORIAL COMPANY HERO */}
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-10 pb-16 lg:pt-14 lg:pb-24">
-          <MarketingBreadcrumb
-            items={[
-              { label: "Home", href: "/" },
-              { label: "About Arclivo" },
-            ]}
-          />
-
-          <EditorialReveal className="mt-4 grid gap-10 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-8 space-y-5">
-              <p className="marketing-eyebrow">
-                Company &amp; Architecture
-              </p>
-              <h1 className="marketing-hero-h1 marketing-hero-h1-compact text-[#161B22]">
-                Infrastructure for schools that{" "}
-                <span className="marketing-serif-emphasis text-[#3156D8]">
-                  deserve calm,
-                </span>{" "}
-                connected systems.
-              </h1>
+    <main id="main-content" className={s.page}>
+      <StoryHero name="about" />
+      <section className={s.mission}>
+        <div className={"marketing-container " + s.spread}>
+          <div>
+            <p className={s.label}>Why Arclivo</p>
+            <h2>
+              One student. <em>One record.</em>
+            </h2>
+          </div>
+          <p>
+            When a child changes class, the school office updates a register. The new teacher needs
+            a name on the roll. The family needs the right timetable. ArclivoLabs builds Arclivo
+            School Cloud so all three can work from the same information.
+          </p>
+        </div>
+      </section>
+      <section className={s.values}>
+        <div className={"marketing-container " + s.spread}>
+          <Portrait photo="connected-classroom" priority={false} />
+          <div>
+            {principles.map(([title, description], i) => (
+              <article key={title}>
+                <span>0{i + 1}</span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+      {/* VERIFIED COMPANY INFORMATION REGISTRY */}
+      <section className="border-b border-[#E4E7EC] bg-[#FFFFFF]">
+        <div className={"marketing-container " + s.companyLinks}>
+          <div className="space-y-6 rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-4">
+              <div>
+                <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#1746D1] uppercase">
+                  What We Build &amp; Who We Serve
+                </span>
+                <h2 className="mt-1 text-2xl font-bold text-[#081B38]">
+                  Explore Arclivo School Cloud.
+                </h2>
+              </div>
+              <Link
+                href="/careers"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#081B38] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1746D1]"
+              >
+                <span>Careers at ArclivoLabs</span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
             </div>
-            <div className="lg:col-span-4 space-y-4">
-              <p className="marketing-lead">
-                Arclivo School Cloud builds institutional ERP operations, verified guardian/student portals, website publishing, and school-branded mobile companions inside one engineering foundation.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  href="/book-demo"
-                  className="inline-flex items-center gap-2 rounded-[3px] bg-[#3156D8] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2746B9]"
-                >
-                  Schedule Walkthrough
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/security"
-                  className="inline-flex items-center gap-2 rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] px-5 py-2.5 text-sm font-semibold text-[#161B22] transition-colors hover:border-[#161B22]"
-                >
-                  Security Architecture
-                </Link>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-3">
+                <p className="text-xs font-bold tracking-wider text-[#1746D1] uppercase">
+                  What We Build
+                </p>
+                <div className="grid gap-2 text-xs sm:grid-cols-2">
+                  {[
+                    { label: "Complete School ERP", href: "/products/school-erp" },
+                    { label: "Academic & Exam Tools", href: "/products/examinations" },
+                    { label: "Fees & Ledger Accounting", href: "/products/fees-finance" },
+                    { label: "School Website Builder", href: "/products/school-website" },
+                    { label: "Mobile Companion Apps", href: "/products/mobile-app" },
+                    { label: "Transport, Hostel & Library", href: "/features" },
+                  ].map((item) => (
+                    <Link
+                      key={item.label}
+                      href={item.href}
+                      className="flex items-center justify-between rounded-xl border border-[#E4E7EC] bg-[#FFFFFF] px-3.5 py-2.5 font-semibold text-[#081B38] hover:border-[#1746D1] hover:text-[#1746D1]"
+                    >
+                      <span>{item.label}</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs font-bold tracking-wider text-[#081B38] uppercase">
+                  Who We Serve
+                </p>
+                <div className="grid gap-2 text-xs sm:grid-cols-2">
+                  {[
+                    { label: "School Owners & Trusts", href: "/solutions/school-owners" },
+                    { label: "Principals & Heads", href: "/solutions/principals" },
+                    { label: "School Administrators", href: "/solutions/administrators" },
+                    { label: "Teachers & Faculty", href: "/solutions/teachers" },
+                    { label: "Parents & Students", href: "/solutions/parents" },
+                    { label: "Multi-Branch Schools", href: "/solutions/multi-branch-schools" },
+                  ].map((item) => (
+                    <Link
+                      key={item.label}
+                      href={item.href}
+                      className="flex items-center justify-between rounded-xl border border-[#E4E7EC] bg-[#FFFFFF] px-3.5 py-2.5 font-semibold text-[#081B38] hover:border-[#1746D1] hover:text-[#1746D1]"
+                    >
+                      <span>{item.label}</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
-          </EditorialReveal>
-        </div>
-      </section>
-
-      {/* MISSION MANIFESTO */}
-      <section className="border-b border-[#DCDCD5] bg-[#161B22] text-white">
-        <div className="marketing-container py-16 lg:py-24">
-          <EditorialReveal className="grid gap-10 lg:grid-cols-12 lg:items-start">
-            <div className="lg:col-span-4">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#BCE6CB]">
-                Why We Built The Connected Campus
-              </p>
-            </div>
-            <div className="lg:col-span-8 space-y-6">
-              <blockquote className="marketing-editorial-quote text-white">
-                &ldquo;A modern school should not reconcile five unrelated vendor tools just to check attendance, issue a fee receipt, and keep families informed.&rdquo;
-              </blockquote>
-              <p className="max-w-3xl text-base leading-relaxed text-[#AEB6C1]">
-                Educational institutions handle sensitive student records, multi-role approvals, public websites, and daily operational finance simultaneously. Arclivo brings these departments together as cohesive architectural wings within a single platform—so principals govern clearly while each school maintains distinct identity and strict data boundaries.
-              </p>
-            </div>
-          </EditorialReveal>
-          <EditorialImage
-            photo={editorialPhotos["education-future-architecture"]}
-            sizes={editorialImageSizes.wide}
-            className="mt-10 aspect-[4/3] border-[#2C3442] bg-[#1E2530] sm:aspect-video lg:mt-14"
-            imageClassName="object-[54%_50%]"
-          />
-        </div>
-      </section>
-
-      {/* ARCHITECTURAL & PRODUCT PRINCIPLES */}
-      <section className="border-b border-[#DCDCD5] bg-[#F5F3EE]">
-        <div className="marketing-container py-16 lg:py-24">
-          <EditorialReveal className="grid gap-8 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7 space-y-3">
-              <p className="marketing-eyebrow">
-                Engineering Commitments
-              </p>
-              <h2 className="marketing-section-h2 text-[#161B22]">
-                Built around verifiable school realities.
-              </h2>
-              <p className="marketing-reading-measure text-sm leading-relaxed text-[#565D69]">
-                Designed closely alongside school administrators, bursars, and academic coordinators so daily operations remain calm throughout admission season, examination week, and financial audits.
-              </p>
-            </div>
-            <div className="lg:col-span-5">
-              <EditorialImage
-                photo={editorialPhotos["campus-library-collaboration"]}
-                sizes={editorialImageSizes.half}
-                className="aspect-[16/10] w-full"
-              />
-            </div>
-          </EditorialReveal>
-
-          {/* 01-08 Editorial Story Spine */}
-          <div className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {COMPANY_STORY_SECTIONS.map((chapter) => (
-              <article
-                key={chapter.code}
-                className="flex flex-col justify-between rounded-[4px] border border-[#DCDCD5] bg-[#FFFFFF] p-6 space-y-3"
-              >
-                <div>
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-                    {chapter.code} · {chapter.label}
-                  </span>
-                  <h3 className="marketing-font-display mt-2 text-base font-semibold text-[#161B22]">
-                    {chapter.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#565D69]">{chapter.body}</p>
-                </div>
-              </article>
-            ))}
           </div>
 
-          <div className="mt-12 grid gap-px overflow-hidden rounded-[4px] border border-[#DCDCD5] bg-[#DCDCD5] md:grid-cols-2">
-            {ARCHITECTURAL_PRINCIPLES.map(({ index, title, description, Icon }) => (
-              <article key={index} className="bg-[#FFFFFF] p-8 sm:p-10">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#565D69]">
-                    {index}
-                  </span>
-                  <span className="flex size-10 items-center justify-center rounded-[3px] border border-[#DCDCD5] bg-[#F5F3EE] text-[#3156D8]">
-                    <Icon className="size-5" aria-hidden="true" />
-                  </span>
-                </div>
-                <h3 className="marketing-h3 mt-6 text-[#161B22]">{title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-[#565D69]">{description}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* VERIFIED COMPANY INFORMATION REGISTRY */}
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container py-14 lg:py-18 space-y-8">
-          <div className="rounded-[4px] border border-[#DCDCD5] bg-[#FAF9F5] p-6 sm:p-8 space-y-4">
+          {/* VERIFIED COMPANY INFORMATION REGISTRY */}
+          <div className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-                Approved Public Entity Disclosure Registry
+              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[#1746D1] uppercase">
+                Company information
               </span>
-              <span className="font-mono text-[11px] text-[#565D69]">
-                Unverified fields omitted intentionally
+              <span className="font-mono text-[11px] text-[#475467]">
+                Unconfirmed details omitted intentionally
               </span>
             </div>
-            <dl className="divide-y divide-[#DCDCD5] text-xs">
+            <dl className="divide-y divide-[#E4E7EC] text-xs">
               {verifiedCompanyRegistry.verifiedFields.map((field) => (
                 <div key={field.key} className="grid gap-1 py-3 sm:grid-cols-12 sm:items-center">
-                  <dt className="font-semibold text-[#161B22] sm:col-span-4">{field.label.en}</dt>
-                  <dd className="text-[#565D69] sm:col-span-6">{field.value}</dd>
+                  <dt className="font-semibold text-[#081B38] sm:col-span-4">{field.label.en}</dt>
+                  <dd className="text-[#475467] sm:col-span-6">{field.value}</dd>
                   <dd className="sm:col-span-2 sm:text-right">
                     <span
                       className={
@@ -262,79 +167,16 @@ export function AboutCompanyPage() {
             </dl>
           </div>
 
-          <EditorialReveal className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            <Link
-              href="/company/vision"
-              className="marketing-surface-card group rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE]/60 p-6 transition-colors hover:border-[#161B22] hover:bg-[#FFFFFF]"
-            >
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-                Manifesto
-              </p>
-              <h3 className="marketing-font-display mt-2 text-lg font-semibold text-[#161B22]">
-                Vision &amp; Direction
-              </h3>
-              <p className="mt-2 text-xs text-[#565D69]">
-                Our manifesto for calm, connected K-12 campus software.
-              </p>
-            </Link>
-
-            <Link
-              href="/technology"
-              className="marketing-surface-card group rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE]/60 p-6 transition-colors hover:border-[#161B22] hover:bg-[#FFFFFF]"
-            >
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-                Engineering
-              </p>
-              <h3 className="marketing-font-display mt-2 text-lg font-semibold text-[#161B22]">
-                Platform Technology
-              </h3>
-              <p className="mt-2 text-xs text-[#565D69]">
-                Interactive topology and isolation principles behind the suite.
-              </p>
-            </Link>
-
-            <Link
-              href="/security"
-              className="marketing-surface-card group rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE]/60 p-6 transition-colors hover:border-[#161B22] hover:bg-[#FFFFFF]"
-            >
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
-                Trust Center
-              </p>
-              <h3 className="marketing-font-display mt-2 text-lg font-semibold text-[#161B22]">
-                Inspect Tenant Security Model
-              </h3>
-              <p className="mt-2 text-xs text-[#565D69]">
-                Review PostgreSQL RLS, private storage isolation, and child safeguarding architecture.
-              </p>
-            </Link>
-
-            <Link
-              href="/brand"
-              className="marketing-surface-card group rounded-[4px] border border-[#DCDCD5] bg-[#F5F3EE]/60 p-6 transition-colors hover:border-[#161B22] hover:bg-[#FFFFFF]"
-            >
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#B45309]">
-                Brand Assets
-              </p>
-              <h3 className="marketing-font-display mt-2 text-lg font-semibold text-[#161B22]">
-                Brand &amp; Media Center
-              </h3>
-              <p className="mt-2 text-xs text-[#565D69]">
-                Download official SVG marks, clear-space rules, and color tokens.
-              </p>
-            </Link>
-          </EditorialReveal>
+          <nav aria-label="More about Arclivo">
+            {more.map(([title, href]) => (
+              <Link key={href} className={s.link} href={href!}>
+                {title}
+                <ArrowRight size={16} aria-hidden />
+              </Link>
+            ))}
+          </nav>
         </div>
       </section>
-
-      <ContextualConversionBand
-        eyebrow="INSTITUTIONAL PARTNERSHIP"
-        title="Ready to evaluate Arclivo for your campus architecture?"
-        description="Explore verified documentation or request an implementation walkthrough shaped around your academic session and branch structure."
-        primaryLabel="Book Consultation"
-        primaryHref="/book-demo?source=about"
-        secondaryLabel="Browse Help Guides"
-        secondaryHref="/help"
-      />
     </main>
   );
 }

@@ -1,18 +1,29 @@
-# Homepage Architecture (14 Editorial Sections)
+# Arclivo public homepage and tour
 
-[`ConnectedCampusHomePage.tsx`](../../apps/web/src/features/marketing/homepage/ConnectedCampusHomePage.tsx) composes 13 alternating narrative sections terminated by `MarketingFooter`:
+[ConnectedCampusHomePage](../../apps/web/src/features/marketing/homepage/ConnectedCampusHomePage.tsx) composes the public homepage. The public marketing layout supplies the existing header and footer. Homepage styles live in `hero.module.css` and `home.module.css`. The tour adds `guided-tour/tour.module.css` and reuses the public photo, link and tab components.
 
-1. **Interactive Campus Hero (`Section01CampusHero`):** 40/60 asymmetrical layout pairing editorial typography (`Manrope` + `Instrument Serif`) and live wing detail panel with `CampusMasterIllustration` and architectural chapter strip (`#campus`).
-2. **Editorial Brand Introduction (`Section02EditorialIntro`):** Full-bleed thesis *"Manage. Educate. Connect."* on `#FFFFFF` with asymmetric right commentary (`#platform-overview`).
-3. **Interactive School-Day Story (`Section03SchoolDayStory`):** Dark-mode chronological chapter switcher (`07:30 AM` to `06:00 PM`) showing illustrative campus operational continuity (`#school-day`).
-4. **Connected Product Ecosystem (`Section04ProductEcosystem`):** Technical network diagram bridging operations, instruction, websites, and community portals over one PostgreSQL core (`#ecosystem`).
-5. **Interactive Product Experience (`Section05ProductExperience`):** Six-module workbench switcher (`Overview`, `Academics`, `Attendance`, `Fees`, `Learning`, `Reports`) with illustrative framed UI panels (`#product-experience`).
-6. **Website Design Studio (`Section06WebsiteStudio`):** Proportional template previews backed by verified template keys inside `@arclivo/website-builder` (`#website-studio`).
-7. **School-Branded Mobile Apps (`Section07MobileExperience`):** Interactive fictional school brand switcher (`Sunrise`, `Oxford Intl`, `Green Valley`) rendering side-by-side Android Direct APK and iPhone Safari PWA concepts with clear Architecture Preview disclosures (`#mobile-apps`).
-8. **Role-Based Experiences (`Section08RoleShowcase`):** Five interactive school roles highlighting server-enforced access boundaries (`#roles`).
-9. **Automation Story (`Section09AutomationStory`):** Conceptual trigger-to-delivery diagram for absence notices and fee receipts (`#automation`).
-10. **Platform Infrastructure & Security (`Section10InfrastructureSecurity`):** Factual architectural security blueprint pairing PostgreSQL RLS, RBAC, storage separation, and child safeguarding (`#infrastructure`).
-11. **Onboarding Journey (`Section11OnboardingJourney`):** Four horizontal rollout milestones (`01` to `04`, `#onboarding`).
-12. **Editorial FAQ (`Section12FaqAccordion`):** Sticky introduction paired with accessible ARIA disclosures (`#faq`).
-13. **Final Conversion Experience (`Section13ConversionCta`):** High-contrast Cobalt `#3156D8` band connecting school teams to `/login` and onboarding safeguards without fabricated lead forms (`#book-demo`).
-14. **Enterprise Footer (`MarketingFooter`):** Oversized typographic wordmark and structured sitemap across verified routes.
+## Visitor journey
+
+| Area | What visitors can do |
+| --- | --- |
+| Opening photograph | Switch between four moments in a school day, book a demo, open the product tour or jump directly to five school functions. |
+| Product preview | Choose the school office, principal, teacher, parent or student to see an example of that person’s day. |
+| School day | Follow seven events from morning pickup through the evening update. |
+| School ERP | Explore eight categories or switch to an interactive campus map. |
+| Teaching, finance and transport | Open subject pages or choose a bus stop to inspect pickup and drop-off details. |
+| School community | Select one of six audiences and open a related solution. |
+| Mobile and website previews | Choose a sample school, explore six family workflows or preview one of six school website designs. |
+| Rollout and pricing | Review school group, privacy and setup information. Open the calculator, pricing page or quote request. |
+| Questions and consultation | Expand individual answers, visit help or arrange a walkthrough. |
+
+## Data and interaction
+
+- The examples use local sample data and the project’s school photographs. Selecting a role changes only the public preview.
+- The server supplies approved plans through `getPublicPublishedPlans`. The homepage shows monthly figures only when a monthly price is available. It offers a quote for other arrangements.
+- English and Hindi are available for the main navigation, homepage copy, module descriptions and FAQ. Some example records, model schools, template names and preview text remain in English.
+- The hero changes on request. Keyboard users can move through tab groups using arrow keys, Home and End. Motion respects reduced-motion preferences.
+- The [guided tour](../../apps/web/src/features/marketing/guided-tour/GuidedTourPageClient.tsx) uses the existing ten chapters and role filters. Chapter and step changes stay in the browser. Escape leaves fullscreen.
+
+## Review
+
+Run the marketing tests, then check the homepage and tour at phone, tablet and desktop widths. Try the language switch, change the active preview, open a campus location, check a bus stop and step through the tour. [Phase 3 screenshots](../../artifacts/arclivo-phase-3/) include both desktop and phone views.

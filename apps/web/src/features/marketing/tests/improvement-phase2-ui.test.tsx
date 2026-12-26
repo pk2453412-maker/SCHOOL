@@ -139,7 +139,7 @@ describe("Arclivo Improvement Phase 2 — Interactive Experiences UI & Localizat
     const langBtns = screen.getAllByRole("button", { name: /Switch public site language/i });
     fireEvent.click(langBtns[0]!);
     expect(document.documentElement.lang).toBe("hi");
-    expect(screen.getByRole("button", { name: /^प्लेटफ़ॉर्म$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^उत्पाद$/i })).toBeTruthy();
 
     // Open search with Ctrl+K
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });

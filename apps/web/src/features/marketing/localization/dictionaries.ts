@@ -7,8 +7,12 @@ export const marketingUiDictionary = {
     hi: "संयुक्त परिसर मंच",
   },
   navPlatform: {
-    en: "Platform",
-    hi: "प्लेटफ़ॉर्म",
+    en: "Products",
+    hi: "उत्पाद",
+  },
+  navProducts: {
+    en: "Products",
+    hi: "उत्पाद",
   },
   navSolutions: {
     en: "Solutions",
@@ -32,7 +36,7 @@ export const marketingUiDictionary = {
   },
   navCompany: {
     en: "Company",
-    hi: "संस्थान",
+    hi: "कंपनी",
   },
   navTour: {
     en: "Guided Tour",
@@ -59,16 +63,16 @@ export const marketingUiDictionary = {
     hi: "खोजें",
   },
   searchTriggerAria: {
-    en: "Open global search across products, tools, templates, and help guides",
-    hi: "उत्पाद, उपकरण, टेम्पलेट और सहायता लेख खोजने के लिए क्लिक करें",
+    en: "Ctrl+K Open global search across products, tools, templates, and help guides",
+    hi: "Ctrl+K उत्पाद, उपकरण, टेम्पलेट और सहायता लेख खोजने के लिए क्लिक करें",
   },
   languageToggleLabel: {
     en: "हिन्दी",
     hi: "English",
   },
   languageToggleAria: {
-    en: "Switch public site language between English and Hindi",
-    hi: "सार्वजनिक वेबसाइट की भाषा अंग्रेज़ी और हिन्दी के बीच बदलें",
+    en: "हिन्दी — Switch public site language between English and Hindi",
+    hi: "English — सार्वजनिक वेबसाइट की भाषा अंग्रेज़ी और हिन्दी के बीच बदलें",
   },
   untranslatedPolicyNotice: {
     en: "Legal & compliance policies remain published in English until certified regional legal editions are approved.",
@@ -81,28 +85,28 @@ export const marketingUiDictionary = {
     hi: "आर्कलिवो स्कूल क्लाउड · संयुक्त परिसर मंच",
   },
   heroTitlePrimary: {
-    en: "One calm operating architecture for your",
-    hi: "आपके पूरे विद्यालय के लिए एक सुव्यवस्थित और",
+    en: "Your school day,",
+    hi: "आपके विद्यालय का हर कार्य,",
   },
   heroTitleEmphasis: {
-    en: "entire school campus.",
-    hi: "एकीकृत डिजिटल प्रणाली।",
+    en: "in one place.",
+    hi: "एक ही स्थान पर।",
   },
   heroDescription: {
-    en: "Unite daily admissions, attendance registers, minor-unit fee ledgers, faculty classrooms, institutional websites, and school-branded apps inside one tenant-isolated cloud.",
-    hi: "प्रवेश, दैनिक उपस्थिति, सटीक शुल्क बहीखाता, डिजिटल कक्षाएँ, विद्यालय की वेबसाइट और स्कूल-ब्रांडेड ऐप को एक सुरक्षित मल्टी-टेनेंट प्रणाली में जोड़ें।",
+    en: "Manage admissions, attendance, fees, timetables and everyday family communication through one connected school management platform.",
+    hi: "प्रवेश, उपस्थिति, शुल्क बहीखाता, समय-सारिणी और अभिभावक संवाद को एक व्यवस्थित विद्यालय प्रबंधन प्रणाली से संचालित करें।",
   },
   heroPrimaryCta: {
-    en: "Open School Studio",
-    hi: "स्कूल स्टूडियो खोलें",
+    en: "Book a Demo",
+    hi: "डेमो बुक करें",
   },
   heroSecondaryCta: {
-    en: "Explore Live Demo",
-    hi: "लाइव डेमो देखें",
+    en: "Explore the Platform",
+    hi: "प्लेटफ़ॉर्म देखें",
   },
   heroTertiaryCta: {
-    en: "Launch Product Tour",
-    hi: "उत्पाद यात्रा शुरू करें",
+    en: "Try Live ERP Demo",
+    hi: "लाइव ईआरपी डेमो",
   },
 
   // Studio Common

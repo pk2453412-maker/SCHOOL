@@ -32,7 +32,10 @@ export function MarketingLocaleProvider({
 }) {
   const [locale, setLocaleState] = useState<MarketingLocale>(initialLocale);
 
+  const [ready, setReady] = useState(false);
+
   useEffect(() => {
+    if (ready) return;
     const timer = window.setTimeout(() => {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -43,32 +46,35 @@ export function MarketingLocaleProvider({
           setLocaleState((prev) => (resolved !== prev ? resolved : prev));
         }
       } catch {
-        // Ignore storage access restrictions
+        // Continue with the initial language if storage is unavailable.
+      } finally {
+        setReady(true);
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [ready]);
 
   useEffect(() => {
+    if (!ready) return;
+    document.documentElement.lang = locale;
+    const root = document.querySelector(".marketing-theme");
+    root?.setAttribute("data-marketing-locale", locale);
+    root?.setAttribute("lang", locale);
     try {
       window.localStorage.setItem(STORAGE_KEY, locale);
       document.cookie = `${COOKIE_NAME}=${locale}; path=/; max-age=15552000; SameSite=Lax`;
-      document.documentElement.lang = locale;
-      const root = document.querySelector(".marketing-theme");
-      if (root instanceof HTMLElement) {
-        root.setAttribute("data-marketing-locale", locale);
-        root.setAttribute("lang", locale);
-      }
     } catch {
       // Ignore browser environment limits
     }
-  }, [locale]);
+  }, [locale, ready]);
 
   const setLocale = useCallback((next: MarketingLocale) => {
+    setReady(true);
     setLocaleState(next);
   }, []);
 
   const toggleLocale = useCallback(() => {
+    setReady(true);
     setLocaleState((prev) => (prev === "en" ? "hi" : "en"));
   }, []);
 
@@ -80,10 +86,7 @@ export function MarketingLocaleProvider({
     [locale],
   );
 
-  const t = useCallback(
-    (key: MarketingUiKey): string => getUiString(key, locale),
-    [locale],
-  );
+  const t = useCallback((key: MarketingUiKey): string => getUiString(key, locale), [locale]);
 
   const contextValue = useMemo<MarketingLocaleContextValue>(
     () => ({

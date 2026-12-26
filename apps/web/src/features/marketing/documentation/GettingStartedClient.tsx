@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { cn } from "@arclivo/ui";
-import { useMarketingLocale } from "@/features/marketing/localization";
-import { MarketingBreadcrumb } from "@/features/marketing/shared/MarketingBreadcrumb";
+
+import { StartPanel } from "../public-pages/Editorial";
+import s from "../reading/reading.module.css";
 
 const GETTING_STARTED_ROLES = [
   {
@@ -23,7 +24,10 @@ const GETTING_STARTED_ROLES = [
     label: "School Administrator",
     focus: "Branches, academic sessions, admissions conversions, rosters, and role setups.",
     links: [
-      { label: "Initial Configuration Sequence", href: "/docs/getting-started/initial-configuration" },
+      {
+        label: "Initial Configuration Sequence",
+        href: "/docs/getting-started/initial-configuration",
+      },
       { label: "Student & Guardian Verification", href: "/docs/administration/student-management" },
       { label: "10-Stage School Implementation Guide", href: "/implementation" },
     ],
@@ -41,7 +45,8 @@ const GETTING_STARTED_ROLES = [
   {
     id: "teacher",
     label: "Teacher",
-    focus: "Daily class timetables, period attendance registers, homework rubrics, and marks entry.",
+    focus:
+      "Daily class timetables, period attendance registers, homework rubrics, and marks entry.",
     links: [
       { label: "Attendance Unmarked Semantics", href: "/docs/academics/attendance" },
       { label: "LMS Digital Classrooms Reference", href: "/docs/academics/learning-management" },
@@ -51,7 +56,8 @@ const GETTING_STARTED_ROLES = [
   {
     id: "accountant",
     label: "Accountant",
-    focus: "Integer minor-unit fee configurations, invoices, official receipts, and double-entry accounting.",
+    focus:
+      "Integer minor-unit fee configurations, invoices, official receipts, and double-entry accounting.",
     links: [
       { label: "Fee Configuration & Paise Math", href: "/docs/finance/fee-configuration" },
       { label: "Official Sequenced Receipts", href: "/docs/finance/receipts" },
@@ -61,7 +67,8 @@ const GETTING_STARTED_ROLES = [
   {
     id: "student",
     label: "Student",
-    focus: "School-provisioned account access, class timetable, coursework uploads, and published marks.",
+    focus:
+      "School-provisioned account access, class timetable, coursework uploads, and published marks.",
     links: [
       { label: "Account Access & Invitations", href: "/docs/getting-started/account-access" },
       { label: "Student Portal Walkthrough in Demo", href: "/demo/school" },
@@ -70,19 +77,30 @@ const GETTING_STARTED_ROLES = [
   {
     id: "parent",
     label: "Parent / Guardian",
-    focus: "Verified child selector, daily attendance notifications, receipts, and Safari/Android install steps.",
+    focus:
+      "Verified child selector, daily attendance notifications, receipts, and Safari/Android install steps.",
     links: [
-      { label: "iPhone Safari PWA Install Steps", href: "/docs/mobile-experiences/safari-installation" },
-      { label: "Android Package Overview (Preview)", href: "/docs/mobile-experiences/android-apk-overview" },
+      {
+        label: "iPhone Safari PWA Install Steps",
+        href: "/docs/mobile-experiences/safari-installation",
+      },
+      {
+        label: "Android Package Overview (Preview)",
+        href: "/docs/mobile-experiences/android-apk-overview",
+      },
       { label: "Parent Learning Path in Academy", href: "/academy" },
     ],
   },
   {
     id: "employee",
     label: "Employee",
-    focus: "Staff shift check-in attendance, leave applications, tasks, and confidential private payslips.",
+    focus:
+      "Staff shift check-in attendance, leave applications, tasks, and confidential private payslips.",
     links: [
-      { label: "Employee & Faculty Privacy Boundaries", href: "/docs/administration/employee-management" },
+      {
+        label: "Employee & Faculty Privacy Boundaries",
+        href: "/docs/administration/employee-management",
+      },
       { label: "Try Employee Role in Live Demo", href: "/demo/school" },
     ],
   },
@@ -99,91 +117,75 @@ const GETTING_STARTED_ROLES = [
 ] as const;
 
 export function GettingStartedClient() {
-  const { pick } = useMarketingLocale();
   const [selectedRoleId, setSelectedRoleId] = useState<string>(GETTING_STARTED_ROLES[0]!.id);
   const current =
-    GETTING_STARTED_ROLES.find((r) => r.id === selectedRoleId) ??
-    GETTING_STARTED_ROLES[0]!;
+    GETTING_STARTED_ROLES.find((r) => r.id === selectedRoleId) ?? GETTING_STARTED_ROLES[0]!;
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#F5F3EE]">
-      <section className="border-b border-[#DCDCD5] bg-[#FFFFFF]">
-        <div className="marketing-container pt-8 pb-12 lg:pt-14">
-          <MarketingBreadcrumb
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Documentation", href: "/docs" },
-              { label: "Getting Started" },
-            ]}
-          />
-
-          <div className="mt-6 max-w-3xl space-y-4">
-            <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#3156D8]">
-              ROLE-BASED ONBOARDING DIRECTORY · NINE CAMPUS ROLES
-            </span>
-            <h1 className="marketing-hero-h1-compact text-[#161B22]">
-              {pick({
-                en: "Getting started guides tailored to your school role.",
-                hi: "विद्यालय में आपकी भूमिका के अनुसार प्रारंभिक मार्गदर्शिका।",
-              })}
-            </h1>
-            <p className="text-base leading-relaxed text-[#565D69]">
-              {pick({
-                en: "Select any of the nine institutional seats to jump straight to relevant documentation, tutorials, and interactive sandboxes—without provisioning live user accounts.",
-                hi: "अपनी भूमिका चुनें और संबंधित प्रलेखन, प्रशिक्षण और लाइव सैंडबॉक्स सीधे खोलें।",
-              })}
-            </p>
-          </div>
-        </div>
-      </section>
-
+    <main className={s.page + " " + s.lessons} id="main-content">
+      <StartPanel
+        en={[
+          "Getting started",
+          "Your first day",
+          "with Arclivo.",
+          "Choose the work you do at school. Follow the steps for your role, from the first sign-in to your daily tasks.",
+        ]}
+        hi={[
+          "शुरुआत करें",
+          "आर्कलिवो के साथ",
+          "आपका पहला दिन।",
+          "अपने काम के मुताबिक पहली बार लॉगिन करने और रोज़ाना के काम की गाइड देखें।",
+        ]}
+      >
+        <Link className="marketing-action" href="/docs">
+          Browse docs <ArrowRight size={16} aria-hidden />
+        </Link>
+      </StartPanel>{" "}
       <section className="marketing-container py-10 lg:py-14">
         <div className="grid gap-8 lg:grid-cols-12">
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 lg:col-span-4">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-1">
             {GETTING_STARTED_ROLES.map((role) => (
               <button
                 key={role.id}
                 type="button"
                 onClick={() => setSelectedRoleId(role.id)}
                 className={cn(
-                  "cursor-pointer rounded-[4px] border p-4 text-left transition-colors",
+                  "cursor-pointer rounded-2xl border p-4 text-left transition-colors",
                   role.id === current.id
-                    ? "border-[#3156D8] bg-[#3156D8] text-white"
-                    : "border-[#DCDCD5] bg-white text-[#161B22] hover:border-[#3156D8]",
+                    ? "border-[#1746D1] bg-[#1746D1] text-white"
+                    : "border-[#E4E7EC] bg-white text-[#081B38] hover:border-[#1746D1]",
                 )}
               >
                 <span className="block text-sm font-semibold">{role.label}</span>
-                <span className="mt-1 block text-xs opacity-85 line-clamp-2">
-                  {role.focus}
-                </span>
+                <span className="mt-1 line-clamp-2 block text-xs opacity-85">{role.focus}</span>
               </button>
             ))}
           </div>
 
-          <div className="rounded-[4px] border border-[#161B22] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-8 space-y-6">
+          <div className="space-y-6 rounded-2xl border border-[#081B38] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-8">
             <div>
-              <span className="font-mono text-xs font-semibold uppercase text-[#3156D8]">
+              <span className="font-mono text-xs font-semibold text-[#1746D1] uppercase">
                 Selected Role Pathway
               </span>
-              <h2 className="mt-1 marketing-h3 text-[#161B22]">{current.label}</h2>
-              <p className="mt-2 text-sm text-[#565D69]">{current.focus}</p>
+              <h2 className="marketing-h3 mt-1 text-[#081B38]">{current.label}</h2>
+              <p className="mt-2 text-sm text-[#475467]">{current.focus}</p>
             </div>
 
-            <div className="space-y-3 border-t border-[#DCDCD5] pt-5">
-              <p className="font-mono text-[11px] font-semibold uppercase text-[#565D69]">
+            <div className="space-y-3 border-t border-[#E4E7EC] pt-5">
+              <p className="font-mono text-[11px] font-semibold text-[#475467] uppercase">
                 Curated Public Resources
               </p>
               {current.links.map((item) => (
                 <Link
                   key={item.href + item.label}
                   href={item.href}
-                  className="flex items-center justify-between gap-3 rounded-[3px] border border-[#DCDCD5] bg-[#FAF9F5] p-4 text-sm font-semibold text-[#161B22] transition-colors hover:border-[#3156D8]"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4 text-sm font-semibold text-[#081B38] transition-colors hover:border-[#1746D1]"
                 >
                   <span className="inline-flex items-center gap-2.5">
-                    <BookOpen className="size-4 text-[#3156D8]" aria-hidden="true" />
+                    <BookOpen className="size-4 text-[#1746D1]" aria-hidden="true" />
                     {item.label}
                   </span>
-                  <ArrowRight className="size-4 text-[#3156D8]" aria-hidden="true" />
+                  <ArrowRight className="size-4 text-[#1746D1]" aria-hidden="true" />
                 </Link>
               ))}
             </div>

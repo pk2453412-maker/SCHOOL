@@ -1,109 +1,386 @@
 "use client";
 
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
-import { Button, Input, Label } from "@arclivo/ui";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  School,
+  UserRound,
+} from "lucide-react";
+import { mobilePortalQuery } from "@/features/navigation/mobile-portal-entry";
+import { LoginFrame, type LoginMode } from "./login-frame";
+import s from "./login.module.css";
 
-export function PlatformLogin({ mode, destination = "/partner/dashboard" }: { mode: "admin" | "partner"; destination?: string }) {
-  const [stage, setStage] = useState<"login" | "verify" | "recover" | "reset">("login");
+type Stage = "login" | "verify" | "recover" | "reset";
+type Props = {
+  mode: LoginMode;
+  destination?: string;
+  initialSchoolCode?: string;
+  selection?: Parameters<typeof mobilePortalQuery>[0] | null;
+};
+
+const actions = {
+  login: "Sign in",
+  verify: "Verify",
+  recover: "Request recovery",
+  reset: "Update password",
+};
+const headings = {
+  school: "Welcome back",
+  admin: "Admin sign in",
+  partner: "Sales Partner sign in",
+};
+
+export function PlatformLogin({
+  mode,
+  destination = "/partner/dashboard",
+  initialSchoolCode = "",
+  selection,
+}: Props) {
+  const [stage, setStage] = useState<Stage>("login");
+  const [school, setSchool] = useState(mode === "school");
+  const [schoolCode, setSchoolCode] = useState(initialSchoolCode);
+  const [identifier, setIdentifier] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
   const [emailCodeSent, setEmailCodeSent] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  function switchStage(next: typeof stage) {
+  function changeStage(next: Stage) {
+    setStage(next);
+    setVisible(false);
     setError("");
     setNotice("");
-    setShowPassword(false);
-    setStage(next);
+    if (next !== "verify") setChallengeToken("");
+  }
+
+  function signInDestination(isSchool: boolean) {
+    if (mode === "partner") return destination;
+    if (!isSchool) return "/admin";
+    return selection && selection.schoolCode === schoolCode.trim().toUpperCase()
+      ? "/school-portal?" + mobilePortalQuery(selection)
+      : "/portal";
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending || (school && stage === "recover")) return;
     const form = new FormData(event.currentTarget);
     const field = (key: string) => String(form.get(key) ?? "");
     const request = {
-      login: ["/api/auth/login", { context: "platform", identifier: field("email").trim(), password: field("password"), deviceType: "WEB" }],
+      login: [
+        "/api/auth/login",
+        {
+          context: school ? "school" : "platform",
+          schoolCode: school ? schoolCode.trim() : undefined,
+          identifier: field("identifier").trim(),
+          password: field("password"),
+          deviceType: "WEB",
+        },
+      ],
       verify: ["/api/auth/two-factor", { challengeToken, code: field("code").trim() }],
-      recover: ["/api/auth/recovery/request", { email: field("email").trim(), context: "platform" }],
-      reset: ["/api/auth/recovery/confirm", { token: field("token").trim(), newPassword: field("password") }],
+      recover: [
+        "/api/auth/recovery/request",
+        { email: field("email").trim(), context: "platform" },
+      ],
+      reset: [
+        "/api/auth/recovery/confirm",
+        { token: field("token").trim(), newPassword: field("password") },
+      ],
     } as const;
     setPending(true);
-    setError("");
     setNotice("");
+    setError("");
     try {
       const [url, body] = request[stage];
-      const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
       const result = await response.json();
-      if (stage === "login" && result.requiresTwoFactor && typeof result.challengeToken === "string") {
+      if (
+        stage === "login" &&
+        result.requiresTwoFactor &&
+        typeof result.challengeToken === "string"
+      ) {
         setChallengeToken(result.challengeToken);
         setEmailCodeSent(result.emailCodeSent === true);
-        switchStage("verify");
+        changeStage("verify");
       } else if (!response.ok) {
-        setError(typeof result.error === "string" ? result.error : "Unable to complete the request.");
+        if (response.status === 429)
+          setError("Too many attempts. Wait a few minutes and try again.");
+        else if (response.status === 401 && stage === "login")
+          setError(
+            school
+              ? "Check your school code, username or email, and password."
+              : "Check your email and password.",
+          );
+        else if (response.status === 401 && stage === "verify")
+          setError("Check your verification code and try again.");
+        else
+          setError(
+            typeof result.error === "string"
+              ? result.error
+              : "Unable to complete the request. Please try again.",
+          );
       } else if (stage === "recover") {
-        setNotice("If the account can be recovered, a recovery code will be sent to its verified email.");
+        changeStage("reset");
+        setNotice(
+          "If your account is eligible, a recovery code will arrive at your verified email.",
+        );
       } else if (stage === "reset") {
-        switchStage("login");
+        changeStage("login");
         setNotice("Password updated. Sign in with your new password.");
       } else {
-        window.location.assign(mode === "admin" ? "/admin" : destination);
+        window.location.assign(
+          signInDestination(stage === "verify" ? Boolean(result.session?.schoolId) : school),
+        );
       }
     } catch {
-      setError("The authentication service is unavailable. Please try again.");
+      setError("We couldn’t reach the sign-in service. Please try again.");
     } finally {
       setPending(false);
     }
   }
 
-  const title = stage === "verify" ? "Verify your identity" : stage === "recover" ? "Recover your account" :
-    stage === "reset" ? "Reset your password" : mode === "admin" ? "Admin sign in" : "Sales Partner sign in";
+  const titles = {
+    login: headings[mode],
+    verify: "Verify your identity",
+    recover: "Forgot password?",
+    reset: "Reset your password",
+  };
+  const hints = {
+    login:
+      mode === "school"
+        ? "Choose your account to sign in."
+        : mode === "admin"
+          ? "Use your Arclivo administrator account."
+          : "Use the work email linked to your partner account.",
+    verify: emailCodeSent
+      ? "Enter the code from your email or authenticator app, or use a recovery code."
+      : "Enter your authenticator code or a recovery code.",
+    recover: school
+      ? "Contact your school office to reset your password, or use a recovery code you already have."
+      : "Enter your work email to request a recovery code.",
+    reset: "Use your recovery code and choose a new password of at least 12 characters.",
+  };
+  const passwordId = mode === "school" ? "password" : "work-password";
+  const emailId = mode === "school" ? "identifier" : "work-email";
+  const verifyId = mode === "school" ? "totpCode" : "verification-code";
+  const schoolHelp = stage === "recover" && school;
+
   return (
-    <main className="grid min-h-dvh place-items-center bg-white px-5 py-12 text-slate-900 [color-scheme:light]">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center gap-3 font-semibold">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/arclivo.svg" width={40} height={40} alt="" />
-          Arclivo School Cloud
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <h1 className="mb-6 text-2xl font-semibold tracking-tight">{title}</h1>
-          <form key={stage} className="space-y-4" onSubmit={submit}>
-            {(stage === "login" || stage === "recover") && <div className="space-y-2">
-              <Label className="text-slate-900" htmlFor="work-email">Work email</Label>
-              <Input className="border-slate-300 bg-white text-slate-900" id="work-email" name="email" type="email" autoComplete="username" required maxLength={254} />
-            </div>}
-            {stage === "verify" && <div className="space-y-3">
-              <p className="flex items-start gap-2 text-sm text-slate-600"><ShieldCheck size={18} className="shrink-0 text-blue-700" />{emailCodeSent ? "Use your email, authenticator, or recovery code." : "Use your authenticator or recovery code."}</p>
-              <Label className="text-slate-900" htmlFor="verification-code">Verification code</Label>
-              <Input className="border-slate-300 bg-white text-slate-900" id="verification-code" name="code" autoComplete="one-time-code" required minLength={6} maxLength={10} />
-            </div>}
-            {stage === "reset" && <div className="space-y-2">
-              <Label className="text-slate-900" htmlFor="recovery-token">Recovery token</Label>
-              <Input className="border-slate-300 bg-white text-slate-900" id="recovery-token" name="token" required minLength={32} maxLength={256} />
-            </div>}
-            {(stage === "login" || stage === "reset") && <div className="space-y-2">
-              <Label className="text-slate-900" htmlFor="work-password">{stage === "reset" ? "New password" : "Password"}</Label>
-              <div className="relative">
-                <Input className="border-slate-300 bg-white pr-12 text-slate-900" id="work-password" name="password" type={showPassword ? "text" : "password"} autoComplete={stage === "reset" ? "new-password" : "current-password"} required minLength={stage === "reset" ? 12 : 8} maxLength={1024} />
-                <button type="button" className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-md text-slate-600 focus-visible:outline-blue-700" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-              </div>
-            </div>}
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            {notice && <p role="status" className="text-sm text-slate-600">{notice}</p>}
-            <Button className="bg-blue-700 text-white hover:bg-blue-800" type="submit" fullWidth loading={pending}>
-              {stage === "verify" ? "Verify" : stage === "recover" ? "Request recovery" : stage === "reset" ? "Update password" : "Sign in"}
-            </Button>
-            <div className="flex flex-wrap justify-between gap-3 text-sm font-medium text-blue-700">
-              {stage === "login" ? <button type="button" onClick={() => switchStage("recover")}>Forgot password?</button> :
-                <button type="button" disabled={pending} onClick={() => switchStage("login")}>Back to sign in</button>}
-              {stage === "recover" && <button type="button" disabled={pending} onClick={() => switchStage("reset")}>I have a recovery token</button>}
-            </div>
-          </form>
-        </div>
+    <LoginFrame mode={mode} showAccounts={stage === "login"}>
+      <div aria-live="polite" className={s.intro}>
+        <h1>{titles[stage]}</h1>
+        <p>{hints[stage]}</p>
       </div>
-    </main>
+      <form key={stage} method="post" onSubmit={submit} className={s.form} aria-busy={pending}>
+        {stage === "login" && mode === "school" && (
+          <fieldset className={s.switcher} disabled={pending}>
+            <legend className="sr-only">Sign in as</legend>
+            {(["school", "platform"] as const).map((context) => {
+              const isSchool = context === "school";
+              const Icon = isSchool ? School : Building2;
+              return (
+                <label key={context}>
+                  <input
+                    type="radio"
+                    name="context"
+                    value={context}
+                    checked={school === isSchool}
+                    onChange={() => {
+                      setSchool(isSchool);
+                      setIdentifier("");
+                      changeStage("login");
+                    }}
+                  />
+                  <span>
+                    <Icon aria-hidden size={17} />
+                    {isSchool ? "School" : "Platform"}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+        {stage === "login" && school && (
+          <div>
+            <label htmlFor="schoolCode">School code</label>
+            <div className={s.control}>
+              <School size={18} aria-hidden />
+              <input
+                id="schoolCode"
+                name="schoolCode"
+                autoComplete="organization"
+                autoCapitalize="characters"
+                spellCheck={false}
+                placeholder="Enter your school code"
+                required
+                pattern=".*\S.*"
+                title="Enter the code provided by your school"
+                maxLength={32}
+                readOnly={pending}
+                value={schoolCode}
+                onChange={(e) => setSchoolCode(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+        {(stage === "login" || (stage === "recover" && !school)) && (
+          <div>
+            <label htmlFor={emailId}>
+              {school ? "Username or email" : mode === "school" ? "Platform email" : "Work email"}
+            </label>
+            <div className={s.control}>
+              {school ? <UserRound size={18} aria-hidden /> : <Mail size={18} aria-hidden />}
+              <input
+                id={emailId}
+                type={school ? "text" : "email"}
+                name={stage === "login" ? "identifier" : "email"}
+                autoComplete="username"
+                spellCheck={false}
+                autoCapitalize="none"
+                required
+                pattern=".*\S.*"
+                title={school ? "Enter your username or email" : "Enter your work email"}
+                maxLength={254}
+                placeholder={school ? "Enter your username or email" : "name@example.com"}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                readOnly={pending}
+              />
+            </div>
+          </div>
+        )}
+        {stage === "verify" && (
+          <div>
+            <label htmlFor={verifyId}>Verification code</label>
+            <div className={s.control}>
+              <KeyRound size={18} aria-hidden />
+              <input
+                id={verifyId}
+                autoFocus
+                readOnly={pending}
+                name="code"
+                autoComplete="one-time-code"
+                required
+                pattern="[0-9]{6}|[A-Za-z0-9]{8,10}"
+                title="Enter six digits or an 8 to 10 character recovery code"
+                maxLength={10}
+                placeholder="Enter your code"
+              />
+            </div>
+          </div>
+        )}
+        {stage === "reset" && (
+          <div>
+            <label htmlFor="recovery-token">Recovery code</label>
+            <div className={s.control}>
+              <KeyRound size={18} aria-hidden />
+              <input
+                id="recovery-token"
+                autoFocus
+                readOnly={pending}
+                name="token"
+                required
+                minLength={32}
+                maxLength={256}
+                autoComplete="one-time-code"
+                spellCheck={false}
+                placeholder="Paste your recovery code"
+              />
+            </div>
+          </div>
+        )}
+        {(stage === "login" || stage === "reset") && (
+          <div>
+            <div className={s.labelRow}>
+              <label htmlFor={passwordId}>{stage === "reset" ? "New password" : "Password"}</label>
+              {stage === "login" && (
+                <button type="button" disabled={pending} onClick={() => changeStage("recover")}>
+                  Forgot password?
+                </button>
+              )}
+            </div>
+            <div className={s.control}>
+              <LockKeyhole size={18} aria-hidden />
+              <input
+                key={String(school)}
+                id={passwordId}
+                readOnly={pending}
+                name="password"
+                type={visible ? "text" : "password"}
+                autoComplete={stage === "reset" ? "new-password" : "current-password"}
+                required
+                minLength={stage === "reset" ? 12 : 8}
+                maxLength={1024}
+                placeholder={stage === "reset" ? "At least 12 characters" : "Enter your password"}
+              />
+              <button
+                type="button"
+                onClick={() => setVisible(!visible)}
+                aria-label={visible ? "Hide password" : "Show password"}
+              >
+                {visible ? <EyeOff size={19} aria-hidden /> : <Eye size={19} aria-hidden />}
+              </button>
+            </div>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className={s.error}>
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className={s.notice}>
+            {notice}
+          </p>
+        )}
+        {schoolHelp ? (
+          <Link className={s.submit} href="/help/account-invitation-and-password-recovery">
+            School account help <ArrowRight size={18} aria-hidden />
+          </Link>
+        ) : (
+          <button type="submit" disabled={pending} className={s.submit}>
+            {actions[stage]}
+            {pending ? (
+              <LoaderCircle className={s.spinner} size={18} aria-hidden />
+            ) : (
+              <ArrowRight size={18} aria-hidden />
+            )}
+          </button>
+        )}
+        {stage !== "login" && (
+          <div className={s.back}>
+            <button type="button" disabled={pending} onClick={() => changeStage("login")}>
+              <ArrowLeft size={16} aria-hidden />
+              Back to sign in
+            </button>
+            {stage === "recover" && (
+              <button type="button" disabled={pending} onClick={() => changeStage("reset")}>
+                I have a recovery code
+              </button>
+            )}
+            {stage === "reset" && !school && (
+              <button type="button" disabled={pending} onClick={() => changeStage("recover")}>
+                Request a new code
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+    </LoginFrame>
   );
 }
