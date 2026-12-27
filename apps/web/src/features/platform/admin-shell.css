@@ -118,3 +118,32 @@
   .admin-shell header [aria-label="Quick Create"] { justify-content: center; width: 2.25rem; }
   .admin-rail .admin-nav-item { min-height: 2.75rem; }
 }
+
+.admin-shell .commercial-nav [aria-current="page"] {
+  box-shadow: inset 0 -3px var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+.admin-shell .billing-record {
+  box-shadow: var(--admin-shadow);
+  overflow-wrap: anywhere;
+}
+.admin-shell .billing-record:focus-within { border-color: var(--primary); }
+.admin-shell .billing-record details {
+  border-radius: .6rem;
+  background: color-mix(in srgb, var(--background) 62%, var(--card));
+}
+.admin-shell .billing-record summary {
+  padding: .35rem .45rem;
+  color: var(--primary);
+  font-weight: 500;
+}
+.admin-shell .billing-record details[open] > summary {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: .75rem;
+  margin-bottom: .75rem;
+}
+.admin-shell .billing-record form { min-width: 0; }
+.admin-shell .billing-record :is(input, select) { max-width: 100%; }
+@media (max-width: 640px) {
+  .admin-shell .billing-record button { white-space: normal; height: auto; min-height: 2.5rem; }
+}

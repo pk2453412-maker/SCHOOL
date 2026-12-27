@@ -22,3 +22,11 @@ export const brandAssets = {
   darkSymbol: "/marketing/brand/arclivo-symbol-dark.svg",
   monoSymbol: "/marketing/brand/arclivo-mono.svg",
 } as const;
+
+// Keep installed apps, browser tabs and notification icons on the same revision.
+export const brandIcons = {
+  browser: "/arclivo.svg?v=2",
+  apple: "/partner/icons/180.png?v=2",
+  small: "/partner/icons/192.png?v=2",
+  large: "/partner/icons/512.png?v=2",
+} as const;

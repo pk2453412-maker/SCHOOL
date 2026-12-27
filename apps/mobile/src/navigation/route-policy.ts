@@ -530,6 +530,10 @@ export function isRouteAuthorizedForSession(
 
   if (normalized.startsWith("/(student)")) {
     if (!roles.has("STUDENT")) return false;
+    if (!caps.canViewOwnStudentProfile) return false;
+    if (normalized.startsWith("/(student)/homework")) return caps.canViewOwnHomework;
+    if (normalized.startsWith("/(student)/results")) return caps.canViewOwnResults;
+    if (normalized.startsWith("/(student)/examinations")) return caps.canViewOwnExaminations;
     if (normalized.startsWith("/(student)/fees")) return caps.canViewOwnFeesReadOnly;
     return true;
   }

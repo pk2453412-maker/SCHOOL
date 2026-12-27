@@ -4,8 +4,8 @@ import { SalesPartnerProfileWorkspace } from "@/features/sales/SalesPartnerProfi
 export const dynamic = "force-dynamic";
 
 export default function PartnerProfilePage() {
-  return <PageContainer width="content" className="space-y-5">
-    <PageHeader title="My profile" description="Your partner identity and authorized territory details." />
+  return <PageContainer className="space-y-5">
+    <PageHeader title="My profile" description="Manage your contact details and check your assigned territory." />
     <SalesPartnerProfileWorkspace />
   </PageContainer>;
 }

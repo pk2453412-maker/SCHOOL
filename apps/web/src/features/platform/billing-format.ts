@@ -30,3 +30,13 @@ export function parseBillingPage(value: string | string[] | undefined): number {
   const page = Number(candidate ?? 0);
   return Number.isSafeInteger(page) && page >= 0 && page <= 10_000 ? page : 0;
 }
+
+export function parseBillingAmount(currency: string, input: string): string | null {
+  const value = input.trim();
+  if (!/^\d{1,19}(?:\.\d{1,6})?$/.test(value)) return null;
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const [whole, fraction = ""] = value.split(".");
+  if (fraction.length > digits) return null;
+  const minor = BigInt(whole + fraction.padEnd(digits, "0")).toString();
+  return minor !== "0" && minor.length <= 19 ? minor : null;
+}

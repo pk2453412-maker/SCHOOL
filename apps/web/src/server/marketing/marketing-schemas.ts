@@ -134,6 +134,8 @@ export const contactInquiryInputSchema = z
 export const leadAssignSchema = z
   .object({
     assignedToUserId: z.string().uuid(),
+    previousAssignee: z.string().uuid().nullable().optional(),
+    requirePartner: z.boolean().optional(),
     note: z.string().trim().max(500).optional(),
   })
   .strict();

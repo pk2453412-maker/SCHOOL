@@ -1,4 +1,7 @@
 export interface StudentServiceCapabilities {
+  canViewHomework: boolean;
+  canViewResults: boolean;
+  canViewExams: boolean;
   canViewFees: boolean;
   hasLibrary: boolean;
   hasTransport: boolean;
@@ -101,12 +104,12 @@ export const ALL_STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
     items: [
       {
         key: "dashboard",
-        label: "Dashboard",
+        label: "Overview",
         href: "/portal/student",
         icon: "dashboard",
         group: "workspace",
         exact: true,
-        keywords: ["home", "today", "my school day", "overview", "summary"],
+        keywords: ["home", "today", "my school day", "overview", "dashboard", "summary"],
       },
       {
         key: "calendar",
@@ -148,11 +151,12 @@ export const ALL_STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
       },
       {
         key: "homework",
-        label: "Homework & Assignments",
+        capability: "canViewHomework",
+        label: "Assignments",
         href: "/portal/student/homework",
         icon: "homework",
         group: "academics",
-        keywords: ["tasks", "assignments", "due", "submit"],
+        keywords: ["tasks", "assignments", "homework", "due", "submit"],
       },
       {
         key: "learning",
@@ -164,7 +168,8 @@ export const ALL_STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
       },
       {
         key: "examinations",
-        label: "Examinations",
+        capability: "canViewExams",
+        label: "Exams",
         href: "/portal/student/examinations",
         icon: "examinations",
         group: "academics",
@@ -172,6 +177,7 @@ export const ALL_STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
       },
       {
         key: "results",
+        capability: "canViewResults",
         label: "Results & Report Cards",
         href: "/portal/student/results",
         icon: "results",
@@ -279,6 +285,9 @@ export const ALL_STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
 ];
 
 export const DEFAULT_STUDENT_CAPABILITIES: StudentServiceCapabilities = {
+  canViewHomework: false,
+  canViewResults: false,
+  canViewExams: false,
   canViewFees: false,
   hasLibrary: false,
   hasTransport: false,
@@ -346,6 +355,13 @@ export function resolveStudentPageTitle(pathname: string): string {
 export const STUDENT_HINDI_LABELS: Readonly<Record<string, string>> = {
   "Student Portal": "विद्यार्थी पोर्टल",
   Dashboard: "डैशबोर्ड",
+  Drafts: "ड्राफ़्ट",
+  "All subjects": "सभी विषय",
+  "Due soonest": "पहले देय",
+  "Title A–Z": "शीर्षक A–Z",
+  "Search homework...": "गृहकार्य खोजें...",
+  period: "पीरियड",
+  periods: "पीरियड",
   Workspace: "कार्यक्षेत्र",
   Academics: "शिक्षा",
   "Student Services": "विद्यार्थी सेवाएँ",

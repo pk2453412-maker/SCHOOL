@@ -1,3 +1,4 @@
+import { useStudentQueryKey } from "@/features/student/student-queries";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -49,7 +50,7 @@ export default function StudentCourseDetailScreen() {
   );
 
   const discussions = useQuery({
-    queryKey: ["student", "discussions", id],
+    queryKey: useStudentQueryKey(["student", "discussions", id]),
     enabled: Boolean(course),
     queryFn: ({ signal }) =>
       mobileApi

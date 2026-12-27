@@ -1,3 +1,4 @@
+import { studentAcademicAccess } from "@arclivo/portal-core";
 import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -779,16 +780,11 @@ export function evaluateMobileCapabilities(
   const hasLinkedStudentRecord =
     Boolean(bootstrap?.workspaces.identities.student?.id) && availableWorkspaces.has("STUDENT");
   const canViewOwnStudentProfile = hasLinkedStudentRecord;
-  const canViewOwnTimetable =
-    hasLinkedStudentRecord && (personalPerms.has("timetable.view") || personalPerms.size === 0 || true);
-  const canViewOwnHomework =
-    hasLinkedStudentRecord &&
-    hasFeature("homework") &&
-    (personalPerms.has("homework.view") || personalPerms.has("school.lms.view"));
-  const canSubmitOwnAssignments =
-    hasLinkedStudentRecord &&
-    hasFeature("homework") &&
-    (personalPerms.has("school.lms.assignments.submit") || personalPerms.has("homework.submit"));
+  // The timetable service is available to every active student account link.
+  const canViewOwnTimetable = hasLinkedStudentRecord;
+  const studentAccess = studentAcademicAccess(personalPerms);
+  const canViewOwnHomework = hasLinkedStudentRecord && hasFeature("homework") && studentAccess.canViewHomework;
+  const canSubmitOwnAssignments = canViewOwnHomework && studentAccess.canSubmitHomework;
   const canAttemptOwnQuizzes =
     hasLinkedStudentRecord && personalPerms.has("school.lms.quizzes.attempt");
   const canParticipateOwnDiscussions =
@@ -796,18 +792,12 @@ export function evaluateMobileCapabilities(
   const canViewOwnLms =
     hasLinkedStudentRecord &&
     (personalPerms.has("school.lms.view") || personalPerms.has("study_materials.view"));
-  const canViewOwnExaminations =
-    hasLinkedStudentRecord &&
-    hasFeature("examinations") &&
-    (personalPerms.has("school.exams.view") || personalPerms.has("results.view"));
-  const canViewOwnResults =
-    hasLinkedStudentRecord &&
-    hasFeature("examinations") &&
-    personalPerms.has("results.view");
+  const canViewOwnExaminations = hasLinkedStudentRecord && hasFeature("examinations") && studentAccess.canViewExams;
+  const canViewOwnResults = hasLinkedStudentRecord && hasFeature("examinations") && studentAccess.canViewResults;
   const canViewOwnReportCards =
     hasLinkedStudentRecord &&
     hasFeature("examinations") &&
-    (personalPerms.has("report_cards.view") || personalPerms.has("results.view"));
+    studentAccess.canViewReportCards;
   const canViewOwnFeesReadOnly =
     hasLinkedStudentRecord &&
     hasFeature("fees") &&

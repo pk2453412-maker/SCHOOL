@@ -1,11 +1,12 @@
 "use client";
 
+import { formatBillingAmount, parseBillingAmount } from "./billing-format";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button, Input, Label, NativeSelect } from "@arclivo/ui";
 
 export type WorkflowOperation = "subscription" | "invoice" | "payment" | "plan";
-type Option = { id: string; label: string; schoolId?: string; currency?: string; cycles?: string[] };
+type Option = { id: string; label: string; schoolId?: string; currency?: string; remainingMinor?: string; cycles?: string[] };
 const cycles = ["MONTHLY", "QUARTERLY", "HALF_YEARLY", "YEARLY"];
 const methods = ["CASH", "UPI", "BANK_TRANSFER", "NEFT", "RTGS", "CHEQUE", "OTHER"];
 const endpoints = {
@@ -28,6 +29,7 @@ export function CompanyWorkflowForm({ operation, records, plans, allowPublish, a
   const [trial, setTrial] = useState(initialTrial);
   const [pricingModel, setPricingModel] = useState("FIXED");
   const [plan, setPlan] = useState("");
+  const paymentSubmission = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
@@ -37,6 +39,7 @@ export function CompanyWorkflowForm({ operation, records, plans, allowPublish, a
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const fields = new FormData(event.currentTarget);
     const value = (key: string) => String(fields.get(key) ?? "").trim();
     const cycle = value("cycle");
@@ -62,12 +65,18 @@ export function CompanyWorkflowForm({ operation, records, plans, allowPublish, a
         ? { model: pricingModel, currency, basePricePerCycle: { [cycle]: value("amount") },
             includedStudents: Number(value("studentCount") || 0), additionalStudentPerMonthMinor: value("additionalCharge") }
         : { model: pricingModel, currency, prices: { [cycle]: value("amount") } };
+    const paymentAmount = operation === "payment" && record?.currency ? parseBillingAmount(record.currency, value("amount")) : null;
+    if (operation === "payment" && (!paymentAmount || !record?.remainingMinor || BigInt(paymentAmount) > BigInt(record.remainingMinor))) {
+      setError("Enter a positive payment within the outstanding balance. Check the decimal places.");
+      return;
+    }
+    if (operation === "payment") paymentSubmission.current ??= crypto.randomUUID();
     const payload = {
       subscription: { schoolId: record?.id, planVersionId: selectedPlan?.id, billingCycle: cycle, reason: value("reason"), startTrial: trial,
         trialDays: trial && value("trialDays") ? Number(value("trialDays")) : undefined,
         negotiatedPriceMinor: allowNegotiatedPrice ? value("negotiatedPriceMinor") || undefined : undefined },
       invoice: { subscriptionId: record?.id, couponCode: value("couponCode") || undefined, reason: value("reason"), dueDate: utc(value("date")) },
-      payment: { invoiceId: record?.id, schoolId: record?.schoolId, currency: record?.currency, amountMinor: value("amount"), paymentDate: utc(value("date")),
+      payment: { submissionId: paymentSubmission.current, invoiceId: record?.id, schoolId: record?.schoolId, currency: record?.currency, amountMinor: paymentAmount, paymentDate: utc(value("date")),
         paymentMethod: value("method"), transactionRef: value("reference") || undefined, internalNotes: value("reason") || undefined },
       plan: { code: value("code").toUpperCase(), publish: allowPublish && fields.has("publish"), configuration: {
         name: value("name"), description: value("reason"), billingCycles: [cycle], trialDays: Number(value("trialDays")), gracePeriodDays: 0,
@@ -83,6 +92,7 @@ export function CompanyWorkflowForm({ operation, records, plans, allowPublish, a
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) {
+        setBusy(false);
         setError(result?.error?.message ?? "Unable to save the record.");
         return;
       }
@@ -96,7 +106,6 @@ export function CompanyWorkflowForm({ operation, records, plans, allowPublish, a
       router.refresh();
     } catch {
       setError("The billing service is unavailable. Please try again.");
-    } finally {
       setBusy(false);
     }
   }
@@ -148,8 +157,13 @@ export function CompanyWorkflowForm({ operation, records, plans, allowPublish, a
     {(operation === "plan" || operation === "subscription") && <label className="grid gap-2 text-sm font-medium">Billing cycle
       <NativeSelect key={plan} name="cycle" required><option value="">Select a billing cycle</option>{(operation === "plan" ? cycles : selectedPlan?.cycles ?? []).map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</NativeSelect>
     </label>}
-    {(operation === "plan" && pricingModel !== "TIERED" || operation === "payment") && <label className="grid gap-2 text-sm font-medium">{operation === "plan" ? (pricingModel === "PER_STUDENT" ? "Monthly price per student in minor units" : "Base price per cycle in minor units") : "Payment amount in minor units" + (record?.currency ? " (" + record.currency + ")" : "")}
-      <Input name="amount" required inputMode="numeric" pattern="[0-9]{1,19}" maxLength={19} />
+    {(operation === "plan" && pricingModel !== "TIERED" || operation === "payment") && <label className="grid gap-2 text-sm font-medium">{operation === "plan" ? (pricingModel === "PER_STUDENT" ? "Monthly price per student in minor units" : "Base price per cycle in minor units") : "Payment amount" + (record?.currency ? " (" + record.currency + ")" : "")}
+      {operation === "payment" ? <>
+        <Input key={selection} disabled={!record} name="amount" required inputMode="decimal" maxLength={26} />
+        {record?.remainingMinor && record.currency && <span className="text-xs text-muted-foreground">
+          Outstanding balance · {formatBillingAmount(record.currency, record.remainingMinor)}
+        </span>}
+      </> : <Input name="amount" required inputMode="numeric" pattern="[0-9]{1,19}" maxLength={19} />}
     </label>}
     {operation === "subscription" && <>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={trial} onChange={(event) => setTrial(event.target.checked)} /> Start a trial</label>
@@ -175,7 +189,7 @@ export function CompanyWorkflowForm({ operation, records, plans, allowPublish, a
         required={operation !== "payment" && operation !== "plan"} maxLength={operation === "plan" ? 2000 : operation === "payment" ? 1000 : 500} />
     </label>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <Button type="submit" loading={busy} disabled={operation !== "plan" && (!record || (operation === "subscription" && !selectedPlan))}>Save</Button>
+    <Button type="submit" loading={busy} disabled={busy || operation !== "plan" && (!record || (operation === "subscription" && !selectedPlan))}>Save</Button>
   </form>;
 }
 
@@ -188,6 +202,7 @@ export function CompanyRecordAction({ endpoint, title, field, fixed = {} }: {
   const [failed, setFailed] = useState(false);
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending || (message && !failed && field === "reason")) return;
     const form = event.currentTarget;
     const value = String(new FormData(form).get(field) ?? "").trim();
     if (!value) return;
@@ -212,7 +227,7 @@ export function CompanyRecordAction({ endpoint, title, field, fixed = {} }: {
       <Label>{field === "body" ? "Public reply" : "Decision reason"}
         <textarea className="mt-1 block min-h-16 w-full rounded border border-border bg-background px-2 py-1 text-sm" name={field} required maxLength={field === "body" ? 2000 : 500} />
       </Label>
-      <Button size="sm" type="submit" loading={pending}>{title}</Button>
+      <Button size="sm" type="submit" disabled={pending || (!!message && !failed && field === "reason")} loading={pending}>{title}</Button>
       {message && <p role={failed ? "alert" : "status"} className={failed ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{message}</p>}
     </form>
   </details>;

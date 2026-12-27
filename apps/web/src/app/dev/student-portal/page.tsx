@@ -1,17 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { StudentOverview } from "@/features/student-portal/StudentDashboardView";
 import { PortalLocaleProvider } from "@/features/self-service/PortalLocaleProvider";
 import { StudentPortalShell } from "@/features/student-portal/StudentPortalShell";
 import {
-  AcademicPerformanceSummary,
-  AnnouncementList,
-  AssignmentList,
-  AttendanceSummary,
-  DailySchedule,
-  NextClassPanel,
-  StudentQuickActions,
-  UpcomingExamList,
   type DashboardAssignment,
   type DashboardAttendance,
   type DashboardExam,
@@ -19,14 +11,13 @@ import {
   type DashboardResult,
   type DashboardTimetable,
 } from "@/features/student-portal/StudentDashboardWidgets";
-import { StudentMetric } from "@/features/student-portal/StudentPrimitives";
 import { QueryProvider } from "@/providers/query-provider";
 
 const SAMPLE_TIMETABLE: DashboardTimetable = {
   date: "2026-12-21",
   timezone: "Asia/Kolkata",
-  currentTime: "10:15",
-  currentMinutesOfDay: 615,
+  currentTime: "10:30",
+  currentMinutesOfDay: 630,
   className: "Class 8",
   sectionName: "A",
   isHoliday: false,
@@ -87,7 +78,7 @@ const SAMPLE_TIMETABLE: DashboardTimetable = {
       teacherName: null,
       roomCode: null,
       roomName: null,
-      isCurrentPeriod: true,
+      isCurrentPeriod: false,
       activeOverride: null,
     },
     {
@@ -106,7 +97,7 @@ const SAMPLE_TIMETABLE: DashboardTimetable = {
       teacherName: "Dr. Meera Iyer",
       roomCode: "LAB-1",
       roomName: "Science Lab 1",
-      isCurrentPeriod: false,
+      isCurrentPeriod: true,
       activeOverride: null,
     },
     {
@@ -231,11 +222,46 @@ const SAMPLE_RESULTS: DashboardResult[] = [
     overallGrade: "A",
     examination: { name: "Mid-Term Examination", startDate: "2026-10-14" },
     subjectResults: [
-      { id: "sr-1", subject: { name: "Mathematics", colorHex: "#4338CA" }, obtainedMarks: 92, maxMarks: 100, percentage: 92, grade: "A+" },
-      { id: "sr-2", subject: { name: "Physics & Lab", colorHex: "#2563EB" }, obtainedMarks: 88, maxMarks: 100, percentage: 88, grade: "A" },
-      { id: "sr-3", subject: { name: "English Literature", colorHex: "#0F766E" }, obtainedMarks: 86, maxMarks: 100, percentage: 86, grade: "A" },
-      { id: "sr-4", subject: { name: "Hindi", colorHex: "#B7791F" }, obtainedMarks: 80, maxMarks: 100, percentage: 80, grade: "A" },
-      { id: "sr-5", subject: { name: "Computer Science", colorHex: "#16865D" }, obtainedMarks: 92, maxMarks: 100, percentage: 92, grade: "A+" },
+      {
+        id: "sr-1",
+        subject: { name: "Mathematics", colorHex: "#4338CA" },
+        obtainedMarks: 92,
+        maxMarks: 100,
+        percentage: 92,
+        grade: "A+",
+      },
+      {
+        id: "sr-2",
+        subject: { name: "Physics & Lab", colorHex: "#2563EB" },
+        obtainedMarks: 88,
+        maxMarks: 100,
+        percentage: 88,
+        grade: "A",
+      },
+      {
+        id: "sr-3",
+        subject: { name: "English Literature", colorHex: "#0F766E" },
+        obtainedMarks: 86,
+        maxMarks: 100,
+        percentage: 86,
+        grade: "A",
+      },
+      {
+        id: "sr-4",
+        subject: { name: "Hindi", colorHex: "#B7791F" },
+        obtainedMarks: 80,
+        maxMarks: 100,
+        percentage: 80,
+        grade: "A",
+      },
+      {
+        id: "sr-5",
+        subject: { name: "Computer Science", colorHex: "#16865D" },
+        obtainedMarks: 92,
+        maxMarks: 100,
+        percentage: 92,
+        grade: "A+",
+      },
     ],
   },
 ];
@@ -266,15 +292,14 @@ const SAMPLE_NOTICES: DashboardNotice[] = [
 ];
 
 export default function StudentPortalDevPreviewPage() {
-  const [noop] = useState(0);
-  void noop;
+  const ready = <T,>(data: T) => ({ data, loading: false, error: null, onRetry: () => undefined });
 
   return (
     <QueryProvider>
       <PortalLocaleProvider>
         <StudentPortalShell
           schoolName="Sunrise Public School"
-          schoolLogoUrl={null}
+          schoolLogoUrl="/demo-assets/sunrise-public-school-mark.png"
           userEmail="aarav.sharma@sunrise-demo.local"
           userFullName="Aarav Sharma"
           userInitials="AS"
@@ -289,9 +314,12 @@ export default function StudentPortalDevPreviewPage() {
             academicSessionName: "2026–27",
             branchName: "Main Campus",
             photoUrl: null,
-            schoolLogoUrl: null,
+            schoolLogoUrl: "/demo-assets/sunrise-public-school-mark.png",
             isArchivedSession: false,
             capabilities: {
+              canViewHomework: true,
+              canViewExams: true,
+              canViewResults: true,
               canViewFees: false,
               hasLibrary: true,
               hasTransport: true,
@@ -300,45 +328,19 @@ export default function StudentPortalDevPreviewPage() {
             },
           }}
         >
-          <div className="space-y-6">
-            <header className="flex flex-col gap-1 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-foreground sm:text-[30px]">
-                  Good morning, Aarav
-                </h1>
-                <p className="truncate text-sm text-muted-foreground">
-                  Class 8 A · Academic Session 2026–27 · Sunrise Public School
-                </p>
-              </div>
-              <p className="shrink-0 text-xs font-medium text-muted-foreground sm:text-sm">
-                Monday, 21 December 2026
-              </p>
-            </header>
-
-            <section aria-label="Academic summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StudentMetric label="Classes today" value={5} meta="Scheduled periods" href="#schedule" />
-              <StudentMetric label="Pending homework" value={4} meta="1 overdue" tone="error" href="#homework" />
-              <StudentMetric label="Attendance" value="93.4%" meta="99 of 106 days" tone="success" href="#attendance" />
-              <StudentMetric label="Upcoming Examinations" value={1} meta="Published schedules" href="#exams" />
-            </section>
-
-            <NextClassPanel timetable={SAMPLE_TIMETABLE} loading={false} error={null} onRetry={() => undefined} />
-
-            <div className="grid gap-5 lg:grid-cols-12">
-              <div id="schedule" className="min-w-0 space-y-5 lg:col-span-7">
-                <DailySchedule timetable={SAMPLE_TIMETABLE} loading={false} error={null} onRetry={() => undefined} />
-                <AcademicPerformanceSummary results={SAMPLE_RESULTS} loading={false} error={null} onRetry={() => undefined} />
-              </div>
-              <div id="homework" className="min-w-0 space-y-5 lg:col-span-5">
-                <AssignmentList assignments={SAMPLE_HOMEWORK} todayIso="2026-12-21" loading={false} error={null} onRetry={() => undefined} />
-                <AttendanceSummary attendance={SAMPLE_ATTENDANCE} loading={false} error={null} onRetry={() => undefined} />
-                <UpcomingExamList exams={SAMPLE_EXAMS} todayIso="2026-12-21" loading={false} error={null} onRetry={() => undefined} />
-                <AnnouncementList notices={SAMPLE_NOTICES} loading={false} error={null} onRetry={() => undefined} />
-              </div>
-            </div>
-
-            <StudentQuickActions />
-          </div>
+          <StudentOverview
+            studentName="Aarav Sharma"
+            classNameLabel="Class 8 A"
+            rollNumber="12"
+            academicSessionName="2026–27"
+            todayIso={SAMPLE_TIMETABLE.date}
+            timetable={ready(SAMPLE_TIMETABLE)}
+            homework={ready(SAMPLE_HOMEWORK)}
+            attendance={ready(SAMPLE_ATTENDANCE)}
+            results={ready(SAMPLE_RESULTS)}
+            exams={ready(SAMPLE_EXAMS)}
+            notices={ready(SAMPLE_NOTICES)}
+          />
         </StudentPortalShell>
       </PortalLocaleProvider>
     </QueryProvider>

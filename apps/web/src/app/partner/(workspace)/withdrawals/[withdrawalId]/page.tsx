@@ -21,7 +21,7 @@ export default async function PartnerWithdrawalDetailPage({ params }: { params: 
   catch { notFound(); }
   const destination = request.paymentDestination as Record<string, unknown> | undefined;
   const attempts = Array.isArray(request.payout_attempts) ? request.payout_attempts as Array<Record<string, unknown>> : [];
-  return <PageContainer width="content" className="space-y-4">
+  return <PageContainer width="content" className="pa-record space-y-4">
     <Link href="/partner/withdrawals" className="text-sm text-primary hover:underline">← Withdrawal history</Link>
     <PageHeader title={String(request.request_reference)} description={`${rupees(request.amount_minor)} · ${String(request.status).replaceAll("_", " ")}`} />
     <Card><CardContent className="grid gap-4 pt-5 sm:grid-cols-2">

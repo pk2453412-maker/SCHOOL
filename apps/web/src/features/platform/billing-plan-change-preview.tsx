@@ -13,6 +13,7 @@ export function BillingPlanChangePreview({ subscriptionId }: { subscriptionId: s
   const [quote, setQuote] = useState<Quote>();
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const data = new FormData(event.currentTarget);
     setPending(true); setError(""); setQuote(undefined);
     try {
@@ -27,7 +28,7 @@ export function BillingPlanChangePreview({ subscriptionId }: { subscriptionId: s
     finally { setPending(false); }
   }
   return <form onSubmit={preview} className="grid gap-2">
-    <label className="grid gap-1 text-sm">Published replacement plan code<Input name="planCode" maxLength={40} required onChange={() => setQuote(undefined)} /></label>
+    <label className="grid gap-1 text-sm">Published replacement plan code<Input name="planCode" maxLength={40} required disabled={pending} onChange={() => { setQuote(undefined); setError(""); }} /></label>
     <Button type="submit" size="sm" variant="outline" loading={pending} className="w-fit">Preview plan change</Button>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {quote && <div className="space-y-1 rounded border p-2 text-sm" role="status">

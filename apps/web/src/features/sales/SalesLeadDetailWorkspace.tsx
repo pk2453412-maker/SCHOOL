@@ -1,8 +1,9 @@
 "use client";
 import { SalesQuote } from "./SalesQuote";
-import { PartnerAssignee } from "./PartnerAssignee";
 import { SalesContact } from "./SalesContact";
 import { salesInstant } from "./sales-time";
+
+import { PartnerPicker } from "./partner-search";
 
 import { SalesLink as Link } from "./sales-link";
 import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
@@ -170,7 +171,6 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
   const [converting, setConverting] = useState(false);
   const [startingOnboarding, setStartingOnboarding] = useState(false);
 
-  const [assigneeId, setAssigneeId] = useState("");
   const [assigning, setAssigning] = useState(false);
 
   const load = useCallback(async () => {
@@ -233,6 +233,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
 
   async function saveWorkflow(e: FormEvent) {
     e.preventDefault();
+    if (savingWorkflow || assigning || !canManage) return;
     setSavingWorkflow(true);
     setError(null);
     setFeedback(null);
@@ -367,6 +368,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
   }
 
   async function handleStartOnboarding() {
+    if (startingOnboarding || lead.onboarding || !canManageOnboarding || !["PROPOSAL_SENT", "NEGOTIATION", "WON"].includes(lead.status)) return;
     setStartingOnboarding(true);
     setError(null);
     setFeedback(null);
@@ -384,18 +386,16 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
     }
   }
 
-  async function assignRepresentative(e: FormEvent) {
-    e.preventDefault();
-    if (!assigneeId.trim()) return;
+  async function assignRepresentative(userId: string, requirePartner: boolean) {
+    if (assigning || !canAssignAll || userId === lead.assignedToUserId) return;
     setAssigning(true);
     setError(null);
     setFeedback(null);
     try {
       await salesApiFetch(`/api/v1/platform/sales/leads/${lead.id}`, {
         method: "POST",
-        body: JSON.stringify({ assignedToUserId: assigneeId.trim() }),
+        body: JSON.stringify({ assignedToUserId: userId, previousAssignee: lead.assignedToUserId, requirePartner }),
       });
-      setAssigneeId("");
       setFeedback("Lead assigned.");
       await load();
     } catch (err) {
@@ -518,6 +518,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
                   <Label htmlFor="lead-lost-reason" className="text-xs">Lost reason</Label>
                   <Input
                     id="lead-lost-reason"
+                    maxLength={500}
                     disabled={!canManage}
                     placeholder="Budget, timing, or current vendor lock-in..."
                     value={lostReason}
@@ -529,6 +530,7 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
                 <Label htmlFor="lead-note-input" className="text-xs">Call or interaction note</Label>
                 <Textarea
                   id="lead-note-input"
+                  maxLength={1500}
                   rows={3}
                   disabled={!canManage}
                   placeholder="Record call outcome, requirements discovered, or next steps..."
@@ -537,25 +539,15 @@ export function SalesLeadDetailWorkspace({ leadId }: { leadId: string }) {
                 />
               </div>
               {canManage && (
-                <Button type="submit" size="sm" loading={savingWorkflow} loadingLabel="Saving...">
+                <Button type="submit" size="sm" disabled={assigning || savingWorkflow || (nextStatus === lead.status && !note.trim() &&
+                  (nextStatus !== "LOST" || lostReason.trim() === (lead.lostReason ?? "")))} loading={savingWorkflow} loadingLabel="Saving...">
                   Save Workflow Update
                 </Button>
               )}
             </form>
 
-            {canAssignAll && (
-              <form onSubmit={assignRepresentative} className="border-t border-border pt-4 space-y-2">
-                <Label htmlFor="lead-assignee-input" className="text-xs">
-                  Assign a Sales Partner
-                </Label>
-                <div className="flex gap-2">
-                  <PartnerAssignee value={assigneeId} change={setAssigneeId} />
-                  <Button type="submit" variant="outline" size="sm" loading={assigning}>
-                    Assign
-                  </Button>
-                </div>
-              </form>
-            )}
+            {canAssignAll && <PartnerPicker key={lead.assignedToUserId ?? "new"} currentId={lead.assignedToUserId}
+              pending={assigning || savingWorkflow} onAssign={assignRepresentative} />}
           </CardContent>
         </Card>
       </div>

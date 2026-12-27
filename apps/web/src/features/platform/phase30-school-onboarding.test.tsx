@@ -44,12 +44,12 @@ describe("Phase 30 — New School Onboarding, Resumable Drafts & Validation", ()
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Next/i }));
     });
-    expect(screen.getByText("Contact and location")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Contact and location/i, current: "step" })).toBeTruthy();
 
     first.unmount();
 
     render(<SchoolProvisioningWizard />);
-    expect(screen.getByText("Contact and location")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Contact and location/i, current: "step" })).toBeTruthy();
   });
 
   it("renders remaining setup progress, invitations, calendar, bulk import & mobile links without stale Phase 16 copy", () => {

@@ -2,6 +2,6 @@ import { PlatformGlobalPublishingCenterView } from "@/features/platform/platform
 
 export const dynamic = "force-dynamic";
 
-export default function PlatformScheduledPublicationsPage() {
-  return <PlatformGlobalPublishingCenterView section="scheduled" />;
+export default function PlatformScheduledPublicationsPage({searchParams}: {searchParams: Promise<{page?: string}>}) {
+  return <PlatformGlobalPublishingCenterView searchParams={searchParams} section="scheduled" />;
 }

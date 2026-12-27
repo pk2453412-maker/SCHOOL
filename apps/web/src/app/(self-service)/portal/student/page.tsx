@@ -52,7 +52,7 @@ export default async function StudentWorkspacePage() {
   return (
     <StudentDashboardView
       studentName={profile.name}
-      schoolName={profile.schoolName}
+      rollNumber={profile.rollNumber}
       schoolTimezone={profile.schoolTimezone}
       classNameLabel={classLabel}
       academicSessionName={profile.academicSession}

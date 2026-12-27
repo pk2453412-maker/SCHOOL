@@ -32,6 +32,7 @@ const modules: readonly ModuleDefinition[] = [
   { module: "platform.domains", actions: ["view", "create", "verify", "manage", "activate", "disable", "disconnect", "transfer", "monitor", "manage_certificates"], context: "PLATFORM", scopes: platformScopes },
   { module: "platform.subscriptions", actions: ["view", "manage", "cancel", "trials.manage"], context: "PLATFORM", scopes: platformScopes },
   { module: "platform.billing", actions: ["view", "manage", "refund", "adjust"], context: "PLATFORM", scopes: platformScopes },
+  { module: "platform.finance", actions: ["manage"], context: "PLATFORM", scopes: platformScopes },
   { module: "platform.billing.plans", actions: ["view", "create", "update", "publish", "archive"], context: "PLATFORM", scopes: platformScopes },
   { module: "platform.billing.invoices", actions: ["view", "issue", "void"], context: "PLATFORM", scopes: platformScopes },
   { module: "platform.billing.payments", actions: ["view", "record", "approve", "reconcile"], context: "PLATFORM", scopes: platformScopes },
@@ -320,7 +321,7 @@ const riskFor = (module: string, action: string): PermissionRisk => {
   if (module === "platform.domains" && action === "monitor") return "MEDIUM";
   if (module === "platform.schools" && action === "archive") return "CRITICAL";
   if (module === "platform.billing.invoices" && action === "void") return "CRITICAL";
-  if (module === "platform.billing.coupons") return "HIGH";
+  if (module === "platform.finance" || module === "platform.billing.coupons") return "HIGH";
   if (module === "platform.schools" && action === "accounts.manage") return "CRITICAL";
   if ((module === "platform.schools" && ["onboarding.manage", "features.manage", "documents.manage", "reports.export", "communicate"].includes(action)) ||
     (module === "platform.subscriptions" && action === "trials.manage")) return "HIGH";
@@ -567,6 +568,7 @@ export const permissionRegistry: readonly PermissionDefinition[] = modules.flatM
       "platform.activity.view",
       "platform.activity.export",
       "platform.billing.view",
+      "platform.finance.manage",
       "platform.billing.payments.approve",
       "platform.knowledge_base.update",
       "platform.billing.plans.view",

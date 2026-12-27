@@ -23,7 +23,7 @@ import {
   type DataTableProps,
 } from "@arclivo/ui";
 import type { OnChangeFn, PaginationState } from "@tanstack/react-table";
-import { Plus, RotateCcw } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import {
   formatSalesDate,
   PRODUCT_INTEREST_OPTIONS,
@@ -80,12 +80,13 @@ const LEAD_STATUSES = [
   "ON_HOLD",
 ] as const;
 
-export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false, initialSearch = "" }: { initialSearch?: string; initialCreate?: boolean; partnerMode?: boolean } = {}) {
+export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false, initialAssignee = "", initialSearch = "" }: { initialSearch?: string; initialAssignee?: string; initialCreate?: boolean; partnerMode?: boolean } = {}) {
   const [data, setData] = useState<LeadsApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const [assignee, setAssignee] = useState(initialAssignee);
   const [q, setQ] = useState(initialSearch);
   const [status, setStatus] = useState("");
   const [stateProvince, setStateProvince] = useState("");
@@ -135,6 +136,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
       params.set("sortBy", sortBy);
       params.set("sortDir", sortDir);
       if (q.trim()) params.set("q", q.trim());
+      if (assignee) params.set("assignedToUserId", assignee);
       if (status) params.set("status", status);
       if (stateProvince) params.set("stateProvince", stateProvince);
       if (city.trim()) params.set("city", city.trim());
@@ -154,7 +156,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
         if (current === request.current) setLoading(false);
       }
     },
-    [city, dateFrom, dateTo, followUp, leadSource, page, pageSize, q, sortBy, sortDir, stateProvince, status],
+    [assignee, city, dateFrom, dateTo, followUp, leadSource, page, pageSize, q, sortBy, sortDir, stateProvince, status],
   );
 
   useEffect(() => {
@@ -172,6 +174,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
   function resetFilters() {
     setQ("");
     setStatus("");
+    setAssignee("");
     setStateProvince("");
     setCity("");
     setLeadSource("");
@@ -185,6 +188,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
 
   async function handleCreateLead(e: FormEvent) {
     e.preventDefault();
+    if (creating) return;
     setCreating(true);
     setCreateError(null);
     setFeedback(null);
@@ -369,19 +373,21 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
     [],
   );
 
+  const [showFilters, setShowFilters] = useState(false);
+  const advancedCount = [stateProvince, city, leadSource, followUp, dateFrom, dateTo, sortBy !== "createdAt" || sortDir !== "desc"].filter(Boolean).length;
   const hasFilters = Boolean(
-    q || status || stateProvince || city || leadSource || followUp || dateFrom || dateTo,
+    assignee || q || status || stateProvince || city || leadSource || followUp || dateFrom || dateTo,
   );
 
   return (
-    <div className="space-y-5">
+    <div className="sales-list sales-leads space-y-5">
       {error ? <SalesErrorBanner error={error} onRetry={() => void load()} /> : null}
       {feedback ? <InlineAlert variant="success">{feedback}</InlineAlert> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          {data?.canAssignAll
-            ? "Showing all platform leads (management scope)."
+          {partnerMode && data ? <><strong className="sp-count">{data.total}</strong> {hasFilters ? "Matching leads" : "Assigned leads"}</> : data?.canAssignAll
+            ? (assignee === "unassigned" ? "Leads waiting for an owner" : assignee ? "Leads assigned to the selected partner" : "All platform leads") + " · " + data.total + " results"
             : "Showing only school leads assigned directly to your account."}
         </p>
         {data?.canManage && (partnerMode ? <Button asChild size="sm"><Link href="/partner/leads/new"><Plus size={16} />Add lead</Link></Button> :
@@ -393,7 +399,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
       </div>
 
       <Card>
-        <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+        <CardContent className="sales-filters grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           <div className="space-y-1">
             <Label htmlFor="leads-search" className="text-xs">Search</Label>
             <Input
@@ -406,6 +412,14 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
               }}
             />
           </div>
+          {!partnerMode && data?.canAssignAll && <div className="space-y-1">
+            <Label htmlFor="leads-owner" className="text-xs">Assignment</Label>
+            <NativeSelect id="leads-owner" value={assignee} onChange={(event) => { setAssignee(event.target.value); setPage(0); }}>
+              <option value="">All leads</option>
+              <option value="unassigned">Unassigned</option>
+              {initialAssignee && initialAssignee !== "unassigned" && <option value={initialAssignee}>Selected partner</option>}
+            </NativeSelect>
+          </div>}
           <div className="space-y-1">
             <Label htmlFor="leads-status" className="text-xs">Status</Label>
             <NativeSelect
@@ -424,6 +438,10 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
               ))}
             </NativeSelect>
           </div>
+          {partnerMode && <Button variant="outline" size="sm" aria-expanded={showFilters} aria-controls="partner-lead-filters" onClick={() => setShowFilters(!showFilters)}>
+            <SlidersHorizontal size={15} aria-hidden />{showFilters ? "Fewer filters" : "More filters"}{advancedCount > 0 && <span className="sp-count">{advancedCount}</span>}
+          </Button>}
+          <div id={partnerMode ? "partner-lead-filters" : undefined} className={partnerMode ? "sp-advanced" : "contents"} hidden={partnerMode && !showFilters}>
           <div className="space-y-1">
             <Label htmlFor="leads-state" className="text-xs">State / Province</Label>
             <NativeSelect
@@ -531,6 +549,7 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
               <option value="schoolName:asc">School name (A-Z)</option>
             </NativeSelect>
           </div>
+          </div>
           <div className="flex items-end">
             <Button variant="outline" size="sm" onClick={resetFilters} disabled={!hasFilters && sortBy === "createdAt" && sortDir === "desc"}>
               <RotateCcw aria-hidden="true" className="mr-1.5 size-3.5" />
@@ -542,10 +561,10 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
 
       {partnerMode && <section className="grid gap-3 lg:hidden" aria-label="School leads">
         {loading ? <p role="status">Loading leads…</p> : !data?.items.length ? <p className="partner-panel">No leads found.</p> :
-          data.items.map(row => <article key={row.id} className="partner-panel space-y-3">
-            <Link href={"/partner/leads/" + row.id} className="block font-semibold text-primary">{row.schoolName} →</Link>
+          data.items.map(row => <article key={row.id} className="partner-panel sp-lead space-y-3">
+            <Link href={"/partner/leads/" + row.id} className="sp-school-link">{row.schoolName} <ArrowUpRight size={17} aria-hidden /></Link>
             <div className="flex flex-wrap items-center justify-between gap-2"><span className="partner-caption">{row.city} · {row.contactName || row.phone}</span><SalesStatusBadge status={row.status} /></div>
-            {row.followUpAt && <p className="partner-caption">Next follow-up · {formatSalesDate(row.followUpAt)}</p>}
+            {row.followUpAt && <p className="sp-identity partner-caption"><CalendarClock aria-hidden size={15}/>Next follow-up · {formatSalesDate(row.followUpAt)}</p>}
             <SalesContact phone={row.phone} />
           </article>)}
         {data && data.total > pageSize && <div className="flex items-center justify-between gap-2">
@@ -569,10 +588,10 @@ export function SalesLeadsWorkspace({ initialCreate = false, partnerMode = false
         initialPageSize={pageSize}
         pageSizeOptions={[10, 20, 50]}
         onPaginationChange={onPaginationChange}
-        emptyTitle={hasFilters ? "No matching assigned leads" : "No assigned leads yet"}
+        emptyTitle={hasFilters ? "No matching leads" : "No leads yet"}
         emptyDescription={
           hasFilters
-            ? "Adjust or reset your filters to view other assigned school leads."
+            ? "Adjust or reset your filters to view other school leads."
             : "Assigned school inquiries or manually created leads will appear here."
         }
         renderRowActions={(row) => (

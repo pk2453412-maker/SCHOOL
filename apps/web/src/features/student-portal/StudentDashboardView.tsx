@@ -1,18 +1,22 @@
 "use client";
 
+import {
+  isActiveOrUpcomingExam,
+  pendingStudentWork,
+  studentSchoolDate,
+} from "@arclivo/portal-core";
+
 import { useCallback, useEffect, useState } from "react";
 import { portalApi } from "@arclivo/api-client";
-import {
-  formatReadableDate,
-  getGreetingKey,
-} from "./student-portal-config";
-import { StudentMetric, useStudentT } from "./StudentPrimitives";
+import { formatReadableDate } from "./student-portal-config";
+import Link from "next/link";
+import { CalendarDays, CalendarCheck, FileText, GraduationCap } from "lucide-react";
+import { useStudentAccess, useStudentT } from "./StudentPrimitives";
 import {
   AcademicPerformanceSummary,
   AnnouncementList,
   AssignmentList,
   AttendanceSummary,
-  classifyAssignmentStatus,
   DailySchedule,
   NextClassPanel,
   StudentQuickActions,
@@ -31,36 +35,21 @@ type SectionState<T> = {
   error: string | null;
 };
 
-function initialTodayIso(timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
-
 export function StudentDashboardView({
   studentName,
-  schoolName,
+  rollNumber,
   schoolTimezone,
   classNameLabel,
   academicSessionName,
 }: {
   studentName: string;
-  schoolName: string;
+  rollNumber: string | null;
   schoolTimezone: string;
   classNameLabel: string | null;
   academicSessionName: string | null;
 }) {
-  const { t, locale } = useStudentT();
-  const todayIso = initialTodayIso(schoolTimezone);
-  const firstName = studentName.trim().split(/\s+/)[0] || studentName;
-  const greeting = t(getGreetingKey(schoolTimezone));
+  const { canViewHomework, canViewResults, canViewExams } = useStudentAccess();
+  const todayIso = studentSchoolDate(new Date(), schoolTimezone);
 
   const [timetable, setTimetable] = useState<SectionState<DashboardTimetable>>({
     data: null,
@@ -93,45 +82,56 @@ export function StudentDashboardView({
     error: null,
   });
 
-  const loadTimetable = useCallback(async (signal?: AbortSignal) => {
-    setTimetable((prev) => ({ ...prev, loading: true, error: null }));
-    try {
-      const payload = await portalApi.get<{ timetable: DashboardTimetable }>(
-        `/api/v1/school/self-service/student/timetable?date=${encodeURIComponent(todayIso)}`,
-        { signal },
-      );
-      setTimetable({ data: payload.timetable, loading: false, error: null });
-    } catch (cause) {
-      if (signal?.aborted) return;
-      setTimetable({
-        data: null,
-        loading: false,
-        error: cause instanceof Error ? cause.message : "Could not load today's timetable.",
-      });
-    }
-  }, [todayIso]);
+  const loadTimetable = useCallback(
+    async (signal?: AbortSignal) => {
+      setTimetable((prev) => ({ ...prev, loading: true, error: null }));
+      try {
+        const payload = await portalApi.get<{ timetable: DashboardTimetable }>(
+          `/api/v1/school/self-service/student/timetable?date=${encodeURIComponent(todayIso)}`,
+          { signal },
+        );
+        setTimetable({ data: payload.timetable, loading: false, error: null });
+      } catch (cause) {
+        if (signal?.aborted) return;
+        setTimetable({
+          data: null,
+          loading: false,
+          error: cause instanceof Error ? cause.message : "Could not load today's timetable.",
+        });
+      }
+    },
+    [todayIso],
+  );
 
-  const loadHomework = useCallback(async (signal?: AbortSignal) => {
-    setHomework((prev) => ({ ...prev, loading: true, error: null }));
-    try {
-      const payload = await portalApi.get<{ assignments: DashboardAssignment[] }>(
-        "/api/v1/school/self-service/student/homework",
-        { signal },
-      );
-      setHomework({
-        data: Array.isArray(payload.assignments) ? payload.assignments : [],
-        loading: false,
-        error: null,
-      });
-    } catch (cause) {
-      if (signal?.aborted) return;
-      setHomework({
-        data: null,
-        loading: false,
-        error: cause instanceof Error ? cause.message : "Could not load homework.",
-      });
-    }
-  }, []);
+  const loadHomework = useCallback(
+    async (signal?: AbortSignal) => {
+      setHomework((prev) => ({ ...prev, loading: true, error: null }));
+      try {
+        const payload = await portalApi.get<{ assignments: DashboardAssignment[] }>(
+          "/api/v1/school/self-service/student/homework",
+          { signal },
+        );
+        setHomework({
+          data: Array.isArray(payload.assignments)
+            ? payload.assignments.map((item) => ({
+                ...item,
+                schoolTimezone: item.schoolTimezone ?? schoolTimezone,
+              }))
+            : [],
+          loading: false,
+          error: null,
+        });
+      } catch (cause) {
+        if (signal?.aborted) return;
+        setHomework({
+          data: null,
+          loading: false,
+          error: cause instanceof Error ? cause.message : "Could not load homework.",
+        });
+      }
+    },
+    [schoolTimezone],
+  );
 
   const loadAttendance = useCallback(async (signal?: AbortSignal) => {
     setAttendance((prev) => ({ ...prev, loading: true, error: null }));
@@ -223,196 +223,173 @@ export function StudentDashboardView({
       if (controller.signal.aborted) return;
       void Promise.all([
         loadTimetable(controller.signal),
-        loadHomework(controller.signal),
+        canViewHomework && loadHomework(controller.signal),
         loadAttendance(controller.signal),
-        loadExams(controller.signal),
-        loadResults(controller.signal),
+        canViewExams && loadExams(controller.signal),
+        canViewResults && loadResults(controller.signal),
         loadNotices(controller.signal),
       ]);
     });
     return () => controller.abort();
-  }, [loadTimetable, loadHomework, loadAttendance, loadExams, loadResults, loadNotices]);
-
-  const classesTodayCount = timetable.data
-    ? timetable.data.slots.filter((s) => !s.isBreak && s.activeOverride?.overrideType !== "CANCELLED").length
-    : null;
-
-  const pendingHomeworkCount = homework.data
-    ? homework.data.filter((a) => {
-        const s = classifyAssignmentStatus(a, todayIso);
-        return s === "OVERDUE" || s === "DUE_TODAY" || s === "UPCOMING" || s === "RETURNED";
-      }).length
-    : null;
-
-  const overdueHomeworkCount = homework.data
-    ? homework.data.filter((a) => classifyAssignmentStatus(a, todayIso) === "OVERDUE").length
-    : 0;
-
-  const attendancePct = attendance.data?.overall.percentage ?? null;
-  const upcomingExamsCount = exams.data
-    ? exams.data.filter((e) => e.bucket === "UPCOMING" || e.bucket === "ACTIVE").length
-    : null;
-  const latestResult = results.data?.[0] ?? null;
-
-  const contextMeta = [
-    classNameLabel,
-    academicSessionName ? `${t("Academic Session")} ${academicSessionName}` : null,
-    schoolName,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  }, [
+    canViewHomework,
+    canViewResults,
+    canViewExams,
+    loadTimetable,
+    loadHomework,
+    loadAttendance,
+    loadExams,
+    loadResults,
+    loadNotices,
+  ]);
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-1 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-foreground sm:text-[30px]">
-            {greeting}, {firstName}
-          </h1>
-          <p className="truncate text-sm text-muted-foreground">{contextMeta}</p>
+    <StudentOverview
+      studentName={studentName}
+      classNameLabel={classNameLabel}
+      rollNumber={rollNumber}
+      academicSessionName={academicSessionName}
+      todayIso={todayIso}
+      timetable={{ ...timetable, onRetry: () => void loadTimetable() }}
+      homework={{ ...homework, onRetry: () => void loadHomework() }}
+      attendance={{ ...attendance, onRetry: () => void loadAttendance() }}
+      exams={{ ...exams, onRetry: () => void loadExams() }}
+      results={{ ...results, onRetry: () => void loadResults() }}
+      notices={{ ...notices, onRetry: () => void loadNotices() }}
+    />
+  );
+}
+
+type DashboardSection<T> = SectionState<T> & { onRetry: () => void };
+
+export function StudentOverview({
+  studentName,
+  classNameLabel,
+  rollNumber,
+  academicSessionName,
+  todayIso,
+  timetable,
+  homework,
+  attendance,
+  exams,
+  results,
+  notices,
+}: {
+  studentName: string;
+  classNameLabel: string | null;
+  rollNumber: string | null;
+  academicSessionName: string | null;
+  todayIso: string;
+  timetable: DashboardSection<DashboardTimetable>;
+  homework: DashboardSection<DashboardAssignment[]>;
+  attendance: DashboardSection<DashboardAttendance>;
+  exams: DashboardSection<DashboardExam[]>;
+  results: DashboardSection<DashboardResult[]>;
+  notices: DashboardSection<DashboardNotice[]>;
+}) {
+  const { t, locale } = useStudentT();
+  const { canViewHomework, canViewResults, canViewExams } = useStudentAccess();
+  const pct = attendance.data?.overall.percentage;
+  const pending = homework.data ? pendingStudentWork(homework.data, todayIso) : null;
+  const metrics = [
+    {
+      icon: CalendarCheck,
+      label: "Attendance",
+      short: "Attendance",
+      value: pct == null ? "—" : `${Number(pct.toFixed(1))}%`,
+      path: "attendance",
+      section: attendance,
+    },
+    ...(canViewHomework
+      ? [
+          {
+            icon: FileText,
+            label: "Pending assignments",
+            short: "Pending",
+            value: pending?.length.toString().padStart(2, "0"),
+            path: "homework",
+            section: homework,
+          },
+        ]
+      : []),
+    ...(canViewExams
+      ? [
+          {
+            icon: GraduationCap,
+            label: "Upcoming exams",
+            short: "Exams",
+            value: exams.data?.filter(isActiveOrUpcomingExam).length.toString().padStart(2, "0"),
+            path: "examinations",
+            section: exams,
+          },
+        ]
+      : []),
+  ];
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      <header className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-[30px]">{t("Overview")}</h1>
+          <p className="text-muted-foreground mt-1 text-[13px] sm:text-[15px]">
+            <span className="lg:hidden">
+              {[studentName, classNameLabel].filter(Boolean).join(" · ")}
+            </span>
+            <span className="hidden lg:inline">
+              {[classNameLabel, rollNumber && t("Roll No.") + " " + rollNumber, academicSessionName]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </p>
         </div>
-        <p className="shrink-0 text-xs font-medium text-muted-foreground sm:text-sm">
+        <time dateTime={todayIso} className="hidden items-center gap-2 text-sm sm:flex">
+          <CalendarDays size={18} aria-hidden />
           {formatReadableDate(todayIso, locale)}
-        </p>
+        </time>
       </header>
-
-      <section aria-label="Academic summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StudentMetric
-          label={t("Classes today")}
-          value={classesTodayCount}
-          meta={
-            timetable.data?.isHoliday
-              ? "Holiday"
-              : timetable.data?.isWeekend
-                ? "Weekend"
-                : "Scheduled periods"
-          }
-          href="/portal/student/timetable"
-          loading={timetable.loading}
-          error={Boolean(timetable.error)}
-          onRetry={() => void loadTimetable()}
-        />
-        <StudentMetric
-          label={t("Pending homework")}
-          value={pendingHomeworkCount}
-          meta={
-            overdueHomeworkCount > 0
-              ? `${overdueHomeworkCount} overdue`
-              : pendingHomeworkCount === 0
-                ? t("All caught up")
-                : "Due assignments"
-          }
-          tone={overdueHomeworkCount > 0 ? "error" : "default"}
-          href="/portal/student/homework"
-          loading={homework.loading}
-          error={Boolean(homework.error)}
-          onRetry={() => void loadHomework()}
-        />
-        <StudentMetric
-          label={t("Attendance")}
-          value={attendancePct === null ? "—" : `${attendancePct.toFixed(1)}%`}
-          meta={
-            attendance.data?.overall.recordedDays
-              ? `${attendance.data.overall.presentDays} of ${attendance.data.overall.recordedDays} days`
-              : "No records yet"
-          }
-          tone={
-            attendancePct === null
-              ? "default"
-              : attendancePct >= 85
-                ? "success"
-                : attendancePct >= 75
-                  ? "warning"
-                  : "error"
-          }
-          href="/portal/student/attendance"
-          loading={attendance.loading}
-          error={Boolean(attendance.error)}
-          onRetry={() => void loadAttendance()}
-        />
-        <StudentMetric
-          label={upcomingExamsCount && upcomingExamsCount > 0 ? t("Upcoming Examinations") : t("Latest result")}
-          value={
-            upcomingExamsCount && upcomingExamsCount > 0
-              ? upcomingExamsCount
-              : latestResult
-                ? `${latestResult.percentage.toFixed(1)}%`
-                : "—"
-          }
-          meta={
-            upcomingExamsCount && upcomingExamsCount > 0
-              ? "Published schedules"
-              : latestResult
-                ? latestResult.examination.name
-                : "None published"
-          }
-          href={
-            upcomingExamsCount && upcomingExamsCount > 0
-              ? "/portal/student/examinations"
-              : "/portal/student/results"
-          }
-          loading={exams.loading || results.loading}
-          error={Boolean(exams.error && results.error)}
-          onRetry={() => {
-            void loadExams();
-            void loadResults();
-          }}
-        />
+      <NextClassPanel {...timetable} timetable={timetable.data} />
+      <section
+        aria-label={t("Overview")}
+        data-slot="surface"
+        className="divide-border flex divide-x py-2.5"
+      >
+        {metrics.map(({ icon: Icon, label, short, value, path, section }) => {
+          const content = (
+            <>
+              <Icon className="size-[18px] shrink-0 sm:size-7" strokeWidth={1.6} aria-hidden />
+              <span className="flex min-w-0 flex-col-reverse sm:flex-col">
+                <span className="text-[11px] sm:hidden">{t(short)}</span>
+                <span className="hidden text-sm sm:inline">{t(label)}</span>
+                <strong className="text-lg leading-tight tabular-nums sm:text-[26px]">
+                  {section.loading ? "…" : section.error ? t("Retry") : (value ?? "—")}
+                </strong>
+              </span>
+            </>
+          );
+          const style =
+            "flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-sm px-1 text-left hover:bg-accent focus-visible:ring-2 sm:gap-4";
+          return section.error ? (
+            <button key={path} type="button" onClick={section.onRetry} className={style}>
+              {content}
+            </button>
+          ) : (
+            <Link key={path} href={`/portal/student/${path}`} className={style}>
+              {content}
+            </Link>
+          );
+        })}
       </section>
-
-      <NextClassPanel
-        timetable={timetable.data}
-        loading={timetable.loading}
-        error={timetable.error}
-        onRetry={() => void loadTimetable()}
-      />
-
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="min-w-0 space-y-5 lg:col-span-7">
-          <DailySchedule
-            timetable={timetable.data}
-            loading={timetable.loading}
-            error={timetable.error}
-            onRetry={() => void loadTimetable()}
-          />
-          <AcademicPerformanceSummary
-            results={results.data ?? []}
-            loading={results.loading}
-            error={results.error}
-            onRetry={() => void loadResults()}
-          />
-        </div>
-
-        <div className="min-w-0 space-y-5 lg:col-span-5">
-          <AssignmentList
-            assignments={homework.data ?? []}
-            todayIso={todayIso}
-            loading={homework.loading}
-            error={homework.error}
-            onRetry={() => void loadHomework()}
-          />
-          <AttendanceSummary
-            attendance={attendance.data}
-            loading={attendance.loading}
-            error={attendance.error}
-            onRetry={() => void loadAttendance()}
-          />
-          <UpcomingExamList
-            exams={exams.data ?? []}
-            todayIso={todayIso}
-            loading={exams.loading}
-            error={exams.error}
-            onRetry={() => void loadExams()}
-          />
-          <AnnouncementList
-            notices={notices.data ?? []}
-            loading={notices.loading}
-            error={notices.error}
-            onRetry={() => void loadNotices()}
-          />
-        </div>
+      <div className="grid gap-3 sm:gap-4 md:grid-cols-2 [&>*]:min-w-0">
+        <DailySchedule {...timetable} timetable={timetable.data} />
+        {canViewHomework && (
+          <AssignmentList {...homework} assignments={homework.data ?? []} todayIso={todayIso} />
+        )}
+        {canViewResults && <AcademicPerformanceSummary {...results} results={results.data ?? []} />}
+        <AttendanceSummary {...attendance} attendance={attendance.data} />
+        {canViewExams && (
+          <UpcomingExamList {...exams} exams={exams.data ?? []} todayIso={todayIso} />
+        )}
+        <AnnouncementList {...notices} notices={notices.data ?? []} />
       </div>
-
       <StudentQuickActions />
     </div>
   );

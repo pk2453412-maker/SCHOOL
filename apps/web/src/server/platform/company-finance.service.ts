@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import type { Prisma } from "@arclivo/database/client";
-import { getPrismaClient } from "@arclivo/database/client";
+import { getPrismaClient, Prisma } from "@arclivo/database/client";
+import type { FinancePeriod, FinanceRegister } from "@/features/platform/finance-period";
+import { financeCsv, financeStatement, registerSource, type FinanceRow } from "./company-finance-reports";
 import { withPlatformTransaction } from "@arclivo/database/tenant";
 import { authorizePlatformPermissionInTransaction, type VerifiedPlatformActor } from "@arclivo/permissions/server";
 import { parseCompanyStatementCsv, StatementCsvInputError } from "./company-reconciliation-parser";
@@ -118,7 +119,7 @@ function companyTransaction<Result>(actor: VerifiedPlatformActor, operation: (tx
 
 async function requireFinancePermission(tx: Prisma.TransactionClient, actor: VerifiedPlatformActor, manage = false) {
   const decision = await authorizePlatformPermissionInTransaction(tx, { actor,
-    permission: manage ? "platform.billing.manage" : "platform.billing.invoices.view" });
+    permission: manage ? "platform.finance.manage" : "platform.billing.invoices.view" });
   if (!decision.allowed || decision.scope !== "PLATFORM") {
     throw new CompanyFinanceError("Company financial data is available to platform Admins only.", 403, "FORBIDDEN");
   }
@@ -134,8 +135,9 @@ function parseDateRange(from?: string | null, through?: string | null) {
   return { from: parsedFrom, through: parsedThrough };
 }
 
+// PostgreSQL advisory locks return void. Use executeRaw so Prisma never decodes a void column.
 async function ensureOpenPeriod(tx: Prisma.TransactionClient, date: string) {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('company-financial-periods-global', 0))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('company-financial-periods-global', 0))`;
   const [existing] = await tx.$queryRaw<Array<{ id: string; status: string }>>`
     SELECT id, status FROM company_financial_periods
     WHERE start_date <= ${date}::date AND end_date >= ${date}::date FOR UPDATE`;
@@ -190,20 +192,20 @@ async function postJournal(tx: Prisma.TransactionClient, input: {
   return { id, number };
 }
 
-export async function getCompanyFinanceOverview(actor: VerifiedPlatformActor, from?: string | null, through?: string | null) {
+export async function getCompanyFinanceOverview(actor: VerifiedPlatformActor, from?: string | null, through?: string | null, currency = "") {
   const range = parseDateRange(from, through);
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor);
     const [income, expenses, collections, refunds, commissions, receivables, payables, accounts, categories, recent] = await Promise.all([
-      tx.$queryRaw<CurrencyTotal[]>`SELECT currency, COALESCE(sum(amount_minor::numeric),0)::text AS "amountMinor"
-        FROM company_incomes WHERE income_kind <> 'INVESTMENT' AND income_date BETWEEN ${range.from}::date AND ${range.through}::date GROUP BY currency ORDER BY currency`,
+      tx.$queryRaw<CurrencyTotal[]>(Prisma.sql`SELECT currency, sum(amount::numeric)::text AS "amountMinor"
+        FROM (${registerSource("income", { ...range, currency: "" })}) posted GROUP BY currency ORDER BY currency`),
       tx.$queryRaw<CurrencyTotal[]>`SELECT journal.currency, COALESCE(sum(entry.debit_minor::numeric - entry.credit_minor::numeric),0)::text AS "amountMinor"
         FROM company_financial_journal_entries entry JOIN company_chart_of_accounts account ON account.id = entry.account_id
         JOIN company_financial_journals journal ON journal.id = entry.journal_id AND journal.status = 'POSTED'
         WHERE account.account_type = 'EXPENSE' AND journal.journal_date BETWEEN ${range.from}::date AND ${range.through}::date
         GROUP BY journal.currency ORDER BY journal.currency`,
       tx.$queryRaw<CurrencyTotal[]>`SELECT currency, COALESCE(sum(amount_minor::numeric),0)::text AS "amountMinor"
-        FROM billing_payments WHERE status = 'CAPTURED' AND captured_at >= ${range.from}::date
+        FROM billing_payments WHERE status IN ('CAPTURED','REFUNDED') AND reversed_at IS NULL AND captured_at >= ${range.from}::date
           AND captured_at < (${range.through}::date + INTERVAL '1 day') GROUP BY currency ORDER BY currency`,
       tx.$queryRaw<CurrencyTotal[]>`SELECT currency, COALESCE(sum(amount_minor::numeric),0)::text AS "amountMinor"
         FROM billing_refunds WHERE status = 'COMPLETED' AND completed_at >= ${range.from}::date
@@ -213,7 +215,7 @@ export async function getCompanyFinanceOverview(actor: VerifiedPlatformActor, fr
         JOIN financial_ledger_transactions t ON t.id = e.transaction_id
         WHERE a.account_code = 'COMMISSION_EXPENSE' AND t.created_at >= ${range.from}::date
           AND t.created_at < (${range.through}::date + INTERVAL '1 day') GROUP BY t.currency ORDER BY t.currency`,
-      tx.$queryRaw<CurrencyTotal[]>`SELECT currency, COALESCE(sum((total_minor::numeric - paid_minor::numeric)),0)::text AS "amountMinor"
+      tx.$queryRaw<CurrencyTotal[]>`SELECT currency, COALESCE(sum(GREATEST(total_minor::numeric - paid_minor::numeric, 0)),0)::text AS "amountMinor"
         FROM billing_invoices WHERE status IN ('ISSUED','PARTIALLY_PAID','OVERDUE') GROUP BY currency ORDER BY currency`,
       tx.$queryRaw<CurrencyTotal[]>`SELECT currency, COALESCE(sum(amount),0)::text AS "amountMinor" FROM (
         SELECT currency, sum(amount_minor::numeric) AS amount FROM company_expenses
@@ -243,7 +245,7 @@ export async function getCompanyFinanceOverview(actor: VerifiedPlatformActor, fr
           UNION ALL
           SELECT id, 'EXPENSE'::text AS kind, description, amount_minor, currency, expense_date AS record_date FROM company_expenses
           WHERE expense_date BETWEEN ${range.from}::date AND ${range.through}::date
-        ) records ORDER BY record_date DESC LIMIT 8`,
+        ) records WHERE (${currency} = '' OR currency = ${currency}) ORDER BY record_date DESC, id DESC LIMIT 8`,
     ]);
     const liabilityRows = await tx.$queryRaw<Array<{ currency: string; amountMinor: string }>>`
       SELECT t.currency, COALESCE(sum(e.credit_minor::numeric - e.debit_minor::numeric),0)::text AS "amountMinor"
@@ -295,8 +297,8 @@ export async function createCompanyFinanceRecord(actor: VerifiedPlatformActor, i
   const data: FinanceRecordInput = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${data.kind}:${data.idempotencyKey}`}, 0))`;
-    if (data.sourceReference) await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-finance-source:${data.sourceReference}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${data.kind}:${data.idempotencyKey}`}, 0))`;
+    if (data.sourceReference) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-finance-source:${data.sourceReference}`}, 0))`;
     const [duplicate] = data.kind === "EXPENSE" ? await tx.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM company_expenses WHERE idempotency_key = ${data.idempotencyKey} OR (${data.sourceReference ?? null}::text IS NOT NULL AND source_reference = ${data.sourceReference ?? null}) LIMIT 1`
       : await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_incomes
@@ -375,7 +377,7 @@ export async function createCompanyFinancialAccount(actor: VerifiedPlatformActor
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-account:${data.accountCode}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-account:${data.accountCode}`}, 0))`;
     const [existing] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_financial_accounts WHERE account_code = ${data.accountCode}`;
     if (existing) throw new CompanyFinanceError("A company account already uses this code.", 409, "ACCOUNT_EXISTS");
     const chartCode = data.accountKind === "BANK" ? "COMPANY_BANK" : "COMPANY_CASH";
@@ -481,12 +483,12 @@ export async function importCompanyBankStatement(actor: VerifiedPlatformActor, i
       SELECT id, currency, name FROM company_financial_accounts WHERE id = ${data.financialAccountId}::uuid AND active = true FOR UPDATE`;
     if (!account) throw new CompanyFinanceError("Choose an active company bank or cash account.", 404, "ACCOUNT_NOT_FOUND");
     if (account.currency !== data.currency) throw new CompanyFinanceError("The statement currency must match the company account.", 400, "CURRENCY_MISMATCH");
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-statement:${data.financialAccountId}:${data.statementReference}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-statement:${data.financialAccountId}:${data.statementReference}`}, 0))`;
     const canonical = JSON.stringify({ accountId: data.financialAccountId, statementReference: data.statementReference,
       startDate: data.startDate, endDate: data.endDate, currency: data.currency,
       openingBalanceMinor: data.openingBalanceMinor, closingBalanceMinor: data.closingBalanceMinor, lines });
     const importHash = createHash("sha256").update(canonical).digest("hex");
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-statement-hash:${importHash}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-statement-hash:${importHash}`}, 0))`;
     const [existing] = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM company_bank_statements WHERE financial_account_id = ${data.financialAccountId}::uuid
         AND (statement_reference = ${data.statementReference} OR import_hash = ${importHash})`;
@@ -642,7 +644,7 @@ export async function createCompanyAccountTransfer(actor: VerifiedPlatformActor,
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-transfer:${data.idempotencyKey}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-transfer:${data.idempotencyKey}`}, 0))`;
     const [existing] = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM company_account_transfers WHERE idempotency_key = ${data.idempotencyKey}`;
     if (existing) return { id: existing.id, duplicate: true };
@@ -683,10 +685,13 @@ export async function getCompanySaasRevenueAnalytics(actor: VerifiedPlatformActo
       tx.$queryRaw<Array<{ schoolId: string; schoolName: string; currency: string; activeSubscriptions: number; mrrMinor: string }>>`
         SELECT school.id AS "schoolId", school.name AS "schoolName", subscription.currency,
           count(*)::integer AS "activeSubscriptions",
-          sum(round(subscription.agreed_price_minor::numeric / CASE subscription.billing_cycle
+          sum(round((subscription.agreed_price_minor::numeric + COALESCE((
+            SELECT sum(addon.unit_minor::numeric * addon.quantity) FROM billing_subscription_add_ons addon
+            WHERE addon.subscription_id = subscription.id AND addon.school_id = subscription.school_id AND addon.quantity > 0
+          ),0)) / CASE subscription.billing_cycle
             WHEN 'MONTHLY' THEN 1 WHEN 'QUARTERLY' THEN 3 WHEN 'HALF_YEARLY' THEN 6 WHEN 'YEARLY' THEN 12 ELSE 0 END))::text AS "mrrMinor"
         FROM school_subscriptions subscription JOIN schools school ON school.id = subscription.school_id
-        WHERE subscription.status = 'ACTIVE' AND subscription.agreed_price_minor::numeric > 0
+        WHERE subscription.status = 'ACTIVE' AND subscription.current_period_end > CURRENT_TIMESTAMP
           AND subscription.billing_cycle IN ('MONTHLY','QUARTERLY','HALF_YEARLY','YEARLY')
           AND (subscription.trial_ends_at IS NULL OR subscription.trial_ends_at <= CURRENT_TIMESTAMP)
         GROUP BY school.id, school.name, subscription.currency ORDER BY school.name, subscription.currency`,
@@ -694,7 +699,7 @@ export async function getCompanySaasRevenueAnalytics(actor: VerifiedPlatformActo
         SELECT school.id AS "schoolId", school.name AS "schoolName", payment.currency,
           sum(payment.amount_minor::numeric)::text AS "amountMinor"
         FROM billing_payments payment JOIN schools school ON school.id = payment.school_id
-        WHERE payment.status = 'CAPTURED' AND payment.captured_at >= ${range.from}::date
+        WHERE payment.status IN ('CAPTURED','REFUNDED') AND payment.reversed_at IS NULL AND payment.captured_at >= ${range.from}::date
           AND payment.captured_at < (${range.through}::date + INTERVAL '1 day')
         GROUP BY school.id, school.name, payment.currency`,
       tx.$queryRaw<Array<{ schoolId: string; schoolName: string; currency: string; amountMinor: string }>>`
@@ -750,9 +755,9 @@ export async function getCompanySaasRevenueAnalytics(actor: VerifiedPlatformActo
         collectedContributionMinor: (row.collectionsMinor - row.refundsMinor - row.commissionMinor).toString() })),
       schools: bySchool,
       definitions: {
-        recurringRevenue: "Active post-trial subscription value normalized to a monthly rate; it is a run-rate metric, not recognized revenue.",
+        recurringRevenue: "Active subscription charges and recurring add-ons normalized to a monthly rate.",
         collectedContribution: "Captured subscription payments minus completed refunds and posted partner commission expense for the selected period.",
-        profitability: "This is not school net profit. Company hosting, communication, support, payroll and other shared costs are not allocated to each school.",
+        profitability: "Contribution excludes shared hosting, communication, support and payroll costs.",
       },
     };
   });
@@ -780,7 +785,7 @@ export async function createCompanyEmployee(actor: VerifiedPlatformActor, input:
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-employee:${data.employeeCode}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-employee:${data.employeeCode}`}, 0))`;
     const [duplicate] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_employees WHERE employee_code = ${data.employeeCode}`;
     if (duplicate) throw new CompanyFinanceError("A company employee already uses this code.", 409, "EMPLOYEE_EXISTS");
     const [employee] = await tx.$queryRaw<Array<{ id: string }>>`INSERT INTO company_employees
@@ -812,8 +817,8 @@ export async function createCompanyVendor(actor: VerifiedPlatformActor, input: u
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-vendor:${data.vendorCode}`}, 0))`;
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-vendor-name:${data.name.toLocaleLowerCase("en-US")}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-vendor:${data.vendorCode}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-vendor-name:${data.name.toLocaleLowerCase("en-US")}`}, 0))`;
     const [existing] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_vendors WHERE vendor_code = ${data.vendorCode}`;
     if (existing) throw new CompanyFinanceError("A company vendor already uses this code.", 409, "VENDOR_EXISTS");
     const [sameName] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_vendors WHERE lower(name) = lower(${data.name})`;
@@ -848,7 +853,7 @@ export async function createCompanyVendorBill(actor: VerifiedPlatformActor, inpu
     await requireFinancePermission(tx, actor, true);
     const invoiceNumber = data.vendorInvoiceNumber.trim().toUpperCase();
     const sourceReference = `vendor-bill:${data.vendorId}:${invoiceNumber}`;
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${sourceReference}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${sourceReference}, 0))`;
     const [duplicate] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_vendor_bills
       WHERE vendor_id = ${data.vendorId}::uuid AND upper(vendor_invoice_number) = ${invoiceNumber}`;
     if (duplicate) return { id: duplicate.id, duplicate: true };
@@ -889,7 +894,7 @@ export async function recordCompanyVendorPayment(actor: VerifiedPlatformActor, v
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`vendor-payment:${data.idempotencyKey}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`vendor-payment:${data.idempotencyKey}`}, 0))`;
     const [duplicate] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_vendor_payments WHERE idempotency_key = ${data.idempotencyKey}`;
     if (duplicate) return { id: duplicate.id, duplicate: true };
     const [referenceUsed] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_vendor_payments WHERE payment_reference = ${data.paymentReference}`;
@@ -1004,25 +1009,26 @@ export async function listCompanyCashMovements(actor: VerifiedPlatformActor, pag
   });
 }
 
-export async function listCompanyJournalRegister(actor: VerifiedPlatformActor, page = 0, pageSize = 50) {
-  const safePage = Math.max(0, Math.min(10_000, Math.trunc(page)));
-  const safeSize = Math.max(1, Math.min(100, Math.trunc(pageSize)));
+export async function getCompanyFinanceStatement(actor: VerifiedPlatformActor, period: FinancePeriod) {
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor);
-    const [items, countRows] = await Promise.all([
-      tx.$queryRaw<Array<{ id: string; journalNumber: string; journalDate: Date; journalType: string; description: string;
-        currency: string; debitMinor: string; creditMinor: string; status: string }>>`
-        SELECT journal.id, journal.journal_number AS "journalNumber", journal.journal_date AS "journalDate",
-          journal.journal_type AS "journalType", journal.description, journal.currency, journal.status,
-          COALESCE(sum(entry.debit_minor::numeric),0)::text AS "debitMinor",
-          COALESCE(sum(entry.credit_minor::numeric),0)::text AS "creditMinor"
-        FROM company_financial_journals journal JOIN company_financial_journal_entries entry ON entry.journal_id = journal.id
-        GROUP BY journal.id ORDER BY journal.journal_date DESC, journal.created_at DESC
-        OFFSET ${safePage * safeSize} LIMIT ${safeSize}`,
-      tx.$queryRaw<Array<{ total: bigint }>>`SELECT count(*) AS total FROM company_financial_journals`,
+    return financeStatement(tx, period);
+  });
+}
+
+export async function getFinanceRegister(actor: VerifiedPlatformActor, report: FinanceRegister, period: FinancePeriod, page: number, pageSize = 25) {
+  return companyTransaction(actor, async (tx) => {
+    await requireFinancePermission(tx, actor);
+    const source = registerSource(report, period);
+    const [items, totals] = await Promise.all([
+      tx.$queryRaw<FinanceRow[]>(Prisma.sql`SELECT * FROM (${source}) r
+        ORDER BY date DESC, id DESC OFFSET ${page * pageSize} LIMIT ${pageSize}`),
+      tx.$queryRaw<Array<{ currency: string; count: number; amount: string; debit: string; credit: string }>>(
+        Prisma.sql`SELECT currency, count(*)::int AS count, sum(amount::numeric)::text AS amount,
+          sum(debit::numeric)::text AS debit, sum(credit::numeric)::text AS credit
+          FROM (${source}) r GROUP BY currency ORDER BY currency`),
     ]);
-    return { items: items.map((item) => ({ ...item, journalDate: dateOnly(item.journalDate) })),
-      total: Number(countRows[0]?.total ?? 0n), page: safePage, pageSize: safeSize };
+    return { items, totals, total: totals.reduce((sum, row) => sum + row.count, 0), page, pageSize };
   });
 }
 
@@ -1036,7 +1042,7 @@ export async function createCompanyBudget(actor: VerifiedPlatformActor, input: u
       WHERE idempotency_key = ${data.idempotencyKey} LIMIT 1`;
     if (existing) return { id: existing.id, duplicate: true };
     const periodId = await ensureOpenPeriod(tx, data.budgetDate);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-budget:${periodId}:${data.categoryId}:${data.currency}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-budget:${periodId}:${data.categoryId}:${data.currency}`}, 0))`;
     const [category] = await tx.$queryRaw<Array<{ id: string; accountId: string | null; name: string }>>`
       SELECT id, account_id AS "accountId", name FROM company_budget_categories WHERE id = ${data.categoryId}::uuid AND active = true`;
     if (!category) throw new CompanyFinanceError("Choose an active budget category.", 400, "CATEGORY_REQUIRED");
@@ -1104,7 +1110,7 @@ export async function createCompanyFinancialPeriod(actor: VerifiedPlatformActor,
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('company-financial-periods-global', 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('company-financial-periods-global', 0))`;
     const [overlap] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_financial_periods
       WHERE start_date <= ${data.endDate}::date AND end_date >= ${data.startDate}::date LIMIT 1`;
     if (overlap) throw new CompanyFinanceError("Company financial periods cannot overlap.", 409, "PERIOD_OVERLAP");
@@ -1163,7 +1169,7 @@ export async function createCompanyTaxRecord(actor: VerifiedPlatformActor, input
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-tax:${data.taxKind}:${data.taxPeriod}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-tax:${data.taxKind}:${data.taxPeriod}`}, 0))`;
     const [existing] = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM company_tax_records WHERE tax_kind = ${data.taxKind} AND tax_period = ${data.taxPeriod}`;
     if (existing) throw new CompanyFinanceError("A tax record already exists for this type and period.", 409, "TAX_RECORD_EXISTS");
@@ -1281,25 +1287,33 @@ export async function getCompanyBreakEvenInputs(actor: VerifiedPlatformActor, cu
   });
 }
 
-export async function exportCompanyJournalRegisterCsv(actor: VerifiedPlatformActor) {
+export async function exportCompanyJournalRegisterCsv(actor: VerifiedPlatformActor, period?: FinancePeriod,
+  report: FinanceRegister | "profit-loss" = "transactions") {
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor);
-    const rows = await tx.$queryRaw<Array<{ journalNumber: string; journalDate: Date; journalType: string; description: string;
-      currency: string; debitMinor: string; creditMinor: string; status: string }>>`
-      SELECT journal.journal_number AS "journalNumber", journal.journal_date AS "journalDate", journal.journal_type AS "journalType",
-        journal.description, journal.currency, journal.status,
-        COALESCE(sum(entry.debit_minor::numeric),0)::text AS "debitMinor",
-        COALESCE(sum(entry.credit_minor::numeric),0)::text AS "creditMinor"
-      FROM company_financial_journals journal LEFT JOIN company_financial_journal_entries entry ON entry.journal_id = journal.id
-      GROUP BY journal.id ORDER BY journal.journal_date DESC, journal.created_at DESC LIMIT 100000`;
-    const cell = (value: string) => {
-      const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-      return `"${safe.replaceAll('"', '""')}"`;
-    };
-    const lines = ["Journal number,Date,Type,Description,Currency,Debit minor units,Credit minor units,Status",
-      ...rows.map((row) => [row.journalNumber, dateOnly(row.journalDate), row.journalType, row.description, row.currency,
-        row.debitMinor, row.creditMinor, row.status].map(cell).join(","))];
-    return lines.join("\r\n");
+    if (report === "profit-loss") {
+      if (!period) throw new CompanyFinanceError("Select a period.", 400, "INVALID_DATE_RANGE");
+      const rows = await financeStatement(tx, period);
+      return financeCsv(["From", "Through", "Currency", "Posted income minor", "Posted expenses minor", "Commission minor",
+        "Recorded result minor", "Captured minor", "Refunded minor", "Net collections minor", "Open balance on period invoices minor"],
+        rows.map((row) => [period.from, period.through, row.currency, row.income, row.expenses, row.commissions,
+          row.result, row.collections, row.refunds, row.netCollections, row.receivables]));
+    }
+    if (!period && report !== "transactions") throw new CompanyFinanceError("Select a period.", 400, "INVALID_DATE_RANGE");
+    const rows = await tx.$queryRaw<FinanceRow[]>(Prisma.sql`SELECT * FROM (${registerSource(report, period)}) r
+      ORDER BY date DESC, id DESC LIMIT 100001`);
+    if (rows.length > 100000) throw new CompanyFinanceError("Choose a shorter period to export at most 100,000 rows.", 422, "EXPORT_TOO_LARGE");
+    if (report === "transactions") {
+      return financeCsv(["Journal number","Date","Type","Description","Currency","Debit minor units","Credit minor units","Status"],
+        rows.map((r) => [r.reference, dateOnly(r.date), r.category, r.description, r.currency, r.debit, r.credit, r.status]));
+    }
+    if (report === "receivables") {
+      return financeCsv(["Invoice","Issued","Due","School","School code","Status","Currency","Total minor","Paid minor","Outstanding minor"],
+        rows.map((r) => [r.reference, dateOnly(r.date), r.due ? dateOnly(r.due) : "", r.description, r.category, r.status,
+          r.currency, r.debit, r.credit, r.amount]));
+    }
+    return financeCsv(["Journal number","Date","Category","Description","Status","Currency","Amount minor","Due"],
+      rows.map((r) => [r.reference, dateOnly(r.date), r.category, r.description, r.status, r.currency, r.amount, r.due ? dateOnly(r.due) : ""]));
   });
 }
 
@@ -1336,7 +1350,7 @@ export async function createCompanyPayrollDraft(actor: VerifiedPlatformActor, in
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-payroll:${data.payPeriodStart}:${data.payPeriodEnd}:${data.currency}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`company-payroll:${data.payPeriodStart}:${data.payPeriodEnd}:${data.currency}`}, 0))`;
     const [existing] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_payrolls
       WHERE idempotency_key = ${data.idempotencyKey} OR (pay_period_start = ${data.payPeriodStart}::date AND
         pay_period_end = ${data.payPeriodEnd}::date AND currency = ${data.currency}) LIMIT 1`;
@@ -1414,7 +1428,7 @@ export async function recordCompanySalaryPayment(actor: VerifiedPlatformActor, s
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`salary-payment:${data.idempotencyKey}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`salary-payment:${data.idempotencyKey}`}, 0))`;
     const [duplicate] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_salary_payments WHERE idempotency_key = ${data.idempotencyKey} AND payment_status = 'PAID'`;
     if (duplicate) return { id: duplicate.id, duplicate: true };
     const [referenceUsed] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_salary_payments WHERE payment_reference = ${data.paymentReference}`;
@@ -1459,13 +1473,16 @@ export async function payCompanyExpense(actor: VerifiedPlatformActor, expenseId:
   const data = parsed.data;
   return companyTransaction(actor, async (tx) => {
     await requireFinancePermission(tx, actor, true);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`expense-payment:${data.idempotencyKey}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`expense-payment:${data.idempotencyKey}`}, 0))`;
     const [duplicate] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_expense_payments WHERE idempotency_key = ${data.idempotencyKey}`;
     if (duplicate) return { id: duplicate.id, duplicate: true };
-    const [expense] = await tx.$queryRaw<Array<{ id: string; amountMinor: string; currency: string; paymentStatus: string; description: string }>>`
-      SELECT id, amount_minor AS "amountMinor", currency, payment_status AS "paymentStatus", description
+    const [expense] = await tx.$queryRaw<Array<{ id: string; amountMinor: string; currency: string; paymentStatus: string; description: string; expenseDate: Date }>>`
+      SELECT id, amount_minor AS "amountMinor", currency, payment_status AS "paymentStatus", description, expense_date AS "expenseDate"
       FROM company_expenses WHERE id = ${id.data}::uuid FOR UPDATE`;
     if (!expense) throw new CompanyFinanceError("The company expense was not found.", 404, "NOT_FOUND");
+    if (data.paidAt < dateOnly(expense.expenseDate)) throw new CompanyFinanceError("The payment date cannot precede the expense.", 400, "INVALID_PAYMENT_DATE");
+    const [vendorBill] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM company_vendor_bills WHERE expense_id = ${id.data}::uuid`;
+    if (vendorBill) throw new CompanyFinanceError("Record this bill payment from the vendor register.", 409, "VENDOR_BILL_PAYMENT_REQUIRED");
     if (expense.paymentStatus !== "UNPAID") throw new CompanyFinanceError("This expense has already been paid.", 409, "ALREADY_PAID");
     const [account] = await tx.$queryRaw<Array<{ id: string; currency: string; chartAccountCode: string }>>`
       SELECT financial.id, financial.currency, chart.account_code AS "chartAccountCode"

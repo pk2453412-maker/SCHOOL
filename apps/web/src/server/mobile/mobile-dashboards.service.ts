@@ -1,4 +1,5 @@
 import "server-only";
+import { isActiveOrUpcomingExam, isTeachingPeriod, pendingStudentWork } from "@arclivo/portal-core";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import { z } from "zod";
@@ -37,12 +38,12 @@ import {
 } from "@/server/operations/transport-dashboard-enricher";
 import { canRenewLoan } from "@arclivo/library";
 import {
-  listVerifiedOwnStudentResults,
   listVerifiedGuardianStudentResults,
 } from "@/server/examinations/marks-results.service";
 import {
   getOwnStudentAttendanceWorkspace,
   getOwnStudentExaminationsWorkspace,
+  getOwnStudentResultsWorkspace,
   getOwnStudentExtendedProfile,
   getOwnStudentFeesIfPermitted,
   getOwnStudentNoticesAndEvents,
@@ -128,7 +129,7 @@ export async function getMobileStudentDashboard() {
       [],
     ),
     resolveStudentDashboardSection(
-      listVerifiedOwnStudentResults(),
+      getOwnStudentResultsWorkspace().then(({ results }) => results),
       "results",
       unavailableSections,
       [],
@@ -250,20 +251,8 @@ export async function getMobileStudentDashboard() {
     },
   );
 
-  const pendingHomework = assignments.filter((a) => {
-    const subs = Array.isArray((a as { submissions?: Array<{ status: string }> }).submissions)
-      ? (a as { submissions: Array<{ status: string }> }).submissions
-      : [];
-    return !subs.some((s) =>
-      ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED", "UNDER_REVIEW", "REVIEWED", "GRADED"].includes(
-        s.status,
-      ),
-    );
-  });
-
-  const teachingSlots = (timetable.slots ?? []).filter(
-    (s) => !s.isBreak && s.activeOverride?.overrideType !== "CANCELLED",
-  );
+  const pendingHomework = pendingStudentWork<(typeof assignments)[number]>(assignments, timetable.date, timetable.timezone);
+  const teachingSlots = (timetable.slots ?? []).filter(isTeachingPeriod);
   const ongoingClass =
     teachingSlots.find(
       (s) =>
@@ -290,8 +279,8 @@ export async function getMobileStudentDashboard() {
     teachingPeriods: teachingSlots,
   });
 
-  const upcomingExaminations = examsWs.examinations
-    .filter((e) => e.bucket === "UPCOMING" || e.bucket === "ACTIVE")
+  const scheduledExams = examsWs.examinations.filter(isActiveOrUpcomingExam);
+  const upcomingExaminations = scheduledExams
     .slice(0, 5)
     .map((e) => ({
       id: e.id,
@@ -321,7 +310,8 @@ export async function getMobileStudentDashboard() {
     todayClasses: timetable.slots ?? [],
     todayExamSchedules: timetable.examSchedules ?? [],
     pendingHomeworkCount: pendingHomework.length,
-    pendingHomework: pendingHomework.slice(0, 6),
+    pendingHomework: pendingHomework.slice(0, 6).map(({ item }) => item),
+    upcomingExaminationsCount: scheduledExams.length,
     upcomingExaminations,
     upcomingEvents: noticesAndEvents.events.slice(0, 4),
     attendanceSummary: {

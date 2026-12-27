@@ -1,5 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Arclivo">
-  <rect width="64" height="64" rx="14" fill="#0f172a" />
-  <path d="M13 43 27 16h10l14 27H39l-2-5H27l-2 5Zm17-13h4l-2-5Z" fill="#fff" />
-  <path d="M45 47h6v4h-6z" fill="#38bdf8" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="Arclivo School Cloud">
+  <rect width="40" height="40" rx="8" fill="#0B2340"/>
+  <g>
+    <path d="M6 34V15.5L19 6.5V17.5L13.5 21.2V34H6Z" fill="#FFFFFF"/>
+    <path d="M21 6.5L34 15.5V34H26.5V21.2L21 17.5V6.5Z" fill="#FFCA62"/>
+    <rect x="15.5" y="23.5" width="9" height="4.5" rx="1" fill="#FFFFFF"/>
+    <circle cx="20" cy="32" r="2.25" fill="#FFCA62"/>
+  </g>
 </svg>

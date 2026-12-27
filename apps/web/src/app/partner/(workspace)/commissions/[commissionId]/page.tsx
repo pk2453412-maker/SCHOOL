@@ -19,7 +19,7 @@ export default async function PartnerCommissionDetailPage({ params }: { params: 
   let commission: Record<string, unknown>;
   try { commission = await getPartnerCommissionEvent(actor, (await params).commissionId); }
   catch { notFound(); }
-  return <PageContainer width="content" className="space-y-4">
+  return <PageContainer width="content" className="pa-record space-y-4">
     <Link href="/partner/commissions" className="text-sm text-primary hover:underline">← Commission history</Link>
     <PageHeader title={String(commission.event_reference)} description={`${String(commission.school_name)} · ${String(commission.kind).replaceAll("_", " ")}`} />
     <Card><CardContent className="grid gap-4 pt-5 sm:grid-cols-2">

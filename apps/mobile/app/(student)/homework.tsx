@@ -1,7 +1,28 @@
+import {
+  studentDueLabel,
+  studentAssignmentList,
+  studentDeadlineClosed,
+  studentSubmissionAction,
+  studentWorkFilters,
+  type StudentWorkFilter,
+  pendingStudentWork,
+  studentSchoolDate,
+  type StudentWorkState,
+} from "@arclivo/portal-core";
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import { CheckCircle2, ClipboardList, GraduationCap, Plus, Trash2 } from "lucide-react-native";
+import {
+  CalendarDays,
+  FileText,
+  SlidersHorizontal,
+  CheckCircle2,
+  ClipboardList,
+  GraduationCap,
+  Plus,
+  Trash2,
+} from "lucide-react-native";
 import {
   AppScreen,
   AppText,
@@ -30,28 +51,17 @@ import {
   savePersonalPlannerTasks,
 } from "@/features/student/student-storage";
 import { useStudentExaminations, useStudentHomework } from "@/features/student/student-queries";
-import type { PersonalPlannerTask, StudentHomeworkItem } from "@/features/student/student-types";
+import type { PersonalPlannerTask } from "@/features/student/student-types";
 import { useAuthStore } from "@/stores/auth.store";
 
 type TaskMode = "SCHOOL" | "PLANNER";
-type HomeworkFilter = "ALL" | "DUE_TODAY" | "UPCOMING" | "OVERDUE" | "SUBMITTED" | "REVIEWED" | "RETURNED";
 
-function classifyHomework(item: StudentHomeworkItem, todayIso: string): HomeworkFilter {
-  const sub = item.submissions[0];
-  const st = sub?.status ?? "NOT_STARTED";
-  if (st === "RETURNED_FOR_CORRECTION") return "RETURNED";
-  if (st === "GRADED" || st === "REVIEWED") return "REVIEWED";
-  if (st === "SUBMITTED" || st === "SUBMITTED_LATE" || st === "RESUBMITTED" || st === "UNDER_REVIEW") {
-    return "SUBMITTED";
-  }
-  const dueIso = item.dueAt ? item.dueAt.slice(0, 10) : null;
-  if (dueIso && dueIso === todayIso) return "DUE_TODAY";
-  if (dueIso && dueIso < todayIso) return "OVERDUE";
-  return "UPCOMING";
-}
-
-function statusPillForFilter(bucket: HomeworkFilter, t: (k: string) => string) {
+function statusPillForFilter(bucket: StudentWorkState, t: (k: string) => string) {
   switch (bucket) {
+    case "EXCUSED":
+      return { label: t("Excused"), tone: "neutral" as const };
+    case "DRAFT":
+      return { label: t("Draft"), tone: "neutral" as const };
     case "DUE_TODAY":
       return { label: t("Due today"), tone: "warning" as const };
     case "OVERDUE":
@@ -70,19 +80,31 @@ function statusPillForFilter(bucket: HomeworkFilter, t: (k: string) => string) {
 export default function StudentTasksScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
-  const { t } = useAppLocale();
+  const { t, language } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const schoolId = bootstrap?.school.id ?? "";
   const userId = bootstrap?.user.id ?? "";
 
   const [mode, setMode] = useState<TaskMode>("SCHOOL");
-  const [statusFilter, setStatusFilter] = useState<HomeworkFilter>("ALL");
+  const caps = useMobileCapabilities();
+  const [statusFilter, setStatusFilter] = useState<StudentWorkFilter>("pending");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [subjectFilter, setSubjectFilter] = useState<string>("ALL");
 
   const homework = useStudentHomework();
   const exams = useStudentExaminations();
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const todayIso = studentSchoolDate(new Date(now), homework.data?.[0]?.schoolTimezone);
+  const pending = useMemo(
+    () => pendingStudentWork(homework.data ?? [], todayIso),
+    [homework.data, todayIso],
+  );
 
   // Personal Planner Reminders (kept strictly separate from official school tasks)
   const [personalTasks, setPersonalTasks] = useState<PersonalPlannerTask[]>([]);
@@ -105,13 +127,21 @@ export default function StudentTasksScreen() {
     return [...map.entries()].map(([id, name]) => ({ id, name }));
   }, [homework.data]);
 
-  const filteredHomework = useMemo(() => {
-    return (homework.data ?? []).filter((hw) => {
-      if (subjectFilter !== "ALL" && hw.subject.id !== subjectFilter) return false;
-      if (statusFilter === "ALL") return true;
-      return classifyHomework(hw, todayIso) === statusFilter;
-    });
-  }, [homework.data, subjectFilter, statusFilter, todayIso]);
+  const { counts, visible } = useMemo(
+    () =>
+      studentAssignmentList(homework.data ?? [], {
+        todayIso,
+        tab: statusFilter,
+        query,
+        subject: subjectFilter,
+      }),
+    [homework.data, todayIso, statusFilter, query, subjectFilter],
+  );
+  const clearFilters = () => {
+    setQuery("");
+    setSubjectFilter("ALL");
+    setStatusFilter("pending");
+  };
 
   const addPersonalTask = async () => {
     if (!schoolId || !userId) return;
@@ -159,13 +189,12 @@ export default function StudentTasksScreen() {
       refreshing={homework.isRefetching || exams.isRefetching}
       onRefresh={() => {
         void homework.refetch();
-        void exams.refetch();
+        if (caps.canViewOwnExaminations) void exams.refetch();
       }}
       banner={<NetworkStatusBanner />}
       header={
         <ScreenHeader
-          title={t("Tasks")}
-          subtitle={t("Homework")}
+          title={t(mode === "SCHOOL" ? "Assignments" : "Personal Planner")}
           rightAction={
             <FilterChip
               label={t("Online Quizzes")}
@@ -176,95 +205,226 @@ export default function StudentTasksScreen() {
         />
       }
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-        <View style={{ flexDirection: "row", gap: spacing.xs }}>
-          <FilterChip label={t("School Assignments")} selected={mode === "SCHOOL"} onPress={() => setMode("SCHOOL")} />
-          <FilterChip label={t("Personal Planner")} selected={mode === "PLANNER"} onPress={() => setMode("PLANNER")} />
-        </View>
-        {mode === "PLANNER" ? (
+      <View
+        style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs }}
+      >
+        <FilterChip
+          label={t("Assignments")}
+          selected={mode === "SCHOOL"}
+          onPress={() => setMode("SCHOOL")}
+        />
+        <FilterChip
+          label={t("Personal Planner")}
+          selected={mode === "PLANNER"}
+          onPress={() => setMode("PLANNER")}
+        />
+        {mode === "SCHOOL" ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Filter tasks")}
+            accessibilityState={{ expanded: filtersOpen }}
+            onPress={() => setFiltersOpen(!filtersOpen)}
+            style={{
+              marginLeft: "auto",
+              width: 44,
+              height: 44,
+              justifyContent: "center",
+              alignItems: "center",
+              backgroundColor:
+                filtersOpen || query || subjectFilter !== "ALL"
+                  ? colors.accentSoft
+                  : colors.surface,
+              borderRadius: 8,
+            }}
+          >
+            <SlidersHorizontal size={19} color={colors.accent} />
+          </Pressable>
+        ) : (
           <BaseButton
             label={t("Add")}
             variant="outline"
             compact
-            icon={<Plus size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            icon={<Plus size={15} color={colors.accent} />}
             onPress={() => setAddOpen(true)}
           />
-        ) : null}
+        )}
       </View>
-
       {mode === "SCHOOL" ? (
         <View style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-            {(
-              [
-                ["ALL", t("All")],
-                ["DUE_TODAY", t("Due today")],
-                ["UPCOMING", t("Upcoming")],
-                ["OVERDUE", t("Overdue")],
-                ["SUBMITTED", t("Submitted")],
-                ["REVIEWED", t("Reviewed")],
-                ["RETURNED", t("Returned for correction")],
-              ] as Array<[HomeworkFilter, string]>
-            ).map(([key, label]) => (
-              <FilterChip
+          <View
+            accessibilityRole="tablist"
+            style={{ flexDirection: "row", borderBottomColor: colors.border, borderBottomWidth: 1 }}
+          >
+            {studentWorkFilters.slice(0, 2).map(([key, label]) => (
+              <Pressable
                 key={key}
-                label={label}
-                selected={statusFilter === key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: statusFilter === key }}
                 onPress={() => setStatusFilter(key)}
-              />
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: 44,
+                  borderBottomWidth: 3,
+                  borderBottomColor: key === statusFilter ? colors.accent : "transparent",
+                }}
+              >
+                <AppText
+                  variant="rowTitle"
+                  color={statusFilter === key ? colors.accent : colors.textSecondary}
+                >
+                  {t(label)}
+                  {homework.data ? " (" + counts[key] + ")" : ""}
+                </AppText>
+              </Pressable>
             ))}
           </View>
-
-          {subjectOptions.length > 1 ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-              <FilterChip
-                label={`${t("Subjects")}: ${t("All")}`}
-                selected={subjectFilter === "ALL"}
-                onPress={() => setSubjectFilter("ALL")}
+          {filtersOpen ? (
+            <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
+              <TextInputField
+                accessibilityLabel={t("Search homework...")}
+                placeholder={t("Search homework...")}
+                value={query}
+                onChangeText={setQuery}
               />
-              {subjectOptions.map((s) => (
-                <FilterChip
-                  key={s.id}
-                  label={s.name}
-                  selected={subjectFilter === s.id}
-                  onPress={() => setSubjectFilter(s.id)}
-                />
-              ))}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                {studentWorkFilters.slice(2).map(([key, label]) => (
+                  <FilterChip
+                    key={key}
+                    label={t(label) + " (" + counts[key] + ")"}
+                    selected={statusFilter === key}
+                    onPress={() => setStatusFilter(key)}
+                  />
+                ))}
+              </View>
+              {subjectOptions.length > 1 && (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                  <FilterChip
+                    label={t("All subjects")}
+                    selected={subjectFilter === "ALL"}
+                    onPress={() => setSubjectFilter("ALL")}
+                  />
+                  {subjectOptions.map((s) => (
+                    <FilterChip
+                      key={s.id}
+                      label={s.name}
+                      selected={subjectFilter === s.id}
+                      onPress={() => setSubjectFilter(s.id)}
+                    />
+                  ))}
+                </View>
+              )}
+              <BaseButton
+                variant="outline"
+                label={t("Clear filters")}
+                compact
+                onPress={clearFilters}
+              />
+            </SurfaceGroup>
+          ) : query ||
+            subjectFilter !== "ALL" ||
+            !["pending", "submitted"].includes(statusFilter) ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+              <AppText style={{ flex: 1 }} variant="meta" numberOfLines={2}>
+                {[
+                  t(studentWorkFilters.find(([key]) => key === statusFilter)![1]),
+                  subjectOptions.find((s) => s.id === subjectFilter)?.name,
+                  query,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </AppText>
+              <BaseButton
+                label={t("Clear filters")}
+                compact
+                variant="outline"
+                onPress={clearFilters}
+              />
             </View>
           ) : null}
-
           {homework.isLoading ? (
             <ListSkeleton rows={6} rowHeight={62} />
           ) : homework.error ? (
-            <ErrorState message={toConciseErrorMessage(homework.error)} onRetry={() => void homework.refetch()} />
-          ) : filteredHomework.length > 0 ? (
-            <SurfaceGroup>
-              {filteredHomework.map((hw, idx, arr) => {
-                const bucket = classifyHomework(hw, todayIso);
-                const pill = statusPillForFilter(bucket, t);
-                const sub = hw.submissions[0];
-                const scoreText =
-                  sub?.grade?.obtainedMarks !== null && sub?.grade?.obtainedMarks !== undefined
-                    ? ` · ${sub.grade.obtainedMarks}/${sub.grade.maxMarksSnapshot ?? hw.maxMarks ?? ""}`
-                    : "";
-
+            <ErrorState
+              message={toConciseErrorMessage(homework.error)}
+              onRetry={() => void homework.refetch()}
+            />
+          ) : visible.length > 0 ? (
+            <View style={{ gap: spacing.md }}>
+              {visible.map(({ item: hw, state, deadline, urgency }) => {
+                const pill = statusPillForFilter(state, t);
+                const score = hw.submissions[0]?.grade;
+                const closed = studentDeadlineClosed(hw, now);
+                const action =
+                  caps.canSubmitOwnAssignments && hw.canSubmit !== false && !closed
+                    ? studentSubmissionAction(state, hw.submissionMode, hw.allowResubmission)
+                    : null;
+                const continueDraft = state === "DRAFT" && action;
                 return (
-                  <ListRow
-                    key={hw.id}
-                    title={hw.title}
-                    subtitle={`${hw.subject.name}${hw.dueAt ? ` · ${t("Due date")}: ${hw.dueAt.slice(0, 10)}` : ""}${scoreText}`}
-                    leading={<ClipboardList size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                    trailing={<StatusIndicator label={pill.label} tone={pill.tone} />}
-                    showChevron
-                    showDivider={idx < arr.length - 1}
-                    onPress={() => router.push(`/(student)/homework/${hw.id}`)}
-                  />
+                  <SurfaceGroup key={hw.id} style={{ padding: spacing.md, gap: spacing.sm }}>
+                    <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                      <FileText size={23} strokeWidth={1.6} color={colors.textPrimary} />
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <AppText variant="meta" tone="secondary">
+                          {hw.subject.name}
+                        </AppText>
+                        <AppText variant="sectionTitle" style={{ fontWeight: "700" }}>
+                          {hw.title}
+                        </AppText>
+                        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                          <StatusIndicator label={pill.label} tone={pill.tone} />
+                          {(state === "DRAFT" || state === "RETURNED") &&
+                            urgency &&
+                            urgency !== "upcoming" && (
+                              <StatusIndicator
+                                label={t(urgency === "overdue" ? "Overdue" : "Due today")}
+                                tone={urgency === "overdue" ? "error" : "warning"}
+                              />
+                            )}
+                        </View>
+                        {deadline && (
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <CalendarDays size={14} color={colors.textSecondary} />
+                            <AppText variant="meta" tone="secondary" style={{ flexShrink: 1 }}>
+                              {studentDueLabel(
+                                hw.dueAt!,
+                                hw.schoolTimezone,
+                                language === "hi" ? "hi-IN" : "en-IN",
+                              )}
+                            </AppText>
+                          </View>
+                        )}
+                        {score?.obtainedMarks != null && (
+                          <AppText variant="bodyMedium" tone="accent">
+                            {String(score.obtainedMarks)} /{" "}
+                            {String(score.maxMarksSnapshot ?? hw.maxMarks ?? "—")}
+                          </AppText>
+                        )}
+                      </View>
+                    </View>
+                    <BaseButton
+                      label={t(
+                        continueDraft
+                          ? "Continue draft"
+                          : action === "RESUBMIT" && state === "RETURNED"
+                            ? "Resubmit assignment"
+                            : "View details",
+                      )}
+                      variant={continueDraft ? "primary" : "outline"}
+                      onPress={() => router.push(`/(student)/homework/${hw.id}`)}
+                    />
+                  </SurfaceGroup>
                 );
               })}
-            </SurfaceGroup>
+            </View>
           ) : (
             <EmptyState
-              title={t("No pending homework")}
+              title={t(
+                statusFilter === "pending" && !query && subjectFilter === "ALL"
+                  ? "No pending homework"
+                  : "No assignments in this view",
+              )}
               description={t("Try another filter or view your personal planner.")}
             />
           )}
@@ -300,7 +460,11 @@ export default function StudentTasksScreen() {
                         onPress={() => void deletePersonalTask(task.id)}
                         style={{ padding: 6 }}
                       >
-                        <Trash2 size={16} color={colors.textMuted} strokeWidth={ICON_STROKE_WIDTH} />
+                        <Trash2
+                          size={16}
+                          color={colors.textMuted}
+                          strokeWidth={ICON_STROKE_WIDTH}
+                        />
                       </Pressable>
                     }
                     showDivider={idx < arr.length - 1}
@@ -311,7 +475,7 @@ export default function StudentTasksScreen() {
               <EmptyState
                 title={t("Personal Reminders")}
                 description="Add personal study reminders without altering official school assignments."
-                actionLabel={t("New Request")}
+                actionLabel={t("Add")}
                 onAction={() => setAddOpen(true)}
               />
             )}
@@ -319,38 +483,48 @@ export default function StudentTasksScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("School Assignments")} />
-            {(homework.data ?? []).filter((h) => ["DUE_TODAY", "UPCOMING", "OVERDUE"].includes(classifyHomework(h, todayIso))).length > 0 ? (
+            {pending.length > 0 ? (
               <SurfaceGroup>
-                {(homework.data ?? [])
-                  .filter((h) => ["DUE_TODAY", "UPCOMING", "OVERDUE"].includes(classifyHomework(h, todayIso)))
-                  .slice(0, 6)
-                  .map((hw, idx, arr) => (
-                    <ListRow
-                      key={hw.id}
-                      title={hw.title}
-                      subtitle={`${hw.subject.name}${hw.dueAt ? ` · ${hw.dueAt.slice(0, 10)}` : ""}`}
-                      leading={<ClipboardList size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                      showChevron
-                      showDivider={idx < arr.length - 1}
-                      onPress={() => router.push(`/(student)/homework/${hw.id}`)}
-                    />
-                  ))}
+                {pending.slice(0, 6).map(({ item: hw }, idx, arr) => (
+                  <ListRow
+                    key={hw.id}
+                    title={hw.title}
+                    subtitle={`${hw.subject.name}${hw.dueAt ? ` · ${studentSchoolDate(hw.dueAt, hw.schoolTimezone)}` : ""}`}
+                    leading={
+                      <ClipboardList
+                        size={17}
+                        color={colors.accent}
+                        strokeWidth={ICON_STROKE_WIDTH}
+                      />
+                    }
+                    showChevron
+                    showDivider={idx < arr.length - 1}
+                    onPress={() => router.push(`/(student)/homework/${hw.id}`)}
+                  />
+                ))}
               </SurfaceGroup>
             ) : null}
           </View>
 
-          {(exams.data?.examinations ?? []).filter((e) => e.bucket !== "COMPLETED").length > 0 ? (
+          {caps.canViewOwnExaminations &&
+          (exams.data?.examinations ?? []).filter((e) => e.bucket !== "COMPLETED").length > 0 ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title={t("Upcoming Examinations")} />
               <SurfaceGroup>
-                {exams.data!.examinations
-                  .filter((e) => e.bucket !== "COMPLETED")
+                {exams
+                  .data!.examinations.filter((e) => e.bucket !== "COMPLETED")
                   .map((ex, idx, arr) => (
                     <ListRow
                       key={ex.id}
                       title={ex.name}
                       subtitle={`${ex.startDate} – ${ex.endDate}`}
-                      leading={<GraduationCap size={17} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />}
+                      leading={
+                        <GraduationCap
+                          size={17}
+                          color={colors.warningText}
+                          strokeWidth={ICON_STROKE_WIDTH}
+                        />
+                      }
                       showChevron
                       showDivider={idx < arr.length - 1}
                       onPress={() => router.push(`/(student)/examinations/${ex.id}`)}
@@ -362,9 +536,24 @@ export default function StudentTasksScreen() {
         </View>
       )}
 
-      <BottomSheet visible={addOpen} title={t("Personal Reminders")} onClose={() => setAddOpen(false)}>
-        <TextInputField label="Title" required value={newTitle} onChangeText={setNewTitle} placeholder="e.g. Revise Chapter 3 notes" />
-        <TextInputField label="Subject (optional)" value={newSubject} onChangeText={setNewSubject} placeholder="Mathematics" />
+      <BottomSheet
+        visible={addOpen}
+        title={t("Personal Reminders")}
+        onClose={() => setAddOpen(false)}
+      >
+        <TextInputField
+          label="Title"
+          required
+          value={newTitle}
+          onChangeText={setNewTitle}
+          placeholder="e.g. Revise Chapter 3 notes"
+        />
+        <TextInputField
+          label="Subject (optional)"
+          value={newSubject}
+          onChangeText={setNewSubject}
+          placeholder="Mathematics"
+        />
         <DatePickerField label={t("Due date")} value={newDueDate} onChange={setNewDueDate} />
         {plannerErr ? (
           <AppText variant="micro" color={colors.error}>

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "turbo dev",
+    "dev:website": "docker desktop start --timeout 120 && docker compose up -d --wait --wait-timeout 90 postgres redis && pnpm --filter @arclivo/web dev --port 3000",
     "build": "pnpm db:generate && turbo build",
     "lint": "turbo lint",
     "typecheck": "pnpm db:generate && turbo typecheck",

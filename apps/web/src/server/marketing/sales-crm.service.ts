@@ -879,11 +879,16 @@ export async function assignSalesLead(
       );
     }
 
+    await tx.$queryRaw`SELECT id FROM sales_leads WHERE id = ${leadId}::uuid FOR UPDATE`;
     const lead = await tx.salesLead.findUnique({ where: { id: leadId } });
     if (!lead) throw new SalesCrmError("Lead not found", 404, "NOT_FOUND");
 
+    if (lead.assignedToUserId === parsed.data.assignedToUserId.toLowerCase() ||
+      (parsed.data.previousAssignee !== undefined && parsed.data.previousAssignee !== lead.assignedToUserId)) {
+      throw new SalesCrmError("Assignment has changed or is already in place. Refresh this lead.", 409, "CONFLICT");
+    }
     const assignee = await tx.platformMembership.findFirst({
-      where: { userId: parsed.data.assignedToUserId, status: "ACTIVE" },
+      where: { userId: parsed.data.assignedToUserId, status: "ACTIVE", user: { status: "ACTIVE" } },
       select: { id: true, userId: true },
     });
     if (!assignee) {
@@ -902,7 +907,8 @@ export async function assignSalesLead(
     ) AS value`;
 
     if (!isPartner?.value) throw new SalesCrmError("Choose an active Sales Partner.",400,"INVALID_INPUT");
-    const nextStatus: SalesLeadStatusValue = lead.status === "NEW" ? "ASSIGNED" : lead.status;
+    const nextStatus: SalesLeadStatusValue =
+      lead.status === "NEW" || lead.status === "DEMO_REQUESTED" ? "ASSIGNED" : lead.status;
 
     const updated = await tx.salesLead.update({
       where: { id: lead.id },
@@ -981,6 +987,7 @@ export async function updateSalesLeadWorkflow(
       throw new SalesCrmError("Updating sales leads is forbidden.", 403, "FORBIDDEN");
     }
 
+    await tx.$queryRaw`SELECT id FROM sales_leads WHERE id = ${leadId}::uuid FOR UPDATE`;
     const lead = await tx.salesLead.findUnique({ where: { id: leadId } });
     if (!lead) throw new SalesCrmError("Lead not found", 404, "NOT_FOUND");
     if (!perms.canAssignAll && lead.assignedToUserId !== actor.userId) {

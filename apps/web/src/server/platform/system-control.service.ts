@@ -6,7 +6,8 @@ import { z } from "zod";
 import { getServerEnv } from "@arclivo/config/server-env";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
 import type { VerifiedPlatformActor } from "@arclivo/permissions/server";
-import { companyTransaction } from "./company-access";
+import type { Prisma } from "@arclivo/database/client";
+import { companyTransaction, hasCompanyPermission } from "./company-access";
 import { PlatformReportingError } from "./platform-reporting.service";
 
 const settingKeys = ["general", "school_defaults", "subscription", "security", "backup_policy", "communication", "retention", "legal_links"] as const;
@@ -200,32 +201,7 @@ export async function getPlatformSystemSnapshot(actor: VerifiedPlatformActor, in
       SELECT applied_count AS applied, last_migration_name AS "lastMigration", last_applied_at AS "lastAppliedAt"
       FROM public.company_system_migration_summary()
     `;
-    const [telemetry] = await tx.$queryRaw<Array<{ apiTable: string | null; errorTable: string | null }>>`
-      SELECT to_regclass('public.platform_api_metrics')::text AS "apiTable",
-        to_regclass('public.platform_application_errors')::text AS "errorTable"
-    `;
-    let apiMetrics = { requests24h: null as number | null, successes24h: null as number | null, failures24h: null as number | null, timeouts24h: null as number | null, averageMs: null as number | null };
-    let errorCounts = { open: null as number | null, critical: null as number | null };
-    if (telemetry?.apiTable) {
-      const [row] = await tx.$queryRaw<Array<{ requests: number; successes: number; failures: number; timeouts: number; averageMs: number | null }>>`
-        SELECT coalesce(sum(request_count), 0)::int AS requests,
-          coalesce(sum(request_count) FILTER (WHERE status_category = 'SUCCESS'), 0)::int AS successes,
-          coalesce(sum(request_count) FILTER (WHERE status_category <> 'SUCCESS'), 0)::int AS failures,
-          coalesce(sum(request_count) FILTER (WHERE status_category = 'TIMEOUT'), 0)::int AS timeouts,
-          CASE WHEN sum(request_count) > 0 THEN round(sum(duration_total_ms)::numeric / sum(request_count), 1)::float8 END AS "averageMs"
-        FROM platform_api_metrics WHERE bucket_start >= now() - interval '24 hours'
-      `;
-      apiMetrics = row?.requests ? { requests24h: row.requests, successes24h: row.successes, failures24h: row.failures, timeouts24h: row.timeouts, averageMs: row.averageMs } : { requests24h: null, successes24h: null, failures24h: null, timeouts24h: null, averageMs: null };
-    }
-    if (telemetry?.errorTable) {
-      const [row] = await tx.$queryRaw<Array<{ total: number; open: number; critical: number }>>`
-        SELECT count(*)::int AS total,
-          count(*) FILTER (WHERE status NOT IN ('RESOLVED','IGNORED'))::int AS open,
-          count(*) FILTER (WHERE severity = 'CRITICAL' AND status NOT IN ('RESOLVED','IGNORED'))::int AS critical
-        FROM platform_application_errors
-      `;
-      errorCounts = row?.total ? { open: row.open, critical: row.critical } : { open: null, critical: null };
-    }
+    const {apiMetrics, errors: errorCounts} = await readTelemetry(tx);
     return {
       collectedAt: new Date().toISOString(),
       database: database ?? null,
@@ -241,6 +217,40 @@ export async function getPlatformSystemSnapshot(actor: VerifiedPlatformActor, in
       },
     };
   });
+}
+
+async function readTelemetry(tx: Prisma.TransactionClient) {
+    const [telemetry] = await tx.$queryRaw<Array<{ apiTable: string | null; errorTable: string | null }>>`
+      SELECT to_regclass('public.platform_api_metrics')::text AS "apiTable",
+        to_regclass('public.platform_application_errors')::text AS "errorTable"
+    `;
+    let apiMetrics = { requests24h: null as number | null, successes24h: null as number | null, failures24h: null as number | null, timeouts24h: null as number | null, averageMs: null as number | null };
+    let errorCounts = { open: null as number | null, critical: null as number | null };
+    if (telemetry?.apiTable) {
+      const [row] = await tx.$queryRaw<Array<{ buckets: number; requests: number; successes: number; failures: number; timeouts: number; averageMs: number | null }>>`
+        SELECT count(*)::int AS buckets, coalesce(sum(request_count), 0)::int AS requests,
+          coalesce(sum(request_count) FILTER (WHERE status_category = 'SUCCESS'), 0)::int AS successes,
+          coalesce(sum(request_count) FILTER (WHERE status_category <> 'SUCCESS'), 0)::int AS failures,
+          coalesce(sum(request_count) FILTER (WHERE status_category = 'TIMEOUT'), 0)::int AS timeouts,
+          CASE WHEN sum(request_count) > 0 THEN round(sum(duration_total_ms)::numeric / sum(request_count), 1)::float8 END AS "averageMs"
+        FROM platform_api_metrics WHERE bucket_start >= now() - interval '24 hours'
+      `;
+      apiMetrics = row?.buckets ? { requests24h: row.requests, successes24h: row.successes, failures24h: row.failures, timeouts24h: row.timeouts, averageMs: row.averageMs } : { requests24h: null, successes24h: null, failures24h: null, timeouts24h: null, averageMs: null };
+    }
+    if (telemetry?.errorTable) {
+      const [row] = await tx.$queryRaw<Array<{ total: number; open: number; critical: number }>>`
+        SELECT count(*)::int AS total,
+          count(*) FILTER (WHERE status NOT IN ('RESOLVED','IGNORED'))::int AS open,
+          count(*) FILTER (WHERE severity = 'CRITICAL' AND status NOT IN ('RESOLVED','IGNORED'))::int AS critical
+        FROM platform_application_errors
+      `;
+      errorCounts = row?.total ? { open: row.open, critical: row.critical } : { open: null, critical: null };
+    }
+    return { apiMetrics, errors: errorCounts };
+}
+
+export function getSystemTelemetry(actor: VerifiedPlatformActor) {
+  return companyTransaction(actor, "platform.operations.view_logs", readTelemetry);
 }
 
 export function getPlatformSecuritySummary(actor: VerifiedPlatformActor) {
@@ -364,8 +374,10 @@ export async function listPlatformBackupCenter(actor: VerifiedPlatformActor) {
       FROM platform_backup_schedules ORDER BY created_at DESC LIMIT 100
     `;
     const records = await tx.$queryRaw<Array<Record<string, unknown>>>`
-      SELECT r.id, r.backup_type AS "backupType", r.status, r.storage_reference AS "storageReference",
-        r.size_bytes::text AS "sizeBytes", r.checksum_sha256 AS "checksumSha256", r.safe_failure_summary AS "failureSummary",
+      SELECT r.id, r.backup_type AS "backupType", r.status,
+        (r.status = 'VERIFIED' AND r.integrity_verified_at IS NOT NULL AND r.restore_verified_at IS NOT NULL
+          AND r.checksum_sha256 IS NOT NULL AND (r.retention_until IS NULL OR r.retention_until > now())) AS eligible,
+        r.size_bytes::text AS "sizeBytes",  r.safe_failure_summary AS "failureSummary",
         r.started_at AS "startedAt", r.completed_at AS "completedAt", r.integrity_verified_at AS "integrityVerifiedAt",
         r.restore_verified_at AS "restoreVerifiedAt", r.retention_until AS "retentionUntil", s.name AS "scheduleName"
       FROM platform_backup_records r LEFT JOIN platform_backup_schedules s ON s.id = r.schedule_id
@@ -431,8 +443,13 @@ export function createPlatformRestorePlan(actor: VerifiedPlatformActor, input: u
   if (!parsed.success) throw new PlatformReportingError(parsed.error.issues[0]?.message ?? "Invalid recovery plan.", "INVALID_INPUT");
   const reason = sanitizeAdminText(parsed.data.reason);
   return companyTransaction(actor, "platform.operations.view_backups", async (tx, membershipId) => {
+    if (!await hasCompanyPermission(tx, actor, "platform.configuration.manage")) {
+      throw new PlatformReportingError("Configuration access is required to prepare a recovery plan.", "FORBIDDEN");
+    }
     const [backup] = await tx.$queryRaw<Array<{ id: string; status: string; backupType: string }>>`
       SELECT id, status, backup_type AS "backupType" FROM platform_backup_records WHERE id = ${parsed.data.backupId}::uuid
+        AND integrity_verified_at IS NOT NULL AND restore_verified_at IS NOT NULL AND checksum_sha256 IS NOT NULL
+        AND (retention_until IS NULL OR retention_until > now()) FOR SHARE
     `;
     if (!backup || backup.status !== "VERIFIED") {
       throw new PlatformReportingError("A restore plan can only use a backup that has passed integrity and isolated restore verification.", "INVALID_INPUT");
@@ -502,6 +519,9 @@ export function updatePlatformApplicationError(actor: VerifiedPlatformActor, inp
   if (!parsed.success) throw new PlatformReportingError(parsed.error.issues[0]?.message ?? "Invalid incident update.", "INVALID_INPUT");
   const resolutionNotes = parsed.data.resolutionNotes ? sanitizeAdminText(parsed.data.resolutionNotes, 1000) : null;
   return companyTransaction(actor, "platform.operations.view_logs", async (tx, membershipId) => {
+    if (!await hasCompanyPermission(tx, actor, "platform.incidents.manage")) {
+      throw new PlatformReportingError("Incident management access is required.", "FORBIDDEN");
+    }
     const [updated] = await tx.$queryRaw<Array<{ id: string; status: string }>>`
       UPDATE platform_application_errors SET status = ${parsed.data.status},
         resolution_notes = coalesce(${resolutionNotes}, resolution_notes)

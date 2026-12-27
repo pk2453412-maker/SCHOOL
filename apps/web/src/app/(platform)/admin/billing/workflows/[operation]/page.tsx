@@ -17,10 +17,10 @@ const operations = {
   payment: ["Record manual payment", "platform.billing.payments.record", "/admin/billing/payments"],
   plan: ["Create subscription plan", "platform.billing.plans.create", "/admin/billing/plans"],
 } as const;
-type Option = { id: string; label: string; schoolId?: string; currency?: string };
+type Option = { id: string; label: string; schoolId?: string; currency?: string; remainingMinor?: string };
 
 export default async function BillingWorkflowPage({ params, searchParams }: {
-  params: Promise<{ operation: string }>; searchParams: Promise<{ page?: string; search?: string; planPage?: string; schoolId?: string; subscriptionId?: string; trial?: string; trialDays?: string }>;
+  params: Promise<{ operation: string }>; searchParams: Promise<{ page?: string; search?: string; planPage?: string; schoolId?: string; subscriptionId?: string; invoiceId?: string; trial?: string; trialDays?: string }>;
 }) {
   const { operation: candidate } = await params;
   if (!Object.hasOwn(operations, candidate)) notFound();
@@ -35,14 +35,15 @@ export default async function BillingWorkflowPage({ params, searchParams }: {
   const planPage = parseBillingPage(query.planPage);
   const search = typeof query.search === "string" ? query.search.trim().slice(0, 100) : "";
   const schoolId = operation === "subscription" ? z.uuid().safeParse(query.schoolId).data : undefined;
+  const invoiceId = operation === "payment" ? z.uuid().safeParse(query.invoiceId).data : undefined;
   const subscriptionId = operation === "invoice" ? z.uuid().safeParse(query.subscriptionId).data : undefined;
   const trialDays = z.coerce.number().int().min(1).max(365).safeParse(query.trialDays).data;
   const initialTrial = query.trial === "1";
   const [plans, active, publish, selectedSchool, selectedSubscription] = await Promise.all([
     operation === "subscription" ? getPlatformBillingPlans(actor, { page: planPage, pageSize: 30 }) : null,
     operation === "subscription" ? getPlatformSchools(actor, { page, pageSize: 30, search }) :
-      operation === "invoice" ? getPlatformSubscriptionDirectory(actor, { page, pageSize: 30 }) :
-      operation === "payment" ? getPlatformInvoiceDirectory(actor, { page, pageSize: 30, status: "outstanding" }) : null,
+      operation === "invoice" ? getPlatformSubscriptionDirectory(actor, { page, pageSize: 30, q: search }) :
+      operation === "payment" ? getPlatformInvoiceDirectory(actor, { page, pageSize: 30, status: "outstanding", ...(invoiceId ? { record: invoiceId } : { q: search }) }) : null,
     (operation === "plan" || operation === "subscription") ? authorizePlatformPermission({ actor, permission: "platform.billing.plans.publish" }) : null,
     schoolId ? getPlatformSchoolDetail(actor, schoolId) : null,
     subscriptionId ? getPlatformSubscriptionDirectory(actor, { record: subscriptionId }) : null,
@@ -51,7 +52,7 @@ export default async function BillingWorkflowPage({ params, searchParams }: {
   const records: Option[] = active?.items.flatMap<Option>((row) => {
     if ("invoiceNumber" in row) {
       const remaining = BigInt(row.totalMinor) - BigInt(row.paidMinor);
-      return remaining > 0n ? [{ id: row.id, schoolId: row.schoolId, currency: row.currency,
+      return remaining > 0n ? [{ id: row.id, schoolId: row.schoolId, currency: row.currency, remainingMinor: remaining.toString(),
         label: row.invoiceNumber + " · " + row.school.name + " · " + formatBillingAmount(row.currency, remaining) }] : [];
     }
     if ("planVersion" in row) return [{ id: row.id, label: row.school.name + " · " + row.planVersion.plan.code + " · " + row.status }];
@@ -80,9 +81,9 @@ export default async function BillingWorkflowPage({ params, searchParams }: {
   return <PageContainer width="content">
     <Link className="mb-3 inline-flex text-sm text-primary hover:underline" href={back}>Back to directory</Link>
     <PageHeader title={title} description={operation === "payment" ? "Recorded payments require independent verification." : undefined} />
-    {operation === "subscription" && <form className="mb-3 flex flex-wrap items-end gap-2">
+    {operation !== "plan" && !invoiceId && <form className="mb-3 flex flex-wrap items-end gap-2">
       {Object.entries(defaults).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-      <label className="grid gap-1 text-xs font-medium">Find school <input name="search" defaultValue={search} maxLength={100} className="h-9 rounded border border-border bg-background px-3" /></label>
+      <label className="grid gap-1 text-xs font-medium">{operation === "payment" ? "School or invoice number" : "Find school"} <input name="search" defaultValue={search} maxLength={100} className="h-9 rounded border border-border bg-background px-3" /></label>
       <Button type="submit" size="sm" variant="outline">Search</Button>
     </form>}
     {(active || plans) && <nav className="mb-3 flex flex-wrap gap-4 text-sm text-primary" aria-label="Record selection pages">
@@ -91,12 +92,12 @@ export default async function BillingWorkflowPage({ params, searchParams }: {
       {planPage > 0 && <Link href={pageHref(page, planPage - 1)}>Previous plans</Link>}
       {plans && (planPage + 1) * plans.pageSize < plans.total && <Link href={pageHref(page, planPage + 1)}>More plans</Link>}
     </nav>}
-    <Card><CardContent>
+    <Card><CardContent className="pt-5">
       {operation !== "plan" && (!records.length || (operation === "subscription" && !options.length)) ?
         <div className="grid gap-2 text-sm"><p className="text-muted-foreground">There are no eligible {operation === "subscription" && !options.length ? "published plans" : "records"} on this page.</p>
           {operation === "subscription" && <Link className="text-primary hover:underline" href="/admin/billing/workflows/plan">Configure a plan</Link>}
-        </div> : <CompanyWorkflowForm key={operation + page + planPage + search + (schoolId ?? subscriptionId ?? "")} operation={operation}
-          initialRecord={eligibleSchool?.id ?? chosenSubscription?.id} initialTrial={initialTrial} initialTrialDays={trialDays} records={records} plans={options} allowPublish={publish?.allowed === true} allowNegotiatedPrice={publish?.allowed === true} />}
+        </div> : <CompanyWorkflowForm key={operation + page + planPage + search + (schoolId ?? subscriptionId ?? invoiceId ?? "")} operation={operation}
+          initialRecord={eligibleSchool?.id ?? chosenSubscription?.id ?? invoiceId} initialTrial={initialTrial} initialTrialDays={trialDays} records={records} plans={options} allowPublish={publish?.allowed === true} allowNegotiatedPrice={publish?.allowed === true} />}
     </CardContent></Card>
   </PageContainer>;
 }

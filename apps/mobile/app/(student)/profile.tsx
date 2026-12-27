@@ -204,18 +204,22 @@ export default function StudentProfileAndServicesScreen() {
                 showChevron
                 onPress={() => router.push("/(student)/attendance")}
               />
+              {caps.canViewOwnExaminations && (
               <ListRow
                 title={t("Examinations")}
                 leading={<ClipboardList size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
                 showChevron
                 onPress={() => router.push("/(student)/examinations")}
               />
+              )}
+              {caps.canViewOwnResults && (
               <ListRow
                 title={t("Report Cards")}
                 leading={<FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
                 showChevron
                 onPress={() => router.push("/(student)/results")}
               />
+              )}
               <ListRow
                 title={t("Certificates")}
                 leading={<Award size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}

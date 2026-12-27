@@ -667,42 +667,43 @@ export async function unpublishSchoolWebsite(websiteId: string, reason: string) 
   return res;
 }
 
-export async function listPlatformPublishingControlCenter() {
-  return runAuthorizedPlatformPublishingTx("platform.websites.view", async (tx) => {
-    const websites = await tx.website.findMany({
-      take: 40,
-      orderBy: { updatedAt: "desc" },
-      include: { school: { select: { name: true, slug: true } }, primaryDomain: { select: { hostname: true } } },
-    });
-    const queueApprovals = await tx.$queryRaw<Array<Record<string, unknown>>>`
-        SELECT a.*, s."name" AS school_name, r."version" AS release_version
-        FROM "website_publication_approvals" a
-        JOIN "schools" s ON s."id" = a."school_id"
-        JOIN "website_releases" r ON r."id" = a."release_id" AND r."school_id" = a."school_id"
-        WHERE a."status" = 'PENDING_APPROVAL'
-        ORDER BY a."created_at" DESC LIMIT 30
-      `.catch(() => []);
-    const recentEvents = await tx.$queryRaw<Array<Record<string, unknown>>>`
-        SELECT e.*, s."name" AS school_name
-        FROM "website_publication_events" e
-        JOIN "schools" s ON s."id" = e."school_id"
-        ORDER BY e."created_at" DESC LIMIT 40
-      `.catch(() => []);
-    const schedules = await tx.$queryRaw<Array<Record<string, unknown>>>`
-        SELECT sc.*, s."name" AS school_name, r."version" AS release_version
-        FROM "website_publication_schedules" sc
-        JOIN "schools" s ON s."id" = sc."school_id"
-        JOIN "website_releases" r ON r."id" = sc."release_id" AND r."school_id" = sc."school_id"
-        ORDER BY sc."scheduled_for" ASC LIMIT 30
-      `.catch(() => []);
-    const audits = await tx.$queryRaw<Array<Record<string, unknown>>>`
-        SELECT au.*, s."name" AS school_name
-        FROM "website_seo_audits" au
-        JOIN "schools" s ON s."id" = au."school_id"
-        WHERE au."blocking_errors" > 0 OR au."warnings_count" > 0
-        ORDER BY au."created_at" DESC LIMIT 30
-      `.catch(() => []);
+type PublishingRow = {
+  id: string; websiteId: string; school: string; status: string; detail: string | null; at: Date;
+};
 
-    return { websites, queueApprovals, recentEvents, schedules, seoAuditIssues: audits };
+export async function listPlatformPublishingControlCenter(section: "queue" | "scheduled" | "history" | "seo-issues", page: number) {
+  const permission = section === "seo-issues" ? "platform.websites.manage_seo" : "platform.websites.view";
+  const offset = (page - 1) * 25;
+  return runAuthorizedPlatformPublishingTx(permission, async (tx) => {
+    if (section === "queue") return tx.$queryRaw<PublishingRow[]>`
+      SELECT a.id, a.website_id AS "websiteId", s.name AS school, a.status,
+        'Release v' || r.version AS detail, a.created_at AS at
+      FROM website_publication_approvals a JOIN schools s ON s.id = a.school_id
+      JOIN website_releases r ON r.id = a.release_id AND r.school_id = a.school_id AND r.website_id = a.website_id
+      WHERE a.status = 'PENDING_APPROVAL' AND r.status = 'PENDING_APPROVAL'
+      ORDER BY a.created_at, a.id LIMIT 26 OFFSET ${offset}`;
+    if (section === "scheduled") return tx.$queryRaw<PublishingRow[]>`
+      SELECT sc.id, sc.website_id AS "websiteId", s.name AS school, sc.status,
+        concat_ws(' · ', 'Release v' || r.version, sc.timezone, sc.failure_reason, sc.cancel_reason) AS detail,
+        sc.scheduled_for AS at
+      FROM website_publication_schedules sc JOIN schools s ON s.id = sc.school_id
+      JOIN website_releases r ON r.id = sc.release_id AND r.school_id = sc.school_id AND r.website_id = sc.website_id
+      ORDER BY (sc.status = 'SCHEDULED') DESC, CASE WHEN sc.status = 'SCHEDULED' THEN sc.scheduled_for END,
+        sc.scheduled_for DESC, sc.id LIMIT 26 OFFSET ${offset}`;
+    if (section === "history") return tx.$queryRaw<PublishingRow[]>`
+      SELECT e.id, e.website_id AS "websiteId", s.name AS school, e.event_type AS status,
+        e.reason AS detail, e.created_at AS at
+      FROM website_publication_events e JOIN schools s ON s.id = e.school_id
+      ORDER BY e.created_at DESC, e.id LIMIT 26 OFFSET ${offset}`;
+    return tx.$queryRaw<PublishingRow[]>`
+      WITH latest AS (SELECT DISTINCT ON (school_id, website_id) * FROM website_seo_audits
+        ORDER BY school_id, website_id, created_at DESC, id DESC)
+      SELECT au.id, au.website_id AS "websiteId", s.name AS school,
+        CASE WHEN au.blocking_errors > 0 THEN 'BLOCKED' ELSE 'WARNINGS' END AS status,
+        concat('Score ', au.score, '/100 · ', au.blocking_errors, ' blocking · ', au.warnings_count, ' warnings') AS detail,
+        au.created_at AS at
+      FROM latest au JOIN schools s ON s.id = au.school_id
+      WHERE au.blocking_errors > 0 OR au.warnings_count > 0
+      ORDER BY au.blocking_errors DESC, au.created_at DESC, au.id LIMIT 26 OFFSET ${offset}`;
   });
 }

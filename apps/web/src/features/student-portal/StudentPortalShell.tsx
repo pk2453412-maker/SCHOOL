@@ -2,13 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  ClipboardList,
-  Clock3,
-  LayoutDashboard,
-  Menu,
-  ReceiptText,
-} from "lucide-react";
+import { ClipboardList, Clock3, LayoutDashboard, Menu, ReceiptText } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@arclivo/ui";
 import {
   DEFAULT_STUDENT_CAPABILITIES,
@@ -19,13 +13,31 @@ import {
 import { StudentHeader } from "./StudentHeader";
 import { StudentSearchDialog } from "./StudentSearchDialog";
 import { StudentSidebar } from "./StudentSidebar";
-import { useStudentT } from "./StudentPrimitives";
+import { StudentAccessContext, useStudentT } from "./StudentPrimitives";
 
 const MOBILE_TABS = [
-  { key: "dashboard", label: "Dashboard", href: "/portal/student", icon: LayoutDashboard, exact: true },
-  { key: "timetable", label: "Timetable", href: "/portal/student/timetable", icon: Clock3, exact: false },
-  { key: "homework", label: "Homework", href: "/portal/student/homework", icon: ClipboardList, exact: false },
-  { key: "results", label: "Results", href: "/portal/student/results", icon: ReceiptText, exact: false },
+  { key: "dashboard", label: "Home", href: "/portal/student", icon: LayoutDashboard, exact: true },
+  {
+    key: "timetable",
+    label: "Schedule",
+    href: "/portal/student/timetable",
+    icon: Clock3,
+    exact: false,
+  },
+  {
+    key: "homework",
+    label: "Tasks",
+    href: "/portal/student/homework",
+    icon: ClipboardList,
+    exact: false,
+  },
+  {
+    key: "results",
+    label: "Results",
+    href: "/portal/student/results",
+    icon: ReceiptText,
+    exact: false,
+  },
 ] as const;
 
 export function StudentPortalShell({
@@ -79,30 +91,29 @@ export function StudentPortalShell({
 
   const groups = useMemo(
     () =>
-      resolveStudentNavigationGroups(
-        studentContext?.capabilities ?? DEFAULT_STUDENT_CAPABILITIES,
-      ),
+      resolveStudentNavigationGroups(studentContext?.capabilities ?? DEFAULT_STUDENT_CAPABILITIES),
     [studentContext?.capabilities],
   );
 
+  const tabs = MOBILE_TABS.filter((tab) =>
+    groups.some((group) => group.items.some((item) => item.key === tab.key)),
+  );
   const effectiveLogoUrl = studentContext?.schoolLogoUrl ?? schoolLogoUrl;
 
   return (
-    <div className="student-theme flex min-h-screen bg-background text-foreground">
+    <div className="student-theme bg-background text-foreground flex min-h-screen">
       <a
         href="#student-main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-foreground focus:ring-2 focus:ring-ring"
+        className="focus:bg-card focus:text-foreground focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:ring-2"
       >
         Skip to main content
       </a>
 
       <aside
         aria-label="Student sidebar navigation"
-        className="sticky top-0 z-20 hidden h-screen shrink-0 border-r border-border transition-[width] duration-200 lg:block"
+        className="border-border sticky top-0 z-20 hidden h-screen shrink-0 border-r transition-[width] duration-200 lg:block"
         style={{
-          width: collapsed
-            ? "var(--student-sidebar-collapsed)"
-            : "var(--student-sidebar-width)",
+          width: collapsed ? "var(--student-sidebar-collapsed)" : "var(--student-sidebar-width)",
         }}
       >
         <StudentSidebar
@@ -118,6 +129,7 @@ export function StudentPortalShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <StudentHeader
+          schoolLogoUrl={effectiveLogoUrl}
           schoolName={schoolName}
           userEmail={userEmail}
           userFullName={userFullName}
@@ -130,23 +142,28 @@ export function StudentPortalShell({
         />
 
         {studentContext?.isArchivedSession && studentContext.academicSessionName ? (
-          <div className="border-b border-border bg-[var(--warning)]/10 px-4 py-1.5 text-xs font-medium text-foreground sm:px-6">
-            Viewing archived academic session ({studentContext.academicSessionName}). Records are read-only.
+          <div className="border-border text-foreground border-b bg-[var(--warning)]/10 px-4 py-1.5 text-xs font-medium sm:px-6">
+            Viewing archived academic session ({studentContext.academicSessionName}). Records are
+            read-only.
           </div>
         ) : null}
 
         <main
           id="student-main-content"
-          className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-5 pb-24 sm:px-6 lg:pb-10"
+          className="mx-auto w-full max-w-[1280px] flex-1 px-3 pt-4 pb-24 sm:px-6 sm:pt-5 lg:pb-10"
         >
-          {children}
+          <StudentAccessContext.Provider
+            value={studentContext?.capabilities ?? DEFAULT_STUDENT_CAPABILITIES}
+          >
+            {children}
+          </StudentAccessContext.Provider>
         </main>
       </div>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent
           side="left"
-          className="student-theme w-[17.5rem] max-w-[85vw] gap-0 border-r border-border bg-[var(--student-sidebar-bg)] p-0"
+          className="student-theme border-border w-[17.5rem] max-w-[85vw] gap-0 border-r bg-[var(--student-sidebar-bg)] p-0"
         >
           <SheetTitle className="sr-only">{t("Student Portal")}</SheetTitle>
           <StudentSidebar
@@ -163,10 +180,10 @@ export function StudentPortalShell({
 
       <nav
         aria-label="Student primary mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="border-border bg-card/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        <ul className="mx-auto grid max-w-lg grid-cols-5">
-          {MOBILE_TABS.map((tab) => {
+        <ul className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col">
+          {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = isStudentNavItemActive(
               {
@@ -185,8 +202,10 @@ export function StudentPortalShell({
                 <Link
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset ${
-                    active ? "font-semibold text-[var(--primary)]" : "text-muted-foreground"
+                  className={`focus-visible:ring-ring flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
+                    active
+                      ? "font-bold text-[var(--primary)] shadow-[inset_0_3px_var(--primary)]"
+                      : "text-muted-foreground"
                   }`}
                 >
                   <Icon className="size-[19px]" aria-hidden="true" />
@@ -200,7 +219,7 @@ export function StudentPortalShell({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open full student menu"
-              className="flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 text-[10.5px] leading-none text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 text-[10.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
             >
               <Menu className="size-[19px]" aria-hidden="true" />
               <span className="truncate">{t("More")}</span>
@@ -209,11 +228,7 @@ export function StudentPortalShell({
         </ul>
       </nav>
 
-      <StudentSearchDialog
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        groups={groups}
-      />
+      <StudentSearchDialog open={searchOpen} onOpenChange={setSearchOpen} groups={groups} />
     </div>
   );
 }

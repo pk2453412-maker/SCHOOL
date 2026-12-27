@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
+import { arclivoMark } from "@/server/arclivo-mark";
 import { getSalesPartnerProfile } from "@/server/marketing/sales-partner-profile.service";
 import { requirePlatformSalesActor, respondSalesApiError } from "@/server/marketing/sales-api-handler";
 
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
     const origin = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).replace(/\/+$/, "");
     const verifyUrl = `${origin}/partner/verify/${encodeURIComponent(profile.partnerId)}`;
     const qr = await QRCode.toBuffer(verifyUrl, { errorCorrectionLevel: "Q", width: 400, margin: 2 });
+    const logo = await arclivoMark(120).png().toBuffer();
     const bytes = await new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: [360, 240], margin: 20, info: { Title: `Sales Partner ID ${profile.partnerId}` } });
       const chunks: Buffer[] = [];
@@ -22,6 +24,7 @@ export async function GET(request: Request) {
       doc.once("error", reject);
       doc.rect(0, 0, 360, 240).fill("#f8fafc");
       doc.rect(0, 0, 360, 52).fill("#0f172a");
+      doc.image(logo, 300, 6, { width: 40, height: 40 });
       doc.fillColor("#ffffff").fontSize(17).font("Helvetica-Bold").text("ARCLIVO", 20, 17);
       doc.fontSize(10).font("Helvetica").text("SALES PARTNER IDENTIFICATION", 20, 37);
       doc.fillColor("#0f172a").fontSize(17).font("Helvetica-Bold").text(profile.displayName, 20, 72, { width: 225 });

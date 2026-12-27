@@ -1,3 +1,4 @@
+import { useStudentQueryKey } from "@/features/student/student-queries";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -41,13 +42,15 @@ export default function StudentTimetableAndCalendarScreen() {
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const [viewMode, setViewMode] = useState<CalendarViewMode>("DAY");
-  const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
-
-  const timetable = useStudentTimetable(selectedDate);
+  const [requestedDate, setSelectedDate] = useState<string>();
+  // Omitting date asks the server for today in the school's timezone.
+  const timetable = useStudentTimetable(requestedDate);
+  const selectedDate = requestedDate ?? timetable.data?.date ?? "";
 
   const monthIso = selectedDate.slice(0, 7);
   const calendarFeed = useQuery({
-    queryKey: ["student", "school-calendar", monthIso],
+    queryKey: useStudentQueryKey(["student", "school-calendar", monthIso]),
+    enabled: Boolean(monthIso),
     queryFn: ({ signal }) =>
       mobileApi.get<{
         items?: Array<{
@@ -107,7 +110,7 @@ export default function StudentTimetableAndCalendarScreen() {
           label={t("Today")}
           variant="outline"
           compact
-          onPress={() => setSelectedDate(new Date().toISOString().slice(0, 10))}
+          onPress={() => setSelectedDate(undefined)}
         />
       </View>
 
@@ -118,7 +121,7 @@ export default function StudentTimetableAndCalendarScreen() {
           variant="outline"
           compact
           accessibilityLabel="Previous week"
-          onPress={() => setSelectedDate(addDaysIso(selectedDate, -7))}
+          onPress={() => selectedDate && setSelectedDate(addDaysIso(selectedDate, -7))}
         />
         <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, justifyContent: "center" }}>
           {(timetable.data?.weekDays ?? []).map((day) => {
@@ -139,7 +142,7 @@ export default function StudentTimetableAndCalendarScreen() {
           variant="outline"
           compact
           accessibilityLabel="Next week"
-          onPress={() => setSelectedDate(addDaysIso(selectedDate, 7))}
+          onPress={() => selectedDate && setSelectedDate(addDaysIso(selectedDate, 7))}
         />
       </View>
 

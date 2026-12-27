@@ -1,4 +1,5 @@
 import "server-only";
+import { studentAcademicAccess } from "@arclivo/portal-core";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import { getEffectiveSchoolAuthorizationSummaryInTransaction } from "@arclivo/permissions/server";
@@ -121,6 +122,7 @@ export async function resolveStudentShellContext(): Promise<StudentShellContext 
           isArchivedSession,
           capabilities: {
             ...DEFAULT_STUDENT_CAPABILITIES,
+            ...studentAcademicAccess(new Set([...summary.grants, ...(summary.scopedGrants ?? [])].map(g => g.permissionKey))),
             canViewFees,
             hasLibrary: Boolean(libraryMember),
             hasTransport: Boolean(transportAlloc),

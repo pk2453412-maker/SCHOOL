@@ -1,4 +1,6 @@
 import "server-only";
+import { isStudentInAssignmentAudience } from "@arclivo/lms/assignments";
+import { classifyAssignmentStatus, isPendingWork, studentAcademicAccess } from "@arclivo/portal-core";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
@@ -81,7 +83,11 @@ export interface ResolvedOwnStudentContext {
 
 async function runOwnStudentPortalTx<T>(
   requestedAcademicSessionId: string | null | undefined,
-  callback: (tx: Prisma.TransactionClient, ctx: ResolvedOwnStudentContext) => Promise<T>,
+  callback: (
+    tx: Prisma.TransactionClient,
+    ctx: ResolvedOwnStudentContext,
+    access: () => Promise<ReturnType<typeof studentAcademicAccess>>,
+  ) => Promise<T>,
 ): Promise<T> {
   const actor = await getVerifiedSchoolActor();
   if (!actor?.schoolId || !actor.membershipId) {
@@ -273,6 +279,9 @@ async function runOwnStudentPortalTx<T>(
           : null,
         availableSessions,
         isArchivedSession,
+      }, async () => {
+        const summary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor);
+        return studentAcademicAccess(new Set([...summary.grants, ...(summary.scopedGrants ?? [])].map(g => g.permissionKey)));
       });
     },
   );
@@ -677,7 +686,7 @@ export async function getOwnStudentWeeklyTimetable(dateIso?: string | null) {
 }
 
 export async function getOwnStudentAcademicsWorkspace(academicSessionId?: string | null) {
-  return runOwnStudentPortalTx(academicSessionId, async (tx, ctx) => {
+  return runOwnStudentPortalTx(academicSessionId, async (tx, ctx, access) => {
     const classId = ctx.enrollment?.academicClassId ?? null;
     const sectionId = ctx.enrollment?.classSectionId ?? null;
     const sessionId = ctx.enrollment?.academicSessionId ?? null;
@@ -692,6 +701,7 @@ export async function getOwnStudentAcademicsWorkspace(academicSessionId?: string
       materials: [],
     };
     if (!classId || !sessionId) return empty;
+    const { canViewHomework } = await access();
 
     const [
       subjectEnrollments,
@@ -796,21 +806,25 @@ export async function getOwnStudentAcademicsWorkspace(academicSessionId?: string
         orderBy: { updatedAt: "desc" },
         take: 100,
       }),
-      tx.assignment.findMany({
+      canViewHomework ? tx.assignment.findMany({
         where: {
           schoolId: ctx.schoolId,
           academicSessionId: sessionId,
           academicClassId: classId,
+          branchId: ctx.enrollment?.branchId,
           status: "PUBLISHED",
+          OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }],
+          classroom: { is: { isActive: true, schoolId: ctx.schoolId, academicSessionId: sessionId,
+            academicClassId: classId, branchId: ctx.enrollment?.branchId } },
         },
         select: {
-          id: true,
           subjectId: true,
-          title: true,
-          dueAt: true,
+          classroomId: true,
+          classroom: { select: { classSection: { select: { name: true } } } },
+          audiences: { select: { audienceType: true, targetId: true, studentIdsJson: true } },
           submissions: { where: { studentId: ctx.studentId }, select: { status: true } },
         },
-      }),
+      }) : [],
       tx.quiz.findMany({
         where: {
           schoolId: ctx.schoolId,
@@ -912,7 +926,11 @@ export async function getOwnStudentAcademicsWorkspace(academicSessionId?: string
           )
         : null;
       const subMaterials = materials.filter((m) => m.subjectId === sub.id);
-      const subAssignments = assignments.filter((a) => a.subjectId === sub.id);
+      const subAssignments = assignments.filter((a) =>
+        a.subjectId === sub.id &&
+        (!a.classroom?.classSection || a.classroom.classSection.name === ctx.enrollment?.sectionName) &&
+        isStudentInAssignmentAudience({ classroomId: a.classroomId, studentId: ctx.studentId, audiences: a.audiences }),
+      );
       const subQuizzes = quizzes.filter((q) => q.subjectId === sub.id);
       const subTeachers = [...teacherDirMap.values()].filter((t) =>
         t.subjects.some((ts) => ts.id === sub.id),
@@ -933,7 +951,7 @@ export async function getOwnStudentAcademicsWorkspace(academicSessionId?: string
         studentCompletedLessonsCount: subCompletedLessons,
         materialsCount: subMaterials.length,
         pendingAssignmentsCount: subAssignments.filter(
-          (a) => !a.submissions.some((s) => ["SUBMITTED", "SUBMITTED_LATE", "GRADED"].includes(s.status)),
+          ({ submissions }) => isPendingWork(classifyAssignmentStatus({ submissions }, "")),
         ).length,
         totalAssignmentsCount: subAssignments.length,
         quizzesCount: subQuizzes.length,
@@ -1423,7 +1441,9 @@ export async function submitOwnStudentAttendanceCorrection(rawInput: unknown) {
 }
 
 export async function getOwnStudentExaminationsWorkspace(academicSessionId?: string | null) {
-  return runOwnStudentPortalTx(academicSessionId, async (tx, ctx) => {
+  return runOwnStudentPortalTx(academicSessionId, async (tx, ctx, access) => {
+    const permissions = await access();
+    if (!permissions.canViewExams) throw new StudentServiceError("Exam access is unavailable.", 403, "FORBIDDEN");
     const classId = ctx.enrollment?.academicClassId ?? null;
     const sessionId = ctx.enrollment?.academicSessionId ?? null;
     if (!classId || !sessionId) {
@@ -1474,7 +1494,7 @@ export async function getOwnStudentExaminationsWorkspace(academicSessionId?: str
           take: 1,
         },
         studentResults: {
-          where: { studentId: ctx.studentId, isPublished: true },
+          where: { studentId: ctx.studentId, isPublished: true, resultVersion: { isPublished: true }, status: { not: "WITHHELD" } },
           take: 1,
         },
       },
@@ -1565,7 +1585,7 @@ export async function getOwnStudentExaminationsWorkspace(academicSessionId?: str
                 pdfUrl: `/api/v1/school/self-service/student/examinations/admit-cards/${admitCard.id}/pdf`,
               }
             : null,
-          hasPublishedResult: exam.studentResults.length > 0,
+          hasPublishedResult: permissions.canViewResults && exam.studentResults.length > 0,
           subjects: exam.examSubjects.map((es) => ({
             id: es.subject.id,
             name: es.subject.name,
@@ -1606,7 +1626,8 @@ export async function getOwnStudentExaminationsWorkspace(academicSessionId?: str
 }
 
 export async function downloadOwnStudentAdmitCardPdf(admitCardId: string) {
-  return runOwnStudentPortalTx(undefined, async (tx, ctx) => {
+  return runOwnStudentPortalTx(undefined, async (tx, ctx, access) => {
+    if (!(await access()).canViewExams) throw new StudentServiceError("Exam access is unavailable.", 403, "FORBIDDEN");
     const card = await tx.examinationAdmitCard.findFirst({
       where: {
         id: admitCardId,
@@ -2227,15 +2248,21 @@ export async function readOwnStudentBinaryAsset(kind: "PHOTO" | "SCHOOL_LOGO" | 
 }
 
 export async function getOwnStudentResultsWorkspace(academicSessionId?: string | null) {
-  return runOwnStudentPortalTx(academicSessionId, async (tx, ctx) => {
+  return runOwnStudentPortalTx(academicSessionId, async (tx, ctx, access) => {
+    const permissions = await access();
+    if (!permissions.canViewResults) throw new StudentServiceError("Result access is unavailable.", 403, "FORBIDDEN");
     const sessionId = ctx.enrollment?.academicSessionId ?? null;
+    if (!sessionId) {
+      return { academicSessionId: null, isArchivedSession: false, availableSessions: ctx.availableSessions, results: [], reportCards: [] };
+    }
     const results = await tx.studentExaminationResult.findMany({
       where: {
         schoolId: ctx.schoolId,
         studentId: ctx.studentId,
         isPublished: true,
         resultVersion: { isPublished: true },
-        ...(sessionId ? { academicSessionId: sessionId } : {}),
+        academicSessionId: sessionId,
+        status: { not: "WITHHELD" },
       },
       include: {
         examination: {
@@ -2281,19 +2308,22 @@ export async function getOwnStudentResultsWorkspace(academicSessionId?: string |
             },
           })
         : Promise.resolve([]),
-      tx.reportCard.findMany({
+      permissions.canViewReportCards && results.length > 0 ? tx.reportCard.findMany({
         where: {
           schoolId: ctx.schoolId,
           studentId: ctx.studentId,
+          academicSessionId: sessionId,
+          studentResultId: { in: results.map(r => r.id) },
+          isSuperseded: false,
+          storageKey: { not: null },
           resultVersion: { isPublished: true },
-          ...(sessionId ? { studentResult: { academicSessionId: sessionId } } : {}),
         },
         include: {
           examination: { select: { id: true, name: true, code: true, startDate: true } },
           resultVersion: { select: { isPublished: true } },
         },
         orderBy: { issuedAt: "desc" },
-      }),
+      }) : Promise.resolve([]),
     ]);
 
     return {
@@ -2325,7 +2355,7 @@ export async function getOwnStudentResultsWorkspace(academicSessionId?: string |
         remarks: remarks
           .filter((rm) => rm.examinationId === r.examinationId && !rm.subjectId)
           .map((rm) => ({ id: rm.id, role: rm.remarkRole, text: rm.remarkText })),
-        subjectResults: r.subjectResults.map((sr) => ({
+        subjectResults: r.subjectResults.filter(sr => sr.status !== "WITHHELD").map((sr) => ({
           id: sr.id,
           subject: sr.subject,
           obtainedMarks: Number(sr.obtainedMarks),
@@ -2341,6 +2371,7 @@ export async function getOwnStudentResultsWorkspace(academicSessionId?: string |
       })),
       reportCards: reportCards.map((rc) => ({
         id: rc.id,
+        studentResultId: rc.studentResultId,
         issuedAt: rc.issuedAt.toISOString().slice(0, 10),
         examination: rc.examination,
         resultVersion: rc.resultVersion,

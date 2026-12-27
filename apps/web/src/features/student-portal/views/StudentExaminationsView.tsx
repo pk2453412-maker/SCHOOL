@@ -14,6 +14,7 @@ import {
   StudentSection,
   StudentSkeleton,
   StudentTabs,
+  useStudentAccess,
   useStudentT,
 } from "../StudentPrimitives";
 
@@ -52,6 +53,7 @@ interface ExamRow {
 }
 
 export function StudentExaminationsView() {
+  const { canViewResults } = useStudentAccess();
   const { t, locale } = useStudentT();
   const [exams, setExams] = useState<ExamRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -274,13 +276,13 @@ export function StudentExaminationsView() {
                   </div>
                 ) : null}
 
-                {exam.hasPublishedResult ? (
+                {canViewResults && exam.hasPublishedResult ? (
                   <div className="mt-3 border-t border-border pt-3">
                     <Link
-                      href="/portal/student/results"
+                      href={`/portal/student/results?exam=${encodeURIComponent(exam.id)}`}
                       className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
-                      View published result
+                      {t("View published results")}
                       <ArrowRight className="size-3.5" aria-hidden="true" />
                     </Link>
                   </div>

@@ -1,3 +1,4 @@
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import React, { useMemo } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -26,6 +27,7 @@ import { formatMinutesAsClock } from "@/features/student/student-widgets";
 
 export default function StudentExaminationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { canViewOwnResults } = useMobileCapabilities();
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const { t, formatDate } = useAppLocale();
@@ -88,12 +90,12 @@ export default function StudentExaminationDetailScreen() {
                   }
                 />
               ) : null}
-              {exam.hasPublishedResult ? (
+              {canViewOwnResults && exam.hasPublishedResult ? (
                 <SecondaryButton
                   compact
                   label={t("View published results")}
                   icon={<CheckSquare size={14} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
-                  onPress={() => router.push("/(student)/results")}
+                  onPress={() => router.push({ pathname: "/(student)/results", params: { exam: exam.id } })}
                 />
               ) : null}
             </View>

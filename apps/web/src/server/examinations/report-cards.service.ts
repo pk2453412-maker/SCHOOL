@@ -653,6 +653,7 @@ export async function listOwnAuthorizedReportCards() {
         where: {
           schoolId: scope.schoolId,
           studentId: scope.selfStudentId,
+          studentResult: { isPublished: true, status: { not: "WITHHELD" } },
           isSuperseded: false,
           resultVersion: { isPublished: true },
         },
@@ -723,6 +724,9 @@ async function downloadReportCardPdfForAccess(
         where: {
           id: reportCardId,
           schoolId: scope.schoolId,
+          ...(audience === "student" ? {
+            studentResult: { isPublished: true, status: { not: "WITHHELD" } },
+          } : {}),
           ...(guardianStudentIds ? {
             studentId: { in: guardianStudentIds },
             isSuperseded: false,

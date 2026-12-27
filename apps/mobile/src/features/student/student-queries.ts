@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
 import { writeSafeOfflineCache } from "@/offline/safe-cache";
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
 import type {
   StudentAcademicsResponse,
@@ -22,8 +23,7 @@ import type {
 
 export const studentKeys = {
   all: ["student"] as const,
-  dashboard: (schoolId?: string, userId?: string) =>
-    ["student", "dashboard", schoolId, userId] as const,
+  dashboard: () => ["student", "dashboard"] as const,
   profile: (academicSessionId?: string | null) =>
     ["student", "profile", academicSessionId ?? "current"] as const,
   timetable: (date?: string) => ["student", "timetable", date ?? "today"] as const,
@@ -48,11 +48,27 @@ export const studentKeys = {
   requests: () => ["student", "requests"] as const,
 };
 
+// Keep resource prefixes intact for invalidation, but never reuse another student's data.
+export function useStudentQueryKey(key: readonly unknown[]) {
+  const school = useAuthStore((s) => s.bootstrap?.school.id);
+  const user = useAuthStore((s) => s.bootstrap?.user.id);
+  const student = useAuthStore((s) => s.bootstrap?.workspaces.identities.student?.id);
+  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  return scopedStudentKey(key, school, user, student, epoch);
+}
+
+export function scopedStudentKey(
+  key: readonly unknown[], school: string | undefined, user: string | undefined,
+  student: string | undefined, epoch: number,
+) {
+  return [...key, school, user, student, epoch] as const;
+}
+
 export function useStudentDashboard() {
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
   const userId = useAuthStore((s) => s.bootstrap?.user.id);
   return useQuery({
-    queryKey: studentKeys.dashboard(schoolId, userId),
+    queryKey: useStudentQueryKey(studentKeys.dashboard()),
     queryFn: async ({ signal }) => {
       const data = await mobileApi.get<StudentDashboardData>(MOBILE_ENDPOINTS.dashboard("student"), {
         signal,
@@ -82,7 +98,7 @@ export function useStudentDashboard() {
 
 export function useStudentProfile(academicSessionId?: string | null) {
   return useQuery({
-    queryKey: studentKeys.profile(academicSessionId),
+    queryKey: useStudentQueryKey(studentKeys.profile(academicSessionId)),
     queryFn: ({ signal }) =>
       mobileApi
         .get<{ profile: StudentExtendedProfile }>(
@@ -99,7 +115,7 @@ export function useStudentTimetable(dateIso?: string) {
   const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
   const userId = useAuthStore((s) => s.bootstrap?.user.id);
   return useQuery({
-    queryKey: studentKeys.timetable(dateIso),
+    queryKey: useStudentQueryKey(studentKeys.timetable(dateIso)),
     queryFn: async ({ signal }) => {
       const data = await mobileApi
         .get<{ timetable: StudentTimetableResponse }>(
@@ -122,7 +138,7 @@ export function useStudentTimetable(dateIso?: string) {
 
 export function useStudentAcademics(academicSessionId?: string | null) {
   return useQuery({
-    queryKey: studentKeys.academics(academicSessionId),
+    queryKey: useStudentQueryKey(studentKeys.academics(academicSessionId)),
     queryFn: ({ signal }) =>
       mobileApi.get<StudentAcademicsResponse>(
         buildQueryPath(MOBILE_ENDPOINTS.studentAcademics, {
@@ -135,7 +151,7 @@ export function useStudentAcademics(academicSessionId?: string | null) {
 
 export function useStudentLessonDetail(lessonId: string) {
   return useQuery({
-    queryKey: studentKeys.lesson(lessonId),
+    queryKey: useStudentQueryKey(studentKeys.lesson(lessonId)),
     enabled: Boolean(lessonId),
     queryFn: ({ signal }) =>
       mobileApi
@@ -160,17 +176,18 @@ export function useTrackLessonProgress() {
 
 export function useStudentHomework() {
   return useQuery({
-    queryKey: studentKeys.homework(),
+    queryKey: useStudentQueryKey(studentKeys.homework()),
+    enabled: useMobileCapabilities().canViewOwnHomework,
     queryFn: ({ signal }) =>
       mobileApi
-        .get<{ assignments: StudentHomeworkItem[] }>(MOBILE_ENDPOINTS.studentHomework, { signal })
+        .get<{ assignments: StudentHomeworkItem[] }>(buildQueryPath(MOBILE_ENDPOINTS.studentHomework, { includeResponse: "1" }), { signal })
         .then((r) => r.assignments),
   });
 }
 
 export function useStudentQuizzes() {
   return useQuery({
-    queryKey: studentKeys.quizzes(),
+    queryKey: useStudentQueryKey(studentKeys.quizzes()),
     queryFn: ({ signal }) =>
       mobileApi.get<{
         quizzes: Array<{
@@ -202,7 +219,7 @@ export function useStudentQuizzes() {
 
 export function useStudentAttendance(yearMonth?: string, academicSessionId?: string | null) {
   return useQuery({
-    queryKey: studentKeys.attendance(yearMonth, academicSessionId),
+    queryKey: useStudentQueryKey(studentKeys.attendance(yearMonth, academicSessionId)),
     queryFn: ({ signal }) =>
       mobileApi.get<StudentAttendanceResponse>(
         buildQueryPath(MOBILE_ENDPOINTS.studentAttendance, {
@@ -230,7 +247,8 @@ export function useSubmitAttendanceCorrection() {
 
 export function useStudentExaminations(academicSessionId?: string | null) {
   return useQuery({
-    queryKey: studentKeys.examinations(academicSessionId),
+    queryKey: useStudentQueryKey(studentKeys.examinations(academicSessionId)),
+    enabled: useMobileCapabilities().canViewOwnExaminations,
     queryFn: ({ signal }) =>
       mobileApi.get<{
         academicSessionId: string | null;
@@ -248,7 +266,8 @@ export function useStudentExaminations(academicSessionId?: string | null) {
 
 export function useStudentResults(academicSessionId?: string | null) {
   return useQuery({
-    queryKey: studentKeys.results(academicSessionId),
+    queryKey: useStudentQueryKey(studentKeys.results(academicSessionId)),
+    enabled: useMobileCapabilities().canViewOwnResults,
     queryFn: ({ signal }) =>
       mobileApi.get<StudentResultsResponse>(
         buildQueryPath(MOBILE_ENDPOINTS.studentResults, {
@@ -261,7 +280,7 @@ export function useStudentResults(academicSessionId?: string | null) {
 
 export function useStudentDocuments() {
   return useQuery({
-    queryKey: studentKeys.documents(),
+    queryKey: useStudentQueryKey(studentKeys.documents()),
     queryFn: ({ signal }) =>
       mobileApi
         .get<{
@@ -281,7 +300,7 @@ export function useStudentDocuments() {
 
 export function useStudentIdCardAndCerts() {
   return useQuery({
-    queryKey: studentKeys.idCardAndCerts(),
+    queryKey: useStudentQueryKey(studentKeys.idCardAndCerts()),
     queryFn: ({ signal }) =>
       mobileApi.get<StudentIdCardAndCertsResponse>(MOBILE_ENDPOINTS.studentIdCard, { signal }),
   });
@@ -289,7 +308,7 @@ export function useStudentIdCardAndCerts() {
 
 export function useStudentCampus() {
   return useQuery({
-    queryKey: studentKeys.campus(),
+    queryKey: useStudentQueryKey(studentKeys.campus()),
     queryFn: ({ signal }) =>
       mobileApi.get<StudentCampusResponse>(MOBILE_ENDPOINTS.studentCampus, { signal }),
   });
@@ -318,7 +337,7 @@ export function useRenewLibraryLoan() {
 
 export function useStudentNotices() {
   return useQuery({
-    queryKey: studentKeys.notices(),
+    queryKey: useStudentQueryKey(studentKeys.notices()),
     queryFn: ({ signal }) =>
       mobileApi.get<{ notices: StudentNoticeItem[]; events: StudentEventItem[] }>(
         MOBILE_ENDPOINTS.studentNotices,
@@ -329,7 +348,7 @@ export function useStudentNotices() {
 
 export function useStudentFees(enabled = true) {
   return useQuery({
-    queryKey: studentKeys.fees(),
+    queryKey: useStudentQueryKey(studentKeys.fees()),
     enabled,
     queryFn: ({ signal }) =>
       mobileApi.get<StudentFeesResponse>(MOBILE_ENDPOINTS.studentFees, { signal }),

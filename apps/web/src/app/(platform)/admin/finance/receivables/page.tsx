@@ -1,5 +1,8 @@
-import { redirect } from "next/navigation";
+import { FinanceRegisterPage } from "@/features/platform/finance-register";
+import type { FinanceParams } from "@/features/platform/finance-period";
 
-export default function CompanyReceivablesPage() {
-  redirect("/admin/billing/invoices");
+export const dynamic = "force-dynamic";
+
+export default function Page({ searchParams }: { searchParams: Promise<FinanceParams> }) {
+  return <FinanceRegisterPage view="receivables" searchParams={searchParams} />;
 }

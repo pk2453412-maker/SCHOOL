@@ -1,4 +1,7 @@
+import { brandIcons } from "@/features/marketing/brand/identity";
+
 export function GET() {
+  const shortcutIcon = { src: brandIcons.small, sizes: "192x192", type: "image/png" };
   return Response.json({
     id: "/partner",
     name: "Arclivo Sales Partner",
@@ -13,12 +16,12 @@ export function GET() {
     theme_color: "#0f172a",
     categories: ["business", "productivity"],
     icons: [
-      { src: "/partner/icons/192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-      { src: "/partner/icons/512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { ...shortcutIcon, purpose: "any maskable" },
+      { src: brandIcons.large, sizes: "512x512", type: "image/png", purpose: "any" },
     ],
     shortcuts: [
-      { name: "Add school", short_name: "Add school", url: "/partner/leads/new", icons: [{ src: "/partner/icons/192.png", sizes: "192x192", type: "image/png" }] },
-      { name: "Follow-ups", short_name: "Follow-ups", url: "/partner/follow-ups", icons: [{ src: "/partner/icons/192.png", sizes: "192x192", type: "image/png" }] },
+      { name: "Add school", short_name: "Add school", url: "/partner/leads/new", icons: [shortcutIcon] },
+      { name: "Follow-ups", short_name: "Follow-ups", url: "/partner/follow-ups", icons: [shortcutIcon] },
     ],
   }, { headers: { "Content-Type": "application/manifest+json" } });
 }

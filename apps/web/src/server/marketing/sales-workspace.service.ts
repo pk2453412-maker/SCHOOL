@@ -1491,6 +1491,7 @@ export async function createSalesOnboarding(actor: VerifiedPlatformActor, rawInp
       );
     }
 
+    await tx.$queryRaw`SELECT id FROM sales_leads WHERE id = ${input.leadId}::uuid FOR UPDATE`;
     const lead = await tx.salesLead.findUnique({
       where: { id: input.leadId },
       include: {

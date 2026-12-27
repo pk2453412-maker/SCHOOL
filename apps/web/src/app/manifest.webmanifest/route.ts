@@ -1,3 +1,5 @@
+import { brandIcons } from "@/features/marketing/brand/identity";
+
 export function GET() {
   return Response.json({
     id: "/portal/",
@@ -10,6 +12,6 @@ export function GET() {
     orientation: "any",
     background_color: "#ffffff",
     theme_color: "#0f172a",
-    icons: [{ src: "/arclivo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+    icons: [{ src: brandIcons.browser, sizes: "any", type: "image/svg+xml", purpose: "any" }],
   }, { headers: { "Content-Type": "application/manifest+json" } });
 }

@@ -1,7 +1,14 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { ScrollView, View } from "react-native";
-import { useRouter } from "expo-router";
+import Svg, { Circle } from "react-native-svg";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Award, CalendarCheck, FileCheck2, FileText, GraduationCap } from "lucide-react-native";
+import {
+  selectedStudentResult,
+  studentReportFor,
+  studentScore,
+  type StudentResultItem,
+} from "@arclivo/portal-core";
 import {
   AppScreen,
   AppText,
@@ -15,242 +22,329 @@ import {
   ProgressBar,
   ScreenHeader,
   SectionHeader,
-  StatusIndicator,
   SurfaceGroup,
-  TrendChart,
   useAppTheme,
 } from "@/design-system";
 import { toConciseErrorMessage } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
-import {
-  useStudentAttendance,
-  useStudentExaminations,
-  useStudentResults,
-} from "@/features/student/student-queries";
+import { useStudentResults } from "@/features/student/student-queries";
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
+
+function ResultSummary({ result }: { result: StudentResultItem }) {
+  const { spacing, radius } = useAppTheme();
+  const { t, formatDate } = useAppLocale();
+  const exam = result.examination;
+  const score = studentScore(result);
+  const metrics = [
+    [t("Marks"), score.marks],
+    [t("Grade"), score.grade],
+    [t("Class position"), score.rank ? "#" + score.rank : null],
+  ].filter(([, value]) => value);
+  return (
+    <View
+      style={{
+        backgroundColor: "#064d3b",
+        padding: spacing.lg,
+        borderRadius: radius.lg,
+        gap: spacing.md,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <AppText variant="micro" color="#b6edcf">
+            {[exam.termName, exam.startDate && formatDate(exam.startDate)]
+              .filter(Boolean)
+              .join(" · ")}
+          </AppText>
+          <AppText variant="sectionTitle" color="#ffffff">
+            {exam.name}
+          </AppText>
+          {score.label ? (
+            <AppText variant="meta" color="#ffffff">
+              {t(score.label)}
+            </AppText>
+          ) : null}
+        </View>
+        {score.progress !== null && (
+          <View style={{ width: 84, height: 84, alignItems: "center", justifyContent: "center" }}>
+            <Svg width={84} height={84} viewBox="0 0 100 100" style={{ position: "absolute" }}>
+              <Circle cx={50} cy={50} r={45} stroke="#397563" strokeWidth={6} fill="none" />
+              <Circle
+                cx={50}
+                cy={50}
+                r={45}
+                stroke="#a5ecc6"
+                strokeWidth={6}
+                strokeLinecap="round"
+                fill="none"
+                transform="rotate(-90 50 50)"
+                strokeDasharray={[90 * Math.PI * score.progress, 90 * Math.PI]}
+              />
+            </Svg>
+            <AppText
+              variant="bodyMedium"
+              color="#ffffff"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              tabular
+            >
+              {score.percentText}
+            </AppText>
+          </View>
+        )}
+      </View>
+      {metrics.length > 0 && (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: spacing.lg,
+            borderTopWidth: 1,
+            borderColor: "#397563",
+            paddingTop: spacing.sm,
+          }}
+        >
+          {metrics.map(([label, value]) => (
+            <View key={label}>
+              <AppText variant="micro" color="#b6edcf">
+                {label}
+              </AppText>
+              <AppText variant="sectionTitle" color="#ffffff" tabular>
+                {value}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function StudentResultsAndProgressScreen() {
+  const { exam } = useLocalSearchParams<{ exam?: string }>();
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const { t, formatDate } = useAppLocale();
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-
-  const results = useStudentResults(selectedSessionId);
-  const attendance = useStudentAttendance(undefined, selectedSessionId);
-  const exams = useStudentExaminations(selectedSessionId);
-
-  const trendPoints = useMemo(() => {
-    const list = [...(results.data?.results ?? [])].reverse();
-    return list.map((r) => ({
-      label: r.examination.code || r.examination.name.slice(0, 8),
-      value: Number(r.percentage ?? 0),
-    }));
-  }, [results.data?.results]);
-
+  const caps = useMobileCapabilities();
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ source?: string; id?: string }>();
+  const results = useStudentResults(sessionId);
+  const data = results.data;
+  const selectedId = selection && selection.source === exam ? selection.id : exam;
+  const current = selectedStudentResult(data?.results ?? [], selectedId);
+  const card =
+    current && caps.canViewOwnReportCards
+      ? studentReportFor(current, data?.reportCards ?? [])
+      : undefined;
+  const activeSession = sessionId ?? data?.academicSessionId;
+  const sessionName = data?.availableSessions.find((s) => s.id === activeSession)?.name;
+  const iconProps = { size: 18, color: colors.accent, strokeWidth: ICON_STROKE_WIDTH };
+  const chooseSession = (id: string | null) => {
+    setSessionId(id);
+    setSelection({ source: exam });
+  };
   return (
     <AppScreen
-      refreshing={results.isRefetching || attendance.isRefetching}
+      refreshing={results.isRefetching}
       onRefresh={() => {
-        void results.refetch();
-        void attendance.refetch();
-        void exams.refetch();
+        if (caps.canViewOwnResults) void results.refetch();
       }}
       banner={<NetworkStatusBanner />}
       header={
         <ScreenHeader
           title={t("Results")}
-          subtitle={
-            results.data?.isArchivedSession
-              ? t("Archived Session (Read-only)")
-              : t("Academic Progress")
-          }
+          subtitle={data?.availableSessions.length === 1 ? sessionName : undefined}
         />
       }
     >
-      {/* Historical Session Selector */}
-      {(results.data?.availableSessions.length ?? 0) > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-          {results.data!.availableSessions.map((ses) => {
-            const activeId = selectedSessionId ?? results.data?.academicSessionId;
-            return (
-              <FilterChip
-                key={ses.id}
-                label={`${ses.name}${ses.isArchived ? ` (${t("Archived")})` : ""}`}
-                selected={activeId === ses.id}
-                onPress={() => setSelectedSessionId(ses.id)}
-              />
-            );
-          })}
-        </ScrollView>
-      ) : null}
-
-      {results.data?.isArchivedSession ? (
-        <SurfaceGroup style={{ padding: spacing.md }}>
-          <StatusIndicator label={t("Archived Session (Read-only)")} tone="neutral" />
-        </SurfaceGroup>
-      ) : null}
-
-      {/* Core Academic Metrics Shortcuts */}
-      <SurfaceGroup>
-        <ListRow
-          title={t("Attendance")}
-          subtitle={
-            attendance.data?.overall.percentage !== null && attendance.data?.overall.percentage !== undefined
-              ? `${Math.round(attendance.data.overall.percentage)}% (${attendance.data.overall.presentDays} ${t("Present days")})`
-              : t("Attendance Calendar")
-          }
-          leading={<CalendarCheck size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
-          trailing={
-            <StatusIndicator
-              label={
-                attendance.data?.overall.percentage !== null && attendance.data?.overall.percentage !== undefined
-                  ? `${Math.round(attendance.data.overall.percentage)}%`
-                  : "—"
-              }
-              tone="accent"
-            />
-          }
-          showChevron
-          onPress={() => router.push("/(student)/attendance")}
-        />
-        <ListRow
-          title={t("Examinations")}
-          subtitle={`${exams.data?.examinations.length ?? 0} ${t("Examinations")} · ${t("Admit Card")}`}
-          leading={<GraduationCap size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-          showChevron
-          onPress={() => router.push("/(student)/examinations")}
-        />
-        <ListRow
-          title={t("Certificates")}
-          subtitle={t("Issued certificates & document requests")}
-          leading={<Award size={18} color={colors.info} strokeWidth={ICON_STROKE_WIDTH} />}
-          showChevron
-          showDivider={false}
-          onPress={() => router.push("/(student)/certificates")}
-        />
-      </SurfaceGroup>
-
-      {results.isLoading ? (
+      {!caps.canViewOwnResults ? (
+        <EmptyState title={t("This exam result is unavailable.")} />
+      ) : results.isLoading ? (
         <DashboardSkeleton />
       ) : results.error ? (
-        <ErrorState message={toConciseErrorMessage(results.error)} onRetry={() => void results.refetch()} />
-      ) : (
-        <View style={{ gap: spacing.lg }}>
-          {/* Performance Trend */}
-          {trendPoints.length >= 2 ? (
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title={t("Academic Progress")} />
-              <SurfaceGroup style={{ padding: spacing.md }}>
-                <TrendChart data={trendPoints} unit="%" />
-              </SurfaceGroup>
+        <View style={{ gap: spacing.sm }}>
+          <ErrorState
+            message={toConciseErrorMessage(results.error)}
+            onRetry={() => void results.refetch()}
+          />
+          {sessionId && (
+            <FilterChip
+              label={t("Latest result")}
+              selected={false}
+              onPress={() => chooseSession(null)}
+            />
+          )}
+        </View>
+      ) : data ? (
+        <View style={{ gap: spacing.md }}>
+          {data.availableSessions.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.xs }}
+            >
+              {data.availableSessions.map((s) => (
+                <FilterChip
+                  key={s.id}
+                  label={s.name}
+                  selected={s.id === activeSession}
+                  onPress={() => chooseSession(s.id)}
+                />
+              ))}
+            </ScrollView>
+          )}
+          {data.isArchivedSession && (
+            <AppText variant="meta" tone="secondary">
+              {t("Archived Session (Read-only)")}
+            </AppText>
+          )}
+          {data.results.length > 1 && (
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="micro" tone="secondary">
+                {t("Exam history")}
+              </AppText>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: spacing.xs }}
+              >
+                {data.results.map((row) => (
+                  <FilterChip
+                    key={row.id}
+                    label={
+                      (row.examination.code || row.examination.name) +
+                      " · " +
+                      studentScore(row).percentText
+                    }
+                    selected={row.id === current?.id}
+                    onPress={() => setSelection({ source: exam, id: row.examination.id })}
+                  />
+                ))}
+              </ScrollView>
             </View>
-          ) : null}
-
-          {/* Report Cards */}
-          {(results.data?.reportCards.length ?? 0) > 0 ? (
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title={t("Report Cards")} />
-              <SurfaceGroup>
-                {results.data!.reportCards.map((rc, idx, arr) => (
+          )}
+          {!data.results.length ? (
+            <EmptyState
+              title={t("No published results yet")}
+              description={t("Results appear here when your school publishes them.")}
+            />
+          ) : !current ? (
+            <ErrorState
+              message={t("This exam result is unavailable.")}
+              onRetry={() => setSelection({ source: exam })}
+            />
+          ) : (
+            <>
+              <ResultSummary result={current} />
+              {card && (
+                <SurfaceGroup>
                   <ListRow
-                    key={rc.id}
-                    title={rc.examination.name}
-                    subtitle={`${formatDate(rc.issuedAt)} · ${t("Official PDF")}`}
-                    leading={<FileCheck2 size={18} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />}
+                    title={t("Report Card")}
+                    subtitle={formatDate(card.issuedAt) + " · PDF"}
+                    leading={<FileCheck2 {...iconProps} />}
                     showChevron
-                    showDivider={idx < arr.length - 1}
+                    showDivider={false}
                     onPress={() =>
                       router.push({
                         pathname: "/(shared)/document-viewer",
                         params: {
-                          title: `${rc.examination.name} Report Card`,
-                          path: rc.pdfUrl,
+                          title: current.examination.name + " · " + t("Report Card"),
+                          path: card.pdfUrl,
                           mimeType: "application/pdf",
                         },
                       })
                     }
                   />
-                ))}
-              </SurfaceGroup>
-            </View>
-          ) : null}
-
-          {/* Published Examination Results & Subject Breakdown */}
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("Published Marks")} />
-            {(results.data?.results.length ?? 0) > 0 ? (
-              results.data!.results.map((res) => (
-                <SurfaceGroup key={res.id} style={{ padding: spacing.lg, gap: spacing.md }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="sectionTitle">{res.examination.name}</AppText>
-                      <AppText variant="micro" tone="secondary" tabular>
-                        {res.obtainedMarksTotal} / {res.maxMarksTotal} ({Math.round(Number(res.percentage))}%)
-                        {res.overallGrade ? ` · ${t("Grade")} ${res.overallGrade}` : ""}
-                      </AppText>
-                    </View>
-                    <StatusIndicator label={t(res.status)} tone={res.status === "PASSED" || res.status === "PASS" ? "success" : "accent"} />
-                  </View>
-
-                  {res.examination.rankingEnabled && res.rankInClass ? (
-                    <AppText variant="micro" tone="secondary" tabular>
-                      Class position: #{res.rankInClass}
-                    </AppText>
-                  ) : null}
-
-                  <View style={{ gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm }}>
-                    {res.subjectResults.map((sr) => {
-                      const ratio = Number(sr.maxMarks) > 0 ? Number(sr.obtainedMarks) / Number(sr.maxMarks) : 0;
-                      return (
-                        <View key={sr.id} style={{ gap: 4 }}>
-                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                            <AppText variant="bodyMedium">{sr.subject.name}</AppText>
-                            <AppText variant="micro" tone="secondary" tabular>
-                              {sr.obtainedMarks}/{sr.maxMarks}
-                              {sr.grade ? ` (${sr.grade})` : ""}
-                            </AppText>
-                          </View>
-                          <ProgressBar progress={ratio} />
-                          {sr.remark ? (
-                            <AppText variant="micro" tone="secondary">
-                              {sr.remark}
-                            </AppText>
-                          ) : null}
-                        </View>
-                      );
-                    })}
-                  </View>
-
-                  {(res.remarks ?? []).length > 0 ? (
-                    <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm, gap: 4 }}>
-                      {res.remarks!.map((rm) => (
-                        <AppText key={rm.id} variant="meta" tone="secondary">
-                          {rm.role === "CLASS_TEACHER" ? t("Class teacher") : rm.role.replaceAll("_", " ")}: {rm.text}
-                        </AppText>
-                      ))}
-                    </View>
-                  ) : null}
                 </SurfaceGroup>
-              ))
-            ) : (
-              <EmptyState
-                title={t("No published results yet")}
-                description="Published examination results and report cards appear here once released by your school."
-              />
-            )}
-          </View>
-
-          <SurfaceGroup>
-            <ListRow
-              title={t("Document Center")}
-              subtitle={t("View all report cards, admit cards & certificates")}
-              leading={<FileText size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              showDivider={false}
-              onPress={() => router.push("/(student)/documents")}
-            />
-          </SurfaceGroup>
+              )}
+              <SurfaceGroup style={{ padding: spacing.md, gap: spacing.md }}>
+                <AppText variant="sectionTitle">{t("Subject Performance")}</AppText>
+                {!current.subjectResults.length && (
+                  <AppText variant="meta" tone="secondary">
+                    {t("No subject marks published.")}
+                  </AppText>
+                )}
+                {current.subjectResults.map((row) => {
+                  const score = studentScore(row);
+                  return (
+                    <View key={row.id} style={{ gap: spacing.xs }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          justifyContent: "space-between",
+                          gap: spacing.xs,
+                        }}
+                      >
+                        <AppText variant="bodyMedium">{row.subject.name}</AppText>
+                        <AppText variant="meta" tabular>
+                          {score.marks
+                            ? [score.marks, score.percentText, score.grade]
+                                .filter(Boolean)
+                                .join(" · ")
+                            : t(score.label)}
+                        </AppText>
+                      </View>
+                      {score.progress !== null && <ProgressBar progress={score.progress} />}
+                      {row.remark ? (
+                        <AppText variant="micro" tone="secondary">
+                          {row.remark}
+                        </AppText>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </SurfaceGroup>
+              {!!current.remarks?.length && (
+                <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
+                  <AppText variant="bodyMedium">{t("Teacher remarks")}</AppText>
+                  {current.remarks.map((r) => (
+                    <View key={r.id}>
+                      <AppText variant="micro" color={colors.accent}>
+                        {r.role === "CLASS_TEACHER"
+                          ? t("Class teacher")
+                          : t(r.role.replaceAll("_", " "))}
+                      </AppText>
+                      <AppText variant="meta">{r.text}</AppText>
+                    </View>
+                  ))}
+                </SurfaceGroup>
+              )}
+            </>
+          )}
         </View>
-      )}
+      ) : null}
+      <SectionHeader title={t("Academic links")} />
+      <SurfaceGroup>
+        <ListRow
+          title={t("Attendance")}
+          leading={<CalendarCheck {...iconProps} />}
+          showChevron
+          onPress={() => router.push("/(student)/attendance")}
+        />
+        {caps.canViewOwnExaminations && (
+          <ListRow
+            title={t("Examinations")}
+            leading={<GraduationCap {...iconProps} />}
+            showChevron
+            onPress={() => router.push("/(student)/examinations")}
+          />
+        )}
+        <ListRow
+          title={t("Certificates")}
+          leading={<Award {...iconProps} />}
+          showChevron
+          onPress={() => router.push("/(student)/certificates")}
+        />
+        <ListRow
+          title={t("Document Center")}
+          leading={<FileText {...iconProps} />}
+          showChevron
+          showDivider={false}
+          onPress={() => router.push("/(student)/documents")}
+        />
+      </SurfaceGroup>
     </AppScreen>
   );
 }

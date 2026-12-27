@@ -55,6 +55,36 @@ export function isStudentInAssignmentAudience(input: {
   });
 }
 
+export function studentAssignmentDeadline(
+  assignment: {
+    dueAt: Date;
+    classroomId: string | null;
+    audiences: readonly {
+      audienceType: string;
+      targetId: string | null;
+      studentIdsJson: unknown;
+      extendedDueAt?: Date | null;
+    }[];
+  },
+  studentId: string,
+) {
+  let dueAt = assignment.dueAt;
+  for (const audience of assignment.audiences) {
+    if (
+      audience.extendedDueAt &&
+      audience.extendedDueAt > dueAt &&
+      isStudentInAssignmentAudience({
+        classroomId: assignment.classroomId,
+        studentId,
+        audiences: [audience],
+      })
+    ) {
+      dueAt = audience.extendedDueAt;
+    }
+  }
+  return dueAt;
+}
+
 export function syncAssignmentAudienceIds(input: {
   existingStudentIds: readonly string[];
   eligibleStudentIds: readonly string[];

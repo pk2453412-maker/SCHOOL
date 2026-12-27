@@ -2093,7 +2093,7 @@ export async function getPublicSchoolAppConfig(params: {
 
 export async function listPlatformReleases(
   actor: VerifiedPlatformActor,
-  filters?: { status?: string | null; platform?: string | null },
+  filters?: { status?: string | null; platform?: string | null; page?: number },
 ) {
   return withPlatformTransaction(
     getPrismaClient(),
@@ -2106,8 +2106,9 @@ export async function listPlatformReleases(
           ...(filters?.status ? { status: filters.status as never } : {}),
           ...(filters?.platform ? { platform: filters.platform as never } : {}),
         },
-        orderBy: { createdAt: "desc" },
-        take: 100,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: filters?.page ? (filters.page - 1) * 25 : 0,
+        take: filters?.page ? 26 : 100,
         include: {
           application: { select: { id: true, applicationName: true, slug: true } },
           school: { select: { id: true, name: true, schoolCode: true } },

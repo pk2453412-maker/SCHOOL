@@ -17,8 +17,8 @@ export default async function AdminSalesDashboardPage() {
   return (
     <PageContainer className="space-y-6">
       <PageHeader
-        title="Sales Dashboard"
-        description="Assigned leads, qualified prospects, scheduled demos, follow-up queue, and onboarding handoffs."
+        title="Sales dashboard"
+        description="Track school enquiries from first contact through demos, proposals and onboarding."
       />
       <SalesDashboardWorkspace />
     </PageContainer>

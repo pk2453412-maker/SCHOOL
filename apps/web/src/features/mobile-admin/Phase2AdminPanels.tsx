@@ -20,6 +20,7 @@ type GlobalReleaseRow = {
   versionName: string;
   versionCode: number | null;
   verificationPassed: boolean;
+  scheduledAt: string | null;
   publishedAt: string | null;
   createdAt: string;
 };
@@ -48,24 +49,31 @@ type SingleReleaseDetail = {
   history: Array<{ id: string; fromStatus: string | null; toStatus: string; reason: string | null; createdAt: string }>;
 };
 
-export function GlobalReleasesPanel() {
+export function GlobalReleasesPanel({canCreate}: {canCreate: boolean}) {
   const [releases, setReleases] = useState<GlobalReleaseRow[] | null>(null);
+  const [page,setPage] = useState(1);
+  const [more,setMore] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const [platform,setPlatform] = useState("");
+  const [attempt,setAttempt] = useState(0);
+  function refresh() { setReleases(null); setError(null); setAttempt(n => n+1); }
   useEffect(() => {
-    const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
-    void fetch(`/api/v1/platform/mobile-apps/releases${qs}`)
+    const controller = new AbortController();
+    const qs = "?" + new URLSearchParams({status:statusFilter, platform, page:String(page)});
+    void fetch(`/api/v1/platform/mobile-apps/releases${qs}`, {signal:controller.signal})
       .then(async (res) => {
         const json = (await res.json()) as { data?: GlobalReleaseRow[]; error?: { message: string } };
         if (!res.ok || !json.data) throw new Error(json.error?.message ?? "Failed to load releases.");
-        setReleases(json.data);
+        if (!controller.signal.aborted) {
+          setMore(res.headers.get("X-Has-More") === "true");
+          setReleases(json.data);
+        }
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load releases."));
-  }, [statusFilter]);
-
-  if (error) return <InlineAlert variant="error">{error}</InlineAlert>;
-  if (!releases) return <InlineAlert>Loading release pipeline...</InlineAlert>;
+      .catch((err) => { if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load releases."); });
+    return () => controller.abort();
+  }, [statusFilter, platform, attempt, page]);
 
   return (
     <div className="space-y-4">
@@ -73,10 +81,14 @@ export function GlobalReleasesPanel() {
         <select
           aria-label="Filter release status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {setPage(1);setStatusFilter(e.target.value);refresh();}}
           className="rounded-md border bg-background px-3 py-2 text-sm"
         >
           <option value="">All release states</option>
+          <option value="DRAFT">Draft</option>
+          <option value="BUILD_REQUIRED">Build required</option>
+          <option value="FAILED">Failed</option>
+          <option value="SUPERSEDED">Superseded</option>
           <option value="VALIDATING">Validating</option>
           <option value="PENDING_APPROVAL">Pending approval</option>
           <option value="APPROVED">Approved</option>
@@ -84,11 +96,18 @@ export function GlobalReleasesPanel() {
           <option value="PUBLISHED">Published</option>
           <option value="WITHDRAWN">Withdrawn</option>
         </select>
-        <Button asChild>
-          <Link href="/admin/mobile-apps/releases/new">Create new release</Link>
-        </Button>
+        <select aria-label="Platform" className="rounded-md border bg-background px-3 py-2 text-sm" value={platform} onChange={event=>{setPage(1);setPlatform(event.target.value);refresh();}}>
+          <option value="">Both platforms</option><option value="ANDROID">Android</option><option value="IPHONE_PWA">iPhone PWA</option>
+        </select>
+        <Button variant="outline" onClick={refresh}>{error ? "Retry" : "Refresh"}</Button>
+        {canCreate && <Button asChild><Link href="/admin/mobile-apps/releases/new">Create release</Link></Button>}
       </div>
-      {releases.length === 0 ? (
+      {releases && (page > 1 || more) && <nav className="flex items-center justify-end gap-3 text-sm" aria-label="Release pages">
+        <span className="mr-auto">Page {page}</span>
+        <Button size="sm" variant="outline" disabled={page === 1} onClick={()=>{setPage(page-1);refresh();}}>Previous</Button>
+        <Button size="sm" variant="outline" disabled={!more || page >= 100000} onClick={()=>{setPage(page+1);refresh();}}>Next</Button>
+      </nav>}
+      {error ? <InlineAlert variant="error">{error}</InlineAlert> : !releases ? <InlineAlert>Loading releases…</InlineAlert> : releases.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
             No releases match the current filter.
@@ -96,6 +115,7 @@ export function GlobalReleasesPanel() {
         </Card>
       ) : (
         <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">Showing {releases.length} releases · newest first</p>
           {releases.map((r) => (
             <Card key={r.id}>
               <CardContent className="flex flex-col gap-3 py-4 text-sm md:flex-row md:items-center md:justify-between">
@@ -105,10 +125,15 @@ export function GlobalReleasesPanel() {
                     {r.versionCode ? ` (Code ${r.versionCode})` : ""}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {r.schoolName} ({r.schoolCode}) · ID {r.releaseIdentifier}
+                    {r.schoolName} ({r.schoolCode}) · {r.releaseIdentifier}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {r.status === "SCHEDULED" && r.scheduledAt ? "Scheduled " + new Date(r.scheduledAt).toLocaleString()
+                      : (r.publishedAt ? "Published " : "Created ") + new Date(r.publishedAt ?? r.createdAt).toLocaleString()}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {r.status === "PUBLISHED" && <Link className="text-primary underline" href={"/admin/mobile-apps/"+r.applicationId+"/download-links"}>Install links</Link>}
                   <Badge variant={r.status === "PUBLISHED" ? "default" : r.status === "FAILED" ? "destructive" : "secondary"}>
                     {r.status}
                   </Badge>
@@ -380,32 +405,51 @@ export function SingleReleaseDetailPanel({ releaseId }: { releaseId: string }) {
   );
 }
 
+function InstallLink({label,url}: {label:string;url:string}) {
+  const [notice,setNotice] = useState("");
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setNotice("Copied"); }
+    catch { setNotice("Select and copy the address manually."); }
+  }
+  return <li className="flex flex-wrap items-center gap-2 border-t py-3">
+    <div className="min-w-0 flex-1 basis-44"><p className="font-medium">{label}</p>
+      <a className="break-all text-xs text-primary underline" href={url} target="_blank" rel="noreferrer">{url}</a>
+    </div>
+    <span role="status" className="text-xs">{notice}</span>
+    <Button size="sm" variant="outline" aria-label={"Copy "+label} onClick={copy}>Copy</Button>
+  </li>;
+}
+
 export function SchoolDownloadLinksPanel({ applicationId }: { applicationId: string }) {
   const { detail, error } = useSchoolAppDetail(applicationId);
-  if (error) return <InlineAlert variant="error">{error}</InlineAlert>;
+  if (error) return <InlineAlert variant="error">{error} <Button size="sm" onClick={() => window.location.reload()}>Retry</Button></InlineAlert>;
   if (!detail) return <InlineAlert>Loading school download links...</InlineAlert>;
-  const domains = detail.school.domains ?? [];
+  const domains = (detail.school.domains ?? []).filter(d =>
+    ["ACTIVE","TRIAL"].includes(detail.school.status) && d.verificationStatus === "VERIFIED" &&
+    d.lifecycleStatus === "ACTIVE" && d.routingStatus === "ACTIVE" &&
+    ["ACTIVE","ISSUED","RENEWING","EXPIRING"].includes(d.certificateStatus));
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Verified School Website Distribution Links</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-base">Installation links</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
         {domains.length === 0 ? (
-          <InlineAlert>No verified active custom school domain mapped yet.</InlineAlert>
+          <InlineAlert>Check the school status, domain verification, routing and HTTPS certificate before sharing links.</InlineAlert>
         ) : (
           domains.map((d) => {
             const origin = `https://${d.normalizedHostname}`;
             return (
               <div key={d.id} className="space-y-2 rounded-lg border p-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold">{origin}</span>
+                  <span className="break-all font-mono font-semibold">{origin}</span>
                   <Badge variant="outline">{d.certificateStatus}</Badge>
                 </div>
-                <ul className="space-y-1 font-mono text-xs underline">
-                  <li><a href={`${origin}/download-app`} target="_blank" rel="noreferrer">{origin}/download-app</a></li>
-                  <li><a href={`${origin}/download-app/android`} target="_blank" rel="noreferrer">{origin}/download-app/android</a></li>
-                  <li><a href={`${origin}/download-app/iphone`} target="_blank" rel="noreferrer">{origin}/download-app/iphone</a></li>
-                  <li><a href={`${origin}/app/${detail.school.slug}/`} target="_blank" rel="noreferrer">{origin}/app/{detail.school.slug}/</a></li>
+                <p className="text-xs text-muted-foreground">Confirm the release is published before sharing these addresses.</p>
+                <ul>
+                  <InstallLink label="Download page" url={origin+"/download-app"}/>
+                  <InstallLink label="Android APK" url={origin+"/download-app/android"}/>
+                  <InstallLink label="iPhone setup" url={origin+"/download-app/iphone"}/>
+                  <InstallLink label="Open web app" url={origin+"/app/"+detail.school.slug+"/"}/>
                 </ul>
               </div>
             );

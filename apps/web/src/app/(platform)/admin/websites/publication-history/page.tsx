@@ -2,6 +2,6 @@ import { PlatformGlobalPublishingCenterView } from "@/features/platform/platform
 
 export const dynamic = "force-dynamic";
 
-export default function PlatformPublicationHistoryPage() {
-  return <PlatformGlobalPublishingCenterView section="history" />;
+export default function PlatformPublicationHistoryPage({searchParams}: {searchParams: Promise<{page?: string}>}) {
+  return <PlatformGlobalPublishingCenterView searchParams={searchParams} section="history" />;
 }

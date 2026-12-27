@@ -5,14 +5,12 @@ import { startTransition, useCallback, useEffect, useState } from "react";
 import {
   AreaChartWidget,
   BarChartWidget,
-  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   ChartCard,
   ChartEmpty,
-  DashboardGrid,
   DashboardSkeleton,
   DonutChartWidget,
   MetricCard,
@@ -165,52 +163,50 @@ export function SalesDashboardWorkspace() {
     <div className="space-y-6">
       {error ? <SalesErrorBanner error={error} onRetry={() => void load()} /> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
-        <div className="space-y-0.5">
-          <p className="text-sm font-medium">
-            {access.canAssignAll
-              ? "Platform-wide School Sales Pipeline"
-              : "My Assigned Sales Workspace"}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            All metrics reflect database-backed records scoped strictly to your authorized assignment policy.
-          </p>
+      <section aria-label="Sales priorities" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#0d294b] p-5 text-white sm:p-6">
+        <div className="space-y-2">
+          <h2 className="text-lg font-semibold">{access.canAssignAll ? "School sales pipeline" : "My sales pipeline"}</h2>
+          <Link className="flex flex-wrap items-center gap-2 text-sm text-slate-200 hover:underline" href="/admin/sales/follow-ups">
+            <span className="font-medium text-[#ffda91]">{metrics.overdueFollowUps} overdue follow-ups</span>
+            · {metrics.todayFollowUps} due today <ArrowRight aria-hidden="true" size={15} />
+          </Link>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw aria-hidden="true" className="mr-1.5 size-3.5" />
-            Refresh
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/admin/sales/leads">Open Leads</Link>
-          </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="flex items-center gap-1.5 rounded-lg p-2 text-sm hover:bg-white/10" onClick={() => void load()} disabled={loading}>
+            <RefreshCw aria-hidden="true" className={loading ? "animate-spin" : ""} size={15} /> Refresh
+          </button>
+          {access.canAssignAll && <Link className="rounded-lg border border-white/30 px-3 py-2 text-sm hover:bg-white/10" href="/admin/sales/leads?assignedToUserId=unassigned">Unassigned leads</Link>}
+          <Link className="rounded-lg bg-[#ffca62] px-4 py-2 text-sm font-semibold text-[#102849] hover:bg-[#ffda91]"
+            href={access.canManageLeads ? "/admin/sales/leads?create=1" : "/admin/sales/leads"}>
+            {access.canManageLeads ? "Create lead" : "Open leads"}
+          </Link>
         </div>
-      </div>
+      </section>
 
       <section aria-label="Sales overview metrics">
-        <DashboardGrid>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <MetricCard
-            title="Total Assigned Leads"
+            title={access.canAssignAll ? "Total leads" : "Assigned leads"}
             value={metrics.totalAssignedLeads}
             description={`${metrics.newLeads} new/assigned · ${metrics.contactedLeads} contacted`}
             icon={Users}
           />
           {access.canViewProspects && (
             <MetricCard
-              title="Qualified Prospects"
+              title="Qualified prospects"
               value={metrics.qualifiedProspects}
               description="Converted school opportunities"
               icon={Sparkles}
             />
           )}
           <MetricCard
-            title="Upcoming Demos"
+            title="Upcoming demos"
             value={metrics.upcomingDemos}
             description={`${metrics.pendingDemoRequests} pending confirmation`}
             icon={CalendarClock}
           />
           <MetricCard
-            title="Pending Follow-ups"
+            title="Pending follow-ups"
             value={metrics.pendingFollowUps}
             description={`${metrics.overdueFollowUps} overdue · ${metrics.todayFollowUps} due today`}
             icon={CheckSquare}
@@ -223,79 +219,28 @@ export function SalesDashboardWorkspace() {
           />
           {access.canManageOnboarding && (
             <MetricCard
-              title="Schools in Onboarding"
+              title="Schools in onboarding"
               value={metrics.schoolsInOnboarding}
               description="Active sales-to-operations handoffs"
               icon={BarChart3}
             />
           )}
-        </DashboardGrid>
+        </div>
       </section>
 
-      <section aria-label="Quick workspace navigation" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <Link
-          href="/admin/sales/leads"
-          className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted"
-        >
-          <span>Leads</span>
-          <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-        </Link>
-        {access.canViewProspects && (
-          <Link
-            href="/admin/sales/prospects"
-            className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted"
-          >
-            <span>Prospects</span>
-            <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-          </Link>
-        )}
-        {access.canBookDemos && (
-          <Link
-            href="/admin/sales/demos"
-            className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted"
-          >
-            <span>Demo Requests</span>
-            <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-          </Link>
-        )}
-        <Link
-          href="/admin/sales/follow-ups"
-          className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted"
-        >
-          <span>Follow-ups</span>
-          <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-        </Link>
-        {access.canManageOnboarding && (
-          <Link
-            href="/admin/sales/onboarding"
-            className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted"
-          >
-            <span>School Onboarding</span>
-            <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-          </Link>
-        )}
-        {access.canViewAnalytics && (
-          <Link
-            href="/admin/sales/analytics"
-            className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted"
-          >
-            <span>Analytics</span>
-            <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-          </Link>
-        )}
-      </section>
+
 
       <section aria-label="Sales pipeline charts" className="grid gap-4 lg:grid-cols-2">
         <ChartCard
           title="Lead activity (14 days)"
-          description="Daily count of assigned leads created in the last 14 days."
+          description="New leads per day over the last 14 days."
         >
           {hasLeadActivity ? (
             <AreaChartWidget
               data={charts.leadActivityOverTime}
               xKey="date"
-              series={[{ key: "leads", label: "Assigned leads" }]}
-              label="Assigned lead activity over the past 14 days"
+              series={[{ key: "leads", label: "Leads" }]}
+              label="Lead activity over the past 14 days"
               height={240}
             />
           ) : (
@@ -305,7 +250,7 @@ export function SalesDashboardWorkspace() {
 
         <ChartCard
           title="Lead stage distribution"
-          description="Current status distribution across your assigned leads."
+          description="Number of leads at each stage."
         >
           {charts.stageDistribution.length > 0 ? (
             <DonutChartWidget
@@ -314,7 +259,7 @@ export function SalesDashboardWorkspace() {
               height={240}
             />
           ) : (
-            <ChartEmpty label="No assigned leads to chart" />
+            <ChartEmpty label="No leads to chart" />
           )}
         </ChartCard>
 
@@ -427,14 +372,14 @@ export function SalesDashboardWorkspace() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Recent assigned leads</CardTitle>
+            <CardTitle className="text-base">Recent leads</CardTitle>
             <Link href="/admin/sales/leads" className="text-xs font-medium text-primary hover:underline">
               View all
             </Link>
           </CardHeader>
           <CardContent>
             {lists.recentLeads.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No leads currently assigned.</p>
+              <p className="text-sm text-muted-foreground">No leads to show.</p>
             ) : (
               <ul className="divide-y divide-border text-sm">
                 {lists.recentLeads.map((lead) => (

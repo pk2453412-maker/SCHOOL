@@ -2,6 +2,6 @@ import { PlatformGlobalPublishingCenterView } from "@/features/platform/platform
 
 export const dynamic = "force-dynamic";
 
-export default function PlatformSeoIssuesPage() {
-  return <PlatformGlobalPublishingCenterView section="seo-issues" />;
+export default function PlatformSeoIssuesPage({searchParams}: {searchParams: Promise<{page?: string}>}) {
+  return <PlatformGlobalPublishingCenterView searchParams={searchParams} section="seo-issues" />;
 }

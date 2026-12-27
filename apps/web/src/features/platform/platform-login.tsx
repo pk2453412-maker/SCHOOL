@@ -105,16 +105,27 @@ export function PlatformLogin({
         { token: field("token").trim(), newPassword: field("password") },
       ],
     } as const;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 30_000);
+    const unavailable = process.env.NODE_ENV === "development" && mode === "admin"
+      ? "Sign-in service unavailable. Check that PostgreSQL and Redis are running in Docker Desktop, then try again."
+      : "The sign-in service is unavailable. Please try again shortly.";
+    setVisible(false);
     setPending(true);
     setNotice("");
     setError("");
     try {
       const [url, body] = request[stage];
       const response = await fetch(url, {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      if (response.status === 503) {
+        setError(unavailable);
+        return;
+      }
       const result = await response.json();
       if (
         stage === "login" &&
@@ -155,8 +166,11 @@ export function PlatformLogin({
         );
       }
     } catch {
-      setError("We couldn’t reach the sign-in service. Please try again.");
+      setError(controller.signal.aborted
+        ? "The request took longer than 30 seconds. Check your connection and try again."
+        : unavailable);
     } finally {
+      window.clearTimeout(timeout);
       setPending(false);
     }
   }
@@ -337,6 +351,7 @@ export function PlatformLogin({
               />
               <button
                 type="button"
+                disabled={pending}
                 onClick={() => setVisible(!visible)}
                 aria-label={visible ? "Hide password" : "Show password"}
               >
@@ -361,7 +376,7 @@ export function PlatformLogin({
           </Link>
         ) : (
           <button type="submit" disabled={pending} className={s.submit}>
-            {actions[stage]}
+            <span aria-live="polite">{pending ? (stage === "login" ? "Signing in…" : "Please wait…") : actions[stage]}</span>
             {pending ? (
               <LoaderCircle className={s.spinner} size={18} aria-hidden />
             ) : (

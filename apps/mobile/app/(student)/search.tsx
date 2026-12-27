@@ -1,3 +1,4 @@
+import { useStudentQueryKey } from "@/features/student/student-queries";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -43,7 +44,7 @@ export default function StudentSearchScreen() {
   const trimmed = queryText.trim();
 
   const searchQuery = useQuery({
-    queryKey: ["student", "search", trimmed, category],
+    queryKey: useStudentQueryKey(["student", "search", trimmed, category]),
     enabled: trimmed.length >= 2,
     queryFn: ({ signal }) =>
       mobileApi.get<{

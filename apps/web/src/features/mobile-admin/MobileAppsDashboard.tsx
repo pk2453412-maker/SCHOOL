@@ -29,19 +29,22 @@ export function MobileAppsDashboard({ canCreate, schoolId }: { canCreate: boolea
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [attempt, setAttempt] = useState(0);
+  function refresh() { setError(null); setData(null); setAttempt(n => n+1); }
+
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/v1/platform/mobile-apps" + (schoolId ? "?schoolId=" + encodeURIComponent(schoolId) : ""), { signal: controller.signal })
       .then(async (response) => {
         const json = (await response.json()) as { data?: DashboardData; error?: { message: string } };
-        if (!response.ok) throw new Error(json.error?.message ?? "Failed to load mobile applications.");
-        setData(json.data ?? null);
+        if (!response.ok || !json.data) throw new Error(json.error?.message ?? "Failed to load mobile applications.");
+        if (!controller.signal.aborted) setData(json.data);
       })
       .catch((err) => { if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load mobile applications."); });
     return () => controller.abort();
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
-  if (error) return <InlineAlert variant="error">{error}</InlineAlert>;
+  if (error) return <InlineAlert variant="error">{error} <Button size="sm" onClick={refresh}>Retry</Button></InlineAlert>;
   if (!data) return <InlineAlert>Loading mobile applications...</InlineAlert>;
 
   const metricCards = [
@@ -60,6 +63,7 @@ export function MobileAppsDashboard({ canCreate, schoolId }: { canCreate: boolea
     <div className="space-y-5">
       <div className="flex flex-wrap justify-between gap-2">
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={refresh}>Refresh</Button>
           <Button asChild variant="outline"><Link href="/admin/mobile-apps/releases">Releases</Link></Button>
           <Button asChild variant="outline"><Link href="/admin/mobile-apps/distribution-settings">Distribution settings</Link></Button>
           <Button asChild variant="outline"><Link href="/admin/mobile-apps/build-queue">Build queue</Link></Button>
@@ -76,7 +80,13 @@ export function MobileAppsDashboard({ canCreate, schoolId }: { canCreate: boolea
           </p>
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 rounded-xl bg-slate-950 p-5 text-white sm:grid-cols-3" aria-label="Release activity">
+        <Link href="/admin/mobile-apps/releases" className="hover:underline">Awaiting approval<span className="mt-1 block text-3xl font-semibold text-amber-300">{data.metrics.approvals}</span></Link>
+        <Link href="/admin/mobile-apps/build-queue" className="hover:underline">Queued and active builds<span className="mt-1 block text-3xl font-semibold">{data.metrics.pendingBuildJobs + data.metrics.activeBuildJobs}</span></Link>
+        <Link href="/admin/mobile-apps/build-logs" className="hover:underline">Failed builds<span className="mt-1 block text-3xl font-semibold">{data.metrics.failedAndroidBuilds}</span></Link>
+      </section>
+      <details><summary className="cursor-pointer text-sm font-medium">Application and storage metrics</summary>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {metricCards.map(([label, value]) => (
           <Card key={label}>
             <CardHeader className="pb-1">
@@ -88,6 +98,7 @@ export function MobileAppsDashboard({ canCreate, schoolId }: { canCreate: boolea
           </Card>
         ))}
       </div>
+      </details>
       {schoolId && <Link className="text-sm text-primary hover:underline" href="/admin/mobile-apps">Show applications for all schools</Link>}
       <SchoolAppTable applications={data.applications} />
     </div>

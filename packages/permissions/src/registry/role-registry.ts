@@ -104,6 +104,7 @@ export const defaultRoleTemplates: readonly RoleTemplate[] = [
     grant("platform.websites.templates.manage", ...platform),
     grant("platform.subscriptions.manage", ...platform),
     grant("platform.billing.manage", ...platform),
+    grant("platform.finance.manage", ...platform),
     grant("platform.subscriptions.view", ...platform),
     grant("platform.billing.invoices.view", ...platform),
     grant("platform.billing.invoices.issue", ...platform),

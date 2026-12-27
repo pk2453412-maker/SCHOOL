@@ -1,3 +1,4 @@
+import { readFinancePeriod, type FinanceParams } from "@/features/platform/finance-period";
 import { AccessDeniedState, Button, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
 import { formatBillingAmount } from "@/features/platform/billing-format";
 import { CompanyFinanceError, getCompanySaasRevenueAnalytics } from "@/server/platform/company-finance.service";
@@ -5,10 +6,12 @@ import { getVerifiedPlatformActor } from "@/server/authorization-context";
 
 export const dynamic = "force-dynamic";
 
-export default async function CompanyRevenuePage({ searchParams }: { searchParams: Promise<{ from?: string; through?: string }> }) {
+export default async function CompanyRevenuePage({ searchParams }: { searchParams: Promise<FinanceParams> }) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <AccessDeniedState />;
-  const filters = await searchParams;
+  const filters = readFinancePeriod(await searchParams);
+  if (!filters) return <PageContainer><PageHeader title="Check the report dates" description="Choose valid start and end dates in order." />
+    <a href="/admin/finance/revenue" className="text-primary hover:underline">Reset dates</a></PageContainer>;
   try {
     const analytics = await getCompanySaasRevenueAnalytics(actor, filters.from, filters.through);
     return <PageContainer className="space-y-5">

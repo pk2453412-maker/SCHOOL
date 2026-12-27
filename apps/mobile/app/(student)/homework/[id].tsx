@@ -1,4 +1,12 @@
-import React, { useEffect, useMemo, useState } from "react";
+import {
+  studentDueLabel,
+  studentDeadlineClosed,
+  studentResponseError,
+  classifyAssignmentStatus,
+  studentSchoolDate,
+  studentSubmissionAction,
+} from "@arclivo/portal-core";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -40,7 +48,7 @@ export default function StudentHomeworkDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
-  const { t } = useAppLocale();
+  const { t, language } = useAppLocale();
   const caps = useMobileCapabilities();
   const qc = useQueryClient();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -60,12 +68,16 @@ export default function StudentHomeworkDetailScreen() {
   const [hasUnsyncedLocalDraft, setHasUnsyncedLocalDraft] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState(false);
+  const writes = useRef(Promise.resolve());
+  const editVersion = useRef(0);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   // Restore server submission or protected local draft upon screen mount
   useEffect(() => {
     if (!assignment) return;
     let active = true;
+    const version = editVersion.current;
     async function hydrate() {
       const serverText = existingSub?.textResponse ?? "";
       const serverUrl = existingSub?.externalRefUrl ?? "";
@@ -80,7 +92,19 @@ export default function StudentHomeworkDetailScreen() {
           userId,
           assignmentId: assignment!.id,
         });
-        if (local && active) {
+        // A matching server draft has already synced. Keep only genuinely newer edits local.
+        const matchesServer =
+          local &&
+          local.responseText.trim() === serverText &&
+          local.externalRefUrl.trim() === serverUrl &&
+          local.attachmentAssetIds.length === serverAttachments.length &&
+          local.attachmentAssetIds.every(
+            (assetId, index) => assetId === serverAttachments[index]?.id,
+          );
+        const current =
+          !existingSub?.updatedAt ||
+          (local && Date.parse(local.updatedAt) > Date.parse(existingSub.updatedAt));
+        if (local && current && active && version === editVersion.current && !matchesServer) {
           setResponseText(local.responseText);
           setExternalRefUrl(local.externalRefUrl);
           setAttachments(local.attachmentNames);
@@ -88,7 +112,7 @@ export default function StudentHomeworkDetailScreen() {
           return;
         }
       }
-      if (active) {
+      if (active && version === editVersion.current) {
         setResponseText(serverText);
         setExternalRefUrl(serverUrl);
         setAttachments(serverAttachments);
@@ -101,33 +125,53 @@ export default function StudentHomeworkDetailScreen() {
     };
   }, [assignment, existingSub, schoolId, userId]);
 
-  const persistLocalDraft = async (nextText: string, nextUrl: string, nextFiles: Array<{ id: string; name: string }>) => {
+  const persistLocalDraft = async (
+    nextText: string,
+    nextUrl: string,
+    nextFiles: Array<{ id: string; name: string }>,
+  ) => {
     if (!assignment || !schoolId || !userId) return;
+    editVersion.current++;
+    setStatusMessage(null);
+    setErrorMessage(null);
     setHasUnsyncedLocalDraft(true);
-    await saveLocalHomeworkDraft({
-      assignmentId: assignment.id,
-      userId,
-      schoolId,
-      responseText: nextText,
-      externalRefUrl: nextUrl,
-      attachmentAssetIds: nextFiles.map((f) => f.id),
-      attachmentNames: nextFiles,
-      updatedAt: new Date().toISOString(),
-      pendingSync: true,
-    });
+    const updatedAt = new Date().toISOString();
+    writes.current = writes.current.then(() =>
+      saveLocalHomeworkDraft({
+        assignmentId: assignment.id,
+        userId,
+        schoolId,
+        responseText: nextText,
+        externalRefUrl: nextUrl,
+        attachmentAssetIds: nextFiles.map((f) => f.id),
+        attachmentNames: nextFiles,
+        updatedAt,
+        pendingSync: true,
+      }),
+    );
+    await writes.current;
   };
 
   const subStatus = existingSub?.status ?? "NOT_STARTED";
-  const isAlreadySubmitted = ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED", "UNDER_REVIEW", "REVIEWED", "GRADED"].includes(subStatus);
-  const canEditOrSubmit =
-    caps.canSubmitOwnAssignments &&
-    (!isAlreadySubmitted ||
-      subStatus === "RETURNED_FOR_CORRECTION" ||
-      Boolean(assignment?.allowResubmission));
+  const state =
+    assignment &&
+    classifyAssignmentStatus(assignment, studentSchoolDate(new Date(), assignment.schoolTimezone));
+  const closed = assignment && studentDeadlineClosed(assignment);
+  const submitAction =
+    assignment && !closed && state && caps.canSubmitOwnAssignments && assignment.canSubmit !== false
+      ? studentSubmissionAction(state, assignment.submissionMode, assignment.allowResubmission)
+      : null;
 
   const submitMutation = useMutation({
     mutationFn: async (action: "SAVE_DRAFT" | "SUBMIT" | "RESUBMIT") => {
-      if (!assignment) throw new Error("Assignment missing.");
+      if (
+        !assignment ||
+        !submitAction ||
+        (action !== submitAction && !(action === "SAVE_DRAFT" && submitAction === "SUBMIT"))
+      ) {
+        throw new Error(t("Submission locked"));
+      }
+      if (studentDeadlineClosed(assignment)) throw new Error(t("Submission deadline passed"));
       const idempotencyKey = createIdempotencyKey("hw");
       return mobileApi.post<{ submission: { id: string; status: string } }>(
         MOBILE_ENDPOINTS.studentHomeworkSubmit(assignment.id),
@@ -143,10 +187,9 @@ export default function StudentHomeworkDetailScreen() {
     },
     onSuccess: async (_res, action) => {
       setErrorMessage(null);
-      if (assignment && schoolId && userId && action !== "SAVE_DRAFT") {
+      if (assignment && schoolId && userId) {
+        await writes.current;
         await clearLocalHomeworkDraft({ schoolId, userId, assignmentId: assignment.id });
-        setHasUnsyncedLocalDraft(false);
-      } else if (action === "SAVE_DRAFT") {
         setHasUnsyncedLocalDraft(false);
       }
       setStatusMessage(
@@ -154,25 +197,32 @@ export default function StudentHomeworkDetailScreen() {
           ? "Draft saved on server."
           : "Assignment submitted and confirmed by server.",
       );
-      await qc.invalidateQueries({ queryKey: studentKeys.homework() });
-      await qc.invalidateQueries({ queryKey: ["student", "dashboard"] });
+      await Promise.all(
+        [studentKeys.homework(), ["student", "dashboard"], ["student", "academics"]].map(
+          (queryKey) => qc.invalidateQueries({ queryKey }),
+        ),
+      );
     },
     onError: (err) => {
       setErrorMessage(toConciseErrorMessage(err));
     },
   });
 
-  const handleConfirmSubmit = () => {
+  const send = (action: "SUBMIT" | "SAVE_DRAFT" | "RESUBMIT") => {
     setConfirmOpen(false);
+    if (submitMutation.isPending || pendingFile) return;
     setStatusMessage(null);
-    setErrorMessage(null);
-    if (!responseText.trim() && attachments.length === 0 && !externalRefUrl.trim()) {
-      setErrorMessage("Add a written answer or at least one attachment before submitting.");
-      return;
-    }
-    const action =
-      subStatus === "RETURNED_FOR_CORRECTION" || isAlreadySubmitted ? "RESUBMIT" : "SUBMIT";
-    submitMutation.mutate(action);
+    const error =
+      assignment && studentDeadlineClosed(assignment)
+        ? "Submission deadline passed"
+        : studentResponseError({
+            responseText,
+            externalRefUrl,
+            attachmentCount: attachments.length,
+            draft: action === "SAVE_DRAFT",
+          });
+    setErrorMessage(error ? t(error) : null);
+    if (!error) submitMutation.mutate(action);
   };
 
   return (
@@ -191,14 +241,24 @@ export default function StudentHomeworkDetailScreen() {
       {homeworkQuery.isLoading ? (
         <DashboardSkeleton />
       ) : homeworkQuery.error ? (
-        <ErrorState message={toConciseErrorMessage(homeworkQuery.error)} onRetry={() => void homeworkQuery.refetch()} />
+        <ErrorState
+          message={toConciseErrorMessage(homeworkQuery.error)}
+          onRetry={() => void homeworkQuery.refetch()}
+        />
       ) : !assignment ? (
         <EmptyState title="Assignment not found" />
       ) : (
         <View style={{ gap: spacing.lg }}>
           {/* Assignment Meta & Instructions */}
           <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
               <AppText variant="micro" tone="secondary">
                 {assignment.assignmentType}
               </AppText>
@@ -208,20 +268,25 @@ export default function StudentHomeworkDetailScreen() {
                     ? "Not started"
                     : subStatus === "DRAFT"
                       ? "Draft saved"
-                      : subStatus === "RETURNED_FOR_CORRECTION"
+                      : state === "RETURNED"
                         ? "Returned for correction"
                         : subStatus === "GRADED"
                           ? "Graded"
                           : subStatus === "REVIEWED"
                             ? "Reviewed"
-                            : subStatus === "SUBMITTED" || subStatus === "SUBMITTED_LATE" || subStatus === "RESUBMITTED"
+                            : subStatus === "SUBMITTED" ||
+                                subStatus === "SUBMITTED_LATE" ||
+                                subStatus === "RESUBMITTED"
                               ? "Submitted"
                               : subStatus.replaceAll("_", " "),
                 )}
                 tone={
-                  subStatus === "GRADED" || subStatus === "SUBMITTED" || subStatus === "SUBMITTED_LATE" || subStatus === "RESUBMITTED"
+                  subStatus === "GRADED" ||
+                  subStatus === "SUBMITTED" ||
+                  subStatus === "SUBMITTED_LATE" ||
+                  subStatus === "RESUBMITTED"
                     ? "success"
-                    : subStatus === "RETURNED_FOR_CORRECTION"
+                    : state === "RETURNED"
                       ? "error"
                       : "warning"
                 }
@@ -247,7 +312,11 @@ export default function StudentHomeworkDetailScreen() {
                     {t("Due date")}
                   </AppText>
                   <AppText variant="bodyMedium" tabular>
-                    {assignment.dueAt.slice(0, 10)}
+                    {studentDueLabel(
+                      assignment.dueAt,
+                      assignment.schoolTimezone,
+                      language === "hi" ? "hi-IN" : "en-IN",
+                    )}
                   </AppText>
                 </View>
               ) : null}
@@ -263,7 +332,14 @@ export default function StudentHomeworkDetailScreen() {
               ) : null}
             </View>
 
-            <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.md, gap: 4 }}>
+            <View
+              style={{
+                borderTopWidth: 1,
+                borderTopColor: colors.divider,
+                paddingTop: spacing.md,
+                gap: 4,
+              }}
+            >
               <AppText variant="bodyMedium">Instructions</AppText>
               <AppText variant="body" style={{ lineHeight: 21 }}>
                 {assignment.instructions}
@@ -281,7 +357,9 @@ export default function StudentHomeworkDetailScreen() {
                     key={att.id}
                     title={att.fileAsset?.originalFilename ?? att.label}
                     subtitle={formatBytesCompact(att.fileAsset?.sizeBytes)}
-                    leading={<FileText size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={
+                      <FileText size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    }
                     showChevron
                     showDivider={idx < arr.length - 1}
                     onPress={() =>
@@ -301,18 +379,25 @@ export default function StudentHomeworkDetailScreen() {
           ) : null}
 
           {/* Published Marks & Teacher Feedback */}
-          {(existingSub?.grade || (existingSub?.feedbacks && existingSub.feedbacks.length > 0)) ? (
+          {existingSub?.grade || (existingSub?.feedbacks && existingSub.feedbacks.length > 0) ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title={t("Teacher Feedback")} />
               <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
                 {existingSub.grade ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
                     <View>
                       <AppText variant="micro" tone="secondary">
                         {t("Published Marks")}
                       </AppText>
                       <AppText variant="metricHero" color={colors.success} tabular>
-                        {existingSub.grade.obtainedMarks ?? "-"} / {existingSub.grade.maxMarksSnapshot ?? assignment.maxMarks ?? "-"}
+                        {existingSub.grade.obtainedMarks ?? "-"} /{" "}
+                        {existingSub.grade.maxMarksSnapshot ?? assignment.maxMarks ?? "-"}
                       </AppText>
                     </View>
                     {existingSub.grade.letterGrade ? (
@@ -331,7 +416,11 @@ export default function StudentHomeworkDetailScreen() {
                     }}
                   >
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                      <MessageSquare size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                      <MessageSquare
+                        size={15}
+                        color={colors.accent}
+                        strokeWidth={ICON_STROKE_WIDTH}
+                      />
                       <AppText variant="micro" tone="secondary" tabular>
                         {fb.createdAt.slice(0, 10)}
                       </AppText>
@@ -361,9 +450,19 @@ export default function StudentHomeworkDetailScreen() {
           ) : null}
 
           {/* Submission Form OR Locked Confirmation */}
-          {canEditOrSubmit ? (
-            <View style={{ gap: spacing.md }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          {submitAction ? (
+            <View
+              pointerEvents={submitMutation.isPending ? "none" : "auto"}
+              style={{ gap: spacing.md }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
                 <SectionHeader title={t("Submit Assignment")} />
                 {hasUnsyncedLocalDraft ? (
                   <StatusIndicator label={t("Saved locally (not yet submitted)")} tone="warning" />
@@ -376,6 +475,8 @@ export default function StudentHomeworkDetailScreen() {
                 <TextInputField
                   label={t("Written response")}
                   value={responseText}
+                  maxLength={30000}
+                  editable={!submitMutation.isPending && !pendingFile}
                   onChangeText={(txt) => {
                     setResponseText(txt);
                     void persistLocalDraft(txt, externalRefUrl, attachments);
@@ -387,7 +488,9 @@ export default function StudentHomeworkDetailScreen() {
 
                 {assignment.submissionMode !== "TEXT_ONLY" ? (
                   <TextInputField
-                    label="Reference URL (optional)"
+                    label={t("Reference link")}
+                    maxLength={500}
+                    editable={!submitMutation.isPending && !pendingFile}
                     value={externalRefUrl}
                     onChangeText={(url) => {
                       setExternalRefUrl(url);
@@ -398,10 +501,12 @@ export default function StudentHomeworkDetailScreen() {
                   />
                 ) : null}
 
-                {assignment.submissionMode !== "TEXT_ONLY" ? (
+                {assignment.submissionMode !== "TEXT_ONLY" && attachments.length < 10 ? (
                   <AssignmentUpload
+                    onPendingChange={setPendingFile}
                     uploadPath={MOBILE_ENDPOINTS.studentHomeworkUpload(assignment.id)}
                     onUploaded={(uploaded) => {
+                      setPendingFile(false);
                       const next = [
                         ...attachments.filter((a) => a.id !== uploaded.fileAssetId),
                         { id: uploaded.fileAssetId, name: uploaded.originalName },
@@ -414,9 +519,7 @@ export default function StudentHomeworkDetailScreen() {
 
                 {attachments.length > 0 ? (
                   <View style={{ gap: spacing.xs }}>
-                    <AppText variant="bodyMedium">
-                      Attached files ({attachments.length})
-                    </AppText>
+                    <AppText variant="bodyMedium">Attached files ({attachments.length})</AppText>
                     {attachments.map((att) => (
                       <View
                         key={att.id}
@@ -430,8 +533,14 @@ export default function StudentHomeworkDetailScreen() {
                           borderRadius: 8,
                         }}
                       >
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-                          <Paperclip size={15} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                        <View
+                          style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}
+                        >
+                          <Paperclip
+                            size={15}
+                            color={colors.accent}
+                            strokeWidth={ICON_STROKE_WIDTH}
+                          />
                           <AppText variant="meta" numberOfLines={1} style={{ flex: 1 }}>
                             {att.name}
                           </AppText>
@@ -439,6 +548,7 @@ export default function StudentHomeworkDetailScreen() {
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={t("Remove attachment")}
+                          disabled={pendingFile || submitMutation.isPending}
                           onPress={() => {
                             const next = attachments.filter((a) => a.id !== att.id);
                             setAttachments(next);
@@ -461,34 +571,48 @@ export default function StudentHomeworkDetailScreen() {
 
                 {statusMessage ? (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <CheckCircle2 size={16} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />
-                    <AppText variant="micro" color={colors.success} accessibilityLiveRegion="polite">
+                    <CheckCircle2
+                      size={16}
+                      color={colors.success}
+                      strokeWidth={ICON_STROKE_WIDTH}
+                    />
+                    <AppText
+                      variant="micro"
+                      color={colors.success}
+                      accessibilityLiveRegion="polite"
+                    >
                       {statusMessage}
                     </AppText>
                   </View>
                 ) : null}
 
                 <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                  <View style={{ flex: 1 }}>
-                    <BaseButton
-                      label={t("Save Draft")}
-                      variant="outline"
-                      loading={submitMutation.isPending}
-                      onPress={() => {
-                        setStatusMessage(null);
-                        submitMutation.mutate("SAVE_DRAFT");
-                      }}
-                    />
-                  </View>
+                  {submitAction === "SUBMIT" && (
+                    <View style={{ flex: 1 }}>
+                      <BaseButton
+                        label={t("Save Draft")}
+                        variant="outline"
+                        loading={submitMutation.isPending}
+                        disabled={pendingFile}
+                        onPress={() => send("SAVE_DRAFT")}
+                      />
+                    </View>
+                  )}
                   <View style={{ flex: 1 }}>
                     <PrimaryButton
-                      label={
-                        subStatus === "RETURNED_FOR_CORRECTION" || isAlreadySubmitted
-                          ? t("Resubmit")
-                          : t("Submit Assignment")
-                      }
+                      label={submitAction === "RESUBMIT" ? t("Resubmit") : t("Submit Assignment")}
                       loading={submitMutation.isPending}
-                      onPress={() => setConfirmOpen(true)}
+                      disabled={pendingFile}
+                      onPress={() => {
+                        const message = studentResponseError({
+                          responseText,
+                          externalRefUrl,
+                          attachmentCount: attachments.length,
+                          draft: false,
+                        });
+                        if (message) setErrorMessage(t(message));
+                        else setConfirmOpen(true);
+                      }}
                     />
                   </View>
                 </View>
@@ -496,11 +620,34 @@ export default function StudentHomeworkDetailScreen() {
             </View>
           ) : (
             <SurfaceGroup style={{ padding: spacing.lg, gap: 6 }}>
-              <StatusIndicator label={t("Submission locked")} tone="neutral" />
+              <StatusIndicator
+                label={t(
+                  existingSub?.submittedAt
+                    ? "Submitted"
+                    : state === "EXCUSED"
+                      ? "Excused"
+                      : closed
+                        ? "Submission deadline passed"
+                        : ["NONE", "OFFLINE_APPROVED", "OFFLINE_ONLY"].includes(
+                              assignment.submissionMode,
+                            )
+                          ? "Collect in class"
+                          : "Submission locked",
+                )}
+                tone={existingSub?.submittedAt ? "success" : "neutral"}
+              />
+              {existingSub?.textResponse && (
+                <AppText variant="body">{existingSub.textResponse}</AppText>
+              )}
+              {existingSub?.externalRefUrl && (
+                <AppText variant="meta">{existingSub.externalRefUrl}</AppText>
+              )}
               <AppText variant="meta" tone="secondary">
                 {existingSub?.submittedAt
-                  ? `${t("Submitted")}: ${existingSub.submittedAt.slice(0, 16).replace("T", " ")}`
-                  : t("Submitted")}
+                  ? `${t("Submitted")}: ${studentSchoolDate(existingSub.submittedAt, assignment.schoolTimezone)}`
+                  : state === "EXCUSED"
+                    ? t("Excused")
+                    : t("Read only")}
               </AppText>
             </SurfaceGroup>
           )}
@@ -510,11 +657,11 @@ export default function StudentHomeworkDetailScreen() {
       <ConfirmationDialog
         visible={confirmOpen}
         title={t("Submit Assignment")}
-        message="Submit this response to your teacher? After submission, changes are locked unless resubmission is allowed."
+        message={t("Submit this response to your teacher?")}
         confirmLabel={t("Submit")}
         busy={submitMutation.isPending}
         onCancel={() => setConfirmOpen(false)}
-        onConfirm={handleConfirmSubmit}
+        onConfirm={() => submitAction && send(submitAction)}
       />
     </AppScreen>
   );

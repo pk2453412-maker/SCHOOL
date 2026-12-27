@@ -195,6 +195,9 @@ export function SchoolAppTable({ applications }: { applications: SchoolApplicati
                   <Button asChild size="sm" variant="outline">
                     <Link href={`/admin/mobile-apps/${application.id}`}>Manage</Link>
                   </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/admin/mobile-apps/${application.id}/download-links`}>Install links</Link>
+                  </Button>
                   <Button asChild size="sm" variant="ghost">
                     <Link href={`/admin/mobile-apps/${application.id}/preview`}>Preview</Link>
                   </Button>

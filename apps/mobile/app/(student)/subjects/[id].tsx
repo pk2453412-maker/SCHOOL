@@ -1,3 +1,4 @@
+import { classifyAssignmentStatus, studentSchoolDate } from "@arclivo/portal-core";
 import React, { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -219,14 +220,14 @@ export default function StudentSubjectDetailScreen() {
               {subjectHomework.length > 0 ? (
                 <SurfaceGroup>
                   {subjectHomework.map((hw, idx, arr) => {
-                    const st = hw.submissions[0]?.status ?? "NOT_STARTED";
+                    const st = classifyAssignmentStatus(hw, studentSchoolDate(new Date(), hw.schoolTimezone));
                     return (
                       <ListRow
                         key={hw.id}
                         title={hw.title}
-                        subtitle={hw.dueAt ? `${t("Due date")}: ${hw.dueAt.slice(0, 10)}` : undefined}
+                        subtitle={hw.dueAt ? `${t("Due date")}: ${studentSchoolDate(hw.dueAt, hw.schoolTimezone)}` : undefined}
                         leading={<ClipboardList size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                        trailing={<StatusIndicator label={st} tone={st === "GRADED" || st === "SUBMITTED" ? "success" : "warning"} />}
+                        trailing={<StatusIndicator label={t(st.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()))} tone={st === "REVIEWED" || st === "SUBMITTED" ? "success" : "warning"} />}
                         showChevron
                         showDivider={idx < arr.length - 1}
                         onPress={() => router.push(`/(student)/homework/${hw.id}`)}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -14,14 +14,21 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { translatePortalText } from "@arclivo/portal-core";
 import { usePortalLocale } from "@/features/self-service/PortalLocaleProvider";
-import { STUDENT_HINDI_LABELS } from "./student-portal-config";
+import { DEFAULT_STUDENT_CAPABILITIES, STUDENT_HINDI_LABELS } from "./student-portal-config";
+
+export const StudentAccessContext = createContext(DEFAULT_STUDENT_CAPABILITIES);
+export function useStudentAccess() {
+  return useContext(StudentAccessContext);
+}
 
 export function useStudentT() {
   const { language, locale, setLanguage, t: baseT } = usePortalLocale();
   const t = (label: string) => {
     if (language === "hi") {
-      return STUDENT_HINDI_LABELS[label] ?? baseT(label);
+      const translated = STUDENT_HINDI_LABELS[label] ?? baseT(label);
+      return translated === label ? translatePortalText(language, label) : translated;
     }
     return label;
   };

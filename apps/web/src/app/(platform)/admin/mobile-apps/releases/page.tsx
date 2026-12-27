@@ -15,13 +15,14 @@ export default async function MobileAppsReleasesPage() {
   ) {
     return <AccessDeniedState />;
   }
+  const canCreate = Boolean(await authorizeAnyPlatformPagePermission(["platform.mobile_apps.manage_releases","platform.mobile.manage_releases"]));
   return (
     <PageContainer className="space-y-5">
       <PageHeader
         title="Application release manager"
         description="Manage independent Android APK and iPhone PWA validation, approvals, schedules, and active public pointers."
       />
-      <GlobalReleasesPanel />
+      <GlobalReleasesPanel canCreate={canCreate} />
     </PageContainer>
   );
 }

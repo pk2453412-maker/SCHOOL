@@ -125,18 +125,18 @@ describe("Phase 4 Student application workflows, API contracts, and drafts", () 
     await clearStudentLocalWorkspaceData();
   });
 
-  it("exposes the 5-tab Student navigation architecture (Home, Classes, Tasks, Results, Profile)", () => {
+  it("exposes the 5-tab Student navigation architecture (Home, Schedule, Tasks, Results, More)", () => {
     expect(mobileTabNavigation.STUDENT).toHaveLength(5);
     expect(mobileTabNavigation.STUDENT.map((t) => t.label)).toEqual([
       "Home",
-      "Classes",
+      "Schedule",
       "Tasks",
       "Results",
-      "Profile",
+      "More",
     ]);
     expect(mobileTabNavigation.STUDENT.map((t) => t.route)).toEqual([
       "/(student)",
-      "/(student)/learning",
+      "/(student)/calendar",
       "/(student)/homework",
       "/(student)/results",
       "/(student)/profile",
@@ -269,6 +269,7 @@ describe("Phase 4 Student application workflows, API contracts, and drafts", () 
     expect(scopedCaps.canViewOwnHomework).toBe(true);
     expect(scopedCaps.canSubmitOwnAssignments).toBe(true);
     expect(scopedCaps.canViewOwnResults).toBe(true);
+    expect(scopedCaps.canViewOwnReportCards).toBe(false);
   });
 
   it("translates all Phase 4 Student UI terms cleanly into Hindi without untranslated leftovers", () => {

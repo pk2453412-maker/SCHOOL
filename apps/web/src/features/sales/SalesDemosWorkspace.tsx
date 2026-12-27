@@ -210,6 +210,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
         enableSorting: false,
         cell: ({ row }) => (
           <div className="text-xs">
+            <span className="sales-mobile-label hidden">Requested slot</span>
             <p>{formatSalesDate(row.original.requestedDate)}</p>
             <p className="text-muted-foreground">
               {row.original.preferredTimeSlot ?? "Flexible"} · {row.original.timezone}
@@ -221,14 +222,18 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
         id: "confirmed",
         header: "Confirmed appointment",
         enableSorting: false,
-        cell: ({ row }) =>
-          row.original.confirmedAt ? (
-            <span className="text-xs font-medium text-foreground">
-              {formatSalesDateTime(row.original.confirmedAt)}
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">Awaiting confirmation</span>
-          ),
+        cell: ({ row }) => (
+          <div>
+            <span className="sales-mobile-label hidden">Confirmed appointment</span>
+            {row.original.confirmedAt ? (
+              <span className="text-xs font-medium text-foreground">
+                {formatSalesDateTime(row.original.confirmedAt)}
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground">Awaiting confirmation</span>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: "status",
@@ -256,7 +261,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
   }, [items]);
 
   return (
-    <div className="space-y-5">
+    <div className="sales-list sales-demos space-y-5">
       {error ? <SalesErrorBanner error={error} onRetry={() => void load()} /> : null}
       {feedback ? <InlineAlert variant="success">{feedback}</InlineAlert> : null}
 
@@ -273,7 +278,7 @@ export function SalesDemosWorkspace({ initialCreate = false }: { initialCreate?:
       </div>
 
       <Card>
-        <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="sales-filters grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
             <Label htmlFor="demo-search" className="text-xs">Search</Label>
             <Input

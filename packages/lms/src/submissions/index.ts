@@ -12,6 +12,8 @@ export interface BuiltSubmissionRevision {
   isLate: boolean;
 }
 
+export class SubmissionValidationError extends Error {}
+
 export function buildSubmissionRevision(input: {
   action: "SAVE_DRAFT" | "SUBMIT" | "RESUBMIT";
   previousRevisionNumber: number;
@@ -31,20 +33,35 @@ export function buildSubmissionRevision(input: {
     input.currentStatus !== "NOT_STARTED" &&
     input.currentStatus !== "DRAFT"
   ) {
-    throw new Error("This work was already submitted; use the authorized resubmission workflow.");
+    throw new SubmissionValidationError(
+      "This work was already submitted; use the authorized resubmission workflow.",
+    );
   }
 
   if (
     input.action === "RESUBMIT" &&
     ["NOT_STARTED", "DRAFT", "EXCUSED"].includes(input.currentStatus)
   ) {
-    throw new Error("There is no submitted work to resubmit.");
+    throw new SubmissionValidationError("There is no submitted work to resubmit.");
   }
 
   const cleanText = sanitizeLmsRichText(input.responseText ?? "").slice(0, 30000);
   const cleanUrl = sanitizeExternalResourceUrl(input.externalRefUrl);
   const uniqueAttachments = [...new Set(input.attachmentAssetIds)];
 
+  if (input.externalRefUrl?.trim() && (!cleanUrl || cleanUrl.length > 500)) {
+    throw new SubmissionValidationError("Enter a valid web link of up to 500 characters.");
+  }
+  if (
+    input.action !== "SAVE_DRAFT" &&
+    !cleanText.trim() &&
+    !cleanUrl &&
+    !uniqueAttachments.length
+  ) {
+    throw new SubmissionValidationError(
+      "Add an answer, a link or an attachment before submitting.",
+    );
+  }
   if (input.action === "SAVE_DRAFT") {
     return {
       revisionNumber: input.previousRevisionNumber + 1,
@@ -59,7 +76,9 @@ export function buildSubmissionRevision(input: {
 
   if (input.action === "RESUBMIT") {
     if (!input.allowResubmission && input.currentStatus !== "RETURNED") {
-      throw new Error("Resubmission is only allowed when enabled or when teacher returns work for correction.");
+      throw new SubmissionValidationError(
+        "Resubmission is only allowed when enabled or when teacher returns work for correction.",
+      );
     }
   }
 
@@ -72,7 +91,9 @@ export function buildSubmissionRevision(input: {
   });
 
   if (timing === "REJECTED_PAST_DEADLINE") {
-    throw new Error("Submission rejected because the configured assignment deadline and grace period have passed.");
+    throw new SubmissionValidationError(
+      "Submission rejected because the configured assignment deadline and grace period have passed.",
+    );
   }
 
   const isLate = timing === "LATE_ALLOWED";

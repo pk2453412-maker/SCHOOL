@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { brandAssets } from "../marketing/brand/identity";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity, Bell, ChartNoAxesCombined, ChevronDown, CircleDollarSign, Globe2,
@@ -60,7 +61,7 @@ export function AdminSidebar({
   return <div className="admin-rail" data-compact={compact}>
     <Link href="/admin" onClick={navigate} className="admin-brand" title={name}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={brand?.logoUrl || "/marketing/brand/arclivo-symbol-dark.svg"} width={40} height={40}
+      <img src={brand?.logoUrl || brandAssets.darkSymbol} width={40} height={40}
         alt={compact ? name : ""} referrerPolicy="no-referrer" className="size-10 shrink-0 object-contain" />
       {!compact && <div className="min-w-0"><strong className="block truncate">{name}</strong><span>Company Admin</span></div>}
     </Link>

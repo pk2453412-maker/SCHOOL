@@ -1,7 +1,8 @@
+import { BillingDirectory } from "@/features/platform/billing-directory";
+import { billingStatuses } from "@/features/platform/billing-filters";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { ControlField, SchoolChangeConfirmation, SchoolControlForm } from "@/features/platform/school-control-form";
 import { CompanyRecordAction } from "@/features/platform/company-workflow-form";
-import Link from "next/link";
 import { z } from "zod";
 import { AccessDeniedState, Badge, Card, CardContent, EmptyState, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function PlatformRefundsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[]; record?: string; schoolId?: string; status?: string }>;
+  searchParams: Promise<{ page?: string | string[]; record?: string; schoolId?: string; q?: string; status?: string }>;
 }) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <AccessDeniedState />;
@@ -22,9 +23,10 @@ export default async function PlatformRefundsPage({
   const page = parseBillingPage(query.page);
   const record = z.uuid().safeParse(query.record);
   const schoolId = z.uuid().safeParse(query.schoolId);
-  const statuses = ["REQUESTED"];
+  const statuses: readonly string[] = billingStatuses.refunds;
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
   const status = typeof query.status === "string" && statuses.includes(query.status) ? query.status : undefined;
-  const filters = { ...(record.success && { record: record.data }), ...(schoolId.success && { schoolId: schoolId.data }), ...(status && { status }) };
+  const filters = { ...(q && { q }), ...(record.success && { record: record.data }), ...(schoolId.success && { schoolId: schoolId.data }), ...(status && { status }) };
   const filterQuery = new URLSearchParams(filters).toString();
   const canApprove = await authorizePlatformPermission({ actor, permission: "platform.billing.refunds.approve" });
   const pageSize = 50;
@@ -35,13 +37,13 @@ export default async function PlatformRefundsPage({
   return (
     <PageContainer className="space-y-5">
       <PageHeader title="Refunds" description="Requested, approved, and reconciled refunds across school payments." />
-      {filterQuery && <Link href="/admin/billing/refunds" className="text-sm text-primary hover:underline">Clear filters</Link>}
-      {result.items.length === 0 ? <EmptyState title="No refunds" description="No refund records exist yet." /> : (
+      <BillingDirectory kind="refunds" filters={filters} total={result.total} page={page} pageSize={pageSize} />
+      {result.items.length === 0 ? <EmptyState title={page ? "No results on this page" : filterQuery ? "No matching refunds" : "No refunds"} description={page || filterQuery ? "Try another search or clear the filters." : "No refund records exist yet."} /> : (
         <div className="space-y-3">
           {result.items.map((refund) => (
-            <Card key={refund.id}>
+            <Card className="billing-record" key={refund.id}>
               <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-                <div className="min-w-56 space-y-1">
+                <div className="min-w-0 flex-[1_1_15rem] space-y-1 break-words">
                   <p className="font-medium">{refund.payment.school.name} · {refund.payment.school.schoolCode}</p>
                   <p className="text-sm text-muted-foreground">{refund.reason}</p>
                   <p className="text-xs text-muted-foreground">

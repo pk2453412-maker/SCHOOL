@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { brandAssets, brandColors } from "../brand/identity";
+import { brandAssets, brandColors, brandIcons } from "../brand/identity";
 import { BrandCenterPage } from "../brand-center/BrandCenterPage";
 import { MarketingLocaleProvider } from "../localization";
 
@@ -21,6 +21,16 @@ function luminance(hex: string) {
 }
 
 describe("Public brand system", () => {
+  it("uses the admin gate artwork on the browser icon's navy background", () => {
+    const publicRoot = join(process.cwd(), "apps/web/public");
+    const icon = readFileSync(join(publicRoot, brandIcons.browser.split("?")[0]!), "utf8");
+    const symbol = readFileSync(join(publicRoot, brandAssets.darkSymbol), "utf8");
+    const artwork = symbol.match(/<g>[\s\S]+<\/g>/)?.[0];
+    expect(artwork).toBeTruthy();
+    expect(icon).toContain(artwork);
+    expect(icon).toContain(brandColors.navy);
+  });
+
   it("maintains text contrast on light, navy and gold surfaces", () => {
     const { navy, gold, ivory, paper, cobalt, slate } = brandColors;
     for (const [dark, light] of [

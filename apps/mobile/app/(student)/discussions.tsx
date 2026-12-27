@@ -1,3 +1,4 @@
+import { useStudentQueryKey } from "@/features/student/student-queries";
 import React from "react";
 import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -37,7 +38,7 @@ export default function StudentDiscussionsScreen() {
   const { t } = useAppLocale();
   const epoch = useAuthStore((state) => state.workspaceEpoch);
   const query = useQuery({
-    queryKey: ["student-discussions", epoch],
+    queryKey: useStudentQueryKey(["student-discussions", epoch]),
     queryFn: ({ signal }) =>
       mobileApi.get<{ discussions: Discussion[] }>(
         MOBILE_ENDPOINTS.studentDiscussions,

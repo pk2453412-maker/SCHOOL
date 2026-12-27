@@ -1,3 +1,5 @@
+import { BillingDirectory } from "@/features/platform/billing-directory";
+import { billingStatuses } from "@/features/platform/billing-filters";
 import { SchoolChangeConfirmation, SchoolControlForm } from "@/features/platform/school-control-form";
 import { CompanyRecordAction } from "@/features/platform/company-workflow-form";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
@@ -14,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function PlatformInvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[]; record?: string; schoolId?: string; status?: string }>;
+  searchParams: Promise<{ page?: string | string[]; record?: string; schoolId?: string; q?: string; status?: string }>;
 }) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <AccessDeniedState />;
@@ -22,10 +24,12 @@ export default async function PlatformInvoicesPage({
   const page = parseBillingPage(query.page);
   const record = z.uuid().safeParse(query.record);
   const schoolId = z.uuid().safeParse(query.schoolId);
-  const statuses = ["outstanding"];
+  const statuses: readonly string[] = billingStatuses.invoices;
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
   const status = typeof query.status === "string" && statuses.includes(query.status) ? query.status : undefined;
-  const filters = { ...(record.success && { record: record.data }), ...(schoolId.success && { schoolId: schoolId.data }), ...(status && { status }) };
+  const filters = { ...(q && { q }), ...(record.success && { record: record.data }), ...(schoolId.success && { schoolId: schoolId.data }), ...(status && { status }) };
   const filterQuery = new URLSearchParams(filters).toString();
+  const canRecord = await authorizePlatformPermission({ actor, permission: "platform.billing.payments.record" });
   const canVoid = await authorizePlatformPermission({ actor, permission: "platform.billing.invoices.void" });
   const canCreate = await authorizePlatformPermission({ actor, permission: "platform.billing.invoices.issue" });
   const pageSize = 50;
@@ -36,23 +40,24 @@ export default async function PlatformInvoicesPage({
   return (
     <PageContainer className="space-y-5">
       <PageHeader actions={canCreate.allowed ? <Button asChild><Link href="/admin/billing/workflows/invoice">Create invoice</Link></Button> : undefined} title="Invoices" description="Issued invoice snapshots, payments received, and outstanding balances." />
-      {filterQuery && <Link href="/admin/billing/invoices" className="text-sm text-primary hover:underline">Clear filters</Link>}
-      {result.items.length === 0 ? <EmptyState title="No invoices" description="No billing invoices have been created yet." /> : (
+      <BillingDirectory kind="invoices" filters={filters} total={result.total} page={page} pageSize={pageSize} />
+      {result.items.length === 0 ? <EmptyState title={page ? "No results on this page" : filterQuery ? "No matching invoices" : "No invoices"} description={page || filterQuery ? "Try another search or clear the filters." : "No billing invoices have been created yet."} /> : (
         <div className="space-y-3">
           {result.items.map((invoice) => {
             const total = BigInt(invoice.totalMinor);
             const paid = BigInt(invoice.paidMinor);
-            const outstanding = total > paid ? total - paid : 0n;
+            const outstanding = ["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status) && total > paid ? total - paid : 0n;
             const snapshot = invoice.snapshot;
             const company = snapshot && typeof snapshot === "object" && !Array.isArray(snapshot) ? snapshot.company : null;
             return (
-              <Card key={invoice.id}>
+              <Card className="billing-record" key={invoice.id}>
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-                  <div className="min-w-56 space-y-1">
+                  <div className="min-w-0 flex-[1_1_15rem] space-y-1 break-words">
                     <p className="font-medium">{invoice.invoiceNumber}</p>
                     <p className="text-sm text-muted-foreground">{invoice.school.name} · {invoice.school.schoolCode}</p>
                     <p className="text-xs text-muted-foreground">
-                      Issued {formatBillingDate(invoice.issueDate ?? invoice.createdAt)} · Due {formatBillingDate(invoice.dueDate)}
+                      {invoice.issueDate ? "Issued " + formatBillingDate(invoice.issueDate) : "Created " + formatBillingDate(invoice.createdAt)}
+                      {outstanding > 0n && " · Due " + formatBillingDate(invoice.dueDate)}
                     </p>
                   </div>
                   <div className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
@@ -60,6 +65,10 @@ export default async function PlatformInvoicesPage({
                     <p>Paid: <span className="font-medium">{formatBillingAmount(invoice.currency, paid)}</span></p>
                     <p>Due: <span className="font-medium">{formatBillingAmount(invoice.currency, outstanding)}</span></p>
                   </div>
+                  <Badge variant={invoice.status === "PAID" ? "success" : invoice.status === "OVERDUE" ? "warning" : "secondary"}>{invoice.status.replaceAll("_", " ")}</Badge>
+                  {canRecord.allowed && outstanding > 0n && <Button size="sm" asChild>
+                    <Link href={"/admin/billing/workflows/payment?invoiceId=" + invoice.id}>Record payment</Link>
+                  </Button>}
                   {company && typeof company === "object" && !Array.isArray(company) && (
                     <details className="w-full rounded-md border border-border p-2 text-sm">
                       <summary className="cursor-pointer font-medium">Invoice issuer</summary>
@@ -77,7 +86,6 @@ export default async function PlatformInvoicesPage({
                         payload={{ invoiceId: invoice.id }} booleanFields={["confirm"]}
                         fields={<SchoolChangeConfirmation text="Void this invoice and keep it in billing history." />} />
                     </details>}
-                  <Badge variant={invoice.status === "PAID" ? "success" : "secondary"}>{invoice.status.replaceAll("_", " ")}</Badge>
                 </CardContent>
               </Card>
             );

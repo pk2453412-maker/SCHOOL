@@ -30,10 +30,11 @@ vi.mock("expo-router", () => ({
   usePathname: () => "/(student)",
 }));
 
+import { StudentTheme } from "@/features/student/StudentTheme";
 import { AppThemeProvider } from "@/design-system";
 import { AppLocalizationProvider } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
-import { studentKeys } from "@/features/student/student-queries";
+import { scopedStudentKey, studentKeys } from "@/features/student/student-queries";
 import type {
   StudentAcademicsResponse,
   StudentAttendanceResponse,
@@ -173,6 +174,8 @@ function buildStudentBootstrap(): MobileBootstrapPayload {
         "attendance.self.view",
         "leave.apply",
         "examinations.view",
+        "results.view",
+        "report_cards.view",
         "library.view",
         "library.reserve",
         "transport.view",
@@ -443,7 +446,8 @@ function seedPhase4StudentQueries(
           },
         },
       ],
-      submissions: [],
+      canSubmit:true,
+      submissions: [{ id:"draft-1",status:"DRAFT",textResponse:"First equation",submittedAt:null,grade:null,feedbacks:[] }],
     },
     {
       id: "hw-2",
@@ -497,6 +501,10 @@ function seedPhase4StudentQueries(
     },
   ];
 
+  homeworkItems.push({
+    ...homeworkItems[0]!,id:"hw-3",title:"English essay",instructions:"Write a short essay about your favourite book.",
+    subject:{id:"english",name:"English",code:"ENG"},attachments:[],submissions:[],dueAt:"2027-01-08T14:00:00Z",
+  });
   const examinations: StudentExaminationItem[] = [
     {
       id: "exam-ut3",
@@ -1094,8 +1102,8 @@ function seedPhase4StudentQueries(
     nextClass: scheduleMode === "HOLIDAY" ? null : slots[0]!,
     todayClasses: scheduleMode === "HOLIDAY" ? [] : slots,
     todayExamSchedules: [],
-    pendingHomeworkCount: 1,
-    pendingHomework: [homeworkItems[0]!],
+    pendingHomeworkCount: 2,
+    pendingHomework: [homeworkItems[0]!,homeworkItems[2]!],
     upcomingExaminations: [
       {
         id: "exam-ut3",
@@ -1136,28 +1144,40 @@ function seedPhase4StudentQueries(
     unavailableSections: opts?.unavailableSections,
   };
 
-  qc.setQueryData(studentKeys.dashboard(SCHOOL_ID, USER_ID), dashboard);
-  qc.setQueryData(studentKeys.profile(null), profile);
-  qc.setQueryData(studentKeys.timetable(undefined), timetable);
-  qc.setQueryData(studentKeys.timetable("2026-12-18"), timetable);
-  qc.setQueryData(studentKeys.academics(null), academics);
-  qc.setQueryData(studentKeys.lesson("les-1"), lessonDetail);
-  qc.setQueryData(studentKeys.homework(), homeworkItems);
-  qc.setQueryData(studentKeys.quizzes(), []);
-  qc.setQueryData(studentKeys.attendance(undefined, null), attendance);
-  qc.setQueryData(studentKeys.attendance("2026-12", null), attendance);
-  qc.setQueryData(studentKeys.examinations(null), {
+  const { bootstrap, workspaceEpoch } = useAuthStore.getState();
+  const scoped = (key: readonly unknown[]) => scopedStudentKey(key, SCHOOL_ID, USER_ID,
+    bootstrap?.workspaces.identities.student?.id, workspaceEpoch);
+  qc.setQueryData(scoped(studentKeys.dashboard()), dashboard);
+  qc.setQueryData(scoped(studentKeys.profile(null)), profile);
+  qc.setQueryData(scoped(studentKeys.timetable(undefined)), timetable);
+  qc.setQueryData(scoped(studentKeys.timetable("2026-12-18")), timetable);
+  qc.setQueryData(scoped(studentKeys.academics(null)), academics);
+  qc.setQueryData(scoped(studentKeys.lesson("les-1")), lessonDetail);
+  qc.setQueryData(scoped(studentKeys.homework()), homeworkItems);
+  qc.setQueryData(scoped(studentKeys.quizzes()), []);
+  qc.setQueryData(scoped(studentKeys.attendance(undefined, null)), attendance);
+  qc.setQueryData(scoped(studentKeys.attendance("2026-12", null)), attendance);
+  qc.setQueryData(scoped(studentKeys.examinations(null)), {
     academicSessionId: "as-2026",
     isArchivedSession: false,
     todayDate: "2026-12-18",
     examinations,
   });
-  qc.setQueryData(studentKeys.results(null), resultsResp);
-  qc.setQueryData(studentKeys.idCardAndCerts(), idCardCerts);
-  qc.setQueryData(studentKeys.campus(), campus);
-  qc.setQueryData(studentKeys.notices(), { notices, events });
-  qc.setQueryData(studentKeys.fees(), fees);
-  qc.setQueryData(studentKeys.documents(), [
+  const latestResult = resultsResp.results[0]!;
+  qc.setQueryData(scoped(studentKeys.results(null)), {
+    ...resultsResp,
+    results: [latestResult, {
+      ...latestResult, id:"res-ut1", examinationId:"exam-ut1", percentage:86, obtainedMarksTotal:129, overallGrade:"A",
+      examination:{...latestResult.examination, id:"exam-ut1", code:"UT-1-2026", name:"Unit Test 1", startDate:"2026-08-10"},
+      subjectResults:latestResult.subjectResults.map(subject=>({...subject, obtainedMarks:Number(subject.obtainedMarks)-3,percentage:Number(subject.percentage)-6,remark:null})),
+      remarks:[],
+    }],
+  } satisfies StudentResultsResponse);
+  qc.setQueryData(scoped(studentKeys.idCardAndCerts()), idCardCerts);
+  qc.setQueryData(scoped(studentKeys.campus()), campus);
+  qc.setQueryData(scoped(studentKeys.notices()), { notices, events });
+  qc.setQueryData(scoped(studentKeys.fees()), fees);
+  qc.setQueryData(scoped(studentKeys.documents()), [
     {
       id: "doc-1",
       title: "Transfer Admission Verification File",
@@ -1191,7 +1211,7 @@ function renderPhase4Html(
     root.render(
       <QueryClientProvider client={qc}>
         <AppThemeProvider preference={scheme}>
-          <AppLocalizationProvider userLanguage={language}>{renderNode()}</AppLocalizationProvider>
+          <AppLocalizationProvider userLanguage={language}><StudentTheme>{renderNode()}</StudentTheme></AppLocalizationProvider>
         </AppThemeProvider>
       </QueryClientProvider>,
     );
@@ -1252,6 +1272,7 @@ describe(`capture student phase4 snapshots (${STAGE})`, () => {
       { file: "03-student-calendar-light-en.html", scheme: "light", lang: "en", render: () => <StudentCalendarScreen /> },
       { file: "03-student-calendar-light-hi.html", scheme: "light", lang: "hi", render: () => <StudentCalendarScreen /> },
       { file: "04-student-tasks-light-en.html", scheme: "light", lang: "en", render: () => <StudentTasksScreen /> },
+      { file: "04-student-tasks-light-hi.html", scheme:"light", lang:"hi",render:()=> <StudentTasksScreen/> },
       { file: "04-student-tasks-dark-en.html", scheme: "dark", lang: "en", render: () => <StudentTasksScreen /> },
       { file: "04b-student-homework-detail-light-en.html", scheme: "light", lang: "en", params: { id: "hw-1" }, render: () => <StudentHomeworkDetailScreen /> },
       { file: "05-student-subject-detail-light-en.html", scheme: "light", lang: "en", params: { id: "sub-math" }, render: () => <StudentSubjectDetailScreen /> },
@@ -1284,6 +1305,33 @@ describe(`capture student phase4 snapshots (${STAGE})`, () => {
         scheduleState: c.scheduleState,
         unavailableSections: c.unavailableSections,
       });
+      if (c.file.startsWith("09-student-results")) {
+        expect(html).toContain("Unit Test 2");
+        expect(html).toContain("92%");
+        expect(html).toContain(c.lang === "hi" ? "विषयवार प्रदर्शन" : "Subject Performance");
+        expect(html).toContain(c.lang === "hi" ? "रिपोर्ट कार्ड" : "Report Card");
+      }
+      if(c.file.startsWith("04-student-tasks")){
+        expect(html).toContain(c.lang==="hi"?"ड्राफ़्ट जारी रखें":"Continue draft");
+        expect(html).toContain("English essay");
+        expect(html).not.toContain("Force &amp; Pressure Experiment Report");
+      }
+      if (c.file.startsWith("01")) {
+        const page = document.createElement("div");
+        page.innerHTML = html;
+        const content = page.textContent;
+        expect(content).toContain(c.lang === "hi" ? "अवलोकन" : "Overview");
+        if (c.scheduleState === "HOLIDAY") {
+          expect(content).toContain("Winter Founders' Holiday");
+          expect(content).not.toContain("In session");
+        } else {
+          expect(content).toContain(c.lang === "hi" ? "कक्षा जारी है" : "In session");
+        }
+        if (c.unavailableSections?.length) {
+          expect(content).not.toContain("94.6%");
+          expect(content).not.toContain("Linear Equations");
+        }
+      }
       if (c.unavailableSections?.length) {
         expect(html).toContain("Some dashboard information is temporarily unavailable.");
       }

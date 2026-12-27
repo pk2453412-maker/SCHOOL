@@ -37,9 +37,11 @@ import {
 
 export function AssignmentUpload({
   uploadPath,
+  onPendingChange,
   onUploaded,
 }: {
   uploadPath: string;
+  onPendingChange?: (pending: boolean) => void;
   onUploaded: (result: {
     fileAssetId: string;
     originalName: string;
@@ -53,6 +55,10 @@ export function AssignmentUpload({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeTaskRef = useRef<UploadTaskHandle | null>(null);
+
+  React.useEffect(() => {
+    onPendingChange?.(Boolean(selected) || uploading);
+  }, [selected, uploading, onPendingChange]);
 
   const pickCameraPhoto = async () => {
     setError(null);
@@ -181,11 +187,14 @@ export function AssignmentUpload({
                 />
               </View>
             ) : (
+              <View style={{gap:spacing.sm}}>
               <PrimaryButton
                 label="Upload attachment"
                 onPress={() => void handleUpload()}
                 icon={<FileUp size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
               />
+              <SecondaryButton label="Remove selection" compact onPress={()=>{setSelected(null);setError(null);}}/>
+              </View>
             )}
           </View>
         ) : null}

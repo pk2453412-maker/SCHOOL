@@ -1,5 +1,5 @@
 /* Arclivo School Cloud — Push and public static asset cache. */
-const STATIC_CACHE = "arclivo-static-v29";
+const STATIC_CACHE = "arclivo-static-v30";
 const STATIC_PATHS = new Set(["/arclivo.svg", "/offline.html"]);
 const IS_LOCAL_DEVELOPMENT = ["localhost", "127.0.0.1", "::1"].includes(self.location.hostname);
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { studentSchoolDate } from "@arclivo/portal-core";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, MapPin, User } from "lucide-react";
@@ -73,12 +75,6 @@ type ClassRelatedMaterial = {
   externalUrl?: string | null;
 };
 
-function getTodayIso(): string {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
-}
-
 function shiftIso(dateIso: string, deltaDays: number): string {
   const d = new Date(`${dateIso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + deltaDays);
@@ -89,9 +85,10 @@ const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
 
 export function StudentTimetableView() {
   const { t, locale } = useStudentT();
-  const [date, setDate] = useState(getTodayIso);
+  const [requestedDate, setDate] = useState("");
   const [mode, setMode] = useState<"day" | "week">("day");
   const [data, setData] = useState<TimetablePayload | null>(null);
+  const date = requestedDate || data?.date || "";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<ExtendedSlot | null>(null);
@@ -106,10 +103,10 @@ export function StudentTimetableView() {
     setError(null);
     try {
       const payload = await portalApi.get<{ timetable: TimetablePayload }>(
-        `/api/v1/school/self-service/student/timetable?date=${encodeURIComponent(targetDate)}`,
+        `/api/v1/school/self-service/student/timetable${targetDate ? `?date=${encodeURIComponent(targetDate)}` : ""}`,
         { signal },
       );
-      setData(payload.timetable);
+      if (!signal?.aborted) setData(payload.timetable);
     } catch (cause) {
       if (signal?.aborted) return;
       setError(cause instanceof Error ? cause.message : "Could not load timetable.");
@@ -121,10 +118,10 @@ export function StudentTimetableView() {
   useEffect(() => {
     const controller = new AbortController();
     void Promise.resolve().then(() => {
-      if (!controller.signal.aborted) return load(date, controller.signal);
+      if (!controller.signal.aborted) return load(requestedDate, controller.signal);
     });
     return () => controller.abort();
-  }, [date, load]);
+  }, [requestedDate, load]);
 
   const openClassDetail = useCallback(
     (slot: ExtendedSlot) => {
@@ -204,6 +201,7 @@ export function StudentTimetableView() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              disabled={!date}
               onClick={() => setDate(shiftIso(date, mode === "week" ? -7 : -1))}
               aria-label="Previous"
               className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -221,6 +219,7 @@ export function StudentTimetableView() {
             />
             <button
               type="button"
+              disabled={!date}
               onClick={() => setDate(shiftIso(date, mode === "week" ? 7 : 1))}
               aria-label="Next"
               className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -229,7 +228,7 @@ export function StudentTimetableView() {
             </button>
             <button
               type="button"
-              onClick={() => setDate(getTodayIso())}
+              onClick={() => requestedDate ? setDate("") : void load("")}
               className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               Today
@@ -253,7 +252,7 @@ export function StudentTimetableView() {
           <StudentSkeleton rows={6} />
         </div>
       ) : error ? (
-        <StudentErrorState message={error} onRetry={() => void load(date)} />
+        <StudentErrorState message={error} onRetry={() => void load(requestedDate)} />
       ) : mode === "day" ? (
         <div className="space-y-4">
           {data?.examSchedules && data.examSchedules.length > 0 ? (
@@ -612,7 +611,7 @@ export function StudentTimetableView() {
                             {hw.title}
                           </Link>
                           {hw.dueAt ? (
-                            <p className="text-muted-foreground">Due {formatShortDate(hw.dueAt, locale)}</p>
+                            <p className="text-muted-foreground">Due {formatShortDate(studentSchoolDate(hw.dueAt, data?.timezone), locale)}</p>
                           ) : null}
                         </li>
                       ))}

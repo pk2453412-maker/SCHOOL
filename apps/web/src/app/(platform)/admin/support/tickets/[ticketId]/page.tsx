@@ -7,9 +7,12 @@ import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { SupportTicketAssignmentForm } from "@/features/support/SupportTicketAssignmentForm";
 import { getPlatformSupportTicket, listPlatformSupportAssignees, PlatformSupportError } from "@/server/platform/platform-support.service";
 
-export default async function CompanySupportTicketPage({ params }: { params: Promise<{ ticketId: string }> }) {
+export default async function CompanySupportTicketPage({ params, searchParams }: { searchParams: Promise<{queue?: string}>; params: Promise<{ ticketId: string }> }) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <AccessDeniedState />;
+  const { queue } = await searchParams;
+  const filters = new URLSearchParams(typeof queue === "string" ? queue : "");
+  for (const key of [...filters.keys()]) if (!["status","priority","source","search","page"].includes(key)) filters.delete(key);
   const { ticketId } = await params;
   try {
     const [ticket, reply, resolve, assign, internalNote, escalate] = await Promise.all([
@@ -25,9 +28,13 @@ export default async function CompanySupportTicketPage({ params }: { params: Pro
     const assignments = assign.allowed ? await listPlatformSupportAssignees(actor) : null;
     return (
       <PageContainer className="space-y-5">
-        <Link href="/admin/support/tickets" className="text-sm text-primary hover:underline">Back to support tickets</Link>
+        <Link href={"/admin/support/tickets?" + filters.toString()} className="text-sm text-primary hover:underline">Back to support tickets</Link>
         <PageHeader title={ticket.subject} description={ticket.ticketNumber + " · " + ticket.school.name}
           actions={<Badge>{ticket.priority} · {ticket.status.replaceAll("_", " ")}</Badge>} />
+        {ticket.status === "ESCALATED" && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
+          <h2 className="font-semibold">Escalation reason</h2>
+          <p className="mt-1 break-words">{ticket.statusHistory.find((item) => item.toStatus === "ESCALATED")?.reason || "No reason recorded."}</p>
+        </div>}
         <Card><CardHeader><CardTitle>Request</CardTitle></CardHeader><CardContent className="whitespace-pre-wrap break-words text-sm">{ticket.description}</CardContent></Card>
         <Card><CardHeader><CardTitle>Conversation</CardTitle></CardHeader><CardContent className="space-y-4">
           {ticket.messages.length ? ticket.messages.map((message) => <article className="border-b border-border pb-3" key={message.id}>

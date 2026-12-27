@@ -67,10 +67,10 @@ describe("Student Portal 2.0 role & navigation architecture", () => {
     expect(baseKeys).toContain("notifications");
     expect(baseKeys).toContain("timetable");
     expect(baseKeys).toContain("subjects");
-    expect(baseKeys).toContain("homework");
+    expect(baseKeys).not.toContain("homework");
     expect(baseKeys).toContain("learning");
-    expect(baseKeys).toContain("examinations");
-    expect(baseKeys).toContain("results");
+    expect(baseKeys).not.toContain("examinations");
+    expect(baseKeys).not.toContain("results");
     expect(baseKeys).toContain("attendance");
     expect(baseKeys).toContain("documents");
     expect(baseKeys).toContain("requests");
@@ -84,6 +84,9 @@ describe("Student Portal 2.0 role & navigation architecture", () => {
     expect(baseKeys).not.toContain("hostel");
 
     const fullGroups = resolveStudentNavigationGroups({
+      canViewHomework: true,
+      canViewResults: true,
+      canViewExams: true,
       canViewFees: true,
       hasLibrary: true,
       hasTransport: true,
@@ -91,6 +94,7 @@ describe("Student Portal 2.0 role & navigation architecture", () => {
       hasDocuments: true,
     });
     const fullKeys = fullGroups.flatMap((g) => g.items.map((i) => i.key));
+    expect(fullKeys).toEqual(expect.arrayContaining(["homework", "results", "examinations"]));
     expect(fullKeys).toContain("fees");
     expect(fullKeys).toContain("library");
     expect(fullKeys).toContain("transport");

@@ -1,19 +1,20 @@
 import Link from "next/link";
-import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
+import { getEffectivePlatformPermissions } from "@arclivo/permissions/server";
+import { ArrowUpRight, CalendarCheck, CreditCard, ReceiptText, RotateCcw } from "lucide-react";
+import { billingStatusLabel } from "@/features/platform/billing-filters";
+import { AccessDeniedState, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getPlatformBillingAnalytics, PlatformBillingError } from "@/server/platform/platform-billing.service";
 import { formatBillingAmount } from "@/features/platform/billing-format";
 
 export const dynamic = "force-dynamic";
 
-const billingLinks = [
-  ["Plans", "/admin/billing/plans"],
-  ["Subscriptions", "/admin/subscriptions"],
-  ["Invoices", "/admin/billing/invoices"],
-  ["Payments", "/admin/billing/payments"],
-  ["Payment links", "/admin/billing/payment-links"],
-  ["Refunds", "/admin/billing/refunds"],
-] as const;
+const directories = {
+  subscriptions: { label: "Subscriptions", path: "/admin/subscriptions", permission: "platform.subscriptions.view", icon: CalendarCheck },
+  invoices: { label: "Invoices", path: "/admin/billing/invoices", permission: "platform.billing.invoices.view", icon: ReceiptText },
+  payments: { label: "Payments", path: "/admin/billing/payments", permission: "platform.billing.payments.view", icon: CreditCard },
+  refunds: { label: "Refunds", path: "/admin/billing/refunds", permission: "platform.billing.refunds.request", icon: RotateCcw },
+};
 
 function amountTotals(rows: Array<{ currency: string; amountMinor: string }>) {
   const totals = new Map<string, bigint>();
@@ -49,87 +50,75 @@ export default async function PlatformBillingDashboardPage() {
     .reduce((sum, row) => sum + row.count, 0);
   const recurringRevenue = analytics.recurringRevenue;
 
-  return (
-    <PageContainer className="space-y-5">
-      <PageHeader title="Billing overview" description="Platform subscriptions, invoices, collected payments, and refunds." />
+  const grants = await getEffectivePlatformPermissions(actor);
+  const permissions = new Set(grants.filter((grant) => grant.scopes.includes("PLATFORM")).map((grant) => grant.permissionKey));
+  const summary = [
+    { key: "subscriptions", title: "Active subscriptions", value: String(activeSubscriptions), filter: "ACTIVE" },
+    { key: "invoices", title: "Outstanding balance", value: amountTotals(outstandingInvoices), filter: "outstanding" },
+    { key: "payments", title: "Captured payments", value: amountTotals(capturedPayments), filter: "CAPTURED" },
+    { key: "refunds", title: "Refunds in progress", value: String(pendingRefundCount), filter: "in-progress" },
+  ] as const;
 
-      <section aria-label="Billing summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardHeader><CardTitle>Active subscriptions</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-semibold tabular-nums">{activeSubscriptions}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Collected payments</CardTitle></CardHeader>
-          <CardContent className="space-y-1">
-            {amountTotals(capturedPayments).length === 0 ? <p className="text-2xl font-semibold">—</p> : amountTotals(capturedPayments).map((item) => (
-              <p key={item.currency} className="text-lg font-semibold tabular-nums">{formatBillingAmount(item.currency, item.amount)}</p>
-            ))}
+  return <PageContainer className="space-y-5">
+    <PageHeader title="Billing overview" description="Current subscriptions and all-time billing activity. Amounts are grouped by currency." />
+    <section aria-label="Billing summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {summary.map(({ key, title, value, filter }) => {
+        const { icon: Icon, path, permission } = directories[key];
+        const content = <>
+          <div className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
+            <Icon size={18} className="text-primary" aria-hidden="true" />
+            {permissions.has(permission) && <ArrowUpRight size={16} aria-hidden="true" />}
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">{title}</p>
+          <div className="mt-1 break-words text-xl font-semibold tabular-nums">
+            {typeof value === "string" ? value : value.length ? value.map(({ currency, amount }) =>
+              <p key={currency}>{formatBillingAmount(currency, amount)}</p>) : "—"}
+          </div>
+        </>;
+        return <Card className="min-w-0" key={key}>
+          {permissions.has(permission) ?
+            <Link href={path + (filter ? "?status=" + filter : "")} className="block h-full rounded-xl p-5 hover:bg-muted">{content}</Link>
+            : <div className="p-5">{content}</div>}
+        </Card>;
+      })}
+    </section>
+    <section aria-label="Recurring revenue" className="grid gap-5 rounded-2xl bg-[#0d294b] p-6 text-white sm:grid-cols-2 xl:grid-cols-3">
+      <div className="sm:col-span-2 xl:col-span-1">
+        <h2 className="text-lg font-semibold">Recurring revenue</h2>
+        <p className="mt-2 max-w-xl text-xs leading-5 text-slate-300">{recurringRevenue.definition}</p>
+      </div>
+      {(["mrr", "arr"] as const).map((metric) => <div key={metric} className="min-w-0 border-l border-white/20 pl-5">
+        <h3 className="mb-2 text-sm font-medium text-[#ffda91]">{metric === "mrr" ? "Monthly · MRR" : "Annual · ARR"}</h3>
+        <div className="break-words text-2xl font-semibold tabular-nums">
+          {recurringRevenue[metric].length ? recurringRevenue[metric].map((row) =>
+            <p key={row.currency}>{formatBillingAmount(row.currency, row.amountMinor)}</p>) : "—"}
+        </div>
+      </div>)}
+    </section>
+    <section aria-label="Status breakdown" className="grid gap-4 xl:grid-cols-2">
+      {summary.map(({ key }) => {
+        const { label, path, permission } = directories[key];
+        return <Card key={key} className="min-w-0">
+          <CardHeader><CardTitle>{label} by status</CardTitle></CardHeader>
+          <CardContent className="divide-y divide-border text-sm">
+            {!analytics[key].length && <p className="text-muted-foreground">No {key} yet.</p>}
+            {analytics[key].map((row) => {
+              const status = billingStatusLabel(row.status);
+              const id = row.status + ("currency" in row ? row.currency : "");
+              return <div key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex items-center gap-2">
+                  {permissions.has(permission) ? <Link className="font-medium text-primary hover:underline" href={path + "?status=" + row.status}>{status}</Link> : status}
+                  <span className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums">{row.count}</span>
+                </div>
+                {"currency" in row && <div className="min-w-0 break-words text-right font-medium tabular-nums">
+                  {formatBillingAmount(row.currency, "totalMinor" in row ? row.totalMinor : row.amountMinor)}
+                  {"paidMinor" in row && BigInt(row.paidMinor) > 0n && <p className="text-xs text-muted-foreground">Paid {formatBillingAmount(row.currency, row.paidMinor)}</p>}
+                </div>}
+              </div>;
+            })}
           </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Outstanding invoices</CardTitle></CardHeader>
-          <CardContent className="space-y-1">
-            {amountTotals(outstandingInvoices).length === 0 ? <p className="text-2xl font-semibold">—</p> : amountTotals(outstandingInvoices).map((item) => (
-              <p key={item.currency} className="text-lg font-semibold tabular-nums">{formatBillingAmount(item.currency, item.amount)}</p>
-            ))}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Refunds in progress</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-semibold tabular-nums">{pendingRefundCount}</p></CardContent>
-        </Card>
-      </section>
-
-      <section aria-label="Recurring revenue" className="grid gap-4 sm:grid-cols-2">
-        {(["mrr", "arr"] as const).map((metric) => (
-          <Card key={metric}>
-            <CardHeader><CardTitle>{metric.toUpperCase()}</CardTitle></CardHeader>
-            <CardContent className="space-y-1">
-              {recurringRevenue[metric].length === 0
-                ? <p className="text-2xl font-semibold">—</p>
-                : recurringRevenue[metric].map((item) => (
-                    <p key={item.currency} className="text-lg font-semibold tabular-nums">
-                      {formatBillingAmount(item.currency, item.amountMinor)}
-                    </p>
-                  ))}
-              <p className="text-xs text-muted-foreground">{recurringRevenue.definition}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </section>
-
-      <section aria-label="Billing sections" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {billingLinks.map(([label, href]) => (
-          <Link key={href} href={href} className="rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Open {label}
-          </Link>
-        ))}
-      </section>
-
-      <Card>
-        <CardHeader><CardTitle>Subscription states</CardTitle></CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {analytics.subscriptions.length === 0
-            ? <p className="text-sm text-muted-foreground">No subscriptions.</p>
-            : analytics.subscriptions.map((row) => <Badge key={row.status} variant="secondary">{row.status.replaceAll("_", " ")}: {row.count}</Badge>)}
-        </CardContent>
-      </Card>
-
-      {(["invoices", "payments", "refunds"] as const).map((kind) => (
-        <Card key={kind}>
-          <CardHeader><CardTitle>{kind[0].toUpperCase() + kind.slice(1)} by state</CardTitle></CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {analytics[kind].length === 0
-              ? <p className="text-sm text-muted-foreground">No {kind}.</p>
-              : analytics[kind].map((row) => (
-                  <Badge key={`${row.status}:${row.currency}`} variant="outline">
-                    {row.status.replaceAll("_", " ")} · {row.currency} · {row.count} · {formatBillingAmount(row.currency, "totalMinor" in row ? row.totalMinor : row.amountMinor)}
-                    {"paidMinor" in row && BigInt(row.paidMinor) > 0n ? ` · paid ${formatBillingAmount(row.currency, row.paidMinor)}` : ""}
-                  </Badge>
-                ))}
-          </CardContent>
-        </Card>
-      ))}
-    </PageContainer>
-  );
+        </Card>;
+      })}
+    </section>
+  </PageContainer>;
 }

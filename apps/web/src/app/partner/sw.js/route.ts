@@ -1,6 +1,8 @@
+import { brandIcons } from "@/features/marketing/brand/identity";
+
 const worker = [
   'const SHELL_CACHE = "arclivo-partner-shell-v3";',
-  'const ASSET_CACHE = "arclivo-partner-assets-v3";',
+  'const ASSET_CACHE = "arclivo-partner-assets-v4";',
   'const OFFLINE_URL = "/partner/offline";',
   'self.addEventListener("install", (event) => event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.add(OFFLINE_URL))));',
   'self.addEventListener("activate", (event) => event.waitUntil((async () => {',
@@ -12,7 +14,7 @@ const worker = [
   'self.addEventListener("push", event => {',
   '  const data = event.data?.json() || {};',
   '  const url = data.url === "/partner/demos" ? data.url : "/partner/follow-ups";',
-  '  event.waitUntil(self.registration.showNotification("Arclivo Partner", { body: data.body, tag: data.messageId, data: { url }, icon: "/partner/icons/192.png" }));',
+  `  event.waitUntil(self.registration.showNotification("Arclivo Partner", { body: data.body, tag: data.messageId, data: { url }, icon: "${brandIcons.small}" }));`,
   '});',
   'self.addEventListener("notificationclick", event => {',
   '  event.notification.close();',

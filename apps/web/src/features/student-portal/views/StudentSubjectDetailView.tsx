@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, BookOpen, CheckCircle2, ChevronRight, Mail, User } from "lucide-react";
 import { portalApi } from "@arclivo/api-client";
 import { formatShortDate } from "../student-portal-config";
-import { classifyAssignmentStatus } from "../StudentDashboardWidgets";
+import { classifyAssignmentStatus, studentSchoolDate } from "@arclivo/portal-core";
 import {
   DocumentRow,
   StatusIndicator,
@@ -50,6 +50,7 @@ interface MaterialRow {
 }
 
 interface AssignmentRow {
+  schoolTimezone?: string;
   id: string;
   title: string;
   dueAt?: string | null;
@@ -76,7 +77,7 @@ export function StudentSubjectDetailView({ subjectId }: { subjectId: string }) {
   const [materials, setMaterials] = useState<MaterialRow[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = studentSchoolDate(new Date(), assignments[0]?.schoolTimezone);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -375,7 +376,7 @@ export function StudentSubjectDetailView({ subjectId }: { subjectId: string }) {
                         {hw.title}
                       </Link>
                       <p className="text-xs text-muted-foreground">
-                        {hw.dueAt ? `Due ${formatShortDate(hw.dueAt, locale)}` : "No due date"}
+                        {hw.dueAt ? `Due ${formatShortDate(studentSchoolDate(hw.dueAt, hw.schoolTimezone), locale)}` : "No due date"}
                       </p>
                     </div>
                     <StatusIndicator

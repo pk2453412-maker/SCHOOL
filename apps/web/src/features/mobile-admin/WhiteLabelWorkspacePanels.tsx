@@ -31,7 +31,7 @@ export type FullSchoolAppDetail = {
     schoolCode: string;
     slug: string;
     status: string;
-    domains?: Array<{ id: string; normalizedHostname: string; verificationStatus: string; certificateStatus: string }>;
+    domains?: Array<{ id: string; normalizedHostname: string; verificationStatus: string; lifecycleStatus: string; routingStatus: string; certificateStatus: string }>;
   };
   identifier: { androidPackage: string; pwaStableId: string } | null;
   branding: {

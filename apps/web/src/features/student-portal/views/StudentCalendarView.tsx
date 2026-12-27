@@ -1,5 +1,7 @@
 "use client";
 
+import { studentSchoolDate } from "@arclivo/portal-core";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { portalApi } from "@arclivo/api-client";
@@ -12,6 +14,7 @@ import {
   StudentSection,
   StudentSkeleton,
   StudentTabs,
+  useStudentAccess,
   useStudentT,
 } from "../StudentPrimitives";
 
@@ -41,6 +44,7 @@ function monthHeading(ym: string, locale: string): string {
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 export function StudentCalendarView() {
+  const { canViewHomework, canViewExams } = useStudentAccess();
   const { t, locale } = useStudentT();
   const [items, setItems] = useState<CalendarItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,25 +60,25 @@ export function StudentCalendarView() {
     try {
       const [noticesRes, examsRes, hwRes] = await Promise.all([
         portalApi.get<{
-          events?: Array<{ id: string; title: string; venue?: string | null; startAt: string; category?: string }>;
+          events?: Array<{ id: string; title: string; venue?: string | null; startAt: string; timezone?: string; category?: string }>;
         }>("/api/v1/school/self-service/student/notices", { signal }),
-        portalApi.get<{
+        canViewExams ? portalApi.get<{
           examinations?: Array<{
             id: string;
             name: string;
             schedule: Array<{ id: string; subjectName: string; examDate: string; startMinute: number }>;
           }>;
-        }>("/api/v1/school/self-service/student/examinations", { signal }),
-        portalApi.get<{
-          assignments?: Array<{ id: string; title: string; dueAt?: string | null; subject?: { name: string } | null }>;
-        }>("/api/v1/school/self-service/student/homework", { signal }),
+        }>("/api/v1/school/self-service/student/examinations", { signal }) : { examinations: [] },
+        canViewHomework ? portalApi.get<{
+          assignments?: Array<{ id: string; title: string; dueAt?: string | null; schoolTimezone?: string; subject?: { name: string } | null }>;
+        }>("/api/v1/school/self-service/student/homework", { signal }) : { assignments: [] },
       ]);
 
       const merged: CalendarItem[] = [];
       for (const ev of noticesRes.events ?? []) {
         merged.push({
           id: `ev-${ev.id}`,
-          date: ev.startAt.slice(0, 10),
+          date: studentSchoolDate(ev.startAt, ev.timezone),
           type: "EVENT",
           title: ev.title,
           meta: [ev.category?.replaceAll("_", " "), ev.venue].filter(Boolean).join(" · ") || "School event",
@@ -95,7 +99,7 @@ export function StudentCalendarView() {
         if (!hw.dueAt) continue;
         merged.push({
           id: `hw-${hw.id}`,
-          date: hw.dueAt.slice(0, 10),
+          date: studentSchoolDate(hw.dueAt, hw.schoolTimezone),
           type: "HOMEWORK",
           title: hw.title,
           meta: hw.subject?.name ? `${hw.subject.name} · Homework deadline` : "Homework deadline",
@@ -110,7 +114,7 @@ export function StudentCalendarView() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [canViewHomework, canViewExams]);
 
   useEffect(() => {
     const controller = new AbortController();

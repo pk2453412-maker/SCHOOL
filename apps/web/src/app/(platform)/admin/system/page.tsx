@@ -1,3 +1,4 @@
+import { overallHealth } from "@/features/platform/system-destinations";
 import Link from "next/link";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, PageContainer, PageHeader } from "@arclivo/ui";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
@@ -21,7 +22,7 @@ export default async function PlatformSystemPage() {
   }
   const [health, snapshot] = await Promise.all([getPlatformSystemHealth(actor), getPlatformSystemSnapshot(actor)]);
   const statuses = [...health.services.map((service) => service.status), health.hostMetrics.status, health.workers.status, health.backups.status, health.storageCapacity.status];
-  const overall = statuses.includes("UNAVAILABLE") ? "DEGRADED" : statuses.every((status) => status === "HEALTHY") ? "HEALTHY" : "UNKNOWN";
+  const overall = overallHealth(statuses);
 
   return (
     <PageContainer className="space-y-5">
@@ -29,10 +30,16 @@ export default async function PlatformSystemPage() {
         title="System health"
         description="Read-only checks using the application database pool and Redis PING. Host, worker, and backup collectors are not configured."
       />
-      <p className="text-xs text-muted-foreground">
-        Checked {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(health.checkedAt))}
-      </p>
-      <Card><CardHeader className="flex-row items-center justify-between gap-3"><div><CardTitle>Overall platform health</CardTitle><p className="mt-1 text-sm text-muted-foreground">Missing infrastructure collectors keep overall health in an unknown state.</p></div><Badge variant={badgeVariant(overall)}>{overall}</Badge></CardHeader></Card>
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-950 p-6 text-white">
+        <div>
+          <h2 className="text-lg font-semibold">Overall platform health</h2>
+          <p className="mt-1 text-sm text-slate-300">{overall === "DEGRADED" ? "One or more checks need attention." : overall === "UNKNOWN" ? "Some collectors have not reported a status." : "All checks are healthy."}</p>
+          <p className="mt-3 text-xs text-slate-300">Checked {new Date(health.checkedAt).toISOString().slice(0,19).replace("T"," ")} UTC</p>
+        </div>
+        <div className="flex items-center gap-3"><Badge variant={badgeVariant(overall)}>{overall}</Badge>
+          <a href="/admin/system" className="rounded-lg border border-slate-500 px-3 py-2 text-sm hover:bg-slate-800">Run checks again</a>
+        </div>
+      </section>
       <section className="grid gap-4 md:grid-cols-2">
         {health.services.map((service) => (
           <Card key={service.service}>
@@ -58,22 +65,9 @@ export default async function PlatformSystemPage() {
           { label: "Database size", value: snapshot.database ? `${(Number(snapshot.database.sizeBytes) / 1024 ** 3).toFixed(2)} GB` : "Unavailable", href: "/admin/system/database" },
           { label: "Active connections", value: snapshot.database ? `${snapshot.database.activeConnections} / ${snapshot.database.maxConnections}` : "Unavailable", href: "/admin/system/database" },
           { label: "Logical file usage", value: `${(Number(snapshot.storage.usedBytes) / 1024 ** 3).toFixed(2)} GB`, href: "/admin/system/storage" },
-          { label: "Active schools", value: snapshot.schools.active.toLocaleString(), href: "/admin/schools" },
+          { label: "Active schools", value: snapshot.schools.active.toLocaleString(), href: "/admin/system/database" },
         ].map((metric) => <Link href={metric.href} key={metric.label} className="rounded-lg border bg-card p-4 hover:border-primary/40"><p className="text-xs text-muted-foreground">{metric.label}</p><p className="mt-1 text-xl font-semibold">{metric.value}</p></Link>)}
       </section>
-      <Card>
-        <CardHeader><CardTitle>System & settings center</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["Infrastructure", "/admin/system/servers"], ["Database", "/admin/system/database"], ["Storage", "/admin/system/storage"],
-            ["Backup center", "/admin/system/backups"], ["Restore center", "/admin/system/restore"], ["API monitoring", "/admin/system/api"],
-            ["Errors and incidents", "/admin/system/errors"], ["Background jobs", "/admin/system/jobs"], ["Security center", "/admin/system/security"],
-            ["Audit logs", "/admin/system/audit"], ["Feature management", "/admin/system/features"], ["Integrations", "/admin/system/integrations"],
-            ["Maintenance", "/admin/maintenance"], ["System alerts", "/admin/system/alerts"], ["QA control center", "/admin/qa"],
-            ["Master settings", "/admin/settings/master"],
-          ].map(([label, href]) => <Link key={href} href={href} className="rounded-lg border px-3 py-3 text-sm font-medium hover:bg-muted/60">{label}<span className="ml-2 text-muted-foreground" aria-hidden="true">→</span></Link>)}
-        </CardContent>
-      </Card>
       <section className="grid gap-4 md:grid-cols-2">
         {[
           { title: "Host metrics", details: health.hostMetrics },

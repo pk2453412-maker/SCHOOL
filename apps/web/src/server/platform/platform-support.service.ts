@@ -156,7 +156,7 @@ export async function listPlatformSupportTickets(
       tx.supportTicket.count({ where }),
       tx.supportTicket.findMany({
         where,
-        orderBy: { lastActivityAt: "desc" },
+        orderBy: [{ lastActivityAt: "desc" }, { id: "desc" }],
         skip: parsed.data.page * parsed.data.pageSize,
         take: parsed.data.pageSize,
         include: {
@@ -569,10 +569,11 @@ export async function escalatePlatformSupportTicket(
       throw new PlatformSupportError("This ticket cannot be escalated.", 409, "CONFLICT");
     }
     const now = new Date();
-    await tx.supportTicket.update({
-      where: { id: ticket.id },
+    const changed = await tx.supportTicket.updateMany({
+      where: { id: ticket.id, status: ticket.status, lastActivityAt: ticket.lastActivityAt },
       data: { status: "ESCALATED", lastActivityAt: now },
     });
+    if (!changed.count) throw new PlatformSupportError("Ticket changed. Refresh before escalating.", 409, "CONFLICT");
     await tx.ticketStatusHistory.create({
       data: {
         id: randomUUID(),

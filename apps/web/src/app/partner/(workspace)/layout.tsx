@@ -1,4 +1,6 @@
 import "@/features/sales/partner.css";
+import "@/features/sales/partner-sales.css";
+import "@/features/sales/partner-account.css";
 import { DraftSync } from "@/features/sales/PartnerLeadEntry";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";

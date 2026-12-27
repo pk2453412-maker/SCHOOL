@@ -1,3 +1,5 @@
+import { BillingDirectory } from "@/features/platform/billing-directory";
+import { billingStatuses } from "@/features/platform/billing-filters";
 import { CompanyRefundForm } from "@/features/platform/company-refund-form";
 import { CompanyRecordAction } from "@/features/platform/company-workflow-form";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
@@ -14,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function PlatformPaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[]; record?: string; schoolId?: string; status?: string }>;
+  searchParams: Promise<{ page?: string | string[]; record?: string; schoolId?: string; q?: string; status?: string }>;
 }) {
   const actor = await getVerifiedPlatformActor();
   if (!actor) return <AccessDeniedState />;
@@ -22,9 +24,10 @@ export default async function PlatformPaymentsPage({
   const page = parseBillingPage(query.page);
   const record = z.uuid().safeParse(query.record);
   const schoolId = z.uuid().safeParse(query.schoolId);
-  const statuses = ["pending"];
+  const statuses: readonly string[] = billingStatuses.payments;
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
   const status = typeof query.status === "string" && statuses.includes(query.status) ? query.status : undefined;
-  const filters = { ...(record.success && { record: record.data }), ...(schoolId.success && { schoolId: schoolId.data }), ...(status && { status }) };
+  const filters = { ...(q && { q }), ...(record.success && { record: record.data }), ...(schoolId.success && { schoolId: schoolId.data }), ...(status && { status }) };
   const filterQuery = new URLSearchParams(filters).toString();
   const canCreate = await authorizePlatformPermission({ actor, permission: "platform.billing.payments.record" });
   const [canApprove, canRefund] = await Promise.all([
@@ -39,17 +42,17 @@ export default async function PlatformPaymentsPage({
   return (
     <PageContainer className="space-y-5">
       <PageHeader actions={canCreate.allowed ? <Button asChild><Link href="/admin/billing/workflows/payment">Record manual payment</Link></Button> : undefined} title="Payments" description="Captured payments and manual payments awaiting independent verification." />
-      {filterQuery && <Link href="/admin/billing/payments" className="text-sm text-primary hover:underline">Clear filters</Link>}
-      {result.items.length === 0 ? <EmptyState title="No payments" description="No payment records exist yet." /> : (
+      <BillingDirectory kind="payments" filters={filters} total={result.total} page={page} pageSize={pageSize} />
+      {result.items.length === 0 ? <EmptyState title={page ? "No results on this page" : filterQuery ? "No matching payments" : "No payments"} description={page || filterQuery ? "Try another search or clear the filters." : "No payment records exist yet."} /> : (
         <div className="space-y-3">
           {result.items.map((payment) => {
             const metadata = payment.metadata;
             const invoiceId = metadata && typeof metadata === "object" && !Array.isArray(metadata) && typeof metadata.invoiceId === "string" ? metadata.invoiceId : null;
             const reconciliationRequired = metadata && typeof metadata === "object" && !Array.isArray(metadata) && metadata.reconciliationRequired === true;
             return (
-            <Card key={payment.id}>
+            <Card className="billing-record" key={payment.id}>
               <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-                <div className="min-w-56 space-y-1">
+                <div className="min-w-0 flex-[1_1_15rem] space-y-1 break-words">
                   <p className="font-medium">{payment.school.name} · {payment.school.schoolCode}</p>
                   <p className="text-sm text-muted-foreground">
                     {payment.provider} · {payment.method.replaceAll("_", " ")} · {formatBillingDate(payment.capturedAt ?? payment.createdAt)}
@@ -73,7 +76,7 @@ export default async function PlatformPaymentsPage({
                 {payment.capturedAt && !payment.reversedAt && ["CAPTURED", "REFUNDED"].includes(payment.status) &&
                   <Link prefetch={false} className="text-sm text-primary hover:underline"
                     href={"/api/platform/billing/payments/" + payment.id + "/receipt"}>Download receipt</Link>}
-                {canRefund.allowed && payment.status === "CAPTURED" && <CompanyRefundForm paymentId={payment.id} currency={payment.currency} />}
+                {canRefund.allowed && payment.status === "CAPTURED" && payment.capturedAt && !payment.reversedAt && <CompanyRefundForm paymentId={payment.id} currency={payment.currency} available={payment.refundableMinor} />}
               </CardContent>
             </Card>
           ); })}

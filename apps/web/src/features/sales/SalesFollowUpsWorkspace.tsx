@@ -252,7 +252,7 @@ export function SalesFollowUpsWorkspace() {
     return (
       <div className="space-y-3">
         {items.map((task) => (
-          <Card key={task.id}>
+          <Card key={task.id} className="sales-task" data-priority={task.priority}>
             <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -327,12 +327,12 @@ export function SalesFollowUpsWorkspace() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="sales-list sales-followups space-y-5">
       {error ? <SalesErrorBanner error={error} onRetry={() => void load()} /> : null}
       {feedback ? <InlineAlert variant="success">{feedback}</InlineAlert> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="sales-totals flex flex-wrap items-center gap-2">
           <Badge variant={counts.overdue > 0 ? "destructive" : "secondary"}>
             Overdue: {counts.overdue}
           </Badge>
@@ -349,7 +349,7 @@ export function SalesFollowUpsWorkspace() {
       </div>
 
       <Card>
-        <CardContent className="grid gap-3 pt-5 sm:grid-cols-3">
+        <CardContent className="sales-filters grid gap-3 pt-5 sm:grid-cols-3">
           <div className="space-y-1">
             <Label htmlFor="fu-search" className="text-xs">Search</Label>
             <Input

@@ -1,6 +1,7 @@
 import "server-only";
 import {
   isStudentInAssignmentAudience,
+  studentAssignmentDeadline,
   validateAssignmentLifecycleTransition,
 } from "@arclivo/lms/assignments";
 import { canTransitionAssignmentStatus } from "@arclivo/lms/policies";
@@ -40,7 +41,8 @@ import {
   rubricInputSchema,
   submitAssignmentSchema,
 } from "@arclivo/lms/schemas";
-import { buildSubmissionRevision } from "@arclivo/lms/submissions";
+import { requiresDigitalSubmission } from "@arclivo/lms/homework";
+import { buildSubmissionRevision, SubmissionValidationError } from "@arclivo/lms/submissions";
 import { nextTenantNumber } from "@arclivo/database/numbering";
 import { z } from "zod";
 import { enqueueCommunicationOutboxEventInTx } from "@/server/communication/outbox-writer";
@@ -57,7 +59,7 @@ import {
 
 export async function listAssignments(
   filters?: { assignmentType?: string; isDailyHomework?: boolean },
-  options?: { forcePersonalAccess?: "STUDENT" | "GUARDIAN"; selectedStudentId?: string },
+  options?: { forcePersonalAccess?: "STUDENT" | "GUARDIAN"; selectedStudentId?: string; includeOwnResponse?: boolean },
 ) {
   const parsedSelectedStudentId =
     options?.selectedStudentId === undefined
@@ -177,10 +179,12 @@ export async function listAssignments(
         );
         if (!eligibleEnrollments.length) return [];
 
+        const includeResponse = scope.accessMode === "SELF_STUDENT" && options?.includeOwnResponse === true;
         const rows = await tx.assignment.findMany({
           where: {
             schoolId: scope.schoolId,
             status: "PUBLISHED",
+            AND: [{ OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }] }],
             ...(filters?.assignmentType
               ? { assignmentType: filters.assignmentType as "HOMEWORK" }
               : {}),
@@ -194,15 +198,22 @@ export async function listAssignments(
             })),
           },
           include: {
+            school: { select: { defaultTimezone: true } },
             subject: { select: { id: true, name: true, code: true } },
             academicClass: { select: { id: true, name: true } },
+            attachments: includeResponse && { select: { id: true, label: true, fileAssetId: true } },
             audiences: {
-              select: { audienceType: true, targetId: true, studentIdsJson: true },
+              select: { audienceType: true, targetId: true, studentIdsJson: true, extendedDueAt: true },
             },
             submissions: {
               where: { studentId: { in: studentIds } },
               include: {
                 student: { select: { preferredDisplayName: true } },
+                revisions: includeResponse && {
+                  orderBy: { revisionNumber: "desc" },
+                  take: 1,
+                  select: { attachmentIds: true },
+                },
                 grade: true,
                 feedbacks: { where: { isPublished: true }, orderBy: { createdAt: "desc" } },
               },
@@ -240,6 +251,9 @@ export async function listAssignments(
             }),
           );
           if (!authorizedAudienceStudentIds.length) return [];
+          const dueAt = scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
+            ? studentAssignmentDeadline(assignment, scope.selfStudentId)
+            : assignment.dueAt;
 
           return [
             {
@@ -249,7 +263,16 @@ export async function listAssignments(
               assignmentType: assignment.assignmentType,
               isDailyHomework: assignment.isDailyHomework,
               submissionMode: assignment.submissionMode,
-              dueAt: assignment.dueAt,
+              ...(scope.accessMode === "SELF_STUDENT"
+                ? {
+                    schoolTimezone: assignment.school.defaultTimezone,
+                    ...(includeResponse ? { attachments: assignment.attachments ?? [] } : {}),
+                    gracePeriodMinutes: assignment.gracePeriodMinutes,
+                    canSubmit: scope.permissions.has("school.lms.assignments.submit") ||
+                      scope.scopedPermissions.has("school.lms.assignments.submit"),
+                  }
+                : {}),
+              dueAt,
               availableFrom: assignment.availableFrom,
               maxMarks: assignment.maxMarks,
               allowLateSubmission: assignment.allowLateSubmission,
@@ -262,6 +285,17 @@ export async function listAssignments(
                   id: submission.id,
                   status: submission.status,
                   submittedAt: submission.submittedAt,
+                  ...(includeResponse && submission.studentId === scope.selfStudentId
+                    ? {
+                        updatedAt: submission.updatedAt,
+                        revisionNumber: submission.revisionNumber,
+                        textResponse: submission.textResponse,
+                        externalRefUrl: submission.externalRefUrl,
+                        attachments: z.array(z.string().uuid())
+                          .safeParse(submission.revisions?.[0]?.attachmentIds).data
+                          ?.map((fileAssetId) => ({ fileAssetId })) ?? [],
+                      }
+                    : {}),
                   ...(scope.accessMode === "LINKED_GUARDIAN"
                     ? { student: submission.student }
                     : {}),
@@ -442,8 +476,8 @@ export async function listAssignments(
   );
 }
 
-export function listOwnStudentAssignments() {
-  return listAssignments(undefined, { forcePersonalAccess: "STUDENT" });
+export function listOwnStudentAssignments(includeOwnResponse = false) {
+  return listAssignments(undefined, { forcePersonalAccess: "STUDENT", includeOwnResponse });
 }
 
 export function listVerifiedGuardianAssignments(studentId?: string) {
@@ -758,7 +792,7 @@ export async function submitStudentAssignment(assignmentId: string, rawInput: un
       const assignment = await tx.assignment.findFirst({
         where: { id: assignmentId, schoolId: scope.schoolId },
         include: {
-          audiences: { select: { audienceType: true, targetId: true, studentIdsJson: true } },
+          audiences: { select: { audienceType: true, targetId: true, studentIdsJson: true, extendedDueAt: true } },
         },
       });
       if (
@@ -839,6 +873,10 @@ export async function submitStudentAssignment(assignmentId: string, rawInput: un
           "ASSIGNMENT_NOT_AVAILABLE",
         );
 
+      if (!requiresDigitalSubmission(assignment.submissionMode)) {
+        throw new LmsServiceError("This assignment does not accept online submissions.", 409, "SUBMISSION_OFFLINE");
+      }
+
       // Idempotent duplicate protection
       const existingByIdem = await tx.assignmentSubmission.findFirst({
         where: { schoolId: scope.schoolId, idempotencyKey: input.submissionIdempotencyKey },
@@ -864,19 +902,27 @@ export async function submitStudentAssignment(assignmentId: string, rawInput: un
         },
       });
 
-      const built = buildSubmissionRevision({
-        action: input.action,
-        previousRevisionNumber: currentSub?.revisionNumber ?? 0,
-        currentStatus: currentSub?.status ?? "NOT_STARTED",
-        responseText: input.responseText,
-        externalRefUrl: input.externalRefUrl,
-        attachmentAssetIds: input.attachmentAssetIds,
-        now: new Date(),
-        dueAt: assignment.dueAt,
-        gracePeriodMinutes: assignment.gracePeriodMinutes,
-        allowLateSubmission: assignment.allowLateSubmission,
-        allowResubmission: assignment.allowResubmission,
-      });
+      let built: ReturnType<typeof buildSubmissionRevision>;
+      try {
+        built = buildSubmissionRevision({
+          action: input.action,
+          previousRevisionNumber: currentSub?.revisionNumber ?? 0,
+          currentStatus: currentSub?.status ?? "NOT_STARTED",
+          responseText: input.responseText,
+          externalRefUrl: input.externalRefUrl,
+          attachmentAssetIds: input.attachmentAssetIds,
+          now: new Date(),
+          dueAt: studentAssignmentDeadline(assignment, scope.selfStudentId),
+          gracePeriodMinutes: assignment.gracePeriodMinutes,
+          allowLateSubmission: assignment.allowLateSubmission,
+          allowResubmission: assignment.allowResubmission,
+        });
+      } catch (error) {
+        if (error instanceof SubmissionValidationError) {
+          throw new LmsServiceError(error.message, 422, "INVALID_SUBMISSION");
+        }
+        throw error;
+      }
 
       const submission = currentSub
         ? await tx.assignmentSubmission.update({

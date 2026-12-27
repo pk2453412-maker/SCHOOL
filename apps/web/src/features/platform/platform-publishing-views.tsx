@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, InlineAlert, PageContainer, PageHeader } from "@arclivo/ui";
+import { AccessDeniedState, Badge, InlineAlert, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { listPlatformPublishingControlCenter } from "@/server/publishing/publication.service";
 import { WebsitePublishingError } from "@/server/publishing/publishing-auth";
@@ -85,130 +85,54 @@ export async function PlatformWebsitePublishingView({
   return render;
 }
 
-export async function PlatformGlobalPublishingCenterView({
-  section,
-}: {
-  section: "queue" | "history" | "scheduled" | "seo-issues";
+const sections = {
+  queue: ["Approvals", "publication-queue", "publishing", "Review release", "Oldest pending requests first"],
+  scheduled: ["Schedule", "scheduled-publications", "publishing", "View publishing", "Upcoming releases first, followed by past runs"],
+  history: ["History", "publication-history", "versions", "View versions", "Publication and rollback events, newest first"],
+  "seo-issues": ["SEO findings", "seo-issues", "seo", "Review SEO", "Latest audit for each website, blocking issues first"],
+} as const;
+
+export async function PlatformGlobalPublishingCenterView({section, searchParams}: {
+  section: keyof typeof sections; searchParams: Promise<{ page?: string }>;
 }) {
   const actor = await getVerifiedPlatformActor();
-  if (!actor) {
-    return (
-      <PageContainer>
-        <AccessDeniedState />
-      </PageContainer>
-    );
+  if (!actor) return <AccessDeniedState />;
+  const requested = Number((await searchParams).page);
+  const page = Number.isSafeInteger(requested) && requested > 0 && requested <= 100000 ? requested : 1;
+  const [title, path, destination, action, description] = sections[section];
+  const href = "/admin/websites/" + path + "?page=";
+  let rows;
+  try {
+    rows = await listPlatformPublishingControlCenter(section, page);
+  } catch (error) {
+    if (error instanceof WebsitePublishingError && error.status === 403) return <AccessDeniedState />;
+    console.error("Publishing query failed", error);
   }
-
-  const render = await (async () => {
-    try {
-      const data = await listPlatformPublishingControlCenter();
-      const titles: Record<typeof section, string> = {
-        queue: "Platform Publication Approval Queue",
-        history: "Platform Publication & Rollback History",
-        scheduled: "Scheduled School Website Publications",
-        "seo-issues": "Cross-School SEO Audit Findings",
-      };
-
-      return (
-        <PageContainer className="space-y-6">
-          <PageHeader
-            eyebrow="Super Admin Publishing Control Center"
-            title={titles[section]}
-            description="Monitor school releases awaiting approval, scheduled jobs, historical releases, and SEO readiness."
-            actions={
-              <Link href="/admin/websites" className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">
-                All Websites ({data.websites.length})
-              </Link>
-            }
-          />
-
-          {section === "queue" ? (
-            <Card>
-              <CardHeader><CardTitle>Pending Release Approvals ({data.queueApprovals.length})</CardTitle></CardHeader>
-              <CardContent className="text-xs space-y-2">
-                {data.queueApprovals.length === 0 ? (
-                  <p className="text-muted-foreground">No pending website release approvals.</p>
-                ) : (
-                  data.queueApprovals.map((item) => (
-                    <div key={String(item.id)} className="flex items-center justify-between border-b border-border/50 py-2">
-                      <span><strong>{String(item.school_name)}</strong> · Release v{String(item.release_version)}</span>
-                      <Link href={`/admin/websites/${String(item.website_id)}/publishing`} className="rounded border border-border px-2.5 py-1 hover:bg-muted">
-                        Inspect &amp; Decide
-                      </Link>
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {section === "history" ? (
-            <Card>
-              <CardHeader><CardTitle>Recent Publication Lifecycle Events ({data.recentEvents.length})</CardTitle></CardHeader>
-              <CardContent className="text-xs space-y-2">
-                {data.recentEvents.map((ev) => (
-                  <div key={String(ev.id)} className="flex items-center justify-between border-b border-border/50 py-2">
-                    <div>
-                      <p className="font-semibold">{String(ev.school_name)} — {String(ev.event_type)}</p>
-                      {ev.reason ? <p className="text-muted-foreground">{String(ev.reason)}</p> : null}
-                    </div>
-                    <Link href={`/admin/websites/${String(ev.website_id)}/versions`} className="underline text-primary">
-                      Versions
-                    </Link>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {section === "scheduled" ? (
-            <Card>
-              <CardHeader><CardTitle>Scheduled Releases ({data.schedules.length})</CardTitle></CardHeader>
-              <CardContent className="text-xs space-y-2">
-                {data.schedules.map((sc) => (
-                  <div key={String(sc.id)} className="flex items-center justify-between border-b border-border/50 py-2">
-                    <span>{String(sc.school_name)} · Release v{String(sc.release_version)} ({String(sc.timezone)})</span>
-                    <Badge variant="outline">{String(sc.status)}</Badge>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {section === "seo-issues" ? (
-            <Card>
-              <CardHeader><CardTitle>Websites with SEO Audit Findings ({data.seoAuditIssues.length})</CardTitle></CardHeader>
-              <CardContent className="text-xs space-y-2">
-                {data.seoAuditIssues.map((au) => (
-                  <div key={String(au.id)} className="flex items-center justify-between border-b border-border/50 py-2">
-                    <span>{String(au.school_name)} — Score {String(au.score)}/100 ({String(au.blocking_errors)} blocking, {String(au.warnings_count)} warnings)</span>
-                    <Link href={`/admin/websites/${String(au.website_id)}/seo`} className="underline text-primary">
-                      Inspect SEO
-                    </Link>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-        </PageContainer>
-      );
-    } catch (error) {
-      if (error instanceof WebsitePublishingError && error.status === 403) {
-        return (
-          <PageContainer>
-            <AccessDeniedState />
-          </PageContainer>
-        );
-      }
-      console.error("Platform publishing control center failed:", error);
-      return (
-        <PageContainer>
-          <InlineAlert variant="error" title="Control center unavailable">
-            {error instanceof Error ? error.message : "Failed to load global publishing view."}
-          </InlineAlert>
-        </PageContainer>
-      );
-    }
-  })();
-  return render;
+  return <PageContainer className="space-y-5">
+    <PageHeader eyebrow="Website publishing" title={title} description={description}
+      actions={<Link href="/admin/websites" className="text-sm text-primary hover:underline">All websites →</Link>} />
+    <nav aria-label="Publishing" className="flex flex-wrap gap-2 rounded-xl border bg-card p-2">
+      {Object.entries(sections).map(([key,[label,route]]) => <Link key={key} href={"/admin/websites/" + route}
+        aria-current={section === key ? "page" : undefined}
+        className="rounded-lg px-4 py-2 text-sm font-medium hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground">{label}</Link>)}
+    </nav>
+    {!rows ? <InlineAlert variant="error">Unable to load this list. <a href={href + page} className="underline">Try again</a></InlineAlert> :
+      <div className="divide-y rounded-xl border bg-card">
+        {!rows.length && <p className="p-8 text-center text-sm text-muted-foreground">{page > 1 ? "No more records." : "Nothing to show in this queue."}</p>}
+        {rows.slice(0,25).map(row => <article key={row.id} className="flex flex-wrap items-center gap-4 p-4 text-sm">
+          <div className="min-w-0 flex-auto basis-56 break-words">
+            <h2 className="font-semibold">{row.school}</h2>
+            <p className="my-1 text-muted-foreground">{row.detail}</p>
+            <time className="text-xs text-muted-foreground" dateTime={row.at.toISOString()}>{row.at.toISOString().slice(0,16).replace("T"," ")} UTC</time>
+          </div>
+          <Badge variant={/FAIL|BLOCK|REJECT/.test(row.status) ? "destructive" : "secondary"}>{row.status.replaceAll("_"," ")}</Badge>
+          <Link href={"/admin/websites/" + row.websiteId + "/" + destination} className="rounded-lg border px-3 py-2 font-medium text-primary hover:bg-muted">{action}</Link>
+        </article>)}
+      </div>}
+    {rows && (page > 1 || rows.length > 25) && <nav aria-label="Publication pages" className="flex gap-4 text-sm">
+      <span className="mr-auto">Page {page}</span>
+      {page > 1 && <Link href={href + (page-1)}>Previous</Link>}
+      {rows.length > 25 && page < 100000 && <Link href={href + (page+1)}>Next</Link>}
+    </nav>}
+  </PageContainer>;
 }

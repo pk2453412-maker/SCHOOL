@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scopedStudentKey, studentKeys } from "@/features/student/student-queries";
 import type { MobileBootstrapPayload } from "@arclivo/api-client";
 import { isRouteAuthorizedForSession } from "@/navigation/route-policy";
 import { parseAndValidateDeepLink } from "@/security/deep-link";
@@ -82,6 +83,30 @@ function studentSession(extraPerms: string[] = [], extraFeatures: string[] = [])
 }
 
 describe("Phase 4 Student security boundaries, safeguarding, and session teardown", () => {
+  it("keeps cached school data separate when the school, account, linked student or login changes", () => {
+    for (const key of [studentKeys.homework(), studentKeys.timetable(), studentKeys.results(), studentKeys.dashboard()]) {
+      const original = scopedStudentKey(key, "school", "user", "student", 1);
+      expect(original.slice(0, key.length)).toEqual(key);
+      expect(original).not.toEqual(scopedStudentKey(key, "other", "user", "student", 1));
+      expect(original).not.toEqual(scopedStudentKey(key, "school", "other", "student", 1));
+      expect(original).not.toEqual(scopedStudentKey(key, "school", "user", "other", 1));
+      expect(original).not.toEqual(scopedStudentKey(key, "school", "user", "student", 2));
+    }
+  });
+
+  it("applies student permissions to tabs and direct links, including nested assignments", () => {
+    const limited = studentSession();
+    limited.capabilities.permissions = ["attendance.view"];
+    for (const route of ["homework", "homework/assignment", "results", "examinations/exam"]) {
+      expect(isRouteAuthorizedForSession(`/(student)/${route}`, limited, "STUDENT")).toBe(false);
+    }
+    expect(isRouteAuthorizedForSession("/(student)/calendar", limited, "STUDENT")).toBe(true);
+    limited.capabilities.scopedPermissions = ["homework.view"];
+    expect(isRouteAuthorizedForSession("/(student)/homework/assignment", limited, "STUDENT")).toBe(true);
+    limited.capabilities.enabledFeatures = ["attendance"];
+    expect(isRouteAuthorizedForSession("/(student)/homework/assignment", limited, "STUDENT")).toBe(false);
+  });
+
   it("enforces strict Student route authorization across every non-student role group", () => {
     const boot = studentSession();
 

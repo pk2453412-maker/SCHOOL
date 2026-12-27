@@ -20,7 +20,7 @@ export async function listSalesPartnerDirectory(actor: VerifiedPlatformActor, ra
       attributed_schools: bigint; total_count: bigint;
     }>>`SELECT p.user_id, p.partner_id, u.display_name, u.email, u.phone, p.state, p.district, p.city, p.status,
       EXISTS (SELECT 1 FROM platform_memberships m JOIN platform_role_assignments a ON a.membership_id = m.id
-        JOIN roles r ON r.id = a.role_id WHERE m.user_id = p.user_id AND m.status = 'ACTIVE'
+        JOIN roles r ON r.id = a.role_id WHERE u.status = 'ACTIVE' AND m.user_id = p.user_id AND m.status = 'ACTIVE'
         AND a.status = 'ACTIVE' AND a.starts_at <= CURRENT_TIMESTAMP AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)
         AND r.context = 'PLATFORM' AND r.key = 'SALES_EXECUTIVE' AND r.is_system AND r.is_active AND r.archived_at IS NULL) AS role_active,
       public.sales_partner_attributed_school_count(p.user_id) AS attributed_schools,

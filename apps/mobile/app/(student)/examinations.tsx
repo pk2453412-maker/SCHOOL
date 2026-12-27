@@ -1,3 +1,4 @@
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -27,6 +28,7 @@ import { formatMinutesAsClock } from "@/features/student/student-widgets";
 type ExamBucket = "ALL" | "UPCOMING" | "ACTIVE" | "COMPLETED";
 
 export default function StudentExaminationsScreen() {
+  const { canViewOwnResults } = useMobileCapabilities();
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const { t, formatDate } = useAppLocale();
@@ -175,7 +177,7 @@ export default function StudentExaminationsScreen() {
             </View>
           ) : null}
 
-          <View style={{ gap: spacing.sm }}>
+          {canViewOwnResults && <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Quick links")} />
             <SurfaceGroup>
               <ListRow
@@ -186,7 +188,7 @@ export default function StudentExaminationsScreen() {
                 onPress={() => router.push("/(student)/results")}
               />
             </SurfaceGroup>
-          </View>
+          </View>}
         </View>
       )}
     </AppScreen>

@@ -164,25 +164,26 @@ export async function updatePlatformMaintenanceScheduleStatus(actor: VerifiedPla
   });
 }
 
-export async function listOperationalAlerts(actor: VerifiedPlatformActor) {
+export async function listOperationalAlerts(actor: VerifiedPlatformActor, status?: "OPEN" | "ACKNOWLEDGED" | "RESOLVED") {
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.operations.manage_alerts");
-    return tx.operationalAlert.findMany({ orderBy: [{ status: "asc" }, { lastSeenAt: "desc" }], take: 100 });
+    return tx.operationalAlert.findMany({ where: status ? { status } : {}, orderBy: [{ lastSeenAt: "desc" }, {id:"desc"}], take: 100 });
   });
 }
 
 export async function listVerifiedOperationsHealth(actor: VerifiedPlatformActor) {
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.operations.view");
-    const [database, redis, alerts, recentHealth] = await Promise.all([
-      tx.$queryRaw<{ latency_ms: number }[]>`SELECT 1 AS latency_ms`,
-      Promise.resolve(null),
+    const started = performance.now();
+    await tx.$queryRaw`SELECT 1`;
+    const latencyMs = Math.round((performance.now() - started) * 10) / 10;
+    const [alerts, recentHealth] = await Promise.all([
       tx.operationalAlert.count({ where: { status: { in: ["OPEN", "ACKNOWLEDGED"] } } }),
       tx.serviceHealthSnapshot.findMany({ orderBy: { measuredAt: "desc" }, take: 100 }),
     ]);
     return {
-      database: { state: "MEASURED", latencyMs: null, source: "PostgreSQL" },
-      redis: redis === null ? { state: "UNKNOWN", source: "Redis" } : redis,
+      database: { state: "MEASURED", latencyMs, source: "PostgreSQL" },
+      redis: { state: "UNKNOWN", source: "Redis" },
       activeAlerts: alerts,
       recentSnapshots: recentHealth,
     };

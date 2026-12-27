@@ -1,3 +1,5 @@
+import type { StudentReportCard, StudentResultItem } from "@arclivo/portal-core";
+
 export interface StudentAcademicSessionItem {
   id: string;
   name: string;
@@ -134,6 +136,7 @@ export type StudentScheduleState =
   | "NO_CLASSES";
 
 export interface StudentHomeworkSubmission {
+  updatedAt?: string;
   id: string;
   status: string;
   textResponse?: string | null;
@@ -169,6 +172,9 @@ export interface StudentHomeworkSubmission {
 }
 
 export interface StudentHomeworkItem {
+  gracePeriodMinutes?: number;
+  schoolTimezone?: string;
+  canSubmit?: boolean;
   id: string;
   title: string;
   instructions: string;
@@ -223,40 +229,7 @@ export interface StudentEventItem {
   featured: boolean;
 }
 
-export interface StudentResultItem {
-  id: string;
-  examinationId: string;
-  obtainedMarksTotal: number | string;
-  maxMarksTotal: number | string;
-  percentage: number | string;
-  overallGrade: string | null;
-  gpa?: number | null;
-  status: string;
-  rankInClass?: number | null;
-  rankInSection?: number | null;
-  examination: {
-    id: string;
-    code: string;
-    name: string;
-    status: string;
-    termName?: string | null;
-    examTypeName?: string | null;
-    startDate?: string;
-    rankingEnabled?: boolean;
-  };
-  academicClass: { id: string; name: string };
-  remarks?: Array<{ id: string; role: string; text: string }>;
-  subjectResults: Array<{
-    id: string;
-    subject: { id: string; code: string; name: string; colorHex?: string };
-    obtainedMarks: number | string;
-    maxMarks: number | string;
-    percentage?: number | string;
-    grade: string | null;
-    status?: string;
-    remark?: string | null;
-  }>;
-}
+export type { StudentResultItem } from "@arclivo/portal-core";
 
 export interface StudentDashboardData {
   profile: StudentExtendedProfile;
@@ -271,6 +244,7 @@ export interface StudentDashboardData {
   todayExamSchedules: StudentExamSlotOnDay[];
   pendingHomeworkCount: number;
   pendingHomework: StudentHomeworkItem[];
+  upcomingExaminationsCount?: number;
   upcomingExaminations: Array<{
     id: string;
     title: string;
@@ -582,13 +556,7 @@ export interface StudentResultsResponse {
   isArchivedSession: boolean;
   availableSessions: StudentAcademicSessionItem[];
   results: StudentResultItem[];
-  reportCards: Array<{
-    id: string;
-    issuedAt: string;
-    examination: { id: string; name: string; code: string; startDate: string };
-    resultVersion: { isPublished: boolean };
-    pdfUrl: string;
-  }>;
+  reportCards: StudentReportCard[];
 }
 
 export interface StudentIdCardAndCertsResponse {

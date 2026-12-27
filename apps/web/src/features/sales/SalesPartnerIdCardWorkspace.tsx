@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { brandAssets } from "../marketing/brand/identity";
 import { startTransition, useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageSkeleton } from "@arclivo/ui";
@@ -36,7 +37,10 @@ export function SalesPartnerIdCardWorkspace() {
   return <div className="space-y-4">
     <SalesErrorBanner error={error} />
     {profile && <Card className="max-w-xl overflow-hidden">
-      <div className="bg-[#0f172a] px-5 py-4 text-white"><p className="text-lg font-bold tracking-wide">ARCLIVO</p><p className="text-xs tracking-wide text-slate-300">SALES PARTNER IDENTIFICATION</p></div>
+      <div className="flex items-center justify-between gap-3 bg-[#0f172a] px-5 py-4 text-white">
+        <div><p className="text-lg font-bold tracking-wide">ARCLIVO</p><p className="text-xs tracking-wide text-slate-300">SALES PARTNER IDENTIFICATION</p></div>
+        <Image src={brandAssets.darkSymbol} alt="" width={48} height={48} className="shrink-0" unoptimized />
+      </div>
       <CardHeader className="pb-2"><div className="flex items-start justify-between gap-3"><div><CardTitle>{profile.displayName}</CardTitle><p className="mt-1 text-sm text-muted-foreground">Sales Partner · {profile.partnerId}</p></div><Badge variant={verification === "VALID" ? "success" : "warning"}>{verification ?? "Checking"}</Badge></div></CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm">Territory: {[profile.city, profile.workingArea, profile.state].filter(Boolean).join(", ") || "Not assigned"}</p>

@@ -1,3 +1,4 @@
+import { billingStatuses } from "@/features/platform/billing-filters";
 import "server-only";
 import { billingDocumentParties, renderIssuedInvoice } from "@/server/billing/invoice-document";
 import { randomUUID } from "node:crypto";
@@ -623,7 +624,7 @@ export async function recordPlatformManualPayment(
   actor: VerifiedPlatformActor,
   input: unknown,
 ) {
-  const parsed = parse(manualPaymentInputSchema, input, "The manual payment is invalid.");
+  const parsed = parse(manualPaymentInputSchema.extend({ submissionId: z.uuidv4().optional() }), input, "The manual payment is invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.payments.record");
     const lockedInvoices = await tx.$queryRaw<Array<{ id: string }>>`
@@ -646,7 +647,16 @@ export async function recordPlatformManualPayment(
     const outstanding = BigInt(invoice.totalMinor) - BigInt(invoice.paidMinor);
     if (amount <= 0n || amount > outstanding) throw new PlatformBillingError("Payment amount exceeds the outstanding invoice balance.", 409, "CONFLICT");
 
-    const paymentId = randomUUID();
+    // A retry of the same form uses the same ID. The invoice lock serializes concurrent submissions.
+    const paymentId = parsed.submissionId ?? randomUUID();
+    if (parsed.submissionId && await tx.billingPayment.findUnique({ where: { id: paymentId }, select: { id: true } })) {
+      throw new PlatformBillingError("Payment already recorded. Check the payments list before submitting again.", 409, "CONFLICT");
+    }
+    if (parsed.transactionRef && await tx.manualPayment.findFirst({
+      where: { schoolId: parsed.schoolId, transactionRef: parsed.transactionRef }, select: { id: true },
+    })) {
+      throw new PlatformBillingError("This school already has a payment with that reference.", 409, "CONFLICT");
+    }
     const payment = await tx.billingPayment.create({
       data: {
         id: paymentId,
@@ -807,6 +817,7 @@ export async function requestPlatformRefund(
 ) {
   const parsed = parse(z.object({
     paymentId: z.uuid(),
+    submissionId: z.uuidv4().optional(),
     invoiceId: z.uuid().optional(),
     amountMinor: z.string().max(19).refine((value) => /^(0|[1-9]\d*)$/.test(value)),
     reason: z.string().trim().min(1).max(500),
@@ -821,17 +832,14 @@ export async function requestPlatformRefund(
       where: { id: parsed.paymentId },
       include: { refunds: true, allocations: true },
     });
-    if (!payment || payment.status !== "CAPTURED") {
+    if (!payment || payment.status !== "CAPTURED" || !payment.capturedAt || payment.reversedAt) {
       throw new PlatformBillingError("Refundable captured payment not found.", 404, "NOT_FOUND");
     }
     const amount = BigInt(parsed.amountMinor);
-    const completed = payment.refunds
-      .filter((refund) => refund.status === "COMPLETED")
-      .reduce((sum, refund) => sum + BigInt(refund.amountMinor), 0n);
-    const reserved = payment.refunds
-      .filter((refund) => ["REQUESTED", "APPROVED", "PROCESSING"].includes(refund.status))
-      .reduce((sum, refund) => sum + BigInt(refund.amountMinor), 0n);
-    const refundable = BigInt(payment.amountMinor) - completed - reserved;
+    if (parsed.submissionId && payment.refunds.some((item) => item.id === parsed.submissionId)) {
+      throw new PlatformBillingError("Refund already requested. Check the refunds list before submitting again.", 409, "CONFLICT");
+    }
+    const refundable = refundableBalance(payment);
     if (amount <= 0n || amount > refundable) {
       throw new PlatformBillingError("Refund amount exceeds the refundable balance.", 409, "CONFLICT");
     }
@@ -841,7 +849,7 @@ export async function requestPlatformRefund(
     }
     const refund = await tx.billingRefund.create({
       data: {
-        id: randomUUID(),
+        id: parsed.submissionId ?? randomUUID(),
         schoolId: payment.schoolId,
         paymentId: payment.id,
         invoiceId: parsed.invoiceId,
@@ -907,6 +915,22 @@ export async function approvePlatformRefund(
   });
 }
 
+function refundableBalance(payment: {
+  amountMinor: string;
+  refunds: Array<{ status: string; amountMinor: string }>;
+}) {
+  const used = payment.refunds.reduce((sum, refund) =>
+    ["REQUESTED", "APPROVED", "PROCESSING", "COMPLETED"].includes(refund.status)
+      ? sum + BigInt(refund.amountMinor) : sum, 0n);
+  const remaining = BigInt(payment.amountMinor) - used;
+  return remaining > 0n ? remaining : 0n;
+}
+
+function matchingSchool(query: string): Prisma.SchoolWhereInput {
+  const match = { contains: query, mode: "insensitive" as const };
+  return { OR: [{ name: match }, { schoolCode: match }] };
+}
+
 export async function getPlatformSubscriptionDirectory(
   actor: VerifiedPlatformActor,
   input: unknown = {},
@@ -915,13 +939,15 @@ export async function getPlatformSubscriptionDirectory(
     page: z.coerce.number().int().min(0).max(10_000).default(0),
     record: z.uuid().optional(),
     schoolId: z.uuid().optional(),
-    status: z.enum(["ACTIVE", "TRIALING", "EXPIRED", "PAST_DUE", "GRACE_PERIOD", "CANCELLED", "renewing"]).optional(),
+    q: z.string().trim().max(100).optional(),
+    status: z.enum(billingStatuses.subscriptions).optional(),
     pageSize: z.coerce.number().int().min(1).max(50).default(20),
   }).strict(), input, "The subscription filters are invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.subscriptions.view");
     const where: Prisma.SchoolSubscriptionWhereInput = {
       id: parsed.record, schoolId: parsed.schoolId,
+      ...(parsed.q && { school: { is: matchingSchool(parsed.q) } }),
       ...(parsed.status === "renewing" ? { cancelAtPeriodEnd: false, status: { in: ["ACTIVE", "TRIALING", "PAST_DUE", "GRACE_PERIOD"] },
         renewalAt: { gte: new Date(), lt: new Date(Date.now() + 30 * 86_400_000) } } : { status: parsed.status }),
     };
@@ -933,7 +959,9 @@ export async function getPlatformSubscriptionDirectory(
           school: { select: { id: true, name: true, schoolCode: true } },
           planVersion: { select: { version: true, plan: { select: { code: true } } } },
         },
-        orderBy: { updatedAt: "desc" },
+        orderBy: parsed.status === "renewing"
+          ? [{ renewalAt: "asc" }, { id: "asc" }]
+          : [{ updatedAt: "desc" }, { id: "desc" }],
         skip: parsed.page * parsed.pageSize,
         take: parsed.pageSize,
       }),
@@ -954,19 +982,22 @@ export async function getPlatformInvoiceDirectory(
     page: z.coerce.number().int().min(0).max(10_000).default(0),
     record: z.uuid().optional(),
     schoolId: z.uuid().optional(),
-    status: z.enum(["outstanding"]).optional(),
+    q: z.string().trim().max(100).optional(),
+    status: z.enum(billingStatuses.invoices).optional(),
     pageSize: z.coerce.number().int().min(1).max(50).default(20),
   }).strict(), input, "The invoice filters are invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.invoices.view");
     const where: Prisma.BillingInvoiceWhereInput = { id: parsed.record, schoolId: parsed.schoolId,
-      ...(parsed.status === "outstanding" ? { status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] } } : {}), };
+      ...(parsed.q && { OR: [{ school: { is: matchingSchool(parsed.q) } }, { invoiceNumber: { contains: parsed.q, mode: "insensitive" as const } }] }),
+      ...(parsed.status === "outstanding" ? { status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] } } : { status: parsed.status }),
+    };
     const [total, items] = await Promise.all([
       tx.billingInvoice.count({ where }),
       tx.billingInvoice.findMany({
         where,
         include: { school: { select: { id: true, name: true, schoolCode: true } } },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: parsed.page * parsed.pageSize,
         take: parsed.pageSize,
       }),
@@ -1124,24 +1155,30 @@ export async function getPlatformPaymentDirectory(
     page: z.coerce.number().int().min(0).max(10_000).default(0),
     record: z.uuid().optional(),
     schoolId: z.uuid().optional(),
-    status: z.enum(["pending"]).optional(),
+    q: z.string().trim().max(100).optional(),
+    status: z.enum(billingStatuses.payments).optional(),
     pageSize: z.coerce.number().int().min(1).max(50).default(20),
   }).strict(), input, "The payment filters are invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.payments.view");
     const where: Prisma.BillingPaymentWhereInput = { id: parsed.record, schoolId: parsed.schoolId,
-      ...(parsed.status === "pending" ? { manual: { is: { status: "PENDING_VERIFICATION" } } } : {}), };
+      ...(parsed.q && { school: { is: matchingSchool(parsed.q) } }),
+      ...(parsed.status === "pending" ? { manual: { is: { status: "PENDING_VERIFICATION" } } } : { status: parsed.status }),
+    };
     const [total, items] = await Promise.all([
       tx.billingPayment.count({ where }),
       tx.billingPayment.findMany({
         where,
-        include: { school: { select: { id: true, name: true, schoolCode: true } }, manual: true },
-        orderBy: { createdAt: "desc" },
+        include: { school: { select: { id: true, name: true, schoolCode: true } }, manual: true,
+          refunds: { select: { status: true, amountMinor: true } } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: parsed.page * parsed.pageSize,
         take: parsed.pageSize,
       }),
     ]);
-    return { items, total, page: parsed.page, pageSize: parsed.pageSize };
+    return { items: items.map(({ refunds, ...payment }) => ({
+      ...payment, refundableMinor: refundableBalance({ amountMinor: payment.amountMinor, refunds }).toString(),
+    })), total, page: parsed.page, pageSize: parsed.pageSize };
   }, { maxWait: 15_000, timeout: 30_000 });
 }
 
@@ -1153,12 +1190,16 @@ export async function getPlatformRefundDirectory(
     page: z.coerce.number().int().min(0).max(10_000).default(0),
     record: z.uuid().optional(),
     schoolId: z.uuid().optional(),
-    status: z.enum(["REQUESTED"]).optional(),
+    q: z.string().trim().max(100).optional(),
+    status: z.enum(billingStatuses.refunds).optional(),
     pageSize: z.coerce.number().int().min(1).max(50).default(20),
   }).strict(), input, "The refund filters are invalid.");
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.refunds.request");
-    const where: Prisma.BillingRefundWhereInput = { id: parsed.record, schoolId: parsed.schoolId, status: parsed.status };
+    const where: Prisma.BillingRefundWhereInput = { id: parsed.record, schoolId: parsed.schoolId,
+      ...(parsed.q && { payment: { is: { school: { is: matchingSchool(parsed.q) } } } }),
+      status: parsed.status === "in-progress" ? { in: ["REQUESTED", "APPROVED", "PROCESSING"] } : parsed.status,
+    };
     const [total, items] = await Promise.all([
       tx.billingRefund.count({ where }),
       tx.billingRefund.findMany({
@@ -1173,7 +1214,7 @@ export async function getPlatformRefundDirectory(
             },
           },
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: parsed.page * parsed.pageSize,
         take: parsed.pageSize,
       }),
@@ -1247,7 +1288,7 @@ export async function getPlatformBillingAnalytics(actor: VerifiedPlatformActor) 
         mrr: recurringRevenue.definition,
         arr: recurringRevenue.definition,
         collectedPayments: "CAPTURED manual and provider payments only.",
-        outstandingInvoices: "ISSUED and partially paid invoice totals, not collected revenue.",
+        outstandingInvoices: "Unpaid balances on issued, partially paid and overdue invoices.",
       },
       recurringRevenue,
       subscriptions: subscriptions.map((row) => ({ status: row.status, count: Number(row.count) })),

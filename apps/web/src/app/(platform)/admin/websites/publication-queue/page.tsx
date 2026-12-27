@@ -2,6 +2,6 @@ import { PlatformGlobalPublishingCenterView } from "@/features/platform/platform
 
 export const dynamic = "force-dynamic";
 
-export default function PlatformPublicationQueuePage() {
-  return <PlatformGlobalPublishingCenterView section="queue" />;
+export default function PlatformPublicationQueuePage({searchParams}: {searchParams: Promise<{page?: string}>}) {
+  return <PlatformGlobalPublishingCenterView searchParams={searchParams} section="queue" />;
 }
