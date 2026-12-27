@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useQueryClient } from "@tanstack/react-query";
+
 import { Building2, Check, ChevronDown } from "lucide-react-native";
 import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
 import {
@@ -14,7 +14,6 @@ import {
   TextInputField,
 } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
-import { clearParentChildQueryCache } from "@/features/workspace/parent-child-query-cache";
 
 export function SchoolBranding({
   schoolName,
@@ -40,7 +39,7 @@ export function SchoolBranding({
       {logoUrl ? (
         <Image
           source={{ uri: logoUrl }}
-          accessibilityLabel={schoolName}
+          alt={schoolName}
           style={{
             width: boxSize,
             height: boxSize,
@@ -154,7 +153,11 @@ export function WorkspaceSwitcher({
   return (
     <View style={{ gap: spacing.sm }}>
       {hasMultipleRoles ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
           {roles.map((role) => (
             <FilterChip
               key={role}
@@ -181,7 +184,9 @@ export function WorkspaceSwitcher({
             >
               <Building2 size={14} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />
               <AppText variant="micro" numberOfLines={1}>
-                {bootstrap.branch.currentBranch?.name ?? bootstrap.school.shortName ?? bootstrap.school.code}
+                {bootstrap.branch.currentBranch?.name ??
+                  bootstrap.school.shortName ??
+                  bootstrap.school.code}
               </AppText>
               <ChevronDown size={14} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />
             </Pressable>
@@ -226,17 +231,26 @@ export function ChildSwitcher({
 }) {
   const { colors, radius, spacing, touchTargets } = useAppTheme();
   const { t } = useAppLocale();
-  const queryClient = useQueryClient();
+
   const [pickerVisible, setPickerVisible] = useState(false);
   if (childrenList.length === 0) return null;
-  const selectedChild = childrenList.find((child) => child.id === selectedChildId) ?? childrenList[0];
-  const childLabel = [selectedChild.className, selectedChild.sectionName].filter(Boolean).join(" • ") || selectedChild.admissionNumber;
+  const selectedChild =
+    childrenList.find((child) => child.id === selectedChildId) ?? childrenList[0];
+  const childLabel =
+    [selectedChild.className, selectedChild.sectionName].filter(Boolean).join(" • ") ||
+    selectedChild.admissionNumber;
 
   return (
     <>
       <Pressable
         accessibilityRole={childrenList.length > 1 ? "button" : undefined}
-        accessibilityLabel={childrenList.length > 1 ? t("Switch child") : undefined}
+        accessibilityLabel={[
+          childrenList.length > 1 ? t("Switch child") : t("Selected child"),
+          selectedChild.fullName,
+          childLabel,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         accessibilityState={childrenList.length > 1 ? { expanded: pickerVisible } : undefined}
         disabled={childrenList.length < 2}
         onPress={() => setPickerVisible(true)}
@@ -261,9 +275,15 @@ export function ChildSwitcher({
             {childLabel}
           </AppText>
         </View>
-        {childrenList.length > 1 ? <ChevronDown size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} /> : null}
+        {childrenList.length > 1 ? (
+          <ChevronDown size={17} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />
+        ) : null}
       </Pressable>
-      <BottomSheet visible={pickerVisible} title={t("Select child")} onClose={() => setPickerVisible(false)}>
+      <BottomSheet
+        visible={pickerVisible}
+        title={t("Select child")}
+        onClose={() => setPickerVisible(false)}
+      >
         <View style={{ gap: spacing.xs }}>
           {childrenList.map((child) => {
             const selected = child.id === selectedChild.id;
@@ -271,12 +291,12 @@ export function ChildSwitcher({
               <Pressable
                 key={child.id}
                 accessibilityRole="button"
+                accessibilityLabel={[child.fullName, child.className, child.sectionName]
+                  .filter(Boolean)
+                  .join(" · ")}
                 accessibilityState={{ selected }}
                 onPress={() => {
                   if (!selected) {
-                    if (selectedChildId) {
-                      void clearParentChildQueryCache(queryClient, selectedChildId);
-                    }
                     onSelectChild(child.id);
                   }
                   setPickerVisible(false);
@@ -299,7 +319,8 @@ export function ChildSwitcher({
                     {child.fullName}
                   </AppText>
                   <AppText variant="micro" tone="secondary" numberOfLines={1}>
-                    {[child.className, child.sectionName].filter(Boolean).join(" • ") || child.admissionNumber}
+                    {[child.className, child.sectionName].filter(Boolean).join(" • ") ||
+                      child.admissionNumber}
                   </AppText>
                 </View>
                 {selected ? <Check size={15} color={colors.accent} strokeWidth={2} /> : null}

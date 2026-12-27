@@ -24,7 +24,8 @@ const fetchStub = vi.hoisted(() => {
 });
 
 vi.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
+  SafeAreaView: ({ children }: { children?: React.ReactNode }) =>
+    React.createElement("div", null, children),
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
@@ -47,13 +48,20 @@ vi.mock("lucide-react-native", () => {
   );
 });
 
+const params = vi.hoisted(() => ({ value: {} as Record<string, string> }));
 const routerPush = vi.fn();
 const routerReplace = vi.fn();
 vi.mock("expo-router", () => ({
   Tabs: Object.assign(
     ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
     {
-      Screen: ({ name, options }: { name: string; options?: { title?: string; href?: string | null } }) =>
+      Screen: ({
+        name,
+        options,
+      }: {
+        name: string;
+        options?: { title?: string; href?: string | null };
+      }) =>
         React.createElement("span", {
           "data-tab-name": name,
           "data-tab-title": options?.title ?? "",
@@ -62,7 +70,7 @@ vi.mock("expo-router", () => ({
     },
   ),
   Redirect: ({ href }: { href: string }) => React.createElement("div", { "data-href": href }),
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => params.value,
   useRouter: () => ({
     push: routerPush,
     replace: routerReplace,
@@ -76,11 +84,28 @@ vi.mock("expo-web-browser", () => ({
 }));
 
 import { AppLocalizationProvider } from "@/localization/i18n";
-import { clearParentChildQueryCache } from "@/features/workspace/parent-child-query-cache";
+import {
+  refreshParentChildQueries,
+  clearParentChildQueryCache,
+} from "@/features/workspace/parent-child-query-cache";
 import { useSwitchParentChild } from "@/features/parent/parent-queries";
 import { useAuthStore } from "@/stores/auth.store";
-import { AppThemeProvider } from "@/theme/ThemeProvider";
+import { NetworkStatusBanner } from "@/components/feedback/states";
+import { ChildSwitcher } from "@/components/navigation/workspace-bars";
+import Search from "../app/(parent)/search";
+import { AppThemeProvider, useAppTheme } from "@/theme/ThemeProvider";
+import Conversation from "../app/(parent)/conversations/[id]";
+import Documents from "../app/(parent)/documents";
+import Meetings from "../app/(parent)/meetings";
+import Messages from "../app/(parent)/messages";
+import Library from "../app/(parent)/library";
+import Transport from "../app/(parent)/transport-hostel";
+import ParentLearningScreen from "../app/(parent)/learning";
+import ParentHomeworkScreen from "../app/(parent)/homework";
 import ParentHomeScreen from "../app/(parent)/index";
+import ParentLeaveScreen from "../app/(parent)/leave";
+import ParentPaymentReturnScreen from "../app/(parent)/payment-return";
+import ParentAttendanceScreen from "../app/(parent)/attendance";
 import ParentFeesScreen from "../app/(parent)/fees";
 import ParentTabsLayout from "../app/(parent)/_layout";
 
@@ -167,7 +192,11 @@ function makeParentBootstrap(childrenCount: 1 | 2): MobileBootstrapPayload {
     effectiveSchoolPermissions: [],
     platformPermissions: [],
     branding: {},
-    appVersionPolicy: { minSupportedVersion: "1.0.0", recommendedVersion: "2.0.0", forceUpdate: false },
+    appVersionPolicy: {
+      minSupportedVersion: "1.0.0",
+      recommendedVersion: "2.0.0",
+      forceUpdate: false,
+    },
     featureFlags: {},
   } as unknown as MobileBootstrapPayload;
 }
@@ -183,7 +212,11 @@ function ParentChildSwitchControl() {
 
 const mountedRoots: Array<{ root: ReturnType<typeof createRoot>; container: HTMLDivElement }> = [];
 
-function renderParent(node: React.ReactElement, language: "en" | "hi" = "en") {
+function renderParent(
+  node: React.ReactElement,
+  language: "en" | "hi" = "en",
+  theme: "light" | "dark" = "light",
+) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -193,7 +226,7 @@ function renderParent(node: React.ReactElement, language: "en" | "hi" = "en") {
   act(() => {
     root.render(
       <QueryClientProvider client={qc}>
-        <AppThemeProvider>
+        <AppThemeProvider preference={theme}>
           <AppLocalizationProvider userLanguage={language}>{node}</AppLocalizationProvider>
         </AppThemeProvider>
       </QueryClientProvider>,
@@ -204,6 +237,7 @@ function renderParent(node: React.ReactElement, language: "en" | "hi" = "en") {
 }
 
 beforeEach(() => {
+  params.value = {};
   fetchStub.mockReset();
   routerPush.mockReset();
   routerReplace.mockReset();
@@ -276,7 +310,12 @@ describe("Parent mobile workspace (Phase 5)", () => {
             upcomingExam: { id: "ex-1", name: "Unit Test II", startDate: "2026-12-28" },
             homeworkCount: 2,
             homework: [
-              { id: "hw-1", title: "Fractions Sheet", dueAt: "2026-12-21T23:59:00Z", subject: { name: "Mathematics" } },
+              {
+                id: "hw-1",
+                title: "Fractions Sheet",
+                dueAt: "2026-12-21T23:59:00Z",
+                subject: { name: "Mathematics" },
+              },
             ],
             resultsCount: 1,
             latestResults: [],
@@ -286,9 +325,27 @@ describe("Parent mobile workspace (Phase 5)", () => {
             },
             meetings: null,
             announcements: [],
-            notices: [{ id: "n-1", title: "Winter Break Notice", summary: "Closed Jan 1", category: "GENERAL", priority: "NORMAL", createdAt: "2026-12-19T00:00:00Z" }],
+            notices: [
+              {
+                id: "n-1",
+                title: "Winter Break Notice",
+                summary: "Closed Jan 1",
+                category: "GENERAL",
+                priority: "NORMAL",
+                createdAt: "2026-12-19T00:00:00Z",
+              },
+            ],
             upcomingEvents: [],
-            recentFeedback: [{ id: "fb-1", assignmentId: "hw-1", assignmentTitle: "Decimals", subjectName: "Mathematics", feedbackText: "Well structured work.", createdAt: "2026-12-18T00:00:00Z" }],
+            recentFeedback: [
+              {
+                id: "fb-1",
+                assignmentId: "hw-1",
+                assignmentTitle: "Decimals",
+                subjectName: "Mathematics",
+                feedbackText: "Well structured work.",
+                createdAt: "2026-12-18T00:00:00Z",
+              },
+            ],
           },
         });
       }
@@ -333,9 +390,7 @@ describe("Parent mobile workspace (Phase 5)", () => {
 
     const tree = renderParent(<ParentHomeScreen />);
     await waitFor(() =>
-      expect(
-        tree.getByText("Some dashboard information is temporarily unavailable."),
-      ).toBeTruthy(),
+      expect(tree.getByText("Some dashboard information is temporarily unavailable.")).toBeTruthy(),
     );
     expect(tree.getByText("Pull to refresh after reconnecting.")).toBeTruthy();
   });
@@ -352,13 +407,17 @@ describe("Parent mobile workspace (Phase 5)", () => {
 
   it("purges previous child cache entries when switching children", async () => {
     const qc = new QueryClient();
-    qc.setQueryData(["parent-dashboard", "school-sps", "parent-user-1", "child-1", 1], { secret: "child-1" });
+    qc.setQueryData(["parent-dashboard", "school-sps", "parent-user-1", "child-1", 1], {
+      secret: "child-1",
+    });
     qc.setQueryData(["parent-fee-ledger", "child-1", 1], { amount: 450000 });
     qc.setQueryData(["parent-fee-ledger", "child-2", 1], { amount: 200000 });
 
     await clearParentChildQueryCache(qc, "child-1");
 
-    expect(qc.getQueryData(["parent-dashboard", "school-sps", "parent-user-1", "child-1", 1])).toBeUndefined();
+    expect(
+      qc.getQueryData(["parent-dashboard", "school-sps", "parent-user-1", "child-1", 1]),
+    ).toBeUndefined();
     expect(qc.getQueryData(["parent-fee-ledger", "child-1", 1])).toBeUndefined();
     expect(qc.getQueryData(["parent-fee-ledger", "child-2", 1])).toEqual({ amount: 200000 });
   });
@@ -391,9 +450,10 @@ describe("Parent mobile workspace (Phase 5)", () => {
 
     act(() => fireEvent.click(tree.getByText("Switch to child 2")));
     await waitFor(() => expect(useAuthStore.getState().selectedChildId).toBe("child-2"));
-    expect(tree.qc.getQueryState(["parent-dashboard", "school-sps", "parent-user-1", "child-2", 1])?.fetchStatus).toBe(
-      "fetching",
-    );
+    expect(
+      tree.qc.getQueryState(["parent-dashboard", "school-sps", "parent-user-1", "child-2", 1])
+        ?.fetchStatus,
+    ).toBe("fetching");
     expect(newChildRequestAborted).toBe(false);
 
     resolveRequest({ childId: "child-2" });
@@ -410,14 +470,23 @@ describe("Parent mobile workspace (Phase 5)", () => {
         data: {
           children: [],
           selectedChild: null,
-          todayAttendance: { status: "PRESENT", remarks: null, isLate: false, overallPercentage: 90, monthPercentage: 90 },
+          todayAttendance: {
+            status: "PRESENT",
+            remarks: null,
+            isLate: false,
+            overallPercentage: 90,
+            monthPercentage: 90,
+          },
           todayTimetable: [],
           upcomingExam: null,
           homeworkCount: 0,
           homework: [],
           resultsCount: 0,
           latestResults: [],
-          feeSummary: { currency: "INR", totals: { totalOutstandingMinor: "0", totalOverdueMinor: "0" } },
+          feeSummary: {
+            currency: "INR",
+            totals: { totalOutstandingMinor: "0", totalOverdueMinor: "0" },
+          },
           meetings: null,
           announcements: [],
           notices: [],
@@ -444,7 +513,14 @@ describe("Parent mobile workspace (Phase 5)", () => {
         return Response.json({
           data: {
             currency: "INR",
-            student: { id: "child-1", admissionNumber: "SPS-101", name: "Aarav Sharma", className: "Grade 5", sectionName: "A", branchName: "Main" },
+            student: {
+              id: "child-1",
+              admissionNumber: "SPS-101",
+              name: "Aarav Sharma",
+              className: "Grade 5",
+              sectionName: "A",
+              branchName: "Main",
+            },
             totals: {
               totalInvoicedMinor: "1000000",
               totalCollectedMinor: "500000",
@@ -453,7 +529,15 @@ describe("Parent mobile workspace (Phase 5)", () => {
               totalOverdueMinor: "0",
             },
             invoices: [
-              { id: "inv-1", invoiceNumber: "INV-001", billingPeriodKey: "Q3 Tuition", dueDate: "2026-12-30", paidMinor: "0", outstandingMinor: "500000", status: "ISSUED" },
+              {
+                id: "inv-1",
+                invoiceNumber: "INV-001",
+                billingPeriodKey: "Q3 Tuition",
+                dueDate: "2026-12-30",
+                paidMinor: "0",
+                outstandingMinor: "500000",
+                status: "ISSUED",
+              },
             ],
             payments: [],
             onlinePaymentProviders: ["RAZORPAY"],
@@ -466,7 +550,12 @@ describe("Parent mobile workspace (Phase 5)", () => {
             order: {
               id: "ord-sbx-1",
               providerOrderId: "sbx_razorpay_123",
-              checkout: { provider: "RAZORPAY", mode: "sandbox", localSandboxSimulation: true, providerOrderId: "sbx_razorpay_123" },
+              checkout: {
+                provider: "RAZORPAY",
+                mode: "sandbox",
+                localSandboxSimulation: true,
+                providerOrderId: "sbx_razorpay_123",
+              },
             },
           },
         });
@@ -478,7 +567,20 @@ describe("Parent mobile workspace (Phase 5)", () => {
     await waitFor(() => expect(tree.getByText("Q3 Tuition")).toBeTruthy());
     act(() => fireEvent.click(tree.getByText("Pay")));
     await waitFor(() => expect(tree.getByText("Review Fee Payment")).toBeTruthy());
+    const input = tree.getByDisplayValue("5000.00");
+    act(() => {
+      fireEvent.change(input, { target: { value: "125.09" } });
+    });
     act(() => fireEvent.click(tree.getByText("Proceed to Pay")));
+    await waitFor(() =>
+      expect(
+        fetchStub.mock.calls.some(
+          ([url, opts]) =>
+            String(url).endsWith("/payments/checkout") &&
+            JSON.parse(String(opts?.body)).amountMinor === "12509",
+        ),
+      ).toBe(true),
+    );
     await waitFor(() =>
       expect(routerPush).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -487,5 +589,424 @@ describe("Parent mobile workspace (Phase 5)", () => {
         }),
       ),
     );
+  });
+});
+
+describe("Parent academics", () => {
+  beforeEach(() => {
+    useAuthStore.getState().setAccessToken("tok-parent");
+    useAuthStore.getState().setBootstrap(makeParentBootstrap(2));
+    useAuthStore.getState().setSelectedChildId("child-1");
+  });
+  it("loads learning resources only for the active child", async () => {
+    fetchStub.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get("studentId")).toBe("child-1");
+      if (url.pathname.endsWith("/courses"))
+        return Response.json({
+          data: {
+            courses: [
+              {
+                id: "one",
+                title: "Class notes",
+                subject: { id: "math", name: "Math" },
+                classroomId: "A",
+                branchId: "main",
+              },
+            ],
+          },
+        });
+      if (url.pathname.endsWith("/lessons"))
+        return Response.json({
+          data: { lessons: [{ id: "l", title: "Fractions", revisions: [] }] },
+        });
+      return Response.json({
+        data: {
+          materials: [
+            {
+              id: "file",
+              title: "Wrong section",
+              classroomId: "B",
+              branchId: "main",
+              subjectId: "math",
+            },
+          ],
+        },
+      });
+    });
+    const view = renderParent(<ParentLearningScreen />);
+    const course = await view.findByText("Class notes");
+    act(() => {
+      fireEvent.click(course);
+    });
+    await view.findByText("Fractions");
+    await view.findByText("No published materials");
+    expect(view.queryByText("Wrong section")).toBeNull();
+  });
+  it("shows returned homework as pending and hides submitted work by default", async () => {
+    fetchStub.mockImplementation(async () =>
+      Response.json({
+        data: {
+          assignments: [
+            { id: "one", title: "Corrections", submissions: [{ status: "RETURNED" }] },
+            { id: "two", title: "Finished", submissions: [{ status: "SUBMITTED" }] },
+          ],
+        },
+      }),
+    );
+    const view = renderParent(<ParentHomeworkScreen />);
+    await view.findByText("Corrections");
+    expect(view.queryByText("Finished")).toBeNull();
+  });
+});
+describe("Guardian services", () => {
+  beforeEach(() => {
+    useAuthStore.getState().setAccessToken("tok-parent");
+    useAuthStore.getState().setBootstrap(makeParentBootstrap(1));
+    useAuthStore.getState().setSelectedChildId("child-1");
+  });
+  it("sends the leave API generalReason field and reads the leave type from history", async () => {
+    fetchStub.mockImplementation(async (_input, init) =>
+      Response.json({
+        data:
+          init?.method === "POST"
+            ? { ok: true }
+            : {
+                leaveTypes: [{ id: "medical", name: "Medical", allowHalfDay: true }],
+                applications: [
+                  {
+                    id: "r",
+                    leaveType: "Sick Leave",
+                    status: "APPROVED",
+                    startDate: "2026-05-12",
+                    endDate: "2026-05-12",
+                    reason: "Rest",
+                  },
+                ],
+              },
+      }),
+    );
+    const view = renderParent(<ParentLeaveScreen />);
+    await view.findByText(/Sick Leave/);
+    act(() => {
+      fireEvent.change(view.getByPlaceholderText("Explain the reason for absence"), {
+        target: { value: "  Fever  " },
+      });
+    });
+    act(() => {
+      fireEvent.click(view.getByText("Submit Leave"));
+    });
+    await waitFor(() =>
+      expect(
+        fetchStub.mock.calls.some(
+          ([, init]) =>
+            init?.method === "POST" && JSON.parse(String(init.body)).generalReason === "Fever",
+        ),
+      ).toBe(true),
+    );
+  });
+  it("does not use academic access as attendance permission", () => {
+    const boot = makeParentBootstrap(1);
+    boot.workspaces.identities.children[0]!.can_access_attendance = false;
+    useAuthStore.getState().setBootstrap(boot);
+    renderParent(<ParentAttendanceScreen />);
+    renderParent(<ParentLeaveScreen />);
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+  it("reads actual Razorpay status from the selected child's ledger on browser return", async () => {
+    params.value = {
+      orderId: "order-a",
+      studentId: "child-1",
+      provider: "CASHFREE",
+      sandbox: "1",
+      amountMinor: "700000",
+    };
+    fetchStub.mockImplementation(async () =>
+      Response.json({
+        data: {
+          onlinePaymentOrders: [
+            {
+              id: "order-a",
+              provider: "RAZORPAY",
+              providerOrderId: "real",
+              status: "CAPTURED",
+              amountMinor: "1000",
+              currency: "INR",
+            },
+          ],
+        },
+      }),
+    );
+    const view = renderParent(<ParentPaymentReturnScreen />);
+    await view.findByText("Payment verified and recorded.");
+    expect(view.queryByText(/Simulate Paid/)).toBeNull();
+    expect(fetchStub.mock.calls.every(([url]) => String(url).endsWith("child-1/ledger"))).toBe(
+      true,
+    );
+  });
+
+  it("does not check the order when another child is selected", () => {
+    params.value = { orderId: "order-a", studentId: "child-2" };
+    const view = renderParent(<ParentPaymentReturnScreen />);
+    expect(view.getByText(/Order unavailable/)).toBeTruthy();
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+});
+describe("Parent communication and campus services", () => {
+  beforeEach(() => {
+    useAuthStore.getState().setAccessToken("parent-token");
+    useAuthStore.getState().setBootstrap(makeParentBootstrap(2));
+    useAuthStore.getState().setSelectedChildId("child-1");
+  });
+  it("renders the real message schema and sends a bodyText reply", async () => {
+    params.value = { id: "thread" };
+    fetchStub.mockImplementation(async (_url, init) =>
+      Response.json({
+        data:
+          init?.method === "POST"
+            ? { conversationId: "thread" }
+            : {
+                id: "thread",
+                status: "OPEN",
+                subject: "Geometry",
+                messages: [
+                  {
+                    id: "a",
+                    senderKind: "TEACHER",
+                    body: "Class at ten",
+                    sentAt: "2026-01-01T04:30:00Z",
+                  },
+                ],
+              },
+      }),
+    );
+    const view = renderParent(<Conversation />);
+    await view.findByText("Class at ten");
+    act(() => {
+      fireEvent.change(view.getByPlaceholderText("Write a reply..."), {
+        target: { value: " Okay " },
+      });
+    });
+    act(() => {
+      fireEvent.click(view.getByText("Send"));
+    });
+    await waitFor(() =>
+      expect(
+        fetchStub.mock.calls.some(
+          ([, init]) =>
+            init?.method === "POST" && JSON.parse(String(init.body)).bodyText === "Okay",
+        ),
+      ).toBe(true),
+    );
+  });
+  it("clears a typed reply when the selected child changes", async () => {
+    params.value = { id: "thread" };
+    fetchStub.mockImplementation(async () =>
+      Response.json({ data: { id: "thread", status: "OPEN", subject: "Class", messages: [] } }),
+    );
+    const view = renderParent(<Conversation />);
+    const field = await view.findByPlaceholderText("Write a reply...");
+    act(() => {
+      fireEvent.change(field, { target: { value: "Previous child draft" } });
+    });
+    act(() => {
+      useAuthStore.getState().setSelectedChildId("child-2");
+    });
+    expect(((await view.findByPlaceholderText("Write a reply...")) as HTMLInputElement).value).toBe(
+      "",
+    );
+  });
+  it("acknowledges a notice with the active child", async () => {
+    const boot = makeParentBootstrap(1);
+    Object.assign(boot, { permissions: ["school.communication.view"] });
+    useAuthStore.getState().setBootstrap(boot);
+    fetchStub.mockImplementation(async (url) =>
+      Response.json({
+        data: String(url).includes("announcements")
+          ? [{ id: "notice", title: "School play", requiresAcknowledgement: true }]
+          : { items: [], teachers: [], threads: [] },
+      }),
+    );
+    const view = renderParent(<Messages />);
+    const ack = await view.findByText("Acknowledge");
+    act(() => {
+      fireEvent.click(ack);
+    });
+    await waitFor(() =>
+      expect(
+        fetchStub.mock.calls.some(
+          ([, init]) =>
+            init?.method === "PATCH" && JSON.parse(String(init.body)).studentId === "child-1",
+        ),
+      ).toBe(true),
+    );
+  });
+  it("does not request child data without permission", () => {
+    const boot = makeParentBootstrap(1);
+    Object.assign(boot.workspaces.identities.children[0], {
+      can_access_documents: false,
+      can_access_academics: false,
+      can_receive_notices: false,
+    });
+    useAuthStore.getState().setBootstrap(boot);
+    params.value = { id: "thread" };
+    renderParent(<Conversation />);
+    renderParent(<Meetings />);
+    renderParent(<Messages />);
+    renderParent(<Documents />);
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+  it("shows only meetings for the selected child, with school-local times", async () => {
+    const booking = {
+      id: "a",
+      teacherName: "Teacher",
+      status: "PENDING",
+      studentId: "child-1",
+      startTime: "2027-01-01T03:30:00Z",
+      endTime: "2027-01-01T04:00:00Z",
+      title: "Science PTM",
+      meetingId: "m",
+    };
+    fetchStub.mockImplementation(async () =>
+      Response.json({
+        data: {
+          children: [{ id: "child-1" }, { id: "child-2" }],
+          bookings: [booking, { ...booking, id: "b", title: "Math PTM", studentId: "child-2" }],
+          slots: [],
+        },
+      }),
+    );
+    const view = renderParent(<Meetings />);
+    await view.findByText(/Science PTM/);
+    expect(view.container.textContent).toContain("9:00");
+    expect(view.container.textContent).not.toContain("Math PTM");
+  });
+  it("opens school documents in the authenticated document viewer", async () => {
+    fetchStub.mockImplementation(async () =>
+      Response.json({
+        data: {
+          studentId: "child-1",
+          documents: [
+            {
+              id: "a",
+              title: "Art award",
+              category: "CERTIFICATE",
+              createdAt: "2026-03-03",
+              downloadUrl: "/api/v1/private",
+              mimeType: "image/png",
+            },
+          ],
+          reportCards: [],
+          admitCards: [],
+          certificates: [],
+          feeReceipts: [],
+        },
+      }),
+    );
+    const view = renderParent(<Documents />);
+    const open = await view.findByText("Open");
+    act(() => {
+      fireEvent.click(open);
+    });
+    expect(routerPush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({
+          sensitive: "1",
+          path: "/api/v1/private",
+          mimeType: "image/png",
+        }),
+      }),
+    );
+  });
+  it("shows library history and distinguishes missing transport from a loading error", async () => {
+    fetchStub.mockImplementation(async (url) =>
+      Response.json({
+        data: String(url).includes("library")
+          ? {
+              hasMembership: true,
+              loans: [
+                {
+                  id: "loan",
+                  bookTitle: "Geometry",
+                  barcode: "GEO",
+                  status: "RETURNED",
+                  dueAt: "2026-01-01",
+                  issuedAt: "2025-01-01",
+                  fineQuotedMinor: "0",
+                },
+              ],
+            }
+          : { hostel: null, transport: null },
+      }),
+    );
+    const library = renderParent(<Library />);
+    await library.findByText("Geometry");
+    const view = renderParent(<Transport />);
+    await view.findByText("No transport or hostel allocation");
+  });
+});
+describe("Parent release checks", () => {
+  beforeEach(() => {
+    useAuthStore.getState().setAccessToken("parent-token");
+    useAuthStore.getState().setBootstrap(makeParentBootstrap(2));
+  });
+  it("names the selected child in Hindi, supports the picker and announces offline state in dark mode", async () => {
+    function Picker() {
+      const { scheme } = useAppTheme();
+      const state = useAuthStore();
+      const change = useSwitchParentChild();
+      return (
+        <>
+          <span>{scheme}</span>
+          <NetworkStatusBanner isConnected={false} />
+          <ChildSwitcher
+            childrenList={state.bootstrap!.workspaces.identities.children}
+            selectedChildId={state.selectedChildId}
+            onSelectChild={(id) => void change(id)}
+          />
+        </>
+      );
+    }
+    const view = renderParent(<Picker />, "hi", "dark");
+    expect(view.getByText("dark")).toBeTruthy();
+    expect(view.getByText("इंटरनेट कनेक्शन नहीं है।")).toBeTruthy();
+    act(() => {
+      fireEvent.click(view.getByLabelText(/बच्चा बदलें.*Aarav/));
+    });
+    act(() => {
+      fireEvent.click(view.getByLabelText(/Anaya Sharma.*Grade 2/));
+    });
+    await view.findByLabelText(/बच्चा बदलें.*Anaya/);
+    expect(useAuthStore.getState().selectedChildId).toBe("child-2");
+  });
+  it("refreshes only the active child's private queries on reconnect", async () => {
+    const qc = new QueryClient();
+    const a = ["parent-thread", "child-1", "t"],
+      b = ["parent-fees", "child-2"],
+      publicKey = ["school"];
+    for (const key of [a, b, publicKey]) qc.setQueryData(key, 1);
+    await refreshParentChildQueries(qc, "child-1");
+    expect(qc.getQueryState(a)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(b)?.isInvalidated).toBe(false);
+    expect(qc.getQueryState(publicKey)?.isInvalidated).toBe(false);
+    qc.clear();
+  });
+  it("scopes search to the selected child and clears a search after switching", async () => {
+    fetchStub.mockImplementation(async () => Response.json({ data: { groups: [] } }));
+    const view = renderParent(<Search />);
+    const input = view.getByPlaceholderText(/Search homework/);
+    act(() => {
+      fireEvent.change(input, { target: { value: "Math" } });
+    });
+    await waitFor(() =>
+      expect(fetchStub.mock.calls.some(([url]) => String(url).includes("studentId=child-1"))).toBe(
+        true,
+      ),
+    );
+    act(() => {
+      useAuthStore.getState().setSelectedChildId("child-2");
+    });
+    expect((view.getByPlaceholderText(/Search homework/) as HTMLInputElement).value).toBe("");
+    expect(view.queryByText("Fees")).toBeNull();
   });
 });

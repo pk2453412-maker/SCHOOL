@@ -18,7 +18,7 @@ export default async function ParentFeesPage() {
     <div className="max-w-5xl space-y-5">
       <ParentPageHeader
         title="Fees & Dues"
-        subtitle="Authoritative balances, installments, verified online payment, and official receipts."
+        subtitle="Review dues, pay an installment and download receipts."
       />
       {children.length ? (
         <ParentFinanceCenter

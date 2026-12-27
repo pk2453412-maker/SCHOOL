@@ -23,60 +23,97 @@ function serializeBigIntFields<T>(value: T): T {
   ) as T;
 }
 
-export async function createStudentFeeCheckoutOrder(input: {
-  studentId: string;
-  invoiceId: string;
-  provider: "RAZORPAY" | "CASHFREE";
-  idempotencyKey: string;
-  amountMinor?: string;
-}) {
+export async function createStudentFeeCheckoutOrder(
+  input:
+    | {
+        studentId: string;
+        invoiceId: string;
+        provider: "RAZORPAY" | "CASHFREE";
+        idempotencyKey: string;
+        amountMinor?: string;
+      }
+    | { studentId: string; resumeOrderId: string },
+) {
   return runFinanceTransaction(
     ["school.fees.collect", "school.fees.view", "fees.view"],
     async (tx, scope) => {
       assertLinkedStudentScope(scope, input.studentId);
 
+      // A signed-in browser resumes the Android order. Never create a second order here.
+      const resume = "resumeOrderId" in input;
       const requestedMinor =
-        input.amountMinor !== undefined ? BigInt(input.amountMinor) : null;
+        !resume && input.amountMinor !== undefined ? BigInt(input.amountMinor) : null;
       if (requestedMinor !== null && requestedMinor <= 0n) {
-        throw new FinanceServiceError("Payment amount must be greater than zero.", 400, "INVALID_AMOUNT");
-      }
-
-      const existing = await tx.paymentOrder.findUnique({
-        where: { schoolId_idempotencyKey: { schoolId: scope.schoolId, idempotencyKey: input.idempotencyKey } },
-        include: { gatewayAccount: { select: { provider: true, merchantAccountId: true, mode: true } } },
-      });
-      if (existing) {
-        const existingInvoiceIds = Array.isArray(existing.invoiceIds) ? existing.invoiceIds.map(String) : [];
-        if (existing.studentId !== input.studentId || !existingInvoiceIds.includes(input.invoiceId)) {
-          throw new FinanceServiceError("This idempotency key is already bound to another payment.", 409, "IDEMPOTENCY_KEY_CONFLICT");
-        }
-        return serializeBigIntFields({
-          ...existing,
-          checkout: {
-            provider: existing.gatewayAccount.provider,
-            mode: existing.gatewayAccount.mode === "LIVE" ? "production" : "sandbox",
-            localSandboxSimulation: (existing.providerOrderId ?? "").startsWith("sbx_"),
-            providerOrderId: existing.providerOrderId,
-            checkoutSessionId: existing.checkoutSessionId,
-            checkoutKey: existing.gatewayAccount.provider === "RAZORPAY" ? existing.gatewayAccount.merchantAccountId : null,
-          },
-        });
-      }
-
-      const gatewayAcc = await tx.paymentGatewayAccount.findFirst({
-        where: { schoolId: scope.schoolId, provider: input.provider, enabled: true },
-      });
-      if (!gatewayAcc) {
         throw new FinanceServiceError(
-          `School merchant gateway ${input.provider} is not configured/enabled for this school.`,
+          "Payment amount must be greater than zero.",
           400,
-          "GATEWAY_NOT_CONFIGURED",
+          "INVALID_AMOUNT",
         );
+      }
+
+      const existing = await tx.paymentOrder.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          ...(resume
+            ? {
+                id: input.resumeOrderId,
+                studentId: input.studentId,
+                initiatedByUserId: scope.actorId,
+              }
+            : { idempotencyKey: input.idempotencyKey }),
+        },
+        include: {
+          gatewayAccount: {
+            select: { provider: true, merchantAccountId: true, mode: true, enabled: true },
+          },
+        },
+      });
+      const savedIds =
+        existing && Array.isArray(existing.invoiceIds) ? existing.invoiceIds.map(String) : [];
+      const invoiceId = resume ? savedIds[0] : input.invoiceId;
+      if (!invoiceId || (resume && !existing)) {
+        throw new FinanceServiceError(
+          "Payment order not found for this child.",
+          404,
+          "ORDER_NOT_FOUND",
+        );
+      }
+      if (existing) {
+        if (
+          existing.studentId !== input.studentId ||
+          existing.initiatedByUserId !== scope.actorId ||
+          savedIds.length !== 1 ||
+          savedIds[0] !== invoiceId ||
+          (!resume &&
+            (existing.gatewayAccount.provider !== input.provider ||
+              (requestedMinor !== null && existing.amountMinor !== requestedMinor)))
+        ) {
+          throw new FinanceServiceError(
+            "This checkout already belongs to a different payment.",
+            409,
+            "IDEMPOTENCY_KEY_CONFLICT",
+          );
+        }
+        if (
+          existing.status !== "CREATED" ||
+          existing.expiresAt <= new Date() ||
+          !existing.gatewayAccount.enabled ||
+          !existing.providerOrderId ||
+          existing.currency !== scope.currency ||
+          (existing.gatewayAccount.mode === "LIVE" &&
+            process.env.FINANCE_GATEWAY_ENABLED !== "true")
+        ) {
+          throw new FinanceServiceError(
+            "This checkout is no longer available. Check payment history.",
+            409,
+            "ORDER_UNAVAILABLE",
+          );
+        }
       }
 
       const invoice = await tx.studentFeeInvoice.findFirst({
         where: {
-          id: input.invoiceId,
+          id: invoiceId,
           schoolId: scope.schoolId,
           studentId: input.studentId,
           status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] },
@@ -87,7 +124,8 @@ export async function createStudentFeeCheckoutOrder(input: {
           creditAllocations: true,
         },
       });
-      if (!invoice) throw new FinanceServiceError("Payable fee invoice not found.", 404, "INVOICE_NOT_FOUND");
+      if (!invoice)
+        throw new FinanceServiceError("Payable fee invoice not found.", 404, "INVOICE_NOT_FOUND");
 
       const paid =
         invoice.paymentAllocations.reduce((s, a) => s + a.amountMinor, 0n) +
@@ -103,12 +141,59 @@ export async function createStudentFeeCheckoutOrder(input: {
           "AMOUNT_EXCEEDS_OUTSTANDING",
         );
       }
+      if (existing) {
+        if (
+          existing.amountMinor > serverOutstandingMinor ||
+          (!resume && requestedMinor === null && existing.amountMinor !== serverOutstandingMinor)
+        ) {
+          throw new FinanceServiceError(
+            "The balance changed. Check the invoice before paying.",
+            409,
+            "BALANCE_CHANGED",
+          );
+        }
+        return serializeBigIntFields({
+          id: existing.id,
+          amountMinor: existing.amountMinor,
+          currency: existing.currency,
+          providerOrderId: existing.providerOrderId,
+          checkout: {
+            provider: existing.gatewayAccount.provider,
+            mode: existing.gatewayAccount.mode === "LIVE" ? "production" : "sandbox",
+            localSandboxSimulation: existing.providerOrderId?.startsWith("sbx_") ?? false,
+            providerOrderId: existing.providerOrderId,
+            checkoutSessionId: existing.checkoutSessionId,
+            checkoutKey:
+              existing.gatewayAccount.provider === "RAZORPAY"
+                ? existing.gatewayAccount.merchantAccountId
+                : null,
+          },
+        });
+      }
+      if (resume) throw new FinanceServiceError("Checkout unavailable.", 404, "ORDER_NOT_FOUND");
       const checkoutAmountMinor = requestedMinor ?? serverOutstandingMinor;
 
+      const gatewayAcc = await tx.paymentGatewayAccount.findFirst({
+        where: { schoolId: scope.schoolId, provider: input.provider, enabled: true },
+      });
+      if (!gatewayAcc) {
+        throw new FinanceServiceError(
+          `School merchant gateway ${input.provider} is not configured/enabled for this school.`,
+          400,
+          "GATEWAY_NOT_CONFIGURED",
+        );
+      }
+
       const secretReference = gatewayAcc.credentialSecretRef;
-      const secret = (secretReference ? process.env[secretReference] : undefined) ??
-        process.env[input.provider === "RAZORPAY" ? "RAZORPAY_SCHOOL_API_SECRET" : "CASHFREE_SCHOOL_API_SECRET"];
+      const secret =
+        (secretReference ? process.env[secretReference] : undefined) ??
+        process.env[
+          input.provider === "RAZORPAY"
+            ? "RAZORPAY_SCHOOL_API_SECRET"
+            : "CASHFREE_SCHOOL_API_SECRET"
+        ];
       const allowLocalSandbox =
+        process.env.NODE_ENV !== "production" &&
         gatewayAcc.mode !== "LIVE" &&
         process.env.FINANCE_GATEWAY_ENABLED !== "true" &&
         (!secret || process.env.FINANCE_SANDBOX_LOCAL === "true");
@@ -128,7 +213,10 @@ export async function createStudentFeeCheckoutOrder(input: {
       } else {
         const adapter = createSandboxGatewayAdapter(input.provider);
         try {
-          const customer = await tx.user.findUnique({ where: { id: scope.actorId }, select: { email: true, phone: true } });
+          const customer = await tx.user.findUnique({
+            where: { id: scope.actorId },
+            select: { email: true, phone: true },
+          });
           checkoutResult = await adapter.createCheckoutOrder({
             schoolId: scope.schoolId,
             merchantAccountId: gatewayAcc.merchantAccountId,
@@ -217,6 +305,7 @@ export async function verifyStudentFeeCheckout(input: {
       if (input.providerPaymentId && order.providerPaymentId !== input.providerPaymentId) throw new FinanceServiceError("This order is already linked to another payment.", 409, "PAYMENT_ID_CONFLICT");
       return { id: order.id, status: order.status };
     }
+    if (order.status === "FAILED" || order.status === "MISMATCH") return { id: order.id, status: order.status };
     if (order.expiresAt < new Date()) throw new FinanceServiceError("This checkout has expired. Start a new payment attempt.", 409, "ORDER_EXPIRED");
     const secretRef = order.gatewayAccount.credentialSecretRef;
     const secret = (secretRef ? process.env[secretRef] : undefined) ?? process.env[input.provider === "RAZORPAY" ? "RAZORPAY_SCHOOL_API_SECRET" : "CASHFREE_SCHOOL_API_SECRET"];
@@ -332,7 +421,7 @@ export async function processSandboxFeePaymentSimulation(input: {
         throw new FinanceServiceError("Payment order not found.", 404, "ORDER_NOT_FOUND");
       }
       assertLinkedStudentScope(scope, order.studentId);
-      if (order.gatewayAccount.mode === "LIVE" || process.env.FINANCE_GATEWAY_ENABLED === "true") {
+      if (process.env.NODE_ENV === "production" || order.gatewayAccount.mode === "LIVE" || process.env.FINANCE_GATEWAY_ENABLED === "true") {
         throw new FinanceServiceError(
           "Sandbox simulation is blocked for live merchant gateways.",
           403,

@@ -12,6 +12,7 @@ apps/web/.next-dev-turbo/
 apps/web/.next-dev-turbo-fresh/
 apps/web/.next-dev-turbo-sales/
 apps/web/.next-audit/
+apps/web/.next-*/
 dist/
 coverage/
 playwright-report/

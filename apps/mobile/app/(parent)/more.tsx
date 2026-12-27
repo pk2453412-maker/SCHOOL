@@ -55,7 +55,11 @@ export default function ParentMoreScreen() {
       header={
         <AppHeader
           title={t("More")}
-          subtitle={activeChild ? `${bootstrap?.school.name} · ${activeChild.fullName}` : bootstrap?.school.name}
+          subtitle={
+            activeChild
+              ? `${bootstrap?.school.name} · ${activeChild.fullName}`
+              : bootstrap?.school.name
+          }
         />
       }
     >
@@ -74,55 +78,83 @@ export default function ParentMoreScreen() {
             showChevron
             onPress={() => router.push("/(parent)/child-profile")}
           />
-          <ListRow
-            title={t("Attendance & Calendar")}
-            leading={<CalendarCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(parent)/attendance")}
-          />
-          <ListRow
-            title={t("Leave Requests")}
-            leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(parent)/leave")}
-          />
-          <ListRow
-            title={t("Timetable")}
-            leading={<Clock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(parent)/timetable")}
-          />
-          <ListRow
-            title={t("Homework")}
-            leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(parent)/homework")}
-          />
-          <ListRow
-            title={t("Academic Performance")}
-            leading={<TrendingUp size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(parent)/performance")}
-          />
-          <ListRow
-            title={t("Examinations & Report Cards")}
-            leading={<GraduationCap size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            showDivider={false}
-            onPress={() => router.push("/(parent)/examinations")}
-          />
+          {activeChild?.can_access_attendance && (
+            <ListRow
+              title={t("Attendance & Calendar")}
+              leading={
+                <CalendarCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+              }
+              showChevron
+              onPress={() => router.push("/(parent)/attendance")}
+            />
+          )}
+          {activeChild?.can_access_attendance && (
+            <ListRow
+              title={t("Leave Requests")}
+              leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(parent)/leave")}
+            />
+          )}
+          {activeChild?.can_access_academics && (
+            <ListRow
+              title={t("Timetable")}
+              leading={<Clock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(parent)/timetable")}
+            />
+          )}
+          {activeChild?.can_access_academics && (
+            <ListRow
+              title={t("Homework")}
+              leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(parent)/homework")}
+            />
+          )}
+          {activeChild?.can_access_academics && (
+            <ListRow
+              title={t("Learning Resources")}
+              leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(parent)/learning")}
+            />
+          )}
+          {activeChild?.can_access_academics && (
+            <ListRow
+              title={t("Academic Performance")}
+              leading={
+                <TrendingUp size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+              }
+              showChevron
+              onPress={() => router.push("/(parent)/performance")}
+            />
+          )}
+          {activeChild?.can_access_academics && (
+            <ListRow
+              title={t("Examinations & Report Cards")}
+              leading={
+                <GraduationCap size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+              }
+              showChevron
+              showDivider={false}
+              onPress={() => router.push("/(parent)/examinations")}
+            />
+          )}
         </SurfaceGroup>
       </View>
 
       <View style={{ gap: spacing.sm }}>
         <SectionHeader title={t("School Services")} />
         <SurfaceGroup>
-          <ListRow
-            title={t("Parent-Teacher Meetings")}
-            leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(parent)/meetings")}
-          />
+          {activeChild?.can_access_academics && (
+            <ListRow
+              title={t("Parent-Teacher Meetings")}
+              leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(parent)/meetings")}
+            />
+          )}
           <ListRow
             title={t("School Calendar")}
             leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
@@ -141,12 +173,14 @@ export default function ParentMoreScreen() {
             showChevron
             onPress={() => router.push("/(parent)/library")}
           />
-          <ListRow
-            title={t("Documents & ID Card")}
-            leading={<FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(parent)/documents")}
-          />
+          {activeChild?.can_access_documents && (
+            <ListRow
+              title={t("Documents & ID Card")}
+              leading={<FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(parent)/documents")}
+            />
+          )}
           <ListRow
             title={t("Request Center")}
             leading={<Inbox size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}

@@ -1,3 +1,4 @@
+import { hostelTimes, schoolDateTime, studentSchoolDate } from "@arclivo/portal-core";
 import { ParentHostelConsent } from "@/features/hostel/ParentHostelConsent";
 import React, { useState } from "react";
 import { View } from "react-native";
@@ -29,6 +30,11 @@ import {
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentTransportHostelScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -45,8 +51,11 @@ export default function ParentTransportHostelScreen() {
   const [leaveSheetOpen, setLeaveSheetOpen] = useState(false);
   const [destination, setDestination] = useState("");
   const [reason, setReason] = useState("");
-  const [departureDate, setDepartureDate] = useState(new Date().toISOString().slice(0, 10));
-  const [returnDate, setReturnDate] = useState(new Date().toISOString().slice(0, 10));
+  const zone = bootstrap?.school.timezone ?? "Asia/Kolkata";
+  const [departureTime, setDepartureTime] = useState("09:00"),
+    [returnTime, setReturnTime] = useState("18:00");
+  const [departureDate, setDepartureDate] = useState(studentSchoolDate(new Date(), zone));
+  const [returnDate, setReturnDate] = useState(studentSchoolDate(new Date(), zone));
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -56,12 +65,21 @@ export default function ParentTransportHostelScreen() {
       setErrMsg(t("Enter destination and reason before submitting."));
       return;
     }
+    if (hostelLeaveMutation.isPending || !activeChild) return;
+    const times = hostelTimes(
+      departureDate + "T" + departureTime,
+      returnDate + "T" + returnTime,
+      zone,
+    );
+    if ("error" in times && times.error) {
+      setErrMsg(t(times.error));
+      return;
+    }
     hostelLeaveMutation.mutate(
       {
         destination: destination.trim(),
         reason: reason.trim(),
-        departureAt: `${departureDate}T09:00:00.000Z`,
-        returnBy: `${returnDate}T18:00:00.000Z`,
+        ...times,
       },
       {
         onSuccess: () => {
@@ -78,8 +96,10 @@ export default function ParentTransportHostelScreen() {
   return (
     <AppScreen
       refreshing={thQ.isRefetching}
-      onRefresh={() => void thQ.refetch()}
-      header={<ScreenHeader title={t("Transport & Hostel")} subtitle={activeChild?.fullName} showBack />}
+      onRefresh={activeChild ? () => void thQ.refetch() : undefined}
+      header={
+        <ScreenHeader title={t("Transport & Hostel")} subtitle={activeChild?.fullName} showBack />
+      }
     >
       {toast ? <Toast message={toast} tone="success" /> : null}
 
@@ -98,17 +118,22 @@ export default function ParentTransportHostelScreen() {
       ) : !data?.transport && !data?.hostel ? (
         <EmptyState
           title={t("No transport or hostel allocation")}
-          description={t("Assigned bus routes and boarding details appear here once allocated by the school.")}
+          description={t(
+            "Assigned bus routes and boarding details appear here once allocated by the school.",
+          )}
         />
       ) : (
         <View style={{ gap: spacing.lg }}>
           {data.transport ? (
             <View style={{ gap: spacing.sm }}>
-              <SectionHeader title={t("School Transport")} />
+              <SectionHeader title={t("School Transport") + " · " + zone} />
               <SurfaceGroup>
                 <ListRow
                   title={data.transport.routeName}
-                  subtitle={[data.transport.routeCode, data.transport.serviceMode.replace(/_/g, " ")]
+                  subtitle={[
+                    data.transport.routeCode,
+                    data.transport.serviceMode.replace(/_/g, " "),
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                   trailing={
@@ -126,7 +151,9 @@ export default function ParentTransportHostelScreen() {
                     title={t("Vehicle")}
                     trailing={
                       <AppText variant="meta" tabular>
-                        {[data.transport.vehicleName, data.transport.vehicleNumber].filter(Boolean).join(" · ")}
+                        {[data.transport.vehicleName, data.transport.vehicleNumber]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </AppText>
                     }
                   />
@@ -134,14 +161,22 @@ export default function ParentTransportHostelScreen() {
                 {data.transport.pickupPoint ? (
                   <ListRow
                     title={t("Pickup Stop")}
-                    subtitle={data.transport.pickupTime ? `${t("Scheduled")}: ${data.transport.pickupTime}` : undefined}
+                    subtitle={
+                      data.transport.pickupTime
+                        ? `${t("Scheduled")}: ${data.transport.pickupTime}`
+                        : undefined
+                    }
                     trailing={<AppText variant="meta">{data.transport.pickupPoint}</AppText>}
                   />
                 ) : null}
                 {data.transport.dropoffPoint ? (
                   <ListRow
                     title={t("Drop-off Stop")}
-                    subtitle={data.transport.dropoffTime ? `${t("Scheduled")}: ${data.transport.dropoffTime}` : undefined}
+                    subtitle={
+                      data.transport.dropoffTime
+                        ? `${t("Scheduled")}: ${data.transport.dropoffTime}`
+                        : undefined
+                    }
                     trailing={<AppText variant="meta">{data.transport.dropoffPoint}</AppText>}
                   />
                 ) : null}
@@ -149,9 +184,9 @@ export default function ParentTransportHostelScreen() {
                   title={t("Live Vehicle Tracking")}
                   subtitle={
                     data.transport.liveTracking.available
-                      ? `${t("Last telemetry signal")}: ${data.transport.liveTracking.recordedAt?.slice(0, 19).replace("T", " ")}`
-                      : data.transport.liveTracking.reason ??
-                        t("Live telemetry is available only when school GPS tracking is active.")
+                      ? `${t("Last telemetry signal")}: ${schoolDateTime(data.transport.liveTracking.recordedAt ?? "", zone)}`
+                      : (data.transport.liveTracking.reason ??
+                        t("Live telemetry is available only when school GPS tracking is active."))
                   }
                   trailing={
                     <StatusIndicator
@@ -166,7 +201,7 @@ export default function ParentTransportHostelScreen() {
                   <ListRow
                     key={ev.id}
                     title={ev.eventType.replace(/_/g, " ")}
-                    subtitle={ev.occurredAt.slice(0, 16).replace("T", " ")}
+                    subtitle={schoolDateTime(ev.occurredAt, zone)}
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
@@ -174,7 +209,9 @@ export default function ParentTransportHostelScreen() {
             </View>
           ) : null}
 
-          {data.hostel && activeChild && <ParentHostelConsent key={activeChild.id} studentId={activeChild.id} />}
+          {data.hostel && activeChild && (
+            <ParentHostelConsent key={activeChild.id} studentId={activeChild.id} />
+          )}
           {data.hostel ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader
@@ -204,7 +241,7 @@ export default function ParentTransportHostelScreen() {
                     key={lr.id}
                     title={lr.destination}
                     subtitle={[
-                      `${lr.departureAt.slice(0, 10)} → ${lr.returnBy.slice(0, 10)}`,
+                      `${schoolDateTime(lr.departureAt, zone)} → ${schoolDateTime(lr.returnBy, zone)}`,
                       lr.decisionReason,
                     ]
                       .filter(Boolean)
@@ -237,7 +274,13 @@ export default function ParentTransportHostelScreen() {
                         trailing={
                           <StatusIndicator
                             label={obs.status}
-                            tone={obs.status === "PRESENT" ? "success" : obs.status === "ABSENT" ? "error" : "info"}
+                            tone={
+                              obs.status === "PRESENT"
+                                ? "success"
+                                : obs.status === "ABSENT"
+                                  ? "error"
+                                  : "info"
+                            }
                             showIcon={false}
                           />
                         }
@@ -275,6 +318,7 @@ export default function ParentTransportHostelScreen() {
         <TextInputField
           label={t("Destination / Guardian Pick-up")}
           required
+          maxLength={240}
           value={destination}
           onChangeText={setDestination}
           placeholder={t("Home / Guardian address")}
@@ -282,6 +326,7 @@ export default function ParentTransportHostelScreen() {
         <TextInputField
           label={t("Reason")}
           required
+          maxLength={400}
           value={reason}
           onChangeText={setReason}
           placeholder={t("Reason for hostel leave")}
@@ -292,9 +337,19 @@ export default function ParentTransportHostelScreen() {
           onChangeText={setDepartureDate}
         />
         <TextInputField
+          label={t("Departure time (HH:mm)") + " · " + zone}
+          value={departureTime}
+          onChangeText={setDepartureTime}
+        />
+        <TextInputField
           label={t("Return Date (YYYY-MM-DD)")}
           value={returnDate}
           onChangeText={setReturnDate}
+        />
+        <TextInputField
+          label={t("Return time (HH:mm)") + " · " + zone}
+          value={returnTime}
+          onChangeText={setReturnTime}
         />
         {errMsg ? (
           <AppText variant="micro" tone="error">

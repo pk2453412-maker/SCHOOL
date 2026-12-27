@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
@@ -8,6 +8,7 @@ import {
   DocumentRow,
   EmptyState,
   ListSkeleton,
+  TextInputField,
   PermissionDeniedState,
   ScreenHeader,
   SectionHeader,
@@ -20,6 +21,11 @@ import { ParentIdCardPanel } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentDocumentsScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const router = useRouter();
   const { spacing } = useAppTheme();
   const { t, formatCurrency } = useAppLocale();
@@ -29,13 +35,22 @@ export default function ParentDocumentsScreen() {
 
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
   const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
-  const canAccessDocs = Boolean(
-    activeChild?.can_access_documents ?? activeChild?.can_access_academics,
-  );
+  const canAccessDocs = Boolean(activeChild?.can_access_documents);
   const currency = bootstrap?.school.currency ?? "INR";
 
   const docsQ = useParentDocuments(activeChild?.id, canAccessDocs);
-  const data = docsQ.data;
+  const [search, setSearch] = useState("");
+  const q = search.trim().toLowerCase();
+  const match = (d: { title: string }) => d.title.toLowerCase().includes(q);
+  const source = docsQ.data;
+  const data = source && {
+    ...source,
+    reportCards: source.reportCards.filter(match),
+    admitCards: source.admitCards.filter(match),
+    certificates: source.certificates.filter(match),
+    feeReceipts: source.feeReceipts.filter(match),
+    documents: source.documents.filter((d) => match(d) || d.category.toLowerCase().includes(q)),
+  };
 
   const openDocument = (title: string, path: string, mimeType = "application/pdf") => {
     router.push({
@@ -47,7 +62,7 @@ export default function ParentDocumentsScreen() {
   return (
     <AppScreen
       refreshing={docsQ.isRefetching}
-      onRefresh={() => void docsQ.refetch()}
+      onRefresh={canAccessDocs ? () => void docsQ.refetch() : undefined}
       header={<ScreenHeader title={t("Documents")} subtitle={activeChild?.fullName} showBack />}
     >
       <ChildSwitcher
@@ -59,7 +74,9 @@ export default function ParentDocumentsScreen() {
       {!activeChild ? (
         <EmptyState title={t("No child selected")} />
       ) : !canAccessDocs ? (
-        <PermissionDeniedState message={t("Document access is restricted for this guardian relationship.")} />
+        <PermissionDeniedState
+          message={t("Document access is restricted for this guardian relationship.")}
+        />
       ) : docsQ.isLoading ? (
         <ListSkeleton rows={6} />
       ) : docsQ.isError ? (
@@ -73,7 +90,8 @@ export default function ParentDocumentsScreen() {
                 actionLabel={data.idCard.pdfUrl ? t("Open PDF") : undefined}
                 onActionPress={
                   data.idCard.pdfUrl
-                    ? () => openDocument(`${data.idCard!.studentName} ID Card`, data.idCard!.pdfUrl!)
+                    ? () =>
+                        openDocument(`${data.idCard!.studentName} ID Card`, data.idCard!.pdfUrl!)
                     : undefined
                 }
               />
@@ -91,6 +109,7 @@ export default function ParentDocumentsScreen() {
             </View>
           ) : null}
 
+          <TextInputField label={t("Search documents")} value={search} onChangeText={setSearch} />
           {data.reportCards.length > 0 ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title={t("Report Cards")} />
@@ -135,7 +154,7 @@ export default function ParentDocumentsScreen() {
                   <DocumentRow
                     key={cert.id}
                     title={cert.title}
-                    subtitle={cert.issuedAt}
+                    subtitle={cert.pdfUrl ? cert.issuedAt : t("PDF not available")}
                     actionLabel={cert.pdfUrl ? t("Open") : undefined}
                     showDivider={idx < arr.length - 1}
                     onPress={
@@ -167,25 +186,37 @@ export default function ParentDocumentsScreen() {
             </View>
           ) : null}
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("School-Issued Documents")} />
-            {data.documents.length === 0 ? (
-              <EmptyState title={t("No verified student documents uploaded")} />
-            ) : (
-              <SurfaceGroup>
-                {data.documents.map((doc, idx, arr) => (
-                  <DocumentRow
-                    key={doc.id}
-                    title={doc.title}
-                    subtitle={`${doc.category} · ${doc.createdAt}`}
-                    actionLabel={t("Open")}
-                    showDivider={idx < arr.length - 1}
-                    onPress={() => openDocument(doc.title, doc.downloadUrl, doc.mimeType)}
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
+          {data.documents.length ||
+          !(
+            data.reportCards.length +
+            data.admitCards.length +
+            data.certificates.length +
+            data.feeReceipts.length
+          ) ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader title={t("School-Issued Documents")} />
+              {data.documents.length === 0 ? (
+                <EmptyState
+                  title={
+                    q ? t("No matching documents") : t("No verified student documents uploaded")
+                  }
+                />
+              ) : (
+                <SurfaceGroup>
+                  {data.documents.map((doc, idx, arr) => (
+                    <DocumentRow
+                      key={doc.id}
+                      title={doc.title}
+                      subtitle={`${doc.category} · ${doc.createdAt}`}
+                      actionLabel={t("Open")}
+                      showDivider={idx < arr.length - 1}
+                      onPress={() => openDocument(doc.title, doc.downloadUrl, doc.mimeType)}
+                    />
+                  ))}
+                </SurfaceGroup>
+              )}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </AppScreen>

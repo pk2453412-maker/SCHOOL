@@ -57,6 +57,7 @@ vi.mock("@/server/workspace/workspace.service", () => ({
 }));
 
 import {
+  rescheduleParentTeacherMeetingBooking,
   bookParentTeacherMeeting,
   getParentTeacherMeetingOverview,
 } from "@/server/workspace/parent-meetings.service";
@@ -150,5 +151,32 @@ describe("parent meeting authorization and booking transitions", () => {
       code: "MEETING_SLOT_UNAVAILABLE",
     });
     expect(mocks.tx.parentTeacherMeetingBooking.create).not.toHaveBeenCalled();
+  });
+
+  it("restricts rescheduling to the original meeting and rejects a concurrent cancellation", async () => {
+    const tx = mocks.tx;
+    tx.parentTeacherMeetingBooking.findFirst.mockResolvedValue({
+      id: "booking",
+      slotId: "old",
+      studentId: "child-1",
+      status: "CONFIRMED",
+      slot: { startTime: new Date(Date.now() + 600000), meeting: { id: "original" } },
+    });
+    tx.parentTeacherMeetingSlot.findFirst.mockResolvedValue({ id: "new" });
+    tx.parentTeacherMeetingSlot.updateMany.mockResolvedValue({ count: 1 });
+    tx.parentTeacherMeetingBooking.updateMany.mockResolvedValue({ count: 0 });
+    await expect(rescheduleParentTeacherMeetingBooking("booking", "new")).rejects.toMatchObject({
+      code: "BOOKING_CHANGED",
+    });
+    expect(tx.parentTeacherMeetingSlot.findFirst.mock.calls[0][0].where).toMatchObject({
+      meetingId: "original",
+      status: "AVAILABLE",
+    });
+    expect(tx.parentTeacherMeetingBooking.updateMany.mock.calls[0][0].where).toMatchObject({
+      slotId: "old",
+      status: "CONFIRMED",
+      guardianUserId: "user-parent",
+    });
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
 });

@@ -38,21 +38,30 @@ interface SearchResponse {
 }
 
 export default function ParentSearchScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const router = useRouter();
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
+  const child = useAuthStore((s) =>
+    s.bootstrap?.workspaces.identities.children.find((c) => c.id === s.selectedChildId),
+  );
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const [queryText, setQueryText] = useState("");
   const [category, setCategory] = useState("");
 
   const trimmed = queryText.trim();
   const searchQ = useQuery({
-    queryKey: ["parent-search", trimmed, category, epoch],
-    enabled: trimmed.length >= 2,
+    queryKey: ["parent-search", child?.id, trimmed, category, epoch],
+    enabled: Boolean(child) && trimmed.length >= 2,
     queryFn: ({ signal }) =>
       mobileApi.get<SearchResponse>(
         buildQueryPath(MOBILE_ENDPOINTS.studentSearch, {
           q: trimmed,
+          studentId: child!.id,
           category: category || undefined,
         }),
         { signal },
@@ -62,14 +71,18 @@ export default function ParentSearchScreen() {
   const groups = searchQ.data?.groups ?? [];
 
   return (
-    <AppScreen header={<ScreenHeader title={t("Search")} showBack />}>
+    <AppScreen header={<ScreenHeader title={t("Search")} subtitle={child?.fullName} showBack />}>
       <SearchInput
         value={queryText}
         onChangeText={setQueryText}
         placeholder={t("Search homework, notices, invoices, documents, events")}
       />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: spacing.sm }}
+      >
         {[
           { key: "", label: t("All") },
           { key: "lms", label: t("Homework") },
@@ -77,20 +90,32 @@ export default function ParentSearchScreen() {
           { key: "notices", label: t("Notices") },
           { key: "documents", label: t("Documents") },
           { key: "events", label: t("Events") },
-        ].map((f) => (
-          <FilterChip
-            key={f.key || "all"}
-            label={f.label}
-            selected={category === f.key}
-            onPress={() => setCategory(f.key)}
-          />
-        ))}
+        ]
+          .filter(
+            (f) =>
+              !f.key ||
+              (f.key === "fees"
+                ? child?.can_access_fees
+                : f.key === "lms"
+                  ? child?.can_access_academics
+                  : f.key === "documents"
+                    ? child?.can_access_documents
+                    : child?.can_receive_notices),
+          )
+          .map((f) => (
+            <FilterChip
+              key={f.key || "all"}
+              label={f.label}
+              selected={category === f.key}
+              onPress={() => setCategory(f.key)}
+            />
+          ))}
       </ScrollView>
 
       {trimmed.length < 2 ? (
         <EmptyState
           title={t("Search family workspace")}
-          description={t("Enter at least 2 characters to search records for your linked children.")}
+          description={t("Enter at least 2 characters to search this child’s records.")}
         />
       ) : searchQ.isLoading ? (
         <ListSkeleton rows={5} />
@@ -102,7 +127,7 @@ export default function ParentSearchScreen() {
         <View style={{ gap: spacing.lg }}>
           {groups.map((grp) => (
             <View key={grp.category} style={{ gap: spacing.sm }}>
-              <SectionHeader title={grp.label} />
+              <SectionHeader title={t(grp.label)} />
               <SurfaceGroup>
                 {grp.items.map((item, idx, arr) => (
                   <ListRow

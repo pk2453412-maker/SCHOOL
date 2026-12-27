@@ -5,14 +5,22 @@ import {
   acknowledgeAnnouncement,
   createOrPublishAnnouncement,
   listSchoolAnnouncements,
+  guardianNoticeFeed,
 } from "@/server/communication/inbox-announcements.service";
 import { handleSchoolApiError } from "@/server/school/api-route-helper";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    return successResponse(await listSchoolAnnouncements());
+    const child = z
+      .uuid()
+      .optional()
+      .parse(request.nextUrl.searchParams.get("studentId") ?? undefined);
+    if (!child) return successResponse(await listSchoolAnnouncements());
+    const response = successResponse(await guardianNoticeFeed(child));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   } catch (error) {
     return handleSchoolApiError(error);
   }
@@ -29,8 +37,10 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const { announcementId } = z.object({ announcementId: z.uuid() }).parse(await request.json());
-    return successResponse(await acknowledgeAnnouncement(announcementId));
+    const { announcementId, studentId } = z
+      .object({ announcementId: z.uuid(), studentId: z.uuid().optional() })
+      .parse(await request.json());
+    return successResponse(await acknowledgeAnnouncement(announcementId, studentId));
   } catch (error) {
     return handleSchoolApiError(error);
   }

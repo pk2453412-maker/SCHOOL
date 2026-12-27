@@ -1,4 +1,5 @@
 import "server-only";
+import { studentSchoolDate } from "@arclivo/portal-core";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@arclivo/database/client";
 import { enqueueCommunicationOutboxEventInTx } from "@/server/communication/outbox-writer";
@@ -7,7 +8,6 @@ import {
   assertCanTransitionChequeStatus,
   assertCanTransitionRefundStatus,
   assertStudentCategoryEligibility,
-  buildAdvanceCreditAllocationJournalLines,
   buildFeeCollectionJournalLines,
   buildFeeInvoiceJournalLines,
   buildFeeReceiptSnapshot,
@@ -15,12 +15,10 @@ import {
   buildPresetInstallmentDates,
   buildStudentFinancialLedger,
   calculateDiscount,
-  calculateLateFee,
   calculateStructureTotalMinor,
   classifyInvoiceAging,
   createReceiptQrPayload,
   evaluateRefundRequest,
-  evaluateScholarshipAward,
   filterEligibleStructureItemsForStudent,
   feeAssignmentIdempotencyKey,
   formatMinorUnits,
@@ -28,12 +26,9 @@ import {
   invoiceIdempotencyKey,
   invoiceLifecycleStatus,
   isStudentEligibleForScheduledGeneration,
-  minBigInt,
   parseMinorUnits,
-  reconcileSubledgerWithControlAccount,
   renderFeeReceiptPdfBuffer,
   reverseJournalLines,
-  verifyReceiptQrSignature,
   verifyStudentFeeAssignmentEligibility,
   type CurrencyCode,
   type FeeReceiptSnapshotData,
@@ -1721,6 +1716,8 @@ export async function getStudentFinancialLedger(studentId: string) {
         return acc + (cr.amountMinor - used - ref);
       }, 0n);
 
+      // Due dates are calendar days. An invoice stays current throughout the school's due date.
+      const asOfDate = new Date(studentSchoolDate(new Date(), scope.timezone) + "T00:00:00Z");
       const enrichedInvoices = invoices.map((inv) => {
         const settled =
           inv.paymentAllocations.reduce((s, a) => s + a.amountMinor, 0n) +
@@ -1731,14 +1728,14 @@ export async function getStudentFinancialLedger(studentId: string) {
           adjustmentMinor: inv.adjustmentMinor,
           allocatedMinor: settled,
           dueDate: inv.dueDate,
-          asOfDate: new Date(),
+          asOfDate,
           isCancelled: inv.status === "CANCELLED",
           isDraft: inv.status === "DRAFT",
         });
         const aging = classifyInvoiceAging({
           status: life.status,
           dueDate: inv.dueDate,
-          asOfDate: new Date(),
+          asOfDate,
         });
         return {
           ...inv,
@@ -1894,6 +1891,9 @@ export async function getReceiptAndDownloadPdf(
       if (!receipt)
         throw new FinanceServiceError("Fee receipt not found.", 404, "RECEIPT_NOT_FOUND");
       assertLinkedStudentScope(scope, receipt.payment.studentId);
+      if (scope.accessMode === "LINKED_GUARDIAN" && (receipt.cancelledAt || receipt.payment.status !== "VERIFIED")) {
+        throw new FinanceServiceError("No verified receipt available.", 404, "RECEIPT_NOT_FOUND");
+      }
 
       const updated = await tx.feeReceipt.update({
         where: { id: receipt.id },

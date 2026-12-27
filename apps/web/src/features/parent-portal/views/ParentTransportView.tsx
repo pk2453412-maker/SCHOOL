@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Bus, Clock, MapPin } from "lucide-react";
 import { portalApi } from "@arclivo/api-client";
 import { useParentContext } from "../ParentContextProvider";
-import { formatParentDate } from "../parent-portal-config";
+import { schoolDateTime } from "@arclivo/portal-core";
 import {
   ParentEmptyState,
   ParentErrorState,
@@ -37,7 +37,8 @@ type TransportPayload = {
 
 export function ParentTransportView() {
   const { t, locale } = useParentT();
-  const { activeChild } = useParentContext();
+  const { activeChild, parentContext } = useParentContext();
+  const zone = parentContext?.schoolTimezone ?? "Asia/Kolkata";
   const [data, setData] = useState<TransportPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -92,11 +93,15 @@ export function ParentTransportView() {
     <div className="max-w-4xl space-y-5">
       <ParentPageHeader
         title={t("Transport")}
-        subtitle={activeChild ? `Assigned route and stop details for ${activeChild.name}.` : "School transport details."}
+        subtitle={
+          activeChild
+            ? `Assigned route and stop details for ${activeChild.name}.`
+            : "School transport details."
+        }
         action={
           <Link
             href="/portal/account/requests"
-            className="inline-flex min-h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+            className="border-border bg-card text-foreground hover:bg-muted inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium"
           >
             Request route / stop change
           </Link>
@@ -117,7 +122,10 @@ export function ParentTransportView() {
             title="No transport assigned"
             description="This child does not currently have an active school bus or route assignment."
             action={
-              <Link href="/portal/account/requests" className="text-xs font-medium text-primary hover:underline">
+              <Link
+                href="/portal/account/requests"
+                className="text-primary text-xs font-medium hover:underline"
+              >
                 Request transport enrollment
               </Link>
             }
@@ -127,51 +135,68 @@ export function ParentTransportView() {
         <div className="space-y-5">
           <ParentSection
             title={tr.routeName}
-            meta={[tr.routeCode, tr.vehicleNumber].filter(Boolean).join(" · ") || tr.serviceMode}
+            meta={[tr.routeCode, tr.serviceMode.replaceAll("_", " "), zone]
+              .filter(Boolean)
+              .join(" · ")}
             action={
               tr.latestTripStatus ? (
-                <ParentStatusIndicator label={tr.latestTripStatus.replace(/_/g, " ")} tone="accent" />
+                <ParentStatusIndicator
+                  label={tr.latestTripStatus.replace(/_/g, " ")}
+                  tone="accent"
+                />
               ) : undefined
             }
           >
-            <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+            <dl className="bg-accent/40 grid grid-cols-1 gap-4 rounded-xl p-4 text-sm sm:grid-cols-2">
               <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
+                <MapPin
+                  className="mt-0.5 size-4 shrink-0 text-[var(--success)]"
+                  aria-hidden="true"
+                />
                 <div>
-                  <dt className="text-xs text-muted-foreground">Pickup Stop</dt>
-                  <dd className="font-medium text-foreground">{tr.pickupPoint ?? "Not assigned"}</dd>
+                  <dt className="text-muted-foreground text-xs">Pickup Stop</dt>
+                  <dd className="text-foreground font-medium">
+                    {tr.pickupPoint ?? "Not assigned"}
+                  </dd>
                   {tr.pickupTime ? (
-                    <dd className="tabular-nums text-xs text-muted-foreground">{tr.pickupTime}</dd>
+                    <dd className="text-muted-foreground text-xs tabular-nums">{tr.pickupTime}</dd>
                   ) : null}
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <MapPin className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <div>
-                  <dt className="text-xs text-muted-foreground">Drop-off Stop</dt>
-                  <dd className="font-medium text-foreground">{tr.dropoffPoint ?? "Not assigned"}</dd>
+                  <dt className="text-muted-foreground text-xs">Drop-off Stop</dt>
+                  <dd className="text-foreground font-medium">
+                    {tr.dropoffPoint ?? "Not assigned"}
+                  </dd>
                   {tr.dropoffTime ? (
-                    <dd className="tabular-nums text-xs text-muted-foreground">{tr.dropoffTime}</dd>
+                    <dd className="text-muted-foreground text-xs tabular-nums">{tr.dropoffTime}</dd>
                   ) : null}
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Bus className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <Bus className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <div>
-                  <dt className="text-xs text-muted-foreground">Assigned Vehicle</dt>
-                  <dd className="font-medium text-foreground">
-                    {[tr.vehicleName, tr.vehicleNumber].filter(Boolean).join(" · ") || "Not assigned"}
+                  <dt className="text-muted-foreground text-xs">Assigned Vehicle</dt>
+                  <dd className="text-foreground font-medium">
+                    {[tr.vehicleName, tr.vehicleNumber].filter(Boolean).join(" · ") ||
+                      "Not assigned"}
                   </dd>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <Clock
+                  className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <div>
-                  <dt className="text-xs text-muted-foreground">Live GPS Tracking</dt>
-                  <dd className="text-xs text-muted-foreground">
+                  <dt className="text-muted-foreground text-xs">Live GPS Tracking</dt>
+                  <dd className="text-muted-foreground text-xs">
                     {tr.liveTracking.available
-                      ? `Last updated ${tr.liveTracking.recordedAt ? formatParentDate(tr.liveTracking.recordedAt, locale) : "recently"}`
-                      : tr.liveTracking.reason ?? "Live GPS tracking is not enabled for this vehicle."}
+                      ? `Last updated ${tr.liveTracking.recordedAt ? schoolDateTime(tr.liveTracking.recordedAt, zone, locale) : "recently"}`
+                      : (tr.liveTracking.reason ??
+                        "Live GPS tracking is not enabled for this vehicle.")}
                   </dd>
                 </div>
               </div>
@@ -180,14 +205,17 @@ export function ParentTransportView() {
 
           {tr.recentEvents.length > 0 ? (
             <ParentSection title="Recent Trip Events">
-              <ul className="divide-y divide-border">
+              <ul className="divide-border divide-y">
                 {tr.recentEvents.map((ev) => (
-                  <li key={ev.id} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-xs">
-                    <span className="font-medium text-foreground">
+                  <li
+                    key={ev.id}
+                    className="flex items-center justify-between gap-2 py-2.5 text-xs first:pt-0 last:pb-0"
+                  >
+                    <span className="text-foreground font-medium">
                       {ev.eventType.replace(/_/g, " ")}
                     </span>
-                    <span className="tabular-nums text-muted-foreground">
-                      {formatParentDate(ev.occurredAt, locale)}
+                    <span className="text-muted-foreground tabular-nums">
+                      {schoolDateTime(ev.occurredAt, zone, locale)}
                     </span>
                   </li>
                 ))}

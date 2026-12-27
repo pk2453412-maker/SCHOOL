@@ -1,7 +1,15 @@
+import { attendanceHoliday } from "@arclivo/portal-core";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
-import { Calendar, CheckCircle2, Clock, MinusCircle, ShieldCheck, XCircle } from "lucide-react-native";
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  MinusCircle,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react-native";
 import {
   AppText,
   ICON_STROKE_WIDTH,
@@ -17,8 +25,9 @@ export function formatMinorCurrency(
   currency: string | undefined,
   formatCurrency: (amount: number, currencyCode?: string) => string,
 ): string {
-  const n = Number(minor ?? 0);
-  if (!Number.isFinite(n)) return formatCurrency(0, currency);
+  if (minor == null || !/^-?\d+$/.test(String(minor))) return "—";
+  const n = Number(minor);
+  if (!Number.isSafeInteger(n)) return "—";
   return formatCurrency(n / 100, currency);
 }
 
@@ -74,7 +83,12 @@ export function InteractiveAttendanceCalendar({
     lateMinutes?: number | null;
     remarks?: string | null;
   }>;
-  holidays?: Array<{ title: string; startDate: string; endDate: string; isWorkingOverride: boolean }>;
+  holidays?: Array<{
+    title: string;
+    startDate: string;
+    endDate: string;
+    isWorkingOverride: boolean;
+  }>;
   onSelectDay?: (day: {
     date: string;
     status: string;
@@ -107,10 +121,9 @@ export function InteractiveAttendanceCalendar({
 
   for (let d = 1; d <= daysInMonth; d++) {
     const iso = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
     const rec = byDate.get(iso);
-    const hol = holidays.find((h) => !h.isWorkingOverride && iso >= h.startDate && iso <= h.endDate);
-    const status = rec?.status ?? (hol ? "HOLIDAY" : dow === 0 ? "NOT_REQUIRED" : "NOT_MARKED");
+    const hol = attendanceHoliday(holidays, iso);
+    const status = rec?.status ?? (hol ? "HOLIDAY" : "NOT_MARKED");
     cells.push({
       date: iso,
       dayNum: String(d).padStart(2, "0"),
@@ -156,7 +169,10 @@ export function InteractiveAttendanceCalendar({
           <View key={`b-${blank}`} style={styles.dayCellSpacer} />
         ))}
         {cells.map((cell) => {
-          const meta = attendanceToneMeta(cell.status, t);
+          const meta = attendanceToneMeta(
+            cell.isLate && cell.status === "PRESENT" ? "LATE" : cell.status,
+            t,
+          );
           const pal = tonePalette(meta.tone);
           return (
             <Pressable
@@ -189,7 +205,11 @@ export function InteractiveAttendanceCalendar({
         <StatusIconLegend Icon={XCircle} color={colors.error} label={`A ${t("Absent")}`} />
         <StatusIconLegend Icon={Clock} color={colors.warningText} label={`L ${t("Late")}`} />
         <StatusIconLegend Icon={Calendar} color={colors.info} label={`LV ${t("Leave")}`} />
-        <StatusIconLegend Icon={MinusCircle} color={colors.textSecondary} label={`– ${t("Unmarked")}`} />
+        <StatusIconLegend
+          Icon={MinusCircle}
+          color={colors.textSecondary}
+          label={`– ${t("Unmarked")}`}
+        />
       </View>
     </SurfaceGroup>
   );
@@ -221,7 +241,7 @@ export function SubjectPerformanceBars({
   title: string;
   items: Array<{ label: string; percentage: number; suffix?: string }>;
 }) {
-  const { colors, radius, spacing } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
 
   return (
@@ -293,9 +313,20 @@ export function ParentIdCardPanel({
         gap: spacing.md,
       }}
     >
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: spacing.sm,
+        }}
+      >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText variant="micro" color={colors.accent} style={{ letterSpacing: 0.4, textTransform: "uppercase" }}>
+          <AppText
+            variant="micro"
+            color={colors.accent}
+            style={{ letterSpacing: 0.4, textTransform: "uppercase" }}
+          >
             {schoolName}
           </AppText>
           <AppText variant="rowTitle" numberOfLines={1}>

@@ -1,9 +1,10 @@
+import { schoolDateTime } from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Bell, Calendar, MessageCircle } from "lucide-react-native";
-import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
@@ -37,6 +38,11 @@ import {
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentUpdatesAndMessagesScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
@@ -49,7 +55,11 @@ export default function ParentUpdatesAndMessagesScreen() {
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
   const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
 
-  const [tab, setTab] = useState<"UPDATES" | "TEACHERS">("UPDATES");
+  const canMessage = Boolean(activeChild?.can_access_academics);
+  const canRead = Boolean(caps.canViewSchoolNotices && activeChild?.can_receive_notices);
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<"UPDATES" | "TEACHERS">(canRead ? "UPDATES" : "TEACHERS");
   const [composerOpen, setComposerOpen] = useState(false);
   const [selectedTeacherId, setSelectedTeacherId] = useState("");
   const [subject, setSubject] = useState("");
@@ -58,29 +68,66 @@ export default function ParentUpdatesAndMessagesScreen() {
   const [toast, setToast] = useState<string | null>(null);
 
   const announcementsQ = useQuery({
-    queryKey: ["parent-announcements", epoch],
+    queryKey: ["parent-announcements", activeChild?.id, epoch],
     queryFn: ({ signal }) =>
       mobileApi.get<
-        Array<{ id: string; title: string; body?: string; content?: string; publishedAt?: string; priority?: string }>
-      >(MOBILE_ENDPOINTS.commAnnouncements, { signal }),
-    enabled: caps.canViewSchoolNotices,
+        Array<{
+          id: string;
+          title: string;
+          body?: string;
+          content?: string;
+          publishedAt?: string;
+          createdAt?: string;
+          category?: string;
+          priority?: string;
+          requiresAcknowledgement?: boolean;
+          acknowledgedByMe?: boolean;
+        }>
+      >(buildQueryPath(MOBILE_ENDPOINTS.commAnnouncements, { studentId: activeChild!.id }), {
+        signal,
+      }),
+    enabled: canRead,
   });
 
+  const acknowledge = useMutation({
+    mutationFn: (announcementId: string) =>
+      mobileApi.patch(MOBILE_ENDPOINTS.commAnnouncements, {
+        announcementId,
+        studentId: activeChild!.id,
+      }),
+    onSuccess: async () => {
+      await announcementsQ.refetch();
+    },
+  });
   const notificationsQ = useQuery({
-    queryKey: ["parent-notif-summary", epoch],
+    queryKey: ["me-notifications", epoch, "all"],
+    enabled: canRead,
     queryFn: ({ signal }) =>
       mobileApi.get<{
         unreadCount?: number;
-        items?: Array<{ id: string; title: string; body?: string; readAt?: string | null; createdAt?: string }>;
+        items?: Array<{
+          id: string;
+          title: string;
+          body?: string;
+          readAt?: string | null;
+          createdAt?: string;
+        }>;
       }>(MOBILE_ENDPOINTS.notificationsMe, { signal }),
   });
 
-  const teacherMsgQ = useParentMessagesOverview(activeChild?.id, Boolean(activeChild));
+  const teacherMsgQ = useParentMessagesOverview(activeChild?.id, canMessage);
   const sendMutation = useSendParentTeacherMessage();
 
   const teachers = teacherMsgQ.data?.teachers ?? [];
   const threads = teacherMsgQ.data?.threads ?? [];
-  const announcements = Array.isArray(announcementsQ.data) ? announcementsQ.data : [];
+  const announcements = (announcementsQ.data ?? []).filter(
+    (n) =>
+      (!pendingOnly || (n.requiresAcknowledgement && !n.acknowledgedByMe)) &&
+      [n.title, n.body, n.content, n.category]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
   const notifItems = notificationsQ.data?.items ?? [];
 
   const handleOpenCompose = (teacherEmployeeId?: string) => {
@@ -92,11 +139,16 @@ export default function ParentUpdatesAndMessagesScreen() {
   };
 
   const handleSendNewThread = () => {
+    if (sendMutation.isPending || !canMessage) return;
+    if (subject.trim().length === 1) {
+      setComposeErr(t("Enter at least two characters for the subject."));
+      return;
+    }
     if (!activeChild || !selectedTeacherId) {
       setComposeErr(t("Select an assigned teacher first."));
       return;
     }
-    if (messageText.trim().length < 2) {
+    if (!messageText.trim()) {
       setComposeErr(t("Enter your message before sending."));
       return;
     }
@@ -105,7 +157,7 @@ export default function ParentUpdatesAndMessagesScreen() {
         studentId: activeChild.id,
         teacherEmployeeId: selectedTeacherId,
         subject: subject.trim() || `${activeChild.fullName} · Academic enquiry`,
-        message: messageText.trim(),
+        bodyText: messageText.trim(),
       },
       {
         onSuccess: (res) => {
@@ -123,11 +175,15 @@ export default function ParentUpdatesAndMessagesScreen() {
 
   return (
     <AppScreen
-      refreshing={announcementsQ.isRefetching || teacherMsgQ.isRefetching || notificationsQ.isRefetching}
+      refreshing={
+        announcementsQ.isRefetching || teacherMsgQ.isRefetching || notificationsQ.isRefetching
+      }
       onRefresh={() => {
-        if (caps.canViewSchoolNotices) void announcementsQ.refetch();
-        void notificationsQ.refetch();
-        if (activeChild) void teacherMsgQ.refetch();
+        if (canRead) {
+          void announcementsQ.refetch();
+          void notificationsQ.refetch();
+        }
+        if (canMessage) void teacherMsgQ.refetch();
       }}
       header={<ScreenHeader title={t("Updates")} subtitle={activeChild?.fullName} />}
     >
@@ -142,10 +198,13 @@ export default function ParentUpdatesAndMessagesScreen() {
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
           <PrimaryButton
+            disabled={!canMessage}
             label={t("Book PTM")}
             compact
             onPress={() => router.push("/(parent)/meetings")}
-            icon={<Calendar size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />}
+            icon={
+              <Calendar size={15} color={colors.accentForeground} strokeWidth={ICON_STROKE_WIDTH} />
+            }
           />
         </View>
         <View style={{ flex: 1 }}>
@@ -167,16 +226,23 @@ export default function ParentUpdatesAndMessagesScreen() {
         ]}
       />
 
-      {tab === "UPDATES" ? (
+      {tab === "UPDATES" && !canRead ? (
+        <EmptyState title={t("Announcements unavailable for this profile")} />
+      ) : tab === "UPDATES" ? (
         <View style={{ gap: spacing.lg }}>
           <View style={{ gap: spacing.sm }}>
             <SectionHeader
-              title={t("Notifications")}
+              title={t("Account notifications")}
               actionLabel={t("Open Inbox")}
               onActionPress={() => router.push("/(shared)/notifications")}
             />
             {notificationsQ.isLoading ? (
               <ListSkeleton rows={2} />
+            ) : notificationsQ.isError ? (
+              <ApiQueryErrorState
+                error={notificationsQ.error}
+                onRetry={() => void notificationsQ.refetch()}
+              />
             ) : notifItems.length === 0 ? (
               <EmptyState title={t("All caught up")} />
             ) : (
@@ -202,39 +268,67 @@ export default function ParentUpdatesAndMessagesScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("School & Class Announcements")} />
-            {!caps.canViewSchoolNotices ? (
-              <EmptyState title={t("Announcements unavailable for this profile")} />
-            ) : announcementsQ.isLoading ? (
+            <SegmentedControl
+              value={pendingOnly ? "PENDING" : "ALL"}
+              options={[
+                { value: "ALL", label: t("All notices") },
+                { value: "PENDING", label: t("Needs action") },
+              ]}
+              onChange={(v) => setPendingOnly(v === "PENDING")}
+            />
+            <TextInputField label={t("Search notices")} value={search} onChangeText={setSearch} />
+            {acknowledge.isError ? (
+              <AppText tone="error">{toConciseErrorMessage(acknowledge.error)}</AppText>
+            ) : null}
+            {announcementsQ.isLoading ? (
               <ListSkeleton rows={3} />
             ) : announcementsQ.isError ? (
-              <ApiQueryErrorState error={announcementsQ.error} onRetry={() => void announcementsQ.refetch()} />
-            ) : announcements.length === 0 ? (
+              <ApiQueryErrorState
+                error={announcementsQ.error}
+                onRetry={() => void announcementsQ.refetch()}
+              />
+            ) : !announcements.length ? (
               <EmptyState title={t("No school announcements")} />
             ) : (
-              <SurfaceGroup>
-                {announcements.slice(0, 12).map((ann, idx, arr) => (
-                  <ListRow
-                    key={ann.id}
-                    title={ann.title}
-                    subtitle={ann.content ?? ann.body ?? ""}
-                    trailing={
-                      ann.priority ? (
-                        <StatusIndicator
-                          label={ann.priority}
-                          tone={ann.priority === "EMERGENCY" ? "error" : "info"}
-                          showIcon={false}
-                        />
-                      ) : undefined
-                    }
-                    showDivider={idx < arr.length - 1}
-                  />
-                ))}
-              </SurfaceGroup>
+              announcements.map((ann) => (
+                <SurfaceGroup key={ann.id} style={{ padding: spacing.md, gap: spacing.sm }}>
+                  <AppText variant="bodyMedium">{ann.title}</AppText>
+                  <AppText variant="micro" tone="secondary">
+                    {[
+                      ann.category,
+                      ann.publishedAt || ann.createdAt
+                        ? schoolDateTime(
+                            ann.publishedAt ?? ann.createdAt ?? "",
+                            bootstrap?.school.timezone ?? "Asia/Kolkata",
+                          )
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </AppText>
+                  {ann.priority && ann.priority !== "NORMAL" ? (
+                    <StatusIndicator label={ann.priority} tone="warning" />
+                  ) : null}
+                  <AppText variant="meta">{ann.content ?? ann.body}</AppText>
+                  {ann.requiresAcknowledgement ? (
+                    ann.acknowledgedByMe ? (
+                      <StatusIndicator label={t("Acknowledged")} tone="success" />
+                    ) : (
+                      <SecondaryButton
+                        compact
+                        label={t("Acknowledge")}
+                        disabled={acknowledge.isPending}
+                        onPress={() => acknowledge.mutate(ann.id)}
+                      />
+                    )
+                  ) : null}
+                </SurfaceGroup>
+              ))
             )}
           </View>
         </View>
-      ) : !activeChild ? (
-        <EmptyState title={t("Select a child to contact assigned teachers")} />
+      ) : !canMessage ? (
+        <EmptyState title={t("Teacher messaging requires academic access")} />
       ) : teacherMsgQ.isLoading ? (
         <ListSkeleton rows={4} />
       ) : teacherMsgQ.isError ? (
@@ -250,7 +344,9 @@ export default function ParentUpdatesAndMessagesScreen() {
             {threads.length === 0 ? (
               <EmptyState
                 title={t("No teacher conversations yet")}
-                description={t("Messages sent here go through official school communication channels.")}
+                description={t(
+                  "Messages sent here go through official school communication channels.",
+                )}
               />
             ) : (
               <SurfaceGroup>
@@ -260,8 +356,8 @@ export default function ParentUpdatesAndMessagesScreen() {
                     title={th.subject || th.teacherName}
                     subtitle={`${th.teacherName} · ${th.lastMessagePreview || t("Open conversation")}`}
                     trailing={
-                      th.unreadCount > 0 ? (
-                        <StatusIndicator label={String(th.unreadCount)} tone="accent" showIcon={false} />
+                      th.lastFromSchool ? (
+                        <StatusIndicator label={t("School reply")} tone="accent" showIcon={false} />
                       ) : (
                         <StatusIndicator label={th.status} tone="neutral" showIcon={false} />
                       )
@@ -289,7 +385,13 @@ export default function ParentUpdatesAndMessagesScreen() {
                 {teachers.map((tch, idx, arr) => (
                   <ListRow
                     key={tch.employeeId}
-                    leading={<MessageCircle size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={
+                      <MessageCircle
+                        size={17}
+                        color={colors.accent}
+                        strokeWidth={ICON_STROKE_WIDTH}
+                      />
+                    }
                     title={tch.name}
                     subtitle={[
                       tch.roleLabel,
@@ -330,6 +432,7 @@ export default function ParentUpdatesAndMessagesScreen() {
         />
         <TextInputField
           label={t("Subject")}
+          maxLength={180}
           value={subject}
           onChangeText={setSubject}
           placeholder={t("Topic (e.g., Homework question)")}
@@ -337,6 +440,7 @@ export default function ParentUpdatesAndMessagesScreen() {
         <TextInputField
           label={t("Message")}
           required
+          maxLength={2000}
           value={messageText}
           onChangeText={setMessageText}
           placeholder={t("Write a concise academic question")}

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Megaphone, Search } from "lucide-react";
 import { portalApi } from "@arclivo/api-client";
-import { formatParentDate } from "../parent-portal-config";
+import { schoolDateTime } from "@arclivo/portal-core";
+import { useParentContext } from "../ParentContextProvider";
 import {
   ParentEmptyState,
   ParentErrorState,
@@ -29,6 +30,9 @@ type AnnouncementRow = {
 
 export function ParentAnnouncementsView() {
   const { t, locale } = useParentT();
+  const { activeChild, parentContext } = useParentContext();
+  const studentId = activeChild?.permissions.notifications ? activeChild.id : null;
+  const [pending, setPending] = useState(false);
   const [rows, setRows] = useState<AnnouncementRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -41,6 +45,7 @@ export function ParentAnnouncementsView() {
   const retry = useCallback(() => setReloadTick((n) => n + 1), []);
 
   useEffect(() => {
+    if (!studentId) return;
     const controller = new AbortController();
     const { signal } = controller;
 
@@ -49,7 +54,10 @@ export function ParentAnnouncementsView() {
       setLoading(true);
       setError(false);
       portalApi
-        .get<AnnouncementRow[]>("/api/v1/school/communication/announcements", { signal })
+        .get<AnnouncementRow[]>(
+          "/api/v1/school/communication/announcements?studentId=" + encodeURIComponent(studentId),
+          { signal },
+        )
         .then((payload) => {
           if (!signal.aborted) {
             setRows(Array.isArray(payload) ? payload : []);
@@ -66,19 +74,20 @@ export function ParentAnnouncementsView() {
     });
 
     return () => controller.abort();
-  }, [reloadTick]);
+  }, [reloadTick, studentId]);
 
   const handleAcknowledge = async (announcementId: string) => {
-    if (ackingId) return;
+    if (!studentId || ackingId) return;
     setAckingId(announcementId);
     setAckError(null);
     try {
-      await portalApi.patch("/api/v1/school/communication/announcements", { announcementId });
+      await portalApi.patch("/api/v1/school/communication/announcements", {
+        announcementId,
+        studentId,
+      });
       setAckedIds((prev) => new Set(prev).add(announcementId));
     } catch (cause) {
-      setAckError(
-        cause instanceof Error ? cause.message : "Could not record acknowledgement.",
-      );
+      setAckError(cause instanceof Error ? cause.message : "Could not record acknowledgement.");
     } finally {
       setAckingId(null);
     }
@@ -86,29 +95,35 @@ export function ParentAnnouncementsView() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
     return rows.filter((r) => {
+      if (pending && (!r.requiresAcknowledgement || r.acknowledgedByMe || ackedIds.has(r.id)))
+        return false;
       const text = `${r.title} ${r.body ?? r.content ?? ""} ${r.category ?? ""}`.toLowerCase();
       return text.includes(q);
     });
-  }, [rows, search]);
+  }, [rows, search, pending, ackedIds]);
+  if (!studentId)
+    return <ParentEmptyState title={t("Announcements unavailable for this profile")} />;
 
   return (
     <div className="max-w-4xl space-y-5">
       <ParentPageHeader
         title={t("School Announcements")}
-        subtitle="Official published notices scoped to your school, campus, and linked children."
+        subtitle="Official published notices for the selected child and school."
       />
 
       <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" aria-hidden="true" />
+        <Search
+          className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 size-4"
+          aria-hidden="true"
+        />
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search announcements…"
           aria-label="Search announcements"
-          className="min-h-9 w-full rounded-md border border-border bg-card pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground"
+          className="border-border bg-card text-foreground placeholder:text-muted-foreground min-h-9 w-full rounded-md border pr-3 pl-9 text-sm"
         />
       </div>
 
@@ -118,6 +133,21 @@ export function ParentAnnouncementsView() {
         </p>
       ) : null}
 
+      <div className="parent-academic-tabs">
+        <button type="button" aria-pressed={!pending} onClick={() => setPending(false)}>
+          {t("All notices")} <span>{rows.length}</span>
+        </button>
+        <button type="button" aria-pressed={pending} onClick={() => setPending(true)}>
+          {t("Needs acknowledgement")}{" "}
+          <span>
+            {
+              rows.filter(
+                (n) => n.requiresAcknowledgement && !n.acknowledgedByMe && !ackedIds.has(n.id),
+              ).length
+            }
+          </span>
+        </button>
+      </div>
       <ParentSection title="Published Notices" meta={`${filtered.length} notices`}>
         {loading ? (
           <ParentSkeleton rows={4} />
@@ -129,7 +159,7 @@ export function ParentAnnouncementsView() {
             description="Published school notices for parents and students will appear here."
           />
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="divide-border divide-y">
             {filtered.map((item) => {
               const dateIso = item.publishedAt ?? item.createdAt;
               const isAcked = Boolean(item.acknowledgedByMe || ackedIds.has(item.id));
@@ -137,36 +167,45 @@ export function ParentAnnouncementsView() {
                 <li key={item.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2.5">
-                      <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                      <Megaphone
+                        className="text-primary mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
                       <div className="min-w-0 space-y-0.5">
-                        <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
-                        <p className="text-xs text-muted-foreground">
-                          {formatParentDate(dateIso, locale)}
+                        <h3 className="text-foreground text-sm font-semibold">{item.title}</h3>
+                        <p className="text-muted-foreground text-xs">
+                          {schoolDateTime(
+                            dateIso,
+                            parentContext?.schoolTimezone ?? "Asia/Kolkata",
+                            locale,
+                          )}
                           {item.category ? ` · ${item.category.replace(/_/g, " ")}` : ""}
                         </p>
                       </div>
                     </div>
-                    {item.priority === "URGENT" || item.priority === "HIGH" ? (
+                    {item.priority === "EMERGENCY" ||
+                    item.priority === "URGENT" ||
+                    item.priority === "HIGH" ? (
                       <ParentStatusIndicator label="Important" tone="warning" />
                     ) : null}
                   </div>
                   {(item.body ?? item.content) ? (
-                    <p className="pl-6.5 text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
+                    <p className="text-muted-foreground pl-6.5 text-sm leading-relaxed whitespace-pre-line">
                       {item.body ?? item.content}
                     </p>
                   ) : null}
                   {item.requiresAcknowledgement ? (
-                    <div className="pl-6.5 pt-1">
+                    <div className="pt-1 pl-6.5">
                       {isAcked ? (
                         <ParentStatusIndicator label={t("Acknowledged")} tone="success" />
                       ) : (
                         <button
                           type="button"
-                          disabled={ackingId === item.id}
+                          disabled={Boolean(ackingId)}
                           onClick={() => void handleAcknowledge(item.id)}
-                          className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
+                          className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium disabled:opacity-50"
                         >
-                          <Check className="size-3.5 text-primary" aria-hidden="true" />
+                          <Check className="text-primary size-3.5" aria-hidden="true" />
                           {ackingId === item.id ? "Saving…" : t("Acknowledge")}
                         </button>
                       )}

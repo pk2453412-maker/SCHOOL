@@ -1,4 +1,5 @@
 import "server-only";
+import {schoolNoticesForChild,schoolNoticeText} from "../workspace/parent-notices";
 import { randomUUID } from "node:crypto";
 import { assertCanPublishAnnouncement } from "@arclivo/communication/announcements";
 import { evaluateWhatsAppWindow } from "@arclivo/communication/channels/whatsapp";
@@ -12,7 +13,7 @@ import {
   announcementInputSchema,
   inboxReplySchema,
 } from "@arclivo/communication/schemas";
-import type { CommChannelType, CommPurpose } from "@arclivo/communication/types";
+import type { CommChannelType } from "@arclivo/communication/types";
 import { $Enums, getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
 import { withTenantTransaction } from "@arclivo/database/tenant";
@@ -22,6 +23,7 @@ import {
 } from "@arclivo/permissions/server";
 import { z } from "zod";
 import {
+  type CommunicationTransactionScope,
   CommunicationServiceError,
   fromPrismaDeliveryStatus,
   invalidateCommunicationCaches,
@@ -542,108 +544,204 @@ export async function processIncomingProviderWebhook(input: {
   });
 }
 
-export async function listSchoolAnnouncements() {
-  return runCommunicationTransaction(
-    ["school.communication.view", "communication.view"],
-    async (tx, scope) => {
-      const now = new Date();
-      const isRestrictedViewer =
-        scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
-      const rows = await tx.schoolAnnouncement.findMany({
+async function visibleAnnouncements(
+  tx: Prisma.TransactionClient,
+  scope: CommunicationTransactionScope,
+  studentId?: string,
+  announcementId?: string,
+) {
+  if (studentId) {
+    const link = await tx.guardianAccountLink.findFirst({
+      where: {
+        schoolId: scope.schoolId,
+        userId: scope.actorId,
+        membershipId: scope.actorMembershipId,
+        status: "ACTIVE",
+      },
+      select: { guardianId: true },
+    });
+    if (
+      !link ||
+      !(await tx.studentGuardianRelationship.findFirst({
         where: {
           schoolId: scope.schoolId,
-          ...(isRestrictedViewer
-            ? {
-                status: "PUBLISHED",
-                AND: [
-                  { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
-                  { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-                ],
-              }
-            : {}),
+          guardianId: link.guardianId,
+          studentId,
+          verifiedAt: { not: null },
+          revokedAt: null,
+          status: "ACTIVE",
+          student: { archivedAt: null },
+          canReceiveNotifications: true,
         },
-        include: {
-          audiences: true,
-          _count: { select: { acknowledgements: true } },
-        },
-        orderBy: [{ createdAt: "desc" }],
-        take: 100,
-      });
-
-      if (!isRestrictedViewer) {
-        return rows;
-      }
-
-      const studentIds =
-        scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
-          ? [scope.selfStudentId]
-          : scope.linkedStudentIds;
-      const enrollments =
-        studentIds.length > 0
-          ? await tx.studentEnrollment.findMany({
-              where: { schoolId: scope.schoolId, studentId: { in: studentIds }, status: "ACTIVE" },
-              select: { branchId: true, academicSessionId: true, className: true, sectionName: true },
-            })
-          : [];
-      const branchIds = new Set(enrollments.map((e) => e.branchId));
-      const classes =
-        enrollments.length > 0
-          ? await tx.academicClass.findMany({
-              where: {
-                schoolId: scope.schoolId,
-                OR: enrollments.map((e) => ({
-                  academicSessionId: e.academicSessionId,
-                  branchId: e.branchId,
-                  name: e.className,
-                })),
-              },
-              select: { id: true },
-            })
-          : [];
-      const classIds = new Set(classes.map((c) => c.id));
-      const sectionNames = enrollments
-        .map((e) => e.sectionName)
-        .filter((x): x is string => Boolean(x));
-      const sections =
-        classes.length > 0 && sectionNames.length > 0
-          ? await tx.classSection.findMany({
-              where: {
-                schoolId: scope.schoolId,
-                academicClassId: { in: [...classIds] },
-                name: { in: sectionNames },
-              },
-              select: { id: true },
-            })
-          : [];
-      const sectionIds = new Set(sections.map((s) => s.id));
-
-      return rows.filter((row) => {
-        if (row.branchId && branchIds.size > 0 && !branchIds.has(row.branchId)) {
-          return false;
-        }
-        if (row.audiences.length === 0) return true;
-        return row.audiences.some((a) => {
-          const kind = a.audienceKind.toUpperCase();
-          if (kind === "ALL" || kind === "ALL_SCHOOL" || kind === "SCHOOL") return true;
-          if (kind === "STUDENTS" || kind === "ALL_STUDENTS") {
-            return scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+        select: { id: true },
+      }))
+    )
+      throw new CommunicationServiceError(
+        "Notices unavailable for this child.",
+        403,
+        "NOTICES_DISABLED",
+      );
+    scope = { ...scope, accessMode: "LINKED_GUARDIAN", linkedStudentIds: [studentId] };
+  }
+  const now = new Date();
+  const isRestrictedViewer =
+    scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+  const rows = await tx.schoolAnnouncement.findMany({
+    where: {
+      schoolId: scope.schoolId,
+      ...(announcementId ? { id: announcementId, status: "PUBLISHED" } : {}),
+      ...(isRestrictedViewer
+        ? {
+            status: "PUBLISHED",
+            AND: [
+              { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
+              { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+            ],
           }
-          if (kind === "PARENTS" || kind === "GUARDIANS") {
-            return scope.accessMode === "LINKED_GUARDIAN";
-          }
-          if (kind === "CLASS" && a.targetId) return classIds.has(a.targetId);
-          if ((kind === "SECTION" || kind === "CLASS_SECTION") && a.targetId) {
-            return sectionIds.has(a.targetId);
-          }
-          if (kind === "STUDENT" && a.targetId) return studentIds.includes(a.targetId);
-          return false;
-        });
-      });
+        : {}),
     },
+    include: {
+      audiences: true,
+      acknowledgements: { where: { userId: scope.actorId }, select: { id: true } },
+      _count: { select: { acknowledgements: true } },
+    },
+    orderBy: [{ createdAt: "desc" }],
+    take: 100,
+  });
+
+  const items = rows.map(({ acknowledgements, ...row }) => ({
+    ...row,
+    requiresAcknowledgement: row.requiresAck,
+    acknowledgedByMe: acknowledgements.length > 0,
+  }));
+  if (!isRestrictedViewer) {
+    return items;
+  }
+
+  const studentIds =
+    scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
+      ? [scope.selfStudentId]
+      : scope.linkedStudentIds;
+  const enrollments =
+    studentIds.length > 0
+      ? await tx.studentEnrollment.findMany({
+          where: { schoolId: scope.schoolId, studentId: { in: studentIds }, status: "ACTIVE" },
+          select: { branchId: true, academicSessionId: true, className: true, sectionName: true },
+        })
+      : [];
+  const branchIds = new Set(enrollments.map((e) => e.branchId));
+  const classes =
+    enrollments.length > 0
+      ? await tx.academicClass.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            OR: enrollments.map((e) => ({
+              academicSessionId: e.academicSessionId,
+              branchId: e.branchId,
+              name: e.className,
+            })),
+          },
+          select: { id: true },
+        })
+      : [];
+  const classIds = new Set(classes.map((c) => c.id));
+  const sectionNames = enrollments.map((e) => e.sectionName).filter((x): x is string => Boolean(x));
+  const sections =
+    classes.length > 0 && sectionNames.length > 0
+      ? await tx.classSection.findMany({
+          where: {
+            schoolId: scope.schoolId,
+            academicClassId: { in: [...classIds] },
+            name: { in: sectionNames },
+          },
+          select: { id: true },
+        })
+      : [];
+  const sectionIds = new Set(sections.map((s) => s.id));
+
+  return items.filter((row) => {
+    if (row.branchId && !branchIds.has(row.branchId)) {
+      return false;
+    }
+    if (row.audiences.length === 0) return true;
+    return row.audiences.some((a) => {
+      const kind = a.audienceKind.toUpperCase();
+      if (kind === "ALL" || kind === "ALL_SCHOOL" || kind === "SCHOOL") return true;
+      if (kind === "STUDENTS" || kind === "ALL_STUDENTS") {
+        return scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN";
+      }
+      if (kind === "PARENTS" || kind === "GUARDIANS") {
+        return scope.accessMode === "LINKED_GUARDIAN";
+      }
+      if (kind === "BRANCH" && a.targetId) return branchIds.has(a.targetId);
+      if (kind === "CLASS" && a.targetId) return classIds.has(a.targetId);
+      if ((kind === "SECTION" || kind === "CLASS_SECTION") && a.targetId) {
+        return sectionIds.has(a.targetId);
+      }
+      if (kind === "STUDENT" && a.targetId) return studentIds.includes(a.targetId);
+      return false;
+    });
+  });
+}
+
+export async function listSchoolAnnouncements(studentId?: string) {
+  return runCommunicationTransaction(
+    ["school.communication.view", "communication.view"],
+    (tx, scope) => visibleAnnouncements(tx, scope, studentId),
     {
       requireFeatureKey: "communication",
       allowSuspendedSchoolReadOnly: true,
       allowSelfStudentAccess: true,
+      allowLinkedGuardianAccess: true,
+      allowTeacherAssignedScope: true,
+    },
+  );
+}
+
+export async function guardianNoticeFeed(studentId: string) {
+  return runCommunicationTransaction(
+    ["school.communication.view", "communication.view"],
+    async (tx, scope) => {
+      const announcements = await visibleAnnouncements(tx, scope, studentId);
+      const notices = await schoolNoticesForChild(tx, scope.schoolId, studentId);
+      return [
+        ...announcements.map(
+          ({
+            id,
+            title,
+            content,
+            priority,
+            createdAt,
+            publishedAt,
+            requiresAcknowledgement,
+            acknowledgedByMe,
+          }) => ({
+            id,
+            title,
+            content,
+            priority,
+            createdAt,
+            publishedAt,
+            requiresAcknowledgement,
+            acknowledgedByMe,
+          }),
+        ),
+        ...notices.map(({ id, title, summary, content, category, priority, createdAt }) => ({
+          id: "notice:" + id,
+          title,
+          content: schoolNoticeText(content, summary),
+          category,
+          priority,
+          createdAt,
+          publishedAt: null,
+          requiresAcknowledgement: false,
+          acknowledgedByMe: false,
+        })),
+      ].sort((a, b) => +(b.publishedAt ?? b.createdAt) - +(a.publishedAt ?? a.createdAt));
+    },
+    {
+      requireFeatureKey: "communication",
+      allowSuspendedSchoolReadOnly: true,
       allowLinkedGuardianAccess: true,
       allowTeacherAssignedScope: true,
     },
@@ -684,19 +782,27 @@ export async function createOrPublishAnnouncement(rawInput: unknown) {
           expiresAt: input.expiresAtIso ? new Date(input.expiresAtIso) : null,
           createdByUserId: scope.actorId,
           audiences: {
-            create: [
-              {
-                id: randomUUID(),
-                audienceKind: input.classIds.length > 0 ? "CLASS" : input.branchId ? "BRANCH" : "SCHOOL",
-                targetId: input.classIds[0] ?? input.branchId ?? null,
-              },
-            ],
+            create: input.classIds.length
+              ? input.classIds.map((targetId) => ({
+                  id: randomUUID(),
+                  audienceKind: "CLASS",
+                  targetId,
+                }))
+              : [
+                  {
+                    id: randomUUID(),
+                    audienceKind: input.branchId ? "BRANCH" : "SCHOOL",
+                    targetId: input.branchId ?? null,
+                  },
+                ],
           },
         },
       });
 
       await recordCommunicationAudit(tx, scope, {
-        action: input.isEmergency ? "communication.emergency.published" : "communication.announcement.published",
+        action: input.isEmergency
+          ? "communication.emergency.published"
+          : "communication.announcement.published",
         entityType: "SchoolAnnouncement",
         entityId: created.id,
         metadata: { priority: input.priority, isEmergency: input.isEmergency },
@@ -716,16 +822,18 @@ export async function createOrPublishAnnouncement(rawInput: unknown) {
   return res;
 }
 
-export async function acknowledgeAnnouncement(announcementId: string) {
+export async function acknowledgeAnnouncement(announcementId: string, studentId?: string) {
   return runCommunicationTransaction(
     ["school.communication.view", "communication.view"],
     async (tx, scope) => {
       const validId = z.uuid().parse(announcementId);
-      const existing = await tx.schoolAnnouncement.findFirst({
-        where: { id: validId, schoolId: scope.schoolId, status: "PUBLISHED" },
-      });
+      const [existing] = await visibleAnnouncements(tx, scope, studentId, validId);
       if (!existing) {
-        throw new CommunicationServiceError("Announcement not found.", 404, "ANNOUNCEMENT_NOT_FOUND");
+        throw new CommunicationServiceError(
+          "Announcement not found.",
+          404,
+          "ANNOUNCEMENT_NOT_FOUND",
+        );
       }
       return tx.announcementAcknowledgement.upsert({
         where: {

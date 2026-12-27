@@ -1,4 +1,11 @@
-import React, { useMemo, useState } from "react";
+import {
+  studentSchoolDate,
+  orderState,
+  paymentInput,
+  paymentMinor,
+  payableInvoice,
+} from "@arclivo/portal-core";
+import React, { useRef, useState } from "react";
 import { View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
@@ -41,6 +48,11 @@ import { formatMinorCurrency } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentFeesScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const { colors, spacing } = useAppTheme();
@@ -70,42 +82,49 @@ export default function ParentFeesScreen() {
   );
   const [selectedProvider, setSelectedProvider] = useState<"RAZORPAY" | "CASHFREE">("RAZORPAY");
   const [customAmountInput, setCustomAmountInput] = useState("");
-  const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState<string>("");
+  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const lock = useRef(false);
   const [submittingCheckout, setSubmittingCheckout] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; tone: "success" | "warning" | "error" } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{
+    text: string;
+    tone: "success" | "warning" | "error";
+  } | null>(null);
 
   const openCheckoutSheet = (inv: ParentFeeLedgerPayload["invoices"][number]) => {
-    const outMinor = Number(inv.outstandingMinor ?? 0);
+    if (!payableInvoice(inv)) return;
     setSelectedProvider(providers[0] ?? "RAZORPAY");
-    setCustomAmountInput((outMinor / 100).toFixed(2));
-    setCheckoutIdempotencyKey(createIdempotencyKey("fee"));
+    setCustomAmountInput(paymentInput(inv.outstandingMinor));
+    attempt.current = null;
     setNotice(null);
     setCheckoutInv(inv);
   };
 
   const handleConfirmCheckout = async () => {
-    if (!activeChild || !checkoutInv || submittingCheckout) return;
+    if (!activeChild || !canAccessFees || !checkoutInv || lock.current) return;
     if (providers.length === 0) {
       setNotice({ text: t("Online payment is not enabled by this school."), tone: "warning" });
       return;
     }
-    const maxMinor = Number(checkoutInv.outstandingMinor ?? 0);
-    const parsedMajor = Number(customAmountInput);
-    const requestedMinor = Math.round(parsedMajor * 100);
-    if (!Number.isFinite(parsedMajor) || requestedMinor <= 0 || requestedMinor > maxMinor) {
+    const invoice = data?.invoices.find((row) => row.id === checkoutInv.id);
+    const requestedMinor =
+      invoice && payableInvoice(invoice)
+        ? paymentMinor(customAmountInput, invoice.outstandingMinor)
+        : null;
+    if (!requestedMinor || !invoice) {
       setNotice({
-        text: t("Enter a valid payment amount greater than zero and within the outstanding balance."),
+        text: t("Enter a positive amount within the balance, with up to two decimal places."),
         tone: "error",
       });
       return;
     }
-
+    lock.current = true;
     setSubmittingCheckout(true);
     setNotice(null);
     try {
       const providerToUse = providers.includes(selectedProvider) ? selectedProvider : providers[0];
+      const fingerprint = [activeChild.id, checkoutInv.id, providerToUse, requestedMinor].join("/");
+      if (attempt.current?.fingerprint !== fingerprint)
+        attempt.current = { fingerprint, key: createIdempotencyKey("fee") };
       const res = await mobileApi.post<{
         order: {
           id: string;
@@ -122,10 +141,15 @@ export default function ParentFeesScreen() {
         studentId: activeChild.id,
         invoiceId: checkoutInv.id,
         provider: providerToUse,
-        amountMinor: requestedMinor < maxMinor ? requestedMinor : undefined,
-        idempotencyKey: checkoutIdempotencyKey || createIdempotencyKey("fee"),
+        amountMinor: requestedMinor,
+        idempotencyKey: attempt.current.key,
       });
 
+      if (
+        useAuthStore.getState().selectedChildId &&
+        useAuthStore.getState().selectedChildId !== activeChild.id
+      )
+        return;
       const orderId = res.order.id;
       const isLocalSandbox = Boolean(res.order.checkout?.localSandboxSimulation);
       const mode = res.order.checkout?.mode ?? "sandbox";
@@ -137,6 +161,7 @@ export default function ParentFeesScreen() {
           pathname: "/(parent)/payment-return",
           params: {
             orderId,
+            studentId: activeChild.id,
             provider: providerToUse,
             sandbox: "1",
             mode,
@@ -151,33 +176,41 @@ export default function ParentFeesScreen() {
       try {
         await WebBrowser.openBrowserAsync(targetUrl);
       } finally {
-        router.push({
-          pathname: "/(parent)/payment-return",
-          params: { orderId, provider: providerToUse },
-        });
+        if (
+          !useAuthStore.getState().selectedChildId ||
+          useAuthStore.getState().selectedChildId === activeChild.id
+        )
+          router.push({
+            pathname: "/(parent)/payment-return",
+            params: { orderId, provider: providerToUse, studentId: activeChild.id },
+          });
       }
     } catch (err) {
       setNotice({ text: toConciseErrorMessage(err), tone: "error" });
     } finally {
+      lock.current = false;
       setSubmittingCheckout(false);
     }
   };
 
-  const pendingOrders = useMemo(
-    () => (data?.onlinePaymentOrders ?? []).filter((o) => o.status === "CREATED"),
-    [data?.onlinePaymentOrders],
-  );
-
+  const pendingOrders =
+    data?.onlinePaymentOrders?.filter((order) => orderState(order) === "CREATED") ?? [];
+  const invoices =
+    data?.invoices.filter(
+      (inv) => !["CANCELLED", "DRAFT"].includes(inv.derivedStatus ?? inv.status),
+    ) ?? [];
+  const timezone = bootstrap?.school.timezone;
   return (
     <AppScreen
       refreshing={ledgerQ.isRefetching || structureQ.isRefetching}
       onRefresh={() => {
+        if (!canAccessFees) return;
         void ledgerQ.refetch();
         if (tab === "STRUCTURE") void structureQ.refetch();
       }}
       header={<ScreenHeader title={t("Fees")} subtitle={activeChild?.fullName} />}
     >
-      {notice ? <Toast message={notice.text} tone={notice.tone} /> : null}
+      {notice && !checkoutInv ? <Toast message={notice.text} tone={notice.tone} /> : null}
 
       <ChildSwitcher
         childrenList={childrenList}
@@ -191,7 +224,9 @@ export default function ParentFeesScreen() {
       {!activeChild ? (
         <EmptyState title={t("No child selected")} />
       ) : !canAccessFees ? (
-        <PermissionDeniedState message={t("Guardian financial access is disabled for this child.")} />
+        <PermissionDeniedState
+          message={t("Guardian financial access is disabled for this child.")}
+        />
       ) : (
         <View style={{ gap: spacing.lg }}>
           <SegmentedControl
@@ -214,28 +249,44 @@ export default function ParentFeesScreen() {
                 <View style={{ width: "48.5%", flexGrow: 1 }}>
                   <MetricTile
                     label={t("Outstanding")}
-                    value={formatMinorCurrency(data.totals.totalOutstandingMinor, currency, formatCurrency)}
+                    value={formatMinorCurrency(
+                      data.totals.totalOutstandingMinor,
+                      currency,
+                      formatCurrency,
+                    )}
                     tone={Number(data.totals.totalOutstandingMinor) > 0 ? "warning" : "success"}
                   />
                 </View>
                 <View style={{ width: "48.5%", flexGrow: 1 }}>
                   <MetricTile
                     label={t("Overdue")}
-                    value={formatMinorCurrency(data.totals.totalOverdueMinor, currency, formatCurrency)}
+                    value={formatMinorCurrency(
+                      data.totals.totalOverdueMinor,
+                      currency,
+                      formatCurrency,
+                    )}
                     tone={Number(data.totals.totalOverdueMinor) > 0 ? "error" : "primary"}
                   />
                 </View>
                 <View style={{ width: "48.5%", flexGrow: 1 }}>
                   <MetricTile
                     label={t("Total Payable")}
-                    value={formatMinorCurrency(data.totals.totalInvoicedMinor, currency, formatCurrency)}
+                    value={formatMinorCurrency(
+                      data.totals.totalInvoicedMinor,
+                      currency,
+                      formatCurrency,
+                    )}
                     tone="primary"
                   />
                 </View>
                 <View style={{ width: "48.5%", flexGrow: 1 }}>
                   <MetricTile
                     label={t("Paid")}
-                    value={formatMinorCurrency(data.totals.totalCollectedMinor, currency, formatCurrency)}
+                    value={formatMinorCurrency(
+                      data.totals.totalCollectedMinor,
+                      currency,
+                      formatCurrency,
+                    )}
                     tone="success"
                   />
                 </View>
@@ -249,18 +300,21 @@ export default function ParentFeesScreen() {
                       <ListRow
                         key={ord.id}
                         title={`${ord.provider} · ${formatMinorCurrency(ord.amountMinor, ord.currency, formatCurrency)}`}
-                        subtitle={`${t("Created")}: ${ord.createdAt.slice(0, 10)}`}
+                        subtitle={`${t("Created")}: ${studentSchoolDate(ord.createdAt, timezone)}`}
                         trailing={
                           <SecondaryButton
-                            label={t("Check / Resume")}
+                            label={t("Check status")}
                             compact
                             onPress={() =>
                               router.push({
                                 pathname: "/(parent)/payment-return",
                                 params: {
                                   orderId: ord.id,
+                                  studentId: activeChild.id,
                                   provider: ord.provider,
-                                  sandbox: (ord.providerOrderId ?? "").startsWith("sbx_") ? "1" : "0",
+                                  sandbox: (ord.providerOrderId ?? "").startsWith("sbx_")
+                                    ? "1"
+                                    : "0",
                                   amountMinor: String(ord.amountMinor),
                                 },
                               })
@@ -276,16 +330,13 @@ export default function ParentFeesScreen() {
 
               <View style={{ gap: spacing.sm }}>
                 <SectionHeader title={t("Invoices")} />
-                {data.invoices.length === 0 ? (
+                {invoices.length === 0 ? (
                   <EmptyState title={t("No fee invoices issued")} />
                 ) : (
                   <SurfaceGroup>
-                    {data.invoices.map((inv, idx, arr) => {
+                    {invoices.map((inv, idx, arr) => {
                       const status = inv.derivedStatus ?? inv.status;
-                      const outMinor = Number(inv.outstandingMinor ?? 0);
-                      const isPayable =
-                        outMinor > 0 &&
-                        ["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(status);
+                      const isPayable = payableInvoice(inv);
                       return (
                         <ListRow
                           key={inv.id}
@@ -325,8 +376,11 @@ export default function ParentFeesScreen() {
             structureQ.isLoading ? (
               <ListSkeleton rows={5} />
             ) : structureQ.isError ? (
-              <ApiQueryErrorState error={structureQ.error} onRetry={() => void structureQ.refetch()} />
-            ) : !(structureQ.data?.assignments?.length) ? (
+              <ApiQueryErrorState
+                error={structureQ.error}
+                onRetry={() => void structureQ.refetch()}
+              />
+            ) : !structureQ.data?.assignments?.length ? (
               <EmptyState title={t("No fee structure assigned")} />
             ) : (
               <View style={{ gap: spacing.lg }}>
@@ -342,7 +396,11 @@ export default function ParentFeesScreen() {
                             subtitle={item.optional ? t("Optional charge") : item.refundPolicy}
                             trailing={
                               <AppText variant="bodyMedium" tabular>
-                                {formatMinorCurrency(item.amountMinor, assign.currency, formatCurrency)}
+                                {formatMinorCurrency(
+                                  item.amountMinor,
+                                  assign.currency,
+                                  formatCurrency,
+                                )}
                               </AppText>
                             }
                             showDivider={idx < arr.length - 1}
@@ -362,7 +420,11 @@ export default function ParentFeesScreen() {
                               subtitle={`${t("Due")}: ${inst.dueDate}`}
                               trailing={
                                 <AppText variant="bodyMedium" tabular>
-                                  {formatMinorCurrency(inst.amountMinor, assign.currency, formatCurrency)}
+                                  {formatMinorCurrency(
+                                    inst.amountMinor,
+                                    assign.currency,
+                                    formatCurrency,
+                                  )}
                                 </AppText>
                               }
                               showDivider={idx < arr.length - 1}
@@ -415,15 +477,56 @@ export default function ParentFeesScreen() {
             )
           ) : (
             <View style={{ gap: spacing.sm }}>
+              {!!data.onlinePaymentOrders?.length && (
+                <View style={{ gap: spacing.sm }}>
+                  <SectionHeader title={t("Online transaction history")} />
+                  <SurfaceGroup>
+                    {data.onlinePaymentOrders.map((row, i, rows) => {
+                      const status = orderState(row);
+                      return (
+                        <ListRow
+                          key={row.id}
+                          title={
+                            row.provider +
+                            " · " +
+                            formatMinorCurrency(row.amountMinor, row.currency, formatCurrency)
+                          }
+                          subtitle={studentSchoolDate(row.createdAt, timezone)}
+                          trailing={
+                            <StatusIndicator
+                              label={t(status.replaceAll("_", " "))}
+                              tone={
+                                status === "CAPTURED"
+                                  ? "success"
+                                  : status === "FAILED" || status === "MISMATCH"
+                                    ? "error"
+                                    : "neutral"
+                              }
+                              showIcon={false}
+                            />
+                          }
+                          showDivider={i < rows.length - 1}
+                          onPress={() =>
+                            router.push({
+                              pathname: "/(parent)/payment-return",
+                              params: { orderId: row.id, studentId: activeChild.id },
+                            })
+                          }
+                        />
+                      );
+                    })}
+                  </SurfaceGroup>
+                </View>
+              )}
               <SectionHeader title={t("Payment History & Official Receipts")} />
               {data.payments.length === 0 ? (
                 <EmptyState title={t("No payments recorded yet")} />
               ) : (
                 <SurfaceGroup>
                   {data.payments.map((p, idx, arr) => {
-                    const paidDate = (p.verifiedAt ?? p.claimedAt ?? "").slice(0, 10);
+                    const paidDate = studentSchoolDate(p.verifiedAt ?? p.claimedAt ?? "", timezone);
                     const receipt = p.receipt;
-                    if (receipt && p.status === "VERIFIED") {
+                    if (receipt && !receipt.cancelledAt && p.status === "VERIFIED") {
                       return (
                         <DocumentRow
                           key={p.id}
@@ -455,7 +558,13 @@ export default function ParentFeesScreen() {
                         trailing={
                           <StatusIndicator
                             label={p.status}
-                            tone={p.status === "VERIFIED" ? "success" : p.status === "FAILED" ? "error" : "warning"}
+                            tone={
+                              p.status === "VERIFIED"
+                                ? "success"
+                                : p.status === "FAILED"
+                                  ? "error"
+                                  : "warning"
+                            }
                             showIcon={false}
                           />
                         }
@@ -471,7 +580,7 @@ export default function ParentFeesScreen() {
       )}
 
       <BottomSheet
-        visible={Boolean(checkoutInv)}
+        visible={canAccessFees && Boolean(checkoutInv)}
         title={t("Review Fee Payment")}
         onClose={() => {
           if (!submittingCheckout) setCheckoutInv(null);
@@ -508,10 +617,18 @@ export default function ParentFeesScreen() {
               label={`${t("Amount to Pay")} (${currency})`}
               keyboardType="decimal-pad"
               value={customAmountInput}
-              onChangeText={setCustomAmountInput}
+              onChangeText={(value) => {
+                setCustomAmountInput(value);
+                setNotice(null);
+              }}
               helperText={t("You can pay the full balance or a permitted partial installment.")}
             />
 
+            {notice && (
+              <AppText variant="micro" color={colors.error}>
+                {notice.text}
+              </AppText>
+            )}
             <AppText variant="micro" color={colors.textSecondary}>
               {t("Amounts are validated on the school server before completing payment.")}
             </AppText>

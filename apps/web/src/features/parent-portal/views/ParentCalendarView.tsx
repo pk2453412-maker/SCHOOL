@@ -1,4 +1,5 @@
 "use client";
+import { parentMonthCells, studentSchoolDate } from "@arclivo/portal-core";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, List } from "lucide-react";
@@ -29,11 +30,6 @@ type CalendarPayload = {
   todayDate: string;
   items: CalendarItem[];
 };
-
-function currentMonthIso(): string {
-  const d = new Date();
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
 
 function shiftMonth(monthIso: string, delta: number): string {
   const [y, m] = monthIso.split("-").map(Number);
@@ -67,8 +63,10 @@ function kindLabel(kind: CalendarItem["kind"]): string {
 
 export function ParentCalendarView() {
   const { t, locale } = useParentT();
-  const { activeChild } = useParentContext();
-  const [month, setMonth] = useState(currentMonthIso);
+  const { activeChild, parentContext } = useParentContext();
+  const today = studentSchoolDate(new Date(), parentContext?.schoolTimezone);
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [day, setDay] = useState<string | null>(null);
   const [view, setView] = useState<"agenda" | "month">("agenda");
   const [filter, setFilter] = useState<"ALL" | CalendarItem["kind"]>("ALL");
   const [data, setData] = useState<CalendarPayload | null>(null);
@@ -79,6 +77,7 @@ export function ParentCalendarView() {
   const retry = useCallback(() => setReloadTick((n) => n + 1), []);
 
   useEffect(() => {
+    if (!activeChild?.id) return;
     const controller = new AbortController();
     const { signal } = controller;
 
@@ -87,7 +86,7 @@ export function ParentCalendarView() {
       setLoading(true);
       setError(false);
       const params = new URLSearchParams({ month });
-      if (activeChild?.id) params.set("studentId", activeChild.id);
+      params.set("studentId", activeChild.id);
 
       portalApi
         .get<CalendarPayload>(`/api/v1/school/self-service/parent/calendar?${params.toString()}`, {
@@ -117,23 +116,11 @@ export function ParentCalendarView() {
     return list.filter((item) => item.kind === filter);
   }, [data?.items, filter]);
 
-  const monthGridCells = useMemo(() => {
-    const [y, m] = month.split("-").map(Number);
-    const first = new Date(Date.UTC(y || 2026, (m || 1) - 1, 1));
-    const startWeekday = first.getUTCDay();
-    const daysInMonth = new Date(Date.UTC(y || 2026, m || 1, 0)).getUTCDate();
-    const cells: Array<{ iso: string | null; day: number | null; items: CalendarItem[] }> = [];
-
-    for (let i = 0; i < startWeekday; i += 1) {
-      cells.push({ iso: null, day: null, items: [] });
-    }
-    for (let d = 1; d <= daysInMonth; d += 1) {
-      const iso = `${month}-${String(d).padStart(2, "0")}`;
-      const dayItems = filteredItems.filter((item) => iso >= item.startDate && iso <= item.endDate);
-      cells.push({ iso, day: d, items: dayItems });
-    }
-    return cells;
-  }, [filteredItems, month]);
+  const monthGridCells = parentMonthCells(month, filteredItems);
+  const agenda = day
+    ? (monthGridCells.find((cell) => cell.iso === day)?.items ?? [])
+    : filteredItems;
+  if (!activeChild) return <ParentEmptyState title={t("No child selected")} />;
 
   const filters: Array<{ key: "ALL" | CalendarItem["kind"]; label: string }> = [
     { key: "ALL", label: "All" },
@@ -154,13 +141,19 @@ export function ParentCalendarView() {
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-md border border-border bg-card p-0.5" role="group" aria-label="Calendar view">
+            <div
+              className="border-border bg-card inline-flex rounded-md border p-0.5"
+              role="group"
+              aria-label="Calendar view"
+            >
               <button
                 type="button"
                 onClick={() => setView("agenda")}
                 aria-pressed={view === "agenda"}
                 className={`inline-flex min-h-8 items-center gap-1 rounded px-2.5 text-xs font-medium ${
-                  view === "agenda" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                  view === "agenda"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <List className="size-3.5" aria-hidden="true" />
@@ -171,7 +164,9 @@ export function ParentCalendarView() {
                 onClick={() => setView("month")}
                 aria-pressed={view === "month"}
                 className={`inline-flex min-h-8 items-center gap-1 rounded px-2.5 text-xs font-medium ${
-                  view === "month" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                  view === "month"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <CalendarDays className="size-3.5" aria-hidden="true" />
@@ -187,33 +182,46 @@ export function ParentCalendarView() {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setMonth((m) => shiftMonth(m, -1))}
+            onClick={() => {
+              setDay(null);
+              setMonth(shiftMonth(month, -1));
+            }}
             aria-label="Previous month"
-            className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted"
+            className="border-border bg-card text-foreground hover:bg-muted inline-flex size-9 items-center justify-center rounded-md border"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
-          <span className="min-w-36 text-center text-sm font-semibold text-foreground">
+          <span className="text-foreground min-w-36 text-center text-sm font-semibold">
             {monthLabel(month, locale)}
           </span>
           <button
             type="button"
-            onClick={() => setMonth((m) => shiftMonth(m, 1))}
+            onClick={() => {
+              setDay(null);
+              setMonth(shiftMonth(month, 1));
+            }}
             aria-label="Next month"
-            className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted"
+            className="border-border bg-card text-foreground hover:bg-muted inline-flex size-9 items-center justify-center rounded-md border"
           >
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
           <button
             type="button"
-            onClick={() => setMonth(currentMonthIso())}
-            className="ml-1 inline-flex min-h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+            onClick={() => {
+              setMonth(today.slice(0, 7));
+              setDay(today);
+            }}
+            className="border-border bg-card text-foreground hover:bg-muted ml-1 inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium"
           >
             Today
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter calendar by category">
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="group"
+          aria-label="Filter calendar by category"
+        >
           {filters.map((f) => (
             <button
               key={f.key}
@@ -232,18 +240,33 @@ export function ParentCalendarView() {
         </div>
       </div>
 
-      <ParentSection title={monthLabel(month, locale)} meta={`${filteredItems.length} scheduled items`}>
+      {day && view === "agenda" && (
+        <button
+          type="button"
+          className="bg-accent text-accent-foreground rounded-md px-3 py-2 text-sm font-medium"
+          onClick={() => setDay(null)}
+        >
+          {day} · {t("Show full month")} ×
+        </button>
+      )}
+      <ParentSection
+        title={monthLabel(month, locale)}
+        meta={`${view === "agenda" ? agenda.length : filteredItems.length} scheduled items`}
+      >
         {loading ? (
           <ParentSkeleton rows={5} />
         ) : error ? (
-          <ParentErrorState message="Could not load calendar events for this month." onRetry={retry} />
+          <ParentErrorState
+            message="Could not load calendar events for this month."
+            onRetry={retry}
+          />
         ) : view === "month" ? (
-          <div className="overflow-x-auto">
-            <div className="grid min-w-[640px] grid-cols-7 border-t border-l border-border">
+          <div>
+            <div className="border-border grid grid-cols-7 border-t border-l">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((dayName) => (
                 <div
                   key={dayName}
-                  className="border-r border-b border-border bg-muted/40 px-2 py-1.5 text-center text-[11px] font-semibold text-muted-foreground"
+                  className="border-border bg-muted/40 text-muted-foreground border-r border-b px-2 py-1.5 text-center text-[11px] font-semibold"
                 >
                   {dayName}
                 </div>
@@ -251,52 +274,67 @@ export function ParentCalendarView() {
               {monthGridCells.map((cell, idx) => {
                 const isToday = Boolean(cell.iso && cell.iso === data?.todayDate);
                 return (
-                  <div
+                  <button
+                    type="button"
+                    disabled={!cell.iso}
+                    aria-label={
+                      cell.iso
+                        ? cell.iso + " · " + cell.items.length + " " + t("events")
+                        : undefined
+                    }
+                    aria-pressed={Boolean(day && day === cell.iso)}
+                    onClick={() => {
+                      setDay(cell.iso);
+                      setView("agenda");
+                    }}
                     key={cell.iso ?? `pad-${idx}`}
-                    className={`min-h-24 border-r border-b border-border p-1.5 ${
+                    className={`border-border aria-pressed:ring-primary min-h-12 min-w-0 border-r border-b p-1 aria-pressed:ring-2 aria-pressed:ring-inset sm:min-h-24 sm:p-1.5 ${
                       cell.day === null ? "bg-muted/20" : isToday ? "bg-accent/30" : "bg-card"
                     }`}
                   >
                     {cell.day !== null ? (
                       <div className="space-y-1">
                         <span
-                          className={`tabular-nums inline-flex size-6 items-center justify-center rounded-full text-xs font-medium ${
+                          className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ${
                             isToday ? "bg-primary text-primary-foreground" : "text-foreground"
                           }`}
                         >
                           {cell.day}
                         </span>
-                        <div className="space-y-0.5">
+                        {cell.items.length > 0 && (
+                          <span className="bg-primary mx-auto block size-1.5 rounded-full sm:hidden" />
+                        )}
+                        <div className="hidden space-y-0.5 sm:block">
                           {cell.items.slice(0, 2).map((item) => (
                             <p
                               key={item.id}
                               title={item.title}
-                              className="truncate rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-foreground"
+                              className="bg-muted text-foreground truncate rounded px-1 py-0.5 text-[10px] font-medium"
                             >
                               {item.title}
                             </p>
                           ))}
                           {cell.items.length > 2 ? (
-                            <p className="px-1 text-[10px] text-muted-foreground">
+                            <p className="text-muted-foreground px-1 text-[10px]">
                               +{cell.items.length - 2} more
                             </p>
                           ) : null}
                         </div>
                       </div>
                     ) : null}
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
-        ) : filteredItems.length === 0 ? (
+        ) : agenda.length === 0 ? (
           <ParentEmptyState
             title="No events scheduled"
             description="There are no holidays, examinations, or meetings matching this filter."
           />
         ) : (
-          <ul className="divide-y divide-border">
-            {filteredItems.map((item) => {
+          <ul className="divide-border divide-y">
+            {agenda.map((item) => {
               const rangeLabel =
                 item.startDate === item.endDate
                   ? formatParentDate(item.startDate, locale)
@@ -307,13 +345,13 @@ export function ParentCalendarView() {
                   className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="tabular-nums w-24 shrink-0 pt-0.5 text-xs font-medium text-muted-foreground">
+                    <span className="text-muted-foreground w-24 shrink-0 pt-0.5 text-xs font-medium tabular-nums">
                       {rangeLabel}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                      <p className="text-foreground truncate text-sm font-medium">{item.title}</p>
                       {item.subtitle ? (
-                        <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
+                        <p className="text-muted-foreground truncate text-xs">{item.subtitle}</p>
                       ) : null}
                     </div>
                   </div>

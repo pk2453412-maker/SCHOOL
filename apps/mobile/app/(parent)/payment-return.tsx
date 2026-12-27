@@ -1,3 +1,7 @@
+import { orderState, paymentNotice } from "@arclivo/portal-core";
+import { useParentFeeLedger } from "@/features/parent/parent-queries";
+import { getMobilePublicEnvironment } from "@/config/public-env";
+import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -24,50 +28,77 @@ export default function ParentPaymentReturnScreen() {
   const { spacing } = useAppTheme();
   const { t, formatCurrency } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
-  const { orderId, provider, sandbox, amountMinor } = useLocalSearchParams<{
-    orderId?: string;
-    provider?: "RAZORPAY" | "CASHFREE";
-    sandbox?: string;
-    amountMinor?: string;
-  }>();
-
-  const [statusMessage, setStatusMessage] = useState(
-    sandbox === "1"
-      ? t("Sandbox payment order created. Choose a server-verified test outcome below.")
-      : t("Verifying transaction with school server..."),
+  const selected = useAuthStore((s) => s.selectedChildId);
+  const children = bootstrap?.workspaces.identities.children ?? [];
+  const child = children.find((c) => c.id === selected) ?? children[0];
+  const { orderId, studentId } = useLocalSearchParams<{ orderId?: string; studentId?: string }>();
+  const allowed = Boolean(
+    orderId && child?.can_access_fees && (!studentId || studentId === child?.id),
   );
-  const [orderStatus, setOrderStatus] = useState<string>(sandbox === "1" ? "CREATED" : "CHECKING");
+  const ledger = useParentFeeLedger(child?.id, allowed);
+  const current = allowed
+    ? ledger.data?.onlinePaymentOrders?.find((row) => row.id === orderId)
+    : undefined;
+  const provider = current?.provider;
+  const amountMinor = current?.amountMinor;
+  const isSandboxMode = Boolean(current?.providerOrderId?.startsWith("sbx_"));
+  const [result, setResult] = useState<{ id: string; status: string; message?: string } | null>(
+    null,
+  );
+  const [version, refresh] = useState(0);
   const [verifying, setVerifying] = useState(false);
-
-  const isSandboxMode = sandbox === "1";
-
+  const state = current ? orderState(current) : null;
+  const confirmed = result && result.id === current?.id ? result : null;
+  const orderStatus =
+    state === "CREATED" && confirmed
+      ? confirmed.status
+      : (state ?? (allowed && ledger.isLoading ? "CHECKING" : "UNKNOWN"));
+  const statusMessage = !current
+    ? t(
+        allowed && ledger.isLoading
+          ? "Checking payment history…"
+          : "Order unavailable for this child. Check Fees & Receipts.",
+      )
+    : (state === "CREATED" && confirmed?.message) || t(paymentNotice(orderStatus));
   useEffect(() => {
-    if (!orderId || !provider || isSandboxMode) {
-      if (!orderId && !isSandboxMode) {
-        setOrderStatus("UNKNOWN");
-        setStatusMessage(t("Returned from checkout. Check Fees to view verified receipts."));
+    // Razorpay requires the signed callback from the browser. Read its recorded status here.
+    if (!orderId || provider !== "CASHFREE" || isSandboxMode || state !== "CREATED") return;
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      setVerifying(true);
+      try {
+        const response = await mobileApi.post<{ id: string; status: string }>(
+          MOBILE_ENDPOINTS.parentFeeVerify,
+          { orderId, provider },
+        );
+        if (!active) return;
+        setResult({ id: orderId, status: response.status });
+        if (response.status !== "PENDING")
+          void qc.invalidateQueries({ queryKey: ["parent-fee-ledger"] });
+      } catch (error) {
+        if (active)
+          setResult({ id: orderId, status: "PENDING", message: toConciseErrorMessage(error) });
+      } finally {
+        if (active) setVerifying(false);
       }
-      return;
+    });
+    return () => {
+      active = false;
+    };
+  }, [orderId, provider, state, isSandboxMode, version, qc]);
+  useEffect(() => {
+    if (orderStatus === "CAPTURED") {
+      void qc.invalidateQueries({ queryKey: ["parent-documents"] });
+      void qc.invalidateQueries({ queryKey: ["parent-dashboard"] });
     }
-    setVerifying(true);
-    void mobileApi
-      .post<{ id: string; status: string }>(MOBILE_ENDPOINTS.parentFeeVerify, {
-        orderId,
-        provider,
-      })
-      .then((res) => {
-        setOrderStatus(res.status);
-        setStatusMessage(`${t("Server verification status")}: ${res.status}`);
-        void qc.invalidateQueries({ queryKey: ["parent-fee-ledger"] });
-        void qc.invalidateQueries({ queryKey: ["parent-documents"] });
-        void qc.invalidateQueries({ queryKey: ["parent-dashboard"] });
-      })
-      .catch((err) => {
-        setOrderStatus("PENDING");
-        setStatusMessage(toConciseErrorMessage(err));
-      })
-      .finally(() => setVerifying(false));
-  }, [orderId, provider, isSandboxMode, qc, t]);
+  }, [orderStatus, qc]);
+
+  const recheck = async () => {
+    if (!allowed) return;
+    if (provider === "CASHFREE" && state === "CREATED" && !isSandboxMode) refresh((n) => n + 1);
+    else await ledger.refetch();
+  };
 
   const sandboxMutation = useMutation({
     mutationFn: (outcome: "SUCCEED" | "FAIL" | "PENDING") =>
@@ -75,24 +106,18 @@ export default function ParentPaymentReturnScreen() {
         MOBILE_ENDPOINTS.parentFeeSandbox,
         { orderId: orderId!, outcome },
       ),
-    onSuccess: (res, outcome) => {
-      setOrderStatus(res.status);
-      setStatusMessage(
-        outcome === "SUCCEED"
-          ? t("Sandbox payment verified by server and official receipt generated.")
-          : outcome === "FAIL"
-            ? t("Sandbox payment marked FAILED by server.")
-            : t("Payment remains PENDING on server."),
-      );
+    onSuccess: (res) => {
+      setResult({ id: res.id, status: res.status });
       void qc.invalidateQueries({ queryKey: ["parent-fee-ledger"] });
       void qc.invalidateQueries({ queryKey: ["parent-documents"] });
       void qc.invalidateQueries({ queryKey: ["parent-dashboard"] });
     },
     onError: (err) => {
-      setStatusMessage(toConciseErrorMessage(err));
+      setResult({ id: orderId!, status: "PENDING", message: toConciseErrorMessage(err) });
     },
   });
 
+  const busy = verifying && state === "CREATED";
   const tone =
     orderStatus === "CAPTURED" || orderStatus === "VERIFIED"
       ? "success"
@@ -104,14 +129,25 @@ export default function ParentPaymentReturnScreen() {
     <AppScreen header={<ScreenHeader title={t("Payment Status")} showBack />}>
       <View style={{ gap: spacing.lg }}>
         <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.md }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
             <AppText variant="rowTitle">{t("Transaction Confirmation")}</AppText>
             <StatusIndicator label={orderStatus} tone={tone} />
           </View>
 
           {amountMinor ? (
             <AppText variant="sectionTitle" tabular>
-              {formatMinorCurrency(amountMinor, bootstrap?.school.currency ?? "INR", formatCurrency)}
+              {formatMinorCurrency(
+                amountMinor,
+                current?.currency ?? bootstrap?.school.currency ?? "INR",
+                formatCurrency,
+              )}
             </AppText>
           ) : null}
 
@@ -119,13 +155,41 @@ export default function ParentPaymentReturnScreen() {
             {statusMessage}
           </AppText>
 
-          {isSandboxMode && orderId && orderStatus !== "CAPTURED" && orderStatus !== "FAILED" ? (
+          {allowed && (!current || orderStatus === "PENDING" || orderStatus === "CREATED") && (
+            <SecondaryButton
+              label={t("Check status")}
+              disabled={ledger.isFetching || busy}
+              onPress={() => void recheck()}
+            />
+          )}
+          {current && !isSandboxMode && orderStatus === "CREATED" && !busy && (
+            <SecondaryButton
+              label={t("Continue checkout")}
+              onPress={() => {
+                const base = getMobilePublicEnvironment().portalBaseUrl.replace(/\/$/, "");
+                void WebBrowser.openBrowserAsync(
+                  base + "/portal/parent/payments?orderId=" + encodeURIComponent(current.id),
+                )
+                  .then(recheck)
+                  .catch((err) =>
+                    setResult({
+                      id: current.id,
+                      status: "CREATED",
+                      message: toConciseErrorMessage(err),
+                    }),
+                  );
+              }}
+            />
+          )}
+          {isSandboxMode && orderId && (orderStatus === "CREATED" || orderStatus === "PENDING") ? (
             <View style={{ gap: spacing.sm, paddingTop: 4 }}>
               <AppText variant="micro" tone="secondary">
                 {t("SANDBOX TEST CONTROLS (Server-verified only)")}
               </AppText>
               <PrimaryButton
-                label={sandboxMutation.isPending ? t("Verifying...") : t("Simulate Paid (Verify Server)")}
+                label={
+                  sandboxMutation.isPending ? t("Verifying...") : t("Simulate Paid (Verify Server)")
+                }
                 loading={sandboxMutation.isPending}
                 disabled={sandboxMutation.isPending}
                 onPress={() => sandboxMutation.mutate("SUCCEED")}
@@ -153,8 +217,8 @@ export default function ParentPaymentReturnScreen() {
         </SurfaceGroup>
 
         <PrimaryButton
-          label={verifying ? t("Checking...") : t("Return to Fees & Receipts")}
-          loading={verifying}
+          label={busy ? t("Checking...") : t("Return to Fees & Receipts")}
+          loading={busy}
           onPress={() => router.replace("/(parent)/fees")}
         />
       </View>

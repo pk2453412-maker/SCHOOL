@@ -101,9 +101,9 @@ export function ParentSidebar({
       .join("") || "SC";
 
   return (
-    <div className="flex h-full flex-col bg-[var(--parent-sidebar-bg)] text-foreground">
+    <div className="text-foreground flex h-full flex-col bg-[var(--parent-sidebar-bg)]">
       <div
-        className={`flex h-[var(--parent-header-height)] shrink-0 items-center border-b border-border ${
+        className={`border-border flex h-[var(--parent-header-height)] shrink-0 items-center border-b ${
           collapsed ? "justify-center px-2" : "justify-between gap-2 px-3"
         }`}
       >
@@ -112,22 +112,31 @@ export function ParentSidebar({
             href="/portal/parent"
             onClick={onNavigate}
             title={schoolName}
-            className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="focus-visible:ring-ring flex min-w-0 items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:outline-none"
           >
             <div
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-[var(--accent)] text-xs font-semibold text-[var(--accent-foreground)]"
+              className="border-border flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-[var(--accent)] text-xs font-semibold text-[var(--accent-foreground)]"
             >
               {schoolLogoUrl && !logoErr ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={schoolLogoUrl} alt="" className="size-full object-cover" onError={() => setLogoErr(true)} />
+                <img
+                  src={schoolLogoUrl}
+                  alt=""
+                  className="size-full object-cover"
+                  onError={() => setLogoErr(true)}
+                />
               ) : (
                 <span>{initials}</span>
               )}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm leading-tight font-semibold text-foreground">{schoolName}</p>
-              <p className="truncate text-[11px] leading-tight text-muted-foreground">{t("Parent Portal")}</p>
+              <p className="text-foreground truncate text-sm leading-tight font-semibold">
+                {schoolName}
+              </p>
+              <p className="text-muted-foreground truncate text-[11px] leading-tight">
+                {t("Parent Portal")}
+              </p>
             </div>
           </Link>
         ) : null}
@@ -136,9 +145,9 @@ export function ParentSidebar({
           <button
             type="button"
             onClick={onToggleCollapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:inline-flex"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring hidden size-8 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none lg:inline-flex"
           >
             {collapsed ? (
               <PanelLeftOpen className="size-4" aria-hidden="true" />
@@ -149,8 +158,8 @@ export function ParentSidebar({
         ) : null}
       </div>
 
-      {!collapsed ? (
-        <div className="border-b border-border px-2.5 py-2.5">
+      {!collapsed && currentPath !== "/portal/parent" ? (
+        <div className="border-border border-b px-2.5 py-2.5">
           <ChildSwitcher />
         </div>
       ) : null}
@@ -163,9 +172,11 @@ export function ParentSidebar({
               {!collapsed ? (
                 <button
                   type="button"
-                  onClick={() => setCollapsedGroups((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
+                  onClick={() =>
+                    setCollapsedGroups((prev) => ({ ...prev, [group.key]: !prev[group.key] }))
+                  }
                   aria-expanded={!isGroupCollapsed}
-                  className="flex w-full items-center justify-between rounded px-2.5 py-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex w-full items-center justify-between rounded px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <span>{t(group.label)}</span>
                   <ChevronDown
@@ -174,7 +185,7 @@ export function ParentSidebar({
                   />
                 </button>
               ) : (
-                <div className="mx-2 my-1 border-t border-border first:hidden" aria-hidden="true" />
+                <div className="border-border mx-2 my-1 border-t first:hidden" aria-hidden="true" />
               )}
 
               {!isGroupCollapsed ? (
@@ -191,18 +202,20 @@ export function ParentSidebar({
                           onClick={onNavigate}
                           aria-current={active ? "page" : undefined}
                           title={collapsed ? label : undefined}
-                          className={`group flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                          className={`group focus-visible:ring-ring flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                             collapsed ? "justify-center px-0" : ""
                           } ${
                             active
-                              ? "bg-[var(--accent)] font-medium text-[var(--accent-foreground)]"
-                              : "font-normal text-foreground/80 hover:bg-muted hover:text-foreground"
+                              ? "bg-[var(--accent)] font-semibold text-[var(--accent-foreground)]"
+                              : "text-foreground/80 hover:bg-muted hover:text-foreground font-normal"
                           }`}
                         >
                           <Icon
                             aria-hidden="true"
                             className={`size-[17px] shrink-0 ${
-                              active ? "text-[var(--primary)]" : "text-muted-foreground group-hover:text-foreground"
+                              active
+                                ? "text-[var(--primary)]"
+                                : "text-muted-foreground group-hover:text-foreground"
                             }`}
                           />
                           {!collapsed ? (
@@ -211,7 +224,7 @@ export function ParentSidebar({
                               {showBadge ? (
                                 <span
                                   aria-label={`${unreadNotificationCount} unread`}
-                                  className="tabular-nums rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-[10px] leading-none font-semibold text-[var(--primary-foreground)]"
+                                  className="rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-[10px] leading-none font-semibold text-[var(--primary-foreground)] tabular-nums"
                                 >
                                   {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
                                 </span>

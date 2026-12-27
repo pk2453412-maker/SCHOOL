@@ -109,4 +109,38 @@ describe("parent-teacher meeting bookings", () => {
       }),
     );
   });
+  it("uses the shell child and hides a sibling's booking", async () => {
+    get.mockResolvedValue({
+      children: [
+        { id: "child-1", name: "Asha" },
+        { id: "child-2", name: "Ria" },
+      ],
+      slots: [slot],
+      bookings: [
+        {
+          ...slot,
+          id: "b",
+          studentId: "child-1",
+          title: "Sibling appointment",
+          status: "PENDING",
+          canCancel: true,
+        },
+      ],
+    });
+    render(
+      createElement(
+        PortalLocaleProvider,
+        null,
+        createElement(ParentMeetingsPanel, { childId: "child-2" }),
+      ),
+    );
+    fireEvent.click(await screen.findByText("Request this time"));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(expect.any(String), {
+        studentId: "child-2",
+        slotId: "slot-1",
+      }),
+    );
+    expect(screen.queryByText(/Sibling appointment/)).toBeNull();
+  });
 });

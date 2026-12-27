@@ -341,7 +341,10 @@ async function withGuardianAccountIdentity<T>(
 
 async function withGuardianDocumentIdentity<T>(
   studentId: string,
-  callback: (tx: Prisma.TransactionClient, scope: OwnStudentIdentityScope) => Promise<T>,
+  callback: (
+    tx: Prisma.TransactionClient,
+    scope: OwnStudentIdentityScope & { canAccessAcademics: boolean },
+  ) => Promise<T>,
 ): Promise<T> {
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(studentId)
@@ -350,15 +353,15 @@ async function withGuardianDocumentIdentity<T>(
   }
 
   return withGuardianAccountIdentity(async (tx, guardianScope) => {
-    const relationships = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id"::text
+    const relationships = await tx.$queryRaw<Array<{ id: string; can_access_academics: boolean }>>`
+        SELECT "id"::text, "can_access_academics"
         FROM "student_guardian_relationships"
         WHERE "school_id" = ${guardianScope.schoolId}::uuid
           AND "guardian_id" = ${guardianScope.guardianId}::uuid
           AND "student_id" = ${studentId}::uuid
           AND "status" = 'ACTIVE'::"GuardianRelationshipStatus"
           AND "verified_at" IS NOT NULL
-          AND "can_access_documents" = TRUE
+          AND "revoked_at" IS NULL AND "can_access_documents" = TRUE
         LIMIT 1
         FOR SHARE
       `;
@@ -374,6 +377,7 @@ async function withGuardianDocumentIdentity<T>(
       schoolId: guardianScope.schoolId,
       actorId: guardianScope.actorId,
       actorMembershipId: guardianScope.actorMembershipId,
+      canAccessAcademics: relationships[0].can_access_academics,
       studentId,
     });
   });
@@ -399,6 +403,7 @@ export async function listGuardianStudentPortalDocuments(studentId: string) {
         WHERE d."school_id" = ${scope.schoolId}::uuid AND d."student_id" = ${scope.studentId}::uuid
           AND d."is_archived" = false AND d."verification_status"::text = 'VERIFIED'
           AND d."category"::text IN ('REPORT_CARD', 'TRANSFER_CERTIFICATE', 'CERTIFICATE')
+          AND (d."category"::text <> 'REPORT_CARD' OR ${scope.canAccessAcademics})
           AND f."visibility" = 'PRIVATE'::"FileVisibility" AND f."lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
         ORDER BY d."created_at" DESC
         LIMIT 50
@@ -461,9 +466,10 @@ export async function readGuardianStudentPortalDocument(fileAssetId: string) {
           AND d."is_archived" = false
           AND d."verification_status"::text = 'VERIFIED'
           AND d."category"::text IN ('REPORT_CARD', 'TRANSFER_CERTIFICATE', 'CERTIFICATE')
+          AND (d."category"::text <> 'REPORT_CARD' OR r."can_access_academics" = TRUE)
           AND r."guardian_id" = ${guardianScope.guardianId}::uuid
           AND r."status" = 'ACTIVE'::"GuardianRelationshipStatus"
-          AND r."verified_at" IS NOT NULL AND r."can_access_documents" = TRUE
+          AND r."verified_at" IS NOT NULL AND r."revoked_at" IS NULL AND r."can_access_documents" = TRUE
         LIMIT 1
         FOR SHARE OF d, r
       `,
@@ -477,7 +483,7 @@ export async function readGuardianStudentPortalDocument(fileAssetId: string) {
           AND c."status" = 'ISSUED'::"StudentCertificateStatus"
           AND r."guardian_id" = ${guardianScope.guardianId}::uuid
           AND r."status" = 'ACTIVE'::"GuardianRelationshipStatus"
-          AND r."verified_at" IS NOT NULL AND r."can_access_documents" = TRUE
+          AND r."verified_at" IS NOT NULL AND r."revoked_at" IS NULL AND r."can_access_documents" = TRUE
         LIMIT 1
         FOR SHARE OF c, r
       `,

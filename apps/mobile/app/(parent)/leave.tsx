@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { studentSchoolDate, parentLeaveError, canWithdrawLeave } from "@arclivo/portal-core";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
@@ -10,10 +11,12 @@ import {
   EmptyState,
   ListRow,
   ListSkeleton,
+  PermissionDeniedState,
   PrimaryButton,
   ScreenHeader,
   SecondaryButton,
   SectionHeader,
+  SegmentedControl,
   SelectInput,
   StatusIndicator,
   SurfaceGroup,
@@ -32,6 +35,11 @@ import {
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentLeaveScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -41,44 +49,45 @@ export default function ParentLeaveScreen() {
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
   const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
 
-  const leaveQ = useParentLeaveOverview(activeChild?.id);
+  const canAccess = Boolean(activeChild?.can_access_attendance);
+  const leaveQ = useParentLeaveOverview(canAccess ? activeChild?.id : null);
   const categories = leaveQ.data?.categories ?? leaveQ.data?.leaveTypes ?? [];
-  const applications = leaveQ.data?.applications ?? [];
+  const [history, setHistory] = useState("ALL");
+  const all = leaveQ.data?.applications ?? [];
+  const pending = all.filter((item) => canWithdrawLeave(item.status));
+  const applications = history === "ALL" ? all : pending;
 
-  const [leaveTypeId, setLeaveTypeId] = useState("");
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
-  const [unitDuration, setUnitDuration] = useState<"FULL_DAY" | "FIRST_HALF" | "SECOND_HALF">("FULL_DAY");
+  const [chosenType, setLeaveTypeId] = useState("");
+  const [startDate, setStartDate] = useState(
+    studentSchoolDate(new Date(), bootstrap?.school.timezone),
+  );
+  const [endDate, setEndDate] = useState(studentSchoolDate(new Date(), bootstrap?.school.timezone));
+  const [unitDuration, setUnitDuration] = useState<"FULL_DAY" | "FIRST_HALF" | "SECOND_HALF">(
+    "FULL_DAY",
+  );
   const [reason, setReason] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [withdrawTargetId, setWithdrawTargetId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (categories.length > 0 && !categories.some((c) => c.id === leaveTypeId)) {
-      setLeaveTypeId(categories[0].id);
-    }
-  }, [categories, leaveTypeId]);
-
   const submitLeave = useSubmitParentLeave(activeChild?.id);
   const withdrawLeave = useWithdrawParentLeave(activeChild?.id);
 
-  const selectedCategory = categories.find((c) => c.id === leaveTypeId);
+  const selectedCategory = categories.find((c) => c.id === chosenType) ?? categories[0];
+  const leaveTypeId = selectedCategory?.id ?? "";
   const allowHalfDay = Boolean(selectedCategory?.allowHalfDay);
 
   const handleSubmit = () => {
     setFormError(null);
     setToast(null);
-    if (!leaveTypeId) {
+    if (!canAccess || submitLeave.isPending) return;
+    if (!selectedCategory) {
       setFormError(t("No active student leave type is configured by this school."));
       return;
     }
-    if (endDate < startDate) {
-      setFormError(t("End date cannot be earlier than start date."));
-      return;
-    }
-    if (reason.trim().length < 5) {
-      setFormError(t("Enter a reason of at least 5 characters."));
+    const message = parentLeaveError(startDate, endDate, unitDuration, reason, allowHalfDay);
+    if (message) {
+      setFormError(t(message));
       return;
     }
     submitLeave.mutate(
@@ -87,11 +96,12 @@ export default function ParentLeaveScreen() {
         startDate,
         endDate,
         unitDuration: allowHalfDay ? unitDuration : "FULL_DAY",
-        reason: reason.trim(),
+        generalReason: reason.trim(),
       },
       {
         onSuccess: () => {
           setReason("");
+          setUnitDuration("FULL_DAY");
           setToast(t("Leave request submitted."));
         },
         onError: (err) => setFormError(toConciseErrorMessage(err)),
@@ -102,9 +112,16 @@ export default function ParentLeaveScreen() {
   return (
     <AppScreen
       refreshing={leaveQ.isRefetching}
-      onRefresh={() => void leaveQ.refetch()}
-      header={<ScreenHeader title={t("Leave Requests")} subtitle={activeChild?.fullName} showBack />}
+      onRefresh={canAccess ? () => void leaveQ.refetch() : undefined}
+      header={
+        <ScreenHeader title={t("Leave Requests")} subtitle={activeChild?.fullName} showBack />
+      }
     >
+      {formError && (
+        <AppText variant="meta" color={colors.error} accessibilityLiveRegion="polite">
+          {formError}
+        </AppText>
+      )}
       {toast ? <Toast message={toast} tone="success" /> : null}
 
       <ChildSwitcher
@@ -115,6 +132,8 @@ export default function ParentLeaveScreen() {
 
       {!activeChild ? (
         <EmptyState title={t("No child selected")} />
+      ) : !canAccess ? (
+        <PermissionDeniedState message={t("Attendance access is disabled for this child.")} />
       ) : leaveQ.isLoading ? (
         <ListSkeleton rows={5} />
       ) : leaveQ.isError ? (
@@ -135,11 +154,28 @@ export default function ParentLeaveScreen() {
                     label={t("Leave Type")}
                     value={leaveTypeId}
                     options={categories.map((c) => ({ label: c.name, value: c.id }))}
-                    onSelect={(val) => setLeaveTypeId(val)}
+                    onSelect={(val) => {
+                      setLeaveTypeId(val);
+                      setUnitDuration("FULL_DAY");
+                    }}
                   />
-                  <DatePickerField label={t("Start date")} value={startDate} onChange={setStartDate} />
-                  <DatePickerField label={t("End date")} value={endDate} onChange={setEndDate} />
-                  {allowHalfDay ? (
+                  <DatePickerField
+                    label={t("Start date")}
+                    value={startDate}
+                    onChange={(value) => {
+                      setStartDate(value);
+                      if (value > endDate || unitDuration !== "FULL_DAY") setEndDate(value);
+                    }}
+                  />
+                  <DatePickerField
+                    label={t("End date")}
+                    value={endDate}
+                    onChange={(value) => {
+                      setEndDate(value);
+                      if (value !== startDate) setUnitDuration("FULL_DAY");
+                    }}
+                  />
+                  {allowHalfDay && startDate === endDate ? (
                     <SelectInput
                       label={t("Session Duration")}
                       value={unitDuration}
@@ -148,7 +184,9 @@ export default function ParentLeaveScreen() {
                         { label: t("First Half"), value: "FIRST_HALF" },
                         { label: t("Second Half"), value: "SECOND_HALF" },
                       ]}
-                      onSelect={(v) => setUnitDuration(v as "FULL_DAY" | "FIRST_HALF" | "SECOND_HALF")}
+                      onSelect={(v) =>
+                        setUnitDuration(v as "FULL_DAY" | "FIRST_HALF" | "SECOND_HALF")
+                      }
                     />
                   ) : null}
                   <TextInputField
@@ -158,13 +196,10 @@ export default function ParentLeaveScreen() {
                     onChangeText={setReason}
                     placeholder={t("Explain the reason for absence")}
                     multiline
+                    maxLength={500}
                     numberOfLines={3}
                   />
-                  {formError ? (
-                    <AppText variant="micro" color={colors.error} accessibilityLiveRegion="polite">
-                      {formError}
-                    </AppText>
-                  ) : null}
+
                   <PrimaryButton
                     label={submitLeave.isPending ? t("Submitting...") : t("Submit Leave")}
                     loading={submitLeave.isPending}
@@ -178,17 +213,28 @@ export default function ParentLeaveScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Request History")} />
+            <SegmentedControl
+              value={history}
+              onChange={setHistory}
+              options={[
+                { label: t("All") + " · " + all.length, value: "ALL" },
+                { label: t("Pending") + " · " + pending.length, value: "PENDING" },
+              ]}
+            />
             {applications.length === 0 ? (
               <EmptyState title={t("No leave requests yet")} />
             ) : (
               <SurfaceGroup>
                 {applications.map((item, idx, arr) => {
-                  const canWithdraw = item.status === "SUBMITTED" || item.status === "PENDING_APPROVAL";
+                  const canWithdraw = canWithdrawLeave(item.status);
                   return (
                     <ListRow
                       key={item.id}
-                      title={`${item.leaveTypeName ? `${item.leaveTypeName} · ` : ""}${item.startDate} → ${item.endDate}`}
+                      title={`${item.leaveType ? `${item.leaveType} · ` : ""}${item.startDate} → ${item.endDate}`}
                       subtitle={[
+                        item.calculatedDays != null
+                          ? String(item.calculatedDays) + " " + t("days")
+                          : null,
                         item.reason,
                         item.schoolResponse ? `${t("School note")}: ${item.schoolResponse}` : null,
                       ]
@@ -235,12 +281,13 @@ export default function ParentLeaveScreen() {
         busy={withdrawLeave.isPending}
         onCancel={() => setWithdrawTargetId(null)}
         onConfirm={() => {
-          if (!withdrawTargetId) return;
+          if (!canAccess || withdrawLeave.isPending || !withdrawTargetId) return;
           withdrawLeave.mutate(
             { applicationId: withdrawTargetId, action: "WITHDRAW" },
             {
               onSuccess: () => {
                 setWithdrawTargetId(null);
+                setFormError(null);
                 setToast(t("Leave request withdrawn."));
               },
               onError: (err) => {

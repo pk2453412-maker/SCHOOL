@@ -1,28 +1,28 @@
 /* Parent portal follows the same core visual tokens as Student Portal. */
 .parent-theme {
   color-scheme: light;
-  --background: #f6f7fb;
+  --background: #fafbfb;
   --foreground: #182230;
   --card: #ffffff;
   --card-foreground: #182230;
   --popover: #ffffff;
   --popover-foreground: #182230;
-  --primary: #4338ca;
+  --primary: #06543f;
   --primary-foreground: #ffffff;
   --secondary: #eef0f6;
   --secondary-foreground: #344054;
   --muted: #f2f4f7;
-  --muted-foreground: #667085;
-  --accent: #eef2ff;
-  --accent-foreground: #3730a3;
-  --border: #e4e7ec;
+  --muted-foreground: #52605d;
+  --accent: #e4f5e7;
+  --accent-foreground: #084932;
+  --border: #d9e0df;
   --input: #d0d5dd;
-  --ring: #4338ca;
-  --success: #16865d;
+  --ring: #06543f;
+  --success: #096743;
   --success-foreground: #ffffff;
-  --warning: #b7791f;
+  --warning: #87500a;
   --warning-foreground: #ffffff;
-  --destructive: #dc3545;
+  --destructive: #b42331;
   --destructive-foreground: #ffffff;
   --info: #1d4ed8;
   --info-foreground: #ffffff;
@@ -30,7 +30,7 @@
   --parent-sidebar-bg: #ffffff;
   --parent-sidebar-width: 15.75rem;
   --parent-sidebar-collapsed: 4.25rem;
-  --parent-header-height: 3.5rem;
+  --parent-header-height: 4.25rem;
   --parent-font-sans: Inter, "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-family: var(--parent-font-sans);
 }
@@ -43,17 +43,17 @@
   --card-foreground: #f4f5f7;
   --popover: #202329;
   --popover-foreground: #f4f5f7;
-  --primary: #a5b4fc;
+  --primary: #88dfbb;
   --primary-foreground: #101114;
   --secondary: #202329;
   --secondary-foreground: #e5e7eb;
   --muted: #202329;
   --muted-foreground: #a1a7b3;
-  --accent: #24293d;
-  --accent-foreground: #c7d2fe;
-  --border: #30343b;
+  --accent: #183d33;
+  --accent-foreground: #bcf6d7;
+  --border: #38443f;
   --input: #3b4049;
-  --ring: #a5b4fc;
+  --ring: #88dfbb;
   --success: #34d399;
   --success-foreground: #052e16;
   --warning: #fbbf24;
@@ -74,4 +74,100 @@
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: 0.625rem;
+}
+
+.parent-theme .parent-focus {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 11rem;
+  padding: 1.15rem clamp(1rem, 2.4vw, 2rem);
+  border-radius: 0.625rem;
+  overflow: hidden;
+  background: linear-gradient(115deg, #035442, #043e35);
+  color: white;
+}
+.parent-theme .parent-campus {
+  position: absolute;
+  width: min(49%, 26rem);
+  bottom: 0;
+  right: -2%;
+  opacity: 0.88;
+  mask-image: linear-gradient(to right, transparent, black 30%);
+}
+@media (max-width: 639px) {
+  .parent-theme .parent-campus {
+    width: 88%;
+    right: -32%;
+    mask-image: linear-gradient(to right, transparent 10%, black 45%);
+  }
+}
+
+.parent-theme .parent-academic-tabs {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+.parent-theme .parent-academic-tabs button {
+  white-space: nowrap;
+  padding: .7rem .25rem;
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  border-bottom: 3px solid transparent;
+}
+.parent-theme .parent-academic-tabs button[aria-pressed="true"] {
+  color: var(--primary);
+  border-color: currentColor;
+}
+.parent-theme .parent-academic-tabs span {
+  border-radius: 1rem;
+  padding: .1rem .42rem;
+  background: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.parent-theme .parent-academic-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+.parent-theme .parent-academic-controls :is(input,select) {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: .625rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: .8rem;
+  font-size: .875rem;
+}
+.parent-theme .parent-academic-controls input {flex: 1 1 16rem;min-width:0;}
+.parent-theme .parent-academic-controls select {flex: 0 1 auto;}
+.parent-theme .parent-leave-form label { display:grid; gap:.4rem; min-width:0; font-weight:500; }
+.parent-theme .parent-leave-form :is(input,select,textarea) {
+  min-height:44px; width:100%; min-width:0; border-radius:.625rem;
+  border:1px solid var(--border); background:var(--card); padding:.6rem .75rem; font-weight:400;
+}
+.parent-theme .parent-leave-form :focus-visible, .parent-theme .parent-academic-controls :focus-visible {
+  outline:2px solid var(--primary); outline-offset:2px;
+}
+.parent-theme [aria-current="date"] { box-shadow:inset 0 0 0 2px var(--primary); }
+.parent-theme .parent-meetings button {min-height:44px;}
+.parent-theme .parent-meetings li {overflow-wrap:anywhere;}
+.parent-theme .parent-meetings summary {padding-block:.6rem;}
+.parent-theme :is(button,a,input,textarea,select,summary,[tabindex="0"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.parent-theme .parent-focus :focus-visible {outline-color:white;}
+.parent-theme main {scroll-margin-top:var(--parent-header-height);}
+.parent-theme [data-slot="surface"] {overflow-wrap:anywhere;}
+.parent-theme:lang(hi) :is(h1,h2,h3,.leading-tight,.leading-none) {line-height:1.5;}
+@media (prefers-reduced-motion: reduce) {
+  .parent-theme *, .parent-theme *::before, .parent-theme *::after {
+    transition-duration:0s !important; animation:none !important; scroll-behavior:auto !important;
+  }
 }

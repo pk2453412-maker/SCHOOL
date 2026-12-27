@@ -251,8 +251,11 @@ export async function listAssignments(
             }),
           );
           if (!authorizedAudienceStudentIds.length) return [];
-          const dueAt = scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
-            ? studentAssignmentDeadline(assignment, scope.selfStudentId)
+          const selectedStudent = scope.accessMode === "SELF_STUDENT"
+            ? scope.selfStudentId
+            : parsedSelectedStudentId?.success ? parsedSelectedStudentId.data : null;
+          const dueAt = selectedStudent
+            ? studentAssignmentDeadline(assignment, selectedStudent)
             : assignment.dueAt;
 
           return [

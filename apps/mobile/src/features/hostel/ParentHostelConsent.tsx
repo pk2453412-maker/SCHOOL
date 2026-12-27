@@ -1,3 +1,4 @@
+import { schoolDateTime } from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,11 +23,12 @@ const endpoint = "/api/v1/school/self-service/parent/hostel/consent";
 export function ParentHostelConsent({ studentId }: { studentId: string }) {
   const { language } = useAppLocale();
   const translate = (en: string, hi: string) => (language === "hi" ? hi : en);
+  const zone = useAuthStore((s) => s.bootstrap?.school.timezone) ?? "Asia/Kolkata";
   const epoch = useAuthStore((state) => state.workspaceEpoch);
   const client = useQueryClient();
   const [remarks, setRemarks] = useState<Record<string, string>>({});
   const overview = useQuery({
-    queryKey: ["hostel-guardian-consent", epoch, studentId],
+    queryKey: ["parent-hostel-consent", studentId, epoch],
     queryFn: ({ signal }) =>
       mobileApi.get<GuardianHostelOverview>(buildQueryPath(endpoint, { studentId }), { signal }),
   });
@@ -47,7 +49,8 @@ export function ParentHostelConsent({ studentId }: { studentId: string }) {
         expectedReturnBy: request.returnBy,
       }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ["hostel-guardian-consent", epoch, studentId] });
+      await client.invalidateQueries({ queryKey: ["parent-transport-hostel", studentId] });
+      await client.invalidateQueries({ queryKey: ["parent-hostel-consent", studentId, epoch] });
     },
   });
   if (overview.isLoading) return <ListSkeleton rows={2} />;
@@ -85,11 +88,12 @@ export function ParentHostelConsent({ studentId }: { studentId: string }) {
             <AppText variant="bodyMedium">{request.destination}</AppText>
             <AppText>{request.reason}</AppText>
             <AppText>
-              {new Date(request.departureAt).toLocaleString()} →{" "}
-              {new Date(request.returnBy).toLocaleString()}
+              {schoolDateTime(request.departureAt, zone, language)} →{" "}
+              {schoolDateTime(request.returnBy, zone, language)}
             </AppText>
             <TextInputField
               label={translate("Decision remarks", "निर्णय टिप्पणी")}
+              maxLength={400}
               value={remarks[request.id] ?? ""}
               onChangeText={(value) =>
                 setRemarks((previous) => ({ ...previous, [request.id]: value }))

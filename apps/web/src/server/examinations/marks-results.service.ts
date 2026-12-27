@@ -2170,6 +2170,8 @@ export async function listVerifiedGuardianStudentResults(studentId?: string) {
           schoolId: scope.schoolId,
           studentId: { in: parsedStudentId?.success ? [parsedStudentId.data] : studentIds },
           isPublished: true,
+          status: { not: "WITHHELD" },
+          resultVersion: { isPublished: true },
         },
         include: {
           student: { select: { id: true, admissionNumber: true, preferredDisplayName: true } },

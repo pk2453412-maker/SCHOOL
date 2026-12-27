@@ -1,26 +1,22 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronRight,
-  Clock3,
-  Info,
-  RefreshCw,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronRight, Clock3, Info, RefreshCw } from "lucide-react";
 import { usePortalLocale } from "@/features/self-service/PortalLocaleProvider";
 import { PARENT_HINDI_LABELS } from "./parent-portal-config";
 
 export function useParentT() {
   const { language, locale, setLanguage, t: baseT } = usePortalLocale();
-  const t = (label: string) => {
-    if (language === "hi") {
-      return PARENT_HINDI_LABELS[label] ?? baseT(label);
-    }
-    return label;
-  };
+  const t = useCallback(
+    (label: string) => {
+      if (language === "hi") {
+        return PARENT_HINDI_LABELS[label] ?? baseT(label);
+      }
+      return label;
+    },
+    [language, baseT],
+  );
   return { t, language, locale, setLanguage };
 }
 
@@ -35,14 +31,15 @@ export function ParentPageHeader({
   eyebrow?: string;
   action?: ReactNode;
 }) {
+  const { t } = useParentT();
   return (
-    <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+    <header className="border-border flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1">
-        {eyebrow ? <p className="text-xs font-medium text-muted-foreground">{eyebrow}</p> : null}
-        <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-foreground sm:text-[28px]">
-          {title}
+        {eyebrow ? <p className="text-muted-foreground text-xs font-medium">{eyebrow}</p> : null}
+        <h1 className="text-foreground text-[26px] leading-tight font-semibold tracking-tight sm:text-[28px]">
+          {t(title)}
         </h1>
-        {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
+        {subtitle ? <p className="text-muted-foreground text-sm">{t(subtitle)}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
     </header>
@@ -80,15 +77,15 @@ export function ParentMetric({
 
   const body = (
     <div className="flex h-full min-w-0 flex-col justify-between gap-2 p-3.5 sm:p-4">
-      <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground truncate text-xs font-medium">{t(label)}</span>
       {loading ? (
         <div className="space-y-2 py-0.5" aria-busy="true">
-          <div className="h-7 w-16 animate-pulse rounded bg-muted" />
-          <div className="h-3.5 w-24 animate-pulse rounded bg-muted" />
+          <div className="bg-muted h-7 w-16 animate-pulse rounded" />
+          <div className="bg-muted h-3.5 w-24 animate-pulse rounded" />
         </div>
       ) : error ? (
         <div className="space-y-1">
-          <p className="text-sm font-medium text-muted-foreground">Unavailable</p>
+          <p className="text-muted-foreground text-sm font-medium">{t("Unavailable")}</p>
           {onRetry ? (
             <button
               type="button"
@@ -97,7 +94,7 @@ export function ParentMetric({
                 e.stopPropagation();
                 onRetry();
               }}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
             >
               <RefreshCw className="size-3" aria-hidden="true" />
               {t("Retry")}
@@ -106,10 +103,12 @@ export function ParentMetric({
         </div>
       ) : (
         <>
-          <span className={`tabular-nums truncate text-[26px] leading-none font-semibold tracking-tight sm:text-[28px] ${toneClass}`}>
+          <span
+            className={`truncate text-[26px] leading-none font-semibold tracking-tight tabular-nums sm:text-[28px] ${toneClass}`}
+          >
             {value === null || value === undefined || value === "" ? "—" : value}
           </span>
-          {meta ? <span className="truncate text-xs text-muted-foreground">{meta}</span> : null}
+          {meta ? <span className="text-muted-foreground truncate text-xs">{meta}</span> : null}
         </>
       )}
     </div>
@@ -120,7 +119,7 @@ export function ParentMetric({
       <Link
         href={href}
         data-slot="surface"
-        className="block min-w-0 overflow-hidden rounded-[10px] border border-border bg-card transition-colors hover:border-primary/40 hover:bg-[var(--parent-surface-subtle)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="border-border bg-card hover:border-primary/40 focus-visible:ring-ring block min-w-0 overflow-hidden rounded-[10px] border transition-colors hover:bg-[var(--parent-surface-subtle)] focus-visible:ring-2 focus-visible:outline-none"
       >
         {body}
       </Link>
@@ -128,7 +127,10 @@ export function ParentMetric({
   }
 
   return (
-    <div data-slot="surface" className="min-w-0 overflow-hidden rounded-[10px] border border-border bg-card">
+    <div
+      data-slot="surface"
+      className="border-border bg-card min-w-0 overflow-hidden rounded-[10px] border"
+    >
       {body}
     </div>
   );
@@ -143,6 +145,7 @@ export function ParentStatusIndicator({
   label: string;
   tone?: ParentStatusTone;
 }) {
+  const { t } = useParentT();
   const styles: Record<ParentStatusTone, string> = {
     neutral: "text-muted-foreground bg-muted/70 border-border",
     accent: "text-[var(--primary)] bg-[var(--accent)] border-primary/20",
@@ -164,7 +167,7 @@ export function ParentStatusIndicator({
       className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${styles[tone]}`}
     >
       <Icon className="size-3 shrink-0" aria-hidden="true" />
-      <span>{label}</span>
+      <span>{t(label)}</span>
     </span>
   );
 }
@@ -186,26 +189,27 @@ export function ParentSection({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useParentT();
   return (
     <section
       data-slot="surface"
-      className={`min-w-0 overflow-hidden rounded-[10px] border border-border bg-card ${className}`}
+      className={`border-border bg-card min-w-0 overflow-hidden rounded-[10px] border ${className}`}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+      <div className="border-border flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <h2 className="truncate text-[17px] leading-snug font-semibold tracking-tight text-foreground">
-            {title}
+          <h2 className="text-foreground text-[17px] leading-snug font-semibold tracking-tight">
+            {t(title)}
           </h2>
-          {meta ? <p className="truncate text-xs text-muted-foreground">{meta}</p> : null}
+          {meta ? <p className="text-muted-foreground truncate text-xs">{meta}</p> : null}
         </div>
         {action ? (
           <div className="shrink-0">{action}</div>
         ) : actionHref && actionLabel ? (
           <Link
             href={actionHref}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="text-primary focus-visible:ring-ring inline-flex shrink-0 items-center gap-0.5 rounded-sm text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
-            {actionLabel}
+            {t(actionLabel)}
             <ChevronRight className="size-3.5" aria-hidden="true" />
           </Link>
         ) : null}
@@ -216,15 +220,16 @@ export function ParentSection({
 }
 
 export function ParentSkeleton({ rows = 4 }: { rows?: number }) {
+  const { t } = useParentT();
   return (
-    <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
+    <div className="space-y-3" role="status" aria-busy="true" aria-label={t("Loading")}>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center justify-between gap-4 py-1">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="h-4 w-2/5 animate-pulse rounded bg-muted" />
-            <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
+            <div className="bg-muted h-4 w-2/5 animate-pulse rounded" />
+            <div className="bg-muted h-3 w-3/5 animate-pulse rounded" />
           </div>
-          <div className="h-5 w-16 animate-pulse rounded-full bg-muted" />
+          <div className="bg-muted h-5 w-16 animate-pulse rounded-full" />
         </div>
       ))}
     </div>
@@ -240,22 +245,17 @@ export function ParentEmptyState({
   description?: string;
   action?: ReactNode;
 }) {
+  const { t } = useParentT();
   return (
     <div className="flex flex-col items-start gap-1.5 py-3 text-left">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
+      <p className="text-foreground text-sm font-medium">{t(title)}</p>
+      {description ? <p className="text-muted-foreground text-xs">{t(description)}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }
 
-export function ParentErrorState({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry?: () => void;
-}) {
+export function ParentErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const { t } = useParentT();
   return (
     <div
@@ -264,13 +264,13 @@ export function ParentErrorState({
     >
       <div className="flex min-w-0 items-center gap-2 text-[var(--destructive)]">
         <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-        <span className="text-xs font-medium text-foreground sm:text-sm">{message}</span>
+        <span className="text-foreground text-xs font-medium sm:text-sm">{t(message)}</span>
       </div>
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="border-border bg-card text-foreground hover:bg-muted focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
           {t("Retry")}

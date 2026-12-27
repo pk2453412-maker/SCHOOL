@@ -5,10 +5,10 @@ export const dynamic = "force-dynamic";
 
 export default function ParentLeavePage() {
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="max-w-6xl space-y-5">
       <ParentPageHeader
         title="Leave Requests"
-        subtitle="Apply for leave for a verified child. Every request goes through the school's approval workflow."
+        subtitle="Send a request to the school and track its approval."
       />
       <ParentLeavePanel />
     </div>

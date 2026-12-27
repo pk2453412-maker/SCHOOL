@@ -161,14 +161,15 @@ export async function getGuardianHostelRequests(studentId: string) {
           select: { id: true, kind: true, title: true, payload: true, dueAt: true },
         })
       : [];
-    const attendanceRows = allocation
-      ? await tx.hostelSessionObservation.findMany({
-          where: { schoolId: ctx.schoolId, allocationId: allocation.id },
-          orderBy: [{ attendanceDate: "desc" }],
-          take: 14,
-          select: { attendanceDate: true, session: true, status: true, remarks: true },
-        })
-      : [];
+    const attendanceRows =
+      allocation && ctx.relationship.canAccessAttendance
+        ? await tx.hostelSessionObservation.findMany({
+            where: { schoolId: ctx.schoolId, allocationId: allocation.id },
+            orderBy: [{ attendanceDate: "desc" }],
+            take: 14,
+            select: { attendanceDate: true, session: true, status: true, remarks: true },
+          })
+        : [];
     return {
       requests: requests.map(
         ({ id, destination, reason, departureAt, returnBy, status, guardianAuthorizedAt }) => ({
@@ -201,7 +202,11 @@ export async function getGuardianHostelRequests(studentId: string) {
           };
         };
         const details = payload.request?.data;
-        if (details?.audience === "STAFF") return [];
+        if (
+          details?.audience === "STAFF" ||
+          (notice.kind !== "MENU" && !ctx.relationship.canReceiveNotifications)
+        )
+          return [];
         return [
           {
             id: notice.id,

@@ -1,5 +1,7 @@
 "use client";
 
+import { schoolDateTime } from "@arclivo/portal-core";
+import { useParentContext } from "../ParentContextProvider";
 import { useCallback, useEffect, useState } from "react";
 import { portalApi } from "@arclivo/api-client";
 import type { GuardianHostelOverview } from "@arclivo/operations/hostel";
@@ -15,6 +17,7 @@ export function ParentHostelConsent({
   studentId: string;
   onChanged: () => void;
 }) {
+  const zone = useParentContext().parentContext?.schoolTimezone ?? "Asia/Kolkata";
   const { language } = useParentT();
   const translate = (en: string, hi: string) => (language === "hi" ? hi : en);
   const [overview, setOverview] = useState<GuardianHostelOverview>();
@@ -100,8 +103,8 @@ export function ParentHostelConsent({
           <h3 className="font-semibold">{request.destination}</h3>
           <p>{request.reason}</p>
           <p>
-            {new Date(request.departureAt).toLocaleString()} →{" "}
-            {new Date(request.returnBy).toLocaleString()}
+            {schoolDateTime(request.departureAt, zone, language)} →{" "}
+            {schoolDateTime(request.returnBy, zone, language)}
           </p>
           <p>
             {translate(
@@ -111,6 +114,7 @@ export function ParentHostelConsent({
           </p>
           <Input
             aria-label={translate("Decision remarks", "निर्णय टिप्पणी")}
+            maxLength={400}
             value={remarks[request.id] ?? ""}
             onChange={(event) =>
               setRemarks((previous) => ({ ...previous, [request.id]: event.target.value }))

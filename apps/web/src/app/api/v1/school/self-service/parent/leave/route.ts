@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextRequest } from "next/server";
 import { successResponse } from "@/server/api-response";
 import {
@@ -10,9 +11,7 @@ import { getVerifiedGuardianStudentLeaveOverview } from "@/server/workspace/self
 export async function GET(request: NextRequest) {
   try {
     return successResponse(
-      await getVerifiedGuardianStudentLeaveOverview(
-        request.nextUrl.searchParams.get("studentId"),
-      ),
+      await getVerifiedGuardianStudentLeaveOverview(request.nextUrl.searchParams.get("studentId")),
     );
   } catch (error) {
     return handleSchoolApiError(error);
@@ -32,19 +31,24 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const body = (await request.json()) as {
-      applicationId?: string;
-      action?: "WITHDRAW" | "CANCEL";
-      comments?: string;
-    };
-    if (!body.applicationId) {
-      throw new Error("applicationId is required.");
-    }
+    const body = z
+      .object({
+        applicationId: z.string().uuid(),
+        studentId: z.string().uuid(),
+        action: z.literal("WITHDRAW"),
+        comments: z.string().trim().max(400).optional(),
+      })
+      .strict()
+      .parse(await request.json());
     return successResponse(
-      await decideLeaveApplication(body.applicationId, {
-        action: body.action === "WITHDRAW" ? "WITHDRAW" : "CANCEL",
-        comments: body.comments,
-      }),
+      await decideLeaveApplication(
+        body.applicationId,
+        {
+          action: body.action,
+          comments: body.comments,
+        },
+        body.studentId,
+      ),
     );
   } catch (error) {
     return handleSchoolApiError(error);

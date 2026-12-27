@@ -16,7 +16,8 @@ type GuardianChildOption = { id: string; name: string; admissionNumber: string }
 
 export function ParentResultsPanel({ students: children }: { students: GuardianChildOption[] }) {
   const [results, setResults] = useState<GuardianResult[]>([]);
-  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [choice, setSelectedStudentId] = useState("");
+  const selectedStudentId = children.length === 1 ? children[0]!.id : choice;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -36,7 +37,9 @@ export function ParentResultsPanel({ students: children }: { students: GuardianC
         `/api/v1/school/self-service/parent/results${queryString ? `?${queryString}` : ""}`,
         { signal: controller.signal },
       )
-      .then((payload) => setResults(Array.isArray(payload.results) ? payload.results : []))
+      .then((payload) => {
+        if (!controller.signal.aborted) setResults(Array.isArray(payload.results) ? payload.results : []);
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(

@@ -1,9 +1,18 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button } from "@arclivo/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@arclivo/ui/components/card";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { portalApi } from "@arclivo/api-client";
+import { canWithdrawLeave, parentLeaveError, studentSchoolDate } from "@arclivo/portal-core";
+import { useParentContext } from "@/features/parent-portal/ParentContextProvider";
+import {
+  ParentSection,
+  ParentEmptyState,
+  ParentErrorState,
+  ParentSkeleton,
+  ParentStatusIndicator,
+  useParentT,
+} from "@/features/parent-portal/ParentPrimitives";
+import { formatParentDate } from "@/features/parent-portal/parent-portal-config";
+import { Button } from "@arclivo/ui/components/button";
 
 type Child = { id: string; name: string; admissionNumber: string };
 type LeaveType = { id: string; name: string; allowHalfDay: boolean };
@@ -16,223 +25,298 @@ type Application = {
   calculatedDays: number;
   status: string;
   reason: string;
+  schoolResponse?: string | null;
+  unitDuration?: string;
 };
 
 type LeaveOverview = { children: Child[]; leaveTypes: LeaveType[]; applications: Application[] };
 
+const endpoint = "/api/v1/school/self-service/parent/leave";
+
 export function ParentLeavePanel() {
-  const [overview, setOverview] = useState<LeaveOverview>({
-    children: [],
-    leaveTypes: [],
-    applications: [],
-  });
-  const [studentId, setStudentId] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { activeChild, parentContext } = useParentContext();
+  if (!activeChild?.permissions.attendance)
+    return <ParentEmptyState title="Leave access unavailable" />;
+  return (
+    <LeaveRequests
+      key={activeChild.id}
+      id={activeChild.id}
+      name={activeChild.name}
+      today={studentSchoolDate(new Date(), parentContext?.schoolTimezone)}
+    />
+  );
+}
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const result = await portalApi.get<LeaveOverview>("/api/v1/school/self-service/parent/leave", {
-      signal,
-    });
-    setOverview(result);
-    setStudentId((current) => current || result.children[0]?.id || "");
-  }, []);
-
+function LeaveRequests({ id, name, today }: { id: string; name: string; today: string }) {
+  const { t, locale } = useParentT();
+  const [overview, setOverview] = useState<LeaveOverview | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [type, setType] = useState("");
+  const [start, setStart] = useState(today);
+  const [end, setEnd] = useState(today);
+  const [duration, setDuration] = useState("FULL_DAY");
+  const [reason, setReason] = useState("");
+  const [notes, setNotes] = useState("");
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [withdraw, setWithdraw] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.resolve().then(() => load(controller.signal))
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted)
-          setError(
-            cause instanceof Error ? cause.message : "Leave information could not be loaded.",
-          );
+    portalApi
+      .get<LeaveOverview>(endpoint + "?studentId=" + encodeURIComponent(id), {
+        signal: controller.signal,
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setOverview(data);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [load]);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setSubmitting(true);
-    setError(null);
-    setNotice(null);
+  }, [id, reload]);
+  const category =
+    overview?.leaveTypes.find((option) => option.id === type) ?? overview?.leaveTypes[0];
+  const half = Boolean(category?.allowHalfDay && start === end);
+  const history = overview?.applications.filter((item) => item.student?.id === id) ?? [];
+  const pending = history.filter((item) => canWithdrawLeave(item.status));
+  const rows = pendingOnly ? pending : history;
+  async function save(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (lock.current || !overview) return;
+    const applicationId = event ? null : withdraw;
+    if (!event && !applicationId) return;
+    const unitDuration = half ? duration : "FULL_DAY";
+    if (event) {
+      const error = parentLeaveError(start, end, unitDuration, reason, half);
+      if (!category || error) {
+        setMessage({ error: true, text: error ?? "Select a leave type." });
+        return;
+      }
+    }
+    lock.current = true;
+    setBusy(true);
+    setMessage(null);
     try {
-      await portalApi.post("/api/v1/school/self-service/parent/leave", {
-        studentId,
-        leaveTypeId: form.get("leaveTypeId"),
-        startDate: form.get("startDate"),
-        endDate: form.get("endDate"),
-        unitDuration: form.get("unitDuration") ?? "FULL_DAY",
-        generalReason: form.get("generalReason"),
-        handoverNotes: form.get("handoverNotes"),
+      if (applicationId) {
+        await portalApi.patch(endpoint, { studentId: id, applicationId, action: "WITHDRAW" });
+        setMessage({ error: false, text: "Leave request withdrawn." });
+      } else {
+        await portalApi.post(endpoint, {
+          studentId: id,
+          leaveTypeId: category!.id,
+          startDate: start,
+          endDate: end,
+          unitDuration,
+          generalReason: reason.trim(),
+          handoverNotes: notes.trim(),
+        });
+        setReason("");
+        setNotes("");
+        setDuration("FULL_DAY");
+        setMessage({ error: false, text: "Leave request submitted." });
+      }
+      setOverview(null);
+      setReload((n) => n + 1);
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not update the request.",
       });
-      setNotice("The request was submitted for school approval.");
-      formElement.reset();
-      await load();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "The leave request could not be submitted.",
-      );
     } finally {
-      setSubmitting(false);
+      lock.current = false;
+      setBusy(false);
+      setWithdraw(null);
     }
   }
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Apply for student leave</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <p role="status" className="text-muted-foreground text-sm">
-              Loading verified children and leave types…
-            </p>
-          ) : null}
-          {!loading && overview.children.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              No verified child relationship currently allows attendance access.
-            </p>
-          ) : null}
-          {overview.children.length > 0 && overview.leaveTypes.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              The school has no active student leave types configured.
-            </p>
-          ) : null}
-          {overview.children.length > 0 && overview.leaveTypes.length > 0 ? (
-            <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
-              <label className="grid gap-1 text-sm">
-                Child
-                <select
-                  value={studentId}
-                  onChange={(event) => setStudentId(event.target.value)}
-                  className="border-input bg-background min-h-10 rounded-md border px-3"
-                  required
-                >
-                  {overview.children.map((child) => (
-                    <option key={child.id} value={child.id}>
-                      {child.name} · {child.admissionNumber}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">
-                Leave type
-                <select
-                  name="leaveTypeId"
-                  className="border-input bg-background min-h-10 rounded-md border px-3"
-                  required
-                >
-                  {overview.leaveTypes.map((type) => (
-                    <option key={type.id} value={type.id}>
-                      {type.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">
-                From
-                <input
-                  name="startDate"
-                  type="date"
-                  className="border-input bg-background min-h-10 rounded-md border px-3"
-                  required
-                />
-              </label>
-              <label className="grid gap-1 text-sm">
-                To
-                <input
-                  name="endDate"
-                  type="date"
-                  className="border-input bg-background min-h-10 rounded-md border px-3"
-                  required
-                />
-              </label>
-              {overview.leaveTypes.some((type) => type.allowHalfDay) ? (
-                <label className="grid gap-1 text-sm">
-                  Duration
+      {message && (
+        <p
+          role={message.error ? "alert" : "status"}
+          className={
+            message.error
+              ? "text-destructive text-sm"
+              : "bg-accent text-accent-foreground rounded-lg p-3 text-sm"
+          }
+        >
+          {t(message.text)}
+        </p>
+      )}
+      {failed ? (
+        <ParentErrorState
+          message={t("Could not refresh leave requests.")}
+          onRetry={() => {
+            setFailed(false);
+            setReload((n) => n + 1);
+          }}
+        />
+      ) : !overview ? (
+        <ParentSkeleton rows={5} />
+      ) : (
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <ParentSection title={t("New Leave Request")} meta={name}>
+            {!category ? (
+              <ParentEmptyState title={t("No student leave types are configured.")} />
+            ) : (
+              <form className="parent-leave-form grid min-w-0 gap-4 text-sm" onSubmit={save}>
+                <label>
+                  {t("Leave Type")}
                   <select
-                    name="unitDuration"
-                    className="border-input bg-background min-h-10 rounded-md border px-3"
+                    value={category.id}
+                    onChange={(e) => {
+                      setType(e.target.value);
+                      setDuration("FULL_DAY");
+                    }}
                   >
-                    <option value="FULL_DAY">Full day</option>
-                    <option value="FIRST_HALF">First half</option>
-                    <option value="SECOND_HALF">Second half</option>
+                    {overview.leaveTypes.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
                   </select>
                 </label>
-              ) : null}
-              <label className="grid gap-1 text-sm sm:col-span-2">
-                Reason
-                <textarea
-                  name="generalReason"
-                  minLength={2}
-                  maxLength={500}
-                  required
-                  className="border-input bg-background min-h-20 rounded-md border px-3 py-2"
-                />
-              </label>
-              <label className="grid gap-1 text-sm sm:col-span-2">
-                Notes for the school (optional)
-                <textarea
-                  name="handoverNotes"
-                  maxLength={400}
-                  className="border-input bg-background min-h-16 rounded-md border px-3 py-2"
-                />
-              </label>
-              <div className="sm:col-span-2">
-                <Button type="submit" disabled={submitting || loading || !studentId}>
-                  {submitting ? "Submitting…" : "Submit for approval"}
+                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                  <label>
+                    {t("Start date")}
+                    <input
+                      type="date"
+                      required
+                      value={start}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setStart(next);
+                        if (next > end || duration !== "FULL_DAY") setEnd(next);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    {t("End date")}
+                    <input
+                      type="date"
+                      required
+                      min={start}
+                      value={end}
+                      onChange={(e) => {
+                        setEnd(e.target.value);
+                        if (start !== e.target.value) setDuration("FULL_DAY");
+                      }}
+                    />
+                  </label>
+                </div>
+                {half && (
+                  <label>
+                    {t("Duration")}
+                    <select value={duration} onChange={(e) => setDuration(e.target.value)}>
+                      <option value="FULL_DAY">{t("Full Day")}</option>
+                      <option value="FIRST_HALF">{t("First Half")}</option>
+                      <option value="SECOND_HALF">{t("Second Half")}</option>
+                    </select>
+                  </label>
+                )}
+                <label>
+                  {t("Reason")}
+                  <textarea
+                    required
+                    minLength={2}
+                    maxLength={500}
+                    value={reason}
+                    rows={3}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </label>
+                <label>
+                  {t("Handover notes (optional)")}
+                  <textarea
+                    maxLength={400}
+                    value={notes}
+                    rows={2}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </label>
+                <Button type="submit" disabled={busy}>
+                  {t(busy ? "Please wait…" : "Submit Leave")}
                 </Button>
-              </div>
-            </form>
-          ) : null}
-          {error ? (
-            <p role="alert" className="text-destructive mt-3 text-sm">
-              {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <p role="status" className="text-primary mt-3 text-sm">
-              {notice}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Submitted requests</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!loading && overview.applications.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              No leave requests were submitted from this account.
-            </p>
-          ) : null}
-          <ul className="divide-border divide-y">
-            {overview.applications.map((application) => (
-              <li key={application.id} className="space-y-1 py-3 text-sm">
-                <p className="font-medium">
-                  {application.student?.name ?? "Child"} · {application.leaveType} ·{" "}
-                  {application.status.replaceAll("_", " ")}
-                </p>
-                <p className="text-muted-foreground">
-                  {application.startDate} to {application.endDate} · {application.calculatedDays}{" "}
-                  day(s)
-                </p>
-                <p>{application.reason}</p>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+              </form>
+            )}
+          </ParentSection>
+          <ParentSection title={t("Request History")}>
+            <div className="parent-academic-tabs">
+              <button
+                type="button"
+                aria-pressed={!pendingOnly}
+                onClick={() => setPendingOnly(false)}
+              >
+                {t("All")} <span>{history.length}</span>
+              </button>
+              <button type="button" aria-pressed={pendingOnly} onClick={() => setPendingOnly(true)}>
+                {t("Pending")} <span>{pending.length}</span>
+              </button>
+            </div>
+            {!rows.length ? (
+              <ParentEmptyState title={t("No leave requests")} />
+            ) : (
+              <ul className="divide-border divide-y">
+                {rows.map((item) => (
+                  <li className="space-y-2 py-4 text-sm" key={item.id}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong>{item.leaveType}</strong>
+                      <ParentStatusIndicator
+                        label={t(item.status.replaceAll("_", " "))}
+                        tone={
+                          item.status === "APPROVED"
+                            ? "success"
+                            : item.status === "REJECTED"
+                              ? "error"
+                              : canWithdrawLeave(item.status)
+                                ? "warning"
+                                : "neutral"
+                        }
+                      />
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      {formatParentDate(item.startDate, locale)} –{" "}
+                      {formatParentDate(item.endDate, locale)} · {item.calculatedDays} {t("days")}
+                    </p>
+                    <p className="break-words">{item.reason}</p>
+                    {item.schoolResponse && (
+                      <p className="bg-muted rounded-lg p-2">
+                        {t("School note")} · {item.schoolResponse}
+                      </p>
+                    )}
+                    {canWithdrawLeave(item.status) &&
+                      (withdraw === item.id ? (
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Button type="button" disabled={busy} onClick={() => void save()}>
+                            {t("Confirm withdrawal")}
+                          </Button>
+                          <button type="button" disabled={busy} onClick={() => setWithdraw(null)}>
+                            {t("Keep request")}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="text-primary min-h-10 font-medium underline"
+                          onClick={() => setWithdraw(item.id)}
+                        >
+                          {t("Withdraw")}
+                        </button>
+                      ))}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ParentSection>
+        </div>
+      )}
     </div>
   );
 }

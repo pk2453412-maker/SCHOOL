@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { type NextRequest } from "next/server";
 import { errorResponse, successResponse } from "@/server/api-response";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
@@ -13,6 +14,10 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const result = await executeGlobalErpSearch({
       actor,
+      guardianStudentId: z
+        .uuid()
+        .optional()
+        .parse(searchParams.get("studentId") ?? undefined),
       query: searchParams.get("q") ?? "",
       category: searchParams.get("category"),
       limitPerGroup: searchParams.get("limit") ? Number(searchParams.get("limit")) : undefined,

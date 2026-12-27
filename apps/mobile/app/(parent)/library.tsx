@@ -1,3 +1,4 @@
+import { filterLoans, loanFilters, type LoanFilter } from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { toConciseErrorMessage } from "@/api/session-client";
@@ -6,6 +7,8 @@ import {
   ApiQueryErrorState,
   AppScreen,
   EmptyState,
+  SegmentedControl,
+  TextInputField,
   ListRow,
   ListSkeleton,
   PrimaryButton,
@@ -26,6 +29,11 @@ import { formatMinorCurrency } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentLibraryScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const { spacing } = useAppTheme();
   const { t, formatCurrency } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -40,12 +48,15 @@ export default function ParentLibraryScreen() {
   const renewMutation = useRenewParentLibraryLoan(activeChild?.id);
   const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
-  const loans = libQ.data?.loans ?? [];
+  const [filter, setFilter] = useState<LoanFilter>("All");
+  const [search, setSearch] = useState("");
+  const all = libQ.data?.loans ?? [],
+    loans = filterLoans(all, filter, search);
 
   return (
     <AppScreen
       refreshing={libQ.isRefetching}
-      onRefresh={() => void libQ.refetch()}
+      onRefresh={activeChild ? () => void libQ.refetch() : undefined}
       header={<ScreenHeader title={t("Library")} subtitle={activeChild?.fullName} showBack />}
     >
       {toast ? <Toast message={toast.text} tone={toast.tone} /> : null}
@@ -67,11 +78,22 @@ export default function ParentLibraryScreen() {
           title={t("No active library membership")}
           description={t("Library borrowing records appear once a student library card is active.")}
         />
-      ) : loans.length === 0 ? (
+      ) : all.length === 0 ? (
         <EmptyState title={t("No borrowed books")} />
       ) : (
         <View style={{ gap: spacing.sm }}>
           <SectionHeader title={t("Borrowed Books & History")} />
+          <SegmentedControl
+            value={filter}
+            onChange={(v) => setFilter(v as LoanFilter)}
+            options={loanFilters.map((value) => ({ label: t(value), value }))}
+          />
+          <TextInputField
+            label={t("Search title or barcode")}
+            value={search}
+            onChangeText={setSearch}
+          />
+          {!loans.length ? <EmptyState title={t("No matching books")} /> : null}
           <SurfaceGroup>
             {loans.map((loan, idx, arr) => {
               const hasFine = Number(loan.fineQuotedMinor) > 0;
@@ -92,7 +114,9 @@ export default function ParentLibraryScreen() {
                     <View style={{ alignItems: "flex-end", gap: 6 }}>
                       <StatusIndicator
                         label={loan.isOverdue ? t("Overdue") : loan.status}
-                        tone={loan.isOverdue ? "error" : loan.status === "RETURNED" ? "success" : "info"}
+                        tone={
+                          loan.isOverdue ? "error" : loan.status === "RETURNED" ? "success" : "info"
+                        }
                         showIcon={false}
                       />
                       {loan.canRenew ? (
@@ -102,8 +126,13 @@ export default function ParentLibraryScreen() {
                           disabled={renewMutation.isPending}
                           onPress={() =>
                             renewMutation.mutate(loan.id, {
-                              onSuccess: () => setToast({ text: t("Loan renewed successfully."), tone: "success" }),
-                              onError: (err) => setToast({ text: toConciseErrorMessage(err), tone: "error" }),
+                              onSuccess: () =>
+                                setToast({
+                                  text: t("Loan renewed successfully."),
+                                  tone: "success",
+                                }),
+                              onError: (err) =>
+                                setToast({ text: toConciseErrorMessage(err), tone: "error" }),
                             })
                           }
                         />

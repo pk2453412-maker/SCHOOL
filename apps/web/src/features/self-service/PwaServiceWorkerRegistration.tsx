@@ -1,15 +1,22 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 export function PwaServiceWorkerRegistration() {
+  const path = usePathname();
+  const scope =
+    path === "/portal" || path.startsWith("/portal/")
+      ? "/portal/"
+      : path.startsWith("/app/")
+        ? "/app/"
+        : null;
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    const path = window.location.pathname;
-    if (!path.startsWith("/app/")) return;
+    if (!scope) return;
     void navigator.serviceWorker
-      .register("/sw.js", { scope: "/app/", updateViaCache: "none" })
+      .register("/sw.js", { scope, updateViaCache: "none" })
       .catch(() => undefined);
-  }, []);
+  }, [scope]);
   return null;
 }

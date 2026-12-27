@@ -15,8 +15,13 @@ const windowsAndroidSourcePackages = [
 const dependencies = {};
 if (process.platform === "win32") {
   for (const [name, aliasNumber] of windowsAndroidSourcePackages) {
-    const root = `C:/m/${aliasNumber}`;
-    const sourceDir = `C:/m/${aliasNumber}/android`;
+    // A normal pnpm install already has short junctions inside the app.
+    // Use them when the optional Windows build aliases haven't been created.
+    const alias = `C:/m/${aliasNumber}`;
+    const root = fs.existsSync(path.join(alias, "android"))
+      ? alias
+      : path.join(__dirname, "node_modules", name);
+    const sourceDir = path.join(root, "android");
     if (fs.existsSync(sourceDir)) {
       // Expo autolinking resolves `root` through junctions to the long PNPM
       // store path. Use a relative path that normalizes back to the junction

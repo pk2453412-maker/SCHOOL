@@ -1,3 +1,4 @@
+import { correctionFields, profileCorrection } from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -30,6 +31,11 @@ import { useAuthorizedBinaryUri } from "@/features/student/student-storage";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentChildProfileScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const { spacing } = useAppTheme();
@@ -45,6 +51,7 @@ export default function ParentChildProfileScreen() {
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [targetType, setTargetType] = useState<"STUDENT" | "GUARDIAN">("STUDENT");
   const [fieldName, setFieldName] = useState("");
+  const [customField, setCustomField] = useState("");
   const [requestedValue, setRequestedValue] = useState("");
   const [reason, setReason] = useState("");
   const [toast, setToast] = useState<string | null>(null);
@@ -55,23 +62,29 @@ export default function ParentChildProfileScreen() {
   const photoUri = useAuthorizedBinaryUri(data?.student.photoUrl, Boolean(data?.student.photoUrl));
 
   const requestMutation = useMutation({
-    mutationFn: () =>
-      mobileApi.post(MOBILE_ENDPOINTS.studentRequests, {
-        kind: "PROFILE_CORRECTION",
-        targetType,
-        studentId: activeChild!.id,
-        fieldName: fieldName.trim(),
-        requestedValue: requestedValue.trim(),
-        reason: reason.trim(),
-      }),
+    mutationFn: () => {
+      if (!data || data.student.id !== activeChild?.id)
+        throw new Error(t("Please select the child again."));
+      return mobileApi.post(
+        MOBILE_ENDPOINTS.studentRequests,
+        profileCorrection(
+          data,
+          targetType,
+          fieldName === "other" ? customField : fieldName,
+          requestedValue,
+          reason,
+        ),
+      );
+    },
     onSuccess: () => {
       setCorrectionOpen(false);
       setFieldName("");
+      setCustomField("");
       setRequestedValue("");
       setReason("");
       setFormErr(null);
       setToast(t("Profile correction request submitted for school review."));
-      void qc.invalidateQueries({ queryKey: ["shared-requests"] });
+      void qc.invalidateQueries({ queryKey: ["service-requests"] });
     },
     onError: (err) => setFormErr(toConciseErrorMessage(err)),
   });
@@ -79,7 +92,7 @@ export default function ParentChildProfileScreen() {
   return (
     <AppScreen
       refreshing={profileQ.isRefetching}
-      onRefresh={() => void profileQ.refetch()}
+      onRefresh={activeChild ? () => void profileQ.refetch() : undefined}
       header={<ScreenHeader title={t("Child Profile")} subtitle={activeChild?.fullName} showBack />}
     >
       {toast ? <Toast message={toast} tone="success" /> : null}
@@ -139,24 +152,38 @@ export default function ParentChildProfileScreen() {
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Academic Enrollment")} />
             <SurfaceGroup>
-              <ListRow title={t("School")} trailing={<AppText variant="meta">{data.school.name}</AppText>} />
-              <ListRow title={t("Branch")} trailing={<AppText variant="meta">{data.student.branchName ?? "—"}</AppText>} />
+              <ListRow
+                title={t("School")}
+                trailing={<AppText variant="meta">{data.school.name}</AppText>}
+              />
+              <ListRow
+                title={t("Branch")}
+                trailing={<AppText variant="meta">{data.student.branchName ?? "—"}</AppText>}
+              />
               <ListRow
                 title={t("Academic Session")}
-                trailing={<AppText variant="meta">{data.student.academicSessionName ?? "—"}</AppText>}
+                trailing={
+                  <AppText variant="meta">{data.student.academicSessionName ?? "—"}</AppText>
+                }
               />
               <ListRow
                 title={t("Class & Section")}
                 trailing={
                   <AppText variant="meta">
-                    {[data.student.className, data.student.sectionName].filter(Boolean).join(" · ") || "—"}
+                    {[data.student.className, data.student.sectionName]
+                      .filter(Boolean)
+                      .join(" · ") || "—"}
                   </AppText>
                 }
               />
               <ListRow
                 title={t("Class Teacher")}
                 subtitle={data.student.classTeacher?.officialEmail ?? undefined}
-                trailing={<AppText variant="meta">{data.student.classTeacher?.name ?? t("Not assigned")}</AppText>}
+                trailing={
+                  <AppText variant="meta">
+                    {data.student.classTeacher?.name ?? t("Not assigned")}
+                  </AppText>
+                }
                 showDivider={false}
               />
             </SurfaceGroup>
@@ -165,7 +192,10 @@ export default function ParentChildProfileScreen() {
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Guardian & Permissions")} />
             <SurfaceGroup>
-              <ListRow title={t("Guardian")} trailing={<AppText variant="meta">{data.guardian.fullName}</AppText>} />
+              <ListRow
+                title={t("Guardian")}
+                trailing={<AppText variant="meta">{data.guardian.fullName}</AppText>}
+              />
               <ListRow
                 title={t("Relationship")}
                 trailing={
@@ -178,7 +208,11 @@ export default function ParentChildProfileScreen() {
               />
               <ListRow
                 title={t("Phone")}
-                trailing={<AppText variant="meta" tabular>{data.guardian.phone ?? "—"}</AppText>}
+                trailing={
+                  <AppText variant="meta" tabular>
+                    {data.guardian.phone ?? "—"}
+                  </AppText>
+                }
               />
               <ListRow
                 title={t("Email")}
@@ -191,6 +225,7 @@ export default function ParentChildProfileScreen() {
                   data.relationship.canAccessAttendance ? t("Attendance") : null,
                   data.relationship.canAccessFees ? t("Fees") : null,
                   data.relationship.canAccessDocuments ? t("Documents") : null,
+                  data.relationship.canReceiveNotifications ? t("Notices") : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -231,15 +266,36 @@ export default function ParentChildProfileScreen() {
             { label: t("Student Profile"), value: "STUDENT" },
             { label: t("Guardian Contact Details"), value: "GUARDIAN" },
           ]}
-          onSelect={(val) => setTargetType(val as "STUDENT" | "GUARDIAN")}
+          onSelect={(val) => {
+            setTargetType(val as "STUDENT" | "GUARDIAN");
+            setFieldName("");
+            setCustomField("");
+            setRequestedValue("");
+            setReason("");
+            setFormErr(null);
+          }}
         />
-        <TextInputField
+        <SelectInput
           label={t("Field to Correct")}
-          required
           value={fieldName}
-          onChangeText={setFieldName}
-          placeholder="e.g., Date of Birth, Guardian Phone, Spelling"
+          options={[
+            ...correctionFields[targetType].map((f) => ({ ...f, label: t(f.label) })),
+            { value: "other", label: t("Other") },
+          ]}
+          onSelect={(v) => {
+            setFieldName(v);
+            setRequestedValue("");
+            setCustomField("");
+          }}
         />
+        {fieldName === "other" ? (
+          <TextInputField
+            label={t("Field name")}
+            value={customField}
+            required
+            onChangeText={setCustomField}
+          />
+        ) : null}
         <TextInputField
           label={t("Requested Value")}
           required
@@ -250,6 +306,7 @@ export default function ParentChildProfileScreen() {
         <TextInputField
           label={t("Reason / Notes")}
           required
+          maxLength={500}
           value={reason}
           onChangeText={setReason}
           placeholder={t("Briefly explain the correction")}
@@ -264,7 +321,14 @@ export default function ParentChildProfileScreen() {
         <PrimaryButton
           label={requestMutation.isPending ? t("Submitting...") : t("Submit Request")}
           loading={requestMutation.isPending}
-          disabled={!fieldName.trim() || !requestedValue.trim() || reason.trim().length < 3 || requestMutation.isPending}
+          disabled={
+            !data ||
+            !fieldName.trim() ||
+            (fieldName === "other" && !customField.trim()) ||
+            !requestedValue.trim() ||
+            reason.trim().length < 3 ||
+            requestMutation.isPending
+          }
           onPress={() => requestMutation.mutate()}
         />
       </BottomSheet>

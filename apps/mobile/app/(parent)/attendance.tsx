@@ -1,3 +1,4 @@
+import { studentSchoolDate, sessionMonth } from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -35,6 +36,11 @@ function shiftMonth(month: string, offset: number): string {
 }
 
 export default function ParentAttendanceScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const router = useRouter();
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
@@ -44,11 +50,10 @@ export default function ParentAttendanceScreen() {
 
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
   const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? childrenList[0] ?? null;
-  const canAccessAttendance = Boolean(
-    activeChild?.can_access_attendance ?? activeChild?.can_access_academics,
-  );
+  const canAccessAttendance = Boolean(activeChild?.can_access_attendance);
 
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const currentMonth = studentSchoolDate(new Date(), bootstrap?.school.timezone).slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<{
     date: string;
@@ -61,12 +66,17 @@ export default function ParentAttendanceScreen() {
 
   const attQ = useParentAttendanceDetail(activeChild?.id, month, sessionId, canAccessAttendance);
   const data = attQ.data;
-  const todayMeta = attendanceToneMeta(data?.todayStatus ?? "NOT_MARKED", t);
+  const todayMeta = attendanceToneMeta(
+    data?.todayIsLate && data.todayStatus === "PRESENT"
+      ? "LATE"
+      : (data?.todayStatus ?? "NOT_MARKED"),
+    t,
+  );
 
   return (
     <AppScreen
       refreshing={attQ.isRefetching}
-      onRefresh={() => void attQ.refetch()}
+      onRefresh={canAccessAttendance ? () => void attQ.refetch() : undefined}
       header={<ScreenHeader title={t("Attendance")} subtitle={activeChild?.fullName} showBack />}
     >
       <ChildSwitcher
@@ -81,7 +91,9 @@ export default function ParentAttendanceScreen() {
       {!activeChild ? (
         <EmptyState title={t("No child selected")} />
       ) : !canAccessAttendance ? (
-        <PermissionDeniedState message={t("Attendance access is restricted for this guardian relationship.")} />
+        <PermissionDeniedState
+          message={t("Attendance access is restricted for this guardian relationship.")}
+        />
       ) : attQ.isLoading ? (
         <ListSkeleton rows={6} />
       ) : attQ.isError ? (
@@ -104,7 +116,9 @@ export default function ParentAttendanceScreen() {
             <View style={{ width: "48.5%", flexGrow: 1 }}>
               <MetricTile
                 label={t("Overall Rate")}
-                value={data.overallPercentage !== null ? `${data.overallPercentage.toFixed(1)}%` : "—"}
+                value={
+                  data.overallPercentage !== null ? `${data.overallPercentage.toFixed(1)}%` : "—"
+                }
                 hint={
                   data.monthSummary.percentage !== null
                     ? `${month}: ${data.monthSummary.percentage.toFixed(1)}%`
@@ -123,34 +137,55 @@ export default function ParentAttendanceScreen() {
                 label: s.isCurrent ? `${s.name} (${t("Current")})` : s.name,
                 value: s.id,
               }))}
-              onSelect={(v) => setSessionId(v)}
+              onSelect={(v) => {
+                setMonth(
+                  sessionMonth(
+                    data.availableSessions.find((s) => s.id === v),
+                    currentMonth,
+                  ),
+                );
+                setSessionId(v);
+                setSelectedDay(null);
+              }}
             />
           ) : null}
 
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-            <SecondaryButton label={t("Prev")} compact onPress={() => setMonth((m) => shiftMonth(m, -1))} />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: spacing.sm,
+            }}
+          >
+            <SecondaryButton
+              label={t("Prev")}
+              compact
+              onPress={() => setMonth((m) => shiftMonth(m, -1))}
+            />
             <AppText variant="bodyMedium" tabular>
-              {month}
+              {new Date(month + "-01T00:00:00Z").toLocaleDateString("en-IN", {
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
             </AppText>
-            <SecondaryButton label={t("Next")} compact onPress={() => setMonth((m) => shiftMonth(m, 1))} />
+            <SecondaryButton
+              label={t("Next")}
+              compact
+              onPress={() => setMonth((m) => shiftMonth(m, 1))}
+            />
           </View>
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("Monthly Breakdown")} />
-            <SurfaceGroup>
-              <ListRow title={t("Present Days")} trailing={<AppText variant="bodyMedium" tabular>{data.monthSummary.present}</AppText>} />
-              <ListRow title={t("Absent Days")} trailing={<AppText variant="bodyMedium" tabular>{data.monthSummary.absent}</AppText>} />
-              <ListRow title={t("Approved Leave")} trailing={<AppText variant="bodyMedium" tabular>{data.monthSummary.leave}</AppText>} />
-              <ListRow title={t("Late Arrivals")} trailing={<AppText variant="bodyMedium" tabular>{data.monthSummary.late}</AppText>} />
-              <ListRow
-                title={t("Unmarked Days")}
-                subtitle={t("Working days without submitted register")}
-                trailing={<AppText variant="bodyMedium" tabular>{data.monthSummary.unmarked}</AppText>}
-                showDivider={false}
-              />
-            </SurfaceGroup>
-          </View>
-
+          <SecondaryButton
+            compact
+            label={t("Current month")}
+            onPress={() => {
+              setSessionId(null);
+              setMonth(currentMonth);
+              setSelectedDay(null);
+            }}
+          />
           <View style={{ gap: spacing.sm }}>
             <SectionHeader title={t("Attendance Calendar")} />
             <InteractiveAttendanceCalendar
@@ -161,9 +196,69 @@ export default function ParentAttendanceScreen() {
             />
           </View>
 
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title={t("Monthly Breakdown")} />
+            <SurfaceGroup>
+              <ListRow
+                title={t("Present Days")}
+                trailing={
+                  <AppText variant="bodyMedium" tabular>
+                    {data.monthSummary.present}
+                  </AppText>
+                }
+              />
+              <ListRow
+                title={t("Half Days")}
+                trailing={
+                  <AppText variant="bodyMedium" tabular>
+                    {data.monthSummary.halfDay ?? 0}
+                  </AppText>
+                }
+              />
+              <ListRow
+                title={t("Absent Days")}
+                trailing={
+                  <AppText variant="bodyMedium" tabular>
+                    {data.monthSummary.absent}
+                  </AppText>
+                }
+              />
+              <ListRow
+                title={t("Approved Leave")}
+                trailing={
+                  <AppText variant="bodyMedium" tabular>
+                    {data.monthSummary.leave}
+                  </AppText>
+                }
+              />
+              <ListRow
+                title={t("Late Arrivals")}
+                trailing={
+                  <AppText variant="bodyMedium" tabular>
+                    {data.monthSummary.late}
+                  </AppText>
+                }
+              />
+              <ListRow
+                title={t("Unmarked Days")}
+                subtitle={t("Entries marked as unrecorded")}
+                trailing={
+                  <AppText variant="bodyMedium" tabular>
+                    {data.monthSummary.unmarked}
+                  </AppText>
+                }
+                showDivider={false}
+              />
+            </SurfaceGroup>
+          </View>
+
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
-              <PrimaryButton label={t("Apply Leave")} compact onPress={() => router.push("/(parent)/leave")} />
+              <PrimaryButton
+                label={t("Apply Leave")}
+                compact
+                onPress={() => router.push("/(parent)/leave")}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <SecondaryButton
@@ -172,7 +267,10 @@ export default function ParentAttendanceScreen() {
                 onPress={() =>
                   router.push({
                     pathname: "/(shared)/requests",
-                    params: { category: "ATTENDANCE_CORRECTION", subject: `Attendance check (${activeChild.fullName})` },
+                    params: {
+                      category: "ATTENDANCE_CORRECTION",
+                      subject: `Attendance check (${activeChild.fullName})`,
+                    },
                   })
                 }
               />
@@ -189,7 +287,12 @@ export default function ParentAttendanceScreen() {
         {selectedDay ? (
           <View style={{ gap: spacing.md }}>
             {(() => {
-              const meta = attendanceToneMeta(selectedDay.status, t);
+              const meta = attendanceToneMeta(
+                selectedDay.isLate && selectedDay.status === "PRESENT"
+                  ? "LATE"
+                  : selectedDay.status,
+                t,
+              );
               return (
                 <SurfaceGroup>
                   <ListRow

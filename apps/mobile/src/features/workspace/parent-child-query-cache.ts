@@ -18,3 +18,9 @@ export async function clearParentChildQueryCache(
   queryClient.removeQueries({ predicate });
   await cancellation;
 }
+export function refreshParentChildQueries(queryClient: QueryClient, studentId: string) {
+  return queryClient.invalidateQueries({
+    predicate: (query) => belongsToParentChild(query, studentId),
+    refetchType: "active",
+  });
+}

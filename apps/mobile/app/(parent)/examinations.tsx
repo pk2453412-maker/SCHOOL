@@ -1,3 +1,10 @@
+import {
+  parentExam,
+  studentSchoolDate,
+  studentScore,
+  parentResultScore,
+  parentScoreText,
+} from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -27,6 +34,11 @@ import { formatMinuteClock } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentExaminationsScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const router = useRouter();
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
@@ -43,14 +55,24 @@ export default function ParentExaminationsScreen() {
   const data = examsQ.data;
 
   const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
-  const activeExam =
-    data?.examinations.find((e) => e.id === selectedExamId) ?? data?.examinations[0] ?? null;
+  const activeExam = parentExam(
+    data?.examinations ?? [],
+    selectedExamId,
+    studentSchoolDate(new Date(), bootstrap?.school.timezone),
+  );
+  const score = activeExam?.publishedResult && parentResultScore(activeExam.publishedResult);
 
   return (
     <AppScreen
       refreshing={examsQ.isRefetching}
-      onRefresh={() => void examsQ.refetch()}
-      header={<ScreenHeader title={t("Examinations & Report Cards")} subtitle={activeChild?.fullName} showBack />}
+      onRefresh={canAccess ? () => void examsQ.refetch() : undefined}
+      header={
+        <ScreenHeader
+          title={t("Examinations & Report Cards")}
+          subtitle={activeChild?.fullName}
+          showBack
+        />
+      }
     >
       <ChildSwitcher
         childrenList={childrenList}
@@ -62,6 +84,20 @@ export default function ParentExaminationsScreen() {
         }}
       />
 
+      {canAccess && data && data.availableSessions.length > 1 ? (
+        <SelectInput
+          label={t("Academic Session")}
+          value={data.academicSessionId}
+          options={data.availableSessions.map((s) => ({
+            label: s.isCurrent ? `${s.name} (${t("Current")})` : s.name,
+            value: s.id,
+          }))}
+          onSelect={(v) => {
+            setSessionId(v);
+            setSelectedExamId(null);
+          }}
+        />
+      ) : null}
       {!activeChild ? (
         <EmptyState title={t("No child selected")} />
       ) : !canAccess ? (
@@ -71,24 +107,12 @@ export default function ParentExaminationsScreen() {
       ) : examsQ.isError ? (
         <ApiQueryErrorState error={examsQ.error} onRetry={() => void examsQ.refetch()} />
       ) : !data || data.examinations.length === 0 ? (
-        <EmptyState title={t("No examinations scheduled")} description={t("Published schedules and results appear here once released.")} />
+        <EmptyState
+          title={t("No examinations scheduled")}
+          description={t("Published schedules and results appear here once released.")}
+        />
       ) : (
         <View style={{ gap: spacing.lg }}>
-          {data.availableSessions.length > 1 ? (
-            <SelectInput
-              label={t("Academic Session")}
-              value={data.academicSessionId}
-              options={data.availableSessions.map((s) => ({
-                label: s.isCurrent ? `${s.name} (${t("Current")})` : s.name,
-                value: s.id,
-              }))}
-              onSelect={(v) => {
-                setSessionId(v);
-                setSelectedExamId(null);
-              }}
-            />
-          ) : null}
-
           <SelectInput
             label={t("Select Examination")}
             value={activeExam?.id ?? ""}
@@ -102,14 +126,29 @@ export default function ParentExaminationsScreen() {
           {activeExam ? (
             <View style={{ gap: spacing.lg }}>
               <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.xs }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
                   <AppText variant="rowTitle" style={{ flex: 1 }}>
                     {activeExam.name}
                   </AppText>
-                  <StatusIndicator label={activeExam.status.replace(/_/g, " ")} tone="info" showIcon={false} />
+                  <StatusIndicator
+                    label={activeExam.status.replace(/_/g, " ")}
+                    tone="info"
+                    showIcon={false}
+                  />
                 </View>
                 <AppText variant="meta" tone="secondary" tabular>
-                  {[activeExam.termName, activeExam.examTypeName, `${activeExam.startDate} → ${activeExam.endDate}`]
+                  {[
+                    activeExam.termName,
+                    activeExam.examTypeName,
+                    `${activeExam.startDate} → ${activeExam.endDate}`,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </AppText>
@@ -195,7 +234,9 @@ export default function ParentExaminationsScreen() {
                 {!activeExam.publishedResult ? (
                   <EmptyState
                     title={t("Result not yet published")}
-                    description={t("Subject marks remain hidden until formally approved and published.")}
+                    description={t(
+                      "Subject marks remain hidden until formally approved and published.",
+                    )}
                   />
                 ) : (
                   <SurfaceGroup>
@@ -203,14 +244,16 @@ export default function ParentExaminationsScreen() {
                       title={t("Overall Score")}
                       trailing={
                         <AppText variant="rowTitle" tabular>
-                          {activeExam.publishedResult.obtainedMarksTotal} / {activeExam.publishedResult.maxMarksTotal} ({activeExam.publishedResult.percentage.toFixed(1)}%)
+                          {score && parentScoreText(score)}
                         </AppText>
                       }
                     />
-                    {activeExam.publishedResult.overallGrade ? (
+                    {score?.grade ? (
                       <ListRow
                         title={t("Overall Grade")}
-                        trailing={<StatusIndicator label={activeExam.publishedResult.overallGrade} tone="success" showIcon={false} />}
+                        trailing={
+                          <StatusIndicator label={score.grade} tone="success" showIcon={false} />
+                        }
                       />
                     ) : null}
                     {activeExam.publishedResult.subjectResults.map((sr, idx, arr) => (
@@ -220,7 +263,7 @@ export default function ParentExaminationsScreen() {
                         subtitle={sr.remarks ?? undefined}
                         trailing={
                           <AppText variant="bodyMedium" tabular>
-                            {sr.obtainedMarks} / {sr.maxMarks} {sr.grade ? `(${sr.grade})` : ""}
+                            {parentScoreText(studentScore({ ...sr, id: sr.subjectId }))}
                           </AppText>
                         }
                         showDivider={idx < arr.length - 1}

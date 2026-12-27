@@ -1,6 +1,8 @@
 import type { AttendanceDayStatus } from "@/components/forms/learning-attendance-widgets";
 
 export interface ParentSessionOption {
+  startMonth?: string;
+  endMonth?: string;
   id: string;
   name: string;
   status: string;
@@ -44,9 +46,14 @@ export interface ParentDashboardPayload {
     monthPercentage: number | null;
   } | null;
   todayTimetable: ParentTimetableSlot[];
+  currentMinutes?: number;
+  isHoliday?: boolean;
+  isWeekend?: boolean;
+  holidayTitle?: string | null;
   upcomingExam: ParentExaminationItem | null;
   homeworkCount: number;
   homework: Array<{
+    state?: string;
     id: string;
     title: string;
     dueAt?: string | null;
@@ -232,6 +239,7 @@ export interface ParentAttendanceDetailResponse {
   availableSessions: ParentSessionOption[];
   academicSessionId: string;
   monthSummary: {
+    halfDay?: number;
     present: number;
     absent: number;
     leave: number;
@@ -256,13 +264,13 @@ export interface ParentAttendanceDetailResponse {
 }
 
 export interface ParentLeaveOverviewResponse {
-  categories: Array<{ id: string; code: string; name: string; allowHalfDay?: boolean }>;
+  categories?: Array<{ id: string; code: string; name: string; allowHalfDay?: boolean }>;
   leaveTypes?: Array<{ id: string; code: string; name: string; allowHalfDay?: boolean }>;
   applications: Array<{
     id: string;
     studentId?: string;
     studentName?: string;
-    leaveTypeName?: string;
+    leaveType: string;
     startDate: string;
     endDate: string;
     unitDuration?: string;
@@ -298,6 +306,7 @@ export interface ParentAcademicsResponse {
     text: string;
   }>;
   publishedResultsTrend: Array<{
+    status?: string;
     examinationId: string;
     examinationName: string;
     percentage: number;
@@ -403,12 +412,15 @@ export interface ParentExaminationItem {
     downloadUrl: string;
   } | null;
   publishedResult: {
+    status?: string;
     obtainedMarksTotal: number;
     maxMarksTotal: number;
     percentage: number;
     overallGrade: string | null;
     subjectResults: Array<{
       subjectId: string;
+      status?: string;
+      isMissingAssessment?: boolean;
       subjectName: string;
       obtainedMarks: number;
       maxMarks: number;
@@ -472,6 +484,7 @@ export interface ParentFeeLedgerPayload {
     receipt?: {
       id: string;
       receiptNumber: string;
+      cancelledAt?: string | null;
       issuedAt?: string;
     } | null;
   }>;
@@ -550,24 +563,21 @@ export interface ParentMessagesOverviewResponse {
     teacherEmployeeId: string | null;
     lastMessagePreview: string;
     lastMessageAt: string;
-    unreadCount: number;
+    lastFromSchool: boolean;
   }>;
 }
 
 export interface ParentMessageThreadResponse {
-  conversation: {
-    id: string;
-    subject: string | null;
-    status: string;
-    channel: string;
-  };
+  id: string;
+  subject: string | null;
+  status: string;
+  teacherName: string;
   messages: Array<{
     id: string;
-    direction: "INBOUND" | "OUTBOUND";
-    text: string;
+    senderKind: "PARENT" | "TEACHER";
+    senderLabel: string;
+    body: string;
     sentAt: string;
-    status: string;
-    attachments: string[];
   }>;
 }
 
@@ -585,6 +595,7 @@ export interface ParentMeetingsResponse {
   }>;
   bookings: Array<{
     id: string;
+    meetingId: string;
     studentId: string;
     status: string;
     title: string;
@@ -659,7 +670,13 @@ export interface ParentTransportHostelResponse {
       decisionReason: string | null;
     }>;
     attendanceSummary?: Array<{ date: string; session: string; status: string }>;
-    messMenu?: Array<{ id: string; title: string; date: string | null; meal: string | null; items: string | null }>;
+    messMenu?: Array<{
+      id: string;
+      title: string;
+      date: string | null;
+      meal: string | null;
+      items: string | null;
+    }>;
     hostelNotices?: Array<{ id: string; title: string; createdAt: string; priority: string }>;
   } | null;
 }

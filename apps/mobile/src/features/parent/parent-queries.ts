@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { parentSchedule } from "@arclivo/portal-core";
 import { mobileApi } from "@/api/session-client";
-import { writeSafeOfflineCache } from "@/offline/safe-cache";
+
 import { clearParentChildQueryCache } from "@/features/workspace/parent-child-query-cache";
 import { useAuthStore } from "@/stores/auth.store";
 import type {
@@ -48,17 +49,32 @@ export const parentKeys = {
   leave: (studentId?: string | null, epoch?: number) =>
     ["parent-leave", studentId ?? "none", epoch ?? 0] as const,
   academics: (studentId?: string | null, academicSessionId?: string | null, epoch?: number) =>
-    ["parent-academics-overview", studentId ?? "none", academicSessionId ?? "current", epoch ?? 0] as const,
+    [
+      "parent-academics-overview",
+      studentId ?? "none",
+      academicSessionId ?? "current",
+      epoch ?? 0,
+    ] as const,
   homeworkList: (studentId?: string | null, epoch?: number) =>
     ["parent-homework-list", studentId ?? "none", epoch ?? 0] as const,
   homeworkDetail: (studentId?: string | null, assignmentId?: string, epoch?: number) =>
     ["parent-homework-detail", studentId ?? "none", assignmentId ?? "", epoch ?? 0] as const,
   examinations: (studentId?: string | null, academicSessionId?: string | null, epoch?: number) =>
-    ["parent-examinations", studentId ?? "none", academicSessionId ?? "current", epoch ?? 0] as const,
+    [
+      "parent-examinations",
+      studentId ?? "none",
+      academicSessionId ?? "current",
+      epoch ?? 0,
+    ] as const,
   feeLedger: (studentId?: string | null, epoch?: number) =>
     ["parent-fee-ledger", studentId ?? "none", epoch ?? 0] as const,
   feeStructure: (studentId?: string | null, academicSessionId?: string | null, epoch?: number) =>
-    ["parent-fee-structure", studentId ?? "none", academicSessionId ?? "current", epoch ?? 0] as const,
+    [
+      "parent-fee-structure",
+      studentId ?? "none",
+      academicSessionId ?? "current",
+      epoch ?? 0,
+    ] as const,
   messages: (studentId?: string | null, epoch?: number) =>
     ["parent-messages", studentId ?? "none", epoch ?? 0] as const,
   thread: (studentId?: string | null, conversationId?: string, epoch?: number) =>
@@ -77,11 +93,15 @@ export const parentKeys = {
 
 export function useSwitchParentChild() {
   const qc = useQueryClient();
-  const selectedChildId = useAuthStore((s) => s.selectedChildId);
-  const setSelectedChildId = useAuthStore((s) => s.setSelectedChildId);
 
   return async (nextStudentId: string) => {
-    if (!nextStudentId || nextStudentId === selectedChildId) return;
+    const { selectedChildId, setSelectedChildId, bootstrap } = useAuthStore.getState();
+    if (
+      !nextStudentId ||
+      nextStudentId === selectedChildId ||
+      !bootstrap?.workspaces.identities.children.some((c) => c.id === nextStudentId)
+    )
+      return;
     const prevId = selectedChildId;
     setSelectedChildId(nextStudentId);
     if (prevId) {
@@ -95,8 +115,14 @@ export function useParentDashboard(studentId?: string | null) {
   const userId = useAuthStore((s) => s.bootstrap?.user.id);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
 
-  return useQuery({
+  return useQuery<ParentDashboardPayload>({
     queryKey: parentKeys.dashboard(schoolId, userId, studentId, epoch),
+    enabled: Boolean(studentId && schoolId && userId),
+    refetchInterval: ({ state }) =>
+      state.data
+        ? (parentSchedule(state.data.todayTimetable ?? [], state.data.currentMinutes)
+            .refreshAfterMs ?? false)
+        : false,
     queryFn: async ({ signal }) => {
       const data = await mobileApi.get<ParentDashboardPayload>(
         buildQueryPath(MOBILE_ENDPOINTS.dashboard("parent"), {
@@ -104,24 +130,19 @@ export function useParentDashboard(studentId?: string | null) {
         }),
         { signal },
       );
-      if (schoolId && userId && data.notices.length > 0) {
-        void writeSafeOfflineCache({
-          category: "school_notices_summary",
-          schoolId,
-          userId,
-          data: data.notices.slice(0, 5).map((n) => ({
-            id: n.id,
-            title: n.title,
-            publishedAt: n.createdAt,
-          })),
-        }).catch(() => undefined);
+      if (data.selectedChild && data.selectedChild.id !== studentId) {
+        throw new Error("Selected child changed. Please refresh.");
       }
+      // Account-level offline storage must never mix siblings' records.
       return data;
     },
   });
 }
 
-export function useParentChildProfile(studentId?: string | null, academicSessionId?: string | null) {
+export function useParentChildProfile(
+  studentId?: string | null,
+  academicSessionId?: string | null,
+) {
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   return useQuery({
     queryKey: parentKeys.profile(studentId, academicSessionId, epoch),
@@ -138,10 +159,7 @@ export function useParentChildProfile(studentId?: string | null, academicSession
 }
 
 export function useParentTimetable(studentId?: string | null, dateIso?: string, enabled = true) {
-  const schoolId = useAuthStore((s) => s.bootstrap?.school.id);
-  const userId = useAuthStore((s) => s.bootstrap?.user.id);
   const epoch = useAuthStore((s) => s.workspaceEpoch);
-
   return useQuery({
     queryKey: parentKeys.timetable(studentId, dateIso, epoch),
     enabled: Boolean(studentId && enabled),
@@ -153,14 +171,7 @@ export function useParentTimetable(studentId?: string | null, dateIso?: string, 
         }),
         { signal },
       );
-      if (schoolId && userId) {
-        void writeSafeOfflineCache({
-          category: "timetable_non_sensitive",
-          schoolId,
-          userId,
-          data: { studentId, date: data.dateIso, slots: data.slots },
-        }).catch(() => undefined);
-      }
+      if (signal.aborted) throw new Error("Child changed.");
       return data;
     },
   });
@@ -209,7 +220,7 @@ export function useSubmitParentLeave(studentId?: string | null) {
       startDate: string;
       endDate: string;
       unitDuration: "FULL_DAY" | "FIRST_HALF" | "SECOND_HALF";
-      reason: string;
+      generalReason: string;
     }) =>
       mobileApi.post(MOBILE_ENDPOINTS.parentLeave, {
         studentId: studentId!,
@@ -226,7 +237,7 @@ export function useSubmitParentLeave(studentId?: string | null) {
 export function useWithdrawParentLeave(studentId?: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { applicationId: string; action: "WITHDRAW" | "CANCEL" }) =>
+    mutationFn: (payload: { applicationId: string; action: "WITHDRAW" }) =>
       mobileApi.patch(MOBILE_ENDPOINTS.parentLeave, {
         studentId: studentId!,
         ...payload,
@@ -380,13 +391,18 @@ export function useSendParentTeacherMessage() {
       conversationId?: string;
       teacherEmployeeId?: string;
       subject?: string;
-      message: string;
-      attachmentUrls?: string[];
-    }) => mobileApi.post<{ conversationId: string; messageId: string }>(MOBILE_ENDPOINTS.parentMessages, payload),
+      bodyText: string;
+    }) =>
+      mobileApi.post<{ conversationId: string; messageId: string }>(
+        MOBILE_ENDPOINTS.parentMessages,
+        payload,
+      ),
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: ["parent-messages"] });
       if (vars.conversationId) {
-        void qc.invalidateQueries({ queryKey: ["parent-thread", vars.studentId, vars.conversationId] });
+        void qc.invalidateQueries({
+          queryKey: ["parent-thread", vars.studentId, vars.conversationId],
+        });
       }
     },
   });
@@ -396,6 +412,7 @@ export function useParentMeetingsOverview(studentId?: string | null) {
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   return useQuery({
     queryKey: parentKeys.meetings(studentId, epoch),
+    enabled: Boolean(studentId),
     queryFn: ({ signal }) =>
       mobileApi.get<ParentMeetingsResponse>(MOBILE_ENDPOINTS.parentMeetings, { signal }),
   });
@@ -423,6 +440,7 @@ export function useRescheduleParentMeeting() {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["parent-meetings"] });
+      void qc.invalidateQueries({ queryKey: ["parent-dashboard"] });
     },
   });
 }

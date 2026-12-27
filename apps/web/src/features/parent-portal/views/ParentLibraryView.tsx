@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { filterLoans, loanFilters, type LoanFilter } from "@arclivo/portal-core";
 import { BookMarked, RefreshCw } from "lucide-react";
 import { portalApi } from "@arclivo/api-client";
 import { useParentContext } from "../ParentContextProvider";
@@ -37,6 +38,9 @@ export function ParentLibraryView() {
   const { t, locale } = useParentT();
   const { activeChild } = useParentContext();
   const [data, setData] = useState<LibraryPayload | null>(null);
+  const [filter, setFilter] = useState<LoanFilter>("All");
+  const [search, setSearch] = useState("");
+  const loans = filterLoans(data?.loans ?? [], filter, search);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [renewingId, setRenewingId] = useState<string | null>(null);
@@ -92,11 +96,11 @@ export function ParentLibraryView() {
     setRenewingId(loanId);
     setNotice(null);
     try {
-      await portalApi.post(
+      const result = await portalApi.post<{ dueAt: string }>(
         `/api/v1/school/self-service/parent/library/loans/${encodeURIComponent(loanId)}/renew`,
         { studentId: activeChild.id },
       );
-      setNotice("Renewal request processed by the library service.");
+      setNotice(t("Renewed") + " · " + t("Due") + " " + formatParentDate(result.dueAt, locale));
       setReloadTick((n) => n + 1);
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "Could not renew this loan.");
@@ -109,16 +113,48 @@ export function ParentLibraryView() {
     <div className="max-w-4xl space-y-5">
       <ParentPageHeader
         title={t("Library")}
-        subtitle={activeChild ? `Borrowed books, due dates, and fines for ${activeChild.name}.` : "Library borrowing history."}
+        subtitle={
+          activeChild
+            ? `Borrowed books, due dates, and fines for ${activeChild.name}.`
+            : "Library borrowing history."
+        }
       />
 
       {notice ? (
-        <p role="status" className="rounded-md border border-border bg-card px-3.5 py-2.5 text-xs font-medium text-foreground">
+        <p
+          role="status"
+          className="border-border bg-card text-foreground rounded-md border px-3.5 py-2.5 text-xs font-medium"
+        >
           {notice}
         </p>
       ) : null}
 
-      <ParentSection title="Borrowing Activity">
+      {data?.hasMembership ? (
+        <>
+          <div className="parent-academic-tabs" role="group" aria-label="Loan status">
+            {loanFilters.map((f) => (
+              <button
+                type="button"
+                key={f}
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {t(f)} <span>{filterLoans(data.loans, f).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="parent-academic-controls">
+            <input
+              type="search"
+              placeholder={t("Search title or barcode")}
+              aria-label={t("Search title or barcode")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </>
+      ) : null}
+      <ParentSection title="Borrowing Activity" meta={String(loans.length)}>
         {loading ? (
           <ParentSkeleton rows={4} />
         ) : error ? (
@@ -133,9 +169,11 @@ export function ParentLibraryView() {
             title="No borrowed books"
             description="There are currently no issued or returned books on this account."
           />
+        ) : !loans.length ? (
+          <ParentEmptyState title={t("No matching books")} />
         ) : (
-          <ul className="divide-y divide-border">
-            {data.loans.map((loan) => {
+          <ul className="divide-border divide-y">
+            {loans.map((loan) => {
               const fineMinor = BigInt(loan.fineQuotedMinor || "0");
               return (
                 <li
@@ -143,17 +181,24 @@ export function ParentLibraryView() {
                   className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                    <span className="bg-accent text-accent-foreground mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md">
                       <BookMarked className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 space-y-0.5">
-                      <p className="truncate text-sm font-medium text-foreground">{loan.bookTitle}</p>
-                      <p className="tabular-nums text-xs text-muted-foreground">
+                      <p className="text-foreground truncate text-sm font-medium">
+                        {loan.bookTitle}
+                      </p>
+                      <p className="text-muted-foreground text-xs tabular-nums">
                         Code {loan.barcode} · Issued {formatParentDate(loan.issuedAt, locale)} · Due{" "}
                         {formatParentDate(loan.dueAt, locale)}
                       </p>
+                      {loan.returnedAt ? (
+                        <p className="text-primary text-xs">
+                          {t("Returned")} · {formatParentDate(loan.returnedAt, locale)}
+                        </p>
+                      ) : null}
                       {fineMinor > 0n ? (
-                        <p className="tabular-nums text-xs font-medium text-[var(--destructive)]">
+                        <p className="text-xs font-medium text-[var(--destructive)] tabular-nums">
                           Recorded fine: {formatParentMoney(fineMinor)}
                         </p>
                       ) : null}
@@ -168,14 +213,16 @@ export function ParentLibraryView() {
                             ? "Borrowed"
                             : loan.status.replace(/_/g, " ")
                       }
-                      tone={loan.isOverdue ? "error" : loan.status === "ACTIVE" ? "accent" : "neutral"}
+                      tone={
+                        loan.isOverdue ? "error" : loan.status === "ACTIVE" ? "accent" : "neutral"
+                      }
                     />
                     {loan.canRenew ? (
                       <button
                         type="button"
-                        disabled={renewingId === loan.id}
+                        disabled={!!renewingId}
                         onClick={() => void handleRenew(loan.id)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
+                        className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-11 items-center gap-1 rounded-md border px-2.5 text-xs font-medium disabled:opacity-50"
                       >
                         <RefreshCw className="size-3" aria-hidden="true" />
                         {renewingId === loan.id ? "Requesting…" : "Renew"}

@@ -1,4 +1,5 @@
 "use client";
+import { AcademicSession, type SessionOption } from "../ParentAcademicTools";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -19,6 +20,7 @@ import {
 type AcademicsOverviewPayload = {
   studentId: string;
   academicSessionId: string | null;
+  availableSessions: SessionOption[];
   subjects: Array<{
     id: string;
     name: string;
@@ -44,6 +46,8 @@ type AcademicsOverviewPayload = {
 export function ParentSubjectsView() {
   const { t } = useParentT();
   const { activeChild } = useParentContext();
+  const [sessionId, setSession] = useState("");
+  const [options, setOptions] = useState<SessionOption[]>([]);
   const [data, setData] = useState<AcademicsOverviewPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -71,12 +75,13 @@ export function ParentSubjectsView() {
       setError(false);
       portalApi
         .get<AcademicsOverviewPayload>(
-          `/api/v1/school/self-service/parent/academics?studentId=${encodeURIComponent(activeChild.id)}`,
+          `/api/v1/school/self-service/parent/academics?studentId=${encodeURIComponent(activeChild.id)}${sessionId ? "&academicSessionId=" + encodeURIComponent(sessionId) : ""}`,
           { signal },
         )
         .then((payload) => {
           if (!signal.aborted) {
             setData(payload);
+            setOptions(payload.availableSessions ?? []);
             setLoading(false);
           }
         })
@@ -90,7 +95,7 @@ export function ParentSubjectsView() {
     });
 
     return () => controller.abort();
-  }, [activeChild, reloadTick]);
+  }, [activeChild, reloadTick, sessionId]);
 
   if (!activeChild || !activeChild.permissions.academics) {
     return (
@@ -115,55 +120,101 @@ export function ParentSubjectsView() {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/portal/parent/homework"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+              className="border-border bg-card text-foreground hover:bg-muted inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
             >
-              <ClipboardList className="size-3.5 text-primary" aria-hidden="true" />
+              <ClipboardList className="text-primary size-3.5" aria-hidden="true" />
               Homework
             </Link>
             <Link
               href="/portal/parent/learning"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+              className="border-border bg-card text-foreground hover:bg-muted inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
             >
-              <FolderOpen className="size-3.5 text-primary" aria-hidden="true" />
+              <FolderOpen className="text-primary size-3.5" aria-hidden="true" />
               Resources
             </Link>
           </div>
         }
       />
 
+      <AcademicSession
+        options={options}
+        selected={sessionId || data?.academicSessionId || ""}
+        onChange={(id) => {
+          setLoading(true);
+          setSession(id);
+        }}
+      />
       <section aria-label="Homework summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <ParentMetric label="Enrolled Subjects" value={data ? data.subjects.length : null} loading={loading} error={error} onRetry={retry} />
-        <ParentMetric label="Assignments" value={data ? data.assignmentStats.total : null} meta={data ? `${data.assignmentStats.submitted} submitted` : undefined} loading={loading} error={error} onRetry={retry} />
-        <ParentMetric label="Reviewed" value={data ? data.assignmentStats.reviewed : null} tone="success" loading={loading} error={error} onRetry={retry} />
-        <ParentMetric label="Overdue" value={data ? data.assignmentStats.overdue : null} tone={data && data.assignmentStats.overdue > 0 ? "warning" : "default"} loading={loading} error={error} onRetry={retry} />
+        <ParentMetric
+          label="Enrolled Subjects"
+          value={data ? data.subjects.length : null}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
+        <ParentMetric
+          label="Assignments"
+          value={data ? data.assignmentStats.total : null}
+          meta={data ? `${data.assignmentStats.submitted} submitted` : undefined}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
+        <ParentMetric
+          label="Reviewed"
+          value={data ? data.assignmentStats.reviewed : null}
+          tone="success"
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
+        <ParentMetric
+          label="Overdue"
+          value={data ? data.assignmentStats.overdue : null}
+          tone={data && data.assignmentStats.overdue > 0 ? "warning" : "default"}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
       </section>
 
-      <ParentSection title="Assigned Subjects" meta="Syllabus progress reflects teacher-recorded completion only">
+      <ParentSection
+        title="Assigned Subjects"
+        meta="Syllabus progress reflects teacher-recorded completion only"
+      >
         {loading ? (
           <ParentSkeleton rows={5} />
         ) : error ? (
-          <ParentErrorState message="Could not load subjects and syllabus progress." onRetry={retry} />
+          <ParentErrorState
+            message="Could not load subjects and syllabus progress."
+            onRetry={retry}
+          />
         ) : !data || data.subjects.length === 0 ? (
           <ParentEmptyState
             title="No subjects assigned yet"
             description="Subjects appear here once teachers and academic assignments are published for this enrollment."
           />
         ) : (
-          <div className="divide-y divide-border">
+          <div className="divide-border divide-y">
             {data.subjects.map((sub) => (
-              <div key={sub.id} className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                key={sub.id}
+                className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                  <span className="bg-accent text-accent-foreground mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md">
                     <BookOpen className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-foreground">{sub.name}</p>
+                      <p className="text-foreground truncate text-sm font-semibold">{sub.name}</p>
                       {sub.code ? (
-                        <span className="text-[11px] font-medium text-muted-foreground">{sub.code}</span>
+                        <span className="text-muted-foreground text-[11px] font-medium">
+                          {sub.code}
+                        </span>
                       ) : null}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="text-muted-foreground truncate text-xs">
                       {sub.teacherName ?? "Teacher not assigned"}
                     </p>
                   </div>
@@ -174,12 +225,12 @@ export function ParentSubjectsView() {
                     <div className="w-36 space-y-1">
                       <div className="flex justify-between text-[11px]">
                         <span className="text-muted-foreground">Syllabus</span>
-                        <span className="tabular-nums font-medium text-foreground">
+                        <span className="text-foreground font-medium tabular-nums">
                           {Math.round(sub.syllabusCompletionPercent)}%
                         </span>
                       </div>
                       <div
-                        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                        className="bg-muted h-1.5 w-full overflow-hidden rounded-full"
                         role="progressbar"
                         aria-label={`${sub.name} syllabus completion`}
                         aria-valuenow={Math.round(sub.syllabusCompletionPercent)}
@@ -187,13 +238,15 @@ export function ParentSubjectsView() {
                         aria-valuemax={100}
                       >
                         <div
-                          className="h-full rounded-full bg-primary"
-                          style={{ width: `${Math.min(100, Math.max(0, sub.syllabusCompletionPercent))}%` }}
+                          className="bg-primary h-full rounded-full"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, sub.syllabusCompletionPercent))}%`,
+                          }}
                         />
                       </div>
                     </div>
                   ) : (
-                    <span className="text-xs text-muted-foreground">Syllabus pending</span>
+                    <span className="text-muted-foreground text-xs">Syllabus pending</span>
                   )}
 
                   <div className="min-w-20 text-right">
@@ -203,7 +256,7 @@ export function ParentSubjectsView() {
                         tone="accent"
                       />
                     ) : (
-                      <span className="text-xs text-muted-foreground">No result</span>
+                      <span className="text-muted-foreground text-xs">No result</span>
                     )}
                   </div>
                 </div>
@@ -219,13 +272,13 @@ export function ParentSubjectsView() {
           actionLabel="Message teacher"
           actionHref="/portal/parent/messages"
         >
-          <ul className="divide-y divide-border">
+          <ul className="divide-border divide-y">
             {data.recentRemarks.map((r) => (
               <li key={r.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <MessageCircle className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-sm text-foreground">{r.text}</p>
-                  <p className="text-[11px] font-medium text-muted-foreground">
+                  <p className="text-foreground text-sm">{r.text}</p>
+                  <p className="text-muted-foreground text-[11px] font-medium">
                     {r.role.replace(/_/g, " ")}
                   </p>
                 </div>

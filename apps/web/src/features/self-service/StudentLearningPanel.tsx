@@ -4,59 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 import { portalApi } from "@arclivo/api-client";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@arclivo/ui";
 
-type Course = {
-  id: string;
-  branchId: string;
-  classroomId: string | null;
-  title: string;
-  description: string | null;
-  subject: { id: string; name: string; code: string } | null;
-};
-
-type Lesson = {
-  id: string;
-  title: string;
-  summary: string | null;
-  revisions: Array<{ blocksJson: unknown }>;
-};
-
-type LessonBlock = {
-  id: string;
-  type: string;
-  title?: string;
-  content?: string;
-};
-
-type LearningMaterial = {
-  id: string;
-  branchId: string;
-  classroomId: string | null;
-  subjectId: string;
-  title: string;
-  description: string | null;
-  materialKind: string;
-  externalUrl: string | null;
-  fileAsset: {
-    originalFilename: string;
-    mimeType: string;
-  } | null;
-};
-
-function getLessonBlocks(lesson: Lesson): LessonBlock[] {
-  const blocks = lesson.revisions[0]?.blocksJson;
-  if (!Array.isArray(blocks)) return [];
-  return blocks.filter(
-    (block): block is LessonBlock =>
-      typeof block === "object" &&
-      block !== null &&
-      "id" in block &&
-      typeof block.id === "string" &&
-      "type" in block &&
-      typeof block.type === "string",
-  );
-}
+import {
+  getLessonBlocks,
+  materialsForCourse,
+  learningLink,
+  type LearningCourse as Course,
+  type LearningLesson as Lesson,
+  type LearningMaterial,
+} from "@arclivo/portal-core";
 
 export function StudentLearningPanel({ studentId }: { studentId?: string }) {
+  const [reload, retry] = useState(0);
+  const [search, setSearch] = useState("");
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -73,21 +32,22 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
         `/api/v1/school/lms/courses${studentQuery}`,
         { signal },
       );
-      setCourses(result.courses);
+      if (!signal?.aborted) setCourses(result.courses);
     },
     [studentId],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.resolve().then(() => {
-      if (controller.signal.aborted) return;
-      setCourses([]);
-      setSelectedCourseId(null);
-      setError(null);
-      setLoadingCourses(true);
-      return loadCourses(controller.signal);
-    })
+    void Promise.resolve()
+      .then(() => {
+        if (controller.signal.aborted) return;
+        setCourses([]);
+        setSelectedCourseId(null);
+        setError(null);
+        setLoadingCourses(true);
+        return loadCourses(controller.signal);
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(cause instanceof Error ? cause.message : "Courses could not be loaded.");
@@ -96,7 +56,7 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
         if (!controller.signal.aborted) setLoadingCourses(false);
       });
     return () => controller.abort();
-  }, [loadCourses]);
+  }, [loadCourses, reload]);
 
   const selectedCourse = courses.find((course) => course.id === selectedCourseId) ?? null;
 
@@ -134,15 +94,9 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
         : Promise.resolve({ materials: [] }),
     ])
       .then(([lessonResult, materialResult]) => {
+        if (controller.signal.aborted) return;
         setLessons(lessonResult.lessons);
-        setMaterials(
-          materialResult.materials.filter(
-            (material) =>
-              material.branchId === selectedCourse.branchId &&
-              material.subjectId === selectedCourse.subject?.id &&
-              material.classroomId === selectedCourse.classroomId,
-          ),
-        );
+        setMaterials(materialsForCourse(selectedCourse, materialResult.materials));
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
@@ -156,12 +110,32 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
     return () => controller.abort();
   }, [selectedCourse, studentId]);
 
+  const visible = courses.filter((course) =>
+    [course.title, course.subject?.name, course.description]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
   return (
     <Card>
       <CardHeader>
-        <CardTitle>My courses</CardTitle>
+        <CardTitle>{studentId ? "Courses" : "My courses"}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {!!courses.length && (
+          <div className="parent-academic-controls">
+            <input
+              type="search"
+              aria-label="Search courses"
+              placeholder="Search courses or subjects…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-background w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            <span className="text-muted-foreground text-xs">{visible.length} courses</span>
+          </div>
+        )}
+        {!visible.length && !!courses.length && <p>No matching courses</p>}
         {loadingCourses ? (
           <p role="status" className="text-muted-foreground text-sm">
             Loading courses…
@@ -169,16 +143,19 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
         ) : null}
         {error ? (
           <p role="alert" className="text-destructive text-sm">
-            {error}
+            {error}{" "}
+            <button type="button" className="underline" onClick={() => retry((n) => n + 1)}>
+              Retry
+            </button>
           </p>
         ) : null}
-        {!loadingCourses && courses.length === 0 ? (
+        {!error && !loadingCourses && courses.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             No published courses are available for your active enrollment.
           </p>
         ) : null}
         <ul className="space-y-3">
-          {courses.map((course) => (
+          {visible.map((course) => (
             <li key={course.id} className="rounded-lg border p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
@@ -197,9 +174,12 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
                   size="sm"
                   variant="outline"
                   aria-expanded={selectedCourseId === course.id}
-                  onClick={() =>
-                    setSelectedCourseId((current) => (current === course.id ? null : course.id))
-                  }
+                  onClick={() => {
+                    setLessons([]);
+                    setMaterials([]);
+                    setExpandedLessonId(null);
+                    setSelectedCourseId((current) => (current === course.id ? null : course.id));
+                  }}
                 >
                   {selectedCourseId === course.id ? "Hide lessons" : "View lessons"}
                 </Button>
@@ -288,11 +268,7 @@ export function StudentLearningPanel({ studentId }: { studentId?: string }) {
                             );
                           }
 
-                          const safeExternalUrl =
-                            material.externalUrl?.startsWith("https://") &&
-                            !material.externalUrl.includes("\n")
-                              ? material.externalUrl
-                              : null;
+                          const safeExternalUrl = learningLink(material.externalUrl);
                           return (
                             <li key={material.id} className="flex flex-wrap gap-3 text-sm">
                               {material.fileAsset ? (

@@ -3,16 +3,16 @@ import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { buildQueryPath } from "@arclivo/api-client";
-import { BookOpen, Calendar, Clock, FileSpreadsheet, GraduationCap, TrendingUp } from "lucide-react-native";
+import { BookOpen, Calendar, Clock, GraduationCap, TrendingUp } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
 import {
   summarizeParentPublishedResult,
   type ParentPublishedResultRecord,
 } from "@/features/workspace/parent-result-summary";
 import {
-  AttendanceCalendar,
-  type AttendanceDayStatus,
-} from "@/components/forms/learning-attendance-widgets";
+  InteractiveAttendanceCalendar,
+  attendanceToneMeta,
+} from "@/features/parent/parent-widgets";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
@@ -31,7 +31,12 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
-import { useSwitchParentChild } from "@/features/parent/parent-queries";
+import { studentAssignmentList, studentSchoolDate, parentWorkBadge } from "@arclivo/portal-core";
+import {
+  useSwitchParentChild,
+  useParentHomeworkList,
+  useParentAttendanceDetail,
+} from "@/features/parent/parent-queries";
 import { useAuthStore } from "@/stores/auth.store";
 
 function moveMonth(month: string, offset: number) {
@@ -47,52 +52,19 @@ export default function ParentAcademicsScreen() {
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
   const switchChild = useSwitchParentChild();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const schoolTimezone = bootstrap?.school.timezone;
+  const todayIso = studentSchoolDate(new Date(), schoolTimezone);
+  const currentMonth = todayIso.slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
 
   const childrenList = bootstrap?.workspaces.identities.children ?? [];
   const activeChild = childrenList.find((c) => c.id === selectedChildId) ?? null;
   const canAccess = Boolean(activeChild?.can_access_academics);
-  const canAccessAttendance = Boolean(
-    activeChild?.can_access_attendance ?? activeChild?.can_access_academics,
-  );
+  const canAccessAttendance = Boolean(activeChild?.can_access_attendance);
 
-  const attendanceQ = useQuery({
-    queryKey: ["parent-child-att", selectedChildId, epoch, month],
-    queryFn: ({ signal }) =>
-      mobileApi.get<{
-        children: Array<{
-          studentId: string;
-          days: Array<{ date: string; status: AttendanceDayStatus; isLate?: boolean }>;
-        }>;
-      }>(
-        buildQueryPath("/api/v1/school/self-service/parent/attendance", {
-          studentId: selectedChildId,
-          month,
-        }),
-        { signal },
-      ),
-    enabled: canAccessAttendance,
-  });
+  const attendanceQ = useParentAttendanceDetail(selectedChildId, month, null, canAccessAttendance);
 
-  const homeworkQ = useQuery({
-    queryKey: ["parent-child-hw", selectedChildId, epoch],
-    queryFn: ({ signal }) =>
-      mobileApi.get<{
-        assignments?: Array<{
-          id: string;
-          title: string;
-          dueAt?: string | null;
-          subject?: { name: string } | null;
-        }>;
-      }>(
-        buildQueryPath("/api/v1/school/self-service/parent/homework", {
-          studentId: selectedChildId,
-        }),
-        { signal },
-      ),
-    enabled: Boolean(selectedChildId && canAccess),
-  });
+  const homeworkQ = useParentHomeworkList(selectedChildId, canAccess);
 
   const resultsQ = useQuery({
     queryKey: ["parent-child-res", selectedChildId, epoch],
@@ -126,10 +98,21 @@ export default function ParentAcademicsScreen() {
     enabled: canAccess,
   });
 
-  const hwRows = homeworkQ.data?.assignments ?? [];
+  const { visible: hwRows } = studentAssignmentList(
+    (homeworkQ.data ?? []).map((item) => ({ ...item, schoolTimezone })),
+    { todayIso, tab: "pending", subject: "ALL", query: "" },
+  );
   const resultRows = resultsQ.data?.results ?? [];
-  const attendanceDays =
-    attendanceQ.data?.children.find((child) => child.studentId === selectedChildId)?.days ?? [];
+  const attendanceDays = attendanceQ.data?.days ?? [];
+  const [inspected, setInspected] = useState<{
+    childId: string | null;
+    date: string;
+    status: string;
+  } | null>(null);
+  const detail =
+    inspected?.childId === selectedChildId
+      ? attendanceDays.find((day) => day.date === inspected?.date)
+      : undefined;
 
   return (
     <AppScreen
@@ -168,28 +151,49 @@ export default function ParentAcademicsScreen() {
               {canAccess ? (
                 <>
                   <ListRow
-                    leading={<Clock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={
+                      <Clock size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    }
                     title={t("Class Timetable")}
                     subtitle={t("Daily and weekly periods")}
                     showChevron
                     onPress={() => router.push("/(parent)/timetable")}
                   />
                   <ListRow
-                    leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={
+                      <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    }
                     title={t("All Homework")}
                     subtitle={t("Due, overdue, submitted and reviewed")}
                     showChevron
                     onPress={() => router.push("/(parent)/homework")}
                   />
                   <ListRow
-                    leading={<TrendingUp size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={
+                      <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    }
+                    title={t("Learning Resources")}
+                    subtitle={t("Courses, lessons and study materials")}
+                    showChevron
+                    onPress={() => router.push("/(parent)/learning")}
+                  />
+                  <ListRow
+                    leading={
+                      <TrendingUp size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                    }
                     title={t("Academic Performance")}
                     subtitle={t("Subject scores, syllabus and remarks")}
                     showChevron
                     onPress={() => router.push("/(parent)/performance")}
                   />
                   <ListRow
-                    leading={<GraduationCap size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={
+                      <GraduationCap
+                        size={17}
+                        color={colors.accent}
+                        strokeWidth={ICON_STROKE_WIDTH}
+                      />
+                    }
                     title={t("Examinations & Admit Cards")}
                     subtitle={t("Exam schedules, results and PDF report cards")}
                     showChevron
@@ -200,7 +204,9 @@ export default function ParentAcademicsScreen() {
               ) : null}
               {canAccessAttendance ? (
                 <ListRow
-                  leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+                  leading={
+                    <Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                  }
                   title={t("Detailed Attendance & Leave")}
                   subtitle={t("Inspect day details or submit a leave application")}
                   showChevron
@@ -248,12 +254,37 @@ export default function ParentAcademicsScreen() {
               ) : attendanceDays.length === 0 ? (
                 <EmptyState title="No attendance recorded this month" />
               ) : (
-                <AttendanceCalendar
-                  days={attendanceDays.map(({ date, status, isLate }) => ({
-                    date,
-                    status: status === "PRESENT" && isLate ? "LATE" : status,
-                  }))}
-                />
+                <View style={{ gap: spacing.sm }}>
+                  <InteractiveAttendanceCalendar
+                    month={month}
+                    days={attendanceDays}
+                    holidays={attendanceQ.data?.holidays}
+                    onSelectDay={(day) =>
+                      setInspected({
+                        childId: selectedChildId ?? null,
+                        date: day.date,
+                        status: day.status,
+                      })
+                    }
+                  />
+                  {inspected?.childId === selectedChildId && inspected?.date.startsWith(month) && (
+                    <ListRow
+                      title={inspected.date}
+                      subtitle={detail?.remarks ?? undefined}
+                      trailing={
+                        <StatusIndicator
+                          showIcon={false}
+                          {...attendanceToneMeta(
+                            detail?.isLate && detail.status === "PRESENT"
+                              ? "LATE"
+                              : (detail?.status ?? inspected.status),
+                            t,
+                          )}
+                        />
+                      }
+                    />
+                  )}
+                </View>
               )}
             </View>
           ) : null}
@@ -276,17 +307,19 @@ export default function ParentAcademicsScreen() {
                 <EmptyState title="No active homework" />
               ) : (
                 <SurfaceGroup>
-                  {hwRows.slice(0, 8).map((hw, idx, arr) => (
+                  {hwRows.slice(0, 8).map(({ item: hw, state, urgency }, idx, arr) => (
                     <ListRow
                       key={hw.id}
                       title={hw.title}
                       subtitle={[
                         hw.subject?.name,
-                        hw.dueAt ? `Due ${hw.dueAt.slice(0, 10)}` : null,
+                        hw.dueAt ? `Due ${studentSchoolDate(hw.dueAt, schoolTimezone)}` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
-                      trailing={<StatusIndicator label="Assigned" tone="info" showIcon={false} />}
+                      trailing={
+                        <StatusIndicator {...parentWorkBadge(state, urgency)} showIcon={false} />
+                      }
                       showDivider={idx < arr.length - 1}
                       onPress={() =>
                         router.push({
@@ -326,7 +359,9 @@ export default function ParentAcademicsScreen() {
                         key={summary.id}
                         title={summary.title}
                         subtitle={summary.subtitle}
-                        trailing={<StatusIndicator label={summary.outcome} tone="accent" showIcon={false} />}
+                        trailing={
+                          <StatusIndicator label={summary.outcome} tone="accent" showIcon={false} />
+                        }
                         showDivider={idx < resultRows.length - 1}
                       />
                     );

@@ -1,6 +1,13 @@
+import {parentHindi} from "./parent-hindi";
+export {parentHindi};
+export * from "./parent-campus";
+export * from "./parent-services";
+export * from "./learning-content";
 export * from "./student-results";
 export * from "./student-work";
 export * from "./student-campus";
+export * from "./parent-overview";
+export * from "./parent-academics";
 
 export type WorkspaceKind = "STUDENT" | "PARENT" | "TEACHER" | "EMPLOYEE";
 
@@ -893,7 +900,7 @@ export const SHARED_HINDI_DICTIONARY: Readonly<Record<string, string>> = {
 
 export function translatePortalText(language: PortalLocale, english: string): string {
   if (language === "hi") {
-    return SHARED_HINDI_DICTIONARY[english] ?? english;
+    return SHARED_HINDI_DICTIONARY[english] ?? parentHindi[english] ?? english;
   }
   return english;
 }

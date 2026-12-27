@@ -1,4 +1,12 @@
 "use client";
+import {
+  parentExam,
+  parentResultScore,
+  parentScoreText,
+  studentSchoolDate,
+  studentScore,
+} from "@arclivo/portal-core";
+import { AcademicSession, type SessionOption } from "../ParentAcademicTools";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, FileSpreadsheet, FileText } from "lucide-react";
@@ -17,6 +25,7 @@ import {
 
 type ExamPayload = {
   academicSessionId: string | null;
+  availableSessions: SessionOption[];
   examinations: Array<{
     id: string;
     name: string;
@@ -38,12 +47,15 @@ type ExamPayload = {
     }>;
     admitCard: { id: string; cardNumber: string; downloadUrl: string } | null;
     publishedResult: {
+      status?: string;
       obtainedMarksTotal: number;
       maxMarksTotal: number;
       percentage: number;
       overallGrade: string | null;
       subjectResults: Array<{
         subjectId: string;
+        status?: string;
+        isMissingAssessment?: boolean;
         subjectName: string;
         obtainedMarks: number;
         maxMarks: number;
@@ -67,7 +79,9 @@ function fmtMinutes(min: number): string {
 
 export function ParentExaminationsView() {
   const { t, locale } = useParentT();
-  const { activeChild } = useParentContext();
+  const { activeChild, parentContext } = useParentContext();
+  const [sessionId, setSession] = useState("");
+  const [options, setOptions] = useState<SessionOption[]>([]);
   const [data, setData] = useState<ExamPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -95,12 +109,13 @@ export function ParentExaminationsView() {
       setError(false);
       portalApi
         .get<ExamPayload>(
-          `/api/v1/school/self-service/parent/examinations?studentId=${encodeURIComponent(activeChild.id)}`,
+          `/api/v1/school/self-service/parent/examinations?studentId=${encodeURIComponent(activeChild.id)}${sessionId ? "&academicSessionId=" + encodeURIComponent(sessionId) : ""}`,
           { signal },
         )
         .then((payload) => {
           if (!signal.aborted) {
             setData(payload);
+            setOptions(payload.availableSessions ?? []);
             setLoading(false);
           }
         })
@@ -114,10 +129,18 @@ export function ParentExaminationsView() {
     });
 
     return () => controller.abort();
-  }, [activeChild, reloadTick]);
+  }, [activeChild, reloadTick, sessionId]);
 
+  const [selectedId, selectExam] = useState<string | null>(null);
+  const activeExam = parentExam(
+    data?.examinations ?? [],
+    selectedId,
+    studentSchoolDate(new Date(), parentContext?.schoolTimezone),
+  );
   const comparableTrend = useMemo(() => {
-    return (data?.examinations ?? []).filter((e) => e.publishedResult !== null);
+    return (data?.examinations ?? []).filter(
+      (e) => e.publishedResult && parentResultScore(e.publishedResult).percentage !== null,
+    );
   }, [data?.examinations]);
 
   if (!activeChild || !activeChild.permissions.academics) {
@@ -141,6 +164,15 @@ export function ParentExaminationsView() {
         subtitle={`Published schedules, admit cards, marks, and official report cards for ${activeChild.name}.`}
       />
 
+      <AcademicSession
+        options={options}
+        selected={sessionId || data?.academicSessionId || ""}
+        onChange={(id) => {
+          setLoading(true);
+          setSession(id);
+          selectExam(null);
+        }}
+      />
       {loading ? (
         <ParentSection title="Examinations">
           <ParentSkeleton rows={5} />
@@ -158,6 +190,142 @@ export function ParentExaminationsView() {
         </ParentSection>
       ) : (
         <div className="space-y-5">
+          <div className="parent-academic-tabs" aria-label={t("Select Examination")} role="group">
+            {data.examinations.map((exam) => (
+              <button
+                type="button"
+                key={exam.id}
+                aria-pressed={activeExam?.id === exam.id}
+                onClick={() => selectExam(exam.id)}
+              >
+                {exam.name}
+              </button>
+            ))}
+          </div>
+          {data.examinations
+            .filter((exam) => exam.id === activeExam?.id)
+            .map((exam) => (
+              <ParentSection
+                key={exam.id}
+                title={exam.name}
+                meta={`${formatParentDate(exam.startDate, locale)} – ${formatParentDate(exam.endDate, locale)}${
+                  exam.termName ? ` · ${exam.termName}` : ""
+                }`}
+                action={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {exam.admitCard ? (
+                      <a
+                        href={exam.admitCard.downloadUrl}
+                        className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium"
+                      >
+                        <FileSpreadsheet className="text-primary size-3.5" aria-hidden="true" />
+                        {t("Admit Card")}
+                        <Download className="text-muted-foreground size-3" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                    {exam.reportCard ? (
+                      <a
+                        href={exam.reportCard.pdfUrl}
+                        className="bg-primary text-primary-foreground inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium hover:opacity-90"
+                      >
+                        <FileText className="size-3.5" aria-hidden="true" />
+                        {t("Report Card")}
+                        <Download className="size-3" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                  </div>
+                }
+              >
+                <div className="space-y-4">
+                  {exam.publishedResult ? (
+                    <div className="space-y-3">
+                      <div className="border-border flex flex-wrap items-baseline justify-between gap-2 border-b pb-2.5">
+                        <ParentStatusIndicator label={t("Published Results")} tone="success" />
+                        <div className="text-foreground text-sm font-semibold tabular-nums">
+                          {parentScoreText(parentResultScore(exam.publishedResult))}
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-border text-muted-foreground border-b">
+                              <th className="py-1.5 font-medium">Subject</th>
+                              <th className="py-1.5 text-right font-medium">Marks</th>
+                              <th className="py-1.5 text-right font-medium">Grade</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-border divide-y">
+                            {exam.publishedResult.subjectResults.map((sr) => {
+                              const score = studentScore({ ...sr, id: sr.subjectId });
+                              return (
+                                <tr key={sr.subjectId}>
+                                  <td className="py-3 font-medium">
+                                    {sr.subjectName}
+                                    {score.progress !== null && (
+                                      <div className="bg-muted mt-1 h-1.5 max-w-48 overflow-hidden rounded-full">
+                                        <div
+                                          className="bg-primary h-full"
+                                          style={{ width: 100 * score.progress + "%" }}
+                                        />
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="py-2 text-right tabular-nums">
+                                    {score.marks ?? t(score.label)}
+                                  </td>
+                                  <td className="text-muted-foreground py-2 text-right">
+                                    {score.grade ?? "—"}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {exam.schedules.length > 0 ? (
+                    <div className="space-y-2">
+                      <h3 className="text-muted-foreground text-xs font-semibold">Schedule</h3>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[480px] border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-border text-muted-foreground border-b">
+                              <th className="py-1.5 font-medium">Date</th>
+                              <th className="py-1.5 font-medium">Time</th>
+                              <th className="py-1.5 font-medium">Subject</th>
+                              <th className="py-1.5 font-medium">Room</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-border divide-y">
+                            {exam.schedules.map((s) => (
+                              <tr key={s.id}>
+                                <td className="text-foreground py-2 tabular-nums">
+                                  {formatParentDate(s.examDate, locale)}
+                                </td>
+                                <td className="text-muted-foreground py-2 tabular-nums">
+                                  {fmtMinutes(s.startMinute)}–{fmtMinutes(s.endMinute)}
+                                </td>
+                                <td className="text-foreground py-2 font-medium">
+                                  {s.subjectName}
+                                </td>
+                                <td className="text-muted-foreground py-2">{s.roomName ?? "—"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : !exam.publishedResult ? (
+                    <ParentEmptyState
+                      title="Schedule details pending"
+                      description="Timetable entries for this examination have not been published yet."
+                    />
+                  ) : null}
+                </div>
+              </ParentSection>
+            ))}
           {/* Show trend comparison ONLY when at least 2 published examinations exist */}
           {comparableTrend.length >= 2 ? (
             <ParentSection
@@ -170,14 +338,16 @@ export function ParentExaminationsView() {
                   return (
                     <div key={exam.id} className="space-y-1">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-medium text-foreground">{exam.name}</span>
-                        <span className="tabular-nums shrink-0 text-muted-foreground">
+                        <span className="text-foreground truncate font-medium">{exam.name}</span>
+                        <span className="text-muted-foreground shrink-0 tabular-nums">
                           {pct.toFixed(1)}%
-                          {exam.publishedResult?.overallGrade ? ` · ${exam.publishedResult.overallGrade}` : ""}
+                          {exam.publishedResult?.overallGrade
+                            ? ` · ${exam.publishedResult.overallGrade}`
+                            : ""}
                         </span>
                       </div>
                       <div
-                        className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                        className="bg-muted h-2 w-full overflow-hidden rounded-full"
                         role="progressbar"
                         aria-label={`${exam.name} score percentage`}
                         aria-valuenow={Math.round(pct)}
@@ -185,7 +355,7 @@ export function ParentExaminationsView() {
                         aria-valuemax={100}
                       >
                         <div
-                          className="h-full rounded-full bg-primary"
+                          className="bg-primary h-full rounded-full"
                           style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                         />
                       </div>
@@ -195,114 +365,6 @@ export function ParentExaminationsView() {
               </div>
             </ParentSection>
           ) : null}
-
-          {data.examinations.map((exam) => (
-            <ParentSection
-              key={exam.id}
-              title={exam.name}
-              meta={`${formatParentDate(exam.startDate, locale)} – ${formatParentDate(exam.endDate, locale)}${
-                exam.termName ? ` · ${exam.termName}` : ""
-              }`}
-              action={
-                <div className="flex flex-wrap items-center gap-2">
-                  {exam.admitCard ? (
-                    <a
-                      href={exam.admitCard.downloadUrl}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
-                    >
-                      <FileSpreadsheet className="size-3.5 text-primary" aria-hidden="true" />
-                      {t("Admit Card")}
-                      <Download className="size-3 text-muted-foreground" aria-hidden="true" />
-                    </a>
-                  ) : null}
-                  {exam.reportCard ? (
-                    <a
-                      href={exam.reportCard.pdfUrl}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:opacity-90"
-                    >
-                      <FileText className="size-3.5" aria-hidden="true" />
-                      {t("Report Card")}
-                      <Download className="size-3" aria-hidden="true" />
-                    </a>
-                  ) : null}
-                </div>
-              }
-            >
-              <div className="space-y-4">
-                {exam.publishedResult ? (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2.5">
-                      <ParentStatusIndicator label={t("Published Results")} tone="success" />
-                      <div className="tabular-nums text-sm font-semibold text-foreground">
-                        {exam.publishedResult.obtainedMarksTotal}/{exam.publishedResult.maxMarksTotal} ·{" "}
-                        {exam.publishedResult.percentage.toFixed(1)}%
-                        {exam.publishedResult.overallGrade ? ` (${exam.publishedResult.overallGrade})` : ""}
-                      </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[420px] border-collapse text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-border text-muted-foreground">
-                            <th className="py-1.5 font-medium">Subject</th>
-                            <th className="py-1.5 text-right font-medium">Marks</th>
-                            <th className="py-1.5 text-right font-medium">Grade</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {exam.publishedResult.subjectResults.map((sr) => (
-                            <tr key={sr.subjectId}>
-                              <td className="py-2 font-medium text-foreground">{sr.subjectName}</td>
-                              <td className="tabular-nums py-2 text-right text-foreground">
-                                {sr.obtainedMarks}/{sr.maxMarks}
-                              </td>
-                              <td className="py-2 text-right text-muted-foreground">{sr.grade ?? "—"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ) : null}
-
-                {exam.schedules.length > 0 ? (
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-semibold text-muted-foreground">Schedule</h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[480px] border-collapse text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-border text-muted-foreground">
-                            <th className="py-1.5 font-medium">Date</th>
-                            <th className="py-1.5 font-medium">Time</th>
-                            <th className="py-1.5 font-medium">Subject</th>
-                            <th className="py-1.5 font-medium">Room</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {exam.schedules.map((s) => (
-                            <tr key={s.id}>
-                              <td className="tabular-nums py-2 text-foreground">
-                                {formatParentDate(s.examDate, locale)}
-                              </td>
-                              <td className="tabular-nums py-2 text-muted-foreground">
-                                {fmtMinutes(s.startMinute)}–{fmtMinutes(s.endMinute)}
-                              </td>
-                              <td className="py-2 font-medium text-foreground">{s.subjectName}</td>
-                              <td className="py-2 text-muted-foreground">{s.roomName ?? "—"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ) : !exam.publishedResult ? (
-                  <ParentEmptyState
-                    title="Schedule details pending"
-                    description="Timetable entries for this examination have not been published yet."
-                  />
-                ) : null}
-              </div>
-            </ParentSection>
-          ))}
         </div>
       )}
     </div>

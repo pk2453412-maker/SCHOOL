@@ -1,3 +1,4 @@
+import { schoolDateTime } from "@arclivo/portal-core";
 import React from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -34,17 +35,22 @@ export default function ParentHomeworkDetailScreen() {
 
   const detailQ = useParentHomeworkDetail(activeChild?.id, id, canAccess);
   const hw = detailQ.data;
+  const timezone = bootstrap?.school.timezone ?? "Asia/Kolkata";
 
   return (
     <AppScreen
       refreshing={detailQ.isRefetching}
-      onRefresh={() => void detailQ.refetch()}
-      header={<ScreenHeader title={t("Homework Details")} subtitle={activeChild?.fullName} showBack />}
+      onRefresh={canAccess && id ? () => void detailQ.refetch() : undefined}
+      header={
+        <ScreenHeader title={t("Homework Details")} subtitle={activeChild?.fullName} showBack />
+      }
     >
       {!activeChild ? (
         <EmptyState title={t("No child selected")} />
       ) : !canAccess ? (
-        <PermissionDeniedState message={t("Academic details are restricted for this guardian relationship.")} />
+        <PermissionDeniedState
+          message={t("Academic details are restricted for this guardian relationship.")}
+        />
       ) : detailQ.isLoading ? (
         <ListSkeleton rows={6} />
       ) : detailQ.isError ? (
@@ -54,11 +60,22 @@ export default function ParentHomeworkDetailScreen() {
       ) : (
         <View style={{ gap: spacing.lg }}>
           <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.sm }}>
-            <AppText variant="micro" tone="secondary" style={{ textTransform: "uppercase", letterSpacing: 0.4 }}>
+            <AppText
+              variant="micro"
+              tone="secondary"
+              style={{ textTransform: "uppercase", letterSpacing: 0.4 }}
+            >
               {hw.subject.name} {hw.teacherName ? `· ${hw.teacherName}` : ""}
             </AppText>
             <AppText variant="sectionTitle">{hw.title}</AppText>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, alignItems: "center" }}>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: spacing.sm,
+                alignItems: "center",
+              }}
+            >
               <StatusIndicator
                 label={hw.submission ? t(hw.submission.status.replace(/_/g, " ")) : t("Pending")}
                 tone={
@@ -70,7 +87,7 @@ export default function ParentHomeworkDetailScreen() {
                 }
               />
               <AppText variant="micro" tone="secondary" tabular>
-                {t("Due")}: {hw.dueAt.slice(0, 10)}
+                {t("Due")}: {schoolDateTime(hw.dueAt, timezone)}
               </AppText>
               {hw.maxMarks !== null ? (
                 <AppText variant="micro" tone="secondary" tabular>
@@ -127,12 +144,16 @@ export default function ParentHomeworkDetailScreen() {
                   title={t("Submission Status")}
                   subtitle={
                     hw.submission.submittedAt
-                      ? `${t("Submitted")}: ${hw.submission.submittedAt.slice(0, 16).replace("T", " ")}`
+                      ? `${t("Submitted")}: ${schoolDateTime(hw.submission.submittedAt, timezone)}`
                       : undefined
                   }
                   trailing={
                     <StatusIndicator
-                      label={hw.submission.isLate ? t("Submitted Late") : t(hw.submission.status.replace(/_/g, " "))}
+                      label={
+                        hw.submission.isLate
+                          ? t("Submitted Late")
+                          : t(hw.submission.status.replace(/_/g, " "))
+                      }
                       tone={hw.submission.isLate ? "warning" : "accent"}
                       showIcon={false}
                     />
@@ -177,14 +198,21 @@ export default function ParentHomeworkDetailScreen() {
                   title={t("Marks Obtained")}
                   trailing={
                     <AppText variant="rowTitle" tabular>
-                      {hw.submission.publishedGrade.obtainedMarks ?? "—"} / {hw.submission.publishedGrade.maxMarks ?? hw.maxMarks ?? "—"}
+                      {hw.submission.publishedGrade.obtainedMarks ?? "—"} /{" "}
+                      {hw.submission.publishedGrade.maxMarks ?? hw.maxMarks ?? "—"}
                     </AppText>
                   }
                 />
                 {hw.submission.publishedGrade.letterGrade ? (
                   <ListRow
                     title={t("Grade")}
-                    trailing={<StatusIndicator label={hw.submission.publishedGrade.letterGrade} tone="success" showIcon={false} />}
+                    trailing={
+                      <StatusIndicator
+                        label={hw.submission.publishedGrade.letterGrade}
+                        tone="success"
+                        showIcon={false}
+                      />
+                    }
                     showDivider={hw.submission.publishedFeedback.length > 0}
                   />
                 ) : null}
@@ -192,7 +220,7 @@ export default function ParentHomeworkDetailScreen() {
                   <ListRow
                     key={fb.id}
                     title={t("Teacher Feedback")}
-                    subtitle={`${fb.text}\n${fb.createdAt.slice(0, 10)}`}
+                    subtitle={`${fb.text}\n${schoolDateTime(fb.createdAt, timezone)}`}
                     showDivider={idx < arr.length - 1}
                   />
                 ))}
@@ -211,7 +239,9 @@ export default function ParentHomeworkDetailScreen() {
             ) : (
               <EmptyState
                 title={t("Evaluation not yet published")}
-                description={t("Marks and draft remarks become visible only after teacher publication.")}
+                description={t(
+                  "Marks and draft remarks become visible only after teacher publication.",
+                )}
               />
             )}
           </View>

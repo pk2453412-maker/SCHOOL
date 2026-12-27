@@ -3,13 +3,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }));
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 
-vi.mock("@arclivo/api-client", () => ({ portalApi: { get } }));
+vi.mock("@arclivo/api-client", () => ({ portalApi: { get, post } }));
 
 import { PortalLocaleProvider } from "./PortalLocaleProvider";
 import { ParentFinanceCenter } from "./ParentFinanceCenter";
-import { ParentContextProvider, useParentContext } from "@/features/parent-portal/ParentContextProvider";
+import {
+  ParentContextProvider,
+  useParentContext,
+} from "@/features/parent-portal/ParentContextProvider";
 
 const students = [
   { id: "child-a", name: "Asha Rao", admissionNumber: "A-01" },
@@ -24,17 +27,18 @@ function ActiveChildProbe() {
 function renderParentFinanceCenter({
   feeStudents = students,
   selectedChildId,
+  resumeOrderId,
+  cashfreeProviderOrderId,
 }: {
   feeStudents?: typeof students;
   selectedChildId?: string;
+  resumeOrderId?: string;
+  cashfreeProviderOrderId?: string;
 } = {}) {
   const queryClient = new QueryClient();
   const linkedStudents =
     selectedChildId && !students.some((student) => student.id === selectedChildId)
-      ? [
-          ...students,
-          { id: selectedChildId, name: "No Fee Access Child", admissionNumber: "A-03" },
-        ]
+      ? [...students, { id: selectedChildId, name: "No Fee Access Child", admissionNumber: "A-03" }]
       : students;
   const children = linkedStudents.map((student, index) => ({
     id: student.id,
@@ -88,11 +92,15 @@ function renderParentFinanceCenter({
             },
           },
           createElement(
-              "div",
-              null,
-              createElement(ParentFinanceCenter, { students: feeStudents }),
-              createElement(ActiveChildProbe),
-            ),
+            "div",
+            null,
+            createElement(ParentFinanceCenter, {
+              students: feeStudents,
+              resumeOrderId,
+              cashfreeProviderOrderId,
+            }),
+            createElement(ActiveChildProbe),
+          ),
         ),
       ),
     ),
@@ -102,6 +110,7 @@ function renderParentFinanceCenter({
 describe("parent fee history", () => {
   beforeEach(() => {
     get.mockReset();
+    post.mockReset();
     window.localStorage.removeItem("arclivo.parent.activeChildId:parent-finance-test-school");
     get.mockImplementation((path: string) =>
       Promise.resolve({
@@ -189,11 +198,12 @@ describe("parent fee history", () => {
   it("does not replace the selected child's ledger with a late response from the previous child", async () => {
     let resolveChildA!: (value: unknown) => void;
     let resolveChildB!: (value: unknown) => void;
-    get.mockImplementation((path: string) =>
-      new Promise<unknown>((resolve) => {
-        if (path.includes("child-a")) resolveChildA = resolve;
-        else if (path.includes("child-b")) resolveChildB = resolve;
-      }),
+    get.mockImplementation(
+      (path: string) =>
+        new Promise<unknown>((resolve) => {
+          if (path.includes("child-a")) resolveChildA = resolve;
+          else if (path.includes("child-b")) resolveChildB = resolve;
+        }),
     );
     const makeLedger = (receiptId: string) => ({
       currency: "INR",
@@ -229,5 +239,105 @@ describe("parent fee history", () => {
         "/api/v1/school/fees/receipts/receipt-b/pdf",
       ),
     );
+  });
+
+  it("submits partial amounts once, keeps the same retry key and rejects overpayment", async () => {
+    const data = await get("child-a");
+    get.mockResolvedValue({ ...data, onlinePaymentProviders: ["RAZORPAY"] });
+    post.mockRejectedValue(new Error("Gateway unavailable"));
+    renderParentFinanceCenter();
+    fireEvent.click(await screen.findByText("Pay online"));
+    const input = screen.getByLabelText(/Amount to Pay/);
+    const submit = screen.getByRole("button", { name: /Proceed to Pay/ });
+    fireEvent.change(input, { target: { value: "250.01" } });
+    expect(submit.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(input, { target: { value: "101.01" } });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    await screen.findByText("Gateway unavailable");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]?.[1]).toMatchObject({
+      studentId: "child-a",
+      invoiceId: "invoice-1",
+      amountMinor: "10101",
+    });
+    fireEvent.click(submit);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1]?.[1].idempotencyKey).toBe(post.mock.calls[0]?.[1].idempotencyKey);
+  });
+  it("resumes the selected child's order without creating a second checkout", async () => {
+    const data = await get("child-a");
+    get.mockResolvedValue({
+      ...data,
+      onlinePaymentOrders: [
+        {
+          id: "android",
+          status: "CREATED",
+          provider: "RAZORPAY",
+          currency: "INR",
+          amountMinor: "100",
+          expiresAt: "2099-01-01",
+        },
+      ],
+    });
+    post.mockResolvedValue({
+      order: { id: "android", amountMinor: "100", checkout: { localSandboxSimulation: true } },
+    });
+    renderParentFinanceCenter({ resumeOrderId: "android" });
+    fireEvent.click(await screen.findByText("Continue checkout"));
+    await screen.findByText("Simulate paid");
+    expect(post).toHaveBeenCalledWith("/api/v1/school/payments/checkout", {
+      studentId: "child-a",
+      resumeOrderId: "android",
+    });
+  });
+  it("ignores another child's Cashfree return and hides cancelled receipts", async () => {
+    const data = await get("child-a");
+    data.payments[0].receipt.cancelledAt = "2026-01-02";
+    get.mockResolvedValue(data);
+    renderParentFinanceCenter({ cashfreeProviderOrderId: "unrelated" });
+    await screen.findByText(/Order unavailable for this child/);
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Receipt" })).toBeNull();
+  });
+
+  it("verifies Cashfree for the matching order and refreshes the ledger once", async () => {
+    const data = await get("child-a");
+    const order = {
+      id: "local",
+      status: "CREATED",
+      provider: "CASHFREE",
+      providerOrderId: "cash",
+      currency: "INR",
+      amountMinor: "125",
+      expiresAt: "2099-01-01",
+    };
+    get
+      .mockResolvedValueOnce({ ...data, onlinePaymentOrders: [order] })
+      .mockResolvedValue({ ...data, onlinePaymentOrders: [{ ...order, status: "CAPTURED" }] });
+    post.mockResolvedValue({ id: "local", status: "CAPTURED" });
+    renderParentFinanceCenter({ cashfreeProviderOrderId: "cash" });
+    await screen.findByText(/CASHFREE · INR 1.25 · Payment verified/);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith("/api/v1/school/payments/verify", {
+      provider: "CASHFREE",
+      providerOrderId: "cash",
+      orderId: "local",
+    });
+  });
+  it("shows the test order's server status even if the requested outcome differs", async () => {
+    const data = await get("child-a");
+    get.mockResolvedValue({ ...data, onlinePaymentProviders: ["RAZORPAY"] });
+    post
+      .mockResolvedValueOnce({
+        order: { id: "local", amountMinor: "25000", checkout: { localSandboxSimulation: true } },
+      })
+      .mockResolvedValueOnce({ status: "FAILED" });
+    renderParentFinanceCenter();
+    fireEvent.click(await screen.findByText("Pay online"));
+    fireEvent.click(screen.getByRole("button", { name: /Proceed to Pay/ }));
+    fireEvent.click(await screen.findByText("Simulate paid"));
+    await screen.findByText(/Sandbox · Payment failed/);
+    expect(screen.queryByText(/Payment verified and recorded/)).toBeNull();
   });
 });

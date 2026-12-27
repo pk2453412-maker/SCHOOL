@@ -8,6 +8,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { Lock } from "lucide-react-native";
+import { refreshParentChildQueries } from "@/features/workspace/parent-child-query-cache";
 import { mobileQueryClient } from "@/api/query-client";
 import {
   mobileApi,
@@ -27,7 +28,10 @@ import {
 } from "@/design-system";
 import { getMobilePublicEnvironment } from "@/config/public-env";
 import { AppLocalizationProvider } from "@/localization/i18n";
-import { getFallbackRouteForUnauthenticated, isRouteAuthorizedForSession } from "@/navigation/guards";
+import {
+  getFallbackRouteForUnauthenticated,
+  isRouteAuthorizedForSession,
+} from "@/navigation/guards";
 import { runOfflineSynchronization } from "@/offline/sync-engine";
 import { promptBiometricUnlock } from "@/security/biometric-lock";
 import { parseAndValidateDeepLink } from "@/security/deep-link";
@@ -62,12 +66,26 @@ function RootShell() {
   }, []);
 
   useEffect(() => {
+    let wasOffline = false;
     const unsubscribe = NetInfo.addEventListener((state) => {
+      if (state.isConnected === null) return;
       const online = Boolean(state.isConnected && state.isInternetReachable !== false);
       setIsConnected(online);
+      const session = useAuthStore.getState();
+      if (
+        online &&
+        wasOffline &&
+        session.accessToken &&
+        session.activeRole === "PARENT" &&
+        session.selectedChildId
+      ) {
+        void refreshParentChildQueries(mobileQueryClient, session.selectedChildId);
+      }
+      wasOffline = !online;
       if (online && useAuthStore.getState().accessToken) {
         const offlineAllowed =
-          useAuthStore.getState().bootstrap?.capabilities.mobilePolicy.offlineDraftsEnabled ?? true;
+          useAuthStore.getState().bootstrap?.capabilities?.mobilePolicy?.offlineDraftsEnabled ??
+          true;
         if (offlineAllowed) {
           void runOfflineSynchronization((path, body) => mobileApi.post(path, body));
         }
@@ -124,7 +142,9 @@ function RootShell() {
       }
     };
 
-    void Linking.getInitialURL().then(handleIncomingUrl).catch(() => null);
+    void Linking.getInitialURL()
+      .then(handleIncomingUrl)
+      .catch(() => null);
     const subscription = Linking.addEventListener("url", (event) => handleIncomingUrl(event.url));
     return () => subscription.remove();
   }, [router]);

@@ -62,7 +62,8 @@ export function classifyAssignmentStatus<T extends StudentWork>(
     status === "RESUBMISSION_REQUIRED"
   )
     return "RETURNED";
-  if (status === "GRADED" || status === "REVIEWED" || latest?.grade) return "REVIEWED";
+  if (status === "GRADED" || status === "EVALUATED" || status === "REVIEWED" || latest?.grade)
+    return "REVIEWED";
   if (
     status === "SUBMITTED" ||
     status === "SUBMITTED_LATE" ||

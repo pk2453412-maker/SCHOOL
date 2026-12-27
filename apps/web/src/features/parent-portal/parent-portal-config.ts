@@ -237,6 +237,34 @@ export function resolveParentPageTitle(pathname: string): string {
 export const PARENT_HINDI_LABELS: Readonly<Record<string, string>> = {
   "Parent Portal": "अभिभावक पोर्टल",
   Dashboard: "डैशबोर्ड",
+  Overview: "अवलोकन",
+  Class: "कक्षा",
+  "Roll No.": "अनुक्रमांक",
+  "In session": "कक्षा जारी है",
+  "Next Class": "अगली कक्षा",
+  "Classes finished for today": "आज की कक्षाएँ समाप्त हुईं",
+  "Today's Schedule": "आज की समय-सारिणी",
+  "No classes today": "आज कोई कक्षा नहीं है",
+  "View timetable": "समय-सारिणी देखें",
+  "View all": "सभी देखें",
+  "No pending homework": "कोई गृहकार्य लंबित नहीं है",
+  "No matching pages": "कोई पृष्ठ नहीं मिला",
+  "Search portal": "पोर्टल में खोजें",
+  "Unavailable": "उपलब्ध नहीं",
+  "Half day": "आधा दिन",
+  "Holiday": "अवकाश",
+  Weekend: "सप्ताहांत",
+  Assignments: "असाइनमेंट",
+  "Due today": "आज जमा करें",
+  Overdue: "समय सीमा समाप्त",
+  Returned: "सुधार हेतु वापस",
+  Draft: "प्रारूप",
+  Pending: "लंबित",
+  Homework: "गृहकार्य",
+  "Fees due": "बकाया शुल्क",
+  "View attendance": "उपस्थिति देखें",
+  "View results": "परिणाम देखें",
+  "No access for this child": "इस बच्चे के लिए अनुमति नहीं है",
   Workspace: "कार्यक्षेत्र",
   Academics: "शिक्षा",
   "School Services": "विद्यालय सेवाएँ",
@@ -332,10 +360,11 @@ export function formatParentMoney(minor: number | bigint, currency = "INR"): str
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: Number(minor) % 100 ? 2 : 0,
+      maximumFractionDigits: 2,
     }).format(Number(minor) / 100);
   } catch {
-    return `${currency} ${(Number(minor) / 100).toFixed(0)}`;
+    return `${currency} ${(Number(minor) / 100).toFixed(2)}`;
   }
 }
 

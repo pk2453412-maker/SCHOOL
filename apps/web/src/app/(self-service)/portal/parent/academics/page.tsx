@@ -1,47 +1,38 @@
-import { ParentResultsPanel } from "@/features/self-service/ParentResultsPanel";
-import { ParentHomeworkPanel } from "@/features/self-service/ParentHomeworkPanel";
-import { ParentLearningPanel } from "@/features/self-service/ParentLearningPanel";
-import { getSelfServiceHome } from "@/server/workspace/self-service.service";
+"use client";
 
-export const dynamic = "force-dynamic";
+import { useState } from "react";
+import { useParentContext } from "@/features/parent-portal/ParentContextProvider";
+import { useParentT } from "@/features/parent-portal/ParentPrimitives";
+import { ParentExaminationsView } from "@/features/parent-portal/views/ParentExaminationsView";
+import { ParentSubjectsView } from "@/features/parent-portal/views/ParentSubjectsView";
+import { ParentLearningView } from "@/features/parent-portal/views/ParentLearningView";
+import { ParentHomeworkView } from "@/features/parent-portal/views/ParentHomeworkView";
+import { ParentTimetableView } from "@/features/parent-portal/views/ParentTimetableView";
 
-export default async function ParentAcademicsPage() {
-  const data = await getSelfServiceHome();
+const sections = [
+  ["Subjects", ParentSubjectsView],
+  ["Homework", ParentHomeworkView],
+  ["Learning Resources", ParentLearningView],
+  ["Examinations & Results", ParentExaminationsView],
+  ["Timetable", ParentTimetableView],
+] as const;
+
+export default function ParentAcademicsPage() {
+  const { activeChild } = useParentContext();
+  const { t } = useParentT();
+  const [index, select] = useState(0);
+  if (!activeChild?.permissions.academics) return null;
+  const View = sections[index]?.[1] ?? ParentSubjectsView;
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Children’s academics</h1>
-        <p className="text-muted-foreground text-sm">
-          Homework and published examination results for children linked to your verified account.
-        </p>
-      </header>
-      <ParentResultsPanel
-        students={data.identities.children
-          .filter((child) => child.can_access_academics)
-          .map((child) => ({
-            id: child.id,
-            name: child.name,
-            admissionNumber: child.admission_number,
-          }))}
-      />
-      <ParentHomeworkPanel
-        students={data.identities.children
-          .filter((child) => child.can_access_academics)
-          .map((child) => ({
-            id: child.id,
-            name: child.name,
-            admissionNumber: child.admission_number,
-          }))}
-      />
-      <ParentLearningPanel
-        students={data.identities.children
-          .filter((child) => child.can_access_academics)
-          .map((child) => ({
-            id: child.id,
-            name: child.name,
-            admissionNumber: child.admission_number,
-          }))}
-      />
-    </main>
+    <div className="space-y-4">
+      <div className="parent-academic-tabs" role="group" aria-label={t("Academics")}>
+        {sections.map(([name], i) => (
+          <button key={name} type="button" aria-pressed={i === index} onClick={() => select(i)}>
+            {t(name)}
+          </button>
+        ))}
+      </div>
+      <View key={activeChild.id} />
+    </div>
   );
 }

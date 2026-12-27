@@ -20,6 +20,9 @@ export default defineConfig({
     setupFiles: [path.resolve(__dirname, "tests/vitest.setup.ts")],
     include: [
       "tests/mobile-parent-workflows.test.tsx",
+      "src/features/workspace/parent-child-query-cache.test.ts",
+      "tests/mobile-offline-sync.test.ts",
+      "src/features/workspace/parent-result-summary.test.ts",
       "tests/mobile-phase5-permissions.test.ts",
       "tests/mobile-phase5-cross-role.test.ts",
     ],

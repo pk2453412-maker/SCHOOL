@@ -37,7 +37,7 @@ export function ParentContextProvider({
   const childrenList = useMemo(() => initialContext?.children ?? [], [initialContext?.children]);
   const storageKey = `${STORAGE_KEY_PREFIX}:${schoolId}`;
 
-  const [selectedId, setSelectedId] = useState<string | null>(() => childrenList[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Restore saved child ONLY if strictly present in the verified authorized children list.
   useEffect(() => {
@@ -54,7 +54,13 @@ export function ParentContextProvider({
     } catch {
       // ignore storage errors
     }
-    void Promise.resolve().then(() => setSelectedId(childrenList[0]?.id ?? null));
+    void Promise.resolve().then(() =>
+      setSelectedId((previous) =>
+        childrenList.some((child) => child.id === previous)
+          ? previous
+          : (childrenList[0]?.id ?? null),
+      ),
+    );
   }, [childrenList, storageKey]);
 
   const setActiveChildId = useCallback(
@@ -62,7 +68,9 @@ export function ParentContextProvider({
       if (!childrenList.some((c) => c.id === studentId)) return;
       if (studentId === selectedId) return;
       // Clear cached child-scoped queries immediately so stale data never flashes.
-      queryClient.removeQueries({ predicate: (q) => String(q.queryKey[0] ?? "").startsWith("parent") });
+      queryClient.removeQueries({
+        predicate: (q) => String(q.queryKey[0] ?? "").startsWith("parent"),
+      });
       setSelectedId(studentId);
       try {
         window.localStorage.setItem(storageKey, studentId);
@@ -88,6 +96,10 @@ export function ParentContextProvider({
     }),
     [initialContext, childrenList, activeChild, setActiveChildId],
   );
+
+  if (childrenList.length > 1 && selectedId === null) {
+    return <div className="parent-theme bg-background min-h-32" aria-busy="true" />;
+  }
 
   return <ParentContext.Provider value={value}>{children}</ParentContext.Provider>;
 }

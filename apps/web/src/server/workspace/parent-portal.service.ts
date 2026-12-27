@@ -10,6 +10,13 @@ import { writeAuditEvent } from "@arclivo/database/audit";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import { calculateDueAt, canRenewLoan } from "@arclivo/library";
+import { isStudentInAssignmentAudience, studentAssignmentDeadline } from "@arclivo/lms/assignments";
+import {
+  classifyAssignmentStatus,
+  isPendingWork,
+  studentSchoolDate,
+  studentScore,
+} from "@arclivo/portal-core";
 import { calculateSyllabusCompletion } from "@arclivo/lms";
 import { getStorageRoot, resolveSafeStoragePath } from "@arclivo/storage";
 import { resolveEffectiveAttendancePolicyInTx } from "@/server/attendance/attendance-auth";
@@ -75,6 +82,8 @@ export interface LinkedGuardianPortalContext {
     name: string;
     status: string;
     isCurrent: boolean;
+    startMonth?: string;
+    endMonth?: string;
   }>;
 }
 
@@ -202,7 +211,14 @@ export async function runLinkedGuardianPortalTx<T>(
         tx.academicSession.findMany({
           where: { schoolId },
           orderBy: [{ isCurrent: "desc" }, { startDate: "desc" }],
-          select: { id: true, name: true, status: true, isCurrent: true },
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            isCurrent: true,
+            startDate: true,
+            endDate: true,
+          },
           take: 12,
         }),
       ]);
@@ -219,6 +235,17 @@ export async function runLinkedGuardianPortalTx<T>(
         enrollments.find((e) => e.status === "ACTIVE") ??
         enrollments[0] ??
         null;
+
+      if (
+        options.academicSessionId &&
+        chosenEnrollment?.academicSessionId !== options.academicSessionId
+      ) {
+        throw new WorkspaceError(
+          "This child was not enrolled in that session.",
+          404,
+          "SESSION_NOT_FOUND",
+        );
+      }
 
       let academicClassId: string | null = null;
       let classSectionId: string | null = null;
@@ -290,7 +317,13 @@ export async function runLinkedGuardianPortalTx<T>(
               classSectionId,
             }
           : null,
-        availableSessions: sessions,
+        availableSessions: sessions
+          .filter((session) => enrollments.some((e) => e.academicSessionId === session.id))
+          .map(({ startDate, endDate, ...session }) => ({
+            ...session,
+            startMonth: startDate?.toISOString().slice(0, 7),
+            endMonth: endDate?.toISOString().slice(0, 7),
+          })),
       });
     },
   );
@@ -325,7 +358,9 @@ export async function getVerifiedGuardianChildProfile(
           })
         : null;
 
-    const teacherRow = classTeacher?.classTeacherEmployee ?? assignedClassTeacher?.employee ?? null;
+    const teacherRow = ctx.relationship.canAccessAcademics
+      ? (classTeacher?.classTeacherEmployee ?? assignedClassTeacher?.employee ?? null)
+      : null;
 
     return {
       student: {
@@ -369,6 +404,31 @@ export async function getVerifiedGuardianChildProfile(
   });
 }
 
+const assignmentAudience = {
+  select: { audienceType: true, targetId: true, studentIdsJson: true, extendedDueAt: true },
+} as const;
+
+function guardianAssignmentScope(ctx: LinkedGuardianPortalContext): Prisma.AssignmentWhereInput {
+  const enrollment = ctx.enrollment;
+  if (!enrollment?.academicClassId) return { id: { in: [] } };
+  const scope = {
+    branchId: enrollment.branchId,
+    academicSessionId: enrollment.academicSessionId,
+    academicClassId: enrollment.academicClassId,
+  };
+  return {
+    schoolId: ctx.schoolId,
+    ...scope,
+    status: "PUBLISHED",
+    OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }],
+    classroom: {
+      ...scope,
+      isActive: true,
+      OR: [{ classSectionId: null }, { classSectionId: enrollment.classSectionId }],
+    },
+  };
+}
+
 export async function readVerifiedGuardianAsset(
   kind: "PHOTO" | "SCHOOL_LOGO" | "ASSIGNMENT_FILE",
   studentId: string,
@@ -388,25 +448,27 @@ export async function readVerifiedGuardianAsset(
           "FORBIDDEN",
         );
       }
+      const studentSubmission = {
+        studentId: ctx.student.id,
+        assignment: guardianAssignmentScope(ctx),
+      };
       const [att, subAtt, fbAtt] = await Promise.all([
         tx.assignmentAttachment.findFirst({
           where: {
             schoolId: ctx.schoolId,
             fileAssetId,
-            assignment: {
-              status: { in: ["PUBLISHED", "CLOSED"] },
-              ...(ctx.enrollment?.academicClassId
-                ? { academicClassId: ctx.enrollment.academicClassId }
-                : {}),
-            },
+            assignment: guardianAssignmentScope(ctx),
           },
-          select: { fileAssetId: true },
+          select: {
+            fileAssetId: true,
+            assignment: { select: { classroomId: true, audiences: assignmentAudience } },
+          },
         }),
         tx.submissionAttachment.findFirst({
           where: {
             schoolId: ctx.schoolId,
             fileAssetId,
-            submission: { studentId: ctx.student.id },
+            submission: studentSubmission,
           },
           select: { fileAssetId: true },
         }),
@@ -415,12 +477,15 @@ export async function readVerifiedGuardianAsset(
             schoolId: ctx.schoolId,
             fileAssetId,
             isPublished: true,
-            submission: { studentId: ctx.student.id },
+            submission: studentSubmission,
           },
           select: { fileAssetId: true },
         }),
       ]);
-      targetAssetId = att?.fileAssetId ?? subAtt?.fileAssetId ?? fbAtt?.fileAssetId ?? null;
+      targetAssetId =
+        att && isStudentInAssignmentAudience({ ...att.assignment, studentId: ctx.student.id })
+          ? att.fileAssetId
+          : (subAtt?.fileAssetId ?? fbAtt?.fileAssetId ?? null);
     }
 
     if (!targetAssetId) {
@@ -450,12 +515,13 @@ export async function getVerifiedGuardianChildTimetable(
     async (tx, ctx) => {
       const clock = getLocalClockInTimezone(ctx.school.defaultTimezone);
       const effectiveDateIso =
-        dateIsoParam && /^\d{4}-\d{2}-\d{2}$/.test(dateIsoParam) ? dateIsoParam : clock.dateIso;
+        dateIsoParam && z.iso.date().safeParse(dateIsoParam).success ? dateIsoParam : clock.dateIso;
 
       if (!ctx.enrollment?.academicClassId) {
         return {
           dateIso: effectiveDateIso,
           todayDate: clock.dateIso,
+          currentMinutes: clock.minutesOfDay,
           className: ctx.enrollment?.className ?? null,
           sectionName: ctx.enrollment?.sectionName ?? null,
           slots: [],
@@ -463,7 +529,7 @@ export async function getVerifiedGuardianChildTimetable(
         };
       }
 
-      const { targetDate, weekStart, weekEnd } = getIsoWeekRange(effectiveDateIso);
+      const { weekStart, weekEnd } = getIsoWeekRange(effectiveDateIso);
       const publishedTimetables = await tx.timetable.findMany({
         where: {
           schoolId: ctx.schoolId,
@@ -476,16 +542,14 @@ export async function getVerifiedGuardianChildTimetable(
         select: { id: true, publishedVersionId: true, effectiveFrom: true, effectiveTo: true },
         orderBy: { effectiveFrom: "desc" },
       });
-      const activeVersionIds = publishedTimetables
-        .filter((t) => targetDate >= t.effectiveFrom && targetDate <= t.effectiveTo)
-        .map((t) => t.publishedVersionId)
-        .filter((id): id is string => Boolean(id));
-      const versionIds =
-        activeVersionIds.length > 0
-          ? activeVersionIds
-          : publishedTimetables
-              .map((t) => t.publishedVersionId)
-              .filter((id): id is string => Boolean(id));
+      const versions = new Map(
+        publishedTimetables.flatMap((t) =>
+          t.publishedVersionId && t.effectiveFrom <= weekEnd && t.effectiveTo >= weekStart
+            ? [[t.publishedVersionId, t] as const]
+            : [],
+        ),
+      );
+      const versionIds = [...versions.keys()];
 
       const [entries, overrides, holidays, periodSlots, workingDays] = await Promise.all([
         versionIds.length > 0
@@ -496,7 +560,7 @@ export async function getVerifiedGuardianChildTimetable(
                 academicClassId: ctx.enrollment.academicClassId,
                 ...(ctx.enrollment.classSectionId
                   ? { OR: [{ sectionId: ctx.enrollment.classSectionId }, { sectionId: null }] }
-                  : {}),
+                  : { sectionId: null }),
               },
               include: {
                 subject: { select: { id: true, name: true, code: true, colorHex: true } },
@@ -562,15 +626,16 @@ export async function getVerifiedGuardianChildTimetable(
         dt.setUTCDate(weekStart.getUTCDate() + offset);
         const iso = dt.toISOString().slice(0, 10);
         const dow = dt.getUTCDay();
-        const holiday = holidays.find(
-          (h) =>
-            !h.isWorkingOverride &&
-            iso >= h.startDate.toISOString().slice(0, 10) &&
-            iso <= h.endDate.toISOString().slice(0, 10),
-        );
-        const explicitWorking = workingDayMap.get(dow);
-        const isWeekend = explicitWorking !== undefined ? !explicitWorking : dow === 0;
-        const dayEntries = entries.filter((e) => e.weekday === dow);
+        const applicable = holidays.filter((h) => dt >= h.startDate && dt <= h.endDate);
+        const workingOverride = applicable.some((h) => h.isWorkingOverride);
+        const holiday = workingOverride ? undefined : applicable[0];
+        const isWeekend = !workingOverride && !(workingDayMap.get(dow) ?? dow !== 0);
+        const dayEntries = entries.filter((e) => {
+          const version = versions.get(e.versionId);
+          return (
+            e.weekday === dow && version && dt >= version.effectiveFrom && dt <= version.effectiveTo
+          );
+        });
         const slots = dayEntries.map((entry) => {
           const ov = overrides.find(
             (o) => o.baseEntryId === entry.id && o.overrideDate.toISOString().slice(0, 10) === iso,
@@ -641,6 +706,7 @@ export async function getVerifiedGuardianChildTimetable(
       return {
         dateIso: effectiveDateIso,
         todayDate: clock.dateIso,
+        currentMinutes: clock.minutesOfDay,
         className: ctx.enrollment.className,
         sectionName: ctx.enrollment.sectionName,
         isHoliday: activeDay?.isHoliday ?? false,
@@ -690,7 +756,7 @@ export async function getVerifiedGuardianAcademicsOverview(
             status: "ACTIVE",
             ...(ctx.enrollment?.classSectionId
               ? { OR: [{ sectionId: ctx.enrollment.classSectionId }, { sectionId: null }] }
-              : {}),
+              : { sectionId: null }),
           },
           include: {
             subject: { select: { id: true, name: true, code: true } },
@@ -709,7 +775,10 @@ export async function getVerifiedGuardianAcademicsOverview(
               where: { isActive: true },
               include: {
                 chapters: {
-                  include: { topics: { select: { id: true } }, progressRecords: true },
+                  include: {
+                    topics: { select: { id: true } },
+                    progressRecords: { orderBy: { updatedAt: "desc" } },
+                  },
                 },
               },
               take: 1,
@@ -717,13 +786,8 @@ export async function getVerifiedGuardianAcademicsOverview(
           },
         }),
         tx.assignment.findMany({
-          where: {
-            schoolId: ctx.schoolId,
-            academicSessionId: sessionId,
-            academicClassId: classId,
-            status: { in: ["PUBLISHED", "CLOSED"] },
-          },
-          select: { id: true, subjectId: true, dueAt: true },
+          where: guardianAssignmentScope(ctx),
+          select: { id: true, dueAt: true, classroomId: true, audiences: assignmentAudience },
         }),
         tx.assignmentSubmission.findMany({
           where: {
@@ -732,7 +796,7 @@ export async function getVerifiedGuardianAcademicsOverview(
           },
           include: {
             grade: {
-              select: { gradeStatus: true, obtainedMarks: true, isFeedbackPublished: true },
+              select: { gradeStatus: true },
             },
           },
         }),
@@ -742,6 +806,7 @@ export async function getVerifiedGuardianAcademicsOverview(
             studentId: ctx.student.id,
             academicSessionId: sessionId,
             isPublished: true,
+            status: { not: "WITHHELD" },
             resultVersion: { isPublished: true },
           },
           include: {
@@ -750,13 +815,14 @@ export async function getVerifiedGuardianAcademicsOverview(
               include: { subject: { select: { id: true, name: true } } },
             },
           },
-          orderBy: { examination: { startDate: "asc" } },
+          orderBy: { examination: { startDate: "desc" } },
           take: 12,
         }),
         tx.studentAssessmentRemark.findMany({
           where: {
             schoolId: ctx.schoolId,
             studentId: ctx.student.id,
+            examination: { academicSessionId: sessionId },
             status: { in: ["APPROVED", "PUBLISHED"] },
           },
           orderBy: { updatedAt: "desc" },
@@ -765,18 +831,30 @@ export async function getVerifiedGuardianAcademicsOverview(
       ]);
 
       const subMap = new Map(submissions.map((s) => [s.assignmentId, s]));
-      const now = new Date();
+      const today = studentSchoolDate(new Date(), ctx.school.defaultTimezone);
       let submitted = 0;
       let reviewed = 0;
       let overdue = 0;
+      let total = 0;
       for (const a of assignments) {
+        if (!isStudentInAssignmentAudience({ ...a, studentId: ctx.student.id })) continue;
+        total++;
         const sub = subMap.get(a.id);
-        if (sub && sub.status !== "DRAFT") {
-          submitted += 1;
-          if (sub.status === "GRADED" || sub.grade?.isFeedbackPublished) reviewed += 1;
-        } else if (a.dueAt < now) {
-          overdue += 1;
-        }
+        const dueAt = studentAssignmentDeadline(a, ctx.student.id);
+        const state = classifyAssignmentStatus(
+          {
+            dueAt,
+            submissions: sub
+              ? [{ status: sub.status, grade: sub.grade?.gradeStatus === "PUBLISHED" }]
+              : [],
+          },
+          today,
+          ctx.school.defaultTimezone,
+        );
+        if (state === "SUBMITTED" || state === "REVIEWED") submitted++;
+        if (state === "REVIEWED") reviewed++;
+        if (isPendingWork(state) && studentSchoolDate(dueAt, ctx.school.defaultTimezone) < today)
+          overdue++;
       }
 
       const subjectMap = new Map<
@@ -807,9 +885,12 @@ export async function getVerifiedGuardianAcademicsOverview(
       for (const syl of syllabuses) {
         const version = syl.versions[0];
         if (!version || version.chapters.length === 0) continue;
+        const teachers = new Set(
+          teacherAssigns.filter((ta) => ta.subjectId === syl.subjectId).map((ta) => ta.employee.id),
+        );
         const pct = calculateSyllabusCompletion(
           version.chapters.map((c) => {
-            const prog = c.progressRecords[0];
+            const prog = c.progressRecords.find((record) => teachers.has(record.teacherEmpId));
             return {
               chapterId: c.id,
               weightPoints: c.weightBps,
@@ -824,17 +905,22 @@ export async function getVerifiedGuardianAcademicsOverview(
           item.syllabusCompletionPercent = pct.completionPercentage;
         }
       }
-      const latestExam = publishedResults[publishedResults.length - 1];
+      const latestExam = publishedResults[0];
       if (latestExam) {
         for (const sr of latestExam.subjectResults) {
-          const pctValue =
-            Number(sr.maxMarks) > 0
-              ? Math.round((Number(sr.obtainedMarks) / Number(sr.maxMarks)) * 1000) / 10
-              : null;
+          const { percentage: pctValue, grade } = studentScore({
+            id: sr.id,
+            status: sr.status,
+            isMissingAssessment: sr.isMissingAssessment,
+            obtainedMarks: Number(sr.obtainedMarks),
+            maxMarks: Number(sr.maxMarks),
+            grade: sr.grade,
+            percentage: Number(sr.percentage),
+          });
           const item = subjectMap.get(sr.subjectId);
           if (item) {
             item.latestPercentage = pctValue;
-            item.latestGrade = sr.grade;
+            item.latestGrade = grade;
           } else {
             subjectMap.set(sr.subjectId, {
               id: sr.subjectId,
@@ -843,7 +929,7 @@ export async function getVerifiedGuardianAcademicsOverview(
               teacherName: null,
               syllabusCompletionPercent: null,
               latestPercentage: pctValue,
-              latestGrade: sr.grade,
+              latestGrade: grade,
             });
           }
         }
@@ -855,25 +941,33 @@ export async function getVerifiedGuardianAcademicsOverview(
         availableSessions: ctx.availableSessions,
         subjects: Array.from(subjectMap.values()),
         assignmentStats: {
-          total: assignments.length,
+          total,
           submitted,
           reviewed,
           overdue,
         },
-        recentRemarks: publishedRemarks.map((r) => ({
-          id: r.id,
-          role: r.remarkRole,
-          text: r.remarkText,
-        })),
-        publishedResultsTrend: publishedResults.map((r) => ({
-          examinationId: r.examinationId,
-          examinationName: r.examination.name,
-          percentage: Number(r.percentage),
-          overallGrade: r.overallGrade,
-          obtainedMarksTotal: Number(r.obtainedMarksTotal),
-          maxMarksTotal: Number(r.maxMarksTotal),
-          startDate: r.examination.startDate.toISOString().slice(0, 10),
-        })),
+        recentRemarks: publishedRemarks
+          .filter((r) =>
+            publishedResults.some((result) => result.examinationId === r.examinationId),
+          )
+          .map((r) => ({
+            id: r.id,
+            role: r.remarkRole,
+            text: r.remarkText,
+          })),
+        publishedResultsTrend: publishedResults
+          .slice()
+          .reverse()
+          .map((r) => ({
+            examinationId: r.examinationId,
+            examinationName: r.examination.name,
+            status: r.status,
+            percentage: Number(r.percentage),
+            overallGrade: r.overallGrade,
+            obtainedMarksTotal: Number(r.obtainedMarksTotal),
+            maxMarksTotal: Number(r.maxMarksTotal),
+            startDate: r.examination.startDate.toISOString().slice(0, 10),
+          })),
       };
     },
   );
@@ -886,13 +980,10 @@ export async function getVerifiedGuardianHomeworkDetail(studentId: string, assig
       const assignment = await tx.assignment.findFirst({
         where: {
           id: z.string().uuid().parse(assignmentId),
-          schoolId: ctx.schoolId,
-          status: { in: ["PUBLISHED", "CLOSED"] },
-          ...(ctx.enrollment?.academicClassId
-            ? { academicClassId: ctx.enrollment.academicClassId }
-            : {}),
+          ...guardianAssignmentScope(ctx),
         },
         include: {
+          audiences: assignmentAudience,
           subject: { select: { id: true, name: true, code: true } },
           createdByEmployee: { select: { id: true, displayName: true } },
           attachments: {
@@ -904,7 +995,10 @@ export async function getVerifiedGuardianHomeworkDetail(studentId: string, assig
           },
         },
       });
-      if (!assignment) {
+      if (
+        !assignment ||
+        !isStudentInAssignmentAudience({ ...assignment, studentId: ctx.student.id })
+      ) {
         throw new WorkspaceError("Homework assignment not found.", 404, "ASSIGNMENT_NOT_FOUND");
       }
 
@@ -929,7 +1023,7 @@ export async function getVerifiedGuardianHomeworkDetail(studentId: string, assig
         },
       });
 
-      const isPublishedGrade = Boolean(submission?.grade?.isFeedbackPublished);
+      const isPublishedGrade = submission?.grade?.gradeStatus === "PUBLISHED";
       return {
         id: assignment.id,
         title: assignment.title,
@@ -938,7 +1032,8 @@ export async function getVerifiedGuardianHomeworkDetail(studentId: string, assig
         submissionMode: assignment.submissionMode,
         maxMarks: assignment.maxMarks ? Number(assignment.maxMarks) : null,
         assignedDate: assignment.assignedDate.toISOString().slice(0, 10),
-        dueAt: assignment.dueAt.toISOString(),
+        dueAt: studentAssignmentDeadline(assignment, ctx.student.id).toISOString(),
+        schoolTimezone: ctx.school.defaultTimezone,
         allowLateSubmission: assignment.allowLateSubmission,
         subject: assignment.subject,
         teacherName: assignment.createdByEmployee?.displayName ?? null,
@@ -1028,7 +1123,7 @@ export async function getVerifiedGuardianExaminationsOverview(
                       { classSectionId: null },
                     ],
                   }
-                : {}),
+                : { classSectionId: null }),
             },
             include: {
               subject: { select: { id: true, name: true, code: true } },
@@ -1037,11 +1132,18 @@ export async function getVerifiedGuardianExaminationsOverview(
             orderBy: [{ examDate: "asc" }, { startMinute: "asc" }],
           },
           admitCards: {
-            where: { studentId: ctx.student.id, revokedAt: null },
+            where: { studentId: ctx.student.id, revokedAt: null, storageKey: { not: null } },
+            orderBy: { issuedAt: "desc" },
             take: 1,
           },
           studentResults: {
-            where: { studentId: ctx.student.id, isPublished: true },
+            where: {
+              studentId: ctx.student.id,
+              isPublished: true,
+              status: { not: "WITHHELD" },
+              resultVersion: { isPublished: true },
+            },
+            orderBy: { createdAt: "desc" },
             include: {
               subjectResults: {
                 include: { subject: { select: { id: true, name: true, code: true } } },
@@ -1060,16 +1162,17 @@ export async function getVerifiedGuardianExaminationsOverview(
           studentId: ctx.student.id,
           academicSessionId: sessionId,
           isSuperseded: false,
+          storageKey: { not: null },
           resultVersion: { isPublished: true },
         },
         select: {
           id: true,
-          examinationId: true,
+          studentResultId: true,
           reportCardNumber: true,
           issuedAt: true,
         },
       });
-      const rcByExam = new Map(reportCards.map((rc) => [rc.examinationId, rc]));
+      const rcByResult = new Map(reportCards.map((rc) => [rc.studentResultId, rc]));
 
       return {
         academicSessionId: sessionId,
@@ -1077,7 +1180,7 @@ export async function getVerifiedGuardianExaminationsOverview(
         examinations: exams.map((exam) => {
           const admitCard = exam.admitCards[0] ?? null;
           const result = exam.studentResults[0] ?? null;
-          const reportCard = rcByExam.get(exam.id) ?? null;
+          const reportCard = result ? (rcByResult.get(result.id) ?? null) : null;
           return {
             id: exam.id,
             name: exam.name,
@@ -1110,11 +1213,14 @@ export async function getVerifiedGuardianExaminationsOverview(
               : null,
             publishedResult: result
               ? {
+                  status: result.status,
                   obtainedMarksTotal: Number(result.obtainedMarksTotal),
                   maxMarksTotal: Number(result.maxMarksTotal),
                   percentage: Number(result.percentage),
                   overallGrade: result.overallGrade,
                   subjectResults: result.subjectResults.map((sr) => ({
+                    status: sr.status,
+                    isMissingAssessment: sr.isMissingAssessment,
                     subjectId: sr.subjectId,
                     subjectName: sr.subject.name,
                     obtainedMarks: Number(sr.obtainedMarks),
@@ -1232,196 +1338,201 @@ export async function getVerifiedGuardianFeeStructure(
 }
 
 export async function getVerifiedGuardianTeachersAndThreads(studentId?: string | null) {
-  return runLinkedGuardianPortalTx({ studentId }, async (tx, ctx) => {
-    const classId = ctx.enrollment?.academicClassId;
-    const sessionId = ctx.enrollment?.academicSessionId;
-    const [subjectTeachers, classSection, classTeacherAssignments, conversations] =
-      await Promise.all([
-        classId && sessionId
-          ? tx.teacherAcademicAssignment.findMany({
-              where: {
-                schoolId: ctx.schoolId,
-                academicSessionId: sessionId,
-                academicClassId: classId,
-                status: "ACTIVE",
-                ...(ctx.enrollment?.classSectionId
-                  ? { OR: [{ sectionId: ctx.enrollment.classSectionId }, { sectionId: null }] }
-                  : {}),
-              },
-              include: {
-                subject: { select: { name: true, code: true } },
-                employee: { select: { id: true, displayName: true, officialEmail: true } },
-              },
-            })
-          : Promise.resolve([]),
-        ctx.enrollment?.classSectionId
-          ? tx.classSection.findFirst({
-              where: { id: ctx.enrollment.classSectionId, schoolId: ctx.schoolId },
-              include: {
-                classTeacherEmployee: {
-                  select: { id: true, displayName: true, officialEmail: true },
+  return runLinkedGuardianPortalTx(
+    { studentId, requirePermission: "academics" },
+    async (tx, ctx) => {
+      const classId = ctx.enrollment?.academicClassId;
+      const sessionId = ctx.enrollment?.academicSessionId;
+      const [subjectTeachers, classSection, classTeacherAssignments, conversations] =
+        await Promise.all([
+          classId && sessionId
+            ? tx.teacherAcademicAssignment.findMany({
+                where: {
+                  schoolId: ctx.schoolId,
+                  academicSessionId: sessionId,
+                  academicClassId: classId,
+                  status: "ACTIVE",
+                  OR: [{ sectionId: ctx.enrollment?.classSectionId ?? null }, { sectionId: null }],
+                },
+                include: {
+                  subject: { select: { name: true, code: true } },
+                  employee: { select: { id: true, displayName: true, officialEmail: true } },
+                },
+              })
+            : Promise.resolve([]),
+          ctx.enrollment?.classSectionId
+            ? tx.classSection.findFirst({
+                where: { id: ctx.enrollment.classSectionId, schoolId: ctx.schoolId },
+                include: {
+                  classTeacherEmployee: {
+                    select: { id: true, displayName: true, officialEmail: true },
+                  },
+                },
+              })
+            : Promise.resolve(null),
+          ctx.enrollment?.classSectionId && sessionId
+            ? tx.classTeacherAssignment.findMany({
+                where: {
+                  schoolId: ctx.schoolId,
+                  sectionId: ctx.enrollment.classSectionId,
+                  academicSessionId: sessionId,
+                  isActive: true,
+                },
+                include: {
+                  employee: { select: { id: true, displayName: true, officialEmail: true } },
+                },
+              })
+            : Promise.resolve([]),
+          tx.communicationConversation.findMany({
+            where: {
+              schoolId: ctx.schoolId,
+              linkedStudentId: ctx.student.id,
+              participants: {
+                some: {
+                  schoolId: ctx.schoolId,
+                  OR: [{ participantId: ctx.actorId }, { participantId: ctx.guardian.id }],
                 },
               },
-            })
-          : Promise.resolve(null),
-        ctx.enrollment?.classSectionId && sessionId
-          ? tx.classTeacherAssignment.findMany({
-              where: {
-                schoolId: ctx.schoolId,
-                sectionId: ctx.enrollment.classSectionId,
-                academicSessionId: sessionId,
-                isActive: true,
-              },
-              include: {
-                employee: { select: { id: true, displayName: true, officialEmail: true } },
-              },
-            })
-          : Promise.resolve([]),
-        tx.communicationConversation.findMany({
-          where: {
-            schoolId: ctx.schoolId,
-            linkedStudentId: ctx.student.id,
-            participants: {
-              some: {
-                schoolId: ctx.schoolId,
-                OR: [{ participantId: ctx.actorId }, { participantId: ctx.guardian.id }],
-              },
             },
-          },
-          include: {
-            assignments: {
-              include: {
-                assignedEmployee: { select: { id: true, displayName: true } },
+            include: {
+              assignments: {
+                include: {
+                  assignedEmployee: { select: { id: true, displayName: true } },
+                },
+                orderBy: { assignedAt: "desc" },
+                take: 1,
               },
-              orderBy: { assignedAt: "desc" },
-              take: 1,
+              inboundMessages: { orderBy: { receivedAt: "desc" }, take: 1 },
+              outboundMessages: { orderBy: { createdAt: "desc" }, take: 1 },
             },
-            inboundMessages: { orderBy: { receivedAt: "desc" }, take: 1 },
-            outboundMessages: { orderBy: { createdAt: "desc" }, take: 1 },
-          },
-          orderBy: { lastMessageAt: "desc" },
-          take: 40,
-        }),
-      ]);
+            orderBy: { lastMessageAt: "desc" },
+            take: 40,
+          }),
+        ]);
 
-    const directoryMap = new Map<
-      string,
-      {
-        employeeId: string;
-        name: string;
-        roleLabel: string;
-        subjects: string[];
-        officialEmail: string | null;
-      }
-    >();
+      const directoryMap = new Map<
+        string,
+        {
+          employeeId: string;
+          name: string;
+          roleLabel: string;
+          subjects: string[];
+          officialEmail: string | null;
+        }
+      >();
 
-    const ctEmp =
-      classSection?.classTeacherEmployee ?? classTeacherAssignments[0]?.employee ?? null;
-    if (ctEmp) {
-      directoryMap.set(ctEmp.id, {
-        employeeId: ctEmp.id,
-        name: ctEmp.displayName,
-        roleLabel: "Class Teacher",
-        subjects: [],
-        officialEmail: ctEmp.officialEmail,
-      });
-    }
-
-    for (const st of subjectTeachers) {
-      const existing = directoryMap.get(st.employee.id);
-      if (existing) {
-        if (!existing.subjects.includes(st.subject.name)) existing.subjects.push(st.subject.name);
-      } else {
-        directoryMap.set(st.employee.id, {
-          employeeId: st.employee.id,
-          name: st.employee.displayName,
-          roleLabel: "Subject Teacher",
-          subjects: [st.subject.name],
-          officialEmail: st.employee.officialEmail,
+      const ctEmp =
+        classSection?.classTeacherEmployee ?? classTeacherAssignments[0]?.employee ?? null;
+      if (ctEmp) {
+        directoryMap.set(ctEmp.id, {
+          employeeId: ctEmp.id,
+          name: ctEmp.displayName,
+          roleLabel: "Class Teacher",
+          subjects: [],
+          officialEmail: ctEmp.officialEmail,
         });
       }
-    }
 
-    return {
-      studentId: ctx.student.id,
-      teachers: Array.from(directoryMap.values()),
-      threads: conversations.map((c) => {
-        const lastIn = c.inboundMessages[0];
-        const lastOut = c.outboundMessages[0];
-        const lastText =
-          lastIn && lastOut
-            ? lastIn.receivedAt >= lastOut.createdAt
-              ? lastIn.bodyText
-              : lastOut.bodyText
-            : (lastIn?.bodyText ?? lastOut?.bodyText ?? "");
-        return {
-          id: c.id,
-          subject: c.subject,
-          status: c.status,
-          teacherName: c.assignments[0]?.assignedEmployee?.displayName ?? "School Staff",
-          teacherEmployeeId: c.assignments[0]?.assignedEmployeeId ?? null,
-          lastMessagePreview: lastText.slice(0, 140),
-          lastMessageAt: c.lastMessageAt.toISOString(),
-          unreadCount: c.unreadCount,
-        };
-      }),
-    };
-  });
+      for (const st of subjectTeachers) {
+        const existing = directoryMap.get(st.employee.id);
+        if (existing) {
+          if (!existing.subjects.includes(st.subject.name)) existing.subjects.push(st.subject.name);
+        } else {
+          directoryMap.set(st.employee.id, {
+            employeeId: st.employee.id,
+            name: st.employee.displayName,
+            roleLabel: "Subject Teacher",
+            subjects: [st.subject.name],
+            officialEmail: st.employee.officialEmail,
+          });
+        }
+      }
+
+      return {
+        studentId: ctx.student.id,
+        teachers: Array.from(directoryMap.values()),
+        threads: conversations.map((c) => {
+          const lastIn = c.inboundMessages[0];
+          const lastOut = c.outboundMessages[0];
+          const lastText =
+            lastIn && lastOut
+              ? lastIn.receivedAt >= lastOut.createdAt
+                ? lastIn.bodyText
+                : lastOut.bodyText
+              : (lastIn?.bodyText ?? lastOut?.bodyText ?? "");
+          return {
+            id: c.id,
+            subject: c.subject,
+            status: c.status,
+            teacherName: c.assignments[0]?.assignedEmployee?.displayName ?? "School Staff",
+            teacherEmployeeId: c.assignments[0]?.assignedEmployeeId ?? null,
+            lastMessagePreview: lastText.slice(0, 140),
+            lastMessageAt: c.lastMessageAt.toISOString(),
+            // The inbox counter tracks incoming messages for staff, not guardian reads.
+            lastFromSchool: Boolean(lastOut && (!lastIn || lastOut.createdAt > lastIn.receivedAt)),
+          };
+        }),
+      };
+    },
+  );
 }
 
 export async function getVerifiedGuardianThreadDetail(studentId: string, conversationId: string) {
-  return runLinkedGuardianPortalTx({ studentId }, async (tx, ctx) => {
-    const convo = await tx.communicationConversation.findFirst({
-      where: {
-        id: z.string().uuid().parse(conversationId),
-        schoolId: ctx.schoolId,
-        linkedStudentId: ctx.student.id,
-        participants: {
-          some: {
-            schoolId: ctx.schoolId,
-            OR: [{ participantId: ctx.actorId }, { participantId: ctx.guardian.id }],
+  return runLinkedGuardianPortalTx(
+    { studentId, requirePermission: "academics" },
+    async (tx, ctx) => {
+      const convo = await tx.communicationConversation.findFirst({
+        where: {
+          id: z.string().uuid().parse(conversationId),
+          schoolId: ctx.schoolId,
+          linkedStudentId: ctx.student.id,
+          participants: {
+            some: {
+              schoolId: ctx.schoolId,
+              OR: [{ participantId: ctx.actorId }, { participantId: ctx.guardian.id }],
+            },
           },
         },
-      },
-      include: {
-        assignments: {
-          include: { assignedEmployee: { select: { id: true, displayName: true } } },
-          orderBy: { assignedAt: "desc" },
-          take: 1,
+        include: {
+          assignments: {
+            include: { assignedEmployee: { select: { id: true, displayName: true } } },
+            orderBy: { assignedAt: "desc" },
+            take: 1,
+          },
+          inboundMessages: { orderBy: { receivedAt: "asc" } },
+          outboundMessages: { orderBy: { createdAt: "asc" } },
         },
-        inboundMessages: { orderBy: { receivedAt: "asc" } },
-        outboundMessages: { orderBy: { createdAt: "asc" } },
-      },
-    });
-    if (!convo) {
-      throw new WorkspaceError("Conversation thread not found.", 404, "CONVERSATION_NOT_FOUND");
-    }
+      });
+      if (!convo) {
+        throw new WorkspaceError("Conversation thread not found.", 404, "CONVERSATION_NOT_FOUND");
+      }
 
-    const timeline = [
-      ...convo.inboundMessages.map((m) => ({
-        id: m.id,
-        senderKind: "PARENT" as const,
-        senderLabel: ctx.guardian.fullName,
-        body: m.bodyText,
-        sentAt: m.receivedAt.toISOString(),
-      })),
-      ...convo.outboundMessages.map((m) => ({
-        id: m.id,
-        senderKind: "TEACHER" as const,
-        senderLabel: convo.assignments[0]?.assignedEmployee?.displayName ?? "Teacher",
-        body: m.bodyText,
-        sentAt: m.createdAt.toISOString(),
-      })),
-    ].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
+      const timeline = [
+        ...convo.inboundMessages.map((m) => ({
+          id: m.id,
+          senderKind: "PARENT" as const,
+          senderLabel: ctx.guardian.fullName,
+          body: m.bodyText,
+          sentAt: m.receivedAt.toISOString(),
+        })),
+        ...convo.outboundMessages.map((m) => ({
+          id: m.id,
+          senderKind: "TEACHER" as const,
+          senderLabel: convo.assignments[0]?.assignedEmployee?.displayName ?? "Teacher",
+          body: m.bodyText,
+          sentAt: m.createdAt.toISOString(),
+        })),
+      ].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
 
-    return {
-      id: convo.id,
-      subject: convo.subject,
-      status: convo.status,
-      teacherName: convo.assignments[0]?.assignedEmployee?.displayName ?? "Assigned Teacher",
-      messages: timeline,
-    };
-  });
+      return {
+        id: convo.id,
+        subject: convo.subject,
+        status: convo.status,
+        teacherName: convo.assignments[0]?.assignedEmployee?.displayName ?? "Assigned Teacher",
+        messages: timeline,
+      };
+    },
+  );
 }
 
 const sendParentMessageSchema = z
@@ -1436,32 +1547,152 @@ const sendParentMessageSchema = z
 
 export async function sendVerifiedGuardianTeacherMessage(rawInput: unknown) {
   const input = sendParentMessageSchema.parse(rawInput);
-  return runLinkedGuardianPortalTx({ studentId: input.studentId }, async (tx, ctx) => {
-    const now = new Date();
-    if (input.conversationId) {
-      const existing = await tx.communicationConversation.findFirst({
-        where: {
-          id: input.conversationId,
-          schoolId: ctx.schoolId,
-          linkedStudentId: ctx.student.id,
-          participants: {
-            some: {
-              schoolId: ctx.schoolId,
-              OR: [{ participantId: ctx.actorId }, { participantId: ctx.guardian.id }],
+  return runLinkedGuardianPortalTx(
+    { studentId: input.studentId, requirePermission: "academics" },
+    async (tx, ctx) => {
+      const now = new Date();
+      if (input.conversationId) {
+        const existing = await tx.communicationConversation.findFirst({
+          where: {
+            id: input.conversationId,
+            schoolId: ctx.schoolId,
+            linkedStudentId: ctx.student.id,
+            participants: {
+              some: {
+                schoolId: ctx.schoolId,
+                OR: [{ participantId: ctx.actorId }, { participantId: ctx.guardian.id }],
+              },
             },
           },
-        },
-        include: {
-          assignments: { orderBy: { assignedAt: "desc" }, take: 1 },
+          include: {
+            assignments: { orderBy: { assignedAt: "desc" }, take: 1 },
+          },
+        });
+        if (!existing) {
+          throw new WorkspaceError("Conversation not found.", 404, "CONVERSATION_NOT_FOUND");
+        }
+        const msg = await tx.inboundMessage.create({
+          data: {
+            schoolId: ctx.schoolId,
+            conversationId: existing.id,
+            channel: "IN_APP",
+            senderAddress: `guardian:${ctx.guardian.id}`,
+            providerMessageId: `pmsg_${randomUUID()}`,
+            bodyText: input.bodyText,
+            receivedAt: now,
+          },
+        });
+        await tx.communicationConversation.update({
+          where: { id: existing.id },
+          data: { lastMessageAt: now, unreadCount: { increment: 1 }, status: "OPEN" },
+        });
+        return { conversationId: existing.id, messageId: msg.id };
+      }
+
+      if (!input.teacherEmployeeId) {
+        throw new WorkspaceError("Select an assigned teacher to message.", 400, "TEACHER_REQUIRED");
+      }
+
+      // Strictly verify the employee teaches or is class teacher of the linked child
+      const classId = ctx.enrollment?.academicClassId;
+      const sessionId = ctx.enrollment?.academicSessionId;
+      const [assignedSubject, assignedSection, classSection] = await Promise.all([
+        classId && sessionId
+          ? tx.teacherAcademicAssignment.findFirst({
+              where: {
+                schoolId: ctx.schoolId,
+                employeeId: input.teacherEmployeeId,
+                academicSessionId: sessionId,
+                academicClassId: classId,
+                OR: [{ sectionId: ctx.enrollment?.classSectionId ?? null }, { sectionId: null }],
+                status: "ACTIVE",
+              },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+        ctx.enrollment?.classSectionId && sessionId
+          ? tx.classTeacherAssignment.findFirst({
+              where: {
+                schoolId: ctx.schoolId,
+                employeeId: input.teacherEmployeeId,
+                sectionId: ctx.enrollment.classSectionId,
+                academicSessionId: sessionId,
+                isActive: true,
+              },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+        ctx.enrollment?.classSectionId
+          ? tx.classSection.findFirst({
+              where: {
+                id: ctx.enrollment.classSectionId,
+                schoolId: ctx.schoolId,
+                OR: [
+                  { classTeacherEmployeeId: input.teacherEmployeeId },
+                  { assistantClassTeacherEmployeeId: input.teacherEmployeeId },
+                ],
+              },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+      ]);
+      if (!assignedSubject && !assignedSection && !classSection) {
+        throw new WorkspaceError(
+          "Messages can only be sent to teachers assigned to your child's class.",
+          403,
+          "TEACHER_NOT_ASSIGNED_TO_CHILD",
+        );
+      }
+
+      const teacher = await tx.employee.findFirstOrThrow({
+        where: { id: input.teacherEmployeeId, schoolId: ctx.schoolId },
+        select: { id: true, displayName: true },
+      });
+
+      const conversation = await tx.communicationConversation.create({
+        data: {
+          schoolId: ctx.schoolId,
+          branchId: ctx.enrollment?.branchId ?? null,
+          channel: "IN_APP",
+          subject: input.subject ?? `${ctx.student.preferredDisplayName} · Academic Query`,
+          resolutionStatus: "VERIFIED",
+          linkedStudentId: ctx.student.id,
+          status: "OPEN",
+          lastMessageAt: now,
+          unreadCount: 1,
         },
       });
-      if (!existing) {
-        throw new WorkspaceError("Conversation not found.", 404, "CONVERSATION_NOT_FOUND");
-      }
+      await tx.conversationParticipant.createMany({
+        data: [
+          {
+            schoolId: ctx.schoolId,
+            conversationId: conversation.id,
+            participantType: "GUARDIAN",
+            participantId: ctx.actorId,
+            displayName: ctx.guardian.fullName,
+          },
+          {
+            schoolId: ctx.schoolId,
+            conversationId: conversation.id,
+            participantType: "TEACHER",
+            participantId: teacher.id,
+            displayName: teacher.displayName,
+          },
+        ],
+      });
+      await tx.conversationAssignment.create({
+        data: {
+          schoolId: ctx.schoolId,
+          conversationId: conversation.id,
+          assignedEmployeeId: teacher.id,
+          assignedByUserId: ctx.actorId,
+          department: "ACADEMICS",
+        },
+      });
       const msg = await tx.inboundMessage.create({
         data: {
           schoolId: ctx.schoolId,
-          conversationId: existing.id,
+          conversationId: conversation.id,
           channel: "IN_APP",
           senderAddress: `guardian:${ctx.guardian.id}`,
           providerMessageId: `pmsg_${randomUUID()}`,
@@ -1469,158 +1700,42 @@ export async function sendVerifiedGuardianTeacherMessage(rawInput: unknown) {
           receivedAt: now,
         },
       });
-      await tx.communicationConversation.update({
-        where: { id: existing.id },
-        data: { lastMessageAt: now, unreadCount: { increment: 1 }, status: "OPEN" },
+
+      const teacherLink = await tx.employeeAccountLink.findFirst({
+        where: { schoolId: ctx.schoolId, employeeId: teacher.id, status: "ACTIVE" },
+        select: { userId: true },
       });
-      return { conversationId: existing.id, messageId: msg.id };
-    }
+      if (teacherLink) {
+        await tx.schoolNotification.create({
+          data: {
+            schoolId: ctx.schoolId,
+            recipientUserId: teacherLink.userId,
+            category: "communication",
+            severity: "INFO",
+            title: `Parent message regarding ${ctx.student.preferredDisplayName}`,
+            body: input.bodyText.slice(0, 140),
+            actionHref: "/teacher/messages",
+            entityType: "CommunicationConversation",
+            entityId: conversation.id,
+            dedupeKey: `parent-msg:${msg.id}`,
+          },
+        });
+      }
 
-    if (!input.teacherEmployeeId) {
-      throw new WorkspaceError("Select an assigned teacher to message.", 400, "TEACHER_REQUIRED");
-    }
-
-    // Strictly verify the employee teaches or is class teacher of the linked child
-    const classId = ctx.enrollment?.academicClassId;
-    const sessionId = ctx.enrollment?.academicSessionId;
-    const [assignedSubject, assignedSection, classSection] = await Promise.all([
-      classId && sessionId
-        ? tx.teacherAcademicAssignment.findFirst({
-            where: {
-              schoolId: ctx.schoolId,
-              employeeId: input.teacherEmployeeId,
-              academicSessionId: sessionId,
-              academicClassId: classId,
-              status: "ACTIVE",
-            },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
-      ctx.enrollment?.classSectionId && sessionId
-        ? tx.classTeacherAssignment.findFirst({
-            where: {
-              schoolId: ctx.schoolId,
-              employeeId: input.teacherEmployeeId,
-              sectionId: ctx.enrollment.classSectionId,
-              academicSessionId: sessionId,
-              isActive: true,
-            },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
-      ctx.enrollment?.classSectionId
-        ? tx.classSection.findFirst({
-            where: {
-              id: ctx.enrollment.classSectionId,
-              schoolId: ctx.schoolId,
-              OR: [
-                { classTeacherEmployeeId: input.teacherEmployeeId },
-                { assistantClassTeacherEmployeeId: input.teacherEmployeeId },
-              ],
-            },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
-    ]);
-    if (!assignedSubject && !assignedSection && !classSection) {
-      throw new WorkspaceError(
-        "Messages can only be sent to teachers assigned to your child's class.",
-        403,
-        "TEACHER_NOT_ASSIGNED_TO_CHILD",
-      );
-    }
-
-    const teacher = await tx.employee.findFirstOrThrow({
-      where: { id: input.teacherEmployeeId, schoolId: ctx.schoolId },
-      select: { id: true, displayName: true },
-    });
-
-    const conversation = await tx.communicationConversation.create({
-      data: {
-        schoolId: ctx.schoolId,
-        branchId: ctx.enrollment?.branchId ?? null,
-        channel: "IN_APP",
-        subject: input.subject ?? `${ctx.student.preferredDisplayName} · Academic Query`,
-        resolutionStatus: "VERIFIED",
-        linkedStudentId: ctx.student.id,
-        status: "OPEN",
-        lastMessageAt: now,
-        unreadCount: 1,
-      },
-    });
-    await tx.conversationParticipant.createMany({
-      data: [
+      await writeAuditEvent(
+        tx,
+        { schoolId: ctx.schoolId, actorId: ctx.actorId, actorMembershipId: ctx.actorMembershipId },
         {
-          schoolId: ctx.schoolId,
-          conversationId: conversation.id,
-          participantType: "GUARDIAN",
-          participantId: ctx.actorId,
-          displayName: ctx.guardian.fullName,
-        },
-        {
-          schoolId: ctx.schoolId,
-          conversationId: conversation.id,
-          participantType: "TEACHER",
-          participantId: teacher.id,
-          displayName: teacher.displayName,
-        },
-      ],
-    });
-    await tx.conversationAssignment.create({
-      data: {
-        schoolId: ctx.schoolId,
-        conversationId: conversation.id,
-        assignedEmployeeId: teacher.id,
-        assignedByUserId: ctx.actorId,
-        department: "ACADEMICS",
-      },
-    });
-    const msg = await tx.inboundMessage.create({
-      data: {
-        schoolId: ctx.schoolId,
-        conversationId: conversation.id,
-        channel: "IN_APP",
-        senderAddress: `guardian:${ctx.guardian.id}`,
-        providerMessageId: `pmsg_${randomUUID()}`,
-        bodyText: input.bodyText,
-        receivedAt: now,
-      },
-    });
-
-    const teacherLink = await tx.employeeAccountLink.findFirst({
-      where: { schoolId: ctx.schoolId, employeeId: teacher.id, status: "ACTIVE" },
-      select: { userId: true },
-    });
-    if (teacherLink) {
-      await tx.schoolNotification.create({
-        data: {
-          schoolId: ctx.schoolId,
-          recipientUserId: teacherLink.userId,
-          category: "communication",
-          severity: "INFO",
-          title: `Parent message regarding ${ctx.student.preferredDisplayName}`,
-          body: input.bodyText.slice(0, 140),
-          actionHref: "/teacher/messages",
+          action: "PARENT_TEACHER_MESSAGE_SENT",
           entityType: "CommunicationConversation",
           entityId: conversation.id,
-          dedupeKey: `parent-msg:${msg.id}`,
+          metadata: { studentId: ctx.student.id },
         },
-      });
-    }
+      );
 
-    await writeAuditEvent(
-      tx,
-      { schoolId: ctx.schoolId, actorId: ctx.actorId, actorMembershipId: ctx.actorMembershipId },
-      {
-        action: "PARENT_TEACHER_MESSAGE_SENT",
-        entityType: "CommunicationConversation",
-        entityId: conversation.id,
-        metadata: { studentId: ctx.student.id },
-      },
-    );
-
-    return { conversationId: conversation.id, messageId: msg.id };
-  });
+      return { conversationId: conversation.id, messageId: msg.id };
+    },
+  );
 }
 
 export async function getVerifiedGuardianLibraryOverview(studentId?: string | null) {
@@ -1652,15 +1767,27 @@ export async function getVerifiedGuardianLibraryOverview(studentId?: string | nu
       orderBy: [{ status: "asc" }, { dueAt: "asc" }],
       take: 40,
     });
-    const policies = await tx.libraryPolicy.findMany({
-      where: {
-        schoolId: ctx.schoolId,
-        libraryId: { in: members.map(({ libraryId }) => libraryId) },
-        memberType: "STUDENT",
-        isActive: true,
-      },
-    });
-    const now = new Date();
+    const [policies, reservations] = await Promise.all([
+      tx.libraryPolicy.findMany({
+        where: {
+          schoolId: ctx.schoolId,
+          libraryId: { in: members.map(({ libraryId }) => libraryId) },
+          memberType: "STUDENT",
+          isActive: true,
+        },
+      }),
+      loans.length
+        ? tx.libraryReservation.findMany({
+            where: {
+              schoolId: ctx.schoolId,
+              OR: loans.map((l) => ({ libraryId: l.libraryId, editionId: l.copy.editionId })),
+              status: { in: ["WAITING", "READY"] },
+            },
+            select: { libraryId: true, editionId: true },
+          })
+        : [],
+    ]);
+    const today = studentSchoolDate(new Date(), ctx.school.defaultTimezone);
     return {
       studentId: ctx.student.id,
       hasMembership: true,
@@ -1672,11 +1799,14 @@ export async function getVerifiedGuardianLibraryOverview(studentId?: string | nu
         issuedAt: l.issuedAt.toISOString().slice(0, 10),
         dueAt: l.dueAt.toISOString().slice(0, 10),
         returnedAt: l.returnedAt?.toISOString().slice(0, 10) ?? null,
-        isOverdue: l.status === "ACTIVE" && l.dueAt < now,
+        isOverdue: l.status === "ACTIVE" && l.dueAt.toISOString().slice(0, 10) < today,
         fineQuotedMinor: l.fineQuotedMinor?.toString() ?? "0",
         renewalCount: l.renewals[0]?.renewalNumber ?? 0,
         canRenew: Boolean(
           l.status === "ACTIVE" &&
+          !reservations.some(
+            (r) => r.libraryId === l.libraryId && r.editionId === l.copy.editionId,
+          ) &&
           policies.some(
             (policy) =>
               policy.libraryId === l.libraryId &&
@@ -1748,10 +1878,12 @@ export async function renewVerifiedGuardianLibraryLoan(studentId: string, loanId
     const now = new Date();
     const baseDate = loan.dueAt > now ? loan.dueAt : now;
     const newDueAt = calculateDueAt(baseDate, policy.loanDays);
-    const updated = await tx.libraryLoan.update({
-      where: { id: loan.id },
+    const updated = await tx.libraryLoan.updateMany({
+      where: { id: loan.id, schoolId: ctx.schoolId, status: "ACTIVE", dueAt: loan.dueAt },
       data: { dueAt: newDueAt },
     });
+    if (updated.count !== 1)
+      throw new WorkspaceError("This loan changed. Refresh and try again.", 409, "LOAN_CHANGED");
     await tx.libraryRenewal.create({
       data: {
         schoolId: ctx.schoolId,
@@ -1763,8 +1895,8 @@ export async function renewVerifiedGuardianLibraryLoan(studentId: string, loanId
       },
     });
     return {
-      id: updated.id,
-      dueAt: updated.dueAt.toISOString().slice(0, 10),
+      id: loan.id,
+      dueAt: newDueAt.toISOString().slice(0, 10),
       renewalNumber: renewalCount + 1,
     };
   });
@@ -1772,13 +1904,28 @@ export async function renewVerifiedGuardianLibraryLoan(studentId: string, loanId
 
 export async function getVerifiedGuardianTransportAndHostel(studentId?: string | null) {
   return runLinkedGuardianPortalTx({ studentId }, async (tx, ctx) => {
+    const today = new Date(studentSchoolDate(new Date(), ctx.school.defaultTimezone));
+    const effective = {
+      effectiveFrom: { lte: today },
+      OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: today } }],
+    };
     const [transportAlloc, hostelAlloc] = await Promise.all([
       tx.studentTransportAllocation.findFirst({
-        where: { schoolId: ctx.schoolId, studentId: ctx.student.id, status: "ACTIVE" },
+        where: {
+          schoolId: ctx.schoolId,
+          studentId: ctx.student.id,
+          status: "ACTIVE",
+          ...effective,
+        },
         orderBy: { effectiveFrom: "desc" },
       }),
       tx.hostelAllocation.findFirst({
-        where: { schoolId: ctx.schoolId, studentId: ctx.student.id, status: "ACTIVE" },
+        where: {
+          schoolId: ctx.schoolId,
+          studentId: ctx.student.id,
+          status: "ACTIVE",
+          ...effective,
+        },
         orderBy: { effectiveFrom: "desc" },
       }),
     ]);
@@ -1817,7 +1964,14 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           },
         }),
         tx.transportTrip.findFirst({
-          where: { schoolId: ctx.schoolId, routeId: transportAlloc.routeId },
+          where: {
+            schoolId: ctx.schoolId,
+            routeId: transportAlloc.routeId,
+            tripDate: { lte: today, gte: transportAlloc.effectiveFrom },
+            ...(transportAlloc.serviceMode !== "BOTH"
+              ? { direction: transportAlloc.serviceMode }
+              : {}),
+          },
           orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }],
           select: {
             id: true,
@@ -1828,7 +1982,11 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           },
         }),
         tx.transportTripEvent.findMany({
-          where: { schoolId: ctx.schoolId, studentId: ctx.student.id },
+          where: {
+            schoolId: ctx.schoolId,
+            studentId: ctx.student.id,
+            occurredAt: { gte: transportAlloc.effectiveFrom },
+          },
           orderBy: { occurredAt: "desc" },
           take: 10,
         }),
@@ -1846,9 +2004,10 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
         orderBy: { actualDepartAt: "desc" },
         select: { id: true, vehicleId: true, status: true, actualDepartAt: true },
       });
-      const vehicle = route?.vehicleId
+      const vehicleId = activeTrackingTrip?.vehicleId ?? route?.vehicleId;
+      const vehicle = vehicleId
         ? await tx.transportVehicle.findFirst({
-            where: { id: route.vehicleId, schoolId: ctx.schoolId },
+            where: { id: vehicleId, schoolId: ctx.schoolId },
             select: { vehicleNo: true, name: true },
           })
         : null;
@@ -1955,6 +2114,8 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
             schoolId: ctx.schoolId,
             hostelId: hostelAlloc.hostelId,
             kind: { in: ["MENU", "NOTICE"] },
+            OR: [{ roomId: null }, { roomId: hostelAlloc.roomId }],
+            status: "PUBLISHED",
             confidential: false,
           },
           orderBy: { createdAt: "desc" },
@@ -1976,6 +2137,11 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
             select: { name: true },
           })
         : null;
+      const visibleRecords = hostelRecs.filter(
+        (rec) =>
+          (rec.payload as { request?: { data?: { audience?: string } } } | null)?.request?.data
+            ?.audience !== "STAFF",
+      );
       hostel = {
         available: true,
         allocationId: hostelAlloc.id,
@@ -1992,12 +2158,12 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
           status: l.status,
           decisionReason: l.decisionReason ?? null,
         })),
-        attendanceSummary: obsRows.map((o) => ({
+        attendanceSummary: (ctx.relationship.canAccessAttendance ? obsRows : []).map((o) => ({
           date: o.attendanceDate.toISOString().slice(0, 10),
           session: o.session,
           status: o.status,
         })),
-        messMenu: hostelRecs
+        messMenu: visibleRecords
           .filter((rec) => rec.kind === "MENU" && ["PUBLISHED", "APPROVED"].includes(rec.status))
           .slice(0, 6)
           .map((rec) => {
@@ -2012,7 +2178,7 @@ export async function getVerifiedGuardianTransportAndHostel(studentId?: string |
               items: typeof req.items === "string" ? req.items : null,
             };
           }),
-        hostelNotices: hostelRecs
+        hostelNotices: (ctx.relationship.canReceiveNotifications ? visibleRecords : [])
           .filter((rec) => rec.kind === "NOTICE")
           .slice(0, 8)
           .map((rec) => ({
@@ -2043,6 +2209,8 @@ const hostelLeaveSchema = z
 
 export async function submitVerifiedGuardianHostelLeave(studentId: string, rawInput: unknown) {
   const input = hostelLeaveSchema.parse(rawInput);
+  if (new Date(input.departureAt) <= new Date())
+    throw new WorkspaceError("Choose a future departure time.", 400, "INVALID_DATES");
   if (new Date(input.returnBy) <= new Date(input.departureAt)) {
     throw new WorkspaceError("Return time must be after departure time.", 400, "INVALID_DATES");
   }
@@ -2061,9 +2229,11 @@ export async function submitVerifiedGuardianHostelLeave(studentId: string, rawIn
     const departureAt = new Date(input.departureAt);
     const returnBy = new Date(input.returnBy);
     if (
-      departureAt < allocation.effectiveFrom ||
+      studentSchoolDate(departureAt, ctx.school.defaultTimezone) <
+        allocation.effectiveFrom.toISOString().slice(0, 10) ||
       (allocation.effectiveUntil &&
-        returnBy >= new Date(allocation.effectiveUntil.getTime() + 86400000)) ||
+        studentSchoolDate(returnBy, ctx.school.defaultTimezone) >
+          allocation.effectiveUntil.toISOString().slice(0, 10)) ||
       returnBy <= new Date()
     ) {
       throw new WorkspaceError(
@@ -2177,6 +2347,7 @@ export async function getVerifiedGuardianAttendanceDetail(
           availableSessions: ctx.availableSessions,
           academicSessionId: sessionId ?? null,
           monthSummary: {
+            halfDay: 0,
             present: 0,
             absent: 0,
             leave: 0,
@@ -2190,13 +2361,13 @@ export async function getVerifiedGuardianAttendanceDetail(
         };
       }
 
-      const [monthRecords, overallRecords, holidays, policy] = await Promise.all([
+      const [monthRecords, overallRecords, holidays, policy, sessionPolicy] = await Promise.all([
         tx.studentDailyAttendance.findMany({
           where: {
             schoolId: ctx.schoolId,
             studentId: ctx.student.id,
             academicSessionId: sessionId,
-            attendanceDate: { gte: start, lt: end },
+            attendanceDate: { gte: start, lt: end, lte: todayDt },
           },
           orderBy: { attendanceDate: "asc" },
         }),
@@ -2205,6 +2376,7 @@ export async function getVerifiedGuardianAttendanceDetail(
             schoolId: ctx.schoolId,
             studentId: ctx.student.id,
             academicSessionId: sessionId,
+            attendanceDate: { lte: todayDt },
           },
           select: { attendanceDate: true, status: true },
         }),
@@ -2223,6 +2395,12 @@ export async function getVerifiedGuardianAttendanceDetail(
           branchId: ctx.enrollment.branchId,
           academicSessionId: sessionId,
           onDate: `${month}-01`,
+        }),
+        resolveEffectiveAttendancePolicyInTx(tx, ctx.schoolId, {
+          audience: "STUDENT",
+          branchId: ctx.enrollment.branchId,
+          academicSessionId: sessionId,
+          onDate: clock.dateIso,
         }),
       ]);
 
@@ -2249,7 +2427,7 @@ export async function getVerifiedGuardianAttendanceDetail(
           attendanceDate: r.attendanceDate.toISOString().slice(0, 10),
           status: r.status as StudentAttendanceStatus,
         })),
-        policy,
+        sessionPolicy,
       );
 
       return {
@@ -2263,8 +2441,8 @@ export async function getVerifiedGuardianAttendanceDetail(
         availableSessions: ctx.availableSessions,
         academicSessionId: sessionId,
         monthSummary: {
-          present: monthRecords.filter((r) => r.status === "PRESENT" || r.status === "HALF_DAY")
-            .length,
+          present: monthRecords.filter((r) => r.status === "PRESENT").length,
+          halfDay: monthRecords.filter((r) => r.status === "HALF_DAY").length,
           absent: monthRecords.filter((r) => r.status === "ABSENT").length,
           leave: monthRecords.filter((r) => r.status === "APPROVED_LEAVE").length,
           late: monthRecords.filter((r) => r.status === "LATE" || r.isLate).length,
@@ -2290,14 +2468,33 @@ export async function getVerifiedGuardianAttendanceDetail(
   );
 }
 
+function isGuardianPdf(
+  file: { lifecycleStatus: string; visibility: string; mimeType: string } | null,
+) {
+  return (
+    file?.lifecycleStatus === "ACTIVE" &&
+    file.visibility === "PRIVATE" &&
+    file.mimeType === "application/pdf"
+  );
+}
 export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
   return runLinkedGuardianPortalTx(
     { studentId, requirePermission: "documents" },
     async (tx, ctx) => {
+      const today = new Date(studentSchoolDate(new Date(), ctx.school.defaultTimezone));
       const [idCards, certificates, reportCards, admitCards, receipts, studentDocs] =
         await Promise.all([
           tx.studentIdentityCard.findMany({
-            where: { schoolId: ctx.schoolId, studentId: ctx.student.id, status: "ACTIVE" },
+            where: {
+              schoolId: ctx.schoolId,
+              studentId: ctx.student.id,
+              status: "ACTIVE",
+              revokedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gte: today } }],
+            },
+            include: {
+              pdfAsset: { select: { lifecycleStatus: true, visibility: true, mimeType: true } },
+            },
             orderBy: { issuedAt: "desc" },
             take: 1,
           }),
@@ -2305,7 +2502,10 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
             where: {
               schoolId: ctx.schoolId,
               studentId: ctx.student.id,
-              status: { in: ["ISSUED", "APPROVED"] },
+              status: "ISSUED",
+            },
+            include: {
+              pdfAsset: { select: { lifecycleStatus: true, visibility: true, mimeType: true } },
             },
             orderBy: [{ issuedDate: "desc" }, { createdAt: "desc" }],
             take: 25,
@@ -2316,6 +2516,8 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
                   schoolId: ctx.schoolId,
                   studentId: ctx.student.id,
                   isSuperseded: false,
+                  storageKey: { not: null },
+                  studentResult: { isPublished: true, status: { not: "WITHHELD" } },
                   resultVersion: { isPublished: true },
                 },
                 include: { examination: { select: { name: true } } },
@@ -2325,7 +2527,12 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
             : Promise.resolve([]),
           ctx.relationship.canAccessAcademics
             ? tx.examinationAdmitCard.findMany({
-                where: { schoolId: ctx.schoolId, studentId: ctx.student.id, revokedAt: null },
+                where: {
+                  schoolId: ctx.schoolId,
+                  studentId: ctx.student.id,
+                  revokedAt: null,
+                  storageKey: { not: null },
+                },
                 include: { examination: { select: { name: true, startDate: true } } },
                 orderBy: { issuedAt: "desc" },
                 take: 20,
@@ -2335,6 +2542,7 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
             ? tx.feeReceipt.findMany({
                 where: {
                   schoolId: ctx.schoolId,
+                  cancelledAt: null,
                   payment: { is: { studentId: ctx.student.id, status: "VERIFIED" } },
                 },
                 include: {
@@ -2350,6 +2558,16 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
               studentId: ctx.student.id,
               isArchived: false,
               verificationStatus: "VERIFIED",
+              category: {
+                in: ctx.relationship.canAccessAcademics
+                  ? ["REPORT_CARD", "TRANSFER_CERTIFICATE", "CERTIFICATE"]
+                  : ["TRANSFER_CERTIFICATE", "CERTIFICATE"],
+              },
+              fileAsset: {
+                visibility: "PRIVATE",
+                lifecycleStatus: "ACTIVE",
+                mimeType: { in: ["application/pdf", "image/png", "image/jpeg", "image/webp"] },
+              },
             },
             include: {
               fileAsset: { select: { id: true, mimeType: true, originalFilename: true } },
@@ -2375,8 +2593,8 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
               schoolName: ctx.school.name,
               issuedAt: card.issuedAt.toISOString().slice(0, 10),
               expiresAt: card.expiresAt?.toISOString().slice(0, 10) ?? null,
-              hasPdf: Boolean(card.pdfFileAssetId),
-              pdfUrl: card.pdfFileAssetId
+              hasPdf: isGuardianPdf(card.pdfAsset),
+              pdfUrl: isGuardianPdf(card.pdfAsset)
                 ? `/api/v1/school/self-service/parent/documents/id-card/pdf?studentId=${encodeURIComponent(ctx.student.id)}`
                 : null,
             }
@@ -2388,7 +2606,7 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
           certificateNumber: c.certificateNumber,
           issuedAt: (c.issuedDate ?? c.createdAt).toISOString().slice(0, 10),
           mimeType: "application/pdf",
-          pdfUrl: c.pdfFileAssetId
+          pdfUrl: isGuardianPdf(c.pdfAsset)
             ? `/api/v1/school/self-service/parent/documents/certificates/${c.id}/pdf?studentId=${encodeURIComponent(ctx.student.id)}`
             : null,
         })),
@@ -2402,7 +2620,7 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
         admitCards: admitCards.map((ac) => ({
           id: ac.id,
           title: `${ac.examination.name} Admit Card`,
-          issuedAt: ac.examination.startDate.toISOString().slice(0, 10),
+          issuedAt: ac.issuedAt.toISOString().slice(0, 10),
           mimeType: "application/pdf",
           pdfUrl: `/api/v1/school/examinations/admit-cards/${ac.id}/pdf`,
         })),
@@ -2410,7 +2628,7 @@ export async function getVerifiedGuardianUnifiedDocuments(studentId: string) {
           id: r.id,
           title: `Receipt ${r.receiptNumber}`,
           amountMinor: r.payment.amountMinor.toString(),
-          issuedAt: (r.payment.verifiedAt ?? r.payment.claimedAt).toISOString().slice(0, 10),
+          issuedAt: r.issuedAt.toISOString().slice(0, 10),
           mimeType: "application/pdf",
           pdfUrl: `/api/v1/school/fees/receipts/${r.id}/pdf`,
         })),
@@ -2443,7 +2661,15 @@ export async function downloadVerifiedGuardianIdCardOrCertPdf(
             schoolId: ctx.schoolId,
             studentId: ctx.student.id,
             status: "ACTIVE",
-            pdfFileAssetId: { not: null },
+            revokedAt: null,
+            OR: [
+              { expiresAt: null },
+              {
+                expiresAt: {
+                  gte: new Date(studentSchoolDate(new Date(), ctx.school.defaultTimezone)),
+                },
+              },
+            ],
           },
           orderBy: { issuedAt: "desc" },
           select: { pdfFileAssetId: true },
@@ -2455,7 +2681,7 @@ export async function downloadVerifiedGuardianIdCardOrCertPdf(
             schoolId: ctx.schoolId,
             studentId: ctx.student.id,
             id: z.string().uuid().parse(certId),
-            status: { in: ["ISSUED", "APPROVED"] },
+            status: "ISSUED",
             pdfFileAssetId: { not: null },
           },
           select: { pdfFileAssetId: true },
@@ -2466,7 +2692,13 @@ export async function downloadVerifiedGuardianIdCardOrCertPdf(
         throw new WorkspaceError("Official PDF document not found.", 404, "DOCUMENT_NOT_FOUND");
       }
       const fa = await tx.fileAsset.findFirst({
-        where: { id: fileAssetId, schoolId: ctx.schoolId },
+        where: {
+          id: fileAssetId,
+          schoolId: ctx.schoolId,
+          visibility: "PRIVATE",
+          lifecycleStatus: "ACTIVE",
+          mimeType: "application/pdf",
+        },
         select: { storageKey: true, mimeType: true, originalFilename: true },
       });
       if (!fa) {
@@ -2497,10 +2729,12 @@ export async function getVerifiedGuardianSchoolCalendar(
       ? { OR: [{ branchId: null }, { branchId: ctx.enrollment.branchId }] }
       : {};
 
+    const eventStart = new Date(+start - 86400000);
     const [holidays, events, exams, ptms] = await Promise.all([
       tx.academicHoliday.findMany({
         where: {
           schoolId: ctx.schoolId,
+          academicSessionId: ctx.enrollment?.academicSessionId,
           startDate: { lt: end },
           endDate: { gte: start },
           ...branchFilter,
@@ -2512,16 +2746,19 @@ export async function getVerifiedGuardianSchoolCalendar(
           schoolId: ctx.schoolId,
           status: "APPROVED",
           archivedAt: null,
-          startAt: { lt: end },
-          endAt: { gte: start },
-          ...branchFilter,
+          startAt: { lt: new Date(+end + 86400000) },
+          AND: [
+            branchFilter,
+            { OR: [{ endAt: { gte: eventStart } }, { endAt: null, startAt: { gte: eventStart } }] },
+          ],
         },
         orderBy: { startAt: "asc" },
       }),
-      ctx.enrollment?.academicClassId
+      ctx.relationship.canAccessAcademics && ctx.enrollment?.academicClassId
         ? tx.examination.findMany({
             where: {
               schoolId: ctx.schoolId,
+              academicSessionId: ctx.enrollment.academicSessionId,
               archivedAt: null,
               status: {
                 in: ["SCHEDULE_PUBLISHED", "IN_PROGRESS", "RESULT_PUBLISHED", "COMPLETED"],
@@ -2535,15 +2772,17 @@ export async function getVerifiedGuardianSchoolCalendar(
             select: { id: true, name: true, startDate: true, endDate: true },
           })
         : Promise.resolve([]),
-      tx.parentTeacherMeeting.findMany({
-        where: {
-          schoolId: ctx.schoolId,
-          isActive: true,
-          meetingDate: { gte: start, lt: end },
-          ...branchFilter,
-        },
-        select: { id: true, title: true, meetingDate: true, location: true },
-      }),
+      ctx.relationship.canAccessAcademics
+        ? tx.parentTeacherMeeting.findMany({
+            where: {
+              schoolId: ctx.schoolId,
+              isActive: true,
+              meetingDate: { gte: start, lt: end },
+              ...branchFilter,
+            },
+            select: { id: true, title: true, meetingDate: true, location: true },
+          })
+        : Promise.resolve([]),
     ]);
 
     return {
@@ -2552,7 +2791,7 @@ export async function getVerifiedGuardianSchoolCalendar(
       items: [
         ...holidays.map((h) => ({
           id: `hol:${h.id}`,
-          kind: "HOLIDAY" as const,
+          kind: h.isWorkingOverride ? ("EVENT" as const) : ("HOLIDAY" as const),
           title: h.title,
           startDate: h.startDate.toISOString().slice(0, 10),
           endDate: h.endDate.toISOString().slice(0, 10),
@@ -2562,8 +2801,8 @@ export async function getVerifiedGuardianSchoolCalendar(
           id: `evt:${e.id}`,
           kind: "EVENT" as const,
           title: e.title,
-          startDate: e.startAt.toISOString().slice(0, 10),
-          endDate: (e.endAt ?? e.startAt).toISOString().slice(0, 10),
+          startDate: studentSchoolDate(e.startAt, ctx.school.defaultTimezone),
+          endDate: studentSchoolDate(e.endAt ?? e.startAt, ctx.school.defaultTimezone),
           subtitle: e.venue ?? e.category,
         })),
         ...exams.map((ex) => ({
@@ -2582,7 +2821,12 @@ export async function getVerifiedGuardianSchoolCalendar(
           endDate: p.meetingDate.toISOString().slice(0, 10),
           subtitle: p.location ?? "Parent-Teacher Meeting",
         })),
-      ].sort((a, b) => a.startDate.localeCompare(b.startDate)),
+      ]
+        .filter(
+          (item) =>
+            item.startDate.slice(0, 7) <= targetMonth && item.endDate.slice(0, 7) >= targetMonth,
+        )
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
     };
   });
 }

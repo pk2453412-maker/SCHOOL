@@ -1,4 +1,5 @@
 import "server-only";
+import { canWithdrawLeave, parentLeaveError } from "@arclivo/portal-core";
 import { createHash } from "node:crypto";
 import { calculateStudentAttendancePercentage } from "@arclivo/attendance";
 import type { StudentAttendanceStatus } from "@arclivo/attendance/types";
@@ -600,8 +601,11 @@ const verifiedGuardianStudentLeaveInputSchema = z
     handoverNotes: z.string().trim().max(400).optional(),
   })
   .strict()
-  .refine((input) => input.startDate <= input.endDate, {
-    message: "endDate must be on or after startDate",
+  .superRefine((input, ctx) => {
+    const message = parentLeaveError(
+      input.startDate, input.endDate, input.unitDuration, input.generalReason, true,
+    );
+    if (message) ctx.addIssue({ code: "custom", message });
   });
 
 export async function submitLeaveApplication(rawInput: unknown) {
@@ -693,6 +697,8 @@ async function submitLeaveApplicationInternal(
                 schoolId: scope.schoolId,
                 guardianId: guardianLink.guardianId,
                 studentId: guardianInput.studentId,
+                revokedAt: null,
+                student: { archivedAt: null },
                 status: "ACTIVE",
                 verifiedAt: { not: null },
                 canAccessAttendance: true,
@@ -777,6 +783,10 @@ async function submitLeaveApplicationInternal(
       const startDt = new Date(`${input.startDate}T00:00:00.000Z`);
       const endDt = new Date(`${input.endDate}T00:00:00.000Z`);
 
+      // Serialize simultaneous requests for the same child across guardian devices.
+      if (accessMode === "GUARDIAN_STUDENT" && input.studentId) {
+        await acquireLeaveBalanceAdvisoryLockInTx(tx, scope.schoolId, input.studentId, "student-leave");
+      }
       // Overlap guard
       const overlap = await tx.leaveApplication.findFirst({
         where: {
@@ -977,7 +987,7 @@ async function submitLeaveApplicationInternal(
   return res;
 }
 
-export async function decideLeaveApplication(applicationId: string, rawInput: unknown) {
+export async function decideLeaveApplication(applicationId: string, rawInput: unknown, guardianStudentId?: string) {
   const input = decideLeaveApplicationSchema.parse(rawInput);
   const res = await runAttendanceTransaction(
     ["leave.approve", "leave.cancel", "leave.apply"],
@@ -996,7 +1006,10 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
           (input.action !== "WITHDRAW" && input.action !== "CANCEL") ||
           app.applicantKind !== "STUDENT" ||
           !app.studentId ||
-          !scope.verifiedGuardianStudentIds.includes(app.studentId)
+          !scope.verifiedGuardianStudentIds.includes(app.studentId) ||
+          app.submittedByUserId !== scope.actorId ||
+          (guardianStudentId && app.studentId !== guardianStudentId) ||
+          !canWithdrawLeave(app.status)
         ) {
           throw new AttendanceServiceError(
             "Guardians may only withdraw or cancel pending leave requests for verified linked children.",
@@ -1331,7 +1344,7 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
       }
 
       const updated = await tx.leaveApplication.update({
-        where: { id: app.id },
+        where: { id: app.id, status: app.status, currentStep: app.currentStep },
         data: {
           status: nextStatus,
           currentStep:
@@ -1362,6 +1375,7 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
       allowTeacherAssignedScope: true,
       allowEmployeeSelfAccess: true,
       allowGuardianStudentAccess: true,
+      forceGuardianStudentAccess: Boolean(guardianStudentId),
     },
   );
 

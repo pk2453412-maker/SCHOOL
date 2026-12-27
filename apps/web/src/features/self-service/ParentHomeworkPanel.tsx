@@ -23,7 +23,8 @@ type GuardianChildOption = { id: string; name: string; admissionNumber: string }
 
 export function ParentHomeworkPanel({ students: children }: { students: GuardianChildOption[] }) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [choice, setSelectedStudentId] = useState("");
+  const selectedStudentId = children.length === 1 ? children[0]!.id : choice;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +45,7 @@ export function ParentHomeworkPanel({ students: children }: { students: Guardian
         { signal: controller.signal },
       )
       .then((payload) => {
+        if (controller.signal.aborted) return;
         setAssignments(Array.isArray(payload.assignments) ? payload.assignments : []);
         setError(null);
       })

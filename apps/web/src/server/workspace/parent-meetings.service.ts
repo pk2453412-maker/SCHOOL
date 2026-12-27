@@ -54,7 +54,7 @@ async function findGuardianAndChildren(
       schoolId: scope.schoolId,
       guardianId: link.guardianId,
       status: "ACTIVE",
-      verifiedAt: { not: null },
+      verifiedAt: { not: null }, revokedAt:null,
       canAccessAcademics: true,
       student: {
         archivedAt: null,
@@ -156,7 +156,7 @@ export async function getParentTeacherMeetingOverview() {
           studentId: true,
           status: true,
           createdAt: true,
-          meeting: { select: { title: true, meetingDate: true, location: true } },
+          meeting: { select: { id: true, title: true, meetingDate: true, location: true } },
           slot: { select: { teacherId: true, startTime: true, endTime: true } },
         },
       }),
@@ -190,6 +190,7 @@ export async function getParentTeacherMeetingOverview() {
       bookings: bookingRows.map((booking) => ({
         id: booking.id,
         studentId: booking.studentId,
+        meetingId: booking.meeting.id,
         status: booking.status,
         title: booking.meeting.title,
         meetingDate: booking.meeting.meetingDate.toISOString().slice(0, 10),
@@ -300,12 +301,23 @@ export async function bookParentTeacherMeeting(input: { studentId: string; slotI
     });
     if (teacherLink) {
       await tx.schoolNotification.upsert({
-        where: { schoolId_recipientUserId_dedupeKey: { schoolId: scope.schoolId, recipientUserId: teacherLink.userId, dedupeKey: `parent-meeting-booked:${booking.id}` } },
+        where: {
+          schoolId_recipientUserId_dedupeKey: {
+            schoolId: scope.schoolId,
+            recipientUserId: teacherLink.userId,
+            dedupeKey: `parent-meeting-booked:${booking.id}`,
+          },
+        },
         create: {
-          schoolId: scope.schoolId, recipientUserId: teacherLink.userId,
-          category: "academics", severity: "INFO", title: "Parent-teacher meeting requested",
+          schoolId: scope.schoolId,
+          recipientUserId: teacherLink.userId,
+          category: "academics",
+          severity: "INFO",
+          title: "Parent-teacher meeting requested",
           body: `${children.find((child) => child.id === input.studentId)?.name ?? "A student"} requested ${slot.startTime.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`,
-          actionHref: "/portal/teacher/meetings", entityType: "ParentTeacherMeetingBooking", entityId: booking.id,
+          actionHref: "/portal/teacher/meetings",
+          entityType: "ParentTeacherMeetingBooking",
+          entityId: booking.id,
           dedupeKey: `parent-meeting-booked:${booking.id}`,
         },
         update: {},
@@ -334,7 +346,13 @@ export async function cancelParentTeacherMeetingBooking(bookingId: string, reaso
         id: true,
         slotId: true,
         status: true,
-        slot: { select: { teacherId: true, startTime: true, meeting: { select: { title: true, bookingClosesAt: true } } } },
+        slot: {
+          select: {
+            teacherId: true,
+            startTime: true,
+            meeting: { select: { title: true, bookingClosesAt: true } },
+          },
+        },
       },
     });
     if (!booking)
@@ -355,6 +373,7 @@ export async function cancelParentTeacherMeetingBooking(bookingId: string, reaso
         schoolId: scope.schoolId,
         guardianUserId: actor.userId,
         status: booking.status,
+        slotId: booking.slotId,
       },
       data: {
         status: "CANCELLED_BY_PARENT",
@@ -394,12 +413,24 @@ export async function cancelParentTeacherMeetingBooking(bookingId: string, reaso
     if (teacherLink) {
       const dedupeKey = `parent-meeting-cancelled:${booking.id}`;
       await tx.schoolNotification.upsert({
-        where: { schoolId_recipientUserId_dedupeKey: { schoolId: scope.schoolId, recipientUserId: teacherLink.userId, dedupeKey } },
+        where: {
+          schoolId_recipientUserId_dedupeKey: {
+            schoolId: scope.schoolId,
+            recipientUserId: teacherLink.userId,
+            dedupeKey,
+          },
+        },
         create: {
-          schoolId: scope.schoolId, recipientUserId: teacherLink.userId,
-          category: "academics", severity: "INFO", title: "Parent-teacher meeting cancelled",
+          schoolId: scope.schoolId,
+          recipientUserId: teacherLink.userId,
+          category: "academics",
+          severity: "INFO",
+          title: "Parent-teacher meeting cancelled",
           body: `${booking.slot.meeting.title} was cancelled by the parent or guardian.`,
-          actionHref: "/portal/teacher/meetings", entityType: "ParentTeacherMeetingBooking", entityId: booking.id, dedupeKey,
+          actionHref: "/portal/teacher/meetings",
+          entityType: "ParentTeacherMeetingBooking",
+          entityId: booking.id,
+          dedupeKey,
         },
         update: {},
       });
@@ -439,8 +470,15 @@ export async function rescheduleParentTeacherMeetingBooking(bookingId: string, n
     if (!existing) {
       throw new WorkspaceError("The meeting booking was not found.", 404, "BOOKING_NOT_FOUND");
     }
-    if (!["PENDING", "CONFIRMED"].includes(existing.status) || existing.slot.startTime <= new Date()) {
-      throw new WorkspaceError("This meeting booking can no longer be rescheduled.", 409, "BOOKING_CLOSED");
+    if (
+      !["PENDING", "CONFIRMED"].includes(existing.status) ||
+      existing.slot.startTime <= new Date()
+    ) {
+      throw new WorkspaceError(
+        "This meeting booking can no longer be rescheduled.",
+        409,
+        "BOOKING_CLOSED",
+      );
     }
     if (existing.slotId === newSlotId) {
       return { id: existing.id, slotId: existing.slotId, status: existing.status };
@@ -449,12 +487,17 @@ export async function rescheduleParentTeacherMeetingBooking(bookingId: string, n
     const targetSlot = await tx.parentTeacherMeetingSlot.findFirst({
       where: {
         id: newSlotId,
+        meetingId: existing.slot.meeting.id,
         schoolId: scope.schoolId,
         status: "AVAILABLE",
         startTime: { gt: now },
         meeting: {
           is: {
             isActive: true,
+            ...meetingBranchFilter(workspace),
+            ...(workspace.context.academicSessionId
+              ? { academicSessionId: workspace.context.academicSessionId }
+              : {}),
             bookingOpensAt: { lte: now },
             bookingClosesAt: { gte: now },
           },
@@ -463,7 +506,11 @@ export async function rescheduleParentTeacherMeetingBooking(bookingId: string, n
       select: { id: true, teacherId: true, meeting: { select: { title: true } } },
     });
     if (!targetSlot) {
-      throw new WorkspaceError("Selected appointment slot is no longer available.", 409, "SLOT_UNAVAILABLE");
+      throw new WorkspaceError(
+        "Selected appointment slot is no longer available.",
+        409,
+        "SLOT_UNAVAILABLE",
+      );
     }
     const claimed = await tx.parentTeacherMeetingSlot.updateMany({
       where: { id: targetSlot.id, schoolId: scope.schoolId, status: "AVAILABLE" },
@@ -472,15 +519,30 @@ export async function rescheduleParentTeacherMeetingBooking(bookingId: string, n
     if (claimed.count !== 1) {
       throw new WorkspaceError("Selected slot was just booked by someone else.", 409, "SLOT_TAKEN");
     }
-    await tx.parentTeacherMeetingSlot.updateMany({
-      where: { id: existing.slotId, schoolId: scope.schoolId, status: "BOOKED", bookedByUserId: actor.userId },
+    const changed = await tx.parentTeacherMeetingBooking.updateMany({
+      where: {
+        id: existing.id,
+        guardianUserId: actor.userId,
+        schoolId: scope.schoolId,
+        slotId: existing.slotId,
+        status: existing.status,
+      },
+      data: { slotId: targetSlot.id, status: "PENDING" },
+    });
+    if (changed.count !== 1)
+      throw new WorkspaceError("Booking changed. Refresh and try again.", 409, "BOOKING_CHANGED");
+    const released = await tx.parentTeacherMeetingSlot.updateMany({
+      where: {
+        id: existing.slotId,
+        schoolId: scope.schoolId,
+        status: "BOOKED",
+        bookedByUserId: actor.userId,
+      },
       data: { status: "AVAILABLE", bookedByUserId: null, bookedAt: null },
     });
-    const updated = await tx.parentTeacherMeetingBooking.update({
-      where: { id: existing.id },
-      data: { slotId: targetSlot.id, status: "PENDING" },
-      select: { id: true, slotId: true, status: true },
-    });
+    if (released.count !== 1)
+      throw new WorkspaceError("Booking changed. Refresh and try again.", 409, "BOOKING_CHANGED");
+    const updated = { id: existing.id, slotId: targetSlot.id, status: "PENDING" as const };
     await writeAuditEvent(tx, scope, {
       action: "PARENT_TEACHER_MEETING_RESCHEDULED",
       entityType: "ParentTeacherMeetingBooking",

@@ -1,4 +1,6 @@
 "use client";
+import { studentSchoolDate, sessionMonth, attendanceHoliday } from "@arclivo/portal-core";
+import { AcademicSession, type SessionOption } from "../ParentAcademicTools";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -35,6 +37,8 @@ type Holiday = {
 type AttendanceDetailPayload = {
   studentId: string;
   studentName: string;
+  availableSessions: (SessionOption & { startMonth?: string; endMonth?: string })[];
+  academicSessionId: string | null;
   month: string;
   todayDate: string;
   todayStatus: string;
@@ -43,6 +47,7 @@ type AttendanceDetailPayload = {
   overallPercentage: number | null;
   monthSummary: {
     present: number;
+    halfDay?: number;
     absent: number;
     leave: number;
     late: number;
@@ -53,38 +58,83 @@ type AttendanceDetailPayload = {
   holidays: Holiday[];
 };
 
-function currentMonthIso(): string {
-  const d = new Date();
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
 function shiftMonth(monthIso: string, delta: number): string {
   const [y, m] = monthIso.split("-").map(Number);
   const d = new Date(Date.UTC(y || 2026, (m || 1) - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function statusMeta(status: string): { label: string; tone: "success" | "error" | "warning" | "neutral"; cellClass: string } {
+function statusMeta(status: string): {
+  label: string;
+  tone: "success" | "error" | "warning" | "neutral";
+  cellClass: string;
+} {
   switch (status) {
     case "PRESENT":
-      return { label: "Present", tone: "success", cellClass: "bg-[var(--success)]/12 text-[var(--success)] border-[var(--success)]/30" };
+      return {
+        label: "Present",
+        tone: "success",
+        cellClass: "bg-[var(--success)]/12 text-[var(--success)] border-[var(--success)]/30",
+      };
     case "ABSENT":
-      return { label: "Absent", tone: "error", cellClass: "bg-[var(--destructive)]/12 text-[var(--destructive)] border-[var(--destructive)]/30" };
+      return {
+        label: "Absent",
+        tone: "error",
+        cellClass:
+          "bg-[var(--destructive)]/12 text-[var(--destructive)] border-[var(--destructive)]/30",
+      };
     case "LATE":
-      return { label: "Late", tone: "warning", cellClass: "bg-[var(--warning)]/12 text-[var(--warning)] border-[var(--warning)]/30" };
+      return {
+        label: "Late",
+        tone: "warning",
+        cellClass: "bg-[var(--warning)]/12 text-[var(--warning)] border-[var(--warning)]/30",
+      };
     case "HALF_DAY":
-      return { label: "Half day", tone: "warning", cellClass: "bg-[var(--warning)]/12 text-[var(--warning)] border-[var(--warning)]/30" };
+      return {
+        label: "Half day",
+        tone: "warning",
+        cellClass: "bg-[var(--warning)]/12 text-[var(--warning)] border-[var(--warning)]/30",
+      };
     case "APPROVED_LEAVE":
-      return { label: "Approved leave", tone: "warning", cellClass: "bg-accent text-accent-foreground border-primary/25" };
+      return {
+        label: "Approved leave",
+        tone: "warning",
+        cellClass: "bg-accent text-accent-foreground border-primary/25",
+      };
+    case "EXCUSED_ABSENCE":
+      return {
+        label: "Excused",
+        tone: "neutral",
+        cellClass: "bg-accent text-accent-foreground border-primary/25",
+      };
+    case "NOT_REQUIRED":
+      return {
+        label: "Closed",
+        tone: "neutral",
+        cellClass: "bg-muted text-muted-foreground border-border",
+      };
+    case "ON_DUTY":
+      return {
+        label: "On duty",
+        tone: "success",
+        cellClass: "bg-accent text-accent-foreground border-primary/25",
+      };
     default:
-      return { label: "Not marked", tone: "neutral", cellClass: "bg-card text-muted-foreground border-border" };
+      return {
+        label: "Not marked",
+        tone: "neutral",
+        cellClass: "bg-card text-muted-foreground border-border",
+      };
   }
 }
 
 export function ParentAttendanceView() {
   const { t, locale } = useParentT();
-  const { activeChild } = useParentContext();
-  const [month, setMonth] = useState(currentMonthIso);
+  const { activeChild, parentContext } = useParentContext();
+  const currentMonth = studentSchoolDate(new Date(), parentContext?.schoolTimezone).slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
+  const [session, setSession] = useState("");
+  const [sessions, setSessions] = useState<AttendanceDetailPayload["availableSessions"]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [data, setData] = useState<AttendanceDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,10 +164,15 @@ export function ParentAttendanceView() {
       setSelectedDate(null);
 
       const params = new URLSearchParams({ studentId: activeChild.id, month });
+      if (session) params.set("academicSessionId", session);
       portalApi
-        .get<AttendanceDetailPayload>(`/api/v1/school/self-service/parent/attendance/detail?${params.toString()}`, { signal })
+        .get<AttendanceDetailPayload>(
+          `/api/v1/school/self-service/parent/attendance/detail?${params.toString()}`,
+          { signal },
+        )
         .then((payload) => {
           if (!signal.aborted) {
+            setSessions(payload.availableSessions ?? []);
             setData(payload);
             setLoading(false);
           }
@@ -132,7 +187,7 @@ export function ParentAttendanceView() {
     });
 
     return () => controller.abort();
-  }, [activeChild, month, reloadTick]);
+  }, [activeChild, month, reloadTick, session]);
 
   const calendarCells = useMemo(() => {
     const [y, m] = month.split("-").map(Number);
@@ -155,14 +210,14 @@ export function ParentAttendanceView() {
     for (let d = 1; d <= daysCount; d += 1) {
       const iso = `${month}-${String(d).padStart(2, "0")}`;
       const record = dayMap.get(iso) ?? null;
-      const holiday = holidays.find((h) => !h.isWorkingOverride && iso >= h.startDate && iso <= h.endDate) ?? null;
+      const holiday = attendanceHoliday(holidays, iso);
       cells.push({ iso, day: d, record, holiday });
     }
     return cells;
   }, [data?.days, data?.holidays, month]);
 
   const inspectedCell = useMemo(
-    () => (selectedDate ? calendarCells.find((c) => c.iso === selectedDate) ?? null : null),
+    () => (selectedDate ? (calendarCells.find((c) => c.iso === selectedDate) ?? null) : null),
     [calendarCells, selectedDate],
   );
 
@@ -174,7 +229,9 @@ export function ParentAttendanceView() {
       timeZone: "UTC",
     }).format(new Date(Date.UTC(y || 2026, (m || 1) - 1, 1)));
   }, [locale, month]);
-  const todayStatus = data ? statusMeta(data.todayStatus) : null;
+  const todayStatus = data
+    ? statusMeta(data.todayIsLate && data.todayStatus === "PRESENT" ? "LATE" : data.todayStatus)
+    : null;
 
   if (!activeChild || !activeChild.permissions.attendance) {
     return (
@@ -198,14 +255,30 @@ export function ParentAttendanceView() {
         action={
           <Link
             href="/portal/parent/leave"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+            className="border-border bg-card text-foreground hover:bg-muted inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
           >
-            <CalendarPlus className="size-3.5 text-primary" aria-hidden="true" />
+            <CalendarPlus className="text-primary size-3.5" aria-hidden="true" />
             Request leave
           </Link>
         }
       />
 
+      <AcademicSession
+        options={sessions}
+        selected={session || data?.academicSessionId || ""}
+        onChange={(id) => {
+          setMonth(
+            sessionMonth(
+              sessions.find((s) => s.id === id),
+              currentMonth,
+            ),
+          );
+          setSession(id);
+          setSelectedDate(null);
+          setData(null);
+          setLoading(true);
+        }}
+      />
       {/* Summary metrics */}
       <section aria-label="Attendance summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <ParentMetric
@@ -217,7 +290,7 @@ export function ParentAttendanceView() {
                 ? null
                 : "Not recorded"
           }
-          meta="Authoritative school calculation"
+          meta={sessions.find((s) => s.id === data?.academicSessionId)?.name ?? "Academic session"}
           tone={
             data?.overallPercentage !== null && data?.overallPercentage !== undefined
               ? data.overallPercentage < 75
@@ -238,7 +311,11 @@ export function ParentAttendanceView() {
                 ? null
                 : "Not recorded"
           }
-          meta={data ? `${data.monthSummary.present} present · ${data.monthSummary.absent} absent` : "Monthly summary"}
+          meta={
+            data
+              ? `${data.monthSummary.present} present · ${data.monthSummary.absent} absent · ${data.monthSummary.halfDay ?? 0} half days`
+              : "Monthly summary"
+          }
           loading={loading}
           error={error}
           onRetry={retry}
@@ -247,7 +324,7 @@ export function ParentAttendanceView() {
           label="Today's Status"
           value={todayStatus?.label ?? null}
           meta={data?.todayDate ? formatParentDate(data.todayDate, locale) : undefined}
-          tone={todayStatus?.tone === "neutral" ? "default" : todayStatus?.tone ?? "default"}
+          tone={todayStatus?.tone === "neutral" ? "default" : (todayStatus?.tone ?? "default")}
           loading={loading}
           error={error}
           onRetry={retry}
@@ -263,28 +340,34 @@ export function ParentAttendanceView() {
       </section>
 
       {/* Month stepper + calendar */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setMonth((m) => shiftMonth(m, -1))}
           aria-label="Previous month"
-          className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted"
+          className="border-border bg-card text-foreground hover:bg-muted inline-flex size-9 items-center justify-center rounded-md border"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
         </button>
-        <span className="min-w-36 text-center text-sm font-semibold text-foreground">{monthTitle}</span>
+        <span className="text-foreground min-w-36 text-center text-sm font-semibold">
+          {monthTitle}
+        </span>
         <button
           type="button"
           onClick={() => setMonth((m) => shiftMonth(m, 1))}
           aria-label="Next month"
-          className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted"
+          className="border-border bg-card text-foreground hover:bg-muted inline-flex size-9 items-center justify-center rounded-md border"
         >
           <ChevronRight className="size-4" aria-hidden="true" />
         </button>
         <button
           type="button"
-          onClick={() => setMonth(currentMonthIso())}
-          className="ml-1 inline-flex min-h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+          onClick={() => {
+            setSession("");
+            setMonth(currentMonth);
+            setSelectedDate(null);
+          }}
+          className="border-border bg-card text-foreground hover:bg-muted ml-1 inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium"
         >
           Current month
         </button>
@@ -292,14 +375,17 @@ export function ParentAttendanceView() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
-          <ParentSection title="Monthly Calendar" meta="Holidays and unmarked days are not counted as absences">
+          <ParentSection
+            title="Monthly Calendar"
+            meta="Holidays and unmarked days are not counted as absences"
+          >
             {loading ? (
               <ParentSkeleton rows={5} />
             ) : error ? (
               <ParentErrorState message="Could not load attendance calendar." onRetry={retry} />
             ) : (
               <div className="space-y-4">
-                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-muted-foreground">
+                <div className="text-muted-foreground grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold">
                   {["S", "M", "T", "W", "T", "F", "S"].map((w, i) => (
                     <div key={`${w}-${i}`}>{w}</div>
                   ))}
@@ -310,7 +396,11 @@ export function ParentAttendanceView() {
                       return <div key={`pad-${idx}`} className="h-10" />;
                     }
                     const style = cell.record
-                      ? statusMeta(cell.record.status).cellClass
+                      ? statusMeta(
+                          cell.record.isLate && cell.record.status === "PRESENT"
+                            ? "LATE"
+                            : cell.record.status,
+                        ).cellClass
                       : cell.holiday
                         ? "bg-muted/60 text-muted-foreground border-border border-dashed"
                         : "bg-card text-muted-foreground border-border";
@@ -320,28 +410,61 @@ export function ParentAttendanceView() {
                         key={cell.iso}
                         type="button"
                         onClick={() => setSelectedDate(cell.iso)}
+                        aria-pressed={selected}
+                        aria-current={cell.iso === data?.todayDate ? "date" : undefined}
                         aria-label={`${formatParentDate(cell.iso, locale)}: ${
                           cell.record
-                            ? statusMeta(cell.record.status).label
+                            ? statusMeta(
+                                cell.record.isLate && cell.record.status === "PRESENT"
+                                  ? "LATE"
+                                  : cell.record.status,
+                              ).label
                             : cell.holiday
                               ? cell.holiday.title
                               : "Not marked"
                         }`}
-                        className={`tabular-nums flex h-10 flex-col items-center justify-center rounded-md border text-xs font-medium transition-shadow ${style} ${
-                          selected ? "ring-2 ring-primary ring-offset-1" : "hover:border-primary/40"
+                        className={`flex h-10 flex-col items-center justify-center rounded-md border text-xs font-medium tabular-nums transition-shadow ${style} ${
+                          selected ? "ring-primary ring-2 ring-offset-1" : "hover:border-primary/40"
                         }`}
                       >
                         {cell.day}
+                        {cell.record && (
+                          <span className="text-[10px]">
+                            {(
+                              {
+                                PRESENT: cell.record.isLate ? "L" : "P",
+                                ABSENT: "A",
+                                LATE: "L",
+                                HALF_DAY: "½",
+                                APPROVED_LEAVE: "LV",
+                                EXCUSED_ABSENCE: "E",
+                                NOT_REQUIRED: "–",
+                              } as Record<string, string>
+                            )[cell.record.status] ?? "–"}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border pt-3 text-[11px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--success)]" /> {t("Present")}</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--destructive)]" /> {t("Absent")}</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--warning)]" /> {t("Late")} / Half day</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-primary/60" /> {t("Approved leave")}</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-dashed border-border bg-muted" /> Holiday</span>
+                <div className="border-border text-muted-foreground flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-3 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-sm bg-[var(--success)]" /> {t("Present")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-sm bg-[var(--destructive)]" /> {t("Absent")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-sm bg-[var(--warning)]" /> {t("Late")} / Half
+                    day
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="bg-primary/60 size-2.5 rounded-sm" /> {t("Approved leave")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="border-border bg-muted size-2.5 rounded-sm border border-dashed" />{" "}
+                    Holiday
+                  </span>
                 </div>
               </div>
             )}
@@ -351,23 +474,38 @@ export function ParentAttendanceView() {
         <div className="min-w-0 space-y-5 lg:col-span-5">
           {inspectedCell ? (
             <ParentSection title={formatParentDate(inspectedCell.iso!, locale)}>
-              {inspectedCell.holiday ? (
-                <ParentEmptyState title={inspectedCell.holiday.title} description="School holiday" />
+              {inspectedCell.holiday && !inspectedCell.record ? (
+                <ParentEmptyState
+                  title={inspectedCell.holiday.title}
+                  description="School holiday"
+                />
               ) : inspectedCell.record ? (
                 <div className="space-y-2 text-sm">
                   <ParentStatusIndicator
-                    label={statusMeta(inspectedCell.record.status).label}
-                    tone={statusMeta(inspectedCell.record.status).tone}
+                    label={
+                      statusMeta(
+                        inspectedCell.record.isLate && inspectedCell.record.status === "PRESENT"
+                          ? "LATE"
+                          : inspectedCell.record.status,
+                      ).label
+                    }
+                    tone={
+                      statusMeta(
+                        inspectedCell.record.isLate && inspectedCell.record.status === "PRESENT"
+                          ? "LATE"
+                          : inspectedCell.record.status,
+                      ).tone
+                    }
                   />
                   {inspectedCell.record.isLate && inspectedCell.record.lateMinutes ? (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-muted-foreground text-xs">
                       Arrived {inspectedCell.record.lateMinutes} minutes late.
                     </p>
                   ) : null}
                   {inspectedCell.record.remarks ? (
-                    <p className="text-xs text-foreground">{inspectedCell.record.remarks}</p>
+                    <p className="text-foreground text-xs">{inspectedCell.record.remarks}</p>
                   ) : (
-                    <p className="text-xs text-muted-foreground">No additional remarks recorded.</p>
+                    <p className="text-muted-foreground text-xs">No additional remarks recorded.</p>
                   )}
                 </div>
               ) : (
@@ -379,7 +517,10 @@ export function ParentAttendanceView() {
             </ParentSection>
           ) : null}
 
-          <ParentSection title="Recorded History" meta={`${(data?.days ?? []).length} entries in ${monthTitle}`}>
+          <ParentSection
+            title="Recorded History"
+            meta={`${(data?.days ?? []).length} entries in ${monthTitle}`}
+          >
             {loading ? (
               <ParentSkeleton rows={4} />
             ) : error ? (
@@ -390,19 +531,26 @@ export function ParentAttendanceView() {
                 description="Records appear here once marked by the class teacher."
               />
             ) : (
-              <ul className="max-h-80 divide-y divide-border overflow-y-auto pr-1">
+              <ul className="divide-border max-h-80 divide-y overflow-y-auto pr-1">
                 {[...data.days]
                   .sort((a, b) => b.date.localeCompare(a.date))
                   .map((day) => {
-                    const meta = statusMeta(day.status);
+                    const meta = statusMeta(
+                      day.isLate && day.status === "PRESENT" ? "LATE" : day.status,
+                    );
                     return (
-                      <li key={day.date} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
+                      <li
+                        key={day.date}
+                        className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                      >
                         <div className="min-w-0">
-                          <p className="tabular-nums text-xs font-medium text-foreground">
+                          <p className="text-foreground text-xs font-medium tabular-nums">
                             {formatParentDate(day.date, locale)}
                           </p>
                           {day.remarks ? (
-                            <p className="truncate text-[11px] text-muted-foreground">{day.remarks}</p>
+                            <p className="text-muted-foreground truncate text-[11px]">
+                              {day.remarks}
+                            </p>
                           ) : null}
                         </div>
                         <ParentStatusIndicator label={meta.label} tone={meta.tone} />

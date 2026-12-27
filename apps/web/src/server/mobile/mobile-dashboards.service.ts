@@ -1,4 +1,5 @@
 import "server-only";
+import {schoolNoticesForChild} from "@/server/workspace/parent-notices";
 import { isActiveOrUpcomingExam, isTeachingPeriod, pendingStudentWork } from "@arclivo/portal-core";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
@@ -880,13 +881,15 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
       null,
     ),
     resolveParentDashboardSection(
-      getParentTeacherMeetingOverview(),
+      activeChild.can_access_academics ? getParentTeacherMeetingOverview() : Promise.resolve(null),
       "meetings",
       unavailableSections,
       null,
     ),
     resolveParentDashboardSection(
-      listSchoolAnnouncements(),
+      activeChild.can_receive_notifications
+        ? listSchoolAnnouncements(activeChild.id)
+        : Promise.resolve([]),
       "announcements",
       unavailableSections,
       [],
@@ -921,13 +924,18 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
     getPrismaClient(),
     { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
     async (tx) => {
+      const today = new Date(getLocalClockInTimezone(selfService.school.timezone).dateIso);
+      const effective = {
+        effectiveFrom: { lte: today },
+        OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: today } }],
+      };
       const [alloc, hostelAlloc, upcomingEvents, recentFeedback, notices] = await Promise.all([
         tx.studentTransportAllocation.findFirst({
-          where: { schoolId, studentId: activeChild.id, status: "ACTIVE" },
+          where: { schoolId, studentId: activeChild.id, status: "ACTIVE", ...effective },
           orderBy: { effectiveFrom: "desc" },
         }),
         tx.hostelAllocation.findFirst({
-          where: { schoolId, studentId: activeChild.id, status: "ACTIVE" },
+          where: { schoolId, studentId: activeChild.id, status: "ACTIVE", ...effective },
           orderBy: { effectiveFrom: "desc" },
         }),
         tx.schoolEvent.findMany({
@@ -941,42 +949,29 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
           take: 5,
           select: { id: true, title: true, category: true, startAt: true, venue: true },
         }),
-        tx.assignmentFeedback.findMany({
-          where: {
-            schoolId,
-            isPublished: true,
-            submission: { studentId: activeChild.id },
-          },
-          include: {
-            submission: {
-              select: {
-                assignment: {
-                  select: { id: true, title: true, subject: { select: { name: true } } },
+        activeChild.can_access_academics
+          ? tx.assignmentFeedback.findMany({
+              where: {
+                schoolId,
+                isPublished: true,
+                submission: { studentId: activeChild.id },
+              },
+              include: {
+                submission: {
+                  select: {
+                    assignment: {
+                      select: { id: true, title: true, subject: { select: { name: true } } },
+                    },
+                  },
                 },
               },
-            },
-          },
-          orderBy: { createdAt: "desc" },
-          take: 4,
-        }),
-        tx.schoolNotice.findMany({
-          where: {
-            schoolId,
-            status: "APPROVED",
-            isVisible: true,
-            archivedAt: null,
-          },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-          select: {
-            id: true,
-            title: true,
-            summary: true,
-            category: true,
-            priority: true,
-            createdAt: true,
-          },
-        }),
+              orderBy: { createdAt: "desc" },
+              take: 4,
+            })
+          : Promise.resolve([]),
+        activeChild.can_receive_notifications
+          ? schoolNoticesForChild(tx, schoolId, activeChild.id, 5)
+          : Promise.resolve([]),
       ]);
 
       let transport: {
@@ -998,7 +993,12 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
             select: { name: true },
           }),
           tx.transportTrip.findFirst({
-            where: { schoolId, routeId: alloc.routeId },
+            where: {
+              schoolId,
+              routeId: alloc.routeId,
+              tripDate: { lte: today, gte: alloc.effectiveFrom },
+              ...(alloc.serviceMode !== "BOTH" ? { direction: alloc.serviceMode } : {}),
+            },
             orderBy: [{ tripDate: "desc" }, { scheduledDepartAt: "desc" }],
             select: {
               id: true,
@@ -1127,6 +1127,9 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
     };
   });
 
+  const timezone = selfService.school.timezone;
+  const clock = getLocalClockInTimezone(timezone);
+  const pending = pendingStudentWork<(typeof homework)[number]>(homework, clock.dateIso, timezone);
   const upcomingExam =
     (examOverview?.examinations ?? []).find(
       (ex) => ex.status === "SCHEDULE_PUBLISHED" || ex.status === "IN_PROGRESS",
@@ -1144,14 +1147,20 @@ export async function getMobileParentDashboard(selectedStudentId?: string) {
           monthPercentage: attendanceDetail.monthSummary.percentage,
         }
       : null,
-    todayTimetable: (timetableToday?.slots ?? []).filter((s) => !s.isBreak).slice(0, 6),
+    todayTimetable: (timetableToday?.slots ?? []).filter((s) => !s.isBreak),
+    currentMinutes: timetableToday?.currentMinutes ?? clock.minutesOfDay,
+    isHoliday: timetableToday?.isHoliday ?? false,
+    isWeekend: timetableToday?.isWeekend ?? false,
+    holidayTitle: timetableToday?.holidayTitle ?? null,
     upcomingExam,
-    homeworkCount: homework.length,
-    homework: homework.slice(0, 5),
+    homeworkCount: pending.length,
+    homework: pending.slice(0, 5).map(({ item, state }) => ({ ...item, state })),
     resultsCount: results.length,
     latestResults: results.slice(0, 3),
     feeSummary: feeLedger,
-    meetings,
+    meetings: meetings
+      ? { bookings: meetings.bookings.filter((row) => row.studentId === activeChild.id) }
+      : null,
     announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
     notices: transportHostel.notices,
     upcomingEvents: transportHostel.upcomingEvents,

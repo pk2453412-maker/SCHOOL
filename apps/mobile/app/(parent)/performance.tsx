@@ -1,10 +1,10 @@
+import { parentResultScore } from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { ChildSwitcher } from "@/components/navigation/workspace-bars";
 import {
   ApiQueryErrorState,
   AppScreen,
-  AppText,
   EmptyState,
   ListRow,
   ListSkeleton,
@@ -23,6 +23,11 @@ import { SubjectPerformanceBars } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentPerformanceScreen() {
+  const childId = useAuthStore((s) => s.selectedChildId);
+  return <ChildScreen key={childId} />;
+}
+
+function ChildScreen() {
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -37,6 +42,8 @@ export default function ParentPerformanceScreen() {
   const perfQ = useParentAcademicsOverview(activeChild?.id, sessionId, canAccess);
   const data = perfQ.data;
 
+  const trend =
+    data?.publishedResultsTrend.filter((r) => parentResultScore(r).percentage !== null) ?? [];
   const latestExam =
     data?.publishedResultsTrend && data.publishedResultsTrend.length > 0
       ? data.publishedResultsTrend[data.publishedResultsTrend.length - 1]
@@ -45,8 +52,10 @@ export default function ParentPerformanceScreen() {
   return (
     <AppScreen
       refreshing={perfQ.isRefetching}
-      onRefresh={() => void perfQ.refetch()}
-      header={<ScreenHeader title={t("Academic Performance")} subtitle={activeChild?.fullName} showBack />}
+      onRefresh={canAccess ? () => void perfQ.refetch() : undefined}
+      header={
+        <ScreenHeader title={t("Academic Performance")} subtitle={activeChild?.fullName} showBack />
+      }
     >
       <ChildSwitcher
         childrenList={childrenList}
@@ -83,7 +92,7 @@ export default function ParentPerformanceScreen() {
             <View style={{ width: "48.5%", flexGrow: 1 }}>
               <MetricTile
                 label={t("Latest Result")}
-                value={latestExam ? `${latestExam.percentage.toFixed(1)}%` : "—"}
+                value={latestExam ? parentResultScore(latestExam).percentText : "—"}
                 hint={latestExam?.examinationName ?? t("No published result")}
                 tone="accent"
               />
@@ -109,10 +118,10 @@ export default function ParentPerformanceScreen() {
               }))}
           />
 
-          {data.publishedResultsTrend.length > 1 ? (
+          {trend.length > 1 ? (
             <SubjectPerformanceBars
               title={t("Examination Trend")}
-              items={data.publishedResultsTrend.map((r) => ({
+              items={trend.map((r) => ({
                 label: r.examinationName,
                 percentage: r.percentage,
                 suffix: r.overallGrade ?? undefined,

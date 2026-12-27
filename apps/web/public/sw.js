@@ -1,32 +1,42 @@
 /* Arclivo School Cloud — Push and public static asset cache. */
-const STATIC_CACHE = "arclivo-static-v30";
-const STATIC_PATHS = new Set(["/arclivo.svg", "/offline.html"]);
+const STATIC_CACHE = "arclivo-static-v31";
+const STATIC_PATHS = new Set(["/arclivo.svg", "/offline.html", "/offline-retry.js"]);
 const IS_LOCAL_DEVELOPMENT = ["localhost", "127.0.0.1", "::1"].includes(self.location.hostname);
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll([...STATIC_PATHS])));
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) =>
+        cache.addAll([...STATIC_PATHS].map((path) => new Request(path, { cache: "reload" }))),
+      ),
+  );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then(async (keys) => {
-        const oldCaches = keys.filter(
-          (key) => key.startsWith("arclivo-static-") && key !== STATIC_CACHE,
-        );
-        await Promise.all(oldCaches.map((key) => caches.delete(key)));
-        await self.clients.claim();
+    caches.keys().then(async (keys) => {
+      const oldCaches = keys.filter(
+        (key) => key.startsWith("arclivo-static-") && key !== STATIC_CACHE,
+      );
+      await Promise.all(oldCaches.map((key) => caches.delete(key)));
+      await self.clients.claim();
 
-        // If a development cache from an older service worker existed, its
-        // page chunks may already be in memory. Reload local tabs once after
-        // activating this no-dev-cache worker so they fetch a consistent build.
-        if (IS_LOCAL_DEVELOPMENT && oldCaches.length > 0) {
-          const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-          await Promise.all(windows.map((client) => client.navigate(client.url)));
-        }
-      }),
+      // If a development cache from an older service worker existed, its
+      // page chunks may already be in memory. Reload local tabs once after
+      // activating this no-dev-cache worker so they fetch a consistent build.
+      if (IS_LOCAL_DEVELOPMENT && oldCaches.length > 0) {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        await Promise.all(
+          windows.map((client) =>
+            client.url.startsWith(self.registration.scope)
+              ? client.navigate(client.url)
+              : undefined,
+          ),
+        );
+      }
+    }),
   );
 });
 

@@ -174,7 +174,7 @@ export function ParentDocumentsView() {
         id: `ac-${ac.id}`,
         category: "ACADEMICS",
         title: ac.title,
-        meta: `Exam ${formatParentDate(ac.issuedAt, locale)}`,
+        meta: `Issued ${formatParentDate(ac.issuedAt, locale)}`,
         date: ac.issuedAt,
         url: ac.pdfUrl,
         icon: "admit",
@@ -241,7 +241,7 @@ export function ParentDocumentsView() {
         action={
           <Link
             href="/portal/account/requests"
-            className="inline-flex min-h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+            className="border-border bg-card text-foreground hover:bg-muted inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium"
           >
             Request certificate / ID
           </Link>
@@ -249,7 +249,7 @@ export function ParentDocumentsView() {
       />
 
       {/* Digital Student ID Card (wallet-style, official issued data only) */}
-      {(category === "ALL" || category === "IDENTITY") ? (
+      {category === "ALL" || category === "IDENTITY" ? (
         <ParentSection
           title={t("Digital Student ID")}
           meta="Official school-issued identity card"
@@ -257,7 +257,7 @@ export function ParentDocumentsView() {
             data?.idCard?.pdfUrl ? (
               <a
                 href={data.idCard.pdfUrl}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90"
+                className="bg-primary text-primary-foreground inline-flex min-h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium hover:opacity-90"
               >
                 <Download className="size-3.5" aria-hidden="true" />
                 Official PDF
@@ -276,7 +276,7 @@ export function ParentDocumentsView() {
               action={
                 <Link
                   href="/portal/account/requests"
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="text-primary text-xs font-medium hover:underline"
                 >
                   Request ID card issuance
                 </Link>
@@ -284,58 +284,67 @@ export function ParentDocumentsView() {
             />
           ) : (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="w-full max-w-md rounded-xl border border-border bg-[var(--parent-surface-subtle)] p-4 sm:p-5">
-                <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+              <div className="border-border w-full max-w-md rounded-xl border bg-[var(--parent-surface-subtle)] p-4 sm:p-5">
+                <div className="border-border flex items-start justify-between gap-3 border-b pb-3">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-primary">
+                    <p className="text-primary truncate text-xs font-semibold">
                       {data.idCard.schoolName}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">Official Student ID</p>
+                    <p className="text-muted-foreground text-[11px]">Official Student ID</p>
                   </div>
                   <ParentStatusIndicator label={data.idCard.status} tone="success" />
                 </div>
                 <div className="mt-3 space-y-2">
-                  <p className="truncate text-base font-semibold text-foreground">
+                  <p className="text-foreground truncate text-base font-semibold">
                     {data.idCard.studentName}
                   </p>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                     <div>
                       <dt className="text-muted-foreground">Admission No.</dt>
-                      <dd className="tabular-nums font-medium text-foreground">
+                      <dd className="text-foreground font-medium tabular-nums">
                         {data.idCard.admissionNumber}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Class</dt>
-                      <dd className="font-medium text-foreground">
-                        {[data.idCard.className, data.idCard.sectionName].filter(Boolean).join("–") || "—"}
+                      <dd className="text-foreground font-medium">
+                        {[data.idCard.className, data.idCard.sectionName]
+                          .filter(Boolean)
+                          .join("–") || "—"}
                         {data.idCard.rollNumber ? ` · Roll ${data.idCard.rollNumber}` : ""}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Card No.</dt>
-                      <dd className="tabular-nums font-medium text-foreground">
+                      <dd className="text-foreground font-medium tabular-nums">
                         {data.idCard.cardNumber}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Valid until</dt>
-                      <dd className="tabular-nums font-medium text-foreground">
-                        {data.idCard.expiresAt ? formatParentDate(data.idCard.expiresAt, locale) : "—"}
+                      <dd className="text-foreground font-medium tabular-nums">
+                        {data.idCard.expiresAt
+                          ? formatParentDate(data.idCard.expiresAt, locale)
+                          : "—"}
                       </dd>
                     </div>
                   </dl>
                 </div>
               </div>
-              <div className="flex flex-col items-start gap-2 text-xs text-muted-foreground sm:max-w-xs">
-                <p className="flex items-center gap-1.5 font-medium text-foreground">
-                  <CreditCard className="size-4 text-primary" aria-hidden="true" />
+              <div className="text-muted-foreground flex flex-col items-start gap-2 text-xs sm:max-w-xs">
+                <p className="text-foreground flex items-center gap-1.5 font-medium">
+                  <CreditCard className="text-primary size-4" aria-hidden="true" />
                   Issued {formatParentDate(data.idCard.issuedAt, locale)}
                 </p>
                 <p>
-                  Download the official PDF to view the print-ready card layout and school-issued verification code.
+                  {data.idCard.pdfUrl
+                    ? t("The official PDF includes the school verification code.")
+                    : t("The school has not issued a downloadable PDF yet.")}
                 </p>
-                <Link href="/portal/account/requests" className="font-medium text-primary hover:underline">
+                <Link
+                  href="/portal/account/requests"
+                  className="text-primary font-medium hover:underline"
+                >
                   Request correction or replacement
                 </Link>
               </div>
@@ -345,40 +354,54 @@ export function ParentDocumentsView() {
       ) : null}
 
       {/* Filter bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Document categories">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setCategory(tab.key)}
-              aria-pressed={category === tab.key}
-              className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium ${
-                category === tab.key
-                  ? "border-primary/40 bg-accent text-accent-foreground"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="parent-academic-tabs min-w-0" role="group" aria-label="Document categories">
+          {tabs
+            .filter((tab) =>
+              tab.key === "ACADEMICS"
+                ? activeChild.permissions.academics
+                : tab.key === "FINANCE"
+                  ? activeChild.permissions.fees
+                  : true,
+            )
+            .map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setCategory(tab.key)}
+                aria-pressed={category === tab.key}
+                className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium ${
+                  category === tab.key
+                    ? "border-primary/40 bg-accent text-accent-foreground"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
         </div>
 
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" aria-hidden="true" />
+        <div hidden={category === "IDENTITY"} className="relative w-full">
+          <Search
+            className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 size-4"
+            aria-hidden="true"
+          />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search documents…"
             aria-label="Search documents"
-            className="min-h-9 w-full rounded-md border border-border bg-card pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground"
+            className="border-border bg-card text-foreground placeholder:text-muted-foreground min-h-9 w-full rounded-md border pr-3 pl-9 text-sm"
           />
         </div>
       </div>
 
       {category !== "IDENTITY" ? (
-        <ParentSection title="Issued Documents" meta={`${flatRows.length} available`}>
+        <ParentSection
+          title="Issued Documents"
+          meta={`${flatRows.filter((r) => r.url).length} available`}
+        >
           {loading ? (
             <ParentSkeleton rows={5} />
           ) : error ? (
@@ -389,7 +412,7 @@ export function ParentDocumentsView() {
               description="Issued certificates, report cards, admit cards, and receipts appear here once published."
             />
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-border divide-y">
               {flatRows.map((row) => {
                 const Icon =
                   row.icon === "cert"
@@ -407,24 +430,24 @@ export function ParentDocumentsView() {
                     className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                      <span className="bg-accent text-accent-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-md">
                         <Icon className="size-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">{row.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">{row.meta}</p>
+                        <p className="text-foreground truncate text-sm font-medium">{row.title}</p>
+                        <p className="text-muted-foreground truncate text-xs">{row.meta}</p>
                       </div>
                     </div>
                     {row.url ? (
                       <a
                         href={row.url}
-                        className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
+                        className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
                       >
-                        <Download className="size-3.5 text-primary" aria-hidden="true" />
-                        Download PDF
+                        <Download className="text-primary size-3.5" aria-hidden="true" />
+                        {row.icon === "doc" ? t("Download file") : t("Download PDF")}
                       </a>
                     ) : (
-                      <span className="text-xs text-muted-foreground">File pending</span>
+                      <span className="text-muted-foreground text-xs">File pending</span>
                     )}
                   </li>
                 );

@@ -1,4 +1,4 @@
-import { ParentMeetingsPanel } from "@/features/self-service/ParentMeetingsPanel";
+import { SelectedChildMeetings } from "@/features/self-service/ParentMeetingsPanel";
 import { ParentPageHeader } from "@/features/parent-portal/ParentPrimitives";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export default function ParentMeetingsPage() {
         title="Parent-Teacher Meetings"
         subtitle="View published meeting sessions, book available teacher slots, and manage your confirmed bookings."
       />
-      <ParentMeetingsPanel />
+      <SelectedChildMeetings />
     </div>
   );
 }

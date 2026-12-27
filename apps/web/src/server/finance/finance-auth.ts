@@ -161,6 +161,8 @@ export async function runFinanceTransaction<T>(
               guardianId: guardianLink.guardianId,
               status: "ACTIVE",
               canAccessFees: true,
+              revokedAt: null,
+              student: { archivedAt: null },
               verifiedAt: { not: null },
             },
             select: { studentId: true },

@@ -21,7 +21,6 @@ import {
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
-  MetricTile,
   NetworkStatusBanner,
   SectionHeader,
   StatusIndicator,
@@ -30,16 +29,15 @@ import {
 } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useParentDashboard, useSwitchParentChild } from "@/features/parent/parent-queries";
-import {
-  attendanceToneMeta,
-  formatMinorCurrency,
-} from "@/features/parent/parent-widgets";
+import { ParentOverview } from "@/features/parent/ParentOverview";
+import { studentSchoolDate } from "@arclivo/portal-core";
+import { formatMinorCurrency } from "@/features/parent/parent-widgets";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function ParentHomeScreen() {
   const router = useRouter();
   const { colors, radius, spacing, touchTargets } = useAppTheme();
-  const { t, formatCurrency } = useAppLocale();
+  const { t, formatCurrency, language } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const selectedChildId = useAuthStore((s) => s.selectedChildId);
   const switchChild = useSwitchParentChild();
@@ -51,9 +49,24 @@ export default function ParentHomeScreen() {
   const data = dashboardQ.data;
   const currency = data?.feeSummary?.currency ?? bootstrap?.school.currency ?? "INR";
 
-  const outstandingMinor = data?.feeSummary?.totals?.totalOutstandingMinor ?? "0";
+  const missing = new Set(data?.unavailableSections);
+  const academics = activeChild?.can_access_academics;
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const meeting =
+    academics &&
+    data?.meetings?.bookings
+      ?.filter(
+        (row) =>
+          row.studentId === activeChild?.id &&
+          ["CONFIRMED", "PENDING"].includes(row.status) &&
+          Date.parse(row.endTime) > now,
+      )
+      .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))[0];
   const overdueMinor = Number(data?.feeSummary?.totals?.totalOverdueMinor ?? 0);
-  const attStatus = attendanceToneMeta(data?.todayAttendance?.status ?? "NOT_MARKED", t);
 
   const headerActions = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -89,23 +102,20 @@ export default function ParentHomeScreen() {
   return (
     <AppScreen
       refreshing={dashboardQ.isRefetching}
-      onRefresh={() => void dashboardQ.refetch()}
+      onRefresh={activeChild ? () => void dashboardQ.refetch() : undefined}
       header={
         <AppHeader
           title={bootstrap?.school.shortName || bootstrap?.school.name || t("Home")}
-          subtitle={
-            activeChild
-              ? [activeChild.fullName, activeChild.className, activeChild.sectionName]
-                  .filter(Boolean)
-                  .join(" · ")
-              : bootstrap?.user.fullName
-          }
+          subtitle={t("Parent Portal")}
           rightAction={headerActions}
         />
       }
     >
       <NetworkStatusBanner />
 
+      <AppText variant="screenTitle" style={{ fontWeight: "700" }}>
+        {t("Overview")}
+      </AppText>
       <ChildSwitcher
         childrenList={childrenList}
         selectedChildId={activeChild?.id ?? null}
@@ -121,12 +131,12 @@ export default function ParentHomeScreen() {
           actionLabel={t("Open Requests")}
           onAction={() => router.push("/(shared)/requests")}
         />
-      ) : dashboardQ.isLoading && !data ? (
+      ) : dashboardQ.isPending && !data ? (
         <DashboardSkeleton />
-      ) : dashboardQ.isError ? (
+      ) : dashboardQ.isError || !activeChild || !data ? (
         <ApiQueryErrorState error={dashboardQ.error} onRetry={() => void dashboardQ.refetch()} />
       ) : (
-        <View style={{ gap: spacing.lg }}>
+        <View style={{ gap: spacing.md }}>
           {data?.unavailableSections?.length ? (
             <View accessibilityRole="alert">
               <SurfaceGroup style={{ padding: spacing.md, gap: spacing.xs }}>
@@ -141,56 +151,41 @@ export default function ParentHomeScreen() {
             </View>
           ) : null}
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <View style={{ width: "48.5%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Today's Attendance")}
-                value={attStatus.label}
-                hint={
-                  data?.todayAttendance?.overallPercentage !== null &&
-                  data?.todayAttendance?.overallPercentage !== undefined
-                    ? `${data.todayAttendance.overallPercentage.toFixed(1)}% ${t("overall")}`
-                    : t("Tap to inspect")
-                }
-                tone={
-                  attStatus.tone === "info" || attStatus.tone === "neutral"
-                    ? "primary"
-                    : attStatus.tone
-                }
-                onPress={() => router.push("/(parent)/attendance")}
+          <ParentOverview child={activeChild} data={data} currency={currency} />
+          {meeting && (
+            <SurfaceGroup>
+              <ListRow
+                title={meeting.title}
+                subtitle={[meeting.meetingDate, meeting.teacherName, meeting.location]
+                  .filter(Boolean)
+                  .join(" · ")}
+                onPress={() => router.push("/(parent)/meetings")}
+                showChevron
+                showDivider={false}
               />
-            </View>
-            <View style={{ width: "48.5%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Pending Homework")}
-                value={data?.homeworkCount ?? 0}
-                hint={t("Due & active")}
-                tone={(data?.homeworkCount ?? 0) > 0 ? "accent" : "primary"}
-                onPress={() => router.push("/(parent)/homework")}
-              />
-            </View>
-            {activeChild?.can_access_fees ? (
-              <View style={{ width: "48.5%", flexGrow: 1 }}>
-                <MetricTile
-                  label={t("Outstanding Fees")}
-                  value={formatMinorCurrency(outstandingMinor, currency, formatCurrency)}
-                  hint={overdueMinor > 0 ? t("Overdue balance") : t("Account standing")}
-                  tone={overdueMinor > 0 ? "error" : "primary"}
-                  onPress={() => router.push("/(parent)/fees")}
-                />
-              </View>
-            ) : null}
-            <View style={{ width: "48.5%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Upcoming Exam")}
-                value={data?.upcomingExam ? data.upcomingExam.name : t("None")}
-                hint={data?.upcomingExam ? data.upcomingExam.startDate : t("View examinations")}
-                tone={data?.upcomingExam ? "warning" : "primary"}
+            </SurfaceGroup>
+          )}
+          {academics && !missing.has("examinations") && data.upcomingExam && (
+            <SurfaceGroup>
+              <ListRow
+                title={data.upcomingExam.name}
+                subtitle={
+                  t("Upcoming Exam") +
+                  " · " +
+                  new Date(
+                    data.upcomingExam.startDate.slice(0, 10) + "T12:00:00Z",
+                  ).toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN", {
+                    timeZone: "UTC",
+                    day: "numeric",
+                    month: "short",
+                  })
+                }
                 onPress={() => router.push("/(parent)/examinations")}
+                showChevron
+                showDivider={false}
               />
-            </View>
-          </View>
-
+            </SurfaceGroup>
+          )}
           <SurfaceGroup>
             <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
               {[
@@ -214,119 +209,112 @@ export default function ParentHomeScreen() {
                   Icon: FileText,
                   route: "/(parent)/documents" as const,
                 },
-              ].map((action) => {
-                const IconComp = action.Icon;
-                return (
-                  <Pressable
-                    key={action.route}
-                    accessibilityRole="button"
-                    accessibilityLabel={action.label}
-                    onPress={() => router.push(action.route)}
-                    style={{
-                      width: "25%",
-                      minHeight: Math.max(64, touchTargets.controlHeight + 12),
-                      alignItems: "center",
-                      justifyContent: "center",
-                      paddingVertical: spacing.sm,
-                      paddingHorizontal: 4,
-                      gap: 6,
-                    }}
-                  >
-                    <View
+              ]
+                .filter(({ route }) => {
+                  if (route === "/(parent)/leave") return activeChild?.can_access_attendance;
+                  if (route === "/(parent)/timetable") return activeChild?.can_access_academics;
+                  if (route === "/(parent)/documents") return activeChild?.can_access_documents;
+                  return true;
+                })
+                .map((action) => {
+                  const IconComp = action.Icon;
+                  return (
+                    <Pressable
+                      key={action.route}
+                      accessibilityRole="button"
+                      accessibilityLabel={action.label}
+                      onPress={() => router.push(action.route)}
                       style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: radius.md,
-                        backgroundColor: colors.accentSoft,
+                        width: "25%",
+                        flexGrow: 1,
+                        minHeight: Math.max(64, touchTargets.controlHeight + 12),
                         alignItems: "center",
                         justifyContent: "center",
+                        paddingVertical: spacing.sm,
+                        paddingHorizontal: 4,
+                        gap: 6,
                       }}
                     >
-                      <IconComp size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-                    </View>
-                    <AppText variant="micro" numberOfLines={2} style={{ textAlign: "center" }}>
-                      {action.label}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
+                      <View
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: radius.md,
+                          backgroundColor: colors.accentSoft,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <IconComp size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                      </View>
+                      <AppText variant="micro" numberOfLines={2} style={{ textAlign: "center" }}>
+                        {action.label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
             </View>
           </SurfaceGroup>
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader
-              title={t("Today's Timetable")}
-              actionLabel={t("See all")}
-              onActionPress={() => router.push("/(parent)/timetable")}
-            />
-            {!(data?.todayTimetable?.length) ? (
-              <EmptyState title={t("No classes scheduled today")} />
-            ) : (
-              <SurfaceGroup>
-                {data.todayTimetable.slice(0, 4).map((slot, idx, arr) => (
-                  <ListRow
-                    key={slot.id}
-                    title={slot.subjectName}
-                    subtitle={[`${slot.startTime}–${slot.endTime}`, slot.teacherName, slot.roomName]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    trailing={
-                      slot.isCurrentPeriod ? (
-                        <StatusIndicator label={t("Now")} tone="accent" showIcon={false} />
-                      ) : slot.isCancelled ? (
-                        <StatusIndicator label={t("Cancelled")} tone="error" showIcon={false} />
-                      ) : undefined
-                    }
-                    showDivider={idx < arr.length - 1}
-                    onPress={() => router.push("/(parent)/timetable")}
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
+          {academics && !missing.has("homework") && (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title={t("Homework")}
+                actionLabel={t("See all")}
+                onActionPress={() => router.push("/(parent)/homework")}
+              />
+              {!data?.homework?.length ? (
+                <EmptyState title={t("No active homework")} />
+              ) : (
+                <SurfaceGroup>
+                  {data.homework.slice(0, 3).map((hw, idx, arr) => {
+                    const subStatus = hw.state ?? hw.submissions?.[0]?.status;
+                    return (
+                      <ListRow
+                        key={hw.id}
+                        title={hw.title}
+                        subtitle={[
+                          hw.subject?.name,
+                          hw.dueAt
+                            ? `${t("Due")}: ${studentSchoolDate(hw.dueAt, bootstrap?.school.timezone)}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        trailing={
+                          <StatusIndicator
+                            label={t(
+                              subStatus === "DUE_TODAY"
+                                ? "Due today"
+                                : subStatus === "OVERDUE"
+                                  ? "Overdue"
+                                  : subStatus === "RETURNED"
+                                    ? "Returned"
+                                    : subStatus === "DRAFT"
+                                      ? "Draft"
+                                      : "Pending",
+                            )}
+                            tone={subStatus === "OVERDUE" ? "error" : "warning"}
+                            showIcon={false}
+                          />
+                        }
+                        showChevron
+                        showDivider={idx < arr.length - 1}
+                        onPress={() =>
+                          router.push({
+                            pathname: "/(parent)/homework/[id]",
+                            params: { id: hw.id },
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </SurfaceGroup>
+              )}
+            </View>
+          )}
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader
-              title={t("Homework")}
-              actionLabel={t("See all")}
-              onActionPress={() => router.push("/(parent)/homework")}
-            />
-            {!(data?.homework?.length) ? (
-              <EmptyState title={t("No active homework")} />
-            ) : (
-              <SurfaceGroup>
-                {data.homework.slice(0, 3).map((hw, idx, arr) => {
-                  const subStatus = hw.submissions?.[0]?.status;
-                  return (
-                    <ListRow
-                      key={hw.id}
-                      title={hw.title}
-                      subtitle={[hw.subject?.name, hw.dueAt ? `${t("Due")}: ${hw.dueAt.slice(0, 10)}` : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      trailing={
-                        <StatusIndicator
-                          label={subStatus ? t(subStatus.replace(/_/g, " ")) : t("Pending")}
-                          tone={subStatus === "GRADED" ? "success" : subStatus === "SUBMITTED" ? "accent" : "warning"}
-                          showIcon={false}
-                        />
-                      }
-                      showChevron
-                      showDivider={idx < arr.length - 1}
-                      onPress={() =>
-                        router.push({
-                          pathname: "/(parent)/homework/[id]",
-                          params: { id: hw.id },
-                        })
-                      }
-                    />
-                  );
-                })}
-              </SurfaceGroup>
-            )}
-          </View>
-
-          {(data?.recentFeedback?.length ?? 0) > 0 ? (
+          {academics && (data?.recentFeedback?.length ?? 0) > 0 ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title={t("Recent Teacher Feedback")} />
               <SurfaceGroup>
@@ -349,65 +337,73 @@ export default function ParentHomeScreen() {
             </View>
           ) : null}
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader
-              title={t("Notices & Events")}
-              actionLabel={t("Updates")}
-              onActionPress={() => router.push("/(parent)/messages")}
-            />
-            {!(data?.notices?.length) && !(data?.announcements?.length) && !(data?.upcomingEvents?.length) ? (
-              <EmptyState title={t("No recent announcements")} />
-            ) : (
-              <SurfaceGroup>
-                {[
-                  ...(data?.notices ?? []).slice(0, 2).map((n) => ({
-                    id: `notice:${n.id}`,
-                    title: n.title,
-                    subtitle: n.summary || n.category,
-                    badge: n.priority,
-                    route: "/(parent)/messages" as const,
-                  })),
-                  ...(data?.announcements ?? []).slice(0, 2).map((a) => ({
-                    id: `ann:${a.id}`,
-                    title: a.title,
-                    subtitle: a.content ?? "",
-                    badge: a.priority ?? "NOTICE",
-                    route: "/(parent)/messages" as const,
-                  })),
-                  ...(data?.upcomingEvents ?? []).slice(0, 2).map((ev) => ({
-                    id: `evt:${ev.id}`,
-                    title: ev.title,
-                    subtitle: `${ev.startAt.slice(0, 10)}${ev.venue ? ` · ${ev.venue}` : ""}`,
-                    badge: ev.category,
-                    route: "/(parent)/calendar" as const,
-                  })),
-                ].map((item, idx, arr) => (
-                  <ListRow
-                    key={item.id}
-                    title={item.title}
-                    subtitle={item.subtitle}
-                    trailing={
-                      item.badge ? (
-                        <StatusIndicator
-                          label={item.badge}
-                          tone={item.badge === "EMERGENCY" || item.badge === "HIGH" ? "error" : "info"}
-                          showIcon={false}
-                        />
-                      ) : undefined
-                    }
-                    showChevron
-                    showDivider={idx < arr.length - 1}
-                    onPress={() => router.push(item.route)}
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
+          {activeChild.can_receive_notices && (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title={t("Notices & Events")}
+                actionLabel={t("Updates")}
+                onActionPress={() => router.push("/(parent)/messages")}
+              />
+              {!data?.notices?.length &&
+              !data?.announcements?.length &&
+              !data?.upcomingEvents?.length ? (
+                <EmptyState title={t("No recent announcements")} />
+              ) : (
+                <SurfaceGroup>
+                  {[
+                    ...(data?.notices ?? []).slice(0, 2).map((n) => ({
+                      id: `notice:${n.id}`,
+                      title: n.title,
+                      subtitle: n.summary || n.category,
+                      badge: n.priority,
+                      route: "/(parent)/messages" as const,
+                    })),
+                    ...(data?.announcements ?? []).slice(0, 2).map((a) => ({
+                      id: `ann:${a.id}`,
+                      title: a.title,
+                      subtitle: a.content ?? "",
+                      badge: a.priority ?? "NOTICE",
+                      route: "/(parent)/messages" as const,
+                    })),
+                    ...(data?.upcomingEvents ?? []).slice(0, 2).map((ev) => ({
+                      id: `evt:${ev.id}`,
+                      title: ev.title,
+                      subtitle: `${studentSchoolDate(ev.startAt, bootstrap?.school.timezone)}${ev.venue ? ` · ${ev.venue}` : ""}`,
+                      badge: ev.category,
+                      route: "/(parent)/calendar" as const,
+                    })),
+                  ].map((item, idx, arr) => (
+                    <ListRow
+                      key={item.id}
+                      title={item.title}
+                      subtitle={item.subtitle}
+                      trailing={
+                        item.badge ? (
+                          <StatusIndicator
+                            label={item.badge}
+                            tone={
+                              item.badge === "EMERGENCY" || item.badge === "HIGH" ? "error" : "info"
+                            }
+                            showIcon={false}
+                          />
+                        ) : undefined
+                      }
+                      showChevron
+                      showDivider={idx < arr.length - 1}
+                      onPress={() => router.push(item.route)}
+                    />
+                  ))}
+                </SurfaceGroup>
+              )}
+            </View>
+          )}
 
-          {activeChild?.can_access_fees && overdueMinor > 0 ? (
+          {activeChild?.can_access_fees && !missing.has("fees") && overdueMinor > 0 ? (
             <SurfaceGroup>
               <ListRow
-                leading={<CreditCard size={18} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />}
+                leading={
+                  <CreditCard size={18} color={colors.error} strokeWidth={ICON_STROKE_WIDTH} />
+                }
                 title={t("Overdue fee installment requires attention")}
                 subtitle={`${formatMinorCurrency(overdueMinor, currency, formatCurrency)} ${t("overdue")}`}
                 showChevron
@@ -417,16 +413,20 @@ export default function ParentHomeScreen() {
             </SurfaceGroup>
           ) : null}
 
-          <SurfaceGroup>
-            <ListRow
-              leading={<GraduationCap size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              title={t("Academic Performance & Report Cards")}
-              subtitle={t("View grades, syllabus coverage and published results")}
-              showChevron
-              showDivider={false}
-              onPress={() => router.push("/(parent)/performance")}
-            />
-          </SurfaceGroup>
+          {academics && (
+            <SurfaceGroup>
+              <ListRow
+                leading={
+                  <GraduationCap size={18} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                }
+                title={t("Academic Performance & Report Cards")}
+                subtitle={t("View grades, syllabus coverage and published results")}
+                showChevron
+                showDivider={false}
+                onPress={() => router.push("/(parent)/performance")}
+              />
+            </SurfaceGroup>
+          )}
         </View>
       )}
     </AppScreen>

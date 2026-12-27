@@ -81,7 +81,7 @@ export async function getSelfServiceHome() {
         ) e ON true
         WHERE gl.school_id = ${actor.schoolId}::uuid AND gl.user_id = ${actor.userId}::uuid
           AND gl.membership_id = ${actor.membershipId}::uuid AND gl.status = 'ACTIVE'
-          AND r.status = 'ACTIVE' AND r.verified_at IS NOT NULL
+          AND r.status = 'ACTIVE' AND r.verified_at IS NOT NULL AND r.revoked_at IS NULL AND s.archived_at IS NULL
         ORDER BY s.preferred_display_name LIMIT 20
       `,
         tx.$queryRaw<
@@ -150,7 +150,11 @@ export async function getSelfServiceHome() {
       };
       const availableWorkspaces: WorkspaceKind[] = availablePortalWorkspaces(links);
       return {
-        school: { name: workspace.branding.schoolName, logoUrl: workspace.branding.logoUrl },
+        school: {
+          name: workspace.branding.schoolName,
+          logoUrl: workspace.branding.logoUrl,
+          timezone: workspace.context.timezone ?? "Asia/Kolkata",
+        },
         availableWorkspaces,
         identities: {
           student: studentRows,
@@ -409,6 +413,8 @@ export async function getVerifiedGuardianStudentLeaveOverview(studentId?: string
           guardianId: guardianLink.guardianId,
           status: "ACTIVE",
           verifiedAt: { not: null },
+          revokedAt: null,
+          student: { archivedAt: null },
           canAccessAttendance: true,
         },
         select: {
@@ -424,6 +430,12 @@ export async function getVerifiedGuardianStudentLeaveOverview(studentId?: string
             .filter(({ student }) => student.id === studentId)
             .map(({ student }) => student.id)
         : relationships.map((relationship) => relationship.student.id);
+      if (!studentIds.length)
+        throw new WorkspaceError(
+          "Leave access is unavailable for this child.",
+          403,
+          "GUARDIAN_CHILD_FORBIDDEN",
+        );
       const [leaveTypes, applications] = await Promise.all([
         tx.leaveType.findMany({
           where: {
@@ -446,7 +458,11 @@ export async function getVerifiedGuardianStudentLeaveOverview(studentId?: string
               include: {
                 student: { select: { id: true, preferredDisplayName: true } },
                 leaveType: { select: { name: true } },
-                approvals: { orderBy: { stepOrder: "desc" }, take: 1 },
+                approvals: {
+                  where: { comments: { not: null } },
+                  orderBy: { stepOrder: "desc" },
+                  take: 1,
+                },
               },
               orderBy: { createdAt: "desc" },
               take: 100,
@@ -454,11 +470,13 @@ export async function getVerifiedGuardianStudentLeaveOverview(studentId?: string
           : Promise.resolve([]),
       ]);
       return {
-        children: relationships.map(({ student }) => ({
-          id: student.id,
-          name: student.preferredDisplayName,
-          admissionNumber: student.admissionNumber,
-        })),
+        children: relationships
+          .filter(({ student }) => studentIds.includes(student.id))
+          .map(({ student }) => ({
+            id: student.id,
+            name: student.preferredDisplayName,
+            admissionNumber: student.admissionNumber,
+          })),
         leaveTypes,
         applications: applications.map((application) => ({
           id: application.id,
@@ -466,6 +484,7 @@ export async function getVerifiedGuardianStudentLeaveOverview(studentId?: string
             ? { id: application.student.id, name: application.student.preferredDisplayName }
             : null,
           leaveType: application.leaveType.name,
+          unitDuration: application.unitDuration,
           startDate: application.startDate.toISOString().slice(0, 10),
           endDate: application.endDate.toISOString().slice(0, 10),
           calculatedDays: application.calculatedDaysHundredths / 100,

@@ -690,6 +690,8 @@ export async function listVerifiedGuardianReportCards(rawStudentId: string | nul
           schoolId: scope.schoolId,
           studentId,
           isSuperseded: false,
+          storageKey: { not: null },
+          studentResult: { isPublished: true, status: { not: "WITHHELD" } },
           resultVersion: { isPublished: true },
         },
         select: { id: true, issuedAt: true, examination: { select: { name: true } } },
@@ -724,7 +726,7 @@ async function downloadReportCardPdfForAccess(
         where: {
           id: reportCardId,
           schoolId: scope.schoolId,
-          ...(audience === "student" ? {
+          ...(audience === "student" || audience === "guardian" ? {
             studentResult: { isPublished: true, status: { not: "WITHHELD" } },
           } : {}),
           ...(guardianStudentIds ? {

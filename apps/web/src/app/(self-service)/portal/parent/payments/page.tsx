@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function ParentPaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cashfree_order_id?: string }>;
+  searchParams: Promise<{ cashfree_order_id?: string; orderId?: string }>;
 }) {
-  const { cashfree_order_id: cashfreeProviderOrderId } = await searchParams;
+  const { cashfree_order_id: cashfreeProviderOrderId, orderId } = await searchParams;
   const data = await getSelfServiceHome();
   const children = data.availableWorkspaces.includes("PARENT")
     ? data.identities.children
@@ -34,7 +34,11 @@ export default async function ParentPaymentsPage({
       {children.length ? (
         <ParentFinanceCenter
           students={children}
-          cashfreeProviderOrderId={cashfreeProviderOrderId}
+          paymentsFirst
+          resumeOrderId={typeof orderId === "string" ? orderId : undefined}
+          cashfreeProviderOrderId={
+            typeof cashfreeProviderOrderId === "string" ? cashfreeProviderOrderId : undefined
+          }
         />
       ) : (
         <ParentSection title="Fee access unavailable">

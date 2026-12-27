@@ -1,4 +1,5 @@
 import "server-only";
+import { isStudentInAssignmentAudience } from "@arclivo/lms/assignments";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import type { VerifiedSchoolActor } from "@arclivo/permissions/server";
@@ -171,6 +172,7 @@ const CATEGORY_LABELS: Record<GlobalSearchCategory, string> = {
 
 export async function executeGlobalErpSearch(options: {
   query: string;
+  guardianStudentId?: string;
   category?: string | null;
   limitPerGroup?: number;
   actor?: VerifiedSchoolActor;
@@ -213,9 +215,9 @@ export async function executeGlobalErpSearch(options: {
       phase: entry.phase ?? "Future",
     }));
 
-  if (trimmed.length === 0) {
+  if (trimmed.length === 0 || (options.guardianStudentId && trimmed.length < 2)) {
     return {
-      query: "",
+      query: trimmed,
       totalCount: 0,
       truncated: false,
       sensitiveQueryBlocked: false,
@@ -296,6 +298,7 @@ export async function executeGlobalErpSearch(options: {
       workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : null;
     const authorizedBranchIds = workspace.context.authorizedBranchIds;
     const isSelfStudentActor =
+      !options.guardianStudentId &&
       workspace.context.roleKeys.includes("STUDENT") &&
       !perms.has("students.create") &&
       !perms.has("students.update") &&
@@ -305,15 +308,16 @@ export async function executeGlobalErpSearch(options: {
       !perms.has("school.lms.courses.create") &&
       !perms.has("school.exams.create");
     const isLinkedGuardianActor =
-      !isSelfStudentActor &&
-      workspace.context.roleKeys.includes("PARENT") &&
-      !perms.has("students.create") &&
-      !perms.has("students.update") &&
-      !perms.has("employees.view") &&
-      !perms.has("users.view") &&
-      !perms.has("attendance.mark") &&
-      !perms.has("school.lms.courses.create") &&
-      !perms.has("school.exams.create");
+      Boolean(options.guardianStudentId) ||
+      (!isSelfStudentActor &&
+        workspace.context.roleKeys.includes("PARENT") &&
+        !perms.has("students.create") &&
+        !perms.has("students.update") &&
+        !perms.has("employees.view") &&
+        !perms.has("users.view") &&
+        !perms.has("attendance.mark") &&
+        !perms.has("school.lms.courses.create") &&
+        !perms.has("school.exams.create"));
 
     await withTenantTransaction(
       getPrismaClient(),
@@ -676,6 +680,8 @@ export async function executeGlobalErpSearch(options: {
               where: {
                 schoolId,
                 guardianId: guardianLink.guardianId,
+                ...(options.guardianStudentId ? { studentId: options.guardianStudentId } : {}),
+                student: { archivedAt: null },
                 status: "ACTIVE",
                 verifiedAt: { not: null },
                 revokedAt: null,
@@ -685,16 +691,25 @@ export async function executeGlobalErpSearch(options: {
                 canAccessAcademics: true,
                 canAccessFees: true,
                 canAccessDocuments: true,
+                canReceiveNotifications: true,
               },
             });
             const academicStudentIds = rels
               .filter((r) => r.canAccessAcademics)
               .map((r) => r.studentId);
             const feeStudentIds = rels.filter((r) => r.canAccessFees).map((r) => r.studentId);
-            const docStudentIds = rels
-              .filter((r) => r.canAccessDocuments)
-              .map((r) => r.studentId);
-            const allChildIds = rels.map((r) => r.studentId);
+            const docStudentIds = rels.filter((r) => r.canAccessDocuments).map((r) => r.studentId);
+            const noticeIds = rels.filter((r) => r.canReceiveNotifications).map((r) => r.studentId);
+            const branches = noticeIds.length
+              ? await tx.studentEnrollment.findMany({
+                  where: { schoolId, studentId: { in: noticeIds }, status: "ACTIVE" },
+                  select: { branchId: true },
+                })
+              : [];
+            const branchScope = {
+              OR: [{ branchId: null }, { branchId: { in: branches.map((row) => row.branchId) } }],
+            };
+            const now = new Date();
 
             const guardianTasks: Array<Promise<void>> = [];
 
@@ -708,31 +723,61 @@ export async function executeGlobalErpSearch(options: {
                     ? { academicSessionId: workspace.context.academicSessionId }
                     : {}),
                 },
-                select: { className: true, branchId: true, academicSessionId: true },
+                select: {
+                  studentId: true,
+                  className: true,
+                  sectionName: true,
+                  branchId: true,
+                  academicSessionId: true,
+                },
               });
-              const classNames = Array.from(new Set(childEnrollments.map((e) => e.className)));
-              const classRows =
-                classNames.length > 0
-                  ? await tx.academicClass.findMany({
-                      where: {
-                        schoolId,
-                        name: { in: classNames },
-                        ...(workspace.context.academicSessionId
-                          ? { academicSessionId: workspace.context.academicSessionId }
-                          : {}),
-                      },
-                      select: { id: true },
-                    })
-                  : [];
-              const classIds = classRows.map((c) => c.id);
-              if (classIds.length > 0) {
+              const classes = childEnrollments.length
+                ? await tx.academicClass.findMany({
+                    where: {
+                      schoolId,
+                      OR: childEnrollments.map((e) => ({
+                        branchId: e.branchId,
+                        academicSessionId: e.academicSessionId,
+                        name: e.className,
+                      })),
+                    },
+                    select: {
+                      id: true,
+                      branchId: true,
+                      academicSessionId: true,
+                      name: true,
+                      sections: { select: { id: true, name: true } },
+                    },
+                  })
+                : [];
+              const scopes = childEnrollments.flatMap((e) => {
+                const c = classes.find(
+                  (c) =>
+                    c.branchId === e.branchId &&
+                    c.academicSessionId === e.academicSessionId &&
+                    c.name === e.className,
+                );
+                if (!c) return [];
+                const section = c.sections.find((section) => section.name === e.sectionName);
+                return [
+                  { studentId: e.studentId, academicClassId: c.id, sectionId: section?.id ?? null },
+                ];
+              });
+              if (scopes.length) {
                 guardianTasks.push(
                   tx.assignment
                     .findMany({
                       where: {
                         schoolId,
                         status: "PUBLISHED",
-                        academicClassId: { in: classIds },
+                        OR: scopes.map((scope) => ({
+                          academicClassId: scope.academicClassId,
+                          classroom: {
+                            isActive: true,
+                            OR: [{ classSectionId: null }, { classSectionId: scope.sectionId }],
+                          },
+                        })),
+                        AND: [{ OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] }],
                         title: { contains: trimmed, mode: "insensitive" },
                       },
                       take: perGroupLimit,
@@ -740,11 +785,27 @@ export async function executeGlobalErpSearch(options: {
                         id: true,
                         title: true,
                         dueAt: true,
+                        academicClassId: true,
+                        classroomId: true,
+                        classroom: { select: { classSectionId: true } },
+                        audiences: {
+                          select: { audienceType: true, targetId: true, studentIdsJson: true },
+                        },
                         subject: { select: { name: true } },
                       },
                     })
                     .then((hws) => {
                       for (const h of hws) {
+                        if (
+                          !scopes.some(
+                            (scope) =>
+                              scope.academicClassId === h.academicClassId &&
+                              (!h.classroom?.classSectionId ||
+                                h.classroom.classSectionId === scope.sectionId) &&
+                              isStudentInAssignmentAudience({ ...h, studentId: scope.studentId }),
+                          )
+                        )
+                          continue;
                         pushResult({
                           id: `parent-hw:${h.id}`,
                           category: "lms",
@@ -799,7 +860,7 @@ export async function executeGlobalErpSearch(options: {
               );
             }
 
-            if (!categoryFilter || categoryFilter === "notices") {
+            if (noticeIds.length && (!categoryFilter || categoryFilter === "notices")) {
               guardianTasks.push(
                 tx.schoolNotice
                   .findMany({
@@ -807,6 +868,11 @@ export async function executeGlobalErpSearch(options: {
                       schoolId,
                       status: "APPROVED",
                       isVisible: true,
+                      AND: [
+                        branchScope,
+                        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+                        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+                      ],
                       archivedAt: null,
                       OR: [
                         { title: { contains: trimmed, mode: "insensitive" } },
@@ -831,12 +897,15 @@ export async function executeGlobalErpSearch(options: {
                   })
                   .catch(() => undefined),
               );
+            }
+            if (noticeIds.length && (!categoryFilter || categoryFilter === "events")) {
               guardianTasks.push(
                 tx.schoolEvent
                   .findMany({
                     where: {
                       schoolId,
                       status: "APPROVED",
+                      AND: [branchScope],
                       archivedAt: null,
                       OR: [
                         { title: { contains: trimmed, mode: "insensitive" } },
@@ -850,7 +919,7 @@ export async function executeGlobalErpSearch(options: {
                     for (const ev of events) {
                       pushResult({
                         id: `parent-event:${ev.id}`,
-                        category: "notices",
+                        category: "events",
                         categoryLabel: "Events",
                         title: ev.title,
                         subtitle: `${ev.category} · ${ev.startAt.toISOString().slice(0, 10)}`,
@@ -871,6 +940,12 @@ export async function executeGlobalErpSearch(options: {
                       schoolId,
                       studentId: { in: docStudentIds },
                       verificationStatus: "VERIFIED",
+                      isArchived: false,
+                      fileAsset: { visibility: "PRIVATE", lifecycleStatus: "ACTIVE" },
+                      OR: [
+                        { category: { in: ["TRANSFER_CERTIFICATE", "CERTIFICATE"] } },
+                        { category: "REPORT_CARD", studentId: { in: academicStudentIds } },
+                      ],
                       title: { contains: trimmed, mode: "insensitive" },
                     },
                     take: perGroupLimit,
@@ -893,7 +968,6 @@ export async function executeGlobalErpSearch(options: {
               );
             }
 
-            void allChildIds;
             await Promise.all(guardianTasks);
           }
           perms.clear();
