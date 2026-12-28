@@ -448,6 +448,36 @@ export async function recordEmployeePunch(rawInput: unknown) {
   return result;
 }
 
+/** Count all absent teachers, independently of the employee register's UI pagination. */
+export async function listAbsentTeachersForDay(params: { branchId?: string; attendanceDate: string }) {
+  return runAttendanceTransaction(
+    "attendance.view",
+    async (tx, scope) => {
+      const allowed = getAllowedAttendanceBranchFilterList(scope, params.branchId);
+      const records = await tx.employeeDailyAttendance.findMany({
+        where: {
+          schoolId: scope.schoolId,
+          attendanceDate: new Date(`${params.attendanceDate}T00:00:00.000Z`),
+          status: { in: ["ABSENT", "PAID_LEAVE", "UNPAID_LEAVE"] },
+          ...(allowed ? { branchId: { in: allowed } } : {}),
+          employee: { is: {
+            schoolId: scope.schoolId,
+            isTeacher: true,
+            status: { in: ["ACTIVE", "ON_LEAVE", "ONBOARDING"] },
+            ...(allowed ? { currentBranchId: { in: allowed } } : {}),
+          } },
+        },
+        select: { employeeId: true, status: true, employee: { select: { displayName: true } } },
+        orderBy: [{ employee: { displayName: "asc" } }, { employeeId: "asc" }],
+      });
+      return records.map(({ employeeId, status, employee }) => ({
+        employeeId, status, displayName: employee.displayName,
+      }));
+    },
+    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params.branchId },
+  );
+}
+
 export async function listEmployeeAttendanceRegister(params?: {
   branchId?: string | null;
   attendanceDate?: string;

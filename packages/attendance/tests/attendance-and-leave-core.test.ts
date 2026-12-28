@@ -6,6 +6,7 @@ import {
   attendanceJobPayloadSchema,
   buildAttendanceImportTemplateFile,
   calculateEmployeeShiftSummary,
+  calculateStudentAttendanceFromCounts,
   calculateStudentAttendancePercentage,
   createSignedQrChallenge,
   executeAttendanceBackgroundJob,
@@ -26,6 +27,27 @@ import {
 } from "@arclivo/leave";
 
 describe("Phase 20 @arclivo/attendance & @arclivo/leave Core Engines", () => {
+  it("uses the same school policy for grouped web totals and individual mobile records", () => {
+    const policy = {
+      presentWeightForLateHundredths: 75,
+      halfDayWeightHundredths: 25,
+      countApprovedLeaveAsPresent: true,
+      countExcusedAsPresent: false,
+    };
+    const counts = new Map([
+      ["PRESENT", 2], ["LATE", 2], ["HALF_DAY", 2], ["APPROVED_LEAVE", 1],
+      ["EXCUSED_ABSENCE", 1], ["ABSENT", 2], ["NOT_MARKED", 3], ["NOT_REQUIRED", 1],
+    ] as const);
+    const rows = Array.from(counts).flatMap(([status, count]) =>
+      Array.from({ length: count }, () => ({ attendanceDate: "2026-07-15", status })),
+    );
+    const grouped = calculateStudentAttendanceFromCounts(counts, policy);
+    expect(grouped).toEqual(calculateStudentAttendancePercentage(rows, policy));
+    expect(grouped).toMatchObject({ percentage: 50, markedDays: 10, unmarkedDays: 3 });
+    expect(calculateStudentAttendanceFromCounts(new Map([["NOT_MARKED", 3]]), policy))
+      .toMatchObject({ status: "UNAVAILABLE", unmarkedDays: 3 });
+  });
+
   it("computes student percentages excluding unmarked days and holidays, and reconciles daily vs period discrepancies", () => {
     const emptyRes = calculateStudentAttendancePercentage(
       [

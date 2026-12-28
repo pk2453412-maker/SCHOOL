@@ -36,32 +36,42 @@ export function calculateStudentAttendancePercentage(
     | "countExcusedAsPresent"
   >,
 ): StudentPercentageResult {
+  const counts = new Map<StudentAttendanceStatus, number>();
+  for (const { status } of records) counts.set(status, (counts.get(status) ?? 0) + 1);
+  return calculateStudentAttendanceFromCounts(counts, policy);
+}
+
+/** The daily dashboard can aggregate by status in SQL without loading each pupil. */
+export function calculateStudentAttendanceFromCounts(
+  counts: ReadonlyMap<StudentAttendanceStatus, number>,
+  policy: Parameters<typeof calculateStudentAttendancePercentage>[1],
+): StudentPercentageResult {
   let markedDays = 0;
   let unmarkedDays = 0;
   let presentEquivalentHundredths = 0;
 
-  for (const r of records) {
-    if (r.status === "NOT_REQUIRED") continue;
-    if (r.status === "NOT_MARKED") {
-      unmarkedDays += 1;
+  for (const [status, count] of counts) {
+    if (status === "NOT_REQUIRED") continue;
+    if (status === "NOT_MARKED") {
+      unmarkedDays += count;
       continue;
     }
-    markedDays += 1;
-    switch (r.status) {
+    markedDays += count;
+    switch (status) {
       case "PRESENT":
-        presentEquivalentHundredths += 100;
+        presentEquivalentHundredths += count * 100;
         break;
       case "LATE":
-        presentEquivalentHundredths += policy.presentWeightForLateHundredths;
+        presentEquivalentHundredths += count * policy.presentWeightForLateHundredths;
         break;
       case "HALF_DAY":
-        presentEquivalentHundredths += policy.halfDayWeightHundredths;
+        presentEquivalentHundredths += count * policy.halfDayWeightHundredths;
         break;
       case "APPROVED_LEAVE":
-        if (policy.countApprovedLeaveAsPresent) presentEquivalentHundredths += 100;
+        if (policy.countApprovedLeaveAsPresent) presentEquivalentHundredths += count * 100;
         break;
       case "EXCUSED_ABSENCE":
-        if (policy.countExcusedAsPresent) presentEquivalentHundredths += 100;
+        if (policy.countExcusedAsPresent) presentEquivalentHundredths += count * 100;
         break;
       case "ABSENT":
         break;

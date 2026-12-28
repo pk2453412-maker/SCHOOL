@@ -1442,12 +1442,14 @@ export async function getDailyTimetableSchedule(filters: { dateIso: string; bran
             class_name: string;
             section_name: string | null;
             teacher_name: string;
+            teacher_employee_id: string;
             room_code: string | null;
           }>
         >`
           SELECT te."id"::text, te."branch_id"::text, te."timetable_id"::text, te."version_id"::text,
                  te."start_time", te."end_time", sub."name" AS "subject_name", ac."name" AS "class_name",
-                 cs."name" AS "section_name", emp."display_name" AS "teacher_name", r."code" AS "room_code"
+                 cs."name" AS "section_name", emp."display_name" AS "teacher_name",
+                 emp."id"::text AS "teacher_employee_id", r."code" AS "room_code"
           FROM "timetable_entries" te
           JOIN "timetable_publications" tp ON tp."version_id" = te."version_id" AND tp."school_id" = te."school_id" AND tp."is_active" = true
           JOIN "subjects" sub ON sub."id" = te."subject_id" AND sub."school_id" = te."school_id"

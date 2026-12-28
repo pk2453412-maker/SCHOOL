@@ -8,6 +8,7 @@ export * from "./student-work";
 export * from "./student-campus";
 export * from "./parent-overview";
 export * from "./parent-academics";
+export * from "./principal-approvals";
 
 export type WorkspaceKind = "STUDENT" | "PARENT" | "TEACHER" | "EMPLOYEE";
 

@@ -6,8 +6,12 @@ import { withTenantTransaction } from "@arclivo/database/tenant";
 import { z } from "zod";
 import { classifyVehicleLocationStatus } from "@arclivo/operations/transport";
 import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
-import { listEmployeeAttendanceRegister } from "@/server/attendance/attendance-employee.service";
-import { getAttendanceAndLeaveReportSummary } from "@/server/attendance/leave.service";
+import {
+  listAbsentTeachersForDay,
+  listAttendanceCorrectionRequests,
+  listEmployeeAttendanceRegister,
+} from "@/server/attendance/attendance-employee.service";
+import { getAttendanceAndLeaveReportSummary, listLeaveApplications } from "@/server/attendance/leave.service";
 import {
   getDailyTimetableSchedule,
   listTimetables,
@@ -92,6 +96,8 @@ import {
 } from "./teacher-dashboard-metrics";
 import {
   getPrincipalDashboardDateIso,
+  countUncoveredPrincipalSlots,
+  selectPrincipalApprovals,
   selectUpcomingPrincipalExams,
   selectUpcomingSchoolExams,
 } from "./principal-dashboard-metrics";
@@ -1731,14 +1737,21 @@ export async function getMobilePrincipalDashboard() {
   const branchId =
     workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
   const todayIso = getPrincipalDashboardDateIso(workspace.context.timezone ?? "Asia/Kolkata");
+  const canViewLeave = perms.has("leave.view") || perms.has("leave.approve") || perms.has("hr.leave.view");
+  const features = workspace.context.enabledFeatures;
+  const canViewCorrections = (features.length === 0 || features.includes("attendance")) &&
+    (perms.has("attendance.view") || perms.has("attendance.approve") ||
+      (perms.has("attendance.reports") && perms.has("attendance.correct")));
 
   const [
     dashboard,
     attendanceSummary,
-    employeeRegister,
+    absentTeachers,
     dailyTimetable,
     exams,
     pendingTasks,
+    leaveInbox,
+    correctionInbox,
     lessonPlans,
     assignments,
     workloads,
@@ -1755,11 +1768,11 @@ export async function getMobilePrincipalDashboard() {
         }).catch(() => null)
       : Promise.resolve(null),
     perms.has("attendance.view")
-      ? listEmployeeAttendanceRegister({
+      ? listAbsentTeachersForDay({
           branchId: branchId ?? undefined,
           attendanceDate: todayIso,
-        }).catch(() => null)
-      : Promise.resolve(null),
+        }).catch(() => [])
+      : Promise.resolve([]),
     perms.has("timetable.view")
       ? getDailyTimetableSchedule({ dateIso: todayIso, branchId: branchId ?? undefined }).catch(
           () => null,
@@ -1772,6 +1785,8 @@ export async function getMobilePrincipalDashboard() {
         }).catch(() => [])
       : Promise.resolve([]),
     getSchoolPendingTasks({ actor: verified.actor, workspace }).catch(() => ({ items: [] })),
+    canViewLeave ? listLeaveApplications({ branchId }).catch(() => []) : Promise.resolve([]),
+    canViewCorrections ? listAttendanceCorrectionRequests({ branchId }).catch(() => []) : Promise.resolve([]),
     perms.has("school.lms.view") || perms.has("school.lms.lesson_plans.approve")
       ? listLessonPlans().catch(() => [])
       : Promise.resolve([]),
@@ -1793,25 +1808,8 @@ export async function getMobilePrincipalDashboard() {
     listSchoolAnnouncements().catch(() => []),
   ]);
 
-  const registerRows =
-    employeeRegister &&
-    typeof employeeRegister === "object" &&
-    "rows" in employeeRegister &&
-    Array.isArray((employeeRegister as { rows?: unknown[] }).rows)
-      ? (employeeRegister as { rows: Array<Record<string, unknown>> }).rows
-      : [];
-  const absentTeachers = registerRows.filter(
-    (r) =>
-      r.isTeacher !== false &&
-      (r.status === "ABSENT" || r.status === "ON_LEAVE" || r.status === "LEAVE"),
-  );
-  const absentTeacherNames = new Set(
-    absentTeachers.map((t) => String(t.displayName ?? t.employeeName ?? "")).filter(Boolean),
-  );
   const scheduledSlots = dailyTimetable?.slots ?? [];
-  const uncoveredSlotsCount = scheduledSlots.filter(
-    (slot) => absentTeacherNames.has(slot.teacher_name) && !slot.activeOverride,
-  ).length;
+  const uncoveredSlotsCount = countUncoveredPrincipalSlots(absentTeachers, scheduledSlots);
 
   const examList = Array.isArray(exams) ? exams : [];
   const upcomingExams = selectUpcomingPrincipalExams(examList, todayIso, 6);
@@ -1822,7 +1820,7 @@ export async function getMobilePrincipalDashboard() {
       p.status === "SUBMITTED" || p.status === "IN_REVIEW" || p.status === "PENDING",
   ).length;
 
-  const academicTasks = pendingTasks.items.filter((t) => t.category !== "SUBSCRIPTION_RENEWAL");
+  const approvals = selectPrincipalApprovals(pendingTasks.items, leaveInbox, correctionInbox);
 
   return {
     dashboard,
@@ -1845,8 +1843,9 @@ export async function getMobilePrincipalDashboard() {
           ).length,
         }
       : { teacherCount: 0, overloadedTeachers: 0 },
-    pendingApprovalsCount: academicTasks.length,
-    pendingApprovals: academicTasks.slice(0, 20),
+    pendingTasksCount: pendingTasks.items.length,
+    pendingApprovalsCount: approvals.length,
+    pendingApprovals: approvals.slice(0, 20),
     announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
   };
 }

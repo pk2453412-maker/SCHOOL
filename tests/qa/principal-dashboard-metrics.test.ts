@@ -1,12 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { dashboardPresetRegistry } from "../../apps/web/src/features/dashboard-widgets/dashboard-presets";
 import {
+  countUncoveredPrincipalSlots,
+  selectPrincipalApprovals,
   getPrincipalDashboardDateIso,
   selectUpcomingPrincipalExams,
   selectUpcomingSchoolExams,
 } from "../../apps/web/src/server/mobile/principal-dashboard-metrics";
 
 describe("Principal dashboard metrics", () => {
+  it("separates decisions from routine tasks and counts a leave application only once", () => {
+    const date = new Date("2026-07-15T00:00:00Z");
+    const queue = selectPrincipalApprovals([
+      { id: "setup", category: "SCHOOL_SETUP" },
+      { id: "help", category: "SUPPORT_RESPONSE" },
+      { id: "billing", category: "SUBSCRIPTION_RENEWAL" },
+      { id: "automation", category: "AUTOMATION_TASK" },
+      { id: "attendance", category: "ATTENDANCE_SUBMISSION" },
+      { id: "leave-app:one", category: "LEAVE_APPROVAL" },
+      { id: "placement:123", category: "ADMISSION_REVIEW" },
+      { id: "admission:123", category: "ADMISSION_REVIEW" },
+      { id: "cms", category: "CMS_APPROVAL" },
+      { id: "publish", category: "WEBSITE_PUBLICATION" },
+      { id: "auto", category: "AUTOMATION_APPROVAL" },
+    ], [
+      { id: "one", status: "SUBMITTED", startDate: date },
+      { id: "two", status: "PENDING_APPROVAL", startDate: date },
+      { id: "three", status: "APPROVED", startDate: date },
+    ], [
+      { id: "fix", status: "PENDING", attendanceDate: date },
+      { id: "done", status: "REJECTED", attendanceDate: date },
+    ]);
+    expect(queue.map(({ id }) => id)).toEqual([
+      "leave-app:one", "leave-app:two", "correction:fix", "admission:123", "cms", "publish", "auto",
+    ]);
+  });
+
+  it("matches teaching slots by employee ID even with duplicate names and active substitutes", () => {
+    const teachers = [{ employeeId: "emp51", displayName: "A. Singh" }];
+    const slots = [
+      { teacher_employee_id: "emp51", teacher_name: "A. Singh", activeOverride: null },
+      { teacher_employee_id: "emp52", teacher_name: "A. Singh", activeOverride: null },
+      { teacher_employee_id: "emp51", teacher_name: "A. Singh", activeOverride: { id: "sub" } },
+    ];
+    expect(countUncoveredPrincipalSlots(teachers, slots)).toBe(1);
+  });
+
   it("uses the school-local date for attendance and timetable summaries", () => {
     expect(
       getPrincipalDashboardDateIso("Asia/Kolkata", new Date("2026-12-31T20:00:00.000Z")),

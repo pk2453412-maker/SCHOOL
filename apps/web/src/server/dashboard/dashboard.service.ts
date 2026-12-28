@@ -10,6 +10,10 @@ import {
 } from "@arclivo/cache";
 import { z } from "zod";
 import { formatQuantityMilli } from "@arclivo/operations/inventory";
+import { calculateStudentAttendanceFromCounts } from "@arclivo/attendance/students";
+import type { StudentAttendanceStatus } from "@arclivo/attendance/types";
+import { resolveEffectiveAttendancePolicyInTx } from "@/server/attendance/attendance-auth";
+import { getLocalClockInTimezone } from "@/server/workspace/portal-time";
 import {
   dashboardPresetRegistry,
   getDashboardPresetDefinition,
@@ -363,6 +367,7 @@ async function computeWidgetMetric(
   workspace: ResolvedSchoolWorkspaceReady,
   widget: DashboardWidgetDefinition,
   dateRange: ResolvedDateRange,
+  schoolToday: string,
 ): Promise<MetricResult> {
   const nowIso = new Date().toISOString();
   const schoolId = workspace.context.schoolId;
@@ -1899,29 +1904,26 @@ async function computeWidgetMetric(
           return { status: "UNAVAILABLE", reason: "No authorized school branch selected.", calculatedAt: nowIso, definition: widget.description };
         }
         const branchIdsParam = branchScope.mode === "ALL_SCHOOL" ? null : branchScope.branchIds;
-        const rows = await tx.$queryRaw<Array<{ status: string; cnt: bigint }>>`
+        const rows = await tx.$queryRaw<Array<{ status: StudentAttendanceStatus; cnt: bigint }>>`
           SELECT "status"::text, COUNT(*)::bigint AS "cnt"
           FROM "student_daily_attendances"
           WHERE "school_id" = ${schoolId}::uuid
-            AND "attendance_date" = CURRENT_DATE
+            AND "attendance_date" = ${schoolToday}::date
             AND (${branchIdsParam}::text[] IS NULL OR "branch_id"::text = ANY(${branchIdsParam}::text[]))
           GROUP BY "status"
         `.catch(() => []);
-        let marked = 0;
-        let presentEq = 0;
-        let unmarked = 0;
-        for (const r of rows) {
-          const n = Number(r.cnt);
-          if (r.status === "NOT_REQUIRED") continue;
-          if (r.status === "NOT_MARKED") {
-            unmarked += n;
-            continue;
-          }
-          marked += n;
-          if (r.status === "PRESENT" || r.status === "LATE" || r.status === "EXCUSED_ABSENCE") presentEq += n;
-          else if (r.status === "HALF_DAY") presentEq += 0.5 * n;
-        }
-        if (marked === 0) {
+        const policy = await resolveEffectiveAttendancePolicyInTx(tx, schoolId, {
+          audience: "STUDENT",
+          branchId: workspace.context.branchId,
+          academicSessionId: workspace.context.academicSessionId,
+          onDate: schoolToday,
+        });
+        const result = calculateStudentAttendanceFromCounts(
+          new Map(rows.map(({ status, cnt }) => [status, Number(cnt)] as const)),
+          policy,
+        );
+        const unmarked = result.unmarkedDays;
+        if (result.status === "UNAVAILABLE") {
           return {
             status: "UNAVAILABLE",
             reason: unmarked > 0 ? `${unmarked} record(s) still unmarked today.` : "No student attendance submitted yet today.",
@@ -1929,7 +1931,7 @@ async function computeWidgetMetric(
             definition: widget.description,
           };
         }
-        const rate = Math.round((presentEq / marked) * 1000) / 10;
+        const { percentage: rate, markedDays: marked } = result;
         return {
           status: "AVAILABLE",
           value: rate,
@@ -2707,6 +2709,9 @@ export async function getAuthorizedDashboardPayload(options?: {
   const scopeHash = buildPermissionScopeHash(resolved);
   const branchScopeKey = resolved.context.branchId ?? "all";
   const sessionKey = resolved.context.academicSessionId ?? "none";
+  const schoolToday = getLocalClockInTimezone(resolved.context.timezone ?? "Asia/Kolkata").dateIso;
+  const metricDateKey = (def: DashboardWidgetDefinition) =>
+    def.key === "attendance.student_today" ? schoolToday : def.supportsDateFilter ? dateRange.cacheKey : "current";
 
   // Check per-widget cache before hitting DB
   const metricsMap = new Map<string, MetricResult>();
@@ -2731,7 +2736,7 @@ export async function getAuthorizedDashboardPayload(options?: {
         schoolId: resolved.context.schoolId,
         branchScope: branchScopeKey,
         academicSessionId: sessionKey,
-        dateRangeKey: def.supportsDateFilter ? dateRange.cacheKey : "current",
+        dateRangeKey: metricDateKey(def),
         metricKey: def.key,
         permissionScopeHash: scopeHash,
       });
@@ -2763,7 +2768,7 @@ export async function getAuthorizedDashboardPayload(options?: {
         const results = await Promise.all(
           uncachedWidgets.map(async (def) => ({
             def,
-            metric: await computeWidgetMetric(tx, resolved, def, dateRange),
+            metric: await computeWidgetMetric(tx, resolved, def, dateRange, schoolToday),
           })),
         );
         for (const { def, metric } of results) {
@@ -2774,7 +2779,7 @@ export async function getAuthorizedDashboardPayload(options?: {
               schoolId: resolved.context.schoolId,
               branchScope: branchScopeKey,
               academicSessionId: sessionKey,
-              dateRangeKey: def.supportsDateFilter ? dateRange.cacheKey : "current",
+              dateRangeKey: metricDateKey(def),
               metricKey: def.key,
               permissionScopeHash: scopeHash,
             });

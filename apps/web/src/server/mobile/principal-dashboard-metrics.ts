@@ -1,4 +1,37 @@
 import { getLocalClockInTimezone } from "@/server/workspace/portal-time";
+import { isPendingLeave, isPrincipalApprovalTask } from "@arclivo/portal-core";
+
+export function countUncoveredPrincipalSlots(
+  absentTeachers: readonly { employeeId: string }[],
+  slots: readonly { teacher_employee_id: string; activeOverride: unknown }[],
+) {
+  const absentIds = new Set(absentTeachers.map((teacher) => teacher.employeeId));
+  return slots.filter((slot) => absentIds.has(slot.teacher_employee_id) && !slot.activeOverride).length;
+}
+
+export function selectPrincipalApprovals<T extends { id: string; category: string }>(
+  tasks: readonly T[],
+  leaves: readonly { id: string; status: string; startDate: Date }[],
+  corrections: readonly { id: string; status: string; attendanceDate: Date }[],
+) {
+  return [
+    ...leaves.filter((item) => isPendingLeave(item.status)).map((item) => ({
+      id: `leave-app:${item.id}`,
+      category: "LEAVE_APPROVAL",
+      title: `Review leave request starting ${item.startDate.toISOString().slice(0, 10)}`,
+      description: "Leave application awaiting approval.",
+      priority: "NORMAL",
+    })),
+    ...corrections.filter((item) => item.status === "PENDING").map((item) => ({
+      id: `correction:${item.id}`,
+      category: "ATTENDANCE_CORRECTION",
+      title: `Review attendance correction for ${item.attendanceDate.toISOString().slice(0, 10)}`,
+      description: "Attendance correction awaiting approval.",
+      priority: "NORMAL",
+    })),
+    ...tasks.filter(isPrincipalApprovalTask),
+  ];
+}
 
 const UPCOMING_EXAM_STATUSES = new Set([
   "CONFIGURED",
