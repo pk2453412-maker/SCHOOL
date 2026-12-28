@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileSpreadsheet, Play } from "lucide-react-native";
@@ -222,7 +222,7 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
           />
         ) : (
           <View style={{ gap: spacing.sm }}>
-            <PrincipalSectionHeader title="Saved Reports" />
+            <PrincipalSectionHeader title={t("Saved Reports")} />
             <PrincipalSectionCard>
               {savedReports.map((rep, idx, arr) => {
                 const running = executeM.isPending && executeM.variables === rep.id;
@@ -231,7 +231,13 @@ export function PrincipalReportsCenterScreen({ showBack = true }: { showBack?: b
                     key={rep.id}
                     title={rep.name}
                     subtitle={rep.description ?? rep.templateCode ?? rep.datasetKey}
-                    leading={<FileSpreadsheet size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />}
+                    leading={
+                      <View style={Platform.OS === "android" && {
+                        padding: 9, borderRadius: 12, backgroundColor: colors.primarySoft,
+                      }}>
+                        <FileSpreadsheet size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                      </View>
+                    }
                     trailing={
                       caps.canExecuteReports ? (
                         <AppButton

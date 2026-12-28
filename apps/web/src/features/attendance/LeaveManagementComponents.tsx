@@ -126,7 +126,7 @@ export function LeaveTypeEditor({
           ))}
         </div>
         {onCreateType && (
-          <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-4">
+          <div data-leave-editor="" className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-4">
             <div><Label>Code</Label><Input value={code} onChange={(e) => setCode(e.target.value)} /></div>
             <div><Label>Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
             <div>
@@ -177,7 +177,7 @@ export function LeavePolicyEditor({
           </div>
         ))}
         {onCreatePolicy && leaveTypes.length > 0 && (
-          <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-4">
+          <div data-leave-editor="" className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-4">
             <div>
               <Label>Leave Type</Label>
               <NativeSelect value={leaveTypeId} onChange={(e) => setLeaveTypeId(e.target.value)}>
@@ -283,7 +283,7 @@ export function LeaveApprovalInbox({
   return (
     <div className="space-y-2">
       {applications.map((app) => (
-        <Card key={app.id}>
+        <Card key={app.id} data-leave-request={app.status}>
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
             <div className="space-y-1">
               <div className="flex items-center gap-2">

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ICON_STROKE_WIDTH, useAppTheme, validateThemeAccentHex } from "@/design-system";
+import { ICON_STROKE_WIDTH, useAppTheme, validateThemeAccentHex, type AppThemeValue } from "@/design-system";
 import { useAuthStore } from "@/stores/auth.store";
 
 export interface PrincipalPalette {
@@ -34,7 +34,7 @@ export interface PrincipalPalette {
   shadowColor: string;
 }
 
-export const PRINCIPAL_LIGHT_PALETTE: PrincipalPalette = {
+const light: PrincipalPalette = {
   scheme: "light",
   background: "#F8FAFC",
   surface: "#FFFFFF",
@@ -64,7 +64,7 @@ export const PRINCIPAL_LIGHT_PALETTE: PrincipalPalette = {
   shadowColor: "#0F172A",
 };
 
-export const PRINCIPAL_DARK_PALETTE: PrincipalPalette = {
+const dark: PrincipalPalette = {
   scheme: "dark",
   background: "#0F172A",
   surface: "#1E293B",
@@ -94,6 +94,42 @@ export const PRINCIPAL_DARK_PALETTE: PrincipalPalette = {
   shadowColor: "#000000",
 };
 
+export const PRINCIPAL_LIGHT_PALETTE: PrincipalPalette = Platform.OS === "android" ? {
+  ...light,
+  background: "#F6F7F2",
+  surfaceMuted: "#EEF4ED",
+  primary: "#12634F",
+  primaryPressed: "#063E35",
+  primarySoft: "#E5F0EA",
+  primaryBorder: "#BCD9CA",
+  schoolBrandAccent: "#12634F",
+  textPrimary: "#152D26",
+  textSecondary: "#486057",
+  textMuted: "#586D64",
+  border: "#DFE6DD",
+  divider: "#DFE6DD",
+  shadowColor: "#063E35",
+} : light;
+
+export const PRINCIPAL_DARK_PALETTE: PrincipalPalette = Platform.OS === "android" ? {
+  ...dark,
+  background: "#0E1815",
+  surface: "#182723",
+  surfaceMuted: "#20362F",
+  surfaceElevated: "#20362F",
+  primary: "#91DEC0",
+  primaryPressed: "#6EC5A4",
+  primarySoft: "#213E34",
+  primaryBorder: "#396754",
+  primaryForeground: "#063E35",
+  schoolBrandAccent: "#91DEC0",
+  textPrimary: "#EEF6ED",
+  textSecondary: "#C4DAD0",
+  textMuted: "#AFC4BB",
+  border: "#30433C",
+  divider: "#30433C",
+} : dark;
+
 export const PRINCIPAL_RADIUS = {
   xs: 8,
   sm: 10,
@@ -102,6 +138,30 @@ export const PRINCIPAL_RADIUS = {
   xl: 20,
   pill: 999,
 } as const;
+
+export function usePrincipalScreenTheme(): AppThemeValue {
+  const app = useAppTheme();
+  return useMemo(() => {
+    if (Platform.OS !== "android") return app;
+    const palette = app.scheme === "dark" ? PRINCIPAL_DARK_PALETTE : PRINCIPAL_LIGHT_PALETTE;
+    return {
+      ...app,
+      colors: {
+        ...app.colors,
+        ...palette,
+        text: palette.textPrimary,
+        card: palette.surface,
+        accent: palette.primary,
+        accentBorder: palette.primaryBorder,
+        accentForeground: palette.primaryForeground,
+        accentSoft: palette.primarySoft,
+        borderStrong: palette.primaryBorder,
+        danger: palette.error,
+        dangerSoft: palette.errorSoft,
+      },
+    };
+  }, [app]);
+}
 
 export const PRINCIPAL_SHADOW = {
   card: {
@@ -170,7 +230,7 @@ export function usePrincipalTabScreenOptions() {
       backgroundColor: colors.surface,
       borderTopColor: colors.border,
       borderTopWidth: StyleSheet.hairlineWidth,
-      height: Math.max(60, touchTargets.tabBarHeight - 6) + bottomInset,
+      height: (Platform.OS === "android" ? 56 : Math.max(60, touchTargets.tabBarHeight - 6)) + bottomInset,
       paddingTop: 6,
       paddingBottom: bottomInset,
       elevation: 6,

@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Menu, Plus, Search } from "lucide-react";
+import { BookOpen, ChevronRight, Menu, Plus, Search } from "lucide-react";
+import { PrincipalNavigation, usePrincipalView } from "@/features/school-dashboard/PrincipalWebsite";
+import styles from "@/features/school-dashboard/principal-website.module.css";
+import { SchoolBranding } from "./SchoolBranding";
 import { Popover, PopoverContent, PopoverTrigger, ThemeToggle } from "@arclivo/ui";
 import { resolveAvailableQuickActions } from "@/features/dashboard-widgets/quick-actions";
 import { NotificationCenter } from "@/features/notifications/NotificationCenter";
@@ -31,6 +34,8 @@ export function SchoolHeader({
   onDemoSelectSession?: (sessionId: string) => void | Promise<void>;
   demoMode?: boolean;
 }) {
+  const principal = usePrincipalView();
+  const compact = principal?.compact;
   const [quickOpen, setQuickOpen] = useState(false);
 
   const quickActions = useMemo(
@@ -57,43 +62,56 @@ export function SchoolHeader({
   const roleLabel = workspace.context.roleNames[0] ?? workspace.user.membershipType;
   const branchLabel = workspace.currentBranch?.name ?? `All authorized (${workspace.authorizedBranches.length})`;
 
-  return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 backdrop-blur sm:px-4">
+  const toolbar = (
+    <>
       <div className="flex min-w-0 items-center gap-2">
-        <button
+        {principal ? (
+          <div className={styles.identity}>
+            <div className={styles.crest}>
+              {workspace.branding.logoUrl ? (
+                <SchoolBranding {...workspace.branding} compact />
+              ) : <BookOpen size={23} aria-hidden />}
+            </div>
+            <div>
+              <strong title={workspace.branding.schoolName}>{workspace.branding.schoolName}</strong>
+              <small>Principal portal{workspace.currentSession && ` · ${workspace.currentSession.code}`}</small>
+            </div>
+          </div>
+        ) : <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open school navigation menu"
           className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-muted lg:hidden"
         >
           <Menu className="size-4" aria-hidden="true" />
-        </button>
+        </button>}
 
-        <WorkspaceSwitcher
+        {!compact && (!principal || workspace.availableWorkspaces.length > 1) && <WorkspaceSwitcher
+          popoverClassName={principal ? styles.panel : undefined}
           currentSchoolName={workspace.branding.schoolName}
           currentSchoolCode={workspace.branding.schoolCode}
           availableWorkspaces={workspace.availableWorkspaces}
           onSelectSchool={onDemoSelectSchool}
           demoMode={demoMode}
-        />
+        />}
 
-        <BranchSwitcher
+        {!compact && <BranchSwitcher
           currentBranch={workspace.currentBranch}
           authorizedBranches={workspace.authorizedBranches}
           canSwitchBranch={workspace.canSwitchBranch}
           canViewAllBranches={workspace.canViewAllBranches}
           onSelectBranch={onDemoSelectBranch}
           demoMode={demoMode}
-        />
+        />}
 
-        <AcademicSessionSwitcher
+        {!compact && (!principal || workspace.availableSessions.length > 1) && <AcademicSessionSwitcher
           currentSession={workspace.currentSession}
           availableSessions={workspace.availableSessions}
           onSelectSession={onDemoSelectSession}
           demoMode={demoMode}
-        />
+        />}
 
-        <nav aria-label="Breadcrumb" className="hidden items-center gap-1 pl-2 text-xs text-muted-foreground xl:flex">
+        {!principal && <nav aria-label="Breadcrumb" className="hidden items-center gap-1 pl-2 text-xs text-muted-foreground xl:flex">
           {breadcrumbs.map((crumb, idx) => (
             <span key={crumb.href} className="flex items-center gap-1">
               {idx > 0 && <ChevronRight className="size-3" aria-hidden="true" />}
@@ -109,7 +127,7 @@ export function SchoolHeader({
               </Link>
             </span>
           ))}
-        </nav>
+        </nav>}
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -126,7 +144,7 @@ export function SchoolHeader({
           </kbd>
         </button>
 
-        {quickActions.length > 0 && (
+        {!compact && quickActions.length > 0 && (
           <Popover open={quickOpen} onOpenChange={setQuickOpen}>
             <PopoverTrigger asChild>
               <button
@@ -138,7 +156,7 @@ export function SchoolHeader({
                 <Plus className="size-4" aria-hidden="true" />
               </button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 p-1.5">
+            <PopoverContent align="end" className={`w-64 p-1.5 ${principal ? styles.panel : ""}`}>
               <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Quick actions
               </p>
@@ -162,6 +180,7 @@ export function SchoolHeader({
         )}
 
         <NotificationCenter
+          popoverClassName={principal ? `${styles.panel} ${styles.notifications}` : undefined}
           initialUnreadCount={workspace.unreadNotificationCount}
           demoItems={
             demoMode
@@ -181,18 +200,34 @@ export function SchoolHeader({
           }
         />
 
-        <div className="hidden sm:block">
+        {!compact && <div className="hidden sm:block">
           <ThemeToggle />
-        </div>
+        </div>}
 
         <AccountMenu
+          popoverClassName={principal ? `${styles.panel} ${styles.account}` : undefined}
           user={workspace.user}
           roleLabel={roleLabel}
           schoolName={workspace.branding.schoolName}
           branchLabel={branchLabel}
           multipleWorkspaces={workspace.availableWorkspaces.length > 1}
+          showRole={!!principal}
         />
       </div>
+    </>
+  );
+
+  return principal ? (
+    <>
+      <header className={styles.mast}>
+        <div className={styles.toolbar}>{toolbar}</div>
+        {!compact && <PrincipalNavigation path={currentPath} />}
+      </header>
+      {compact && <PrincipalNavigation path={currentPath} />}
+    </>
+  ) : (
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 backdrop-blur sm:px-4">
+      {toolbar}
     </header>
   );
 }

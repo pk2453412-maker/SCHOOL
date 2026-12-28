@@ -22,7 +22,9 @@ import { useAuthStore } from "@/stores/auth.store";
 /**
  * Compact Academic Session + Branch context selector with quick Universal Search trigger.
  */
-export function LeadershipContextBar() {
+export function LeadershipContextBar({ renderControls }: {
+  renderControls?: (controls: { openContext: () => void; search?: () => void }) => React.ReactNode;
+} = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors, spacing } = useAppTheme();
@@ -41,6 +43,8 @@ export function LeadershipContextBar() {
     (bootstrap.branch.canViewAllBranches ? "All Branches" : "Primary Campus");
   const sessionLabel = bootstrap.academicSession.currentSession?.name ?? "Session";
   const isHistorical = bootstrap.academicSession.isHistorical;
+  const openContext = () => setSheetOpen(true);
+  const search = caps.canUseUniversalSearch ? () => router.push("/(leadership)/search" as never) : undefined;
 
   const switchBranch = async (branchId: string | null) => {
     setBusyKey(`branch-${branchId ?? "all"}`);
@@ -73,28 +77,30 @@ export function LeadershipContextBar() {
   return (
     <View style={{ gap: spacing.xs }}>
       {error ? <Toast message={error} tone="error" onDismiss={() => setError(null)} /> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        <FilterChip
-          label={isHistorical ? `${sessionLabel} (Read-only)` : sessionLabel}
-          selected
-          icon={<Calendar size={13} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-          onPress={() => setSheetOpen(true)}
-        />
-        <FilterChip
-          label={branchLabel}
-          selected={Boolean(bootstrap.branch.currentBranch)}
-          icon={<Building2 size={13} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
-          onPress={() => setSheetOpen(true)}
-        />
-        {caps.canUseUniversalSearch ? (
+      {renderControls ? renderControls({ openContext, search }) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
           <FilterChip
-            label={t("Search")}
-            selected={false}
-            icon={<Search size={13} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
-            onPress={() => router.push("/(leadership)/search" as never)}
+            label={isHistorical ? `${sessionLabel} (Read-only)` : sessionLabel}
+            selected
+            icon={<Calendar size={13} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+            onPress={openContext}
           />
-        ) : null}
-      </ScrollView>
+          <FilterChip
+            label={branchLabel}
+            selected={Boolean(bootstrap.branch.currentBranch)}
+            icon={<Building2 size={13} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            onPress={openContext}
+          />
+          {search ? (
+            <FilterChip
+              label={t("Search")}
+              selected={false}
+              icon={<Search size={13} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+              onPress={search}
+            />
+          ) : null}
+        </ScrollView>
+      )}
 
       <BottomSheet
         visible={sheetOpen}

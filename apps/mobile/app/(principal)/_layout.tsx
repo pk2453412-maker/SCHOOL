@@ -1,10 +1,11 @@
 import React, { useEffect } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { Tabs } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   CheckSquare,
+  Grid2X2,
   LayoutDashboard,
   MoreHorizontal,
   Users,
@@ -16,6 +17,8 @@ import {
 import { usePrincipalLocale } from "@/features/principal/principal-locale";
 import { WorkspaceRouteGuard } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
+
+const MoreIcon = Platform.OS === "android" ? Grid2X2 : MoreHorizontal;
 
 export default function PrincipalTabsLayout() {
   const screenOptions = usePrincipalTabScreenOptions();
@@ -80,7 +83,7 @@ export default function PrincipalTabsLayout() {
           options={{
             title: t("More"),
             tabBarIcon: ({ color, size }) => (
-              <MoreHorizontal size={size} color={color} strokeWidth={PRINCIPAL_TAB_ICON_STROKE} />
+              <MoreIcon size={size} color={color} strokeWidth={PRINCIPAL_TAB_ICON_STROKE} />
             ),
           }}
         />

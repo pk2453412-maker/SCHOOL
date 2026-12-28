@@ -1,7 +1,11 @@
 "use client";
 
 import { NativeSelect, Sheet, SheetContent, SheetDescription, SheetTitle } from "@arclivo/ui";
+import Link from "next/link";
+import { resolveAvailableQuickActions } from "@/features/dashboard-widgets/quick-actions";
 import { RoleAwareNavigation } from "@/features/navigation/RoleAwareNavigation";
+import { usePrincipalView } from "@/features/school-dashboard/PrincipalWebsite";
+import styles from "@/features/school-dashboard/principal-website.module.css";
 import { SchoolBranding } from "./SchoolBranding";
 import type { ClientSchoolWorkspaceData } from "./workspace-types";
 
@@ -9,6 +13,7 @@ export function MobilePortalNavigation({
   open,
   onOpenChange,
   workspace,
+  favoriteModuleKeys = workspace.favoriteModuleKeys,
   currentPath,
   onToggleFavorite,
   onSelectSchool,
@@ -18,15 +23,22 @@ export function MobilePortalNavigation({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   workspace: ClientSchoolWorkspaceData;
+  favoriteModuleKeys?: string[];
   currentPath: string;
   onToggleFavorite?: (moduleKey: string) => void;
   onSelectSchool?: (schoolId: string) => void | Promise<void>;
   onSelectBranch?: (branchId: string | null) => void | Promise<void>;
   onSelectSession?: (sessionId: string) => void | Promise<void>;
 }) {
+  const compact = usePrincipalView()?.compact;
+  const actions = compact && open ? resolveAvailableQuickActions({
+    schoolStatus: workspace.context.schoolStatus,
+    permissions: new Set(workspace.context.permissions),
+    enabledFeatures: new Set(workspace.context.enabledFeatures),
+  }) : [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="flex w-[min(20rem,90vw)] flex-col p-0">
+      <SheetContent side="left" className={`flex w-[min(20rem,90vw)] flex-col p-0 ${compact ? styles.menu : ""}`}>
         <SheetTitle className="sr-only">School ERP Navigation</SheetTitle>
         <SheetDescription className="sr-only">
           Switch school workspace, branch, session, or navigate ERP modules.
@@ -97,11 +109,21 @@ export function MobilePortalNavigation({
           )}
         </div>
 
+        {actions.length > 0 && (
+          <details className={styles.actions}>
+            <summary>Quick actions</summary>
+            {actions.slice(0, 8).map((action) => (
+              <Link key={action.key} href={action.href} onClick={() => onOpenChange(false)}>
+                {action.label}
+              </Link>
+            ))}
+          </details>
+        )}
         <RoleAwareNavigation
           sections={workspace.navigationSections}
           currentPath={currentPath}
           collapsed={false}
-          favoriteModuleKeys={workspace.favoriteModuleKeys}
+          favoriteModuleKeys={favoriteModuleKeys}
           recentPaths={workspace.recentPaths}
           onToggleFavorite={onToggleFavorite}
           onNavigate={() => onOpenChange(false)}

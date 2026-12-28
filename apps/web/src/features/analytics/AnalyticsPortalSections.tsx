@@ -448,7 +448,7 @@ export function AnalyticsPortalSection({
       ) : null}
 
       {mode === "REPORTS_CENTER" || mode === "REPORT_SAVED" ? (
-        <div className="space-y-4">
+        <div className="space-y-4" data-report-center="">
           <div className="flex flex-wrap gap-2">
             <Link href="/portal/reports/builder/new">
               <Button size="sm">+ Create Custom Report</Button>
@@ -462,7 +462,7 @@ export function AnalyticsPortalSection({
           </div>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {savedReports.map((rpt) => (
-              <Card key={rpt.id}>
+              <Card key={rpt.id} data-saved-report="">
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-sm">{rpt.name}</CardTitle>

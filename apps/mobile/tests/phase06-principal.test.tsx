@@ -84,6 +84,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { AppThemeProvider } from "@/theme/ThemeProvider";
 import PrincipalLayout from "../app/(principal)/_layout";
 import PrincipalDashboardScreen from "../app/(principal)/index";
+import PrincipalApprovalsScreen from "../app/(principal)/approvals";
 import PrincipalSyllabusScreen from "../app/(principal)/syllabus";
 import PrincipalMoreScreen from "../app/(principal)/more";
 import AcademicsHomeworkAndPlansScreen from "../app/(leadership)/academics/homework-plans";
@@ -236,9 +237,9 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
   });
 
   it("renders exactly 5 bottom tabs (Home, Students, Approvals, Reports, More) in EN and HI", () => {
-    expect(PRINCIPAL_LIGHT_PALETTE.background).toBe("#F8FAFC");
-    expect(PRINCIPAL_LIGHT_PALETTE.primary).toBe("#2563EB");
-    expect(PRINCIPAL_LIGHT_PALETTE.textPrimary).toBe("#0F172A");
+    expect(PRINCIPAL_LIGHT_PALETTE.background).toBe("#F6F7F2");
+    expect(PRINCIPAL_LIGHT_PALETTE.primary).toBe("#12634F");
+    expect(PRINCIPAL_LIGHT_PALETTE.textPrimary).toBe("#152D26");
 
     const en = renderPrincipal(<PrincipalLayout />, "en");
     expect(
@@ -273,11 +274,11 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
                 { widgetKey: "hr.employee_count", metric: { status: "AVAILABLE", value: 94, displayValue: "94" } },
               ],
             },
-            attendanceSummary: { studentAttendance: { presentCount: 790, absentCount: 50, totalRecords: 840, percentage: { value: 94.0 } } },
+            attendanceSummary: { studentAttendance: { presentCount: 790, absentCount: 50, totalRecords: 840, percentage: { status: "AVAILABLE", percentage: 94.05, unmarkedDays: 0 } } },
             scheduledClassesToday: 18,
             absentTeachersCount: 2,
             uncoveredSlotsCount: 1,
-            absentTeachers: [{ displayName: "Mr. Verma", status: "ON_LEAVE" }],
+            absentTeachers: [{ displayName: "Mr. Verma", status: "PAID_LEAVE" }],
             upcomingExams: [{ id: "ex-1", name: "Term 2 Assessment", status: "SCHEDULED", startDate: "2027-01-15" }],
             upcomingEventsCount: 4,
             homeworkCount: 11,
@@ -293,15 +294,80 @@ describe("Phase 06 — Complete Principal Premium Mobile Workspace", () => {
     });
 
     const tree = renderPrincipal(<PrincipalDashboardScreen />);
-    await waitFor(() => expect(tree.getByText("94%")).toBeTruthy());
+    await waitFor(() => expect(tree.getByText("94.05%")).toBeTruthy());
     expect(tree.getByText("Academic Progress")).toBeTruthy();
     expect(tree.getByText("Mr. Verma")).toBeTruthy();
     expect(tree.getByText("Term 2 Assessment")).toBeTruthy();
     expect(tree.getByText("11")).toBeTruthy();
     expect(tree.getByText("School Overview")).toBeTruthy();
-    expect(tree.getByText("1,240")).toBeTruthy();
-    expect(tree.getByText("76")).toBeTruthy();
+    expect(tree.getByText("Student attendance")).toBeTruthy();
+    expect(tree.getByText("Action centre")).toBeTruthy();
+    expect(tree.getByText("Quick access")).toBeTruthy();
+    expect(tree.getByText("790")).toBeTruthy();
+    expect(tree.getByText("50")).toBeTruthy();
+    expect(tree.queryByText("Fees collected")).toBeNull();
+    expect(tree.getAllByText("1,240")).toHaveLength(2);
+    expect(tree.getAllByText("76")).toHaveLength(2);
     expect(tree.getByText("94")).toBeTruthy();
+    expect(tree.getByText("Main Campus · Dr. Kavita Principal")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(tree.getByRole("button", { name: "Quick access, View all" }));
+    });
+    expect(tree.getByText("Syllabus Progress")).toBeTruthy();
+    await act(async () => { fireEvent.click(tree.getByText("Show less")); });
+    expect(tree.queryByText("Syllabus Progress")).toBeNull();
+    await act(async () => { fireEvent.click(tree.getByText("Sunrise Public School")); });
+    expect(tree.getByText("Current session")).toBeTruthy();
+  });
+
+  it("shows the authorized finance card and localized Android dashboard headings", async () => {
+    const principal = makePrincipalBootstrap();
+    principal.capabilities.permissions.push("school.finance.dashboard.view");
+    principal.capabilities.enabledFeatures.push("fees");
+    useAuthStore.getState().setBootstrap(principal);
+    fetchStub.mockImplementation(async (input) => Response.json({
+      data: String(input).includes("/finance/") ? { collectionPercentage: 82 } : {},
+    }));
+    const tree = renderPrincipal(<PrincipalDashboardScreen />, "hi");
+    await waitFor(() => expect(tree.getByText("कार्य केंद्र")).toBeTruthy());
+    expect(tree.getByText("छात्र उपस्थिति")).toBeTruthy();
+    expect(tree.getByText("त्वरित पहुँच")).toBeTruthy();
+    await waitFor(() => expect(tree.getAllByText("82%").length).toBeGreaterThan(0));
+  });
+
+  it.each([
+    [{ status: "AVAILABLE", percentage: 75 }, "75%"],
+    [{ status: "AVAILABLE", percentage: 0 }, "0%"],
+    [{ status: "UNAVAILABLE", unmarkedDays: 2 }, "2 unmarked"],
+    [{ value: 93.8 }, "93.8%"],
+  ] as const)("uses policy attendance instead of headcounts: %j", async (percentage, label) => {
+    fetchStub.mockImplementation(async () => Response.json({ data: {
+      attendanceSummary: { studentAttendance: { totalRecords: 2, presentCount: 1, percentage } },
+    } }));
+    const tree = renderPrincipal(<PrincipalDashboardScreen />);
+    await waitFor(() => expect(tree.getAllByText(label).length).toBeGreaterThan(0));
+    expect(tree.queryByText("1/2")).toBeNull();
+  });
+
+  it("shows only decisions in Principal approvals, leaving general work in My Tasks", async () => {
+    fetchStub.mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      const items = path.endsWith("/tasks") ? [
+        { id: "support", category: "SUPPORT_RESPONSE", title: "Reply to ticket" },
+        { id: "setup", category: "SCHOOL_SETUP", title: "Finish setup" },
+        { id: "cms:1", category: "CMS_APPROVAL", title: "Review circular" },
+        { id: "leave-app:1", category: "LEAVE_APPROVAL", title: "Duplicate leave" },
+      ] : path.endsWith("/leave/applications") ? [
+        { id: "1", status: "SUBMITTED", applicantName: "R. Sharma", startDate: "2026-07-15", endDate: "2026-07-16" },
+      ] : [];
+      return Response.json({ data: { items } });
+    });
+    const tree = renderPrincipal(<PrincipalApprovalsScreen />);
+    await waitFor(() => expect(tree.getByText("Review circular")).toBeTruthy());
+    expect(tree.getByText("R. Sharma")).toBeTruthy();
+    expect(tree.queryByText("Reply to ticket")).toBeNull();
+    expect(tree.queryByText("Finish setup")).toBeNull();
+    expect(tree.queryByText("Duplicate leave")).toBeNull();
   });
 
   it("renders Syllabus Progress and supports Lesson Plan REQUEST_CHANGES with comments", async () => {

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
@@ -35,6 +35,7 @@ import {
 import { useAppLocale } from "@/localization/i18n";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
+import { isPendingLeave, isPrincipalApprovalTask } from "@arclivo/portal-core";
 import { useAuthStore } from "@/stores/auth.store";
 
 interface LeaveAppRow {
@@ -72,8 +73,6 @@ interface PendingTaskRow {
   actionLabel: string;
   createdAt: string | null;
 }
-
-const PENDING_LEAVE_STATUSES = new Set(["PENDING_APPROVAL", "SUBMITTED", "PENDING"]);
 
 export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL" | "VICE_PRINCIPAL" }) {
   const router = useRouter();
@@ -184,8 +183,9 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
     const raw = tasksQ.data?.items ?? [];
     // Filter out raw leave/correction duplicates shown with inline decision buttons above, and hide subscription tasks from Principal
     return raw.filter((item) => {
+      if (mode === "PRINCIPAL") return isPrincipalApprovalTask(item);
       if (item.category === "LEAVE_APPROVAL") return false;
-      if ((mode === "PRINCIPAL" || mode === "VICE_PRINCIPAL") && item.category === "SUBSCRIPTION_RENEWAL") {
+      if (mode === "VICE_PRINCIPAL" && item.category === "SUBSCRIPTION_RENEWAL") {
         return false;
       }
       return true;
@@ -218,8 +218,8 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
       ? []
       : leaveList.filter((a) =>
           statusTab === "PENDING"
-            ? PENDING_LEAVE_STATUSES.has(a.status)
-            : !PENDING_LEAVE_STATUSES.has(a.status),
+            ? isPendingLeave(a.status)
+            : !isPendingLeave(a.status),
         );
   const corrections =
     categoryFilter === "LEAVE" || categoryFilter === "TASKS"
@@ -242,6 +242,14 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
   const primaryError = leaveQ.error ?? correctionsQ.error ?? tasksQ.error;
 
   const navigateForTask = (task: PendingTaskRow) => {
+    if (isPrincipal && task.category === "AUTOMATION_APPROVAL" && caps.canViewAutomation) {
+      router.push("/(leadership)/principal/automation" as never);
+      return;
+    }
+    if (isPrincipal && (task.category === "CMS_APPROVAL" || task.category === "WEBSITE_PUBLICATION") && caps.canViewWebsite) {
+      router.push("/(leadership)/principal/website-cms" as never);
+      return;
+    }
     if (task.category === "ADMISSION_REVIEW" && task.id.startsWith("admission:")) {
       const admissionId = task.id.replace("admission:", "");
       router.push({ pathname: "/(leadership)/admissions/[id]", params: { id: admissionId } } as never);
@@ -262,7 +270,7 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
   };
 
   const pendingCount =
-    leaveList.filter((a) => PENDING_LEAVE_STATUSES.has(a.status)).length +
+    leaveList.filter((a) => isPendingLeave(a.status)).length +
     correctionList.filter((c) => c.status === "PENDING").length +
     taskItems.length;
 
@@ -362,6 +370,7 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
             return (
               <ApprovalCard
                 key={l.id}
+                stacked={isPrincipal && Platform.OS === "android"}
                 category={l.applicantKind === "STUDENT" ? "Student Leave" : "Employee Leave"}
                 title={leaveTitle}
                 requesterName={`${l.startDate.slice(0, 10)} – ${l.endDate.slice(0, 10)}`}
@@ -420,6 +429,7 @@ export function ApprovalsWorkspaceScreen({ mode }: { mode: "ADMIN" | "PRINCIPAL"
           {corrections.map((c) => (
             <ApprovalCard
               key={c.id}
+              stacked={isPrincipal && Platform.OS === "android"}
               category="Attendance Correction"
               title={`${c.targetDomain} (${c.attendanceDate.slice(0, 10)})`}
               requesterName={`Requested: ${c.requestedStatus}`}

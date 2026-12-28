@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge, PageContainer, PageHeader } from "@arclivo/ui";
 import { DashboardCustomizer } from "@/features/dashboard-widgets/DashboardCustomizer";
+import { usePrincipalView } from "./PrincipalWebsite";
+import { PrincipalDashboard } from "./PrincipalDashboard";
 import { DashboardDateFilter } from "@/features/dashboard-widgets/DashboardDateFilter";
 import { DashboardGrid } from "@/features/dashboard-widgets/DashboardGrid";
 import { QuickActionGrid } from "@/features/dashboard-widgets/QuickActionGrid";
@@ -25,6 +27,7 @@ export function SchoolDashboardWorkspace({
   const [payload, setPayload] = useState<DashboardPayload>(initialDashboard);
   const [loading, setLoading] = useState(false);
   const queryClient = useQueryClient();
+  const principal = usePrincipalView();
 
   const canCustomize =
     workspace.context.permissions.includes("school.dashboard.customize") ||
@@ -123,6 +126,33 @@ export function SchoolDashboardWorkspace({
     }
   };
 
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2">
+      {demoMode && (
+        <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+          Development Demonstration Data
+        </Badge>
+      )}
+      <DashboardDateFilter
+        preset={payload.dateRange.preset}
+        startIso={payload.dateRange.startIso}
+        endIso={payload.dateRange.endIso}
+        onApply={(next) => void refreshDashboard(next)}
+      />
+      <DashboardCustomizer
+        payload={payload}
+        canCustomize={canCustomize}
+        onSave={handleSaveCustomization}
+      />
+    </div>
+  );
+
+  if (principal && payload.presetKey === "PRINCIPAL") {
+    return (
+      <PrincipalDashboard workspace={workspace} payload={payload} controls={controls} loading={loading} />
+    );
+  }
+
   return (
     <PageContainer className="space-y-6 py-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -135,24 +165,7 @@ export function SchoolDashboardWorkspace({
           }${workspace.currentSession ? ` · Session ${workspace.currentSession.code}` : ""}`}
         />
 
-        <div className="flex flex-wrap items-center gap-2">
-          {demoMode && (
-            <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
-              Development Demonstration Data
-            </Badge>
-          )}
-          <DashboardDateFilter
-            preset={payload.dateRange.preset}
-            startIso={payload.dateRange.startIso}
-            endIso={payload.dateRange.endIso}
-            onApply={(next) => void refreshDashboard(next)}
-          />
-          <DashboardCustomizer
-            payload={payload}
-            canCustomize={canCustomize}
-            onSave={handleSaveCustomization}
-          />
-        </div>
+        {controls}
       </div>
 
       {loading && (

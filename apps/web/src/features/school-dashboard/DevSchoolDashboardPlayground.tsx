@@ -729,6 +729,7 @@ export function DevSchoolDashboardPlayground() {
           workspace={workspace}
           demoMode
           demoCurrentPath="/portal/dashboard"
+          demoViewport={viewport}
           onDemoSelectSchool={(nextSchoolId) => {
             setSchoolId(nextSchoolId);
             setBranchId(null);

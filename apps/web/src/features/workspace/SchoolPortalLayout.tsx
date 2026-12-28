@@ -6,6 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CalendarRange, Lock } from "lucide-react";
 import { GlobalSearchDialog } from "@/features/global-search/GlobalSearchDialog";
+import { PrincipalWebsite, usePrincipalWebsite } from "@/features/school-dashboard/PrincipalWebsite";
+import styles from "@/features/school-dashboard/principal-website.module.css";
+import modules from "@/features/school-dashboard/principal-modules.module.css";
 import { MobilePortalNavigation } from "./MobilePortalNavigation";
 import { SchoolHeader } from "./SchoolHeader";
 import { SchoolSidebar } from "./SchoolSidebar";
@@ -16,6 +19,7 @@ export function SchoolPortalLayout({
   children,
   demoMode = false,
   demoCurrentPath,
+  demoViewport,
   onDemoSelectSchool,
   onDemoSelectBranch,
   onDemoSelectSession,
@@ -24,12 +28,17 @@ export function SchoolPortalLayout({
   children: ReactNode;
   demoMode?: boolean;
   demoCurrentPath?: string;
+  demoViewport?: "desktop" | "tablet" | "mobile";
   onDemoSelectSchool?: (schoolId: string) => void | Promise<void>;
   onDemoSelectBranch?: (branchId: string | null) => void | Promise<void>;
   onDemoSelectSession?: (sessionId: string) => void | Promise<void>;
 }) {
   const realPathname = usePathname() || "/portal";
   const currentPath = demoCurrentPath ?? realPathname;
+  const { isPrincipal, layout } = usePrincipalWebsite(workspace);
+  const principalLayout = isPrincipal && layout !== "standard" && (!demoViewport || demoViewport === "desktop");
+  const compact = principalLayout && layout === "compact";
+  const principalModule = principalLayout && !["/portal", "/portal/", "/portal/dashboard"].includes(currentPath);
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -150,9 +159,9 @@ export function SchoolPortalLayout({
   }
 
 
-  return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      <aside
+  const portal = (
+    <div className={`flex min-h-screen bg-background text-foreground ${principalLayout ? styles.site : ""} ${compact ? styles.compact : ""}`}>
+      {!principalLayout && <aside
         aria-label="School ERP navigation sidebar"
         className="sticky top-0 z-20 hidden h-screen shrink-0 border-r border-border bg-card transition-[width] duration-200 lg:block"
         style={{ width: collapsed ? "4.25rem" : "16rem" }}
@@ -170,7 +179,7 @@ export function SchoolPortalLayout({
           onToggleFavorite={handleToggleFavorite}
           websiteSummary={workspace.websiteSummary}
         />
-      </aside>
+      </aside>}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <SchoolHeader
@@ -216,13 +225,14 @@ export function SchoolPortalLayout({
           </div>
         )}
 
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className={`min-w-0 flex-1 ${principalModule ? modules.page : ""}`}>{children}</main>
       </div>
 
       <MobilePortalNavigation
         open={mobileOpen}
         onOpenChange={setMobileOpen}
         workspace={workspace}
+        favoriteModuleKeys={principalLayout ? favoriteModuleKeys : workspace.favoriteModuleKeys}
         currentPath={currentPath}
         onToggleFavorite={handleToggleFavorite}
         onSelectSchool={switchSchoolFromMobile}
@@ -251,4 +261,17 @@ export function SchoolPortalLayout({
       />
     </div>
   );
+
+  return isPrincipal ? (
+    <PrincipalWebsite
+      enabled={principalLayout}
+      compact={compact}
+      workspace={workspace}
+      currentPath={currentPath}
+      openMenu={() => setMobileOpen(true)}
+      demoMode={demoMode}
+    >
+      {portal}
+    </PrincipalWebsite>
+  ) : portal;
 }

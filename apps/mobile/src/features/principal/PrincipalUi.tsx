@@ -10,7 +10,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView, type Edge } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Svg, { Rect } from "react-native-svg";
 import { ArrowLeft, ChevronRight, Sparkles } from "lucide-react-native";
@@ -19,9 +19,14 @@ import {
   FilterChip,
   ICON_STROKE_WIDTH,
   StatusIndicator,
+  ThemeScope,
   type StatusTone,
 } from "@/design-system";
-import { usePrincipalTheme } from "./PrincipalTheme";
+import { usePrincipalScreenTheme, usePrincipalTheme } from "./PrincipalTheme";
+
+const android = Platform.OS === "android";
+const forest = "#063E35";
+const lime = "#CAF786";
 
 export type PrincipalTone = "primary" | "accent" | "success" | "warning" | "error";
 
@@ -51,6 +56,10 @@ export function PrincipalScreen({
   contentStyle?: ViewStyle;
 }) {
   const { colors, spacing, layout } = usePrincipalTheme();
+  const screenTheme = usePrincipalScreenTheme();
+  // Use the navigator's inset on the first Android frame, before a new tab measures itself.
+  const insets = useSafeAreaInsets();
+  const reserveTop = android && edges.includes("top");
   const resolvedMaxWidth = maxWidth ?? layout.tabletMaxContentWidth;
 
   const innerFrameStyle: ViewStyle = {
@@ -59,8 +68,11 @@ export function PrincipalScreen({
     alignSelf: "center",
   };
 
-  return (
-    <SafeAreaView edges={edges} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+  const screen = (
+    <SafeAreaView
+      edges={reserveTop ? edges.filter((edge) => edge !== "top") : edges}
+      style={[styles.safeArea, { backgroundColor: colors.background }, reserveTop && { paddingTop: insets.top }]}
+    >
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -116,6 +128,7 @@ export function PrincipalScreen({
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+  return android ? <ThemeScope value={screenTheme}>{screen}</ThemeScope> : screen;
 }
 
 export function PrincipalHeader({
@@ -143,11 +156,11 @@ export function PrincipalHeader({
       style={[
         styles.header,
         {
-          backgroundColor: colors.surface,
-          borderBottomColor: colors.border,
+          backgroundColor: android ? forest : colors.surface,
+          borderBottomColor: android ? forest : colors.border,
           paddingHorizontal: spacing.lg,
           paddingVertical: spacing.sm + 2,
-          minHeight: 58,
+          minHeight: android ? 66 : 58,
         },
       ]}
     >
@@ -161,12 +174,12 @@ export function PrincipalHeader({
             style={({ pressed }) => [
               styles.backBtn,
               {
-                backgroundColor: pressed ? colors.surfaceMuted : colors.background,
-                borderColor: colors.border,
+                backgroundColor: android ? (pressed ? "#ffffff30" : "#ffffff0f") : pressed ? colors.surfaceMuted : colors.background,
+                borderColor: android ? "#ffffff45" : colors.border,
               },
             ]}
           >
-            <ArrowLeft size={19} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+            <ArrowLeft size={19} color={android ? "#F7FFF6" : colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
           </Pressable>
         ) : null}
         {leftSlot}
@@ -174,32 +187,32 @@ export function PrincipalHeader({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <AppText
               variant="sectionTitle"
-              color={colors.textPrimary}
-              numberOfLines={1}
+              color={android ? "#F7FFF6" : colors.textPrimary}
+              numberOfLines={android ? 2 : 1}
               accessibilityRole="header"
-              style={{ flexShrink: 1 }}
+              style={[{ flexShrink: 1 }, android && styles.moduleTitle]}
             >
               {title}
             </AppText>
             {badgeText ? (
               <View
                 style={{
-                  backgroundColor: colors.primarySoft,
-                  borderColor: colors.primaryBorder,
+                  backgroundColor: android ? lime : colors.primarySoft,
+                  borderColor: android ? lime : colors.primaryBorder,
                   borderWidth: 1,
                   paddingHorizontal: 8,
                   paddingVertical: 2,
                   borderRadius: 999,
                 }}
               >
-                <AppText variant="micro" color={colors.primary} style={{ fontWeight: "700" }}>
+                <AppText variant="micro" color={android ? forest : colors.primary} style={{ fontWeight: "700" }}>
                   {badgeText}
                 </AppText>
               </View>
             ) : null}
           </View>
           {subtitle ? (
-            <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>
+            <AppText variant="micro" color={android ? "#C3D8D1" : colors.textMuted} numberOfLines={1}>
               {subtitle}
             </AppText>
           ) : null}
@@ -272,9 +285,9 @@ export function PrincipalSectionHeader({
     <View style={styles.sectionHeader}>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <AppText
-          variant="micro"
-          color={colors.textSecondary}
-          style={{ fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase" }}
+          variant={android ? "sectionTitle" : "micro"}
+          color={android ? colors.textPrimary : colors.textSecondary}
+          style={android ? styles.sectionTitle : { fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase" }}
         >
           {title}
         </AppText>
@@ -456,7 +469,7 @@ export function PrincipalPillTabs<T extends string>({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: spacing.xs, paddingVertical: 2 }}
+      contentContainerStyle={{ gap: android ? spacing.sm : spacing.xs, paddingVertical: 2, flexGrow: android ? 1 : 0 }}
     >
       {tabs.map((tab) => {
         const active = tab.key === selected;
@@ -468,6 +481,7 @@ export function PrincipalPillTabs<T extends string>({
             onPress={() => onSelect(tab.key)}
             style={({ pressed }) => [
               styles.pillTab,
+              android && styles.androidTab,
               {
                 backgroundColor: active ? colors.primary : colors.surface,
                 borderColor: active ? colors.primary : colors.border,
@@ -883,6 +897,9 @@ export async function shareExportTextFile(
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
+  moduleTitle: { fontSize: 21, lineHeight: 26, letterSpacing: -0.4, fontWeight: "700" },
+  sectionTitle: { fontSize: 16, lineHeight: 22, fontWeight: "700", letterSpacing: -0.3 },
+  androidTab: { flexGrow: 1, borderRadius: 13, paddingHorizontal: 12 },
   flex: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   fabSlot: { position: "absolute" },

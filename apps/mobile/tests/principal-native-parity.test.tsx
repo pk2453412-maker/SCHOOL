@@ -396,7 +396,7 @@ describe("Principal Native Android Parity Suite (RAS003)", () => {
     fetchStub.mockImplementation(async () =>
       Response.json({
         data: {
-          attendanceSummary: { studentAttendance: { presentCount: 300, totalRecords: 320, percentage: { value: 93.8 } } },
+          attendanceSummary: { studentAttendance: { presentCount: 300, totalRecords: 320, percentage: { status: "AVAILABLE", percentage: 93.75 } } },
           scheduledClassesToday: 12,
           absentTeachersCount: 1,
           uncoveredSlotsCount: 1,
@@ -414,7 +414,7 @@ describe("Principal Native Android Parity Suite (RAS003)", () => {
     );
 
     const dash = renderWithProviders(React.createElement(PrincipalDashboardScreen));
-    await waitFor(() => expect(dash.getByText("94%")).toBeTruthy());
+    await waitFor(() => expect(dash.getByText("93.75%")).toBeTruthy());
     await act(async () => {
       fireEvent.click(dash.getByText("My Tasks"));
     });

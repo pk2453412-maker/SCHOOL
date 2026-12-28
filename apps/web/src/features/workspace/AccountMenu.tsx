@@ -20,6 +20,8 @@ export function AccountMenu({
   schoolName,
   branchLabel,
   multipleWorkspaces,
+  showRole = false,
+  popoverClassName,
   onLogout,
 }: {
   user: ClientSchoolWorkspaceData["user"];
@@ -27,6 +29,8 @@ export function AccountMenu({
   schoolName: string;
   branchLabel: string;
   multipleWorkspaces: boolean;
+  showRole?: boolean;
+  popoverClassName?: string;
   onLogout?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -59,10 +63,15 @@ export function AccountMenu({
             <span className="text-foreground block max-w-28 truncate text-xs font-medium">
               {user.fullName}
             </span>
+            {showRole && <small className="block max-w-28 truncate text-xs">{roleLabel}</small>}
           </span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-2">
+      <PopoverContent
+        align="end"
+        collisionPadding={popoverClassName ? 10 : undefined}
+        className={`w-72 p-2 ${popoverClassName ?? ""}`}
+      >
         <div className="border-border border-b px-2 pt-1 pb-2.5">
           <p className="text-foreground truncate text-sm font-semibold">{user.fullName}</p>
           <p className="text-muted-foreground truncate text-xs">{user.email}</p>

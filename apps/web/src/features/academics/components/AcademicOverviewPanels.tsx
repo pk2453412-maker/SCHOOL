@@ -41,7 +41,7 @@ export function AcademicDashboard({ metrics, sessionName, sessionLocked, branchL
   ];
 
   return (
-    <div className="space-y-4">
+    <div data-academic-overview="" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-3">
         <div className="flex items-center gap-2 text-sm">
           <Layers className="size-4 text-primary" aria-hidden="true" />

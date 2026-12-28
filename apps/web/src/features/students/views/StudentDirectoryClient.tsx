@@ -87,7 +87,7 @@ export function StudentDirectoryClient({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-student-directory="">
       <div className="flex flex-wrap gap-2">
         {permSet.has("students.import") ? (
           <Link href="/portal/students/import">

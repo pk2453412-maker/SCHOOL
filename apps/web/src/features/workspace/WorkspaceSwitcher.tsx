@@ -12,12 +12,14 @@ export function WorkspaceSwitcher({
   availableWorkspaces,
   onSelectSchool,
   demoMode = false,
+  popoverClassName,
 }: {
   currentSchoolName: string;
   currentSchoolCode: string;
   availableWorkspaces: ClientSchoolWorkspaceData["availableWorkspaces"];
   onSelectSchool?: (schoolId: string) => void | Promise<void>;
   demoMode?: boolean;
+  popoverClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
@@ -100,7 +102,7 @@ export function WorkspaceSwitcher({
           <ChevronsUpDown aria-hidden="true" className="size-3 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-1.5">
+      <PopoverContent align="start" className={`w-72 p-1.5 ${popoverClassName ?? ""}`}>
         <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
           Authorized school workspaces
         </p>

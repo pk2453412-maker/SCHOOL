@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react-native";
@@ -168,7 +168,7 @@ export default function PrincipalPeopleScreen() {
       <PrincipalCard>
         <View style={{ gap: spacing.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
               <View
                 style={{
                   width: 34,
@@ -181,9 +181,11 @@ export default function PrincipalPeopleScreen() {
               >
                 <Users size={17} color={colors.primary} strokeWidth={ICON_STROKE_WIDTH} />
               </View>
-              <View>
+              <View style={{ flex: 1 }}>
                 <AppText variant="bodyMedium" color={colors.textPrimary} style={{ fontWeight: "700" }}>
-                  {tab === "STUDENTS" ? t("Students") : t("Teachers & Staff")}
+                  {Platform.OS === "android"
+                    ? t(tab === "STUDENTS" ? "Student directory" : "Staff directory")
+                    : tab === "STUDENTS" ? t("Students") : t("Teachers & Staff")}
                 </AppText>
                 <AppText variant="micro" color={colors.textMuted} tabular>
                   {total} total records • Page {page + 1}
@@ -202,7 +204,7 @@ export default function PrincipalPeopleScreen() {
           />
 
           {tab === "TEACHERS" ? (
-            <View style={{ flexDirection: "row", gap: spacing.xs }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
               <FilterChip
                 label={t("Teachers Only")}
                 selected={teachersOnly}

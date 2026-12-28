@@ -371,6 +371,7 @@ export function TaskCard({
 }
 
 export function ApprovalCard({
+  stacked = false,
   category,
   title,
   requesterName,
@@ -381,6 +382,7 @@ export function ApprovalCard({
   onPress,
   busy = false,
 }: {
+  stacked?: boolean;
   category: string;
   title: string;
   requesterName: string;
@@ -399,7 +401,7 @@ export function ApprovalCard({
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
-          borderRadius: radius.lg,
+          borderRadius: stacked ? 16 : radius.lg,
           padding: spacing.lg,
           gap: spacing.sm,
         },
@@ -411,12 +413,12 @@ export function ApprovalCard({
         accessibilityRole={onPress ? "button" : undefined}
         style={{ gap: spacing.xs }}
       >
-        <View style={styles.between}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText variant="rowTitle" numberOfLines={1}>
+        <View style={stacked ? { alignItems: "flex-start", gap: spacing.sm } : styles.between}>
+          <View style={stacked ? { gap: spacing.xs } : { flex: 1, minWidth: 0 }}>
+            <AppText variant="rowTitle" numberOfLines={stacked ? 2 : 1} style={stacked && { fontWeight: "700" }}>
               {title}
             </AppText>
-            <AppText variant="micro" tone="secondary" tabular numberOfLines={1}>
+            <AppText variant="micro" tone="secondary" tabular numberOfLines={stacked ? 2 : 1}>
               {category} • {requesterName}
             </AppText>
           </View>

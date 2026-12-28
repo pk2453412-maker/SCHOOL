@@ -32,6 +32,7 @@ import {
 import { useAppLocale } from "@/localization/i18n";
 import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAuthStore } from "@/stores/auth.store";
+import { usePrincipalScreenTheme } from "@/features/principal/PrincipalTheme";
 
 export function AcademicsHubScreen({
   showBack = false,
@@ -41,7 +42,9 @@ export function AcademicsHubScreen({
   variant?: "default" | "principal";
 }) {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const appTheme = useAppTheme();
+  const principalTheme = usePrincipalScreenTheme();
+  const { colors, spacing } = variant === "principal" ? principalTheme : appTheme;
   const { t } = useAppLocale();
   const schoolName = useAuthStore((s) => s.bootstrap?.school.name);
   const caps = useMobileCapabilities();

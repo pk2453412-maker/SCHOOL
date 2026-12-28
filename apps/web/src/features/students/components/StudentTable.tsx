@@ -75,7 +75,7 @@ export function StudentTable({
     <div className="space-y-4">
       <Card>
         <CardContent className="space-y-3 p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div data-directory-controls="" className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-1 flex-wrap items-center gap-2">
               <div className="relative min-w-[220px] flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
@@ -201,7 +201,7 @@ export function StudentTable({
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table data-student-list="" className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
                     <th className="w-8 py-2.5 pr-2">
@@ -259,18 +259,18 @@ export function StudentTable({
                           </div>
                         </div>
                       </td>
-                      <td className="py-2.5 pr-3 font-mono text-[11px] text-foreground">{st.admissionNumber}</td>
-                      <td className="py-2.5 pr-3">
+                      <td data-label="Admission #" className="py-2.5 pr-3 font-mono text-[11px] text-foreground">{st.admissionNumber}</td>
+                      <td data-label="Class / Section" className="py-2.5 pr-3">
                         {st.currentClassName ?? "Unplaced"}
                         {st.currentSectionName ? ` · ${st.currentSectionName}` : ""}
                       </td>
-                      <td className="py-2.5 pr-3 tabular-nums text-muted-foreground">{st.currentRollNumber ?? "—"}</td>
-                      <td className="py-2.5 pr-3">{st.branchName ?? "Unassigned"}</td>
+                      <td data-label="Roll #" className="py-2.5 pr-3 tabular-nums text-muted-foreground">{st.currentRollNumber ?? "—"}</td>
+                      <td data-label="Branch" className="py-2.5 pr-3">{st.branchName ?? "Unassigned"}</td>
                       {showGuardianColumn ? (
-                        <td className="py-2.5 pr-3 text-muted-foreground">{st.primaryGuardianName ?? "—"}</td>
+                        <td data-label="Primary Guardian" className="py-2.5 pr-3 text-muted-foreground">{st.primaryGuardianName ?? "—"}</td>
                       ) : null}
                       {showAdmDate ? (
-                        <td className="py-2.5 pr-3 tabular-nums text-muted-foreground">{st.admissionDate}</td>
+                        <td data-label="Admitted" className="py-2.5 pr-3 tabular-nums text-muted-foreground">{st.admissionDate}</td>
                       ) : null}
                       <td className="py-2.5 pr-3">
                         <StudentStatus status={st.lifecycleStatus} />

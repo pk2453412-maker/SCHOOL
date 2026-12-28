@@ -61,6 +61,9 @@ const DEFAULT_THEME: AppThemeValue = {
 
 const ThemeContext = createContext<AppThemeValue>(DEFAULT_THEME);
 
+// A workspace can override its descendants' colors without changing the app theme.
+export const ThemeScope = ThemeContext.Provider;
+
 export const validateThemeAccentHex = validateHexColor;
 
 export function AppThemeProvider({

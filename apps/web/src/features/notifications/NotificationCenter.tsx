@@ -21,11 +21,13 @@ export function NotificationCenter({
   demoItems,
   inboxHref = "/portal/notifications",
   preferencesHref = "/portal/settings/notifications",
+  popoverClassName,
 }: {
   initialUnreadCount: number;
   demoItems?: NotificationSummaryItem[];
   inboxHref?: string;
   preferencesHref?: string;
+  popoverClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
@@ -99,7 +101,11 @@ export function NotificationCenter({
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0 sm:w-96">
+      <PopoverContent
+        align="end"
+        collisionPadding={popoverClassName ? 10 : undefined}
+        className={`w-80 p-0 sm:w-96 ${popoverClassName ?? ""}`}
+      >
         <div className="border-border flex items-center justify-between border-b px-3 py-2.5">
           <p className="text-foreground text-xs font-semibold">
             Notification center {unreadCount > 0 ? `(${unreadCount})` : ""}
