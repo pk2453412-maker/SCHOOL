@@ -1,4 +1,5 @@
 import "server-only";
+import {effectivePlan,operationalFeatures,type SchoolPlan} from "./school-plan";
 import type { Prisma } from "../../generated/client/client";
 import type { TenantContext } from "../tenant/tenant-context";
 import { assertCurrentTenantContext } from "../tenant/tenant-validation";
@@ -13,12 +14,29 @@ const activeEntitlementSubscriptionStatuses = new Set([
 export async function getSchoolFeatureEntitlements(
   transaction: Prisma.TransactionClient,
   context: TenantContext,
+  resolved?: SchoolPlan | null,
 ) {
   await assertCurrentTenantContext(transaction, context);
   const definitions = await transaction.featureDefinition.findMany({
     orderBy: { key: "asc" },
     select: { id: true, key: true, name: true, defaultEnabled: true },
   });
+  const plan =
+    resolved === undefined ? await effectivePlan(transaction, context.schoolId) : resolved;
+  if (plan) {
+    const catalog = [
+      ...definitions,
+      ...Object.entries(operationalFeatures)
+        .filter(([key]) => !definitions.some((d) => d.key === key))
+        .map(([key, name]) => ({ key, name })),
+    ];
+    return catalog.map(({ key, name }) => ({
+      key,
+      name,
+      enabled: plan.features.includes(key),
+      source: "custom-plan",
+    }));
+  }
   const overrides = await transaction.schoolFeatureOverride.findMany({
     where: { schoolId: context.schoolId },
     select: { featureId: true, enabled: true },

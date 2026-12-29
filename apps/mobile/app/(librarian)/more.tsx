@@ -22,12 +22,13 @@ export default function LibrarianMoreScreen() {
         <SectionHeader title={t("Library Desk")} />
         <SurfaceGroup>
           <ListRow title={t("Library members")} showChevron onPress={() => router.push("/(librarian)/members" as Href)} />
+          {(["reservations","overdue"] as const).map(filter=><ListRow key={filter} title={t(filter==="reservations"?"Reservations":"Overdue")} showChevron onPress={()=>router.push({pathname:"/(librarian)/loans",params:{filter}} as unknown as Href)}/>)}
           <ListRow title={t("Fines and quotes")} showChevron onPress={() => router.push("/(librarian)/fines" as Href)} />
           <ListRow title={t("Stock verification")} showChevron onPress={() => router.push("/(librarian)/stock-verification" as Href)} />
           <ListRow title={t("Library notifications")} showChevron onPress={() =>
             router.push({ pathname: "/(shared)/notifications", params: { category: "library" } })} />
-          {([["Lost and damaged", "exceptions"], ["Shelves and locations", "locations"], ["Library reports", "reports"]] as const).map(([label, section], index) =>
-            <ListRow key={section} title={t(label)} showChevron showDivider={index < 2}
+          {([["Acquisition","acquisition"],["Lost and damaged", "exceptions"], ["Shelves and locations", "locations"], ["Library reports", "reports"]] as const).map(([label, section], index) =>
+            <ListRow key={section} title={t(label)} showChevron showDivider={index < 3}
               onPress={() => router.push({ pathname: "/(librarian)/tools", params: { section } } as unknown as Href)} />
           )}
         </SurfaceGroup>

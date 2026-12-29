@@ -18,6 +18,8 @@ import { getPlatformSchoolDetail, PlatformReportingError } from "@/server/platfo
 import { getSchoolControlAccounts, getSchoolControlProfile, getSchoolControlUsage, schoolControl, schoolTypes } from "@/server/platform/school-control.service";
 import { getApprovedSchoolBrandAssets, getSchoolControlAcademics, getSchoolControlBranches, getSchoolControlSales, getSchoolImportHistory } from "@/server/platform/school-control-settings.service";
 import { getSchoolLifecyclePanel, getSchoolSubscriptionPanel } from "@/server/platform/school-control-operations.service";
+import { SchoolPlanBuilder } from "@/features/platform/school-plan-builder";
+import { getSchoolPlan } from "@/server/platform/school-plan.service";
 import { getSchoolControlModules } from "@/server/platform/school-module-control.service";
 import { getSchoolOnboarding } from "@/server/platform/school-onboarding.service";
 import { getSchoolControlDocuments, schoolDocumentCategories } from "@/server/platform/school-documents.service";
@@ -98,7 +100,7 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
       </Panel>;
     }
     case "accounts": {
-      const [rows, intake, invitations, manage] = await Promise.all([
+      const [{ rows, inviteRoles }, intake, invitations, manage] = await Promise.all([
         getSchoolControlAccounts(actor, school.id), getSchoolOnboarding(actor, school.id),
         getSchoolInvitations(actor, school.id), can(actor, "platform.schools.accounts.manage"),
       ]);
@@ -111,7 +113,7 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
       return <Panel title="Owners and administrators">
         {manage && ["DRAFT", "PENDING", "TRIAL", "ACTIVE"].includes(school.status) && <details className="rounded-lg border p-3">
           <summary className="cursor-pointer font-medium">Invite a school owner or administrator</summary>
-          <div className="mt-3"><SchoolInvitationForm endpoint={api + "/control/invite-account"} branches={branches.filter((branch) => branch.isActive).map(({ id, name }) => ({ id, name }))}
+          <div className="mt-3"><SchoolInvitationForm key={inviteRoles.join()} inviteRoles={inviteRoles} endpoint={api + "/control/invite-account"} branches={branches.filter((branch) => branch.isActive).map(({ id, name }) => ({ id, name }))}
             ownerName={intakeField("ownerName")} ownerEmail={intakeField("ownerEmail")} adminName={intakeField("adminName")} adminEmail={intakeField("adminEmail")} /></div>
         </details>}
         {rows.length ? <ul className="divide-y border-border">{rows.map((assignment) => {
@@ -214,18 +216,24 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
         </li>)}</ul>}
       </Panel>;
     }
+    case "custom-plan": {
+      const data = await getSchoolPlan(actor, school.id);
+      return <SchoolPlanBuilder key={school.id} data={data} />;
+    }
     case "modules": {
-      const [modules, editable, onboarding] = await Promise.all([getSchoolControlModules(actor, school.id),
+      const [modules, manage, onboarding] = await Promise.all([getSchoolControlModules(actor, school.id),
         can(actor, "platform.schools.features.manage"), getSchoolOnboarding(actor, school.id)]);
+      const editable = manage && !modules.some(m => m.customPlan);
       const requested = onboarding?.intake && typeof onboarding.intake === "object" && "requestedModules" in onboarding.intake
         && Array.isArray(onboarding.intake.requestedModules) ? onboarding.intake.requestedModules : [];
       return <Panel title="School module control">
+        {manage && <Jump href={path + "/custom-plan"}>Open Custom plan builder</Jump>}
         <Empty>Module configuration follows plan entitlements. Staff and students also need their school role permissions.</Empty>
         {!!requested.length && <Empty>Requested during onboarding · {modules.filter((module) => requested.includes(module.key)).map((module) => module.name).join(", ")}</Empty>}
         {editable && <ApplyPlanFeaturesAction schoolId={school.id} />}
         <div className="grid gap-3 md:grid-cols-2">{modules.map((feature) => <article key={feature.id} className="rounded-lg border p-3">
           <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{feature.name}</h3><Badge variant={feature.enabled ? "success" : "outline"}>{feature.enabled ? "Effective" : "Off"}</Badge></div>
-          <p className="mt-2 text-xs text-muted-foreground">{feature.inPlan ? "Included in plan" : feature.defaultEnabled ? "Default capability" : "Outside current plan"} · {feature.override === null ? "Plan/default" : feature.override ? "Override on" : "Override off"}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{feature.inPlan ? "Included in plan" : feature.defaultEnabled ? "Default capability" : "Outside current plan"} · {feature.customPlan ? "Custom plan" : feature.override === null ? "Plan/default" : feature.override ? "Override on" : "Override off"}</p>
           {feature.description && <p className="mt-2 text-sm">{feature.description}</p>}
           {!!feature.prerequisites.length && <Empty>Requires {feature.prerequisites.map((key) => modules.find((candidate) => candidate.key === key)?.name ?? key).join(", ")}</Empty>}
           {feature.updatedAt && <Empty>Modified {formatBillingDate(feature.updatedAt)}</Empty>}

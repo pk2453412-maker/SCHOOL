@@ -1,5 +1,6 @@
 "use client";
 
+import { libraryDeskLogo } from "@arclivo/portal-core";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -17,7 +18,6 @@ import {
   FolderTree,
   Layers,
   LayoutDashboard,
-  LibraryBig,
   MapPin,
   MessageSquareText,
   PackagePlus,
@@ -83,8 +83,43 @@ export function LibrarianSidebar({
   onNavigate?: () => void;
 }) {
   const { t } = useLibraryT();
-  const [closedGroups, setClosedGroups] = useState<Set<string>>(() => new Set());
 
+  const items = groups.flatMap((group) => group.items);
+  const ordered = (keys: string[]) =>
+    keys.flatMap((key) => items.filter((item) => item.key === key));
+  const primary = ordered(["dashboard", "issue", "catalog", "members", "overdue", "reservations"]);
+  const operations = ordered(["stock", "fines", "reports"]);
+  const sections = [
+    { key: "workspace", label: "Library", items: primary },
+    { key: "operations", label: "Operations", items: operations },
+    {
+      key: "catalog",
+      label: "More tools",
+      items: items.filter(
+        (item) => item.group !== "account" && !primary.includes(item) && !operations.includes(item),
+      ),
+    },
+    {
+      key: "account",
+      label: "My Account",
+      items: items.filter(
+        (item) => item.group === "account" && (collapsed || item.key !== "employee"),
+      ),
+    },
+  ];
+
+  const [closedGroups, setClosedGroups] = useState(
+    () =>
+      new Set(
+        sections
+          .filter(
+            (group) =>
+              ["catalog", "account"].includes(group.key) &&
+              !group.items.some((item) => isLibrarianNavItemActive(item, currentPath)),
+          )
+          .map((group) => group.key),
+      ),
+  );
   const toggleGroup = (key: string) => {
     setClosedGroups((prev) => {
       const next = new Set(prev);
@@ -96,18 +131,18 @@ export function LibrarianSidebar({
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden"
+      className="desk-sidebar flex h-full flex-col overflow-hidden"
       style={{ backgroundColor: "var(--library-sidebar-bg)" }}
     >
       {/* Top identity + collapse control */}
-      <div className="flex h-[var(--library-header-height)] shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+      <div className="border-border flex h-[var(--library-header-height)] shrink-0 items-center justify-between gap-2 border-b px-3">
         {collapsed ? (
           <button
             type="button"
             onClick={onToggleCollapsed}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="mx-auto inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring mx-auto inline-flex size-9 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
           >
             <PanelLeftOpen className="size-4" aria-hidden="true" />
           </button>
@@ -116,26 +151,26 @@ export function LibrarianSidebar({
             <Link
               href="/portal/library"
               onClick={onNavigate}
-              className="flex min-w-0 items-center gap-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="focus-visible:ring-ring flex min-w-0 items-center gap-2.5 focus-visible:ring-2 focus-visible:outline-none"
             >
               {schoolLogoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={schoolLogoUrl}
                   alt={schoolName}
-                  className="size-8 shrink-0 rounded-md border border-border object-cover"
+                  className="border-border size-8 shrink-0 rounded-md border object-cover"
                 />
               ) : (
-                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                  <LibraryBig className="size-4" aria-hidden="true" />
-                </span>
+                <span
+                  className="size-8 shrink-0"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: libraryDeskLogo }}
+                />
               )}
               <div className="min-w-0">
-                <p className="truncate text-xs leading-tight font-semibold text-foreground">
-                  {t("Library Desk")}
-                </p>
-                <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                  {branchName ?? schoolName}
+                <p className="desk-brand truncate">{t("Library Desk")}</p>
+                <p className="text-muted-foreground truncate text-[11px] leading-tight">
+                  {schoolName || branchName}
                 </p>
               </div>
             </Link>
@@ -144,7 +179,7 @@ export function LibrarianSidebar({
               onClick={onToggleCollapsed}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="hidden size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring hidden size-8 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none lg:inline-flex"
             >
               <PanelLeftClose className="size-4" aria-hidden="true" />
             </button>
@@ -155,7 +190,7 @@ export function LibrarianSidebar({
       {/* Navigation groups */}
       <nav aria-label="Library Desk navigation" className="flex-1 overflow-y-auto px-2.5 py-3">
         <div className="space-y-4">
-          {groups.map((group) => {
+          {sections.map((group) => {
             const isClosed = !collapsed && closedGroups.has(group.key);
             return (
               <div key={group.key} className="space-y-1">
@@ -164,7 +199,7 @@ export function LibrarianSidebar({
                     type="button"
                     onClick={() => toggleGroup(group.key)}
                     aria-expanded={!isClosed}
-                    className="flex w-full items-center justify-between px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
+                    className="text-muted-foreground hover:text-foreground flex w-full items-center justify-between px-2 py-1 text-[10px] font-semibold tracking-wider uppercase"
                   >
                     <span className="truncate">{t(group.label)}</span>
                     <ChevronDown
@@ -179,16 +214,16 @@ export function LibrarianSidebar({
                     {group.items.map((item) => {
                       const Icon = ICONS[item.icon];
                       const active = isLibrarianNavItemActive(item, currentPath);
-                      const showBadge =
-                        item.key === "notifications" && unreadNotificationCount > 0;
+                      const showBadge = item.key === "notifications" && unreadNotificationCount > 0;
                       return (
                         <li key={item.key}>
                           <Link
                             href={item.href}
                             onClick={onNavigate}
+                            aria-label={t(item.key === "dashboard" ? "Overview" : item.label)}
                             title={collapsed ? t(item.label) : undefined}
                             aria-current={active ? "page" : undefined}
-                            className={`flex min-h-9 items-center rounded-md text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                            className={`focus-visible:ring-ring flex min-h-9 items-center rounded-md text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                               collapsed ? "justify-center px-0" : "justify-between gap-2 px-2.5"
                             } ${
                               active
@@ -199,11 +234,13 @@ export function LibrarianSidebar({
                             <span className="flex min-w-0 items-center gap-2.5">
                               <Icon className="size-4 shrink-0" aria-hidden="true" />
                               {!collapsed ? (
-                                <span className="truncate">{t(item.label)}</span>
+                                <span className="truncate">
+                                  {t(item.key === "dashboard" ? "Overview" : item.label)}
+                                </span>
                               ) : null}
                             </span>
                             {!collapsed && showBadge ? (
-                              <span className="tabular-nums inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+                              <span className="bg-primary text-primary-foreground inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
                                 {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
                               </span>
                             ) : null}
@@ -218,6 +255,16 @@ export function LibrarianSidebar({
           })}
         </div>
       </nav>
+      {!collapsed && (
+        <Link
+          href="/portal/employee"
+          onClick={onNavigate}
+          className="border-border hover:bg-muted flex min-h-14 shrink-0 items-center gap-2 border-t px-5 text-[13px]"
+        >
+          <Briefcase size={16} />
+          {t("Employee Self-Service")}
+        </Link>
+      )}
     </div>
   );
 }

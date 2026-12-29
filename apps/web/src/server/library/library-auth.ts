@@ -10,6 +10,15 @@ import type { VerifiedSchoolActor } from "@arclivo/permissions/server";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 
+function libraryTimezone(timezone: string): string {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: timezone });
+    return timezone;
+  } catch {
+    return "UTC";
+  }
+}
+
 export class LibraryServiceError extends Error {
   constructor(
     message: string,
@@ -24,6 +33,7 @@ export class LibraryServiceError extends Error {
 
 export interface LibraryTransactionScope {
   actor: VerifiedSchoolActor;
+  timezone: string;
   schoolId: string;
   branchId: string | null;
 }
@@ -130,6 +140,7 @@ export async function runLibraryTransaction<Result>(
       return operation(transaction, {
         actor,
         schoolId: actor.schoolId!,
+        timezone: libraryTimezone(workspace.timezone || "UTC"),
         branchId: branchId ?? null,
       });
     },

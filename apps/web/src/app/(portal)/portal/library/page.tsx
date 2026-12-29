@@ -10,6 +10,7 @@ export default async function LibraryDeskPage() {
       <LibrarianDashboardView
         schoolName="Arclivo School"
         staffName="Librarian"
+        permissions={[]}
         branchName={null}
         sessionName={null}
       />
@@ -17,8 +18,15 @@ export default async function LibraryDeskPage() {
   }
   return (
     <LibrarianDashboardView
+      key={[
+        workspace.context.schoolId,
+        workspace.context.branchId,
+        workspace.context.membershipId,
+      ].join(":")}
       schoolName={workspace.branding.schoolName}
       staffName={workspace.user.fullName}
+      timezone={workspace.context.timezone}
+      permissions={workspace.context.permissions}
       branchName={workspace.currentBranch?.name ?? null}
       sessionName={workspace.currentSession?.name ?? null}
     />

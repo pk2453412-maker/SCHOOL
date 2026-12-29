@@ -9,7 +9,7 @@ import {
   type AvailableSchoolWorkspace,
 } from "@arclivo/auth";
 import { writeAuditEvent } from "@arclivo/database/audit";
-import { getPrismaClient, type Prisma } from "@arclivo/database/client";
+import { getPrismaClient } from "@arclivo/database/client";
 import { TenantAccessError, withTenantTransaction } from "@arclivo/database/tenant";
 import {
   getEffectiveSchoolAuthorizationSummaryInTransaction,
@@ -60,6 +60,7 @@ export interface SchoolWorkspaceContext {
   schoolStatus: string;
   hasSchoolWideAccess: boolean;
   policyVersion: number;
+  planVersion?: number;
 }
 
 export interface SchoolBrandingInfo {
@@ -343,6 +344,9 @@ export async function resolveSchoolWorkspaceContext(options?: {
         }
 
         const authSummary = await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor!);
+        if (authSummary.planVersion && !authSummary.roleIds.length) {
+          return {status:"MEMBERSHIP_INACTIVE",message:"No active role is available under this school plan. Contact your school administrator.",schoolName:school.name,availableWorkspaces};
+        }
         const allSchoolBranches = await tx.branch.findMany({
           where: { schoolId: school.id, isActive: true },
           orderBy: [{ isPrimary: "desc" }, { name: "asc" }],
@@ -481,9 +485,15 @@ export async function resolveSchoolWorkspaceContext(options?: {
           ? "SINGLE_BRANCH"
           : "ALL_AUTHORIZED";
 
+        const branchMatches = (grant: AuthorizationGrant) => {
+          if (grant.scopes.includes("SCHOOL")) return true;
+          const allowed = currentBranch ? [currentBranch.id] : authorizedBranches.map(b=>b.id);
+          if (grant.branchId) return allowed.includes(grant.branchId);
+          return !grant.restrictedResourceIds.length || grant.restrictedResourceIds.some(id=>allowed.includes(id));
+        };
         const { permissions, schoolWidePermissions } = buildEffectivePermissionSets(
-          authSummary.grants,
-          authSummary.denies,
+          authSummary.grants.filter(branchMatches),
+          authSummary.denies.filter(branchMatches),
           branchScopeMode,
         );
 
@@ -669,6 +679,7 @@ export async function resolveSchoolWorkspaceContext(options?: {
             schoolStatus: school.status,
             hasSchoolWideAccess,
             policyVersion: authSummary.policyVersion,
+            planVersion: authSummary.planVersion,
           },
           user: {
             id: membership.user.id,

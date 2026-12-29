@@ -1,4 +1,5 @@
 import "server-only";
+import { effectivePlan } from "@arclivo/database/school-plan";
 import { z } from "zod";
 import type { Prisma } from "@arclivo/database/client";
 import { getWebsiteComponentDefinition, getWebsiteTemplate } from "@arclivo/website-builder";
@@ -101,8 +102,9 @@ export async function getWebsiteEntitlementsInTransaction(
   const planFeatures = new Set(parsedConfig?.success ? parsedConfig.data.features : []);
   const limits = parsedConfig?.success ? parsedConfig.data.limits : {};
 
-  const builderOverride = featureOverride("website-builder");
-  const customDomainsOverride = featureOverride("custom-domains");
+  const access = await effectivePlan(tx, schoolId);
+  const builderOverride = access ? access.features.includes("website-builder") : featureOverride("website-builder");
+  const customDomainsOverride = access ? access.features.includes("custom-domains") : featureOverride("custom-domains");
   const websiteBuilderEnabled =
     builderOverride === false
       ? false
@@ -115,7 +117,8 @@ export async function getWebsiteEntitlementsInTransaction(
         (hasActiveSubscription && (planFeatures.has("custom-domains") || limits.customDomains !== undefined));
 
   const planCode = subscription?.planVersion?.plan?.code ?? null;
-  const premiumOverride = featureOverride("premium-website-components");
+  const premiumOverride = access && featureDefs.some(f=>f.key==="premium-website-components")
+    ? access.features.includes("premium-website-components") : featureOverride("premium-website-components");
   const maxPages = parseNullableIntLimit(limits.websitePages);
   const maxWebsites = parseNullableIntLimit(limits.websites);
   const maxGalleryAlbums = parseNullableIntLimit(limits.websiteGalleryAlbums);
@@ -128,7 +131,7 @@ export async function getWebsiteEntitlementsInTransaction(
       : null;
 
   const premiumComponentsEnabled =
-    websiteBuilderEnabled &&
+    websiteBuilderEnabled && (!access || premiumOverride !== false) &&
     (premiumOverride === true ||
       planFeatures.has("premium-website-components") ||
       validTrial ||

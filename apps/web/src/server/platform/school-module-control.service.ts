@@ -1,4 +1,5 @@
 import "server-only";
+import { readSchoolPlan, effectivePlan, subscriptionEligible } from "@arclivo/database/school-plan";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
 import type { VerifiedPlatformActor } from "@arclivo/permissions/server";
 import { planVersionConfigurationSchema } from "@arclivo/billing";
@@ -16,7 +17,7 @@ const operation = z.object({
   confirm: z.literal(true),
 }).strict();
 
-async function loadModules(tx: Prisma.TransactionClient, id: string) {
+export async function loadModules(tx: Prisma.TransactionClient, id: string, includePending = false) {
   const [school, definitions, overrides, subscription] = await Promise.all([
     tx.school.findUnique({ where: { id }, select: { status: true } }),
     tx.featureDefinition.findMany({ orderBy: { name: "asc" } }),
@@ -25,10 +26,10 @@ async function loadModules(tx: Prisma.TransactionClient, id: string) {
   ]);
   const parsed = planVersionConfigurationSchema.safeParse(subscription?.planVersion.configuration);
   const now = new Date();
-  const hasEntitlement = subscription && (subscription.status === "TRIALING" && !!subscription.trialEndsAt && subscription.trialEndsAt > now ||
-    subscription.status === "ACTIVE" && subscription.currentPeriodEnd > now ||
-    subscription.status === "GRACE_PERIOD" && !!subscription.graceEndsAt && subscription.graceEndsAt > now);
-  const included = new Set(hasEntitlement && parsed.success ? parsed.data.features : []);
+  const hasEntitlement = subscriptionEligible(subscription, now);
+  // A pending sale can be configured before payment. Runtime access still requires entitlement.
+  const configurable = hasEntitlement || (includePending && subscription?.status === "PENDING_PAYMENT");
+  const included = new Set(configurable && parsed.success ? parsed.data.features : []);
   const overrideById = new Map(overrides.map((row) => [row.featureId, row]));
   const expiredTrial = !!subscription?.trialEndsAt && (subscription.status === "EXPIRED" || subscription.status === "TRIALING" && !hasEntitlement);
   const configured = new Map(definitions.map((row) => {
@@ -47,8 +48,16 @@ async function loadModules(tx: Prisma.TransactionClient, id: string) {
 }
 
 export function getSchoolControlModules(actor: VerifiedPlatformActor, schoolId: string) {
-  return schoolControl(actor, schoolId, "platform.schools.view", async (tx, id) =>
-    (await loadModules(tx, id)).map(({ configured, ...row }) => row));
+  return schoolControl(actor, schoolId, "platform.schools.view", async (tx, id) => {
+    const plan = await effectivePlan(tx, id);
+    const school = plan ? await tx.school.findUnique({ where: { id }, select: { status: true } }) : null;
+    return (await loadModules(tx, id)).map((row) => ({
+      ...row,
+      configured: undefined,
+      customPlan: !!plan,
+      enabled: plan ? ["ACTIVE","TRIAL"].includes(school?.status ?? "") && plan.features.includes(row.key) : row.enabled,
+    }));
+  });
 }
 
 export async function setSchoolControlModule(actor: VerifiedPlatformActor, schoolId: string, input: unknown) {
@@ -58,6 +67,7 @@ export async function setSchoolControlModule(actor: VerifiedPlatformActor, schoo
   const result = await schoolControl(actor, schoolId, "platform.schools.features.manage", async (tx, id, membershipId) => {
     const school = await lockSchool(tx, id);
     if (ineligible.has(school.status)) throw new PlatformReportingError("This school is unavailable for module changes.", "INVALID_INPUT");
+    if (await readSchoolPlan(tx, id)) throw new PlatformReportingError("Use Custom plan to change this school’s modules.", "INVALID_INPUT");
     const modules = await loadModules(tx, id);
     const schoolModule = modules.find((item) => item.key === key);
     if (!schoolModule) throw new PlatformReportingError("The selected feature is unavailable.", "INVALID_INPUT");

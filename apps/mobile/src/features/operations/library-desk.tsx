@@ -184,9 +184,9 @@ export function LibraryDesk({ reservationsOnly = false }: { reservationsOnly?: b
     onError: (err) => setToast({ text: toConciseErrorMessage(err), tone: "error" }),
   });
   const renewM = useMutation({
-    mutationFn: (loanId: string) =>
+    mutationFn: ({id: loanId, dueAt}: LoanRow) =>
       mobileApi.post(`/api/v1/school/library/loans/${encodeURIComponent(loanId)}/renew`, {
-        idempotencyKey: createIdempotencyKey("lib-renew"),
+        expectedDueAt: dueAt,
       }),
     onSuccess: () => {
       setToast({ text: "Loan renewed.", tone: "success" });
@@ -365,7 +365,7 @@ export function LibraryDesk({ reservationsOnly = false }: { reservationsOnly?: b
                   trailing={
                     <View style={{ alignItems: "flex-end", gap: 4 }}>
                       <StatusIndicator label={loan.status} tone={new Date(loan.dueAt) < new Date() ? "warning" : "info"} showIcon={false} />
-                      <AppButton label="Renew" compact variant="outline" loading={renewM.isPending} disabled={renewM.isPending} onPress={() => renewM.mutate(loan.id)} />
+                      <AppButton label="Renew" compact variant="outline" loading={renewM.isPending} disabled={renewM.isPending} onPress={() => renewM.mutate(loan)} />
                     </View>
                   }
                   showDivider={idx < arr.length - 1}

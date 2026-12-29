@@ -1,4 +1,7 @@
 import "server-only";
+import {getPrismaClient} from "@arclivo/database/client";
+import {withTenantTransaction} from "@arclivo/database/tenant";
+import {effectivePlan} from "@arclivo/database/school-plan";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import {
@@ -38,6 +41,11 @@ export async function getVerifiedRequestSession(): Promise<VerifiedRequestSessio
   if (!match?.[1]) return null;
   const bearerSession = await getAuthSessionFromBearerToken(match[1].trim());
   if (!bearerSession) return null;
+  if (bearerSession.schoolId && bearerSession.membershipId) {
+    const {schoolId,membershipId,userId} = bearerSession;
+    const plan = await withTenantTransaction(getPrismaClient(),{schoolId,actorId:userId,actorMembershipId:membershipId},tx=>effectivePlan(tx,schoolId));
+    if(plan && !plan.features.includes("mobile-app"))return null;
+  }
   return { session: bearerSession, authMode: "BEARER", rawSessionToken: null };
 }
 

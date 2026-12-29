@@ -77,6 +77,27 @@ function makeBootstrap(input: {
   } as unknown as MobileBootstrapPayload;
 }
 
+describe("School subscription access", () => {
+  it("requires a library feature and permission, without changing the teacher's primary workspace", () => {
+    const b = makeBootstrap({ roleKeys:["TEACHER"], roleNames:["Librarian"], availableRoles:["TEACHER"], permissions:["library.view"], enabledFeatures:["library","mobile-app"] });
+    b.capabilities.planVersion=2;
+    expect(homeRouteForRole("TEACHER",b)).toBe("/(teacher)");
+    expect(resolveNormalizedRoleKeys(b)).not.toContain("LIBRARIAN");
+    const allowed = (route="") => isRouteAuthorizedForSession("/(librarian)"+route,b,"TEACHER");
+    expect(allowed()).toBe(true);
+    expect(allowed("/book-edit?id=1")).toBe(false);
+    b.capabilities.permissions.push("library.manage_books");
+    expect(allowed("/book-edit")).toBe(true);
+    b.capabilities.enabledFeatures=["mobile-app"];
+    expect(allowed()).toBe(false);
+    b.capabilities.enabledFeatures=["library"];
+    expect(allowed()).toBe(false);
+    b.capabilities.enabledFeatures=["library","mobile-app"];
+    b.capabilities.permissions=[];
+    expect(allowed()).toBe(false);
+  });
+});
+
 describe("Phase 01 — 12-role mobile workspace foundation", () => {
   it("registers all 12 target roles with Hindi labels, target phases 2-14, and matrix parity", () => {
     expect(ALL_12_TARGET_ROLES).toHaveLength(12);

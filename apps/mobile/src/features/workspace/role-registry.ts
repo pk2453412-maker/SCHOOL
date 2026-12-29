@@ -666,7 +666,7 @@ export function resolveNormalizedRoleKeys(
   if (!bootstrap) return [];
   const raw = [
     ...(bootstrap.workspaces.roleKeys ?? []),
-    ...(bootstrap.workspaces.roleNames ?? []),
+    ...(bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []),
   ];
   const resolved: PhaseTargetRoleKey[] = [];
   const seen = new Set<PhaseTargetRoleKey>();

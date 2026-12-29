@@ -1,4 +1,5 @@
 import "server-only";
+import {effectivePlan} from "@arclivo/database/school-plan";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { generatePwaManifest } from "@arclivo/app-generator";
@@ -71,6 +72,8 @@ export async function loadSchoolPwaRelease(schoolSlug: string): Promise<Resolved
   }
 
   return withTenantTransaction(prisma, { schoolId }, async (tx) => {
+    const plan = await effectivePlan(tx, schoolId);
+    if (plan && !plan.features.includes("mobile-app")) return null;
     // 1. Check active Phase 2 published iPhone release when served on verified distribution domain
     if (domain) {
       const releaseRows = await tx.$queryRaw<

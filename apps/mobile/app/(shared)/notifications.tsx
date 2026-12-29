@@ -34,13 +34,14 @@ interface NotificationsPayload {
     actionPath?: string | null;
     actionHref?: string | null;
   }>;
+  total?: number;
   unreadCount: number;
 }
 
 export default function NotificationsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, spacing } = useAppTheme();
+  const { colors } = useAppTheme();
   const { t } = useLibraryLocale();
   const epoch = useAuthStore((s) => s.workspaceEpoch);
   const activeRole = useAuthStore((s) => s.activeRole);
@@ -50,10 +51,11 @@ export default function NotificationsScreen() {
     bootstrap?.capabilities.permissions.includes("library.view");
   const libraryOnly = librarian && category === "library";
 
+  const [page,setPage]=React.useState(0);
   const query = useQuery({
-    queryKey: ["me-notifications", epoch, libraryOnly ? "library" : "all"],
+    queryKey: ["me-notifications", epoch, libraryOnly ? "library" : "all",libraryOnly?page:0],
     queryFn: ({ signal }) => mobileApi.get<NotificationsPayload>(
-      MOBILE_ENDPOINTS.notificationsMe + (libraryOnly ? "?category=library" : ""), { signal },
+      MOBILE_ENDPOINTS.notificationsMe + (libraryOnly ? "?category=library"+(page?"&page="+page:"") : ""), { signal },
     ),
   });
 
@@ -146,6 +148,8 @@ export default function NotificationsScreen() {
           ))}
         </SurfaceGroup>
       )}
+      {libraryOnly&&page>0?<AppButton label={t("Previous")} onPress={()=>setPage(page-1)}/>:null}
+      {libraryOnly&&(page+1)*20<(query.data?.total??0)?<AppButton label={t("Next")} onPress={()=>setPage(page+1)}/>:null}
     </AppScreen>
   );
 }

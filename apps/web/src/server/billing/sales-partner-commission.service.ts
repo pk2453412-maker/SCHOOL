@@ -20,7 +20,7 @@ export async function recordSalesPartnerCollection(tx: Prisma.TransactionClient,
   snapshot: unknown;
 }) {
   if (!input.subscriptionId || input.collectedNowMinor <= 0n) return null;
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`partner-commission-invoice:${input.invoiceId}`}, 0))`;
+  await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${`partner-commission-invoice:${input.invoiceId}`}, 0))`;
   const snapshot = z.object({
     purpose: z.enum(["SUBSCRIPTION", "RENEWAL"]),
     agreedPriceMinor: z.string().regex(/^(0|[1-9][0-9]{0,18})$/),
@@ -126,7 +126,7 @@ export async function recordSalesPartnerRefundAdjustment(tx: Prisma.TransactionC
   refundAmountMinor: string;
   currency: string;
 }) {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`partner-commission-invoice:${input.invoiceId}`}, 0))`;
+  await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${`partner-commission-invoice:${input.invoiceId}`}, 0))`;
   const [original] = await tx.$queryRaw<Array<{
     partner_user_id: string;
     subscription_id: string;

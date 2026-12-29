@@ -1,4 +1,5 @@
 import "server-only";
+import { effectivePlan, type SchoolPlan } from "@arclivo/database/school-plan";
 import { randomUUID } from "node:crypto";
 import Redis from "ioredis";
 import { getServerEnv } from "@arclivo/config/server-env";
@@ -71,9 +72,38 @@ function mapGrant(
   return { permissionKey, scopes, schoolId, branchId, restrictedResourceIds };
 }
 
+const extraModules: Record<string, string> = {
+  hr: "hr",
+  employees: "hr",
+  leave: "hr",
+  visitors: "front-office",
+  procurement: "procurement",
+  assets: "assets",
+  "school.website": "website-builder",
+  "school.cms": "website-builder",
+  "school.contact_enquiries": "front-office",
+  "school.admission_enquiries": "admissions",
+  automation: "automation",
+};
+
+function planAllowsPermission(plan: SchoolPlan, key: string) {
+  const feature =
+    getPermissionDefinition(key)?.featureKey ??
+    Object.entries(extraModules).find(([prefix]) => key.startsWith(prefix + "."))?.[1];
+  return !feature || plan.features.includes(feature);
+}
+
+function roleEnabled(
+  plan: SchoolPlan | null,
+  role: { id: string; key: string; isSystem: boolean },
+) {
+  return !plan || plan.roles.includes(role.isSystem ? role.key : role.id);
+}
+
 async function loadRoleSnapshot(
   transaction: Prisma.TransactionClient,
   input: { schoolId: string; membershipId: string; policyVersion: number; now: Date },
+  plan: SchoolPlan | null = null,
 ): Promise<AuthorizationSnapshot> {
   const assignments = await transaction.schoolRoleAssignment.findMany({
     where: {
@@ -89,8 +119,10 @@ async function loadRoleSnapshot(
       } },
     },
     select: {
+      id: true,
       role: {
         select: {
+          id: true, key: true, isSystem: true,
           requiresTwoFactor: true,
           permissions: {
             select: {
@@ -112,13 +144,47 @@ async function loadRoleSnapshot(
   const denies: AuthorizationGrant[] = [];
   let requiresTwoFactor = false;
   let validUntil: number | null = null;
+  let activeRole = false;
   for (const assignment of assignments) {
+    if (!roleEnabled(plan, assignment.role)) continue;
     if (assignment.startsAt > input.now) {
       const start = assignment.startsAt.getTime();
       validUntil = validUntil === null ? start : Math.min(validUntil, start);
       continue;
     }
+    activeRole = true;
     requiresTwoFactor ||= assignment.role.requiresTwoFactor;
+    if (
+      plan &&
+      assignment.role.isSystem &&
+      assignment.role.key === "TEACHER" &&
+      plan.features.includes("library")
+    ) {
+      for (const duty of plan.duties) {
+        if (
+          duty.assignmentId !== assignment.id ||
+          (assignment.branchId && duty.branchId !== assignment.branchId)
+        )
+          continue;
+        const eligible = await transaction.branchMembership.findFirst({
+          where: {
+            schoolId: input.schoolId,
+            membershipId: input.membershipId,
+            branchId: duty.branchId,
+            isActive: true,
+            branch: { isActive: true },
+            membership: { membershipType: "SCHOOL_EMPLOYEE", status: "ACTIVE" },
+          },
+          select: { id: true },
+        });
+        if (!eligible) continue;
+        for (const key of duty.actions) {
+          const def = getPermissionDefinition(key);
+          if (def?.status === "IMPLEMENTED" && def.allowedScopes.includes("BRANCH"))
+            grants.push(mapGrant(key, ["BRANCH"], input.schoolId, duty.branchId, []));
+        }
+      }
+    }
     if (assignment.expiresAt) {
       const expiry = assignment.expiresAt.getTime();
       validUntil = validUntil === null ? expiry : Math.min(validUntil, expiry);
@@ -202,7 +268,9 @@ async function loadRoleSnapshot(
 
   return {
     policyVersion: input.policyVersion,
-    grants: grants.map((grant) => ({ ...grant, scopes: [...grant.scopes], restrictedResourceIds: [...grant.restrictedResourceIds] })),
+    grants: grants
+      .filter((g) => !plan || (activeRole && planAllowsPermission(plan, g.permissionKey)))
+      .map((grant) => ({ ...grant, scopes: [...grant.scopes], restrictedResourceIds: [...grant.restrictedResourceIds] })),
     denies: denies.map((grant) => ({ ...grant, scopes: [...grant.scopes], restrictedResourceIds: [...grant.restrictedResourceIds] })),
     requiresTwoFactor,
     validUntil,
@@ -212,7 +280,9 @@ async function loadRoleSnapshot(
 async function readSnapshot(
   transaction: Prisma.TransactionClient,
   input: { schoolId: string; membershipId: string; policyVersion: number; now: Date },
+  plan: SchoolPlan | null,
 ): Promise<AuthorizationSnapshot> {
+  if (plan) return loadRoleSnapshot(transaction, input, plan);
   const env = getServerEnv();
   const redis = getRedisClient();
   if (!redis) return loadRoleSnapshot(transaction, input);
@@ -321,18 +391,23 @@ export async function authorizeSchoolPermissionInTransaction(
   }
 
   const policyVersion = version?.version ?? 1;
+  const plan = await effectivePlan(transaction, schoolId);
   const snapshot = await readSnapshot(transaction, {
     schoolId,
     membershipId,
     policyVersion,
     now,
-  });
+  }, plan);
   const featureEnabled = definition.featureKey
-    ? (await getSchoolFeatureEntitlements(transaction, {
-        schoolId,
-        actorId: input.actor.userId,
-        actorMembershipId: membershipId,
-      })).some((feature) => feature.key === definition.featureKey && feature.enabled)
+    ? plan
+      ? plan.features.includes(definition.featureKey)
+      : (
+          await getSchoolFeatureEntitlements(transaction, {
+            schoolId,
+            actorId: input.actor.userId,
+            actorMembershipId: membershipId,
+          })
+        ).some((feature) => feature.key === definition.featureKey && feature.enabled)
     : undefined;
   const assigned = input.verifyAssignment && definition.allowedScopes.includes("ASSIGNED")
     ? await input.verifyAssignment()
@@ -476,7 +551,7 @@ export async function getEffectivePermissionsInTransaction(
     membershipId,
     policyVersion: version?.version ?? 1,
     now: new Date(),
-  });
+  }, await effectivePlan(transaction, schoolId));
   return snapshot.grants
     .map((grant) => ({
       ...grant,
@@ -500,6 +575,7 @@ export async function getEffectivePermissions(actor: VerifiedSchoolActor): Promi
 }
 
 export interface SchoolAuthorizationSummary {
+  planVersion?: number;
   policyVersion: number;
   requiresTwoFactor: boolean;
   roleIds: string[];
@@ -561,30 +637,32 @@ export async function getEffectiveSchoolAuthorizationSummaryInTransaction(
       },
     },
     select: {
-      role: { select: { id: true, key: true, displayName: true } },
+      role: { select: { id: true, key: true, displayName: true, isSystem: true } },
     },
   });
+  const plan = await effectivePlan(transaction, schoolId);
   const entitlements = await getSchoolFeatureEntitlements(transaction, {
     schoolId,
     actorId: actor.userId,
     actorMembershipId: membershipId,
-  });
+  }, plan);
   const policyVersion = version?.version ?? 1;
   const snapshot = await readSnapshot(transaction, {
     schoolId,
     membershipId,
     policyVersion,
     now,
-  });
+  }, plan);
 
   const roleMap = new Map<string, { id: string; key: string; displayName: string }>();
   for (const row of activeAssignments) {
-    roleMap.set(row.role.id, row.role);
+    if (roleEnabled(plan, row.role)) roleMap.set(row.role.id, row.role);
   }
 
   return {
     policyVersion,
     requiresTwoFactor: snapshot.requiresTwoFactor,
+    planVersion: plan?.version,
     roleIds: [...roleMap.values()].map((r) => r.id),
     roleKeys: [...roleMap.values()].map((r) => r.key),
     roleNames: [...roleMap.values()].map((r) => r.displayName),

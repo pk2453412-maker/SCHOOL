@@ -1,7 +1,14 @@
-import { LibraryAcquisitionView } from "@/features/librarian-portal/views/LibraryAcquisitionView";
-
+import { OperationsDesk } from "@/features/librarian-portal/views/OperationsDesk";
+import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 export const dynamic = "force-dynamic";
-
-export default function LibraryAcquisitionPage() {
-  return <LibraryAcquisitionView />;
+export default async function Page() {
+  const workspace = await resolveSchoolWorkspaceContext();
+  const ctx = workspace.status === "READY" ? workspace.context : null;
+  return (
+    <OperationsDesk
+      section="acquisition"
+      scope={[ctx?.schoolId, ctx?.branchId, ctx?.membershipId].join(":")}
+      permissions={ctx?.permissions ?? []}
+    />
+  );
 }

@@ -25,6 +25,7 @@ function sanitizeFilename(raw: string): string {
 }
 
 export function extensionForMimeType(mimeType: string): string {
+  if (mimeType.includes("csv")) return ".csv";
   if (mimeType.includes("pdf")) return ".pdf";
   if (mimeType.includes("png")) return ".png";
   if (mimeType.includes("webp")) return ".webp";

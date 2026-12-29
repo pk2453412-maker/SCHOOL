@@ -5,7 +5,8 @@ import Link from "next/link";
 import { BookOpen, CheckSquare, ClipboardList, Home, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@arclivo/ui";
 import {
-  ALL_TEACHER_NAV_GROUPS,
+  resolveTeacherNavigationGroups,
+  type TeacherShellContext,
   isTeacherNavItemActive,
 } from "./teacher-portal-config";
 import { TeacherHeader } from "./TeacherHeader";
@@ -22,6 +23,7 @@ export function TeacherPortalShell({
   userInitials,
   unreadNotificationCount,
   currentPath,
+  teacherContext = null,
   children,
 }: {
   schoolName: string;
@@ -33,6 +35,7 @@ export function TeacherPortalShell({
   userInitials: string;
   unreadNotificationCount: number;
   currentPath: string;
+  teacherContext?: TeacherShellContext | null;
   children: ReactNode;
 }) {
   const { t } = useTeacherT();
@@ -90,7 +93,7 @@ export function TeacherPortalShell({
           schoolName={schoolName}
           schoolLogoUrl={schoolLogoUrl}
           branchName={branchName}
-          groups={ALL_TEACHER_NAV_GROUPS}
+          groups={resolveTeacherNavigationGroups(teacherContext)}
           currentPath={currentPath}
           collapsed={collapsed}
           onToggleCollapsed={toggleCollapsed}
@@ -127,7 +130,7 @@ export function TeacherPortalShell({
             schoolName={schoolName}
             schoolLogoUrl={schoolLogoUrl}
             branchName={branchName}
-            groups={ALL_TEACHER_NAV_GROUPS}
+            groups={resolveTeacherNavigationGroups(teacherContext)}
             currentPath={currentPath}
             collapsed={false}
             onToggleCollapsed={() => setMobileOpen(false)}

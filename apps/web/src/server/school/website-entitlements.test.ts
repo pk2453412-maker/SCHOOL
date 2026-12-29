@@ -4,6 +4,7 @@ import { getWebsiteEntitlementsInTransaction } from "@/server/school/website-ent
 describe("website entitlements", () => {
   it("supports an active local trial whose plan version has no commercial plan row", async () => {
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       schoolSubscription: {
         findFirst: vi.fn().mockResolvedValue({
           status: "TRIALING",

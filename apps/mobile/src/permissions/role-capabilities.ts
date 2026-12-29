@@ -571,10 +571,10 @@ export function evaluateMobileCapabilities(
   const availableWorkspaces = new Set(bootstrap?.workspaces.availableRoles ?? []);
   const ops = bootstrap?.workspaces.operationalRoles;
 
-  const hasFeature = (key: string) => features.size === 0 || features.has(key);
+  const hasFeature = (key: string) => features.has(key);
 
   const roleKeys = new Set((bootstrap?.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
-  const roleNames = new Set((bootstrap?.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
+  const roleNames = new Set((bootstrap?.capabilities?.planVersion ? [] : bootstrap?.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
   const isExecutiveOrDeptAdmin =
     roleKeys.has("SCHOOL_OWNER") ||
     roleKeys.has("SCHOOL_ADMIN") ||

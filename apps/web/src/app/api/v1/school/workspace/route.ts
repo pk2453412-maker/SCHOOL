@@ -19,7 +19,9 @@ export async function GET() {
         resolved.status === "UNAUTHENTICATED" ? 401 : 403,
       );
     }
-    return successResponse(resolved);
+    const response=successResponse(resolved);
+    response.headers.set("Cache-Control","private, no-store");
+    return response;
   } catch (error) {
     return handleSchoolApiError(error);
   }

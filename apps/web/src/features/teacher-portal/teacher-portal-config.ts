@@ -1,3 +1,40 @@
+import type { teacherDashboardAccess } from "@arclivo/portal-core";
+import { teacherRoleKeys } from "@arclivo/portal-core";
+
+export type TeacherPortalAccess = ReturnType<typeof teacherDashboardAccess>;
+
+export const DEFAULT_TEACHER_ACCESS: TeacherPortalAccess = {
+  attendance: true,
+  homework: true,
+  reviews: true,
+  marks: true,
+  exams: true,
+  meetings: false,
+  lessons: true,
+  quizzes: true,
+  materials: true,
+  syllabus: true,
+};
+
+export interface TeacherShellContext {
+  libraryDuty?:boolean;
+  schoolId: string;
+  userId: string;
+  employeeId: string;
+  teacherName: string | null;
+  employeeCode: string | null;
+  designation: string | null;
+  branchId: string | null;
+  branchName: string | null;
+  academicSessionId: string | null;
+  academicSessionName: string | null;
+  isArchivedSession: boolean;
+  isClassTeacher: boolean;
+  classTeacherSummary: string | null;
+  hasTeachingAssignment: boolean;
+  access: TeacherPortalAccess;
+}
+
 export type TeacherNavGroupKey =
   | "workspace"
   | "teaching"
@@ -54,11 +91,7 @@ export interface TeacherNavGroup {
   items: TeacherNavItem[];
 }
 
-export const TEACHER_ROLE_KEYS = new Set([
-  "TEACHER",
-  "CLASS_TEACHER",
-  "SUBJECT_TEACHER",
-]);
+export const TEACHER_ROLE_KEYS = new Set<string>(teacherRoleKeys);
 
 const NON_TEACHER_PRIMARY_ROLES = new Set([
   "SCHOOL_OWNER",
@@ -113,6 +146,7 @@ export const ALL_TEACHER_NAV_GROUPS: readonly TeacherNavGroup[] = [
       { key: "schedule", label: "My Timetable", href: "/portal/teacher/schedule", icon: "schedule", group: "workspace" },
       { key: "attendance", label: "Student Attendance", href: "/portal/teacher/attendance", icon: "attendance", group: "workspace" },
       { key: "students", label: "My Students", href: "/portal/teacher/students", icon: "students", group: "workspace" },
+      { key:"library-duty", label:"Library", href:"/portal/library", icon:"homework", group:"workspace" },
       { key: "tasks", label: "My Tasks", href: "/portal/teacher/tasks", icon: "tasks", group: "workspace" },
       { key: "calendar", label: "Calendar", href: "/portal/calendar", icon: "calendar", group: "workspace" },
     ],
@@ -170,6 +204,48 @@ export const ALL_TEACHER_NAV_GROUPS: readonly TeacherNavGroup[] = [
     ],
   },
 ];
+
+export function isTeacherNavItemPermitted(
+  item: TeacherNavItem,
+  context?: Pick<TeacherShellContext, "isClassTeacher" | "access" | "libraryDuty"> | null,
+): boolean {
+  if (item.key==="library-duty")return !!context?.libraryDuty;
+  if (!context) {
+    return !item.classTeacherOnly && item.key !== "meetings";
+  }
+  if (item.classTeacherOnly && !context.isClassTeacher) return false;
+  switch (item.key) {
+    case "attendance":
+      return context.access.attendance;
+    case "homework":
+      return context.access.homework || context.access.reviews;
+    case "quizzes":
+      return context.access.quizzes;
+    case "materials":
+      return context.access.materials;
+    case "syllabus":
+      return context.access.syllabus;
+    case "lessonPlans":
+      return context.access.lessons;
+    case "examinations":
+      return context.access.exams;
+    case "marks":
+      return context.access.marks;
+    case "meetings":
+      return context.access.meetings;
+    default:
+      return true;
+  }
+}
+
+export function resolveTeacherNavigationGroups(
+  context?: Pick<TeacherShellContext, "isClassTeacher" | "access" | "libraryDuty"> | null,
+): TeacherNavGroup[] {
+  return ALL_TEACHER_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => isTeacherNavItemPermitted(item, context)),
+  })).filter((group) => group.items.length > 0);
+}
 
 export function isTeacherNavItemActive(item: TeacherNavItem, currentPath: string): boolean {
   const clean = currentPath.split("?")[0]?.replace(/\/+$/, "") || "/";
@@ -276,6 +352,7 @@ export const TEACHER_HINDI_LABELS: Record<string, string> = {
   Calendar: "कैलेंडर",
   More: "अधिक",
   "Homework & Review": "गृहकार्य एवं समीक्षा",
+  Library: "पुस्तकालय",
   Homework: "गृहकार्य",
   Submissions: "जमा कार्य",
   "Lesson Plans": "पाठ योजनाएँ",

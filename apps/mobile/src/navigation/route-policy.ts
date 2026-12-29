@@ -1,5 +1,6 @@
 import type { MobileBootstrapPayload, MobileWorkspaceRole } from "@arclivo/api-client";
 import {
+  canUseLibraryDesk,
   isAccountantBootstrap,
   isHrBootstrap,
   isPrincipalNavigationProfile,
@@ -54,6 +55,7 @@ export function isRouteAuthorizedForSession(
     return normalized.startsWith("/(auth)/activate");
   }
 
+  if (bootstrap.capabilities?.planVersion && !bootstrap.capabilities.enabledFeatures.includes("mobile-app")) return false;
   const caps = evaluateMobileCapabilities(bootstrap);
   const roles = new Set(bootstrap.workspaces.availableRoles);
   const isPrincipal = isPrincipalNavigationProfile(bootstrap);
@@ -466,7 +468,7 @@ export function isRouteAuthorizedForSession(
   if (normalized.startsWith("/(owner)")) {
     if (!roles.has("ADMIN")) return false;
     const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
-    const roleNames = new Set((bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
+    const roleNames = new Set((bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
     return (
       roleKeys.has("SCHOOL_OWNER") ||
       roleKeys.has("OWNER") ||
@@ -479,7 +481,7 @@ export function isRouteAuthorizedForSession(
   if (normalized.startsWith("/(branch)")) {
     if (!roles.has("ADMIN")) return false;
     const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
-    const roleNames = new Set((bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
+    const roleNames = new Set((bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
     return (
       roleKeys.has("BRANCH_ADMIN") ||
       roleNames.has("BRANCH ADMIN") ||
@@ -565,12 +567,9 @@ export function isRouteAuthorizedForSession(
     return true;
   }
   if (normalized.startsWith("/(librarian)")) {
-    if (!roles.has("EMPLOYEE")) return false;
-    const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((key) => key.toUpperCase()));
-    const roleNames = new Set(
-      (bootstrap.workspaces.roleNames ?? []).map((name) => name.trim().toUpperCase()),
-    );
-    return roleKeys.has("LIBRARIAN") || roleNames.has("LIBRARIAN");
+    if(!canUseLibraryDesk(bootstrap))return false;
+    if (bootstrap.capabilities?.planVersion && normalized.startsWith("/(librarian)/book-edit")) return bootstrap.capabilities.permissions.includes("library.manage_books");
+    return true;
   }
 
   return Boolean(activeRole && roles.has(activeRole));

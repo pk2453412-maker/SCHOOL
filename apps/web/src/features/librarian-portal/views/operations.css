@@ -1,0 +1,103 @@
+.op .op-stack,
+.op fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  min-width: 0;
+}
+.op header .bk-line {
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+.op .op-row {
+  padding: 15px 0 0;
+  border-top: 1px solid var(--desk-rule);
+  gap: 12px;
+}
+.op .op-row .bk-name {
+  flex: 1 1 240px;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.op .bk-numbers > div {
+  flex: 1 1 112px;
+}
+.op .op-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 15px;
+  align-items: end;
+}
+.op .bk-wide {
+  grid-column: 1/-1;
+}
+.op .op-tag {
+  color: var(--desk-link);
+  background: var(--desk-mint);
+  padding: 6px 13px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.op .op-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.op .op-actions select {
+  width: auto;
+  max-width: 100%;
+}
+.op .op-actions button,
+.op header button {
+  min-height: 43px;
+}
+.op .op-danger {
+  color: var(--destructive, #a73724);
+}
+.op .op-bars {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  overflow-x: auto;
+  min-height: 130px;
+}
+.op .op-bars > div {
+  min-width: 50px;
+  flex: 1;
+  text-align: center;
+}
+.op .op-bars i {
+  display: inline-block;
+  width: 12px;
+  border-radius: 5px 5px 0 0;
+  background: var(--desk-green);
+  margin: 0 2px;
+}
+.op .op-bars i + i {
+  background: #89cdb1;
+}
+.op .op-bars small {
+  display: block;
+}
+@media (max-width: 560px) {
+  .op .op-actions {
+    width: 100%;
+  }
+  .op .op-actions > * {
+    flex: auto;
+  }
+  .op .bk-line > label {
+    width: 100%;
+  }
+  .op header .bk-line {
+    width: 100%;
+  }
+  .op .op-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

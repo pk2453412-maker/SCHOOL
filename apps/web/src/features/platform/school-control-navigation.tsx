@@ -25,7 +25,7 @@ export function SchoolControlNavigation({ base, sections }: {
   const path = usePathname();
   const from = useSearchParams().get("returnTo");
   const menu = useRef<HTMLDetailsElement>(null);
-  const primary = sections.filter(({ route }) => ["", "profile", "accounts", "branches", "onboarding"].includes(route));
+  const primary = sections.filter(({ route }) => ["", "profile", "accounts", "branches", "custom-plan", "onboarding"].includes(route));
   const others = sections.filter((item) => !primary.includes(item));
   const url = (route: string) => route ? base + "/" + route : base;
   const current = others.find(({ route }) => url(route) === path);

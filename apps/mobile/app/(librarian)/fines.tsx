@@ -1,3 +1,4 @@
+import {formatDeskFine} from "@arclivo/portal-core";
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { buildQueryPath } from "@arclivo/api-client";
@@ -41,7 +42,7 @@ interface FinesSummary {
 }
 
 export default function LibrarianFinesScreen() {
-  const { t } = useLibraryLocale();
+  const { t,language } = useLibraryLocale();
   const { scope, view } = useLibraryAccess();
   const { spacing } = useAppTheme();
   const [selected, setSelected] = useState("");
@@ -55,6 +56,7 @@ export default function LibrarianFinesScreen() {
     enabled: view && Boolean(libraryId),
   });
   const data = fines.data;
+  const formatMinor=(value:string)=>formatDeskFine(value,data?.currencyCode??"INR",language);
 
   return (
     <AppScreen
@@ -73,17 +75,17 @@ export default function LibrarianFinesScreen() {
           <SurfaceGroup style={{ padding: spacing.lg, gap: spacing.xs }}>
             <StatusIndicator label={t("Quotes only")} tone="warning" />
             <AppText variant="rowTitle">
-              {data.currencyCode} {formatMinor(data.accruedOverdueTotalMinor)}
+              {formatMinor(data.accruedOverdueTotalMinor)}
             </AppText>
             <AppText variant="meta" tone="secondary">{t("Estimated overdue fines")}</AppText>
           </SurfaceGroup>
           {data.accruedOverdue.length ? <SurfaceGroup>
             {data.accruedOverdue.map((row, index) => <ListRow key={row.id}
               title={row.bookTitle} subtitle={row.memberName}
-              trailing={<AppText variant="bodyMedium" tabular>{data.currencyCode} {formatMinor(row.estimatedFineMinor)}</AppText>}
+              trailing={<AppText variant="bodyMedium" tabular>{formatMinor(row.estimatedFineMinor)}</AppText>}
               showDivider={index < data.accruedOverdue.length - 1} />)}
           </SurfaceGroup> : null}
-          <SectionHeader title={t("Recorded return quotes")} />
+          <SectionHeader title={t("Recorded return quotes")+" · "+formatMinor(data.returnedQuotesTotalMinor)} />
           {data.returnedQuotes.length === 0 ? (
             <EmptyState title={t("No matching library records")} />
           ) : (
@@ -93,7 +95,7 @@ export default function LibrarianFinesScreen() {
                   key={quote.id}
                   title={quote.bookTitle}
                   subtitle={`${quote.memberName} • ${quote.membershipNo} • ${quote.accessionNumber}`}
-                  trailing={<AppText variant="bodyMedium" tabular>{data.currencyCode} {formatMinor(quote.amountMinor)}</AppText>}
+                  trailing={<AppText variant="bodyMedium" tabular>{formatMinor(quote.amountMinor)}</AppText>}
                   showDivider={index < rows.length - 1}
                 />
               ))}
@@ -103,15 +105,4 @@ export default function LibrarianFinesScreen() {
       ) : null}
     </AppScreen>
   );
-}
-
-function formatMinor(value: string): string {
-  try {
-    const minor = BigInt(value);
-    const sign = minor < 0n ? "-" : "";
-    const absolute = minor < 0n ? -minor : minor;
-    return `${sign}${(absolute / 100n).toString()}.${(absolute % 100n).toString().padStart(2, "0")}`;
-  } catch {
-    return "Unavailable";
-  }
 }

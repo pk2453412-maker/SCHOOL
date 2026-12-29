@@ -1,4 +1,5 @@
 import "server-only";
+import { planRoleFilter, roleAtCapacity } from "@arclivo/database/school-plan";
 import { randomUUID } from "node:crypto";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { getPrismaClient } from "@arclivo/database/client";
@@ -121,6 +122,7 @@ async function resolveRoleGrants(
   }
   const template = await transaction.role.findFirst({
     where: {
+      ...(await planRoleFilter(transaction, schoolId)),
       id: input.cloneRoleId,
       context: "SCHOOL",
       isActive: true,
@@ -163,6 +165,7 @@ export async function listSchoolRoles(actor: VerifiedSchoolActor) {
       await requireSchoolPermission(transaction, actor, "roles.view");
       const roles = await transaction.role.findMany({
         where: {
+          ...(await planRoleFilter(transaction, actor.schoolId)),
           context: "SCHOOL",
           OR: [{ schoolId: null }, { schoolId: actor.schoolId }],
           isActive: true,
@@ -265,7 +268,7 @@ export async function updateCustomSchoolRole(actor: VerifiedSchoolActor, roleId:
       await requireSchoolPermission(transaction, actor, "roles.update");
       await requireSchoolPermission(transaction, actor, "roles.manage_permissions");
       const existing = await transaction.role.findFirst({
-        where: { id: roleId, context: "SCHOOL", schoolId: actor.schoolId, isCustom: true, isProtected: false, isActive: true },
+        where: { id: roleId, context: "SCHOOL", schoolId: actor.schoolId, isCustom: true, isProtected: false, isActive: true, NOT: { key: { startsWith: "plan_" } } },
         select: { id: true },
       });
       if (!existing) throw new RoleManagementError("Role not found.", 404);
@@ -308,7 +311,7 @@ export async function archiveCustomSchoolRole(actor: VerifiedSchoolActor, roleId
       await lockAuthorization(transaction, actor.schoolId);
       await requireSchoolPermission(transaction, actor, "roles.archive");
       const existing = await transaction.role.findFirst({
-        where: { id: roleId, context: "SCHOOL", schoolId: actor.schoolId, isCustom: true, isProtected: false, isActive: true },
+        where: { id: roleId, context: "SCHOOL", schoolId: actor.schoolId, isCustom: true, isProtected: false, isActive: true, NOT: { key: { startsWith: "plan_" } } },
         select: { id: true },
       });
       if (!existing) throw new RoleManagementError("Role not found.", 404);
@@ -364,6 +367,7 @@ export async function assignSchoolRole(actor: VerifiedSchoolActor, input: unknow
         }),
         transaction.role.findFirst({
           where: {
+            ...(await planRoleFilter(transaction, actor.schoolId)),
             id: parsed.data.roleId,
             context: "SCHOOL",
             isActive: true,
@@ -510,6 +514,9 @@ export async function assignSchoolRole(actor: VerifiedSchoolActor, input: unknow
       if (duplicateAssignment) {
         throw new RoleManagementError("This role is already assigned with the same scope.", 409);
       }
+      if (await roleAtCapacity(transaction, actor.schoolId, role.isCustom ? role.id : role.key, target.id)) {
+        throw new RoleManagementError("This role has reached its user limit. Remove an assignment or request a higher limit.", 409);
+      }
       const assignmentId = randomUUID();
       const assignment = await transaction.schoolRoleAssignment.create({
         data: {
@@ -592,6 +599,7 @@ export async function listRoleAssignmentOptions(actor: VerifiedSchoolActor) {
         }),
         transaction.role.findMany({
           where: {
+            ...(await planRoleFilter(transaction, actor.schoolId)),
             context: "SCHOOL",
             isActive: true,
             archivedAt: null,

@@ -26,11 +26,12 @@ function assertSameOriginApiPath(path: string): void {
 
 export function createPortalApiClient(fetcher: typeof fetch = fetch) {
   async function request<T>(
-    method: "GET" | "POST" | "PATCH",
+    method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
     options: { signal?: AbortSignal; body?: unknown } = {},
   ): Promise<T> {
     assertSameOriginApiPath(path);
+    const hasBody = method !== "GET" && options.body !== undefined;
     const response = await fetcher(path, {
       method,
       signal: options.signal,
@@ -38,9 +39,9 @@ export function createPortalApiClient(fetcher: typeof fetch = fetch) {
       credentials: "same-origin",
       headers: {
         accept: "application/json",
-        ...(method !== "GET" ? { "content-type": "application/json" } : {}),
+        ...(hasBody ? { "content-type": "application/json" } : {}),
       },
-      ...(method !== "GET" ? { body: JSON.stringify(options.body) } : {}),
+      ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
     });
     let envelope: PortalApiEnvelope<T> | null = null;
     try {
@@ -67,6 +68,9 @@ export function createPortalApiClient(fetcher: typeof fetch = fetch) {
     },
     patch<T>(path: string, body: unknown, options?: { signal?: AbortSignal }) {
       return request<T>("PATCH", path, { ...options, body });
+    },
+    delete<T>(path: string, options?: { signal?: AbortSignal }) {
+      return request<T>("DELETE", path, options);
     },
     async download(path: string, options?: { signal?: AbortSignal }) {
       assertSameOriginApiPath(path);
@@ -233,6 +237,8 @@ export interface MobileBootstrapPayload {
     permissions: string[];
     scopedPermissions?: string[];
     enabledFeatures: string[];
+    policyVersion?: number;
+    planVersion?: number;
     mobilePolicy: {
       biometricLockAllowed: boolean;
       offlineDraftsEnabled: boolean;

@@ -1,4 +1,5 @@
 import "server-only";
+import { effectivePlan } from "@arclivo/database/school-plan";
 import { Prisma } from "@arclivo/database/client";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
 import type { VerifiedPlatformActor } from "@arclivo/permissions/server";
@@ -113,7 +114,8 @@ export function getSchoolControlAccounts(actor: VerifiedPlatformActor, schoolId:
         branch: { select: { name: true } },
       },
     });
-    return records;
+    const plan = await effectivePlan(tx, id);
+    return { rows: records, inviteRoles: roles.filter(key => !plan || plan.roles.includes(key)) };
   });
 }
 

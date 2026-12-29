@@ -8,6 +8,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { Lock } from "lucide-react-native";
+import {refreshSchoolAccess} from "@/features/workspace/access-sync";
 import { refreshParentChildQueries } from "@/features/workspace/parent-child-query-cache";
 import { mobileQueryClient } from "@/api/query-client";
 import {
@@ -71,28 +72,22 @@ function RootShell() {
       if (state.isConnected === null) return;
       const online = Boolean(state.isConnected && state.isInternetReachable !== false);
       setIsConnected(online);
-      const session = useAuthStore.getState();
-      if (
-        online &&
-        wasOffline &&
-        session.accessToken &&
-        session.activeRole === "PARENT" &&
-        session.selectedChildId
-      ) {
-        void refreshParentChildQueries(mobileQueryClient, session.selectedChildId);
-      }
-      wasOffline = !online;
-      if (online && useAuthStore.getState().accessToken) {
-        const offlineAllowed =
-          useAuthStore.getState().bootstrap?.capabilities?.mobilePolicy?.offlineDraftsEnabled ??
-          true;
-        if (offlineAllowed) {
-          void runOfflineSynchronization((path, body) => mobileApi.post(path, body));
+      const reconnected=online&&wasOffline;
+      wasOffline=!online;
+      if (!online || !useAuthStore.getState().accessToken) return;
+      void refreshSchoolAccess(path=>router.replace(path as never)).then(valid=>{
+        if(!valid)return;
+        const session=useAuthStore.getState();
+        if(reconnected&&session.activeRole==="PARENT"&&session.selectedChildId){
+          void refreshParentChildQueries(mobileQueryClient,session.selectedChildId);
         }
-      }
+        if(session.bootstrap?.capabilities.mobilePolicy.offlineDraftsEnabled){
+          void runOfflineSynchronization((path,body)=>mobileApi.post(path,body));
+        }
+      });
     });
     return () => unsubscribe();
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const unsubscribe = subscribeSessionInvalidated(() => {
@@ -116,11 +111,16 @@ function RootShell() {
       const expiresAtMs = state.expiresAt ? Date.parse(state.expiresAt) : NaN;
       const expiringSoon = Number.isFinite(expiresAtMs) && expiresAtMs - Date.now() < 45_000;
       if (expiringSoon) {
-        void refreshMobileSessionSingleFlight().catch(() => undefined);
+        void refreshMobileSessionSingleFlight().then(()=>refreshSchoolAccess(path=>router.replace(path as never))).catch(() => undefined);
+      } else {
+        void refreshSchoolAccess(path=>router.replace(path as never));
       }
     });
-    return () => sub.remove();
-  }, []);
+    const timer=setInterval(()=>{
+      if(AppState.currentState==="active"&&isConnected)void refreshSchoolAccess(path=>router.replace(path as never));
+    },60000);
+    return () => {sub.remove();clearInterval(timer)};
+  }, [router,isConnected]);
 
   useEffect(() => {
     const { portalBaseUrl } = getMobilePublicEnvironment();

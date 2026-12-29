@@ -1,6 +1,9 @@
 export type LibraryRecord = {
   id: string;
   code: string;
+  currencyCode?: string;
+  schoolDate?: string;
+  timezone?: string;
   name: string;
   branchId: string | null;
 };
@@ -70,5 +73,5 @@ export function formatShortDate(iso: string | null | undefined, locale = "en-IN"
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(d);
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
 }

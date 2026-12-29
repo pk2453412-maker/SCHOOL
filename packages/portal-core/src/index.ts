@@ -1,6 +1,11 @@
 import {parentHindi} from "./parent-hindi";
 export {parentHindi};
 export * from "./parent-campus";
+export * from "./teacher-dashboard";
+export * from "./library-desk";
+export * from "./library-circulation";
+export * from "./library-collection";
+export * from "./library-operations";
 export * from "./parent-services";
 export * from "./learning-content";
 export * from "./student-results";

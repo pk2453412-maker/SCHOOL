@@ -83,7 +83,7 @@ export const ALL_LIBRARIAN_NAV_GROUPS: readonly LibrarianNavGroup[] = [
     label: "Workspace",
     items: [
       { key: "dashboard", label: "Library Desk", href: "/portal/library", icon: "dashboard", group: "workspace", exact: true },
-      { key: "notifications", label: "Notifications", href: "/portal/account/notifications", icon: "notifications", group: "workspace" },
+      { key: "notifications", label: "Notifications", href: "/portal/library/notifications", icon: "notifications", group: "workspace" },
     ],
   },
   {
@@ -170,7 +170,7 @@ export function resolveLibrarianPageTitle(pathname: string): string {
   if (clean.startsWith("/portal/library/lost-damaged")) return "Lost & Damaged";
   if (clean.startsWith("/portal/library/reports")) return "Reports & Analytics";
   if (clean.startsWith("/portal/employee")) return "Employee Self-Service";
-  if (clean.startsWith("/portal/account/notifications")) return "Notifications";
+  if (clean.startsWith("/portal/library/notifications")) return "Notifications";
   if (clean.startsWith("/portal/account/requests")) return "My Requests";
   if (clean.startsWith("/portal/account/profile")) return "My Profile";
   if (clean.startsWith("/portal/account/security")) return "Account Security";
@@ -180,6 +180,16 @@ export function resolveLibrarianPageTitle(pathname: string): string {
 
 export const LIBRARIAN_HINDI_LABELS: Readonly<Record<string, string>> = {
   "Library Desk": "पुस्तकालय डेस्क",
+  "Search title, author or ISBN": "शीर्षक, लेखक या ISBN खोजें",
+  "Library access unavailable": "पुस्तकालय उपलब्ध नहीं है",
+  "Could not load the library desk.": "पुस्तकालय की जानकारी लोड नहीं हो सकी।",
+  "No circulation yet": "अभी कोई गतिविधि नहीं",
+  "Ready for pickup": "लेने के लिए तैयार",
+  "View all": "सभी देखें",
+  "Waiting reservations": "प्रतीक्षारत आरक्षण",
+  Overview: "अवलोकन", Collection: "संग्रह", Issued: "जारी", Today: "आज",
+  "All loans": "सभी उधार", Overdue: "अतिदेय",
+  Library: "पुस्तकालय", Operations: "संचालन", "More tools": "अन्य उपकरण",
   Workspace: "कार्यक्षेत्र",
   "Catalog & Inventory": "सूची और संग्रह",
   Circulation: "परिचालन",

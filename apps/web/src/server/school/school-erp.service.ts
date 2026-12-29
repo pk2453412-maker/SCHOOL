@@ -1,4 +1,5 @@
 import "server-only";
+import { planRoleFilter, roleAtCapacity } from "@arclivo/database/school-plan";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createSchoolInvitation } from "@arclivo/auth";
@@ -1176,6 +1177,7 @@ export async function listSchoolNotifications(
         }
       }
 
+      const libraryOnly = filter.category === "library";
       const [rows, unreadRows] = await Promise.all([
         tx.$queryRaw<
           Array<{
@@ -1193,25 +1195,28 @@ export async function listSchoolNotifications(
           FROM "school_notifications"
           WHERE "school_id" = ${ws.context.schoolId}::uuid
             AND "recipient_user_id" = ${ws.context.userId}::uuid
-          ORDER BY "created_at" DESC
-          LIMIT 100
+            AND (NOT ${libraryOnly} OR LOWER("category") = 'library')
+            AND (NOT ${libraryOnly && filter.unreadOnly} OR "read_at" IS NULL)
+          ORDER BY "created_at" DESC, "id" DESC
+          LIMIT ${libraryOnly ? filter.pageSize : 100}
+          OFFSET ${libraryOnly ? filter.page * filter.pageSize : 0}
         `.catch(() => []),
-        tx.$queryRaw<Array<{ cnt: bigint }>>`
-          SELECT COUNT(*)::bigint AS cnt
+        tx.$queryRaw<Array<{ cnt: bigint; total:bigint }>>`
+          SELECT COUNT(*) FILTER (WHERE "read_at" IS NULL)::bigint AS cnt, COUNT(*)::bigint AS total
           FROM "school_notifications"
           WHERE "school_id" = ${ws.context.schoolId}::uuid
             AND "recipient_user_id" = ${ws.context.userId}::uuid
-            AND "read_at" IS NULL
-        `.catch(() => [{ cnt: 0n }]),
+            AND (NOT ${libraryOnly} OR LOWER("category") = 'library')
+        `.catch(() => [{ cnt: 0n,total:0n }]),
       ]);
 
       const filtered = rows.filter((n) => {
         if (filter.unreadOnly && n.read_at !== null) return false;
-        if (filter.category && n.category !== filter.category) return false;
+        if (filter.category && n.category.toLowerCase() !== filter.category) return false;
         return true;
       });
 
-      const paged = filtered.slice(filter.page * filter.pageSize, (filter.page + 1) * filter.pageSize);
+      const paged = libraryOnly ? filtered : filtered.slice(filter.page * filter.pageSize, (filter.page + 1) * filter.pageSize);
       return {
         items: paged.map((n) => ({
           id: n.id,
@@ -1224,7 +1229,7 @@ export async function listSchoolNotifications(
           readAt: n.read_at ? new Date(n.read_at).toISOString() : null,
           createdAt: new Date(n.created_at).toISOString(),
         })),
-        total: filtered.length,
+        total: libraryOnly ? Number(filter.unreadOnly ? unreadRows[0]?.cnt : unreadRows[0]?.total) : filtered.length,
         unreadCount: Number(unreadRows[0]?.cnt ?? 0n),
         page: filter.page,
         pageSize: filter.pageSize,
@@ -1900,6 +1905,7 @@ export async function inviteSchoolUserWithScope(actor: VerifiedSchoolActor, rawB
     async (tx) => {
       const role = await tx.role.findFirst({
         where: {
+          ...(await planRoleFilter(tx, ws.context.schoolId)),
           id: parsed.data.roleId,
           context: "SCHOOL",
           isActive: true,
@@ -1914,6 +1920,9 @@ export async function inviteSchoolUserWithScope(actor: VerifiedSchoolActor, rawB
         throw new SchoolErpError("Selected role cannot be assigned inside a school workspace.", 403, "FORBIDDEN");
       }
 
+      if (await roleAtCapacity(tx, ws.context.schoolId, role.isCustom ? role.id : role.key)) {
+        throw new SchoolErpError("The selected role has reached its user limit.", 409, "ROLE_LIMIT_REACHED");
+      }
       const requestedScope: "BRANCH" | "SCHOOL" = parsed.data.branchIds.length > 0 ? "BRANCH" : "SCHOOL";
       for (const rp of role.permissions) {
         if (!rp.allowedScopes.includes(requestedScope)) {

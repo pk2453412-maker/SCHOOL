@@ -66,7 +66,7 @@ export function LibrarianPortalShell({
     { key: "dashboard", label: "Desk", href: "/portal/library", icon: LayoutDashboard, exact: true },
     { key: "catalog", label: "Catalog", href: "/portal/library/catalog", icon: BookOpen, exact: false },
     { key: "issue", label: "Issue", href: "/portal/library/issue", icon: ArrowLeftRight, exact: false },
-    { key: "alerts", label: "Alerts", href: "/portal/account/notifications", icon: Bell, exact: false },
+    { key: "alerts", label: "Alerts", href: "/portal/library/notifications", icon: Bell, exact: false },
   ] as const;
 
   return (
@@ -84,6 +84,7 @@ export function LibrarianPortalShell({
         style={{ width: collapsed ? "var(--library-sidebar-collapsed)" : "var(--library-sidebar-width)" }}
       >
         <LibrarianSidebar
+          key={currentPath}
           schoolName={schoolName}
           schoolLogoUrl={schoolLogoUrl}
           branchName={branchName}
@@ -137,7 +138,7 @@ export function LibrarianPortalShell({
       {/* Mobile 5-item bottom navigation */}
       <nav
         aria-label="Library quick navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 flex h-16 items-stretch justify-around border-t border-border bg-card/95 backdrop-blur lg:hidden"
+        className="desk-tabs fixed right-0 bottom-0 left-0 z-30 flex h-16 items-stretch justify-around border-t border-border bg-card/95 backdrop-blur lg:hidden"
       >
         {mobileTabs.map((tab) => {
           const Icon = tab.icon;

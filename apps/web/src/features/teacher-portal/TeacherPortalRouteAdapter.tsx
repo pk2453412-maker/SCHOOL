@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import type { TeacherShellContext } from "./teacher-portal-config";
 import { TeacherPortalShell } from "./TeacherPortalShell";
 
 export function TeacherPortalRouteAdapter({
@@ -13,6 +14,7 @@ export function TeacherPortalRouteAdapter({
   userFullName,
   userInitials,
   unreadNotificationCount,
+  teacherContext = null,
   children,
 }: {
   schoolName: string;
@@ -23,6 +25,7 @@ export function TeacherPortalRouteAdapter({
   userFullName: string;
   userInitials: string;
   unreadNotificationCount: number;
+  teacherContext?: TeacherShellContext | null;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "/portal/teacher";
@@ -36,6 +39,7 @@ export function TeacherPortalRouteAdapter({
       userFullName={userFullName}
       userInitials={userInitials}
       unreadNotificationCount={unreadNotificationCount}
+      teacherContext={teacherContext}
       currentPath={pathname}
     >
       {children}

@@ -8,6 +8,7 @@ import { isParentOnlyActor } from "@/features/parent-portal/parent-portal-config
 import { isStudentOnlyActor } from "@/features/student-portal/student-portal-config";
 import { resolveParentShellContext } from "@/server/workspace/parent-navigation.service";
 import { resolveStudentShellContext } from "@/server/workspace/student-navigation.service";
+import { resolveTeacherShellContext } from "@/server/workspace/teacher-navigation.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default async function SelfServiceLayout({ children }: { children: ReactN
     isParentOnly || isLibrarianOnly || isTeacherOnly ? null : await resolveStudentShellContext();
   const parentContext =
     isStudentOnly || isLibrarianOnly || isTeacherOnly ? null : await resolveParentShellContext();
+  const teacherContext = isTeacherOnly ? await resolveTeacherShellContext() : null;
 
   // Personal portals are scoped by linked identities and do not require staff branch membership.
   const shellWorkspace = {
@@ -93,6 +95,7 @@ export default async function SelfServiceLayout({ children }: { children: ReactN
       parentContext={parentContext}
       isLibrarianOnly={isLibrarianOnly}
       isTeacherOnly={isTeacherOnly}
+      teacherContext={teacherContext}
     >
       {children}
     </SelfServiceRouteShell>

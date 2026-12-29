@@ -1,4 +1,5 @@
 import "server-only";
+import { effectivePlan, roleAtCapacity } from "@arclivo/database/school-plan";
 import { createHash, randomBytes } from "node:crypto";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
 import type { VerifiedPlatformActor } from "@arclivo/permissions/server";
@@ -37,6 +38,12 @@ export function issueSchoolInvitation(actor: VerifiedPlatformActor, schoolId: st
   return schoolControl(actor, schoolId, accountPermission, async (tx, id, membershipId) => {
     const school = await lockSchool(tx, id);
     if (!["DRAFT", "PENDING", "ACTIVE", "TRIAL"].includes(school.status)) return fail("Restore school access before issuing invitations.");
+    const plan = await effectivePlan(tx, id);
+    if (plan && !plan.roles.includes(role)) return fail("This role is disabled in the school’s custom plan.");
+    if (plan?.roleLimits?.[role] !== undefined) {
+      const member = await tx.schoolMembership.findFirst({ where: { schoolId: id, user: { normalizedEmail: email } }, select: { id: true } });
+      if (await roleAtCapacity(tx, id, role, member?.id)) return fail("This role has reached its user limit.");
+    }
     const [metadata] = await tx.$queryRaw<Array<{ demo: boolean }>>`
       SELECT demo_expires_at IS NOT NULL AS demo FROM company_school_management WHERE school_id = ${id}::uuid`;
     if (metadata?.demo && !email.endsWith("@example.invalid")) return fail("Demo invitations require a fictional example.invalid email.");

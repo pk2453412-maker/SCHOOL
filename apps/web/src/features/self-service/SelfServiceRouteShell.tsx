@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { LibrarianPortalShell } from "@/features/librarian-portal/LibrarianPortalShell";
+import type { TeacherShellContext } from "@/features/teacher-portal/teacher-portal-config";
 import { TeacherPortalShell } from "@/features/teacher-portal/TeacherPortalShell";
 import { ParentPortalShell } from "@/features/parent-portal/ParentPortalShell";
 import type { ParentShellContext } from "@/features/parent-portal/parent-portal-config";
@@ -20,6 +21,7 @@ export function SelfServiceRouteShell({
   parentContext = null,
   isLibrarianOnly = false,
   isTeacherOnly = false,
+  teacherContext = null,
   children,
 }: {
   workspace: SelfServiceChromeWorkspace & { branding: { schoolName: string; logoUrl?: string | null } };
@@ -29,6 +31,7 @@ export function SelfServiceRouteShell({
   parentContext?: ParentShellContext | null;
   isLibrarianOnly?: boolean;
   isTeacherOnly?: boolean;
+  teacherContext?: TeacherShellContext | null;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "/portal/self-service";
@@ -105,6 +108,7 @@ export function SelfServiceRouteShell({
           userFullName={workspace.user.fullName}
           userInitials={workspace.user.initials}
           unreadNotificationCount={workspace.unreadNotificationCount}
+          teacherContext={teacherContext}
           currentPath={pathname}
         >
           {children}

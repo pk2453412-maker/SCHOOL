@@ -1,5 +1,6 @@
 "use client";
 
+import {circulationHindi,collectionHindi,operationsHindi} from "@arclivo/portal-core";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, ChevronRight, Clock3, Info, RefreshCw } from "lucide-react";
@@ -10,7 +11,7 @@ export function useLibraryT() {
   const { language, locale, setLanguage, t: baseT } = usePortalLocale();
   const t = (label: string) => {
     if (language === "hi") {
-      return LIBRARIAN_HINDI_LABELS[label] ?? baseT(label);
+      return LIBRARIAN_HINDI_LABELS[label] ?? circulationHindi[label] ?? collectionHindi[label] ?? operationsHindi[label] ?? baseT(label);
     }
     return label;
   };

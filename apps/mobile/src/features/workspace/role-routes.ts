@@ -11,7 +11,7 @@ export function isPrincipalNavigationProfile(
   if (!bootstrap) return false;
   const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
   const roleNames = new Set(
-    (bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()),
+    (bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()),
   );
 
   const isExecutiveOrDeptAdmin =
@@ -83,14 +83,22 @@ export function resolveDedicatedShellRoute(
   return null;
 }
 
+export function canUseLibraryDesk(bootstrap?:MobileBootstrapPayload|null):boolean {
+  if (!bootstrap) return false;
+  if (!bootstrap.capabilities?.planVersion) return isLibrarianBootstrap(bootstrap);
+  return bootstrap.workspaces.availableRoles.some(role=>role==="EMPLOYEE"||role==="TEACHER")
+    && bootstrap.capabilities.enabledFeatures.includes("library") && bootstrap.capabilities.permissions.includes("library.view");
+}
+
 export function isLibrarianBootstrap(
   bootstrap?: MobileBootstrapPayload | null,
 ): boolean {
   if (!bootstrap) return false;
   const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((key) => key.toUpperCase()));
   const roleNames = new Set(
-    (bootstrap.workspaces.roleNames ?? []).map((name) => name.trim().toUpperCase()),
+    (bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((name) => name.trim().toUpperCase()),
   );
+  if(bootstrap.capabilities?.planVersion) return roleKeys.has("LIBRARIAN") && canUseLibraryDesk(bootstrap);
   return roleKeys.has("LIBRARIAN") || roleNames.has("LIBRARIAN");
 }
 
@@ -100,7 +108,7 @@ export function isAccountantBootstrap(
   if (!bootstrap) return false;
   const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
   const roleNames = new Set(
-    (bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()),
+    (bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()),
   );
   const isBroaderAdmin =
     roleKeys.has("SCHOOL_OWNER") ||
@@ -125,7 +133,7 @@ export function isHrBootstrap(
   if (!bootstrap) return false;
   const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
   const roleNames = new Set(
-    (bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()),
+    (bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()),
   );
   const isBroaderExecutive =
     roleKeys.has("SCHOOL_OWNER") ||

@@ -62,7 +62,7 @@ export async function changeSchoolTrial(actor: VerifiedPlatformActor, schoolId: 
     }
     const status = request.operation === "end" ? "EXPIRED" : "TRIALING";
     const updated = await tx.schoolSubscription.updateMany({ where: { id: trial.id, status: "TRIALING", trialEndsAt: trial.trialEndsAt },
-      data: { trialEndsAt: trialEnd, renewalAt: trialEnd, status } });
+      data: { trialEndsAt: trialEnd, renewalAt: trial.cancelAtPeriodEnd || status === "EXPIRED" ? null : trialEnd, status } });
     if (!updated.count) return issue("The trial changed. Refresh and try again.");
     const eventType = request.operation === "end" ? "TRIAL_ENDED" : request.operation === "extend" ? "TRIAL_EXTENDED" : "TRIAL_SHORTENED";
     await tx.subscriptionEvent.create({ data: { id: randomUUID(), schoolId: id, subscriptionId: trial.id, eventType,
@@ -227,7 +227,7 @@ export async function confirmPaidSchoolSubscription(actor: VerifiedPlatformActor
       return issue("The invoice must be fully covered by captured payments without pending or completed refunds.");
     }
     const updated = await tx.schoolSubscription.updateMany({ where: { id: sub.id, schoolId: id, status: sub.status },
-      data: { status: "ACTIVE", renewalAt: invoice.periodEnd, graceEndsAt: null } });
+      data: { status: "ACTIVE", renewalAt: sub.cancelAtPeriodEnd ? null : invoice.periodEnd, graceEndsAt: null } });
     if (!updated.count) return issue("The subscription changed. Refresh before confirming payment.");
     const eventType = convertible ? "TRIAL_CONVERTED" : "FIRST_PAYMENT_CONFIRMED";
     const metadata = { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, reason: parsed.data.reason };

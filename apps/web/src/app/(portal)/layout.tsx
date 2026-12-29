@@ -1,3 +1,5 @@
+import {SchoolAccessSync} from "@/features/workspace/SchoolAccessSync";
+import {accessRevision} from "@/features/workspace/access-revision";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SchoolPortalLayout } from "@/features/workspace/SchoolPortalLayout";
@@ -12,6 +14,7 @@ import { isStudentOnlyActor } from "@/features/student-portal/student-portal-con
 import { StudentPortalRouteAdapter } from "@/features/student-portal/StudentPortalRouteAdapter";
 import { resolveParentShellContext } from "@/server/workspace/parent-navigation.service";
 import { resolveStudentShellContext } from "@/server/workspace/student-navigation.service";
+import { resolveTeacherShellContext } from "@/server/workspace/teacher-navigation.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 import { PortalLocaleProvider } from "@/features/self-service/PortalLocaleProvider";
 import { QueryProvider } from "@/providers/query-provider";
@@ -41,6 +44,7 @@ export default async function PortalGroupLayout({
     );
   }
 
+  const sync=<SchoolAccessSync revision={accessRevision(workspace.context.membershipId,workspace.context)} />;
   const isStudentOnly = isStudentOnlyActor(
     workspace.context.roleKeys,
     workspace.user.membershipType,
@@ -50,6 +54,7 @@ export default async function PortalGroupLayout({
     const studentContext = await resolveStudentShellContext();
     return (
       <QueryProvider>
+        {sync}
         <PortalLocaleProvider>
           <StudentPortalRouteAdapter
             schoolName={workspace.branding.schoolName}
@@ -76,6 +81,7 @@ export default async function PortalGroupLayout({
     const parentContext = await resolveParentShellContext();
     return (
       <QueryProvider>
+        {sync}
         <PortalLocaleProvider>
           <ParentPortalRouteAdapter
             schoolId={workspace.context.schoolId}
@@ -99,6 +105,7 @@ export default async function PortalGroupLayout({
   if (isLibrarianOnly) {
     return (
       <QueryProvider>
+        {sync}
         <PortalLocaleProvider>
           <LibrarianPortalRouteAdapter
             schoolName={workspace.branding.schoolName}
@@ -120,8 +127,10 @@ export default async function PortalGroupLayout({
   const isTeacherOnly = isTeacherOnlyActor(workspace.context.roleKeys);
 
   if (isTeacherOnly) {
+    const teacherContext = await resolveTeacherShellContext();
     return (
       <QueryProvider>
+        {sync}
         <PortalLocaleProvider>
           <TeacherPortalRouteAdapter
             schoolName={workspace.branding.schoolName}
@@ -132,6 +141,7 @@ export default async function PortalGroupLayout({
             userFullName={workspace.user.fullName}
             userInitials={workspace.user.initials}
             unreadNotificationCount={workspace.unreadNotificationCount}
+            teacherContext={teacherContext}
           >
             {children}
           </TeacherPortalRouteAdapter>
@@ -153,6 +163,7 @@ export default async function PortalGroupLayout({
 
   return (
     <QueryProvider>
+        {sync}
       <PortalLocaleProvider>
         <SchoolPortalLayout workspace={workspace}>
           {children}

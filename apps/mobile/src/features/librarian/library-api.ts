@@ -1,3 +1,4 @@
+import { deskConditions, type BorrowerProfile, type DeskCopyLookup } from "@arclivo/portal-core";
 import { buildQueryPath } from "@arclivo/api-client";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { mobileApi } from "@/api/session-client";
@@ -10,29 +11,12 @@ export interface Library {
   id: string;
   name: string;
   code: string;
+  currencyCode?: string;
+  schoolDate?: string;
+  timezone?: string;
 }
 
-export interface CopyLookup {
-  copy: {
-    id: string;
-    libraryId: string;
-    libraryName: string;
-    title: string;
-    barcode: string;
-    accessionNumber: string;
-    status: string;
-    condition: string;
-    rack: string | null;
-    shelf: string | null;
-  };
-  activeLoan: {
-    id: string;
-    dueAt: string;
-    memberName: string;
-    membershipNo: string;
-    renewalCount: number;
-  } | null;
-}
+export type CopyLookup = DeskCopyLookup;
 
 export interface MemberRow {
   id: string;
@@ -43,23 +27,9 @@ export interface MemberRow {
   employee?: { displayName: string } | null;
 }
 
-export interface MemberDetail {
-  member: {
-    id: string;
-    displayName: string;
-    membershipNo: string;
-    status: string;
-    validFrom: string;
-    validUntil: string | null;
-    libraryName: string;
-  };
-  eligibility: { activeLoanCount: number; overdueCount: number; remainingCapacity: number | null };
-  policy: { maxLoans: number; loanDays: number; maxRenewals: number } | null;
-  loans: { id: string; title: string; status: string; dueAt: string }[];
-  reservations: { id: string; title: string; status: string }[];
-}
+export type MemberDetail = BorrowerProfile;
 
-export const copyConditions = ["NEW", "GOOD", "FAIR", "DAMAGED"] as const;
+export const copyConditions = deskConditions;
 export type CopyCondition = (typeof copyConditions)[number];
 
 export function useLibraryAccess() {
@@ -80,7 +50,8 @@ export function useLibraries() {
   const { view, scope } = useLibraryAccess();
   return useQuery({
     queryKey: ["library-mobile", ...scope, "libraries"],
-    queryFn: ({ signal }) => mobileApi.get<{ libraries: Library[] }>(libraryPath + "/libraries", { signal }),
+    queryFn: ({ signal }) =>
+      mobileApi.get<{ libraries: Library[] }>(libraryPath + "/libraries", { signal }),
     enabled: view,
   });
 }
@@ -90,22 +61,40 @@ export function lookupCopy(code: string) {
 }
 
 export function memberName(member: MemberRow) {
-  return member.student?.preferredDisplayName || member.employee?.displayName || member.membershipNo;
+  return (
+    member.student?.preferredDisplayName || member.employee?.displayName || member.membershipNo
+  );
 }
 
 export function memberDetail(memberId: string, signal?: AbortSignal) {
-  return mobileApi.get<MemberDetail>(libraryPath + "/members/" + encodeURIComponent(memberId), { signal });
+  return mobileApi.get<MemberDetail>(libraryPath + "/members/" + encodeURIComponent(memberId), {
+    signal,
+  });
 }
 
 export function invalidateLibrary(queryClient: QueryClient) {
   void queryClient.invalidateQueries({
-    predicate: ({ queryKey: [key] }) => typeof key === "string" &&
+    predicate: ({ queryKey: [key] }) =>
+      typeof key === "string" &&
       (key === "library-mobile" || key.startsWith("librarian-") || key.startsWith("ops-library-")),
   });
 }
 
-export function libraryDate(value: string, language: string) {
+export function libraryToday(timeZone = "UTC", now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  return ["year", "month", "day"].map((key) => parts.find((p) => p.type === key)?.value).join("-");
+}
+
+export function libraryDate(value: string, language: string, timeZone = "UTC") {
   return new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone,
   }).format(new Date(value));
 }

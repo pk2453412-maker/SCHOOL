@@ -17,7 +17,7 @@ import {
   homeRouteForRole,
   isAccountantBootstrap,
   isHrBootstrap,
-  isLibrarianBootstrap,
+  canUseLibraryDesk,
   isPrincipalNavigationProfile,
 } from "@/features/workspace/role-routes";
 import { useAuthStore } from "@/stores/auth.store";
@@ -80,7 +80,7 @@ export function WorkspaceRouteGuard({
       });
     }
   } else if (group === "LIBRARIAN") {
-    if (!bootstrap.workspaces.availableRoles.includes("EMPLOYEE") || !isLibrarianBootstrap(bootstrap)) {
+    if (!canUseLibraryDesk(bootstrap)) {
       return React.createElement(Redirect, {
         href: homeRouteForRole(activeRole, bootstrap) as never,
       });
@@ -118,7 +118,7 @@ export function WorkspaceRouteGuard({
     }
   } else if (group === "OWNER") {
     const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
-    const roleNames = new Set((bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
+    const roleNames = new Set((bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
     const allowed =
       bootstrap.workspaces.availableRoles.includes("ADMIN") &&
       (roleKeys.has("SCHOOL_OWNER") ||
@@ -133,7 +133,7 @@ export function WorkspaceRouteGuard({
     }
   } else if (group === "BRANCH") {
     const roleKeys = new Set((bootstrap.workspaces.roleKeys ?? []).map((k) => k.toUpperCase()));
-    const roleNames = new Set((bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
+    const roleNames = new Set((bootstrap.capabilities?.planVersion ? [] : bootstrap.workspaces.roleNames ?? []).map((n) => n.trim().toUpperCase()));
     const allowed =
       bootstrap.workspaces.availableRoles.includes("ADMIN") &&
       (roleKeys.has("BRANCH_ADMIN") ||

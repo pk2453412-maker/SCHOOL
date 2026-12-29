@@ -1,6 +1,10 @@
+import {circulationHindi,collectionHindi,operationsHindi} from "@arclivo/portal-core";
 import { useAppLocale } from "@/localization/i18n";
 
 const hindi: Record<string, string> = {
+  "Good morning": "सुप्रभात", "Good afternoon": "नमस्कार", "Good evening": "शुभ संध्या",
+  Issue: "जारी करें", Return: "वापसी", Renew: "नवीनीकरण", Members: "सदस्य", Returned: "वापस",
+  "All loans": "सभी उधार", "Overdue books": "अतिदेय पुस्तकें", "Ready for pickup": "लेने के लिए तैयार",
   "Library Desk": "पुस्तकालय डेस्क", Home: "होम", Catalog: "पुस्तक सूची", Scan: "स्कैन", Loans: "उधार", More: "अधिक",
   Today: "आज", "Issued today": "आज जारी", "Returned today": "आज वापस", "Due today": "आज देय", Overdue: "विलंबित",
   "Active loans": "सक्रिय उधार", Available: "उपलब्ध", "Ready reservations": "तैयार आरक्षण", "Needs attention": "ध्यान दें",
@@ -52,5 +56,5 @@ const hindi: Record<string, string> = {
 
 export function useLibraryLocale() {
   const locale = useAppLocale();
-  return { ...locale, t: (key: string) => (locale.language === "hi" ? hindi[key] : undefined) ?? locale.t(key) };
+  return { ...locale, t: (key: string) => (locale.language === "hi" ? hindi[key] ?? circulationHindi[key] ?? collectionHindi[key] ?? operationsHindi[key] : undefined) ?? locale.t(key) };
 }

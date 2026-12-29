@@ -13,6 +13,7 @@
     "./audit": "./src/audit/audit-service.ts",
     "./mobile-app-publication": "./src/mobile-app-publication.ts",
     "./domains": "./src/domains/domain-validation.ts",
+    "./school-plan": "./src/features/school-plan.ts",
     "./features": "./src/features/feature-entitlements.ts",
     "./settings": "./src/settings/school-settings.ts"
   },

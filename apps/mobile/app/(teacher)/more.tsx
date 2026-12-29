@@ -35,6 +35,7 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import { canUseLibraryDesk } from "@/features/workspace/role-routes";
 import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import { useAppLocale } from "@/localization/i18n";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
@@ -52,6 +53,16 @@ export default function TeacherMoreScreen() {
   return (
     <AppScreen header={<AppHeader title={t("More")} subtitle={bootstrap?.school.name} />}>
       <View style={{ gap: spacing.sm }}>
+        {canUseLibraryDesk(bootstrap) && (
+          <SurfaceGroup>
+            <ListRow
+              title={t("Library")}
+              leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              showChevron
+              onPress={() => router.push("/(librarian)")}
+            />
+          </SurfaceGroup>
+        )}
         <SectionHeader title={t("Teaching & Academics")} />
         <SurfaceGroup>
           <ListRow

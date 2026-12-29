@@ -19,6 +19,7 @@ interface Item {
 }
 interface Review {
   summary: Record<string, number>;
+  knownLost?:Item[];
   verified: Item[];
   unverifiedOnLoan: Item[];
   missingPending: Item[];
@@ -38,7 +39,7 @@ interface Session {
   unknownCount: number;
 }
 const countLabels: Record<string, string> = {
-  expectedCount: "Expected copies", verifiedCount: "Verified copies", onLoanCount: "On loan",
+  knownLostCount:"Already lost",expectedCount: "Expected copies", verifiedCount: "Verified copies", onLoanCount: "On loan",
   pendingCount: "Pending", mismatchCount: "Location mismatches", unknownCount: "Unknown codes",
   duplicateScanCount: "Repeated scans", damagedCount: "Damage in scope",
 };
@@ -121,7 +122,7 @@ export default function LibrarianStockVerificationScreen() {
           <SurfaceGroup>{Object.entries(review.summary).map(([key, value]) => <ListRow key={key} title={t(countLabels[key] ?? key)}
             trailing={<AppText variant="bodyMedium" tabular>{value}</AppText>} />)}</SurfaceGroup>
           {([["Location mismatches", review.locationMismatches], ["Pending", review.missingPending],
-            ["On loan", review.unverifiedOnLoan], ["Damage in scope", review.damagedInScope]] as const).map(([label, items]) =>
+            ["Already lost",review.knownLost??[]],["On loan", review.unverifiedOnLoan], ["Damage in scope", review.damagedInScope]] as const).map(([label, items]) =>
             items.length ? <React.Fragment key={label}><SectionHeader title={t(label)} />
               <SurfaceGroup>{items.map((item) => <ListRow key={item.accessionNumber} title={item.title}
                 subtitle={[item.accessionNumber, item.actualRack, item.actualShelf].filter(Boolean).join(" · ")} />)}</SurfaceGroup>

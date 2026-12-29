@@ -8,7 +8,7 @@ import {
   isValidIsbn13,
   parseBookImportCsv,
 } from "@arclivo/library/catalog";
-import { calculateOverdueFine } from "@arclivo/library/circulation";
+import { calculateDueAt, calculateOverdueFine, getSchoolDayBoundaries } from "@arclivo/library/circulation";
 import {
   barcodeLabelBatchSchema,
   bulkCreateCopiesSchema,
@@ -28,7 +28,8 @@ import {
   type LibraryTransactionScope,
 } from "./library-auth";
 import { generateBarcodeLabelsPdf } from "./library-barcode-pdf.service";
-import { getLibraryBranchVisibility } from "./library.service";
+import { normalizeLibraryScan } from "@arclivo/portal-core";
+import { lockCopyNumbers,copyCodeFilter,eligibleWaitingMember,activeReservationFilter, getLibraryBranchVisibility } from "./library.service";
 
 function todayUtc(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -71,12 +72,13 @@ async function visibleLibraryIds(
   transaction: Prisma.TransactionClient,
   scope: LibraryTransactionScope,
   libraryId?: string,
+  permission = "library.view",
 ): Promise<string[] | null> {
   if (libraryId) {
-    await resolveLibraryAndAssertAccess(transaction, scope, libraryId, "library.view");
+    await resolveLibraryAndAssertAccess(transaction, scope, libraryId, permission);
     return [libraryId];
   }
-  const visibility = await getLibraryBranchVisibility(transaction, scope, "library.view");
+  const visibility = await getLibraryBranchVisibility(transaction, scope, permission);
   if (!visibility.branchIds && visibility.includeUnassigned) return null;
   const libraries = await transaction.library.findMany({
     where: {
@@ -118,6 +120,7 @@ async function nextCopyIdentifiers(
     count: number;
   },
 ): Promise<Array<{ accessionNumber: string; barcode: string }>> {
+  await lockCopyNumbers(transaction, input.schoolId);
   const existingCount = await transaction.libraryBookCopy.count({
     where: { schoolId: input.schoolId, libraryId: input.libraryId },
   });
@@ -129,13 +132,21 @@ async function nextCopyIdentifiers(
     const barcode = accessionNumber.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || accessionNumber;
     seq += 1;
 
+    if (
+      accessionNumber.length > 64 ||
+      !normalizeLibraryScan(accessionNumber, "copy") ||
+      !normalizeLibraryScan(barcode, "copy")
+    ) {
+      throw new LibraryServiceError(
+        "Choose a different accession prefix or pattern.",
+        400,
+        "INVALID_COPY_CODE",
+      );
+    }
     const collision = await transaction.libraryBookCopy.findFirst({
       where: {
         schoolId: input.schoolId,
-        OR: [
-          { libraryId: input.libraryId, accessionNumber },
-          { barcode },
-        ],
+        ...copyCodeFilter([accessionNumber, barcode]),
       },
       select: { id: true },
     });
@@ -148,7 +159,7 @@ async function nextCopyIdentifiers(
 const ALLOWED_COPY_STATUS_TRANSITIONS: Readonly<Record<$Enums.LibraryCopyStatus, readonly $Enums.LibraryCopyStatus[]>> = {
   AVAILABLE: ["AVAILABLE", "DAMAGED", "UNDER_REPAIR", "LOST", "WITHDRAWN"],
   ON_LOAN: ["ON_LOAN"], // Must go through return or mark-lost workflow!
-  RESERVED: ["RESERVED", "DAMAGED", "UNDER_REPAIR", "LOST", "WITHDRAWN"],
+  RESERVED: ["RESERVED"],
   DAMAGED: ["DAMAGED", "UNDER_REPAIR", "AVAILABLE", "LOST", "WITHDRAWN"],
   UNDER_REPAIR: ["UNDER_REPAIR", "AVAILABLE", "DAMAGED", "LOST", "WITHDRAWN"],
   LOST: ["LOST", "AVAILABLE", "WITHDRAWN"],
@@ -216,10 +227,20 @@ export async function resolveLibraryStudentCard(libraryId: string, rawCode: stri
     : null;
   const ref = url?.searchParams.get("ref") ?? "";
   const token = url?.searchParams.get("t") ?? "";
-  if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password ||
-      url.pathname !== "/api/v1/public/id-cards/verify" || !/^[\w-]{1,64}$/.test(ref) ||
-      !/^[\w-]{10,128}$/.test(token)) {
-    throw new LibraryServiceError("Scan an official student card or search for the member manually.", 400, "INVALID_CARD");
+  if (
+    !url ||
+    !["https:", "http:"].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/api/v1/public/id-cards/verify" ||
+    !/^[\w-]{1,64}$/.test(ref) ||
+    !/^[\w-]{10,128}$/.test(token)
+  ) {
+    throw new LibraryServiceError(
+      "Scan an official student card or search for the member manually.",
+      400,
+      "INVALID_CARD",
+    );
   }
 
   return runLibraryTransaction("library.view", async (transaction, scope) => {
@@ -228,22 +249,37 @@ export async function resolveLibraryStudentCard(libraryId: string, rawCode: stri
       where: {
         schoolId: scope.schoolId,
         libraryId,
-        student: { is: {
-          archivedAt: null,
-          status: "ACTIVE",
-          identityCards: { some: {
-            qrReferenceCode: ref,
-            qrTokenHash: createHash("sha256").update(token).digest("hex"),
+        student: {
+          is: {
+            archivedAt: null,
             status: "ACTIVE",
-            revokedAt: null,
-            OR: [{ expiresAt: null }, { expiresAt: { gte: todayUtc() } }],
-          } },
-        } },
+            identityCards: {
+              some: {
+                qrReferenceCode: ref,
+                qrTokenHash: createHash("sha256").update(token).digest("hex"),
+                status: "ACTIVE",
+                revokedAt: null,
+                OR: [
+                  { expiresAt: null },
+                  {
+                    expiresAt: {
+                      gte: getSchoolDayBoundaries(new Date(), scope.timezone).dateStartsAt,
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
       },
       select: { id: true },
     });
     if (!member) {
-      throw new LibraryServiceError("No valid student card matched a member of this library.", 404, "MEMBER_NOT_FOUND");
+      throw new LibraryServiceError(
+        "No valid student card matched a member of this library.",
+        404,
+        "MEMBER_NOT_FOUND",
+      );
     }
     return { memberId: member.id };
   });
@@ -268,7 +304,9 @@ export async function updateLibraryBook(titleId: string, rawInput: unknown) {
           ...(input.subtitle !== undefined ? { subtitle: input.subtitle } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(input.language !== undefined ? { language: input.language } : {}),
-          ...(input.recommendedGrade !== undefined ? { recommendedGrade: input.recommendedGrade } : {}),
+          ...(input.recommendedGrade !== undefined
+            ? { recommendedGrade: input.recommendedGrade }
+            : {}),
           ...(input.keywords !== undefined ? { keywords: input.keywords } : {}),
         },
       });
@@ -277,13 +315,15 @@ export async function updateLibraryBook(titleId: string, rawInput: unknown) {
         await transaction.libraryBookTitleAuthor.deleteMany({
           where: { schoolId: scope.schoolId, titleId },
         });
-        for (let idx = 0; idx < input.authorNames.length; idx += 1) {
-          const authorName = input.authorNames[idx]!;
+        const authors = Array.from(
+          new Map(input.authorNames.map((name) => [normalizedName(name), name])).values(),
+        );
+        for (const [idx, authorName] of authors.entries()) {
           const norm = normalizedName(authorName);
           const author = await transaction.libraryAuthor.upsert({
             where: { schoolId_normalizedName: { schoolId: scope.schoolId, normalizedName: norm } },
             create: { schoolId: scope.schoolId, name: authorName, normalizedName: norm },
-            update: { name: authorName },
+            update: {},
           });
           await transaction.libraryBookTitleAuthor.create({
             data: { schoolId: scope.schoolId, titleId, authorId: author.id, sortOrder: idx },
@@ -291,13 +331,46 @@ export async function updateLibraryBook(titleId: string, rawInput: unknown) {
         }
       }
 
+      if (
+        !input.editionId &&
+        [
+          input.categoryId,
+          input.isbn,
+          input.publisherName,
+          input.publicationYear,
+          input.editionLabel,
+        ].some((value) => value !== undefined)
+      ) {
+        throw new LibraryServiceError(
+          "Select an edition to edit its details.",
+          400,
+          "EDITION_REQUIRED",
+        );
+      }
       if (input.editionId) {
         const edition = await transaction.libraryBookEdition.findFirst({
           where: { id: input.editionId, schoolId: scope.schoolId, titleId },
           select: { id: true },
         });
         if (!edition) {
-          throw new LibraryServiceError("Edition not found for this title.", 404, "EDITION_NOT_FOUND");
+          throw new LibraryServiceError(
+            "Edition not found for this title.",
+            404,
+            "EDITION_NOT_FOUND",
+          );
+        }
+        if (
+          input.categoryId &&
+          !(await transaction.libraryCategory.findFirst({
+            where: { schoolId: scope.schoolId, id: input.categoryId, isActive: true },
+            select: { id: true },
+          }))
+        ) {
+          throw new LibraryServiceError(
+            "Select an active category from this school.",
+            404,
+            "CATEGORY_NOT_FOUND",
+          );
         }
         const isbnFields = input.isbn !== undefined ? splitIsbn(input.isbn) : {};
         await transaction.libraryBookEdition.update({
@@ -306,7 +379,9 @@ export async function updateLibraryBook(titleId: string, rawInput: unknown) {
             ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
             ...(input.publisherName !== undefined ? { publisherName: input.publisherName } : {}),
             ...(input.editionLabel !== undefined ? { editionLabel: input.editionLabel } : {}),
-            ...(input.publicationYear !== undefined ? { publicationYear: input.publicationYear } : {}),
+            ...(input.publicationYear !== undefined
+              ? { publicationYear: input.publicationYear }
+              : {}),
             ...isbnFields,
           },
         });
@@ -314,8 +389,17 @@ export async function updateLibraryBook(titleId: string, rawInput: unknown) {
 
       await writeAuditEvent(
         transaction,
-        { schoolId: scope.schoolId, actorId: scope.actor.userId, actorMembershipId: scope.actor.membershipId! },
-        { action: "library.book_updated", entityType: "library_book_title", entityId: titleId, metadata: {} },
+        {
+          schoolId: scope.schoolId,
+          actorId: scope.actor.userId,
+          actorMembershipId: scope.actor.membershipId!,
+        },
+        {
+          action: "library.book_updated",
+          entityType: "library_book_title",
+          entityId: titleId,
+          metadata: {},
+        },
       );
 
       return transaction.libraryBookTitle.findFirst({
@@ -327,7 +411,11 @@ export async function updateLibraryBook(titleId: string, rawInput: unknown) {
       });
     } catch (error) {
       if (isUniqueConstraintError(error)) {
-        throw new LibraryServiceError("Another edition already uses that ISBN.", 409, "ISBN_EXISTS");
+        throw new LibraryServiceError(
+          "Another edition already uses that ISBN.",
+          409,
+          "ISBN_EXISTS",
+        );
       }
       throw error;
     }
@@ -429,54 +517,152 @@ export async function getLibraryCopyDetail(copyId: string) {
 
 export async function lookupLibraryCopyByCode(rawCode: string) {
   const code = rawCode.trim();
-  if (!code) {
-    throw new LibraryServiceError("A barcode or accession number is required.", 400, "CODE_REQUIRED");
+  if (!code || code.length > 100) {
+    throw new LibraryServiceError(
+      "A barcode or accession number is required.",
+      400,
+      "CODE_REQUIRED",
+    );
   }
   return runLibraryTransaction("library.view", async (transaction, scope) => {
     const allowedIds = await visibleLibraryIds(transaction, scope);
-    const where = { schoolId: scope.schoolId, ...(allowedIds ? { libraryId: { in: allowedIds } } : {}) };
+    const where = {
+      schoolId: scope.schoolId,
+      ...(allowedIds ? { libraryId: { in: allowedIds } } : {}),
+    };
     const include = {
-        library: { select: { id: true, name: true, code: true, branchId: true } },
-        edition: { include: { title: true, category: true } },
-        loans: {
-          where: { status: "ACTIVE" },
-          take: 1,
-          include: {
-            member: {
-              select: {
-                id: true,
-                membershipNo: true,
-                memberType: true,
-                student: { select: { preferredDisplayName: true } },
-                employee: { select: { displayName: true } },
-              },
+      library: { select: { id: true, name: true, code: true, branchId: true } },
+      edition: { include: { title: true, category: true } },
+      loans: {
+        where: { status: "ACTIVE" },
+        take: 1,
+        include: {
+          member: {
+            select: {
+              id: true,
+              membershipNo: true,
+              memberType: true,
+              status: true,
+              validFrom: true,
+              validUntil: true,
+              student: { select: { preferredDisplayName: true } },
+              employee: { select: { displayName: true } },
             },
-            renewals: { select: { id: true } },
+          },
+          renewals: {
+            select: { renewalNumber: true },
+            orderBy: { renewalNumber: "desc" },
+            take: 1,
           },
         },
+      },
     } satisfies Prisma.LibraryBookCopyInclude;
-    const byBarcode = await transaction.libraryBookCopy.findMany({
-      where: { ...where, barcode: { equals: code, mode: "insensitive" } },
-      include,
-      take: 2,
-    });
-    const matches = byBarcode.length ? byBarcode : await transaction.libraryBookCopy.findMany({
-      where: { ...where, accessionNumber: { equals: code, mode: "insensitive" } },
+    // A reader cannot distinguish an accession number from another copy’s barcode.
+    const matches = await transaction.libraryBookCopy.findMany({
+      where: {
+        ...where,
+        ...copyCodeFilter([code.replace(/^LIB:/i,"")]),
+      },
       include,
       take: 2,
     });
     if (matches.length > 1) {
-      throw new LibraryServiceError("More than one visible copy matched this code. Use a unique copy barcode.", 409, "AMBIGUOUS_COPY_CODE");
+      throw new LibraryServiceError(
+        "More than one visible copy matched this code. Use a unique copy barcode.",
+        409,
+        "AMBIGUOUS_COPY_CODE",
+      );
     }
     const copy = matches[0];
     if (!copy) {
-      throw new LibraryServiceError("No registered physical copy matched that barcode or accession number.", 404, "COPY_NOT_FOUND");
+      throw new LibraryServiceError(
+        "No registered physical copy matched that barcode or accession number.",
+        404,
+        "COPY_NOT_FOUND",
+      );
     }
     await assertLibraryBranchAccess(transaction, scope, "library.view", copy.library.branchId);
     const activeLoan = copy.loans[0] ?? null;
+    const now = new Date();
+    const today = getSchoolDayBoundaries(now, scope.timezone).dateStartsAt;
+    const edition = {
+      schoolId: scope.schoolId,
+      libraryId: copy.libraryId,
+      editionId: copy.editionId,
+    };
+    let priorityMemberId: string | null = null;
+    if (["RESERVED", "AVAILABLE"].includes(copy.status)) {
+      const ready =
+        copy.status === "RESERVED"
+          ? await transaction.libraryReservation.findFirst({
+              where: {
+                ...edition,
+                copyId: copy.id,
+                status: "READY",
+                OR: [{ readyUntil: null }, { readyUntil: { gt: now } }],
+              },
+              select: { memberId: true },
+            })
+          : null;
+      const first =
+        ready ??
+        (await transaction.libraryReservation.findFirst({
+          where: { ...edition, status: "WAITING", ...eligibleWaitingMember(today) },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: { memberId: true },
+        }));
+      priorityMemberId = first?.memberId ?? null;
+    }
+    const renewalCount = activeLoan?.renewals[0]?.renewalNumber ?? 0;
+    let renewalBlock: string | null = null;
+    let renewalDueAt: string | null = null;
+    let fineQuote: { amountMinor: string; currencyCode: string } | null = null;
+    if (activeLoan) {
+      const member = activeLoan.member;
+      const policy = await transaction.libraryPolicy.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          libraryId: copy.libraryId,
+          memberType: member.memberType,
+          isActive: true,
+        },
+      });
+      if (!policy) renewalBlock = "No active borrowing policy";
+      else {
+        const quote = calculateOverdueFine({
+          dueAt: activeLoan.dueAt,
+          returnedAt: today,
+          graceDays: policy.graceDays,
+          fineMinorPerDay: policy.fineMinorPerDay,
+        });
+        fineQuote = {
+          amountMinor: quote.amountMinor.toString(),
+          currencyCode: policy.fineCurrencyCode,
+        };
+        if (
+          member.status !== "ACTIVE" ||
+          member.validFrom > today ||
+          (member.validUntil && member.validUntil < today)
+        )
+          renewalBlock = "Membership is not active";
+        else if (renewalCount >= policy.maxRenewals) renewalBlock = "Renewal limit reached";
+        else if (
+          await transaction.libraryReservation.count({
+            where: { ...edition, ...activeReservationFilter(now) },
+          })
+        )
+          renewalBlock = "A reservation prevents renewal";
+        else
+          renewalDueAt = calculateDueAt(
+            activeLoan.dueAt > today ? activeLoan.dueAt : today,
+            policy.loanDays,
+          ).toISOString();
+      }
+    }
     return {
       copy: {
         id: copy.id,
+        priorityMemberId,
         libraryId: copy.libraryId,
         libraryName: copy.library.name,
         accessionNumber: copy.accessionNumber,
@@ -494,7 +680,10 @@ export async function lookupLibraryCopyByCode(rawCode: string) {
             id: activeLoan.id,
             issuedAt: activeLoan.issuedAt.toISOString(),
             dueAt: activeLoan.dueAt.toISOString(),
-            renewalCount: activeLoan.renewals.length,
+            renewalCount,
+            renewalBlock,
+            renewalDueAt,
+            fineQuote,
             memberId: activeLoan.member.id,
             membershipNo: activeLoan.member.membershipNo,
             memberType: activeLoan.member.memberType,
@@ -518,7 +707,12 @@ export async function updateLibraryCopy(copyId: string, rawInput: unknown) {
     if (!existing) {
       throw new LibraryServiceError("Physical copy not found.", 404, "COPY_NOT_FOUND");
     }
-    await assertLibraryBranchAccess(transaction, scope, "library.manage_books", existing.library.branchId);
+    await assertLibraryBranchAccess(
+      transaction,
+      scope,
+      "library.manage_books",
+      existing.library.branchId,
+    );
 
     if (input.status && input.status !== existing.status) {
       const allowed = ALLOWED_COPY_STATUS_TRANSITIONS[existing.status] ?? [];
@@ -531,8 +725,26 @@ export async function updateLibraryCopy(copyId: string, rawInput: unknown) {
       }
     }
 
+    const status = input.status ?? existing.status;
+    const condition = input.condition ?? existing.condition;
+    if (
+      (["AVAILABLE","RESERVED"].includes(status) && condition === "DAMAGED") ||
+      (status === "DAMAGED" && condition !== "DAMAGED")
+    )
+      throw new LibraryServiceError(
+        "Set the condition and availability together for damaged copies.",
+        409,
+        "COPY_CONDITION_CONFLICT",
+      );
+    if (existing.status === "ON_LOAN" && condition !== existing.condition)
+      throw new LibraryServiceError("Record the condition on return.", 409, "COPY_ON_LOAN");
     const changed = await transaction.libraryBookCopy.updateMany({
-      where: { id: copyId, schoolId: scope.schoolId, status: existing.status },
+      where: {
+        id: copyId,
+        schoolId: scope.schoolId,
+        status: existing.status,
+        updatedAt: existing.updatedAt,
+      },
       data: {
         ...(input.shelf !== undefined ? { shelf: input.shelf } : {}),
         ...(input.rack !== undefined ? { rack: input.rack } : {}),
@@ -541,7 +753,11 @@ export async function updateLibraryCopy(copyId: string, rawInput: unknown) {
       },
     });
     if (changed.count !== 1) {
-      throw new LibraryServiceError("Copy status changed. Reload the copy before editing it.", 409, "COPY_CHANGED");
+      throw new LibraryServiceError(
+        "Copy status changed. Reload the copy before editing it.",
+        409,
+        "COPY_CHANGED",
+      );
     }
     const updated = await transaction.libraryBookCopy.findUniqueOrThrow({
       where: { id_schoolId: { id: copyId, schoolId: scope.schoolId } },
@@ -549,7 +765,11 @@ export async function updateLibraryCopy(copyId: string, rawInput: unknown) {
 
     await writeAuditEvent(
       transaction,
-      { schoolId: scope.schoolId, actorId: scope.actor.userId, actorMembershipId: scope.actor.membershipId! },
+      {
+        schoolId: scope.schoolId,
+        actorId: scope.actor.userId,
+        actorMembershipId: scope.actor.membershipId!,
+      },
       {
         action: "library.copy_updated",
         entityType: "library_book_copy",
@@ -570,7 +790,12 @@ export async function updateLibraryCopy(copyId: string, rawInput: unknown) {
 export async function bulkAddLibraryCopies(rawInput: unknown) {
   const input = bulkCreateCopiesSchema.parse(rawInput);
   return runLibraryTransaction("library.manage_books", async (transaction, scope) => {
-    const library = await resolveLibraryAndAssertAccess(transaction, scope, input.libraryId, "library.manage_books");
+    const library = await resolveLibraryAndAssertAccess(
+      transaction,
+      scope,
+      input.libraryId,
+      "library.manage_books",
+    );
     const edition = await transaction.libraryBookEdition.findFirst({
       where: { id: input.editionId, schoolId: scope.schoolId },
       select: { id: true, title: { select: { title: true } } },
@@ -578,6 +803,8 @@ export async function bulkAddLibraryCopies(rawInput: unknown) {
     if (!edition) {
       throw new LibraryServiceError("Book edition not found.", 404, "EDITION_NOT_FOUND");
     }
+    if (!library.isActive)
+      throw new LibraryServiceError("This library is inactive.", 409, "LIBRARY_INACTIVE");
     const currencyCode = await resolveCurrencyCode(transaction, scope.schoolId);
     const identifiers = await nextCopyIdentifiers(transaction, {
       schoolId: scope.schoolId,
@@ -588,7 +815,8 @@ export async function bulkAddLibraryCopies(rawInput: unknown) {
       count: input.quantity,
     });
 
-    const created: Array<{ id: string; accessionNumber: string; barcode: string; status: string }> = [];
+    const created: Array<{ id: string; accessionNumber: string; barcode: string; status: string }> =
+      [];
     for (const idPair of identifiers) {
       const row = await transaction.libraryBookCopy.create({
         data: {
@@ -600,10 +828,12 @@ export async function bulkAddLibraryCopies(rawInput: unknown) {
           shelf: input.shelf ?? null,
           rack: input.rack ?? null,
           purchasedAt: input.purchasedAt ? new Date(`${input.purchasedAt}T00:00:00.000Z`) : null,
-          acquisitionCostMinor: input.acquisitionCostMinor ? BigInt(input.acquisitionCostMinor) : null,
+          acquisitionCostMinor: input.acquisitionCostMinor
+            ? BigInt(input.acquisitionCostMinor)
+            : null,
           currencyCode: input.acquisitionCostMinor ? currencyCode : null,
           condition: input.condition,
-          status: "AVAILABLE",
+          status: input.condition === "DAMAGED" ? "DAMAGED" : "AVAILABLE",
         },
         select: { id: true, accessionNumber: true, barcode: true, status: true },
       });
@@ -612,7 +842,11 @@ export async function bulkAddLibraryCopies(rawInput: unknown) {
 
     await writeAuditEvent(
       transaction,
-      { schoolId: scope.schoolId, actorId: scope.actor.userId, actorMembershipId: scope.actor.membershipId! },
+      {
+        schoolId: scope.schoolId,
+        actorId: scope.actor.userId,
+        actorMembershipId: scope.actor.membershipId!,
+      },
       {
         action: "library.copies_bulk_added",
         entityType: "library_book_edition",
@@ -688,7 +922,9 @@ export async function getLibraryMemberDetail(memberId: string) {
       where: { id: memberId, schoolId: scope.schoolId },
       include: {
         library: { select: { id: true, name: true, code: true, branchId: true } },
-        student: { select: { id: true, preferredDisplayName: true, admissionNumber: true, status: true } },
+        student: {
+          select: { id: true, preferredDisplayName: true, admissionNumber: true, status: true },
+        },
         employee: { select: { id: true, displayName: true, employeeCode: true } },
         loans: {
           orderBy: { issuedAt: "desc" },
@@ -711,9 +947,14 @@ export async function getLibraryMemberDetail(memberId: string) {
     await assertLibraryBranchAccess(transaction, scope, "library.view", member.library.branchId);
 
     const policy = await transaction.libraryPolicy.findFirst({
-      where: { schoolId: scope.schoolId, libraryId: member.libraryId, memberType: member.memberType, isActive: true },
+      where: {
+        schoolId: scope.schoolId,
+        libraryId: member.libraryId,
+        memberType: member.memberType,
+        isActive: true,
+      },
     });
-    const today = todayUtc();
+    const today = getSchoolDayBoundaries(new Date(), scope.timezone).dateStartsAt;
     const memberLoans = { schoolId: scope.schoolId, memberId: member.id };
     const activeLoanCount = await transaction.libraryLoan.count({
       where: { ...memberLoans, status: "ACTIVE" },
@@ -727,15 +968,22 @@ export async function getLibraryMemberDetail(memberId: string) {
     });
 
     return {
+      schoolDate: today.toISOString().slice(0, 10),
+      issueDueAt: policy ? calculateDueAt(today, policy.loanDays).toISOString() : null,
       member: {
         id: member.id,
+        libraryId: member.libraryId,
+        updatedAt: member.updatedAt.toISOString(),
         membershipNo: member.membershipNo,
         memberType: member.memberType,
         status: member.status,
         validFrom: member.validFrom.toISOString().slice(0, 10),
         validUntil: member.validUntil ? member.validUntil.toISOString().slice(0, 10) : null,
         libraryName: member.library.name,
-        displayName: member.student?.preferredDisplayName ?? member.employee?.displayName ?? member.membershipNo,
+        displayName:
+          member.student?.preferredDisplayName ??
+          member.employee?.displayName ??
+          member.membershipNo,
         identityCode: member.student?.admissionNumber ?? member.employee?.employeeCode ?? null,
       },
       policy: policy
@@ -781,7 +1029,7 @@ export async function getLibraryMemberDetail(memberId: string) {
 export async function listLibraryOverdueLoans(libraryId?: string) {
   return runLibraryTransaction("library.view", async (transaction, scope) => {
     const allowedIds = await visibleLibraryIds(transaction, scope, libraryId);
-    const today = todayUtc();
+    const today = getSchoolDayBoundaries(new Date(), scope.timezone).dateStartsAt;
     const loans = await transaction.libraryLoan.findMany({
       where: {
         schoolId: scope.schoolId,
@@ -790,7 +1038,6 @@ export async function listLibraryOverdueLoans(libraryId?: string) {
         ...(allowedIds ? { libraryId: { in: allowedIds } } : {}),
       },
       orderBy: { dueAt: "asc" },
-      take: 200,
       include: {
         library: { select: { id: true, name: true } },
         member: {
@@ -917,7 +1164,6 @@ export async function listLibraryFinesSummary(libraryId?: string) {
         ...(allowedIds ? { libraryId: { in: allowedIds } } : {}),
       },
       orderBy: { returnedAt: "desc" },
-      take: 100,
       include: {
         member: {
           select: {
@@ -930,7 +1176,7 @@ export async function listLibraryFinesSummary(libraryId?: string) {
         copy: { include: { edition: { include: { title: true } } } },
       },
     });
-    const overdue = await listLibraryOverdueLoansInternal(transaction, scope.schoolId, currencyCode, allowedIds);
+    const overdue = await listLibraryOverdueLoansInternal(transaction, scope.schoolId, currencyCode, allowedIds, scope.timezone);
 
     const totalReturnedQuoted = quotedLoans.reduce((s, l) => s + (l.fineQuotedMinor ?? 0n), 0n);
     return {
@@ -959,8 +1205,9 @@ async function listLibraryOverdueLoansInternal(
   schoolId: string,
   currencyCode: string,
   allowedIds: string[] | null,
+  timezone: string,
 ) {
-  const today = todayUtc();
+  const today = getSchoolDayBoundaries(new Date(), timezone).dateStartsAt;
   const loans = await transaction.libraryLoan.findMany({
     where: {
       schoolId,
@@ -1011,13 +1258,35 @@ async function listLibraryOverdueLoansInternal(
 export async function receiveAcquisitionBatch(rawInput: unknown) {
   const input = receiveAcquisitionSchema.parse(rawInput);
   return runLibraryTransaction("library.manage_books", async (transaction, scope) => {
-    const library = await resolveLibraryAndAssertAccess(transaction, scope, input.libraryId, "library.manage_books");
+    const library = await resolveLibraryAndAssertAccess(
+      transaction,
+      scope,
+      input.libraryId,
+      "library.manage_books",
+    );
     const currencyCode = await resolveCurrencyCode(transaction, scope.schoolId);
     const receivedDate = new Date(`${input.receivedDate}T00:00:00.000Z`);
 
+    await lockCopyNumbers(transaction, scope.schoolId);
+    const [repeat] = await transaction.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM public.read_library_operation_history('library.acquisition_received', ARRAY[${library.id}]::text[])
+      WHERE lower(metadata->>'referenceNo')=lower(${input.referenceNo}) AND metadata->>'receivedDate'=${input.receivedDate}
+      LIMIT 1
+    `;
+    if (repeat)
+      throw new LibraryServiceError(
+        "Receipt already recorded. Check recent acquisitions.",
+        409,
+        "DUPLICATE_RECEIPT",
+      );
     let totalCopies = 0;
     let totalCostMinor = 0n;
-    const createdCopies: Array<{ id: string; accessionNumber: string; barcode: string; title: string }> = [];
+    const createdCopies: Array<{
+      id: string;
+      accessionNumber: string;
+      barcode: string;
+      title: string;
+    }> = [];
 
     for (const item of input.items) {
       const edition = await transaction.libraryBookEdition.findFirst({
@@ -1025,7 +1294,11 @@ export async function receiveAcquisitionBatch(rawInput: unknown) {
         select: { id: true, title: { select: { title: true } } },
       });
       if (!edition) {
-        throw new LibraryServiceError(`Edition ${item.editionId} not found.`, 404, "EDITION_NOT_FOUND");
+        throw new LibraryServiceError(
+          `Edition ${item.editionId} not found.`,
+          404,
+          "EDITION_NOT_FOUND",
+        );
       }
       const ids = await nextCopyIdentifiers(transaction, {
         schoolId: scope.schoolId,
@@ -1049,7 +1322,7 @@ export async function receiveAcquisitionBatch(rawInput: unknown) {
             acquisitionCostMinor: unitCost,
             currencyCode: unitCost !== null ? currencyCode : null,
             condition: item.condition,
-            status: "AVAILABLE",
+            status: item.condition === "DAMAGED" ? "DAMAGED" : "AVAILABLE",
           },
           select: { id: true, accessionNumber: true, barcode: true },
         });
@@ -1061,7 +1334,11 @@ export async function receiveAcquisitionBatch(rawInput: unknown) {
 
     await writeAuditEvent(
       transaction,
-      { schoolId: scope.schoolId, actorId: scope.actor.userId, actorMembershipId: scope.actor.membershipId! },
+      {
+        schoolId: scope.schoolId,
+        actorId: scope.actor.userId,
+        actorMembershipId: scope.actor.membershipId!,
+      },
       {
         action: "library.acquisition_received",
         entityType: "library",
@@ -1094,7 +1371,12 @@ export async function listAcquisitionHistory(libraryId?: string) {
   return runLibraryTransaction("library.view", async (transaction, scope) => {
     const allowedIds = await visibleLibraryIds(transaction, scope, libraryId);
     const rows = await transaction.$queryRaw<
-      Array<{ id: string; entity_id: string | null; metadata: Record<string, unknown>; created_at: Date }>
+      Array<{
+        id: string;
+        entity_id: string | null;
+        metadata: Record<string, unknown>;
+        created_at: Date;
+      }>
     >`
       SELECT "id", "entity_id", "metadata", "created_at"
       FROM public.read_library_operation_history('library.acquisition_received', ${allowedIds}::text[])
@@ -1118,7 +1400,12 @@ export async function listAcquisitionHistory(libraryId?: string) {
 export async function runStockVerification(rawInput: unknown) {
   const input = stockVerificationSchema.parse(rawInput);
   return runLibraryTransaction("library.manage_books", async (transaction, scope) => {
-    const library = await resolveLibraryAndAssertAccess(transaction, scope, input.libraryId, "library.manage_books");
+    const library = await resolveLibraryAndAssertAccess(
+      transaction,
+      scope,
+      input.libraryId,
+      "library.manage_books",
+    );
     const expectedCopies = await transaction.libraryBookCopy.findMany({
       where: {
         schoolId: scope.schoolId,
@@ -1133,33 +1420,50 @@ export async function runStockVerification(rawInput: unknown) {
     const allLibCopies =
       input.rackScope || input.shelfScope
         ? await transaction.libraryBookCopy.findMany({
-            where: { schoolId: scope.schoolId, libraryId: library.id },
+            where: {
+              schoolId: scope.schoolId,
+              libraryId: library.id,
+              status: { not: "WITHDRAWN" },
+            },
             include: { edition: { include: { title: true } } },
           })
         : expectedCopies;
 
     const codeSet = new Map<string, number>();
     for (const raw of input.scannedCodes) {
-      const k = raw.trim().toUpperCase();
+      const k = (normalizeLibraryScan(raw, "copy") ?? raw.trim()).toUpperCase();
       if (!k) continue;
       codeSet.set(k, (codeSet.get(k) ?? 0) + 1);
     }
 
     const expectedIds = new Set(expectedCopies.map((c) => c.id));
-    const lookupByCode = new Map<string, (typeof allLibCopies)[number]>();
+    const lookupByCode = new Map<string, (typeof allLibCopies)[number] | null>();
     for (const c of allLibCopies) {
-      lookupByCode.set(c.barcode.toUpperCase(), c);
-      lookupByCode.set(c.accessionNumber.toUpperCase(), c);
+      for (const code of new Set([c.barcode.toUpperCase(), c.accessionNumber.toUpperCase()])) {
+        lookupByCode.set(code, lookupByCode.has(code) ? null : c);
+      }
     }
 
     const matchedIds = new Set<string>();
-    const verified: Array<{ accessionNumber: string; barcode: string; title: string; status: string; condition: string }> = [];
-    const locationMismatches: Array<{ accessionNumber: string; barcode: string; title: string; actualRack: string | null; actualShelf: string | null }> = [];
+    const verified: Array<{
+      accessionNumber: string;
+      barcode: string;
+      title: string;
+      status: string;
+      condition: string;
+    }> = [];
+    const locationMismatches: Array<{
+      accessionNumber: string;
+      barcode: string;
+      title: string;
+      actualRack: string | null;
+      actualShelf: string | null;
+    }> = [];
     const unknownCodes: string[] = [];
     const duplicateScans: string[] = [];
 
     for (const [code, count] of codeSet.entries()) {
-      if (count > 1) duplicateScans.push(code);
+      for (let n = 1; n < count; n++) duplicateScans.push(code);
       const copy = lookupByCode.get(code);
       if (!copy) {
         unknownCodes.push(code);
@@ -1191,9 +1495,16 @@ export async function runStockVerification(rawInput: unknown) {
 
     const unverifiedOnLoan = expectedCopies
       .filter((c) => !matchedIds.has(c.id) && c.status === "ON_LOAN")
-      .map((c) => ({ accessionNumber: c.accessionNumber, barcode: c.barcode, title: c.edition.title.title }));
+      .map((c) => ({
+        accessionNumber: c.accessionNumber,
+        barcode: c.barcode,
+        title: c.edition.title.title,
+      }));
+    const knownLost = expectedCopies
+      .filter((c) => !matchedIds.has(c.id) && c.status === "LOST")
+      .map((c) => ({ accessionNumber: c.accessionNumber, title: c.edition.title.title }));
     const missingPending = expectedCopies
-      .filter((c) => !matchedIds.has(c.id) && c.status !== "ON_LOAN")
+      .filter((c) => !matchedIds.has(c.id) && c.status !== "ON_LOAN" && c.status !== "LOST")
       .map((c) => ({
         accessionNumber: c.accessionNumber,
         barcode: c.barcode,
@@ -1203,13 +1514,24 @@ export async function runStockVerification(rawInput: unknown) {
         shelf: c.shelf,
       }));
     const damagedInScope = expectedCopies
-      .filter((c) => c.condition === "DAMAGED" || c.status === "DAMAGED" || c.status === "UNDER_REPAIR")
-      .map((c) => ({ accessionNumber: c.accessionNumber, title: c.edition.title.title, status: c.status, condition: c.condition }));
+      .filter(
+        (c) => c.condition === "DAMAGED" || c.status === "DAMAGED" || c.status === "UNDER_REPAIR",
+      )
+      .map((c) => ({
+        accessionNumber: c.accessionNumber,
+        title: c.edition.title.title,
+        status: c.status,
+        condition: c.condition,
+      }));
 
     if (input.commitAudit) {
       await writeAuditEvent(
         transaction,
-        { schoolId: scope.schoolId, actorId: scope.actor.userId, actorMembershipId: scope.actor.membershipId! },
+        {
+          schoolId: scope.schoolId,
+          actorId: scope.actor.userId,
+          actorMembershipId: scope.actor.membershipId!,
+        },
         {
           action: "library.stock_verification",
           entityType: "library",
@@ -1222,6 +1544,7 @@ export async function runStockVerification(rawInput: unknown) {
             verifiedCount: verified.length,
             onLoanCount: unverifiedOnLoan.length,
             pendingCount: missingPending.length,
+            knownLostCount: knownLost.length,
             mismatchCount: locationMismatches.length,
             unknownCount: unknownCodes.length,
             notes: input.notes ?? "",
@@ -1238,6 +1561,7 @@ export async function runStockVerification(rawInput: unknown) {
         verifiedCount: verified.length,
         onLoanCount: unverifiedOnLoan.length,
         pendingCount: missingPending.length,
+        knownLostCount: knownLost.length,
         mismatchCount: locationMismatches.length,
         unknownCount: unknownCodes.length,
         duplicateScanCount: duplicateScans.length,
@@ -1246,6 +1570,7 @@ export async function runStockVerification(rawInput: unknown) {
       verified,
       unverifiedOnLoan,
       missingPending,
+      knownLost,
       locationMismatches,
       unknownCodes,
       duplicateScans,
@@ -1258,7 +1583,12 @@ export async function listStockVerificationHistory(libraryId?: string) {
   return runLibraryTransaction("library.view", async (transaction, scope) => {
     const allowedIds = await visibleLibraryIds(transaction, scope, libraryId);
     const rows = await transaction.$queryRaw<
-      Array<{ id: string; entity_id: string | null; metadata: Record<string, unknown>; created_at: Date }>
+      Array<{
+        id: string;
+        entity_id: string | null;
+        metadata: Record<string, unknown>;
+        created_at: Date;
+      }>
     >`
       SELECT "id", "entity_id", "metadata", "created_at"
       FROM public.read_library_operation_history('library.stock_verification', ${allowedIds}::text[])
@@ -1386,7 +1716,7 @@ export async function previewOrCommitLibraryCsvImport(rawInput: unknown) {
               purchasedAt: row.purchasedAt ? new Date(`${row.purchasedAt}T00:00:00.000Z`) : null,
               currencyCode: row.acquisitionCost ? currencyCode : null,
               condition: row.condition,
-              status: "AVAILABLE",
+              status: row.condition === "DAMAGED" ? "DAMAGED" : "AVAILABLE",
             },
           });
           importedCopies += 1;
@@ -1457,32 +1787,57 @@ export async function generateLibraryBarcodeBatchPdf(rawInput: unknown): Promise
   });
 }
 
-export async function getLibraryReports(input: {
-  libraryId?: string;
-  fromDate?: string;
-  toDate?: string;
-}) {
+export async function getLibraryReports(
+  input: {
+    libraryId?: string;
+    fromDate?: string;
+    toDate?: string;
+  },
+  forExport = false,
+) {
   const params = libraryReportQuerySchema.parse(input);
   return runLibraryTransaction("library.view", async (transaction, scope) => {
-    const allowedIds = await visibleLibraryIds(transaction, scope, params.libraryId);
+    let allowedIds = await visibleLibraryIds(transaction, scope, params.libraryId);
+    if (forExport) {
+      const exportIds = await visibleLibraryIds(
+        transaction,
+        scope,
+        params.libraryId,
+        "library.export",
+      );
+      if (exportIds)
+        allowedIds = allowedIds ? allowedIds.filter((id) => exportIds.includes(id)) : exportIds;
+      if (allowedIds?.length === 0)
+        throw new LibraryServiceError("Report export unavailable.", 403, "FORBIDDEN");
+    }
     const school = await transaction.school.findFirst({
       where: { id: scope.schoolId },
       select: { name: true },
     });
     const currencyCode = await resolveCurrencyCode(transaction, scope.schoolId);
-    const today = todayUtc();
-    const from = params.fromDate
-      ? new Date(`${params.fromDate}T00:00:00.000Z`)
-      : new Date(today.getTime() - 29 * 86_400_000);
-    const to = params.toDate
-      ? new Date(`${params.toDate}T23:59:59.999Z`)
-      : new Date(today.getTime() + 86_400_000 - 1);
+    const now = new Date();
+    const today = getSchoolDayBoundaries(now, scope.timezone).dateStartsAt;
+    const last = params.toDate ? new Date(params.toDate) : today;
+    const first = params.fromDate
+      ? new Date(params.fromDate)
+      : new Date(last.getTime() - 29 * 86400000);
+    const from = getSchoolDayBoundaries(now, scope.timezone, first).startsAt;
+    const to = new Date(getSchoolDayBoundaries(now, scope.timezone, last).endsAt.getTime() - 1);
+    const dayFormat = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: scope.timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
     const libFilter = allowedIds ? { libraryId: { in: allowedIds } } : {};
     if (from > to) {
-      throw new LibraryServiceError("Start date must precede or equal the end date.", 400, "INVALID_REPORT_PERIOD");
+      throw new LibraryServiceError(
+        "Start date must precede or equal the end date.",
+        400,
+        "INVALID_REPORT_PERIOD",
+      );
     }
 
-    const titlesCount = await transaction.libraryBookTitle.count({ where: { schoolId: scope.schoolId } });
     const copies = await transaction.libraryBookCopy.findMany({
       where: { schoolId: scope.schoolId, ...libFilter },
       select: {
@@ -1491,9 +1846,12 @@ export async function getLibraryReports(input: {
         acquisitionCostMinor: true,
         rack: true,
         shelf: true,
-        edition: { select: { category: { select: { id: true, name: true } } } },
+        edition: { select: { titleId: true, category: { select: { id: true, name: true } } } },
       },
     });
+    const titlesCount = allowedIds
+      ? new Set(copies.map((c) => c.edition.titleId)).size
+      : await transaction.libraryBookTitle.count({ where: { schoolId: scope.schoolId } });
     const loansInRange = await transaction.libraryLoan.findMany({
       where: {
         schoolId: scope.schoolId,
@@ -1520,7 +1878,13 @@ export async function getLibraryReports(input: {
         },
       },
     });
-    const overdue = await listLibraryOverdueLoansInternal(transaction, scope.schoolId, currencyCode, allowedIds);
+    const overdue = await listLibraryOverdueLoansInternal(
+      transaction,
+      scope.schoolId,
+      currencyCode,
+      allowedIds,
+      scope.timezone,
+    );
 
     const statusCounts: Record<string, number> = {};
     const conditionCounts: Record<string, number> = {};
@@ -1544,7 +1908,7 @@ export async function getLibraryReports(input: {
     for (const l of loansInRange) {
       if (l.issuedAt >= from && l.issuedAt <= to) {
         issuedInRange += 1;
-        const day = l.issuedAt.toISOString().slice(0, 10);
+        const day = dayFormat.format(l.issuedAt);
         const entry = dailyMap.get(day) ?? { date: day, issued: 0, returned: 0 };
         entry.issued += 1;
         dailyMap.set(day, entry);
@@ -1556,7 +1920,7 @@ export async function getLibraryReports(input: {
       }
       if (l.status === "RETURNED" && l.returnedAt && l.returnedAt >= from && l.returnedAt <= to) {
         returnedInRange += 1;
-        const rDay = l.returnedAt.toISOString().slice(0, 10);
+        const rDay = dayFormat.format(l.returnedAt);
         const rEntry = dailyMap.get(rDay) ?? { date: rDay, issued: 0, returned: 0 };
         rEntry.returned += 1;
         dailyMap.set(rDay, rEntry);
@@ -1567,8 +1931,8 @@ export async function getLibraryReports(input: {
     return {
       schoolName: school?.name ?? "Arclivo School",
       currencyCode,
-      fromDate: from.toISOString().slice(0, 10),
-      toDate: to.toISOString().slice(0, 10),
+      fromDate: first.toISOString().slice(0, 10),
+      toDate: last.toISOString().slice(0, 10),
       inventory: {
         titles: titlesCount,
         totalCopies: copies.length,
@@ -1590,8 +1954,10 @@ export async function getLibraryReports(input: {
         accruedOverdueFineMinor: overdue.totalEstimatedMinor,
         quotedFinesInRangeMinor: quotedFinesInRangeMinor.toString(),
         memberTypeCounts,
-        dailyTrend: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)).slice(-14),
-        popularTitles: Array.from(popularMap.values()).sort((a, b) => b.loans - a.loans).slice(0, 10),
+        dailyTrend: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+        popularTitles: Array.from(popularMap.values())
+          .sort((a, b) => b.loans - a.loans)
+          .slice(0, 10),
       },
       categories: Array.from(categoryCopyCounts.entries())
         .map(([name, copyCount]) => ({ name, copyCount }))

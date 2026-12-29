@@ -20,6 +20,7 @@ export const listLibraryBooksQuerySchema = z
 
 export const listLibraryCopiesQuerySchema = z
   .object({
+    search: z.string().trim().max(100).optional(),
     libraryId: z.string().uuid(),
     status: z.enum(libraryCopyStatuses).optional(),
     cursor: z.string().uuid().optional(),
@@ -307,7 +308,7 @@ export const stockVerificationSchema = z
     sessionTitle: z.string().trim().min(2).max(160),
     rackScope: z.string().trim().max(80).optional(),
     shelfScope: z.string().trim().max(80).optional(),
-    scannedCodes: z.array(z.string().trim().min(1).max(100)).max(2000),
+    scannedCodes: z.array(z.string().trim().min(1).max(104)).min(1).max(2000),
     notes: z.string().trim().max(500).optional(),
     commitAudit: z.boolean().default(true),
   })

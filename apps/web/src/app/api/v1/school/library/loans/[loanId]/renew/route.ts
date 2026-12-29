@@ -11,7 +11,7 @@ export async function POST(
   try {
     const { loanId } = await context.params;
     const body = await request.json().catch(() => ({}));
-    const { expectedDueAt } = z.object({ expectedDueAt: z.iso.datetime().optional() }).parse(body);
+    const { expectedDueAt } = z.object({ expectedDueAt: z.iso.datetime() }).parse(body);
     return successResponse({ loan: await renewLibraryLoan(loanId, expectedDueAt) });
   } catch (error) {
     return handleSchoolApiError(error);

@@ -11,7 +11,9 @@ import { changeSchoolManagementAccountAccess, issueSchoolInvitation, removeSchoo
 
 import { previewSchoolEmail, sendSchoolEmail } from "@/server/platform/school-communication.service";
 
-const handlers = { branding: updateSchoolBranding, "account-access": changeSchoolManagementAccountAccess, "preview-email": previewSchoolEmail, "send-email": sendSchoolEmail, "invite-account": issueSchoolInvitation, "revoke-invitation": revokeSchoolInvitation, "remove-account-role": removeSchoolAccountRole, branch: updateSchoolControlBranch, academic: planSchoolAcademicSession, "sales-link": attachSchoolSalesOnboarding, trial: changeSchoolTrial, "confirm-payment": confirmPaidSchoolSubscription, lifecycle: updateSchoolLifecycle, module: setSchoolControlModule, onboarding: saveSchoolOnboarding };
+import { saveSchoolPlan } from "@/server/platform/school-plan.service";
+
+const handlers = { "custom-plan": saveSchoolPlan, branding: updateSchoolBranding, "account-access": changeSchoolManagementAccountAccess, "preview-email": previewSchoolEmail, "send-email": sendSchoolEmail, "invite-account": issueSchoolInvitation, "revoke-invitation": revokeSchoolInvitation, "remove-account-role": removeSchoolAccountRole, branch: updateSchoolControlBranch, academic: planSchoolAcademicSession, "sales-link": attachSchoolSalesOnboarding, trial: changeSchoolTrial, "confirm-payment": confirmPaidSchoolSubscription, lifecycle: updateSchoolLifecycle, module: setSchoolControlModule, onboarding: saveSchoolOnboarding };
 
 export async function POST(request: Request, { params }: { params: Promise<{ schoolId: string; action: string }> }) {
   const actor = await getVerifiedPlatformActor();

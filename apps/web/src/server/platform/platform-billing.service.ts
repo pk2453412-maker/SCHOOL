@@ -170,7 +170,7 @@ const negotiatedQuote = z.object({ pricingAgreement: z.object({
   planVersionId: z.uuid(), recordedBy: z.uuid(),
 }).strict() }).passthrough();
 
-async function quotePlatformPlan(
+export async function quotePlatformPlan(
   tx: Prisma.TransactionClient, schoolId: string, configuration: z.infer<typeof planVersionConfigurationSchema>,
   cycle: BillingCycle, now: Date,
 ) {
@@ -221,8 +221,11 @@ export async function createPlatformSubscription(
   actor: VerifiedPlatformActor,
   input: unknown,
 ) {
+  return transaction(actor, (tx) => createSubscriptionInTransaction(tx, actor, input));
+}
+
+export async function createSubscriptionInTransaction(tx: Prisma.TransactionClient, actor: VerifiedPlatformActor, input: unknown) {
   const parsed = parse(createSubscriptionInputSchema, input, "The subscription configuration is invalid.");
-  return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.subscriptions.manage");
     await tx.$queryRaw`SELECT set_config('app.current_school_id', ${parsed.schoolId}, true)`;
     const lockedSchools = await tx.$queryRaw<Array<{ id: string }>>`
@@ -333,7 +336,6 @@ export async function createPlatformSubscription(
       metadata: { planCode: version.plan.code, billingCycle: parsed.billingCycle, reason: parsed.reason, negotiated: !!parsed.negotiatedPriceMinor },
     });
     return subscription;
-  });
 }
 
 export async function issuePlatformSubscriptionInvoice(
@@ -1454,7 +1456,7 @@ export async function settlePlatformManualRefund(actor: VerifiedPlatformActor, i
     const amount = BigInt(refund.amountMinor);
     if (amount <= 0n || credited + amount > BigInt(invoice.paidMinor) ||
         forPayment + amount > BigInt(allocation.amountMinor)) return fail("The refund exceeds the paid invoice allocation.");
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${refund.schoolId} || ':' || lower(${data.reference}), 0))`;
+    await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${refund.schoolId} || ':' || lower(${data.reference}), 0))`;
     const duplicates = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM billing_refunds
       WHERE school_id = ${refund.schoolId}::uuid AND lower(settlement_reference) = lower(${data.reference})`;
     if (duplicates.length) return fail("This settlement reference is already recorded for the school.");
@@ -1524,7 +1526,7 @@ export function managePlatformBillingCoupon(actor: VerifiedPlatformActor, input:
     if (amount <= 0n || amount > (data.kind === "FIXED" ? 9_223_372_036_854_775_807n : 9_999n)) {
       throw new PlatformBillingError("Enter a positive fixed amount or up to 9,999 percentage basis points.", 400, "INVALID_INPUT");
     }
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('arclivo:coupon:' || ${data.code}, 0))`;
+    await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended('arclivo:coupon:' || ${data.code}, 0))`;
     if (await tx.coupon.count({ where: { code: data.code } })) throw new PlatformBillingError("This coupon code is already reserved.", 409, "CONFLICT");
     const coupon = await tx.coupon.create({ data: {
       code: data.code, kind: data.kind, currency: data.currency,
@@ -1680,10 +1682,13 @@ export async function getPlatformPaymentReceipt(actor: VerifiedPlatformActor, id
 }
 
 export function schedulePlatformSubscriptionCancellation(actor: VerifiedPlatformActor, input: unknown) {
+  return transaction(actor, (tx) => changeRenewalInTransaction(tx, actor, input));
+}
+
+export async function changeRenewalInTransaction(tx: Prisma.TransactionClient, actor: VerifiedPlatformActor, input: unknown) {
   const { subscriptionId, cancel, reason } = parse(z.object({
     subscriptionId: z.uuid(), cancel: z.boolean(), reason: z.string().trim().min(5).max(500), confirm: z.literal(true),
   }).strict(), input, "Confirm the subscription renewal decision and provide a reason.");
-  return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.subscriptions.manage");
     await tx.$queryRaw`SELECT id FROM school_subscriptions WHERE id = ${subscriptionId}::uuid FOR UPDATE`;
     const sub = await tx.schoolSubscription.findUnique({ where: { id: subscriptionId } });
@@ -1709,7 +1714,6 @@ export function schedulePlatformSubscriptionCancellation(actor: VerifiedPlatform
       entityType: "SchoolSubscription", entityId: subscriptionId, metadata: { schoolId: sub.schoolId, reason },
     });
     return { cancelAtPeriodEnd: cancel };
-  });
 }
 
 export function voidPlatformInvoice(actor: VerifiedPlatformActor, input: unknown) {

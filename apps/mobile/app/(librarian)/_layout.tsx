@@ -23,12 +23,12 @@ export default function LibrarianTabsLayout() {
 
   return (
     <WorkspaceRouteGuard group="LIBRARIAN">
-      <Tabs backBehavior="history" screenOptions={screenOptions}>
+      <Tabs backBehavior="history" screenOptions={{...screenOptions,tabBarActiveTintColor:colors.scheme === "dark" ? "#9de4c0" : "#145a46"}}>
         <Tabs.Screen name="index" options={{ title: t("Home"), tabBarIcon: ({ color, size }) => <House size={size} color={color} strokeWidth={TAB_ICON_STROKE} /> }} />
         <Tabs.Screen name="catalog" options={{ title: t("Catalog"), tabBarIcon: ({ color, size }) => <BookOpen size={size} color={color} strokeWidth={TAB_ICON_STROKE} /> }} />
         <Tabs.Screen name="scan" options={{ title: t("Scan"), tabBarIcon: ({ size }) => (
-          <View style={{ paddingHorizontal: 10, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.accent }}>
-            <Barcode size={size} color={colors.accentForeground} strokeWidth={TAB_ICON_STROKE} />
+          <View style={{ paddingHorizontal: 10, paddingVertical: 2, borderRadius: 8, backgroundColor: "#145a46" }}>
+            <Barcode size={size} color="#ffffff" strokeWidth={TAB_ICON_STROKE} />
           </View>
         ) }} />
         <Tabs.Screen name="loans" options={{ title: t("Loans"), tabBarIcon: ({ color, size }) => <ListChecks size={size} color={color} strokeWidth={TAB_ICON_STROKE} /> }} />

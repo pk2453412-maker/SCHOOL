@@ -530,6 +530,10 @@ export async function getAuthenticatedMobileBootstrap() {
     throw new MobileServiceError(workspace.message, 403, workspace.status);
   }
 
+  const planned=!!workspace.context.planVersion;
+  if(planned&&!workspace.context.enabledFeatures.includes("mobile-app")){
+    throw new MobileServiceError("Mobile access is disabled for this school.",403,"MOBILE_PLAN_DISABLED");
+  }
   const perms = new Set(workspace.context.permissions);
   const schoolPolicy = await withTenantTransaction(
     getPrismaClient(),
@@ -571,7 +575,13 @@ export async function getAuthenticatedMobileBootstrap() {
     perms.has("school.mobile.manage");
 
   const availableRoles: Array<"STUDENT" | "PARENT" | "TEACHER" | "EMPLOYEE" | "ADMIN"> = [
-    ...selfService.availableWorkspaces,
+    ...selfService.availableWorkspaces.filter((role)=>{
+      if(!planned)return true;
+      const keys=workspace.context.roleKeys;
+      if(role==="STUDENT"||role==="PARENT")return keys.includes(role);
+      if(role==="TEACHER")return keys.includes("TEACHER")||keys.includes("CLASS_TEACHER");
+      return role==="EMPLOYEE"&&keys.some(key=>!["STUDENT","PARENT"].includes(key));
+    }),
     ...(hasAdminDashboardAccess ? (["ADMIN"] as const) : []),
   ];
 
@@ -665,6 +675,8 @@ export async function getAuthenticatedMobileBootstrap() {
       permissions: workspace.context.permissions,
       scopedPermissions: workspace.context.scopedPermissions,
       enabledFeatures: workspace.context.enabledFeatures,
+      policyVersion: workspace.context.policyVersion,
+      planVersion: workspace.context.planVersion,
       mobilePolicy: {
         biometricLockAllowed: schoolPolicy?.biometricLockAllowed ?? true,
         offlineDraftsEnabled: schoolPolicy?.offlineDraftsEnabled ?? true,

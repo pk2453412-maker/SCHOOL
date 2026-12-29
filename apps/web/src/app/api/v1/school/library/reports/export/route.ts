@@ -8,11 +8,12 @@ export async function GET(request: NextRequest) {
     const sp = request.nextUrl.searchParams;
     const format = sp.get("format") === "pdf" ? "pdf" : "csv";
     const type = sp.get("type") ?? "summary";
+    if(!["summary","categories","popular","circulation"].includes(type))return NextResponse.json({error:{message:"Unknown report type."}},{status:400});
     const report = await getLibraryReports({
       libraryId: sp.get("libraryId") || undefined,
       fromDate: sp.get("fromDate") || undefined,
       toDate: sp.get("toDate") || undefined,
-    });
+    },true);
 
     let title = "Library Summary Report";
     let headers: string[] = ["Metric", "Value"];
@@ -34,6 +35,8 @@ export async function GET(request: NextRequest) {
       rows = [
         ["Book Titles", report.inventory.titles],
         ["Total Physical Copies", report.inventory.totalCopies],
+        ["Currency", report.currencyCode],
+        ["Acquisition cost (minor units)", report.inventory.acquisitionTotalMinor],
         ["Available Copies", report.inventory.available],
         ["On Loan Copies", report.inventory.onLoan],
         ["Reserved Copies", report.inventory.reserved],

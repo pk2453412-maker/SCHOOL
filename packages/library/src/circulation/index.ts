@@ -25,7 +25,7 @@ export interface SchoolDayBoundaries {
 }
 
 /** Resolve both timestamp and date-only boundaries for a school's local calendar day. */
-export function getSchoolDayBoundaries(reference: Date, timezone: string): SchoolDayBoundaries {
+export function getSchoolDayBoundaries(reference: Date, timezone: string, calendarDate?: Date): SchoolDayBoundaries {
   assertValidDate(reference, "reference");
   const formatter = new Intl.DateTimeFormat("en-US-u-ca-gregory-nu-latn", {
     timeZone: timezone,
@@ -54,7 +54,7 @@ export function getSchoolDayBoundaries(reference: Date, timezone: string): Schoo
     return new Date(high);
   }
 
-  const dateStartsAt = new Date(localDateEpoch(reference.getTime()));
+  const dateStartsAt = calendarDate ? utcDay(calendarDate) : new Date(localDateEpoch(reference.getTime()));
   const dateEndsAt = new Date(dateStartsAt);
   dateEndsAt.setUTCDate(dateEndsAt.getUTCDate() + 1);
   return {

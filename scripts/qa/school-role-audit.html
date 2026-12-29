@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School roles · Access audit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#172f2b;font:15px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:30px 26px}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{background:#0e483e;color:white;padding:24px 28px;border-radius:19px}h1,h2,h3,p{margin:0}h1{font:600 32px/1.3 Georgia,serif}header p{color:#d0e6dc}h2{font-size:23px}h3{font-size:16px}
+.kicker{font-weight:700;text-transform:uppercase;letter-spacing:1.6px;font-size:11px;color:#f3ce86;margin-bottom:6px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.stats div,aside,article{border:1px solid #dce6e0;border-radius:16px;background:white;padding:16px 20px;min-width:0}
+.stats strong{display:block;font-size:27px;line-height:1.25;color:#0e5347}small,.muted,.stats{color:#536861;font-size:13px}
+nav{justify-content:flex-start;margin:22px 0 12px}button,select,input{font:inherit;min-height:42px;padding:9px 13px;color:inherit;background:white;border:1px solid #cbd9d2;border-radius:11px;max-width:100%}button{cursor:pointer}button:hover{background:#edf6f2}nav button[aria-pressed=true]{background:#125346;color:white;border-color:#125346}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d69128;outline-offset:2px}
+.layout{display:grid;grid-template-columns:278px minmax(0,1fr);gap:16px}aside{padding:14px}label{display:grid;gap:6px;font-weight:600;font-size:13px}select,input{width:100%;font-size:14px;font-weight:400}
+#list{margin-top:12px;max-height:590px;overflow:auto}#list button{width:100%;border:none;text-align:left;display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:14px}#list button[aria-pressed=true]{background:#dff2e9;color:#0c4b3c;font-weight:650}
+article{padding:23px;overflow-wrap:anywhere}.tag{border-radius:8px;padding:3px 9px;font-size:12px;display:inline-block;background:#e5f4eb;color:#185844;font-weight:600}.flag{background:#fff0d5;color:#7d4805}.tags{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+.note{background:#f3f7f4;border-left:3px solid #21826b;padding:12px 14px;margin:15px 0;border-radius:0 9px 9px 0;font-size:14px}.filters{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:18px 0 8px}
+table{border-collapse:collapse;width:100%;text-align:left;table-layout:fixed;font-size:13px}th{color:#52655d;background:#f3f6f4;font-weight:600}th,td{padding:10px 8px;border-bottom:1px solid #e7ece9;vertical-align:top}td:first-child{font-weight:600}th:first-child{width:39%}td{overflow-wrap:anywhere}th:last-child{width:20%}.scroll{overflow:auto;max-height:450px}thead{position:sticky;top:0}footer{margin:20px 0;color:#50635c;font-size:13px}#phone{display:none}a{color:#135848}#help{margin-bottom:14px}
+@media(max-width:760px){main{padding:13px}header{padding:20px}h1{font-size:26px}.stats{grid-template-columns:1fr 1fr}.stats div,article{padding:13px}.layout{display:block}aside{margin-bottom:12px}#list{display:none}#phone{display:grid;margin-top:9px}.filters{grid-template-columns:1fr}nav{gap:6px}nav button{font-size:13px;padding:7px}table{font-size:12px}th,td{padding:8px 4px}th:last-child{width:22%}.tag{padding:3px 6px}th:first-child{width:35%}}
+</style>
+<main>
+<header><div><div class="kicker">Arclivo &nbsp; / &nbsp; Phase 01</div><h1>School roles &amp; permissions</h1><p>Explore the default roles, feature links and access scopes.</p></div><span class="tag">Read-only audit</span></header>
+<div id="stats" class="stats"></div>
+<nav aria-label="Example role sets" id="presets"></nav>
+<p class="muted" id="help"></p>
+<div class="layout"><aside><label>Find a role<input type="search" id="find" placeholder="Teacher, Librarian…"></label><div id="list"></div><label id="phone">Choose role<select id="choose"></select></label></aside>
+<article>
+<div class="row"><h2 id="name"></h2><span id="count" class="tag"></span></div>
+<p class="muted" id="meta"></p>
+<div id="note" class="note"></div>
+<h3>Features linked to implemented permissions</h3>
+<div id="tags" class="tags"></div>
+<p class="muted">Amber means the feature is missing from the default school catalog. A linked feature only applies to its own actions.</p>
+<div class="filters"><label>Search permissions<input type="search" id="query" placeholder="Issue, export, fees…"></label><label>Show<select id="filter"><option value="all">All permissions</option><option value="active">Implemented</option><option value="planned">Planned</option><option value="none">No feature key</option></select></label></div>
+<p class="muted" id="match" aria-live="polite"></p>
+<div class="scroll"><table><thead><tr><th>Permission</th><th>Feature</th><th>Scope</th><th>Status</th></tr></thead><tbody id="grants"></tbody></table></div>
+</article></div>
+<footer>Counts describe templates, not staff seats or live access. An active membership, valid scope, subscription and other policy checks still apply. “No key” means no direct feature link in the permission registry. Other checks can apply.</footer>
+</main>
+<script type="application/json" id="data"><!--AUDIT_DATA--></script>
+<script>
+const $=id=>document.getElementById(id);
+const {stats,roles,features}=JSON.parse($("data").textContent);
+const small=["SCHOOL_OWNER","SCHOOL_ADMIN","PRINCIPAL","TEACHER","CLASS_TEACHER","ACCOUNTANT","STUDENT","PARENT"];
+const medium=small.concat(["VICE_PRINCIPAL","ACADEMIC_COORDINATOR","EXAMINATION_CONTROLLER","HR_MANAGER","RECEPTIONIST","ADMISSION_MANAGER","LIBRARIAN","TRANSPORT_MANAGER","TRANSPORT_DRIVER"]);
+const groups={"All roles":roles.map(r=>r.key),"Small school":small,"Medium school":medium};
+let group="All roles",current="LIBRARIAN";
+const add=(parent,tag,value,cls="")=>{const el=document.createElement(tag);el.className=cls;el.textContent=value;parent.append(el);return el};
+for(const [key,value] of [["School roles",stats.schoolRoles],["Implemented permissions",stats.implemented],["Planned permissions",stats.planned],["Default features",stats.seeded]]){
+ const item=add($("stats"),"div","");add(item,"strong",value);add(item,"span",key);
+}
+const notes={
+LIBRARIAN:"Library duties cover viewing, managing books, issuing and returning. Fines management and export are planned grants. A teacher could receive selected duties without a separate librarian account in the proposed model.",
+TEACHER:"A Teacher does not receive Library actions by default. Example extra duty for a school with Library enabled — view, issue and return in the assigned branch.",
+WEBSITE_MANAGER:"Review the separate school CMS permissions and website subscription rules. The legacy website permissions listed as planned do not describe the whole CMS.",
+SCHOOL_OWNER:"Preserve an active owner when changing a school’s role set. The existing owner membership has separate assignment rules.",
+PARENT:"Parent access depends on the linked child. Do not count parents as staff.",
+STUDENT:"Student access depends on the individual student record. Do not count students as staff."
+};
+function render(){
+ const rows=roles.filter(r=>groups[group].includes(r.key)&&(r.key+" "+r.name).toLowerCase().includes($("find").value.toLowerCase().trim()));
+ if(!rows.some(r=>r.key===current))current=rows[0]?.key;
+ $("help").textContent="Example sets only. Each number counts distinct role types. Selecting a set changes this report only.";
+ for(const id of ["presets","list","choose","tags","grants"])$(id).replaceChildren();
+ for(const [key,keys] of Object.entries(groups)){
+  const btn=add($("presets"),"button",key+" · "+keys.length);btn.setAttribute("aria-pressed",group===key);
+  btn.onclick=()=>{group=key;$("find").value="";render();btnFocus("presets",key)};
+ }
+ for(const r of rows){
+  const b=add($("list"),"button",r.name);add(b,"small",r.implemented);b.setAttribute("aria-pressed",r.key===current);
+  b.onclick=()=>{current=r.key;render();btnFocus("list",r.name)};
+  const o=add($("choose"),"option",r.name);o.value=r.key;o.selected=current===r.key;
+ }
+ const r=rows.find(r=>r.key===current);
+ document.querySelector("article").hidden=!r;
+ if(!r){add($("list"),"p","No matching role");add($("choose"),"option","No matching role");return}
+ $("name").textContent=r.name;
+ $("count").textContent=r.implemented+" implemented · "+r.planned+" planned";
+ $("meta").textContent="App workspace "+(r.mobile?.family||"unmapped")+"  ·  "+r.scopes.join(" / ");
+ $("note").textContent=notes[r.key]||"Review the scope of each duty before assignment. An optional personal payslip does not make Payroll a prerequisite for the role.";
+ for(const k of r.features){
+  const f=features.find(f=>f.key===k);add($("tags"),"span",f.name,"tag"+(f.seeded?"":" flag"));
+ }
+ renderGrants();
+}
+function btnFocus(id,text){[...$(id).children].find(b=>b.textContent.startsWith(text))?.focus()}
+function renderGrants(){
+ const filter=$("filter").value,q=$("query").value.trim().toLowerCase();
+ const list=roles.find(r=>r.key===current)?.grants||[];
+ const rows=list.filter(g=>(g.key+" "+g.feature+" "+g.scopes.join(" ")).toLowerCase().includes(q)&&(filter==="all"||filter==="none"&&!g.feature||filter==="active"&&g.status==="IMPLEMENTED"||filter==="planned"&&g.status==="PLANNED"));
+ $("match").textContent=rows.length+" of "+list.length+" permission entries";
+ $("grants").replaceChildren();document.querySelector(".scroll").scrollTop=0;
+ for(const g of rows){
+  const row=add($("grants"),"tr","");add(row,"td",g.key);add(row,"td",g.feature||"No key");add(row,"td",g.scopes.join(", ").toLowerCase());add(add(row,"td",""),"span",g.status==="IMPLEMENTED"?"Ready":"Planned",g.status==="IMPLEMENTED"?"tag":"tag flag");
+ }
+}
+$("query").oninput=renderGrants;$("filter").onchange=renderGrants;$("find").oninput=render;
+$("choose").onchange=e=>{current=e.target.value;render()};render();
+</script>
+</html>

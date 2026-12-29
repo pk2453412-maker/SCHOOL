@@ -6,7 +6,9 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    return successResponse(await getAuthenticatedMobileBootstrap());
+    const response=successResponse(await getAuthenticatedMobileBootstrap());
+    response.headers.set("Cache-Control","private, no-store");
+    return response;
   } catch (error) {
     return handleSchoolApiError(error);
   }

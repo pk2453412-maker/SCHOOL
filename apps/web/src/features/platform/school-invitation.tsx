@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Input, NativeSelect } from "@arclivo/ui";
 
-export function SchoolInvitationForm({ endpoint, ownerName, ownerEmail, adminName, adminEmail, branches }: {
-  endpoint: string; ownerName?: string; ownerEmail?: string; adminName?: string; adminEmail?: string; branches: Array<{ id: string; name: string }>;
+export function SchoolInvitationForm({ inviteRoles, endpoint, ownerName, ownerEmail, adminName, adminEmail, branches }: {
+  inviteRoles: string[]; endpoint: string; ownerName?: string; ownerEmail?: string; adminName?: string; adminEmail?: string; branches: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
   const [role, setRole] = useState("SCHOOL_OWNER");
@@ -39,8 +39,8 @@ export function SchoolInvitationForm({ endpoint, ownerName, ownerEmail, adminNam
       setRole(value); setLink(""); setError("");
       setName((value === "SCHOOL_OWNER" ? ownerName : adminName) ?? "");
       setEmail((value === "SCHOOL_OWNER" ? ownerEmail : adminEmail) ?? "");
-    }}><option value="SCHOOL_OWNER">School owner</option><option value="SCHOOL_ADMIN">School administrator</option>
-      {branches.length > 0 && <option value="BRANCH_ADMIN">Branch administrator</option>}
+    }}><option value="SCHOOL_OWNER">School owner</option>{inviteRoles.includes("SCHOOL_ADMIN") && <option value="SCHOOL_ADMIN">School administrator</option>}
+      {inviteRoles.includes("BRANCH_ADMIN") && branches.length > 0 && <option value="BRANCH_ADMIN">Branch administrator</option>}
     </NativeSelect></label>
     {role === "BRANCH_ADMIN" && <label className="grid gap-1 text-sm">Branch<NativeSelect value={branchId} required onChange={(event) => setBranchId(event.target.value)}>
       <option value="">Select an active branch</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
