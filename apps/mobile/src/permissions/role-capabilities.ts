@@ -530,6 +530,7 @@ export interface EvaluatedMobileCapabilities {
   hasTeacherProfile: boolean;
   isClassTeacherProfile: boolean;
   canMarkTeacherAttendance: boolean;
+  canCreateTeacherHomework: boolean;
   canManageTeacherHomework: boolean;
   canGradeTeacherSubmissions: boolean;
   canManageTeacherLms: boolean;
@@ -537,6 +538,7 @@ export interface EvaluatedMobileCapabilities {
   canEnterTeacherMarks: boolean;
   canManageTeacherQuizzes: boolean;
   canViewTeacherAnalytics: boolean;
+  canViewTeacherExaminations: boolean;
   canPublishClassAnnouncements: boolean;
   canManageTeacherMeetings: boolean;
   canViewTeacherPayroll: boolean;
@@ -855,16 +857,19 @@ export function evaluateMobileCapabilities(
     employeeIdentity?.isTeacher !== false;
   const isClassTeacherProfile =
     hasTeacherProfile &&
-    (employeeIdentity?.isClassTeacher === true ||
-      roleKeys.has("CLASS_TEACHER") ||
-      roleNames.has("CLASS TEACHER") ||
-      personalPerms.has("leave.approve") ||
-      personalPerms.has("school.exams.promotions.recommend"));
+    (typeof employeeIdentity?.isClassTeacher === "boolean"
+      ? employeeIdentity.isClassTeacher
+      : roleKeys.has("CLASS_TEACHER") ||
+        roleNames.has("CLASS TEACHER") ||
+        personalPerms.has("leave.approve") ||
+        personalPerms.has("school.exams.promotions.recommend"));
   const canMarkTeacherAttendance =
     hasTeacherProfile &&
     (personalPerms.has("attendance.mark") ||
       personalPerms.has("attendance.submit") ||
       personalPerms.has("attendance.view"));
+  const canCreateTeacherHomework = hasTeacherProfile && hasFeature("homework") &&
+    ["homework.create", "school.lms.homework.create", "school.lms.assignments.create"].some(key => personalPerms.has(key));
   const canManageTeacherHomework =
     hasTeacherProfile &&
     hasFeature("homework") &&
@@ -894,12 +899,18 @@ export function evaluateMobileCapabilities(
   const canManageTeacherQuizzes =
     hasTeacherProfile &&
     (personalPerms.has("school.lms.quizzes.create") ||
-      personalPerms.has("school.lms.quizzes.review"));
+      personalPerms.has("school.lms.quizzes.publish") ||
+      personalPerms.has("school.lms.quizzes.review") ||
+      personalPerms.has("school.lms.questions.manage"));
   const canViewTeacherAnalytics =
     hasTeacherProfile &&
     (personalPerms.has("school.analytics.academics.view") ||
       personalPerms.has("school.lms.progress.view") ||
       personalPerms.has("school.lms.reports.view"));
+  const canViewTeacherExaminations =
+    hasTeacherProfile &&
+    hasFeature("examinations") &&
+    (personalPerms.has("school.exams.view") || canEnterTeacherMarks);
   const canPublishClassAnnouncements =
     hasTeacherProfile &&
     (personalPerms.has("communication.send") ||
@@ -1024,6 +1035,7 @@ export function evaluateMobileCapabilities(
     hasTeacherProfile,
     isClassTeacherProfile,
     canMarkTeacherAttendance,
+    canCreateTeacherHomework,
     canManageTeacherHomework,
     canGradeTeacherSubmissions,
     canManageTeacherLms,
@@ -1031,6 +1043,7 @@ export function evaluateMobileCapabilities(
     canEnterTeacherMarks,
     canManageTeacherQuizzes,
     canViewTeacherAnalytics,
+    canViewTeacherExaminations,
     canPublishClassAnnouncements,
     canManageTeacherMeetings,
     canViewTeacherPayroll,

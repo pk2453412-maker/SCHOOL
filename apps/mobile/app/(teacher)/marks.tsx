@@ -4,11 +4,13 @@ import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
-import { validateMarkInput } from "@/features/academics/marks-validation";
 import {
-  useTeacherMarksExams,
-  useTeacherMarksWorkspace,
-} from "@/features/teacher/teacher-queries";
+  assessTeacherMark,
+  teacherMarkStatuses,
+  teacherMarksLocked,
+  type TeacherMarkStatus,
+} from "@arclivo/portal-core";
+import { useTeacherMarksExams, useTeacherMarksWorkspace } from "@/features/teacher/teacher-queries";
 import {
   ApiQueryErrorState,
   AppScreen,
@@ -40,7 +42,7 @@ export default function TeacherMarksEntryScreen() {
   const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
   const [selectedScopeKey, setSelectedScopeKey] = useState<string | null>(null);
   const [scores, setScores] = useState<Record<string, string>>({});
-  const [attendance, setAttendance] = useState<Record<string, "PRESENT" | "ABSENT" | "EXEMPT" | "MALPRACTICE">>({});
+  const [attendance, setAttendance] = useState<Record<string, TeacherMarkStatus>>({});
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
@@ -65,7 +67,7 @@ export default function TeacherMarksEntryScreen() {
         out.push({
           id: comp.id,
           label: `${subName} · ${comp.name}${clsName ? ` (${clsName})` : ""}`,
-          maxMarks: Number(comp.maxMarks) || 100,
+          maxMarks: Number(comp.maxMarks),
           academicClassId: sub.academicClassId,
         });
       }
@@ -84,57 +86,53 @@ export default function TeacherMarksEntryScreen() {
     null;
 
   const roster = ws?.roster ?? [];
-  const isLocked =
-    ws?.submissionStatus === "LOCKED" || ws?.submissionStatus === "APPROVED";
+  const isLocked = teacherMarksLocked(ws?.submissionStatus);
 
   const stats = useMemo(() => {
     let completed = 0;
     let lockedCount = 0;
     for (const row of roster) {
-      if (row.isLocked) lockedCount += 1;
+      if (row.isLocked) {
+        lockedCount += 1;
+        continue;
+      }
       const att = attendance[row.studentId] ?? row.attendanceStatus;
-      const raw = scores[row.studentId];
-      if (att !== "PRESENT" || (raw !== undefined && raw.trim() !== "") || row.obtainedMarks !== null) {
+      const raw = scores[row.studentId] ?? String(row.obtainedMarks ?? "");
+      if (assessTeacherMark(att, raw, activeComp?.maxMarks ?? NaN).complete) {
         completed += 1;
       }
     }
-    return { total: roster.length, completed, pending: Math.max(0, roster.length - completed), lockedCount };
-  }, [roster, scores, attendance]);
+    return {
+      total: roster.length,
+      completed,
+      pending: Math.max(0, roster.length - lockedCount - completed),
+      lockedCount,
+    };
+  }, [roster, scores, attendance, activeComp]);
 
   const saveMutation = useMutation({
     mutationFn: (submitForReview: boolean) => {
-      if (!activeExamId || !activeComp) {
+      if (!activeExamId || !activeComp || !activeScope || isLocked) {
         throw new Error("Select an examination and assessment component first.");
       }
       const maxMarks = activeComp.maxMarks;
-      const entries = roster.map((row) => {
-        const att = attendance[row.studentId] ?? row.attendanceStatus ?? "PRESENT";
-        if (att !== "PRESENT") {
+      const entries = roster
+        .filter((row) => !row.isLocked)
+        .map((row) => {
+          const att = attendance[row.studentId] ?? row.attendanceStatus;
+          const raw = scores[row.studentId] ?? String(row.obtainedMarks ?? "");
+          const mark = assessTeacherMark(att, raw, maxMarks);
+          if (mark.invalid || (submitForReview && !mark.complete)) {
+            throw new Error(row.studentName + ": " + t("Check marks and attendance"));
+          }
           return {
             studentId: row.studentId,
-            obtainedMarks: null,
+            obtainedMarks: mark.value,
             graceMarks: row.graceMarks ?? 0,
             attendanceStatus: att,
             remarks: row.remarks ?? undefined,
           };
-        }
-        const raw = scores[row.studentId];
-        let numeric = row.obtainedMarks ?? null;
-        if (raw !== undefined && raw.trim() !== "") {
-          const check = validateMarkInput(raw, maxMarks);
-          if (!check.valid) {
-            throw new Error(`${row.studentName}: ${check.message}`);
-          }
-          numeric = check.value;
-        }
-        return {
-          studentId: row.studentId,
-          obtainedMarks: numeric,
-          graceMarks: row.graceMarks ?? 0,
-          attendanceStatus: att,
-          remarks: row.remarks ?? undefined,
-        };
-      });
+        });
 
       return mobileApi.post(MOBILE_ENDPOINTS.teacherMarksBulk(activeExamId), {
         componentId: activeComp.id,
@@ -179,7 +177,11 @@ export default function TeacherMarksEntryScreen() {
         <EmptyState title={t("No examinations assigned for marks entry")} />
       ) : (
         <View style={{ gap: spacing.md }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: spacing.sm }}
+          >
             {exams.map((ex) => (
               <FilterChip
                 key={ex.id}
@@ -212,6 +214,8 @@ export default function TeacherMarksEntryScreen() {
                   }))}
                   onSelect={(val) => {
                     setSelectedComponentId(val);
+                    setSelectedScopeKey(null);
+                    setAttendance({});
                     setScores({});
                   }}
                 />
@@ -222,11 +226,13 @@ export default function TeacherMarksEntryScreen() {
                   label={t("Section / Group Scope")}
                   value={activeScope?.key ?? ""}
                   options={ws.submissionScopes.map((sc) => ({
-                    label: [sc.sectionName, sc.teachingGroupName].filter(Boolean).join(" · ") || sc.key,
+                    label:
+                      [sc.sectionName, sc.teachingGroupName].filter(Boolean).join(" · ") || sc.key,
                     value: sc.key,
                   }))}
                   onSelect={(val) => {
                     setSelectedScopeKey(val);
+                    setAttendance({});
                     setScores({});
                   }}
                 />
@@ -237,14 +243,28 @@ export default function TeacherMarksEntryScreen() {
                   <MetricTile label={t("Total")} value={stats.total} tone="primary" />
                 </View>
                 <View style={{ flex: 1, minWidth: 80 }}>
-                  <MetricTile label={t("Entered")} value={stats.completed} tone="success" />
+                  <MetricTile
+                    label={t("Entered")}
+                    value={stats.completed + stats.lockedCount}
+                    tone="success"
+                  />
                 </View>
                 <View style={{ flex: 1, minWidth: 80 }}>
-                  <MetricTile label={t("Pending")} value={stats.pending} tone={stats.pending > 0 ? "warning" : "primary"} />
+                  <MetricTile
+                    label={t("Pending")}
+                    value={stats.pending}
+                    tone={stats.pending > 0 ? "warning" : "primary"}
+                  />
                 </View>
               </View>
 
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
                 <AppText variant="micro" tone="secondary">
                   {t("Official grades are calculated by the examination server.")}
                 </AppText>
@@ -260,11 +280,18 @@ export default function TeacherMarksEntryScreen() {
               ) : (
                 <SurfaceGroup style={{ padding: spacing.md, gap: spacing.md }}>
                   {roster.map((row) => {
-                    const att = attendance[row.studentId] ?? row.attendanceStatus ?? "PRESENT";
-                    const disabled = isLocked || row.isLocked;
+                    const att = attendance[row.studentId] ?? row.attendanceStatus;
+                    const disabled = isLocked || row.isLocked || saveMutation.isPending;
                     return (
                       <View key={row.studentId} style={{ gap: 6 }}>
-                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: 8,
+                          }}
+                        >
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <AppText variant="bodyMedium" numberOfLines={1}>
                               {row.examRollNumber ? `${row.examRollNumber} · ` : ""}
@@ -274,18 +301,25 @@ export default function TeacherMarksEntryScreen() {
                               {row.admissionNumber}
                             </AppText>
                           </View>
-                          <FilterChip
-                            label={att === "ABSENT" ? t("Absent") : t("Present")}
-                            selected={att === "ABSENT"}
-                            onPress={() => {
-                              if (disabled) return;
+                        </View>
+                        {disabled ? (
+                          <AppText variant="meta">{t(teacherMarkStatuses[att])}</AppText>
+                        ) : (
+                          <SelectInput
+                            label={t("Attendance")}
+                            value={att}
+                            options={Object.entries(teacherMarkStatuses).map(([value, label]) => ({
+                              value,
+                              label: t(label),
+                            }))}
+                            onSelect={(value) =>
                               setAttendance((prev) => ({
                                 ...prev,
-                                [row.studentId]: att === "ABSENT" ? "PRESENT" : "ABSENT",
-                              }));
-                            }}
+                                [row.studentId]: value as TeacherMarkStatus,
+                              }))
+                            }
                           />
-                        </View>
+                        )}
                         {att === "PRESENT" ? (
                           <TextInputField
                             label={`${t("Marks")} (max ${activeComp?.maxMarks ?? 100})`}
@@ -308,7 +342,7 @@ export default function TeacherMarksEntryScreen() {
                 </SurfaceGroup>
               )}
 
-              {!isLocked && roster.length > 0 ? (
+              {!isLocked && activeScope && roster.length > stats.lockedCount ? (
                 <View style={{ flexDirection: "row", gap: spacing.sm }}>
                   <View style={{ flex: 1 }}>
                     <SecondaryButton
@@ -320,7 +354,7 @@ export default function TeacherMarksEntryScreen() {
                   <View style={{ flex: 1 }}>
                     <PrimaryButton
                       label={t("Submit Marks")}
-                      disabled={saveMutation.isPending}
+                      disabled={saveMutation.isPending || stats.pending > 0}
                       onPress={() => setConfirmSubmitOpen(true)}
                     />
                   </View>

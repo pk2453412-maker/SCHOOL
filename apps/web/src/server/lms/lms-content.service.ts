@@ -1,4 +1,5 @@
 import "server-only";
+import { isStudentInAssignmentAudience } from "@arclivo/lms/assignments";
 import { canTransitionContentStatus } from "@arclivo/lms/policies";
 import { buildIndependentCourseCopy } from "@arclivo/lms/courses";
 import { calculateSyllabusCompletion } from "@arclivo/lms/syllabus";
@@ -18,6 +19,7 @@ import {
   createLessonSchema,
   createSyllabusSchema,
   lessonBlockSchema,
+  updateLearningMaterialSchema,
   updateSyllabusProgressSchema,
 } from "@arclivo/lms/schemas";
 import { nextTenantNumber } from "@arclivo/database/numbering";
@@ -234,7 +236,13 @@ export async function listDigitalClassrooms(filters?: {
 export async function createDigitalClassroom(rawInput: unknown) {
   const input = createClassroomSchema.parse(rawInput);
   return runLmsTransaction(
-    ["school.lms.classrooms.manage", "school.lms.courses.create"],
+    [
+      "school.lms.classrooms.manage",
+      "school.lms.courses.create",
+      "homework.create",
+      "school.lms.homework.create",
+      "school.lms.assignments.create",
+    ],
     async (tx, scope) => {
       const branchId = input.branchId ?? scope.activeBranchId ?? scope.authorizedBranchIds[0];
       if (!branchId)
@@ -248,6 +256,32 @@ export async function createDigitalClassroom(rawInput: unknown) {
         subjectId: input.subjectId,
       });
 
+      const academicClassId =
+        input.academicClassId ??
+        (
+          await tx.academicClass.findFirstOrThrow({
+            where: { schoolId: scope.schoolId },
+            select: { id: true },
+          })
+        ).id;
+      const existing = await tx.digitalClassroom.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          branchId,
+          academicSessionId: input.academicSessionId,
+          academicClassId,
+          classSectionId: input.classSectionId ?? null,
+          subjectId: input.subjectId,
+          isActive: true,
+        },
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          academicClass: { select: { id: true, name: true } },
+          classSection: { select: { id: true, name: true } },
+        },
+      });
+      if (existing) return existing;
+
       const code = await nextTenantNumber(
         tx,
         { schoolId: scope.schoolId },
@@ -258,14 +292,7 @@ export async function createDigitalClassroom(rawInput: unknown) {
           schoolId: scope.schoolId,
           branchId,
           academicSessionId: input.academicSessionId,
-          academicClassId:
-            input.academicClassId ??
-            (
-              await tx.academicClass.findFirstOrThrow({
-                where: { schoolId: scope.schoolId },
-                select: { id: true },
-              })
-            ).id,
+          academicClassId,
           classSectionId: input.classSectionId ?? null,
           teachingGroupId: input.teachingGroupId ?? null,
           subjectId: input.subjectId,
@@ -275,6 +302,11 @@ export async function createDigitalClassroom(rawInput: unknown) {
           description: input.description
             ? sanitizeLmsRichText(input.description).slice(0, 1000)
             : null,
+        },
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          academicClass: { select: { id: true, name: true } },
+          classSection: { select: { id: true, name: true } },
         },
       });
       await recordLmsAudit(tx, scope, {
@@ -677,14 +709,53 @@ export async function createSyllabus(rawInput: unknown) {
 }
 
 export async function recordSyllabusProgress(rawInput: unknown) {
-  const input = updateSyllabusProgressSchema.parse(rawInput);
   return runLmsTransaction(
-    ["school.lms.lesson_plans.manage"],
+    ["school.lms.lesson_plans.manage", "curriculum.manage", "school.lms.courses.edit"],
     async (tx, scope) => {
+      const input = updateSyllabusProgressSchema.parse(rawInput);
       if (!scope.employeeId) throw new LmsServiceError("Employee link required.", 403, "FORBIDDEN");
+      const chapter = await tx.syllabusChapter.findFirst({
+        where: { id: input.syllabusChapterId, schoolId: scope.schoolId },
+        include: {
+          topics: { select: { id: true } },
+          syllabusVersion: {
+            include: {
+              syllabus: {
+                select: {
+                  academicSessionId: true,
+                  academicClassId: true,
+                  subjectId: true,
+                  branchId: true,
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!chapter) {
+        throw new LmsServiceError("Syllabus chapter not found.", 404, "CHAPTER_NOT_FOUND");
+      }
+      const sylMeta = chapter.syllabusVersion?.syllabus;
+      if (sylMeta) {
+        await assertLmsBranchAuthorized(scope, sylMeta.branchId);
+        await assertTeacherAssignedToLmsScope(tx, scope, {
+          branchId: sylMeta.branchId,
+          academicSessionId: sylMeta.academicSessionId,
+          academicClassId: sylMeta.academicClassId,
+          subjectId: sylMeta.subjectId,
+        });
+      }
+      const actualTotal = Math.max(1, chapter.topics?.length ?? input.totalTopicsCount);
+      if (input.completedTopicsCount < 0 || input.completedTopicsCount > actualTotal) {
+        throw new LmsServiceError(
+          `Completed topics must be between 0 and ${actualTotal}.`,
+          400,
+          "INVALID_SYLLABUS_PROGRESS",
+        );
+      }
       const pctBps = Math.min(
         10000,
-        Math.round((input.completedTopicsCount / input.totalTopicsCount) * 10000),
+        Math.max(0, Math.round((input.completedTopicsCount / actualTotal) * 10000)),
       );
       const upserted = await tx.syllabusProgress.upsert({
         where: {
@@ -700,7 +771,7 @@ export async function recordSyllabusProgress(rawInput: unknown) {
           teacherEmpId: scope.employeeId,
           status: input.status,
           completedTopics: input.completedTopicsCount,
-          totalTopics: input.totalTopicsCount,
+          totalTopics: actualTotal,
           completionPctBps: pctBps,
           actualFinishedAt: input.status === "COMPLETED" ? new Date() : null,
           teachingNotes: input.notes ? sanitizeLmsRichText(input.notes).slice(0, 500) : null,
@@ -708,7 +779,7 @@ export async function recordSyllabusProgress(rawInput: unknown) {
         update: {
           status: input.status,
           completedTopics: input.completedTopicsCount,
-          totalTopics: input.totalTopicsCount,
+          totalTopics: actualTotal,
           completionPctBps: pctBps,
           actualFinishedAt: input.status === "COMPLETED" ? new Date() : null,
           teachingNotes: input.notes ? sanitizeLmsRichText(input.notes).slice(0, 500) : null,
@@ -1128,22 +1199,22 @@ export async function listLearningMaterials(subjectId?: string, studentId?: stri
 }
 
 export async function createLearningMaterial(rawInput: unknown, fileBuffer?: Buffer | null) {
-  const cleanRaw = normalizeLearningMaterialInput(createLearningMaterialSchema.parse(rawInput));
-  if (
-    cleanRaw.category === "EXTERNAL_LINK" &&
-    cleanRaw.externalUrl &&
-    cleanRaw.externalUrl.includes("embed")
-  ) {
-    if (
-      !isApprovedEducationalVideoEmbed(cleanRaw.externalUrl) &&
-      !sanitizeExternalResourceUrl(cleanRaw.externalUrl)
-    ) {
-      throw new LmsServiceError("Unapproved or unsafe external material URL.", 400, "UNSAFE_URL");
-    }
-  }
   return runLmsTransaction(
     ["study_materials.create", "school.lms.materials.manage"],
     async (tx, scope) => {
+      const cleanRaw = normalizeLearningMaterialInput(createLearningMaterialSchema.parse(rawInput));
+      if (
+        cleanRaw.category === "EXTERNAL_LINK" &&
+        cleanRaw.externalUrl &&
+        cleanRaw.externalUrl.includes("embed")
+      ) {
+        if (
+          !isApprovedEducationalVideoEmbed(cleanRaw.externalUrl) &&
+          !sanitizeExternalResourceUrl(cleanRaw.externalUrl)
+        ) {
+          throw new LmsServiceError("Unapproved or unsafe external material URL.", 400, "UNSAFE_URL");
+        }
+      }
       const branchId = scope.activeBranchId ?? scope.authorizedBranchIds[0];
       if (!branchId) throw new LmsServiceError("Branch context required.", 400, "BRANCH_REQUIRED");
       assertLmsBranchAuthorized(scope, branchId);
@@ -1167,6 +1238,14 @@ export async function createLearningMaterial(rawInput: unknown, fileBuffer?: Buf
                 : "OTHER",
         });
         fileAssetId = stored.fileAssetId;
+      }
+
+      if (!fileAssetId && !cleanRaw.externalUrl) {
+        throw new LmsServiceError(
+          "Attach a file or provide a valid resource link before publishing this material.",
+          400,
+          "MATERIAL_CONTENT_REQUIRED",
+        );
       }
 
       const material = await tx.learningMaterial.create({
@@ -1194,6 +1273,358 @@ export async function createLearningMaterial(rawInput: unknown, fileBuffer?: Buf
       return material;
     },
     { allowTeacherAssignedScope: true },
+  );
+}
+
+export async function updateOrArchiveLearningMaterial(materialId: string, rawInput: unknown) {
+  const input = updateLearningMaterialSchema.parse(rawInput);
+  return runLmsTransaction(
+    ["study_materials.update", "study_materials.archive", "school.lms.materials.manage"],
+    async (tx, scope) => {
+      const existing = await tx.learningMaterial.findFirst({
+        where: { id: materialId, schoolId: scope.schoolId },
+      });
+      if (!existing) throw new LmsServiceError("Learning material not found.", 404, "NOT_FOUND");
+      assertLmsBranchAuthorized(scope, existing.branchId);
+      await assertTeacherAssignedToLmsScope(tx, scope, {
+        branchId: existing.branchId,
+        subjectId: existing.subjectId,
+      });
+      const updated = await tx.learningMaterial.update({
+        where: { id_schoolId: { id: existing.id, schoolId: scope.schoolId } },
+        data: {
+          ...(input.title ? { title: sanitizeLmsRichText(input.title).slice(0, 180) } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description ? sanitizeLmsRichText(input.description).slice(0, 1500) : null }
+            : {}),
+          ...(input.externalUrl !== undefined
+            ? { externalUrl: input.externalUrl ? sanitizeExternalResourceUrl(input.externalUrl) : null }
+            : {}),
+          ...(input.fileAssetId !== undefined ? { fileAssetId: input.fileAssetId } : {}),
+          ...(input.status
+            ? {
+                status: input.status,
+                publishedAt: input.status === "PUBLISHED" ? new Date() : existing.publishedAt,
+              }
+            : {}),
+        },
+      });
+      await recordLmsAudit(tx, scope, {
+        action: "lms.material.updated",
+        entityType: "LearningMaterial",
+        entityId: updated.id,
+      });
+      await invalidateLmsCaches(scope.schoolId);
+      return updated;
+    },
+    { allowTeacherAssignedScope: true },
+  );
+}
+
+const TEACHER_ALLOWED_UPLOAD_MIMES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "text/plain",
+  "text/csv",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "video/mp4",
+  "video/webm",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/mp4",
+]);
+
+export async function uploadTeacherLmsPrivateFile(input: {
+  bucket: "assignments" | "notes" | "worksheets" | "videos" | "audio";
+  originalName: string;
+  mimeType: string;
+  data: Buffer;
+}) {
+  if (!TEACHER_ALLOWED_UPLOAD_MIMES.has(input.mimeType)) {
+    throw new LmsServiceError(
+      `Unsupported file format (${input.mimeType}). Allowed: PDF, Images, Office docs, TXT/CSV, MP4/WebM, MP3/WAV.`,
+      400,
+      "UNSUPPORTED_MIME_TYPE",
+    );
+  }
+  return runLmsTransaction(
+    [
+      "homework.create",
+      "school.lms.homework.create",
+      "school.lms.assignments.create",
+      "study_materials.create",
+      "school.lms.materials.manage",
+    ],
+    async (tx, scope) => {
+      const branchId = scope.activeBranchId ?? scope.authorizedBranchIds[0] ?? null;
+      const categoryKind = input.mimeType.startsWith("video/")
+        ? "VIDEO"
+        : input.mimeType.startsWith("audio/")
+          ? "AUDIO"
+          : "OTHER";
+      const saved = await saveLmsPrivateFile({
+        tx,
+        schoolId: scope.schoolId,
+        branchId,
+        bucket: input.bucket,
+        originalName: input.originalName,
+        mimeType: input.mimeType,
+        data: input.data,
+        categoryKind,
+      });
+      await recordLmsAudit(tx, scope, {
+        action: "lms.file.uploaded",
+        entityType: "FileAsset",
+        entityId: saved.fileAssetId,
+        metadata: { bucket: input.bucket, sizeBytes: input.data.length },
+      });
+      return {
+        fileAssetId: saved.fileAssetId,
+        originalName: input.originalName.slice(0, 200),
+        mimeType: input.mimeType,
+        sizeBytes: input.data.length,
+      };
+    },
+    { allowTeacherAssignedScope: true },
+  );
+}
+
+export async function streamAuthorizedLmsFileAsset(fileAssetId: string, rangeHeader?: string | null) {
+  return runLmsTransaction(
+    [
+      "school.lms.view",
+      "study_materials.view",
+      "homework.view",
+      "homework.review",
+      "school.lms.assignments.review",
+      "school.lms.assignments.grade",
+    ],
+    async (tx, scope) => {
+      const asset = await tx.fileAsset.findFirst({
+        where: {
+          id: fileAssetId,
+          schoolId: scope.schoolId,
+          category: "LMS",
+          lifecycleStatus: "ACTIVE",
+        },
+      });
+      if (!asset) {
+        throw new LmsServiceError("Requested private LMS file was not found.", 404, "NOT_FOUND");
+      }
+
+      if (scope.accessMode === "SELF_STUDENT" || scope.accessMode === "LINKED_GUARDIAN") {
+        const studentIds =
+          scope.accessMode === "SELF_STUDENT" && scope.selfStudentId
+            ? [scope.selfStudentId]
+            : scope.linkedStudentIds;
+        const ownSubAtt =
+          studentIds.length > 0
+            ? await tx.submissionAttachment.findFirst({
+                where: {
+                  schoolId: scope.schoolId,
+                  fileAssetId: asset.id,
+                  submission: { studentId: { in: studentIds } },
+                },
+                select: { id: true },
+              })
+            : null;
+        if (!ownSubAtt) {
+          const ownFbAtt =
+            studentIds.length > 0
+              ? await tx.assignmentFeedback.findFirst({
+                  where: {
+                    schoolId: scope.schoolId,
+                    fileAssetId: asset.id,
+                    isPublished: true,
+                    submission: { studentId: { in: studentIds } },
+                  },
+                  select: { id: true },
+                })
+              : null;
+          let authorizedPersonalFile = Boolean(ownFbAtt);
+          if (!authorizedPersonalFile) {
+            const asgAtt = await tx.assignmentAttachment.findFirst({
+              where: { schoolId: scope.schoolId, fileAssetId: asset.id },
+              include: {
+                assignment: {
+                  include: {
+                    classroom: { include: { classSection: { select: { name: true } } } },
+                    audiences: {
+                      select: { audienceType: true, targetId: true, studentIdsJson: true },
+                    },
+                  },
+                },
+              },
+            });
+            const targetAsg = asgAtt?.assignment;
+            if (
+              targetAsg &&
+              targetAsg.status === "PUBLISHED" &&
+              (!targetAsg.availableFrom || targetAsg.availableFrom <= new Date()) &&
+              studentIds.length > 0
+            ) {
+              const stuEnrollments = await tx.studentEnrollment.findMany({
+                where: {
+                  schoolId: scope.schoolId,
+                  studentId: { in: studentIds },
+                  branchId: targetAsg.branchId,
+                  academicSessionId: targetAsg.academicSessionId,
+                  status: "ACTIVE",
+                },
+                select: { studentId: true, className: true, sectionName: true },
+              });
+              const cls = await tx.academicClass.findFirst({
+                where: { id: targetAsg.academicClassId, schoolId: scope.schoolId },
+                select: { name: true },
+              });
+              const secName = targetAsg.classroom?.classSection?.name ?? null;
+              authorizedPersonalFile = stuEnrollments.some(
+                (enr) =>
+                  cls?.name === enr.className &&
+                  (!secName || secName === enr.sectionName) &&
+                  isStudentInAssignmentAudience({
+                    classroomId: targetAsg.classroomId,
+                    studentId: enr.studentId,
+                    audiences: targetAsg.audiences,
+                  }),
+              );
+            }
+          }
+          if (!authorizedPersonalFile) {
+            const targetStudentId =
+              scope.accessMode === "LINKED_GUARDIAN" ? studentIds[0] : undefined;
+            const personalCourses =
+              studentIds.length > 0
+                ? await getPersonallyEnrolledCourseScopes(tx, scope, targetStudentId)
+                : [];
+            const mat = await tx.learningMaterial.findFirst({
+              where: {
+                schoolId: scope.schoolId,
+                fileAssetId: asset.id,
+                status: "PUBLISHED",
+                ...getPersonalMaterialScopeWhere(personalCourses),
+              },
+              select: { id: true },
+            });
+            authorizedPersonalFile = Boolean(mat);
+          }
+          if (!authorizedPersonalFile) {
+            throw new LmsServiceError(
+              "You are not authorized to open this private file.",
+              403,
+              "FORBIDDEN",
+            );
+          }
+        }
+      } else if (scope.accessMode === "TEACHER_ASSIGNED") {
+        const [asgAtt, subAtt, mat, fb] = await Promise.all([
+          tx.assignmentAttachment.findFirst({
+            where: { schoolId: scope.schoolId, fileAssetId: asset.id },
+            include: {
+              assignment: {
+                include: { classroom: { select: { classSectionId: true } } },
+              },
+            },
+          }),
+          tx.submissionAttachment.findFirst({
+            where: { schoolId: scope.schoolId, fileAssetId: asset.id },
+            include: {
+              submission: {
+                include: {
+                  assignment: {
+                    include: { classroom: { select: { classSectionId: true } } },
+                  },
+                },
+              },
+            },
+          }),
+          tx.learningMaterial.findFirst({
+            where: { schoolId: scope.schoolId, fileAssetId: asset.id },
+          }),
+          tx.assignmentFeedback.findFirst({
+            where: { schoolId: scope.schoolId, fileAssetId: asset.id },
+            include: {
+              submission: {
+                include: {
+                  assignment: {
+                    include: { classroom: { select: { classSectionId: true } } },
+                  },
+                },
+              },
+            },
+          }),
+        ]);
+        const targetAssignment =
+          asgAtt?.assignment ?? subAtt?.submission.assignment ?? fb?.submission.assignment ?? null;
+        if (targetAssignment) {
+          await assertTeacherAssignedToLmsScope(tx, scope, {
+            branchId: targetAssignment.branchId,
+            academicSessionId: targetAssignment.academicSessionId,
+            academicClassId: targetAssignment.academicClassId,
+            classSectionId: targetAssignment.classroom?.classSectionId,
+            subjectId: targetAssignment.subjectId,
+          });
+        } else if (mat) {
+          if (mat.uploadedByEmpId !== scope.employeeId) {
+            await assertTeacherAssignedToLmsScope(tx, scope, {
+              branchId: mat.branchId,
+              subjectId: mat.subjectId,
+            });
+          }
+        } else if (!asset.storageKey.includes("/submissions/")) {
+          // Unlinked teacher upload draft belonging to this branch
+          assertLmsBranchAuthorized(scope, asset.branchId);
+        } else {
+          // Legacy submission stored inside SubmissionRevision JSON without SubmissionAttachment row
+          const legacyRevs = await tx.submissionRevision.findMany({
+            where: { schoolId: scope.schoolId },
+            select: { attachmentIds: true, submissionId: true },
+            take: 250,
+          });
+          const matchRev = legacyRevs.find(
+            (r) => Array.isArray(r.attachmentIds) && (r.attachmentIds as unknown[]).includes(asset.id),
+          );
+          if (!matchRev) {
+            throw new LmsServiceError("Submission file access denied.", 403, "FORBIDDEN");
+          }
+          const sub = await tx.assignmentSubmission.findFirst({
+            where: { id: matchRev.submissionId, schoolId: scope.schoolId },
+            include: {
+              assignment: { include: { classroom: { select: { classSectionId: true } } } },
+            },
+          });
+          if (!sub) throw new LmsServiceError("Forbidden.", 403, "FORBIDDEN");
+          await assertTeacherAssignedToLmsScope(tx, scope, {
+            branchId: sub.assignment.branchId,
+            academicSessionId: sub.assignment.academicSessionId,
+            academicClassId: sub.assignment.academicClassId,
+            classSectionId: sub.assignment.classroom?.classSectionId,
+            subjectId: sub.assignment.subjectId,
+          });
+        }
+      }
+
+      const slice = await readLmsPrivateRangeSlice({
+        schoolId: scope.schoolId,
+        storageKey: asset.storageKey,
+        rangeHeader,
+      });
+      return {
+        ...slice,
+        mimeType: asset.mimeType,
+        originalFilename: asset.originalFilename,
+      };
+    },
+    {
+      allowTeacherAssignedScope: true,
+      allowSelfStudentAccess: true,
+      allowLinkedGuardianAccess: true,
+    },
   );
 }
 
@@ -1382,6 +1813,7 @@ async function listLessonPlansForAccess(teacherOnly: boolean) {
         include: {
           subject: { select: { id: true, name: true, code: true } },
           academicClass: { select: { id: true, name: true } },
+          classSection: { select: { id: true, name: true } },
           activities: { orderBy: { displayOrder: "asc" } },
         },
         orderBy: [{ plannedDate: "desc" }],
@@ -1412,6 +1844,99 @@ async function listLessonPlansForAccess(teacherOnly: boolean) {
       allowTeacherAssignedScope: true,
       ...(teacherOnly ? { forceTeacherAssignedScope: true } : {}),
     },
+  );
+}
+
+export async function updateTeacherLessonPlanDraft(lessonPlanId: string, rawInput: unknown) {
+  const partialSchema = createLessonPlanSchema.partial();
+  const input = partialSchema.parse(rawInput);
+  return runLmsTransaction(
+    ["school.lms.lesson_plans.manage"],
+    async (tx, scope) => {
+      if (!scope.employeeId) {
+        throw new LmsServiceError("Teacher employee profile required.", 403, "TEACHER_REQUIRED");
+      }
+      const existing = await tx.teacherLessonPlan.findFirst({
+        where: { id: lessonPlanId, schoolId: scope.schoolId, employeeId: scope.employeeId },
+      });
+      if (!existing) throw new LmsServiceError("Lesson plan not found.", 404, "NOT_FOUND");
+      if (existing.status !== "DRAFT" && existing.status !== "CHANGES_REQUESTED") {
+        throw new LmsServiceError(
+          `Only draft or changes-requested lesson plans can be edited (current: ${existing.status}).`,
+          409,
+          "LESSON_PLAN_LOCKED",
+        );
+      }
+      await assertLmsBranchAuthorized(scope, existing.branchId);
+      await requireUnlockedLmsSession(tx, scope.schoolId, existing.academicSessionId);
+
+      const nextTitle =
+        input.chapterTitle && input.topicTitle
+          ? `${sanitizeLmsRichText(input.chapterTitle)} — ${sanitizeLmsRichText(input.topicTitle)}`.slice(0, 180)
+          : input.topicTitle
+            ? sanitizeLmsRichText(input.topicTitle).slice(0, 180)
+            : existing.title;
+
+      const updated = await tx.teacherLessonPlan.update({
+        where: { id_schoolId: { id: existing.id, schoolId: scope.schoolId } },
+        data: {
+          ...(input.plannedDateIso ? { plannedDate: new Date(input.plannedDateIso) } : {}),
+          title: nextTitle,
+          ...(input.objectives
+            ? { objectives: input.objectives.map((o) => sanitizeLmsRichText(o)).join("\n") }
+            : {}),
+          ...(input.teachingMethod
+            ? { teachingMethod: sanitizeLmsRichText(input.teachingMethod).slice(0, 160) }
+            : {}),
+          ...(input.assessmentStrategy !== undefined
+            ? {
+                assessmentNotes: input.assessmentStrategy
+                  ? sanitizeLmsRichText(input.assessmentStrategy).slice(0, 400)
+                  : null,
+              }
+            : {}),
+          ...(input.status === "SUBMITTED" ? { status: "SUBMITTED" } : {}),
+        },
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          academicClass: { select: { id: true, name: true } },
+          classSection: { select: { id: true, name: true } },
+          activities: { orderBy: { displayOrder: "asc" } },
+        },
+      });
+      if (input.activities) {
+        await tx.lessonPlanActivity.deleteMany({
+          where: { schoolId: scope.schoolId, lessonPlanId: existing.id },
+        });
+        if (input.activities.length > 0) {
+          await tx.lessonPlanActivity.createMany({
+            data: input.activities.map((activity, index) => ({
+              schoolId: scope.schoolId,
+              lessonPlanId: existing.id,
+              title: sanitizeLmsRichText(activity).slice(0, 180),
+              durationMins: 15,
+              displayOrder: index + 1,
+            })),
+          });
+        }
+      }
+      await recordLmsAudit(tx, scope, {
+        action: "lms.lesson_plan.updated",
+        entityType: "TeacherLessonPlan",
+        entityId: updated.id,
+      });
+      await invalidateLmsCaches(scope.schoolId);
+      return tx.teacherLessonPlan.findFirstOrThrow({
+        where: { id: updated.id, schoolId: scope.schoolId },
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          academicClass: { select: { id: true, name: true } },
+          classSection: { select: { id: true, name: true } },
+          activities: { orderBy: { displayOrder: "asc" } },
+        },
+      });
+    },
+    { allowTeacherAssignedScope: true, forceTeacherAssignedScope: true },
   );
 }
 
@@ -1530,22 +2055,22 @@ async function createOrTransitionLessonPlanForAccess(
     );
   }
 
-  const input = createLessonPlanSchema.parse(rawInput);
-  if (
-    teacherOnly &&
-    (!input.requiresApproval ||
-      (input.status !== "DRAFT" && input.status !== "SUBMITTED") ||
-      !input.academicClassId)
-  ) {
-    throw new LmsServiceError(
-      "Teacher lesson plans must be saved as drafts or submitted for review with an assigned class.",
-      400,
-      "INVALID_LESSON_PLAN",
-    );
-  }
   return runLmsTransaction(
     ["school.lms.lesson_plans.manage"],
     async (tx, scope) => {
+      const input = createLessonPlanSchema.parse(rawInput);
+      if (
+        teacherOnly &&
+        (!input.requiresApproval ||
+          (input.status !== "DRAFT" && input.status !== "SUBMITTED") ||
+          !input.academicClassId)
+      ) {
+        throw new LmsServiceError(
+          "Teacher lesson plans must be saved as drafts or submitted for review with an assigned class.",
+          400,
+          "INVALID_LESSON_PLAN",
+        );
+      }
       let branchId: string | null = scope.activeBranchId ?? scope.authorizedBranchIds[0] ?? null;
       if (!branchId && input.academicClassId) {
         const clsBranch = await tx.academicClass.findFirst({

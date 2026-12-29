@@ -1,5 +1,24 @@
-import { DriverLocationController } from "@/features/driver/DriverLocationSharing";
 import React, { useEffect, useState } from "react";
+import { requireOptionalNativeModule } from "expo-modules-core";
+
+const hasDriverNativeLocation = (() => {
+  try {
+    return Boolean(
+      requireOptionalNativeModule("ExpoLocation") &&
+        requireOptionalNativeModule("ExpoTaskManager"),
+    );
+  } catch {
+    return false;
+  }
+})();
+
+const LazyDriverLocationController = hasDriverNativeLocation
+  ? React.lazy(() =>
+      import("@/features/driver/DriverLocationSharing").then((m) => ({
+        default: m.DriverLocationController,
+      })),
+    )
+  : null;
 import { AppState, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import * as Linking from "expo-linking";
@@ -250,7 +269,11 @@ export default function RootLayout() {
           userLanguage={userLanguage}
           schoolDefaultLanguage={bootstrap?.school.defaultLanguage}
         >
-          <DriverLocationController />
+          {LazyDriverLocationController ? (
+            <React.Suspense fallback={null}>
+              <LazyDriverLocationController />
+            </React.Suspense>
+          ) : null}
           <RootShell />
         </AppLocalizationProvider>
       </AppThemeProvider>

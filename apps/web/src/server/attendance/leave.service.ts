@@ -1043,6 +1043,7 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
             const enr = await tx.studentEnrollment.findFirst({
               where: {
                 schoolId: scope.schoolId,
+                branchId: app.branchId,
                 studentId: app.studentId,
                 status: "ACTIVE",
                 ...(app.academicSessionId ? { academicSessionId: app.academicSessionId } : {}),
@@ -1054,6 +1055,7 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
                   tx.classSection.findFirst({
                     where: {
                       schoolId: scope.schoolId,
+                      branchId: app.branchId,
                       academicSessionId: enr.academicSessionId,
                       OR: [
                         { classTeacherEmployeeId: scope.employeeId },
@@ -1071,6 +1073,7 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
                       academicSessionId: enr.academicSessionId,
                       isActive: true,
                       section: {
+                        branchId: app.branchId,
                         academicClass: { OR: [{ name: enr.className }, { code: enr.className }] },
                         ...(enr.sectionName ? { OR: [{ name: enr.sectionName }, { code: enr.sectionName }] } : {}),
                       },
@@ -1149,6 +1152,21 @@ export async function decideLeaveApplication(applicationId: string, rawInput: un
         date: string;
       }> = [];
       let reconciliationCorrectionsCreated = 0;
+
+      if (input.action === "REJECT" || input.action === "REQUEST_CHANGES") {
+        const currentStepRow = app.approvals.find((s) => s.stepOrder === app.currentStep);
+        if (currentStepRow) {
+          await tx.leaveApprovalStep.update({
+            where: { id: currentStepRow.id },
+            data: {
+              decision: input.action === "REJECT" ? "REJECTED" : "CHANGES_REQUESTED",
+              actedByUserId: scope.actorId,
+              comments: input.comments?.trim() || null,
+              actedAt: new Date(),
+            },
+          });
+        }
+      }
 
       if (input.action === "APPROVE") {
         const currentStepRow = app.approvals.find((s) => s.stepOrder === app.currentStep);

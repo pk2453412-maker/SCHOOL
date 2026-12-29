@@ -7,12 +7,20 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    const sp = request.nextUrl.searchParams;
+    const rawPage = sp.get("page");
+    const rawPageSize = sp.get("pageSize");
     return successResponse(
       await getTeacherAttendanceHistory({
-        academicClassId: request.nextUrl.searchParams.get("classId"),
-        sectionId: request.nextUrl.searchParams.get("sectionId"),
-        fromDate: request.nextUrl.searchParams.get("from"),
-        toDate: request.nextUrl.searchParams.get("to"),
+        academicClassId: sp.get("classId"),
+        sectionId: sp.get("sectionId"),
+        academicSessionId: sp.get("academicSessionId"),
+        branchId: sp.get("branchId"),
+        submissionState: sp.get("status"),
+        fromDate: sp.get("from"),
+        toDate: sp.get("to"),
+        page: rawPage ? Number(rawPage) : undefined,
+        pageSize: rawPageSize ? Number(rawPageSize) : undefined,
       }),
     );
   } catch (error) {

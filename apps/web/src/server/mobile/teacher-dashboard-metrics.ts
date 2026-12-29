@@ -1,3 +1,5 @@
+import { selectTeacherPeriodsAtMinute } from "@arclivo/portal-core";
+
 export interface TeacherDashboardPeriodClock {
   startMinute: number;
   endMinute: number;
@@ -7,10 +9,7 @@ export function selectTeacherCurrentAndNextPeriod<Period extends TeacherDashboar
   periods: readonly Period[],
   currentMinute: number,
 ): { currentPeriod: Period | null; nextPeriod: Period | null } {
-  const ordered = [...periods].sort((left, right) => left.startMinute - right.startMinute);
-  const currentPeriod =
-    ordered.find((period) => period.startMinute <= currentMinute && period.endMinute > currentMinute) ?? null;
-  const nextPeriod = ordered.find((period) => period.startMinute > currentMinute) ?? null;
+  const { currentPeriod, nextPeriod } = selectTeacherPeriodsAtMinute(periods, currentMinute);
   return { currentPeriod, nextPeriod };
 }
 

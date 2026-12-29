@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_TEACHER_NAV_GROUPS,
+  DEFAULT_TEACHER_ACCESS,
   TEACHER_HINDI_LABELS,
   getTeacherGreetingKey,
   isTeacherNavItemActive,
   isTeacherOnlyActor,
+  resolveTeacherNavigationGroups,
   resolveTeacherPageTitle,
+  type TeacherShellContext,
 } from "./teacher-portal-config";
+import { buildTeacherClassDetailHref, selectAuthorizedTeacherClass } from "@arclivo/portal-core";
 import { mapTeacherTaskRouteToWeb } from "./TeacherClientApi";
 import { isLibrarianOnlyActor } from "../librarian-portal/librarian-portal-config";
 import { isParentOnlyActor } from "../parent-portal/parent-portal-config";
@@ -93,12 +97,80 @@ describe("Teacher Portal V1 configuration & isolation", () => {
 
   it("maps mobile task routes and greeting keys cleanly", () => {
     expect(mapTeacherTaskRouteToWeb("/(teacher)/attendance")).toBe("/portal/teacher/attendance");
-    expect(mapTeacherTaskRouteToWeb("/(teacher)/submission-review")).toBe("/portal/teacher/homework");
+    expect(mapTeacherTaskRouteToWeb("/(teacher)/submission-review")).toBe(
+      "/portal/teacher/homework?tab=submissions",
+    );
+    expect(mapTeacherTaskRouteToWeb("/(teacher)/submission-review?assignmentId=asg-42")).toBe(
+      "/portal/teacher/homework?tab=submissions&assignmentId=asg-42",
+    );
     expect(mapTeacherTaskRouteToWeb("/(teacher)/marks")).toBe("/portal/teacher/marks");
     expect(mapTeacherTaskRouteToWeb("/(teacher)/meetings")).toBe("/portal/teacher/meetings");
 
     expect(getTeacherGreetingKey(8)).toBe("Good morning");
     expect(getTeacherGreetingKey(14)).toBe("Good afternoon");
     expect(getTeacherGreetingKey(19)).toBe("Good evening");
+  });
+
+  it("hides Class Teacher Workspace and Parent Meetings when unauthorized", () => {
+    const baseCtx: TeacherShellContext = {
+      schoolId: "sch-1",
+      userId: "u-1",
+      employeeId: "emp-1",
+      teacherName: "Kavita Rao",
+      employeeCode: "T01",
+      designation: "Teacher",
+      branchId: "br-1",
+      branchName: "Main",
+      academicSessionId: "as-1",
+      academicSessionName: "2026-2027",
+      isArchivedSession: false,
+      isClassTeacher: false,
+      classTeacherSummary: null,
+      hasTeachingAssignment: true,
+      access: {
+        ...DEFAULT_TEACHER_ACCESS,
+        meetings: false,
+        marks: false,
+        lessons: false,
+      },
+    };
+
+    const subjectKeys = resolveTeacherNavigationGroups(baseCtx)
+      .flatMap((g) => g.items)
+      .map((i) => i.key);
+    expect(subjectKeys).not.toContain("classTeacher");
+    expect(subjectKeys).not.toContain("meetings");
+    expect(subjectKeys).not.toContain("marks");
+    expect(subjectKeys).not.toContain("lessonPlans");
+    expect(subjectKeys).toContain("dashboard");
+    expect(subjectKeys).toContain("attendance");
+
+    const ctCtx: TeacherShellContext = {
+      ...baseCtx,
+      isClassTeacher: true,
+      classTeacherSummary: "Grade 8 A",
+      access: { ...DEFAULT_TEACHER_ACCESS, meetings: true },
+    };
+    const classTeacherKeys = resolveTeacherNavigationGroups(ctCtx)
+      .flatMap((g) => g.items)
+      .map((i) => i.key);
+    expect(classTeacherKeys).toContain("classTeacher");
+    expect(classTeacherKeys).toContain("meetings");
+    expect(TEACHER_HINDI_LABELS["No teaching assignment"]).toBeTruthy();
+    expect(TEACHER_HINDI_LABELS["Timetable temporarily unavailable"]).toBeTruthy();
+  });
+
+  it("preserves exact sectionId in Phase 2 class navigation without classes[0] fallback", () => {
+    expect(buildTeacherClassDetailHref("cls-8", "sec-b")).toBe(
+      "/portal/teacher/classes/cls-8?sectionId=sec-b",
+    );
+    const items = [
+      { academicClassId: "cls-8", sectionId: "sec-a", name: "8A" },
+      { academicClassId: "cls-8", sectionId: "sec-b", name: "8B" },
+    ];
+    expect(selectAuthorizedTeacherClass(items, "cls-8", "sec-b").match?.name).toBe("8B");
+    expect(selectAuthorizedTeacherClass(items, "cls-8").match).toBeNull();
+    expect(selectAuthorizedTeacherClass(items, "cls-8").ambiguousSections).toHaveLength(2);
+    expect(resolveTeacherPageTitle("/portal/calendar")).toBe("Calendar");
   });
 });

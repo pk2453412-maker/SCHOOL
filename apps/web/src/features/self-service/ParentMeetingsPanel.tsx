@@ -44,7 +44,7 @@ export function SelectedChildMeetings() {
 export function ParentMeetingsPanel({
   childId,
   zone = "Asia/Kolkata",
-}: { childId?: string; zone?: string } = {}) {
+}: { childId?: string; zone?: string }) {
   const { t, locale } = usePortalLocale();
   const [overview, setOverview] = useState<MeetingOverview>({
     children: [],

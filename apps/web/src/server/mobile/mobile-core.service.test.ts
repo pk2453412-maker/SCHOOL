@@ -45,6 +45,7 @@ vi.mock("@arclivo/database/tenant", () => ({
 import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
 import {
   getPublicMobileConfig,
+  registerMobileDeviceContext,
   MobileServiceError,
   verifyMobileScannedCode,
 } from "./mobile-core.service";
@@ -52,6 +53,25 @@ import {
 describe("mobile backend service security & configuration boundaries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("confirms the login device without a tenant write to auth_devices", async () => {
+    const deviceKeyId = "teacher-device-regression";
+    const session = { deviceId: "device-1", deviceKeyId, deviceType: "ANDROID" };
+    const verified = {
+      actor: { schoolId: "school-1", membershipId: "member-1", userId: "teacher-1" },
+      session, rawSessionToken: null, authMode: "BEARER",
+    } as NonNullable<Awaited<ReturnType<typeof getVerifiedSchoolActorWithSession>>>;
+    vi.mocked(getVerifiedSchoolActorWithSession).mockResolvedValue(verified);
+    const input = { deviceKeyId, platform: "ANDROID" };
+    await expect(registerMobileDeviceContext(input)).resolves.toMatchObject({
+      deviceId: "device-1", ...input,
+    });
+    for (const other of [{ deviceKeyId: "different-device-key" }, { platform: "IOS" }]) {
+      await expect(registerMobileDeviceContext({ ...input, ...other })).rejects.toMatchObject({
+        status: 403, code: "DEVICE_MISMATCH",
+      });
+    }
   });
 
   it("returns safe public mobile configuration without exposing secrets", async () => {

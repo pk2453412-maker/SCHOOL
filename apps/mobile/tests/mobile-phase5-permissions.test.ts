@@ -31,12 +31,25 @@ function mockBootstrap(role: "PARENT" | "TEACHER", isClassTeacher = false): Mobi
 }
 
 describe("Phase 5 permissions, deep links, and privacy safeguards", () => {
+  it("requires a teacher profile and attendance permission for the attendance tab", () => {
+    const teacher = mockBootstrap("TEACHER");
+    expect(resolveMobileCapabilities(teacher, "TEACHER").canMarkTeacherAttendance).toBe(false);
+    for (const grant of ["attendance.view", "attendance.mark", "attendance.submit"]) {
+      const allowed = { ...teacher, effectiveSchoolPermissions: [grant] };
+      expect(resolveMobileCapabilities(allowed, "TEACHER").canMarkTeacherAttendance).toBe(true);
+    }
+  });
+
   it("grants Class Teacher flag only when employee record marks class teacher", () => {
     const subCaps = resolveMobileCapabilities(mockBootstrap("TEACHER", false), "TEACHER");
     const ctCaps = resolveMobileCapabilities(mockBootstrap("TEACHER", true), "TEACHER");
     expect(subCaps.isClassTeacherProfile).toBe(false);
+    expect(subCaps.canManageTeacherMeetings).toBe(false);
     expect(ctCaps.isClassTeacherProfile).toBe(true);
     expect(subCaps.canViewAdminApprovals).toBe(false);
+    const revoker = mockBootstrap("TEACHER", false);
+    (revoker as unknown as { workspaces: { roleKeys?: string[] } }).workspaces.roleKeys = ["CLASS_TEACHER"];
+    expect(resolveMobileCapabilities(revoker, "TEACHER").isClassTeacherProfile).toBe(false);
   });
 
   it("never grants Teacher/Admin capabilities to Parent role", () => {

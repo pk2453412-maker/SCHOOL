@@ -16,6 +16,7 @@ import {
   useAppTheme,
 } from "@/design-system";
 import { useTeacherTasks } from "@/features/teacher/teacher-queries";
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
 import { useAppLocale } from "@/localization/i18n";
 
 export default function TeacherTasksCenterScreen() {
@@ -24,6 +25,7 @@ export default function TeacherTasksCenterScreen() {
   const { t } = useAppLocale();
   const [category, setCategory] = useState("ALL");
 
+  const { canCreateTeacherHomework, canManageTeacherHomework, canGradeTeacherSubmissions } = useMobileCapabilities();
   const tasksQ = useTeacherTasks();
   const tasks = useMemo(() => {
     const raw = tasksQ.data?.tasks ?? [];
@@ -38,26 +40,26 @@ export default function TeacherTasksCenterScreen() {
       header={
         <AppHeader
           title={t("Tasks")}
-          subtitle={`${tasksQ.data?.totalCount ?? 0} ${t("pending items")}`}
+          subtitle={tasksQ.data ? `${tasks.length} ${t(tasks.length === 1 ? "pending item" : "pending items")}` : undefined}
         />
       }
     >
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        <View style={{ flex: 1 }}>
+      {(canManageTeacherHomework || canGradeTeacherSubmissions) && <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        {canCreateTeacherHomework && <View style={{ flex: 1 }}>
           <PrimaryButton
             label={t("Create Homework")}
             compact
             onPress={() => router.push("/(teacher)/homework-create")}
           />
-        </View>
+        </View>}
         <View style={{ flex: 1 }}>
           <PrimaryButton
-            label={t("Manage Homework")}
+            label={t(canManageTeacherHomework ? "Manage Homework" : "Review Submissions")}
             compact
-            onPress={() => router.push("/(teacher)/homework")}
+            onPress={() => router.push(canManageTeacherHomework ? "/(teacher)/homework" : "/(teacher)/submission-review")}
           />
         </View>
-      </View>
+      </View>}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
         {[

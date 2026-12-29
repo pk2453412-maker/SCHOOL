@@ -3,14 +3,36 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BookOpen, ChevronRight, Search, Users } from "lucide-react";
-import { ALL_TEACHER_NAV_GROUPS } from "../teacher-portal-config";
-import { teacherWebApi, type TeacherStudentsResponse } from "../TeacherClientApi";
+import { portalApi } from "@arclivo/api-client";
+import {
+  resolveTeacherNavigationGroups,
+  type TeacherShellContext,
+} from "../teacher-portal-config";
 import { TeacherPageHeader, TeacherSection, useTeacherT } from "../TeacherPrimitives";
 
-export function TeacherSearchView() {
+interface TeacherSearchApiResult {
+  groups: Array<{
+    category: string;
+    label: string;
+    items: Array<{
+      id: string;
+      category: string;
+      title: string;
+      subtitle: string;
+      href: string;
+      badge?: string;
+    }>;
+  }>;
+}
+
+export function TeacherSearchView({
+  teacherContext = null,
+}: {
+  teacherContext?: TeacherShellContext | null;
+}) {
   const { t } = useTeacherT();
   const [query, setQuery] = useState("");
-  const [students, setStudents] = useState<TeacherStudentsResponse["students"]>([]);
+  const [remoteGroups, setRemoteGroups] = useState<TeacherSearchApiResult["groups"]>([]);
   const [searching, setSearching] = useState(false);
 
   const q = query.trim().toLowerCase();
@@ -19,17 +41,27 @@ export function TeacherSearchView() {
     const controller = new AbortController();
     if (q.length < 2) {
       void Promise.resolve().then(() => {
-        if (!controller.signal.aborted) setStudents([]);
+        if (!controller.signal.aborted) {
+          setRemoteGroups([]);
+          setSearching(false);
+        }
       });
       return () => controller.abort();
     }
     const timer = window.setTimeout(() => {
       setSearching(true);
-      void teacherWebApi
-        .students({ q }, controller.signal)
-        .then((res) => setStudents(res.students.slice(0, 12)))
+      void portalApi
+        .get<TeacherSearchApiResult>(
+          `/api/v1/school/self-service/teacher/search?q=${encodeURIComponent(query.trim())}&platform=web`,
+          { signal: controller.signal },
+        )
+        .then((res) => {
+          if (!controller.signal.aborted) {
+            setRemoteGroups((res.groups ?? []).filter((g) => g.category !== "navigation"));
+          }
+        })
         .catch(() => {
-          if (!controller.signal.aborted) setStudents([]);
+          if (!controller.signal.aborted) setRemoteGroups([]);
         })
         .finally(() => {
           if (!controller.signal.aborted) setSearching(false);
@@ -39,11 +71,13 @@ export function TeacherSearchView() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [q]);
+  }, [q, query]);
 
-  const navMatches = ALL_TEACHER_NAV_GROUPS.flatMap((g) => g.items).filter(
-    (item) => !q || item.label.toLowerCase().includes(q) || t(item.label).toLowerCase().includes(q),
-  );
+  const navMatches = resolveTeacherNavigationGroups(teacherContext)
+    .flatMap((g) => g.items)
+    .filter(
+      (item) => !q || item.label.toLowerCase().includes(q) || t(item.label).toLowerCase().includes(q),
+    );
 
   return (
     <div className="space-y-6">
@@ -66,35 +100,40 @@ export function TeacherSearchView() {
       </div>
 
       {q.length >= 2 ? (
-        <TeacherSection title={t("My Students")}>
-          {searching ? (
-            <p className="text-xs text-muted-foreground">{t("Loading...")}</p>
-          ) : students.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No matching assigned students found.</p>
-          ) : (
-            <div data-slot="surface" className="divide-y divide-border overflow-hidden rounded-[10px] border border-border bg-card">
-              {students.map((st) => (
-                <Link
-                  key={st.id}
-                  href={`/portal/teacher/students/${st.id}`}
-                  className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-muted/40"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Users className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{st.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {st.className}
-                        {st.sectionName ? ` · ${st.sectionName}` : ""} · {st.admissionNumber}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          )}
-        </TeacherSection>
+        searching ? (
+          <p className="text-xs text-muted-foreground">{t("Loading...")}</p>
+        ) : remoteGroups.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No matching assigned students, classes, or records found.</p>
+        ) : (
+          <div className="space-y-5">
+            {remoteGroups.map((group) => (
+              <TeacherSection key={group.category} title={t(group.label)}>
+                <div data-slot="surface" className="divide-y divide-border overflow-hidden rounded-[10px] border border-border bg-card">
+                  {group.items.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-muted/40"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {group.category === "students" ? (
+                          <Users className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                        ) : (
+                          <BookOpen className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                          <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
+                        </div>
+                      </div>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </TeacherSection>
+            ))}
+          </div>
+        )
       ) : null}
 
       <TeacherSection title="Teaching Tools & Pages">

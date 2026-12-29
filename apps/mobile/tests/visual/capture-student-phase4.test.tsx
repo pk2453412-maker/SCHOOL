@@ -900,6 +900,8 @@ function seedPhase4StudentQueries(
   };
 
   const attendance: StudentAttendanceResponse = {
+    availableSessions:profile.availableSessions,
+    firstMonth:"2026-04", lastMonth:"2027-03",
     academicSessionId: "as-2026",
     isArchivedSession: false,
     yearMonth: "2026-12",
@@ -911,6 +913,7 @@ function seedPhase4StudentQueries(
     overall: {
       percentage: 94.6,
       recordedDays: 112,
+      excusedDays: 0,
       presentDays: 106,
       absentDays: 3,
       leaveDays: 2,
@@ -920,21 +923,22 @@ function seedPhase4StudentQueries(
     },
     monthly: {
       percentage: 93.3,
-      calendarDays: Array.from({ length: 18 }, (_, i) => {
+      calendarDays: Array.from({ length: 31 }, (_, i) => {
         const day = String(i + 1).padStart(2, "0");
         const date = `2026-12-${day}`;
         const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
-        const status = wd === 0 ? "WEEKEND" : i === 9 ? "ABSENT" : i === 13 ? "LEAVE" : "PRESENT";
+        const status = wd === 0 ? "WEEKEND" : i>=18?"UPCOMING": i === 9 ? "ABSENT" : i === 13 ? "APPROVED_LEAVE" : "PRESENT";
         return {
           date,
           weekday: wd,
           status,
-          recordId: wd === 0 ? null : `att-${day}`,
+          recordId: wd === 0||i>=18 ? null : `att-${day}`,
           isLate: i === 6,
           lateMinutes: i === 6 ? 8 : 0,
           remarks: i === 9 ? "Medical rest" : null,
           holidayTitle: null,
-          canRequestCorrection: status === "ABSENT",
+          correctionPending:i===9,
+          canRequestCorrection: status === "PRESENT" && i>=11,
         };
       }),
     },
@@ -948,7 +952,7 @@ function seedPhase4StudentQueries(
         id: "cor-1",
         attendanceDate: "2026-12-10",
         previousStatus: "ABSENT",
-        requestedStatus: "EXCUSED_LEAVE",
+        requestedStatus: "EXCUSED_ABSENCE",
         reason: "Medical clinic certificate submitted",
         status: "PENDING",
         reviewNotes: null,
@@ -1279,6 +1283,7 @@ describe(`capture student phase4 snapshots (${STAGE})`, () => {
       { file: "05b-student-lesson-detail-light-en.html", scheme: "light", lang: "en", params: { id: "les-1" }, render: () => <StudentLessonDetailScreen /> },
       { file: "06-student-materials-light-en.html", scheme: "light", lang: "en", render: () => <StudentMaterialsScreen /> },
       { file: "07-student-attendance-light-en.html", scheme: "light", lang: "en", render: () => <StudentAttendanceScreen /> },
+      { file: "07-student-attendance-light-hi.html", scheme: "light", lang: "hi", render: () => <StudentAttendanceScreen /> },
       { file: "07-student-attendance-dark-en.html", scheme: "dark", lang: "en", render: () => <StudentAttendanceScreen /> },
       { file: "08-student-examinations-light-en.html", scheme: "light", lang: "en", render: () => <StudentExaminationsScreen /> },
       { file: "08b-student-examination-detail-light-en.html", scheme: "light", lang: "en", params: { id: "exam-ut3" }, render: () => <StudentExaminationDetailScreen /> },
@@ -1294,6 +1299,8 @@ describe(`capture student phase4 snapshots (${STAGE})`, () => {
       { file: "14-student-notices-light-en.html", scheme: "light", lang: "en", render: () => <StudentNoticesScreen /> },
       { file: "15-student-teachers-light-en.html", scheme: "light", lang: "en", render: () => <StudentTeachersScreen /> },
       { file: "16-student-search-light-en.html", scheme: "light", lang: "en", render: () => <StudentSearchScreen /> },
+      { file: "17-student-details-light-en.html", scheme: "light", lang: "en", params: {tab:"profile"}, render: () => <StudentProfileScreen /> },
+      { file: "17-student-settings-dark-hi.html", scheme: "dark", lang: "hi", params: {tab:"settings"}, render: () => <StudentProfileScreen /> },
       { file: "17-student-profile-light-en.html", scheme: "light", lang: "en", render: () => <StudentProfileScreen /> },
       { file: "17-student-profile-dark-en.html", scheme: "dark", lang: "en", render: () => <StudentProfileScreen /> },
       { file: "17-student-profile-light-hi.html", scheme: "light", lang: "hi", render: () => <StudentProfileScreen /> },
@@ -1305,6 +1312,26 @@ describe(`capture student phase4 snapshots (${STAGE})`, () => {
         scheduleState: c.scheduleState,
         unavailableSections: c.unavailableSections,
       });
+      if (c.file.startsWith("17-student-")) {
+        expect(html).toContain("Aarav Sharma");
+        expect(html).toContain(c.lang === "hi" ? "डिजिटल पहचान पत्र" : "Digital ID");
+        if (c.params?.tab === "profile") {
+          expect(html).toContain("Request correction");
+          expect(html).toContain("2025-2026 · Archived");
+          expect(html).toContain("Linked guardians");
+        } else if (c.params?.tab === "settings") {
+          expect(html).toContain("साइन आउट करें");
+        } else {
+          expect(html).toContain(c.lang === "hi" ? "प्रमाणपत्र" : "Certificates");
+          expect(html).not.toContain("Request correction");
+        }
+      }
+      if (c.file.startsWith("07-student-attendance")) {
+        expect(html).toContain("94.6%");
+        expect(html).toContain("93.3%");
+        expect(html).toContain(c.lang==="hi"?"मासिक उपस्थिति":"Monthly attendance");
+        expect(html).toContain(c.lang==="hi"?"2026-12-07, विलंब":"2026-12-07, Late");
+      }
       if (c.file.startsWith("09-student-results")) {
         expect(html).toContain("Unit Test 2");
         expect(html).toContain("92%");

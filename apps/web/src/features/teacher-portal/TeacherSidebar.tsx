@@ -99,6 +99,13 @@ export function TeacherSidebar({
 }) {
   const { t } = useTeacherT();
   const [closedGroups, setClosedGroups] = useState<Set<string>>(() => new Set());
+  const [logoError, setLogoError] = useState(false);
+  const initials = schoolName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "AC";
 
   const toggleGroup = (key: string) => {
     setClosedGroups((prev) => {
@@ -131,27 +138,36 @@ export function TeacherSidebar({
             <Link
               href="/portal/teacher"
               onClick={onNavigate}
-              className="flex min-w-0 items-center gap-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              title={schoolName}
+              className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              {schoolLogoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={schoolLogoUrl}
-                  alt={schoolName}
-                  className="size-8 shrink-0 rounded-md border border-border object-cover"
-                />
-              ) : (
-                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                  <GraduationCap className="size-4" aria-hidden="true" />
-                </span>
-              )}
+              <div
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md text-xs font-semibold text-[var(--accent-foreground)]"
+              >
+                {schoolLogoUrl && !logoError ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={schoolLogoUrl}
+                    alt=""
+                    onError={() => setLogoError(true)}
+                    className="size-full object-contain"
+                  />
+                ) : (
+                  <span className="inline-flex size-9 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-[var(--accent-foreground)]">
+                    {initials}
+                  </span>
+                )}
+              </div>
               <div className="min-w-0">
-                <p className="truncate text-xs leading-tight font-semibold text-foreground">
-                  {t("Teacher Workspace")}
+                <p className="line-clamp-2 text-base leading-tight font-bold text-foreground">
+                  {schoolName}
                 </p>
-                <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                  {branchName ?? schoolName}
-                </p>
+                {branchName ? (
+                  <p className="truncate text-[11px] leading-tight text-muted-foreground">
+                    {branchName}
+                  </p>
+                ) : null}
               </div>
             </Link>
             <button
@@ -168,8 +184,8 @@ export function TeacherSidebar({
       </div>
 
       {/* Navigation groups */}
-      <nav aria-label="Teacher workspace navigation" className="flex-1 overflow-y-auto px-2.5 py-3">
-        <div className="space-y-4">
+      <nav aria-label={t("Teacher Workspace")} className="flex-1 overflow-y-auto px-2.5 py-4">
+        <div className="space-y-5">
           {groups.map((group) => {
             const isClosed = !collapsed && closedGroups.has(group.key);
             return (
@@ -179,7 +195,7 @@ export function TeacherSidebar({
                     type="button"
                     onClick={() => toggleGroup(group.key)}
                     aria-expanded={!isClosed}
-                    className="flex w-full items-center justify-between px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex w-full items-center justify-between rounded px-2.5 py-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <span className="truncate">{t(group.label)}</span>
                     <ChevronDown
@@ -188,7 +204,7 @@ export function TeacherSidebar({
                     />
                   </button>
                 ) : (
-                  <div className="mx-2 my-1 border-t border-border/60" aria-hidden="true" />
+                  <div className="mx-2 my-1 border-t border-border/60 first:hidden" aria-hidden="true" />
                 )}
 
                 {!isClosed ? (
@@ -206,12 +222,12 @@ export function TeacherSidebar({
                             onClick={onNavigate}
                             title={collapsed ? t(item.label) : undefined}
                             aria-current={active ? "page" : undefined}
-                            className={`flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                            className={`flex min-h-10 items-center gap-3 rounded-md px-2.5 text-[14px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                               collapsed ? "justify-center px-0" : ""
                             } ${
                               active
-                                ? "bg-[var(--accent)] text-[var(--primary)]"
-                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                ? "bg-[var(--accent)] font-semibold text-[var(--accent-foreground)]"
+                                : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                             }`}
                           >
                             <Icon className="size-4 shrink-0" aria-hidden="true" />

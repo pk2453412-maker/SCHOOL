@@ -9,6 +9,8 @@ export type ErpOutboxEventType =
   | "exam.result.published"
   | "lms.homework.published"
   | "lms.assignment.published"
+  | "lms.feedback.published"
+  | "lms.quiz.published"
   | "transport.student.boarded"
   | "transport.student.dropped"
   | "library.loan.overdue"
@@ -51,7 +53,9 @@ export function assertErpEventSafeToNotify(input: ErpTriggerSafetyCheck): void {
   }
   if (
     (input.eventType === "lms.homework.published" ||
-      input.eventType === "lms.assignment.published") &&
+      input.eventType === "lms.assignment.published" ||
+      input.eventType === "lms.feedback.published" ||
+      input.eventType === "lms.quiz.published") &&
     input.isAssignmentPublished === false
   ) {
     throw new Error(

@@ -7,8 +7,10 @@ export const dynamic = "force-dynamic";
 
 export default async function TeacherClassDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ sectionId?: string | string[] }>;
 }) {
   const workspace = await resolveSchoolWorkspaceContext();
   if (workspace.status !== "READY") return <AccessDeniedState />;
@@ -16,5 +18,23 @@ export default async function TeacherClassDetailPage({
     return <AccessDeniedState />;
   }
   const { id } = await params;
-  return <TeacherClassesView classId={decodeURIComponent(id)} />;
+  const sp = await searchParams;
+  const sectionId = Array.isArray(sp.sectionId) ? sp.sectionId[0] : sp.sectionId;
+  const decodedId = decodeURIComponent(id);
+  const contextKey = [
+    workspace.context.schoolId,
+    workspace.context.branchScopeMode,
+    workspace.context.branchId ?? "",
+    workspace.context.academicSessionId ?? "",
+    workspace.user.id,
+    decodedId,
+    sectionId ?? "",
+  ].join(":");
+  return (
+    <TeacherClassesView
+      key={contextKey}
+      classId={decodedId}
+      sectionId={sectionId ?? null}
+    />
+  );
 }

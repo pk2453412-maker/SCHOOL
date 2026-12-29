@@ -16,5 +16,14 @@ export default async function TeacherStudentProfilePage({
     return <AccessDeniedState />;
   }
   const { id } = await params;
-  return <TeacherStudentsView studentId={decodeURIComponent(id)} />;
+  const decodedId = decodeURIComponent(id);
+  const contextKey = [
+    workspace.context.schoolId,
+    workspace.context.branchScopeMode,
+    workspace.context.branchId ?? "",
+    workspace.context.academicSessionId ?? "",
+    workspace.user.id,
+    decodedId,
+  ].join(":");
+  return <TeacherStudentsView key={contextKey} studentId={decodedId} />;
 }

@@ -43,7 +43,8 @@ const nextConfig: NextConfig = {
     // packfiles. Next's build worker then cannot serialize the build result on
     // Windows (RangeError: Invalid string length), so use a fresh in-memory
     // compilation and keep the unstable filesystem cache out of production builds.
-    if (!dev) {
+    // Skip large persisted packs on low-memory development machines.
+    if (!dev || process.env.ARCLIVO_DEV_NO_WEBPACK_CACHE === "1") {
       config.cache = false;
     }
 

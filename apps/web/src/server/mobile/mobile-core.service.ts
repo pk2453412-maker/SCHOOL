@@ -5,6 +5,7 @@ import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import { z } from "zod";
 import { getVerifiedSchoolActorWithSession } from "@/server/authorization-context";
+import { AttendanceServiceError } from "@/server/attendance/attendance-auth";
 import { markStudentDailyAttendanceBatch } from "@/server/attendance/attendance-student.service";
 import { submitStudentAssignment } from "@/server/lms/lms-assignments-quizzes.service";
 import {
@@ -94,8 +95,8 @@ const syncOperationSchema = z.discriminatedUnion("operationType", [
       localOperationId: z.string().trim().min(4).max(120),
       idempotencyKey: z.string().trim().min(8).max(120),
       operationType: z.literal("TEACHER_ATTENDANCE_DRAFT"),
-      resourceId: z.string().uuid(),
-      expectedVersion: z.number().int().min(0).max(100_000),
+      resourceId: z.string().trim().min(1).max(160),
+      expectedVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
       clientCreatedAt: z.string().datetime(),
       payload: z
         .object({
@@ -104,6 +105,7 @@ const syncOperationSchema = z.discriminatedUnion("operationType", [
           academicClassId: z.string().uuid(),
           sectionId: z.string().uuid().nullable().optional(),
           attendanceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          expectedRevisionToken: z.string().trim().min(1).max(64).optional(),
           records: z
             .array(
               z
@@ -120,12 +122,13 @@ const syncOperationSchema = z.discriminatedUnion("operationType", [
                     "EXCUSED_ABSENCE",
                     "NOT_REQUIRED",
                   ]),
-                  remarks: z.string().trim().max(300).optional(),
+                  lateMinutes: z.number().int().min(0).max(360).default(0),
+                  remarks: z.string().trim().max(400).optional(),
                 })
                 .strict(),
             )
             .min(1)
-            .max(200),
+            .max(1500),
         })
         .strict(),
     })
@@ -604,6 +607,8 @@ export async function getAuthenticatedMobileBootstrap() {
           employeeCode: rawEmployee.employee_number,
           designation: rawEmployee.designation ?? null,
           department: null,
+          isTeacher: Boolean(rawEmployee.isTeacher),
+          isClassTeacher: Boolean(rawEmployee.isClassTeacher),
         }
       : null,
     children: (selfService.identities.children ?? []).map((child, index) => ({
@@ -694,62 +699,36 @@ export async function registerMobileDeviceContext(rawInput: unknown) {
   if (!verified) {
     throw new MobileServiceError("Authentication required.", 401, "UNAUTHENTICATED");
   }
-  const now = new Date();
-  return withTenantTransaction(
-    getPrismaClient(),
-    {
-      schoolId: verified.actor.schoolId!,
-      actorId: verified.actor.userId,
-      actorMembershipId: verified.actor.membershipId!,
-    },
-    async (tx) => {
-      const device = await tx.authDevice.upsert({
-        where: { deviceKeyId: input.deviceKeyId },
-        create: {
-          id: randomUUID(),
-          userId: verified.actor.userId,
-          deviceType: input.platform,
-          deviceName: input.deviceName ?? `${input.platform} Device`,
-          deviceKeyId: input.deviceKeyId,
-          lastSeenAt: now,
-        },
-        update: {
-          userId: verified.actor.userId,
-          deviceType: input.platform,
-          deviceName: input.deviceName ?? undefined,
-          lastSeenAt: now,
-        },
-        select: { id: true, deviceKeyId: true, deviceType: true, deviceName: true, lastSeenAt: true },
-      });
-
-      await writeAuditEvent(
-        tx,
-        {
-          schoolId: verified.actor.schoolId!,
-          actorId: verified.actor.userId,
-          actorMembershipId: verified.actor.membershipId!,
-        },
-        {
-          action: "mobile.device.registered",
-          entityType: "AuthDevice",
-          entityId: device.id,
-          metadata: {
-            platform: input.platform,
-            appVersion: input.appVersion ?? "unknown",
-            osVersion: input.osVersion ?? "unknown",
-          },
-        },
-      );
-
-      return {
-        deviceId: device.id,
-        deviceKeyId: device.deviceKeyId,
-        platform: device.deviceType,
-        deviceName: device.deviceName,
-        lastSeenAt: device.lastSeenAt.toISOString(),
-      };
-    },
-  );
+  // Login already registered the device through the auth resolver. The tenant
+  // connection can audit this binding, but cannot own or reassign auth devices.
+  const { deviceId, deviceKeyId, deviceType } = verified.session;
+  if (!deviceId || deviceKeyId !== input.deviceKeyId || deviceType !== input.platform) {
+    throw new MobileServiceError("Device does not match this session.", 403, "DEVICE_MISMATCH");
+  }
+  const scope = {
+    schoolId: verified.actor.schoolId!,
+    actorId: verified.actor.userId,
+    actorMembershipId: verified.actor.membershipId!,
+  };
+  await withTenantTransaction(getPrismaClient(), scope, async (tx) => {
+    await writeAuditEvent(tx, scope, {
+      action: "mobile.device.registered",
+      entityType: "AuthDevice",
+      entityId: deviceId,
+      metadata: {
+        platform: deviceType,
+        appVersion: input.appVersion ?? "unknown",
+        osVersion: input.osVersion ?? "unknown",
+      },
+    });
+  });
+  return {
+    deviceId,
+    deviceKeyId,
+    platform: deviceType,
+    deviceName: input.deviceName ?? `${deviceType} Device`,
+    lastSeenAt: new Date().toISOString(),
+  };
 }
 
 export async function registerMobilePushToken(rawInput: unknown) {
@@ -1103,6 +1082,13 @@ export async function processMobileOfflineSync(rawInput: unknown) {
     }
 
     if (op.operationType === "TEACHER_ATTENDANCE_DRAFT") {
+      const toInt4Version = (val: number | null | undefined): number | null => {
+        if (val === null || val === undefined || !Number.isFinite(val)) return null;
+        if (val > 2_000_000_000) return Math.floor(val / 1000);
+        return Math.max(0, Math.floor(val));
+      };
+      const dbExpectedVersion = toInt4Version(op.expectedVersion) ?? 0;
+
       try {
         const existingSession = await withTenantTransaction(
           getPrismaClient(),
@@ -1112,6 +1098,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
               where: {
                 schoolId,
                 branchId: op.payload.branchId,
+                academicSessionId: op.payload.academicSessionId,
                 academicClassId: op.payload.academicClassId,
                 sectionId: op.payload.sectionId ?? null,
                 attendanceDate: new Date(`${op.payload.attendanceDate}T00:00:00.000Z`),
@@ -1120,12 +1107,50 @@ export async function processMobileOfflineSync(rawInput: unknown) {
               select: { id: true, submissionState: true, updatedAt: true },
             }),
         );
-        if (existingSession && existingSession.submissionState !== "DRAFT") {
+        if (
+          existingSession &&
+          existingSession.submissionState !== "DRAFT" &&
+          existingSession.submissionState !== "REOPENED"
+        ) {
+          const srvMs = existingSession.updatedAt.getTime();
+          await withTenantTransaction(
+            getPrismaClient(),
+            { schoolId, actorId: userId, actorMembershipId: membershipId },
+            async (tx) => {
+              await tx.mobileSyncOperation.upsert({
+                where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+                create: {
+                  id: randomUUID(),
+                  schoolId,
+                  userId,
+                  membershipId,
+                  deviceKeyId: input.deviceKeyId,
+                  localOperationId: op.localOperationId,
+                  idempotencyKey: op.idempotencyKey,
+                  operationType: op.operationType,
+                  resourceType: "student_attendance_session",
+                  resourceId: op.resourceId.slice(0, 120),
+                  expectedVersion: dbExpectedVersion,
+                  serverVersion: toInt4Version(srvMs),
+                  status: "CONFLICT",
+                  errorCode: "ATTENDANCE_ALREADY_SUBMITTED",
+                  errorMessage: `Attendance register is already ${existingSession.submissionState}.`,
+                  clientCreatedAt: new Date(op.clientCreatedAt),
+                },
+                update: {
+                  status: "CONFLICT",
+                  serverVersion: toInt4Version(srvMs),
+                  errorCode: "ATTENDANCE_ALREADY_SUBMITTED",
+                  errorMessage: `Attendance register is already ${existingSession.submissionState}.`,
+                },
+              });
+            },
+          );
           results.push({
             localOperationId: op.localOperationId,
             idempotencyKey: op.idempotencyKey,
             status: "CONFLICT",
-            serverVersion: 1,
+            serverVersion: srvMs,
             code: "ATTENDANCE_ALREADY_SUBMITTED",
             message: `Attendance register is already ${existingSession.submissionState} and cannot be overwritten by an offline draft.`,
             conflictReason: `Attendance register is already ${existingSession.submissionState} and cannot be overwritten by an offline draft.`,
@@ -1133,7 +1158,7 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           continue;
         }
 
-        await markStudentDailyAttendanceBatch({
+        const saved = await markStudentDailyAttendanceBatch({
           branchId: op.payload.branchId,
           academicSessionId: op.payload.academicSessionId,
           academicClassId: op.payload.academicClassId,
@@ -1141,15 +1166,18 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           attendanceDate: op.payload.attendanceDate,
           source: "OFFLINE_SYNC",
           submitImmediately: false,
+          expectedVersion: op.expectedVersion,
+          expectedRevisionToken: op.payload.expectedRevisionToken,
           records: op.payload.records.map((r) => ({
             studentId: r.studentId,
             studentEnrollmentId: r.studentEnrollmentId,
             status: r.status,
-            lateMinutes: 0,
+            lateMinutes: r.lateMinutes ?? 0,
             remarks: r.remarks,
           })),
         });
 
+        const nextServerMs = saved.session.updatedAt.getTime();
         await withTenantTransaction(
           getPrismaClient(),
           { schoolId, actorId: userId, actorMembershipId: membershipId },
@@ -1166,16 +1194,16 @@ export async function processMobileOfflineSync(rawInput: unknown) {
                 idempotencyKey: op.idempotencyKey,
                 operationType: op.operationType,
                 resourceType: "student_attendance_session",
-                resourceId: op.resourceId,
-                expectedVersion: op.expectedVersion,
-                serverVersion: op.expectedVersion + 1,
+                resourceId: op.resourceId.slice(0, 120),
+                expectedVersion: dbExpectedVersion,
+                serverVersion: toInt4Version(nextServerMs),
                 status: "SYNCED",
                 clientCreatedAt: new Date(op.clientCreatedAt),
                 syncedAt: new Date(),
               },
               update: {
                 status: "SYNCED",
-                serverVersion: op.expectedVersion + 1,
+                serverVersion: toInt4Version(nextServerMs),
                 syncedAt: new Date(),
               },
             });
@@ -1185,20 +1213,74 @@ export async function processMobileOfflineSync(rawInput: unknown) {
           localOperationId: op.localOperationId,
           idempotencyKey: op.idempotencyKey,
           status: "SYNCED",
-          serverVersion: op.expectedVersion + 1,
+          serverVersion: nextServerMs,
           syncedAt: new Date().toISOString(),
         });
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Failed to sync attendance draft.";
-        results.push({
-          localOperationId: op.localOperationId,
-          idempotencyKey: op.idempotencyKey,
-          status: "REJECTED",
-          serverVersion: null,
-          code: "SYNC_REJECTED",
-          message,
-          rejectedReason: message,
-        });
+        if (
+          err instanceof AttendanceServiceError &&
+          (err.code === "VERSION_CONFLICT" ||
+            err.code === "SESSION_FINALIZED" ||
+            err.code === "SESSION_ALREADY_SUBMITTED")
+        ) {
+          const srvMs =
+            typeof (err.details as { serverVersion?: number } | undefined)?.serverVersion === "number"
+              ? (err.details as { serverVersion: number }).serverVersion
+              : null;
+          results.push({
+            localOperationId: op.localOperationId,
+            idempotencyKey: op.idempotencyKey,
+            status: "CONFLICT",
+            serverVersion: srvMs,
+            code: err.code,
+            message: err.message,
+            conflictReason: err.message,
+          });
+        } else {
+          const message = err instanceof Error ? err.message : "Failed to sync attendance draft.";
+          const errCode = err instanceof AttendanceServiceError ? err.code : "SYNC_REJECTED";
+          await withTenantTransaction(
+            getPrismaClient(),
+            { schoolId, actorId: userId, actorMembershipId: membershipId },
+            async (tx) => {
+              await tx.mobileSyncOperation.upsert({
+                where: { schoolId_userId_idempotencyKey: { schoolId, userId, idempotencyKey: op.idempotencyKey } },
+                create: {
+                  id: randomUUID(),
+                  schoolId,
+                  userId,
+                  membershipId,
+                  deviceKeyId: input.deviceKeyId,
+                  localOperationId: op.localOperationId,
+                  idempotencyKey: op.idempotencyKey,
+                  operationType: op.operationType,
+                  resourceType: "student_attendance_session",
+                  resourceId: op.resourceId.slice(0, 120),
+                  expectedVersion: dbExpectedVersion,
+                  serverVersion: null,
+                  status: "REJECTED",
+                  errorCode: errCode,
+                  errorMessage: message.slice(0, 480),
+                  clientCreatedAt: new Date(op.clientCreatedAt),
+                },
+                update: {
+                  status: "REJECTED",
+                  errorCode: errCode,
+                  errorMessage: message.slice(0, 480),
+                },
+              });
+            },
+          ).catch(() => undefined);
+          results.push({
+            localOperationId: op.localOperationId,
+            idempotencyKey: op.idempotencyKey,
+            status: "REJECTED",
+            serverVersion: null,
+            code: errCode,
+            message,
+            rejectedReason: message,
+          });
+        }
       }
       continue;
     }

@@ -505,6 +505,7 @@ export const MOBILE_ENDPOINTS = {
     `/api/v1/school/self-service/parent/documents/certificates/${encodeURIComponent(certId)}/pdf` as const,
   // Teacher Phase 5 endpoints (strictly ASSIGNED / CLASS / SUBJECT employee scope)
   teacherSchedule: "/api/v1/school/self-service/teacher/schedule",
+  teacherCalendar: "/api/v1/school/self-service/teacher/calendar",
   teacherClasses: "/api/v1/school/self-service/teacher/classes",
   teacherStudents: "/api/v1/school/self-service/teacher/students",
   teacherStudentProfile: (studentId: string) =>
@@ -518,14 +519,47 @@ export const MOBILE_ENDPOINTS = {
     `/api/v1/school/self-service/teacher/messages/${encodeURIComponent(conversationId)}` as const,
   teacherAnalytics: "/api/v1/school/self-service/teacher/analytics",
   teacherLessonPlans: "/api/v1/school/self-service/teacher/lesson-plans",
+  teacherLessonPlanDetail: (id: string) =>
+    `/api/v1/school/self-service/teacher/lesson-plans/${encodeURIComponent(id)}` as const,
   teacherLessonPlanReview: (id: string) =>
     `/api/v1/school/self-service/teacher/lesson-plans/${encodeURIComponent(id)}/review` as const,
+  lmsClassrooms: "/api/v1/school/lms/classrooms",
+  lmsAssignments: "/api/v1/school/lms/assignments",
+  lmsAssignmentDetail: (id: string) =>
+    `/api/v1/school/lms/assignments/${encodeURIComponent(id)}` as const,
+  lmsAssignmentPublish: (id: string) =>
+    `/api/v1/school/lms/assignments/${encodeURIComponent(id)}/publish` as const,
+  lmsSubmissions: "/api/v1/school/lms/submissions",
+  lmsSubmissionGrade: (id: string) =>
+    `/api/v1/school/lms/submissions/${encodeURIComponent(id)}/grade` as const,
+  lmsRubrics: "/api/v1/school/lms/rubrics",
+  lmsMaterials: "/api/v1/school/lms/materials",
+  lmsMaterialDetail: (id: string) =>
+    `/api/v1/school/lms/materials/${encodeURIComponent(id)}` as const,
+  lmsFilesUpload: "/api/v1/school/lms/files/upload",
+  lmsFileStream: (fileAssetId: string) =>
+    `/api/v1/school/lms/files/${encodeURIComponent(fileAssetId)}` as const,
+  lmsSyllabus: "/api/v1/school/lms/syllabus",
+  lmsSyllabusProgress: "/api/v1/school/lms/syllabus/progress",
+  lmsQuestionBanks: "/api/v1/school/lms/question-banks",
+  lmsQuestionBank: "/api/v1/school/lms/question-bank",
+  lmsQuizzes: "/api/v1/school/lms/quizzes",
+  lmsQuizPublish: (id: string) =>
+    `/api/v1/school/lms/quizzes/${encodeURIComponent(id)}/publish` as const,
+  lmsQuizResults: (id: string) =>
+    `/api/v1/school/lms/quizzes/${encodeURIComponent(id)}/results` as const,
   teacherMarksExaminations: "/api/v1/school/self-service/teacher/marks/examinations",
   teacherMarksWorkspace: (examinationId: string) =>
     `/api/v1/school/self-service/teacher/marks/${encodeURIComponent(examinationId)}` as const,
   teacherMarksBulk: (examinationId: string) =>
     `/api/v1/school/self-service/teacher/marks/${encodeURIComponent(examinationId)}/bulk` as const,
   teacherMeetings: "/api/v1/school/self-service/teacher/meetings",
+  teacherSearch: "/api/v1/school/self-service/teacher/search",
+  attendanceStudents: "/api/v1/school/attendance/students",
+  attendanceStudentsBulk: "/api/v1/school/attendance/students/bulk",
+  attendanceStudentsSubmit: "/api/v1/school/attendance/students/submit",
+  attendancePeriods: "/api/v1/school/attendance/periods",
+  attendanceCorrections: "/api/v1/school/attendance/corrections",
   employeeProfile: "/api/v1/school/self-service/employee/profile",
   employeeAttendance: "/api/v1/school/self-service/employee/attendance",
   employeePunch: "/api/v1/school/attendance/employees/punch",

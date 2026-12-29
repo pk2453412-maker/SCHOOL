@@ -32,6 +32,34 @@ import {
   runAttendanceTransaction,
 } from "./attendance-auth";
 
+function compareRollNumbersNatural(a: string | null | undefined, b: string | null | undefined): number {
+  const ra = a?.trim() ?? "";
+  const rb = b?.trim() ?? "";
+  if (ra && !rb) return -1;
+  if (!ra && rb) return 1;
+  if (!ra && !rb) return 0;
+  return ra.localeCompare(rb, undefined, { numeric: true, sensitivity: "base" });
+}
+
+function versionsMatch(
+  serverUpdatedAt: Date,
+  expectedVersion?: number,
+  expectedRevisionToken?: string,
+): boolean {
+  if (expectedRevisionToken) {
+    return expectedRevisionToken === serverUpdatedAt.toISOString();
+  }
+  if (expectedVersion !== undefined) {
+    const serverMs = serverUpdatedAt.getTime();
+    if (expectedVersion === serverMs) return true;
+    if (expectedVersion > 0 && expectedVersion < 10_000_000_000) {
+      return Math.floor(serverMs / 1000) === expectedVersion;
+    }
+    return false;
+  }
+  return true;
+}
+
 async function assertClassTeacherOrAuthorizedMarkerInTx(
   tx: Prisma.TransactionClient,
   scope: {
@@ -347,6 +375,12 @@ export async function getStudentDailyRegister(params: {
       });
 
       const targetDt = new Date(`${params.attendanceDate}T00:00:00.000Z`);
+      if (
+        Number.isNaN(targetDt.getTime()) ||
+        targetDt.toISOString().slice(0, 10) !== params.attendanceDate
+      ) {
+        throw new AttendanceServiceError("Invalid attendance date.", 400, "INVALID_DATE");
+      }
       const holidaySet = await getHolidayDatesInRangeInTx(tx, scope.schoolId, {
         branchId: params.branchId,
         academicSessionId: params.academicSessionId,
@@ -366,6 +400,7 @@ export async function getStudentDailyRegister(params: {
           schoolId: scope.schoolId,
           branchId: params.branchId,
           academicSessionId: params.academicSessionId,
+          status: { not: "CANCELLED" },
           className: { in: [cls.name, cls.code] },
           ...(section ? { sectionName: { in: [section.name, section.code] } } : {}),
         },
@@ -382,14 +417,34 @@ export async function getStudentDailyRegister(params: {
         orderBy: [{ rollNumber: "asc" }, { createdAt: "asc" }],
       });
 
-      const eligibleEnrollments = enrollments.filter((e) =>
-        isStudentEnrolledOnDate({
-          enrollmentDate: e.enrollmentDate.toISOString().slice(0, 10),
-          completionDate: e.completionDate ? e.completionDate.toISOString().slice(0, 10) : null,
-          targetDate: params.attendanceDate,
-          studentStatus: e.student.status,
-        }),
-      );
+      const eligibleByStudent = new Map<string, (typeof enrollments)[number]>();
+      for (const e of enrollments) {
+        if (
+          !isStudentEnrolledOnDate({
+            enrollmentDate: e.enrollmentDate.toISOString().slice(0, 10),
+            completionDate: e.completionDate ? e.completionDate.toISOString().slice(0, 10) : null,
+            targetDate: params.attendanceDate,
+            studentStatus: e.student.status,
+          })
+        ) {
+          continue;
+        }
+        const existing = eligibleByStudent.get(e.studentId);
+        if (!existing || (e.status === "ACTIVE" && existing.status !== "ACTIVE")) {
+          eligibleByStudent.set(e.studentId, e);
+        }
+      }
+      const eligibleEnrollments = [...eligibleByStudent.values()].sort((a, b) => {
+        const rollCmp = compareRollNumbersNatural(a.rollNumber, b.rollNumber);
+        if (rollCmp !== 0) return rollCmp;
+        const nameCmp = a.student.preferredDisplayName.localeCompare(
+          b.student.preferredDisplayName,
+          undefined,
+          { sensitivity: "base" },
+        );
+        if (nameCmp !== 0) return nameCmp;
+        return a.student.admissionNumber.localeCompare(b.student.admissionNumber);
+      });
 
       const session = await tx.studentAttendanceSession.findFirst({
         where: {
@@ -461,7 +516,14 @@ export async function getStudentDailyRegister(params: {
               ? "APPROVED_LEAVE"
               : "NOT_MARKED";
 
+        const hasLeaveConflict = Boolean(
+          approvedLeaveName &&
+            existing &&
+            ["PRESENT", "ABSENT", "LATE", "HALF_DAY", "EXCUSED_ABSENCE"].includes(existing.status),
+        );
+
         return {
+          recordId: existing?.id ?? null,
           studentId: e.studentId,
           studentEnrollmentId: e.id,
           admissionNumber: e.student.admissionNumber,
@@ -474,6 +536,8 @@ export async function getStudentDailyRegister(params: {
             existing?.remarks ??
             (approvedLeaveName ? `Approved Leave: ${approvedLeaveName}` : null),
           hasApprovedLeave: Boolean(approvedLeaveName),
+          leaveTypeName: approvedLeaveName,
+          hasLeaveConflict,
           percentageSummary: calculateStudentAttendancePercentage(
             historyByStudent.get(e.studentId) ?? [],
             policy,
@@ -482,6 +546,14 @@ export async function getStudentDailyRegister(params: {
       });
 
       const unmarkedCount = roster.filter((r) => r.status === "NOT_MARKED").length;
+      const presentCount = roster.filter((r) => r.status === "PRESENT").length;
+      const absentCount = roster.filter((r) => r.status === "ABSENT").length;
+      const lateCount = roster.filter((r) => r.status === "LATE").length;
+      const halfDayCount = roster.filter((r) => r.status === "HALF_DAY").length;
+      const approvedLeaveCount = roster.filter((r) => r.status === "APPROVED_LEAVE").length;
+      const excusedAbsenceCount = roster.filter((r) => r.status === "EXCUSED_ABSENCE").length;
+      const notRequiredCount = roster.filter((r) => r.status === "NOT_REQUIRED").length;
+
       return {
         isHoliday: holidaySet.has(params.attendanceDate),
         policy,
@@ -491,15 +563,22 @@ export async function getStudentDailyRegister(params: {
               submissionState: session.submissionState,
               submittedAt: session.submittedAt,
               finalizedAt: session.finalizedAt,
-              version: Math.floor(session.updatedAt.getTime() / 1000),
+              updatedAt: session.updatedAt,
+              version: session.updatedAt.getTime(),
+              revisionToken: session.updatedAt.toISOString(),
             }
           : null,
         summary: {
           totalEligible: roster.length,
           markedCount: roster.length - unmarkedCount,
           unmarkedCount,
-          presentCount: roster.filter((r) => r.status === "PRESENT" || r.status === "LATE").length,
-          absentCount: roster.filter((r) => r.status === "ABSENT").length,
+          presentCount,
+          absentCount,
+          lateCount,
+          halfDayCount,
+          approvedLeaveCount,
+          excusedAbsenceCount,
+          notRequiredCount,
         },
         roster,
       };
@@ -565,11 +644,7 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
         sectionId: input.sectionId,
       });
 
-      if (
-        input.submitImmediately &&
-        !scope.permissions.has("attendance.submit") &&
-        !scope.permissions.has("attendance.mark")
-      ) {
+      if (input.submitImmediately && !scope.permissions.has("attendance.submit")) {
         throw new AttendanceServiceError(
           "Missing permission to submit daily attendance.",
           403,
@@ -577,7 +652,56 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
         );
       }
 
+      const seenStudents = new Set<string>();
+      const seenEnrollments = new Set<string>();
+      for (const rec of input.records) {
+        if (seenStudents.has(rec.studentId) || seenEnrollments.has(rec.studentEnrollmentId)) {
+          throw new AttendanceServiceError(
+            "Duplicate student entries are not allowed in an attendance batch.",
+            400,
+            "DUPLICATE_STUDENT",
+          );
+        }
+        seenStudents.add(rec.studentId);
+        seenEnrollments.add(rec.studentEnrollmentId);
+      }
+
       const dateObj = new Date(`${input.attendanceDate}T00:00:00.000Z`);
+      if (
+        Number.isNaN(dateObj.getTime()) ||
+        dateObj.toISOString().slice(0, 10) !== input.attendanceDate
+      ) {
+        throw new AttendanceServiceError("Invalid attendance date.", 400, "INVALID_DATE");
+      }
+
+      const cls = await tx.academicClass.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          id: input.academicClassId,
+          branchId: input.branchId,
+          academicSessionId: input.academicSessionId,
+        },
+        select: { id: true, name: true, code: true },
+      });
+      if (!cls) {
+        throw new AttendanceServiceError("Academic class not found.", 404, "CLASS_NOT_FOUND");
+      }
+      const section = input.sectionId
+        ? await tx.classSection.findFirst({
+            where: {
+              schoolId: scope.schoolId,
+              id: input.sectionId,
+              branchId: input.branchId,
+              academicSessionId: input.academicSessionId,
+              academicClassId: input.academicClassId,
+            },
+            select: { id: true, name: true, code: true },
+          })
+        : null;
+      if (input.sectionId && !section) {
+        throw new AttendanceServiceError("Class section not found.", 404, "SECTION_NOT_FOUND");
+      }
+
       const policy = await resolveEffectiveAttendancePolicyInTx(tx, scope.schoolId, {
         audience: "STUDENT",
         branchId: input.branchId,
@@ -605,13 +729,62 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
           "Attendance register is finalized/locked. Reopen or submit an approved correction request.",
           409,
           "SESSION_FINALIZED",
+          {
+            serverVersion: session.updatedAt.getTime(),
+            serverRevisionToken: session.updatedAt.toISOString(),
+            submissionState: session.submissionState,
+          },
         );
+      }
+
+      if (session && session.submissionState === "SUBMITTED") {
+        throw new AttendanceServiceError(
+          "Attendance register is already submitted. Reopen it or file an attendance correction request.",
+          409,
+          "SESSION_ALREADY_SUBMITTED",
+          {
+            serverVersion: session.updatedAt.getTime(),
+            serverRevisionToken: session.updatedAt.toISOString(),
+            submissionState: session.submissionState,
+          },
+        );
+      }
+
+      const hasExpectedVersionCheck =
+        input.expectedVersion !== undefined || input.expectedRevisionToken !== undefined;
+      if (hasExpectedVersionCheck) {
+        if (!session) {
+          if ((input.expectedVersion ?? 0) > 0 || Boolean(input.expectedRevisionToken)) {
+            throw new AttendanceServiceError(
+              "Attendance register state changed before your save completed. Reload register.",
+              409,
+              "VERSION_CONFLICT",
+              { serverVersion: 0, serverRevisionToken: null, submissionState: null },
+            );
+          }
+        } else if (
+          !versionsMatch(session.updatedAt, input.expectedVersion, input.expectedRevisionToken)
+        ) {
+          throw new AttendanceServiceError(
+            "Attendance register was modified by another user or device. Review latest changes before saving.",
+            409,
+            "VERSION_CONFLICT",
+            {
+              serverVersion: session.updatedAt.getTime(),
+              serverRevisionToken: session.updatedAt.toISOString(),
+              submissionState: session.submissionState,
+            },
+          );
+        }
       }
 
       const studentIds = input.records.map((r) => r.studentId);
       const validEnrollments = await tx.studentEnrollment.findMany({
         where: {
           schoolId: scope.schoolId,
+          branchId: input.branchId,
+          academicSessionId: input.academicSessionId,
+          status: { not: "CANCELLED" },
           id: { in: input.records.map((r) => r.studentEnrollmentId) },
           studentId: { in: studentIds },
         },
@@ -621,9 +794,12 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
 
       for (const rec of input.records) {
         const enr = enrollmentMap.get(rec.studentEnrollmentId);
-        if (!enr || enr.studentId !== rec.studentId) {
+        const matchesClass = enr ? [cls.name, cls.code].includes(enr.className) : false;
+        const matchesSection =
+          !section || (enr?.sectionName ? [section.name, section.code].includes(enr.sectionName) : false);
+        if (!enr || enr.studentId !== rec.studentId || !matchesClass || !matchesSection) {
           throw new AttendanceServiceError(
-            "Invalid student enrollment reference in attendance batch.",
+            "Invalid student enrollment reference for this class/section in attendance batch.",
             400,
             "INVALID_ENROLLMENT",
           );
@@ -644,8 +820,18 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
       }
 
       const markedCount = input.records.filter((r) => r.status !== "NOT_MARKED").length;
+      if (input.submitImmediately && markedCount === 0) {
+        throw new AttendanceServiceError(
+          "Mark at least one eligible student before submitting daily attendance.",
+          400,
+          "EMPTY_REGISTER",
+        );
+      }
       const nextState = input.submitImmediately ? "SUBMITTED" : "DRAFT";
 
+      const nowTs = new Date(
+        Math.max(Date.now(), session ? session.updatedAt.getTime() + 1 : 0),
+      );
       if (!session) {
         session = await tx.studentAttendanceSession.create({
           data: {
@@ -661,21 +847,47 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
             totalEligible: input.records.length,
             markedCount,
             submittedByUserId: input.submitImmediately ? scope.actorId : null,
-            submittedAt: input.submitImmediately ? new Date() : null,
+            submittedAt: input.submitImmediately ? nowTs : null,
           },
         });
       } else {
-        session = await tx.studentAttendanceSession.update({
-          where: { id: session.id },
+        const lock = await tx.studentAttendanceSession.updateMany({
+          where: {
+            id: session.id,
+            updatedAt: session.updatedAt,
+            submissionState: session.submissionState,
+          },
           data: {
             submissionState: nextState,
             totalEligible: input.records.length,
             markedCount,
+            updatedAt: nowTs,
             ...(input.submitImmediately
-              ? { submittedByUserId: scope.actorId, submittedAt: new Date() }
+              ? { submittedByUserId: scope.actorId, submittedAt: nowTs }
               : {}),
           },
         });
+        if (lock.count === 0) {
+          const latest = await tx.studentAttendanceSession.findFirst({ where: { id: session.id } });
+          throw new AttendanceServiceError(
+            "Attendance register was modified concurrently. Reload to see latest status.",
+            409,
+            "VERSION_CONFLICT",
+            {
+              serverVersion: latest?.updatedAt.getTime() ?? 0,
+              serverRevisionToken: latest?.updatedAt.toISOString() ?? null,
+              submissionState: latest?.submissionState ?? null,
+            },
+          );
+        }
+        session =
+          (await tx.studentAttendanceSession.findFirst({ where: { id: session.id } })) ?? {
+            ...session,
+            submissionState: nextState,
+            totalEligible: input.records.length,
+            markedCount,
+            updatedAt: nowTs,
+          };
       }
 
       for (const rec of input.records) {
@@ -683,6 +895,7 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
           where: { schoolId: scope.schoolId, sessionId: session.id, studentId: rec.studentId },
           select: { id: true },
         });
+        const cleanLateMinutes = rec.status === "LATE" ? rec.lateMinutes : 0;
         const data = {
           schoolId: scope.schoolId,
           sessionId: session.id,
@@ -692,8 +905,8 @@ export async function markStudentDailyAttendanceBatch(rawInput: unknown) {
           studentEnrollmentId: rec.studentEnrollmentId,
           attendanceDate: dateObj,
           status: rec.status,
-          isLate: rec.status === "LATE" || rec.lateMinutes > 0,
-          lateMinutes: rec.lateMinutes,
+          isLate: rec.status === "LATE",
+          lateMinutes: cleanLateMinutes,
           source: input.source,
           markedByUserId: scope.actorId,
           remarks: rec.remarks ?? null,
@@ -743,6 +956,8 @@ export async function transitionStudentAttendanceSession(params: {
   sessionId: string;
   action: "SUBMIT" | "FINALIZE" | "REOPEN";
   reason?: string;
+  expectedVersion?: number;
+  expectedRevisionToken?: string;
 }) {
   const requiredPerm =
     params.action === "REOPEN"
@@ -779,6 +994,22 @@ export async function transitionStudentAttendanceSession(params: {
         });
       }
 
+      if (
+        (params.expectedVersion !== undefined || params.expectedRevisionToken !== undefined) &&
+        !versionsMatch(session.updatedAt, params.expectedVersion, params.expectedRevisionToken)
+      ) {
+        throw new AttendanceServiceError(
+          "Attendance register was modified concurrently before transition.",
+          409,
+          "VERSION_CONFLICT",
+          {
+            serverVersion: session.updatedAt.getTime(),
+            serverRevisionToken: session.updatedAt.toISOString(),
+            submissionState: session.submissionState,
+          },
+        );
+      }
+
     if (params.action === "SUBMIT") {
       if (session.submissionState === "FINALIZED" || session.submissionState === "LOCKED") {
         throw new AttendanceServiceError(
@@ -787,10 +1018,29 @@ export async function transitionStudentAttendanceSession(params: {
           "INVALID_STATE",
         );
       }
+      if (session.submissionState === "SUBMITTED") {
+        throw new AttendanceServiceError(
+          "Attendance session has already been submitted.",
+          409,
+          "ALREADY_SUBMITTED",
+          {
+            serverVersion: session.updatedAt.getTime(),
+            serverRevisionToken: session.updatedAt.toISOString(),
+            submissionState: session.submissionState,
+          },
+        );
+      }
       const rows = await tx.studentDailyAttendance.findMany({
         where: { schoolId: scope.schoolId, sessionId: session.id },
         select: { studentId: true, status: true },
       });
+      if (rows.length === 0 || rows.every((r) => r.status === "NOT_MARKED")) {
+        throw new AttendanceServiceError(
+          "Mark at least one student before submitting this register.",
+          409,
+          "EMPTY_REGISTER",
+        );
+      }
       const alertsQueued = await queueAbsenceAlertsInTx(
         tx,
         scope.schoolId,
@@ -798,13 +1048,40 @@ export async function transitionStudentAttendanceSession(params: {
         isoDate,
         rows.map((r) => ({ studentId: r.studentId, status: r.status as StudentAttendanceStatus })),
       );
-      const next = await tx.studentAttendanceSession.update({
-        where: { id: session.id },
+      const nextTs = new Date(Math.max(Date.now(), session.updatedAt.getTime() + 1));
+      const lock = await tx.studentAttendanceSession.updateMany({
+        where: {
+          id: session.id,
+          updatedAt: session.updatedAt,
+          submissionState: session.submissionState,
+        },
         data: {
           submissionState: "SUBMITTED",
           submittedByUserId: scope.actorId,
-          submittedAt: new Date(),
+          submittedAt: nextTs,
+          updatedAt: nextTs,
         },
+      });
+      if (lock.count === 0) {
+        const latest = await tx.studentAttendanceSession.findFirst({ where: { id: session.id } });
+        throw new AttendanceServiceError(
+          "Attendance session changed concurrently before submit.",
+          409,
+          "VERSION_CONFLICT",
+          {
+            serverVersion: latest?.updatedAt.getTime() ?? 0,
+            serverRevisionToken: latest?.updatedAt.toISOString() ?? null,
+            submissionState: latest?.submissionState ?? null,
+          },
+        );
+      }
+      const next =
+        (await tx.studentAttendanceSession.findFirst({ where: { id: session.id } })) ?? session;
+      await recordAttendanceAudit(tx, scope, {
+        action: "STUDENT_ATTENDANCE_SUBMITTED",
+        entityType: "student_attendance_session",
+        entityId: session.id,
+        metadata: { attendanceDate: isoDate, alertsQueued },
       });
       return { session: next, alertsQueued };
     }
@@ -954,6 +1231,7 @@ export async function markStudentPeriodAttendanceBatch(rawInput: unknown) {
       }
 
       const markedCount = input.records.filter((r) => r.status !== "NOT_MARKED").length;
+      const periodState = input.submitImmediately ? "SUBMITTED" : "DRAFT";
       if (!session) {
         session = await tx.studentAttendanceSession.create({
           data: {
@@ -968,17 +1246,39 @@ export async function markStudentPeriodAttendanceBatch(rawInput: unknown) {
             timetableVersionId: input.timetableVersionId,
             subjectId: input.subjectId,
             recordingMode: "PERIOD",
-            submissionState: "SUBMITTED",
+            submissionState: periodState,
             totalEligible: input.records.length,
             markedCount,
-            submittedByUserId: scope.actorId,
-            submittedAt: new Date(),
+            submittedByUserId: input.submitImmediately ? scope.actorId : null,
+            submittedAt: input.submitImmediately ? new Date() : null,
           },
         });
       } else {
+        if (
+          (input.expectedVersion !== undefined || input.expectedRevisionToken !== undefined) &&
+          !versionsMatch(session.updatedAt, input.expectedVersion, input.expectedRevisionToken)
+        ) {
+          throw new AttendanceServiceError(
+            "Period attendance was updated concurrently. Reload before saving.",
+            409,
+            "VERSION_CONFLICT",
+            {
+              serverVersion: session.updatedAt.getTime(),
+              serverRevisionToken: session.updatedAt.toISOString(),
+              submissionState: session.submissionState,
+            },
+          );
+        }
         session = await tx.studentAttendanceSession.update({
           where: { id: session.id },
-          data: { totalEligible: input.records.length, markedCount },
+          data: {
+            totalEligible: input.records.length,
+            markedCount,
+            submissionState: periodState,
+            ...(input.submitImmediately
+              ? { submittedByUserId: scope.actorId, submittedAt: new Date() }
+              : {}),
+          },
         });
       }
 
@@ -1030,6 +1330,263 @@ export async function markStudentPeriodAttendanceBatch(rawInput: unknown) {
 
   await invalidateAttendanceWorkspaceCaches(res.session.schoolId);
   return res;
+}
+
+export async function getStudentPeriodRegister(params: {
+  branchId: string;
+  academicSessionId: string;
+  academicClassId: string;
+  sectionId?: string | null;
+  timetableEntryId: string;
+  attendanceDate: string;
+}) {
+  return runAttendanceTransaction(
+    ["attendance.view", "attendance.mark"],
+    async (tx, scope) => {
+      assertAttendanceBranchAuthorized(scope, params.branchId);
+      const targetDt = new Date(`${params.attendanceDate}T00:00:00.000Z`);
+      if (
+        Number.isNaN(targetDt.getTime()) ||
+        targetDt.toISOString().slice(0, 10) !== params.attendanceDate
+      ) {
+        throw new AttendanceServiceError("Invalid attendance date.", 400, "INVALID_DATE");
+      }
+
+      const cls = await tx.academicClass.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          id: params.academicClassId,
+          branchId: params.branchId,
+          academicSessionId: params.academicSessionId,
+        },
+        select: { id: true, code: true, name: true },
+      });
+      if (!cls) {
+        throw new AttendanceServiceError("Academic class not found.", 404, "CLASS_NOT_FOUND");
+      }
+
+      const section = params.sectionId
+        ? await tx.classSection.findFirst({
+            where: {
+              schoolId: scope.schoolId,
+              id: params.sectionId,
+              branchId: params.branchId,
+              academicSessionId: params.academicSessionId,
+              academicClassId: params.academicClassId,
+            },
+            select: { id: true, code: true, name: true },
+          })
+        : null;
+      if (params.sectionId && !section) {
+        throw new AttendanceServiceError("Class section not found.", 404, "SECTION_NOT_FOUND");
+      }
+
+      await assertClassTeacherOrAuthorizedMarkerInTx(tx, scope, {
+        branchId: params.branchId,
+        academicClassId: params.academicClassId,
+        academicSessionId: params.academicSessionId,
+        attendanceDate: params.attendanceDate,
+        sectionId: params.sectionId,
+        timetableEntryId: params.timetableEntryId,
+      });
+
+      const entry = await tx.timetableEntry.findFirst({
+        where: { schoolId: scope.schoolId, id: params.timetableEntryId },
+        select: {
+          id: true,
+          versionId: true,
+          subjectId: true,
+          sectionId: true,
+          teachingGroupId: true,
+        },
+      });
+      if (!entry) {
+        throw new AttendanceServiceError("Timetable period not found.", 404, "TIMETABLE_ENTRY_NOT_FOUND");
+      }
+
+      const holidaySet = await getHolidayDatesInRangeInTx(tx, scope.schoolId, {
+        branchId: params.branchId,
+        academicSessionId: params.academicSessionId,
+        startDate: params.attendanceDate,
+        endDate: params.attendanceDate,
+      });
+
+      const policy = await resolveEffectiveAttendancePolicyInTx(tx, scope.schoolId, {
+        audience: "STUDENT",
+        branchId: params.branchId,
+        academicSessionId: params.academicSessionId,
+        onDate: params.attendanceDate,
+      });
+
+      let groupMemberIds: Set<string> | null = null;
+      if (entry.teachingGroupId) {
+        const members = await tx.teachingGroupMember.findMany({
+          where: { schoolId: scope.schoolId, teachingGroupId: entry.teachingGroupId },
+          select: { studentId: true },
+        });
+        groupMemberIds = new Set(members.map((m) => m.studentId));
+      }
+
+      const enrollments = await tx.studentEnrollment.findMany({
+        where: {
+          schoolId: scope.schoolId,
+          branchId: params.branchId,
+          academicSessionId: params.academicSessionId,
+          status: { not: "CANCELLED" },
+          className: { in: [cls.name, cls.code] },
+          ...(section ? { sectionName: { in: [section.name, section.code] } } : {}),
+          ...(groupMemberIds ? { studentId: { in: [...groupMemberIds] } } : {}),
+        },
+        include: {
+          student: {
+            select: {
+              id: true,
+              admissionNumber: true,
+              preferredDisplayName: true,
+              status: true,
+            },
+          },
+        },
+        orderBy: [{ rollNumber: "asc" }, { createdAt: "asc" }],
+      });
+
+      const eligibleByStudent = new Map<string, (typeof enrollments)[number]>();
+      for (const e of enrollments) {
+        if (
+          !isStudentEnrolledOnDate({
+            enrollmentDate: e.enrollmentDate.toISOString().slice(0, 10),
+            completionDate: e.completionDate ? e.completionDate.toISOString().slice(0, 10) : null,
+            targetDate: params.attendanceDate,
+            studentStatus: e.student.status,
+          })
+        ) {
+          continue;
+        }
+        const existing = eligibleByStudent.get(e.studentId);
+        if (!existing || (e.status === "ACTIVE" && existing.status !== "ACTIVE")) {
+          eligibleByStudent.set(e.studentId, e);
+        }
+      }
+      const eligibleEnrollments = [...eligibleByStudent.values()].sort((a, b) => {
+        const rollCmp = compareRollNumbersNatural(a.rollNumber, b.rollNumber);
+        if (rollCmp !== 0) return rollCmp;
+        const nameCmp = a.student.preferredDisplayName.localeCompare(
+          b.student.preferredDisplayName,
+          undefined,
+          { sensitivity: "base" },
+        );
+        if (nameCmp !== 0) return nameCmp;
+        return a.student.admissionNumber.localeCompare(b.student.admissionNumber);
+      });
+
+      const session = await tx.studentAttendanceSession.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          branchId: params.branchId,
+          academicSessionId: params.academicSessionId,
+          attendanceDate: targetDt,
+          timetableEntryId: params.timetableEntryId,
+          recordingMode: "PERIOD",
+        },
+      });
+
+      const existingRows = session
+        ? await tx.studentPeriodAttendance.findMany({
+            where: {
+              schoolId: scope.schoolId,
+              attendanceDate: targetDt,
+              timetableEntryId: params.timetableEntryId,
+            },
+          })
+        : [];
+      const rowMap = new Map(existingRows.map((r) => [r.studentId, r]));
+
+      const studentIds = eligibleEnrollments.map((e) => e.studentId);
+      const approvedLeaves = studentIds.length
+        ? await tx.leaveApplication.findMany({
+            where: {
+              schoolId: scope.schoolId,
+              applicantKind: "STUDENT",
+              studentId: { in: studentIds },
+              status: "APPROVED",
+              startDate: { lte: targetDt },
+              endDate: { gte: targetDt },
+            },
+            select: { studentId: true, leaveType: { select: { name: true } } },
+          })
+        : [];
+      const leaveMap = new Map(approvedLeaves.map((l) => [l.studentId!, l.leaveType.name]));
+
+      const roster = eligibleEnrollments.map((e) => {
+        const existing = rowMap.get(e.studentId);
+        const approvedLeaveName = leaveMap.get(e.studentId) ?? null;
+        const suggestedStatus: StudentAttendanceStatus = existing
+          ? (existing.status as StudentAttendanceStatus)
+          : holidaySet.has(params.attendanceDate)
+            ? "NOT_REQUIRED"
+            : approvedLeaveName
+              ? "APPROVED_LEAVE"
+              : "NOT_MARKED";
+
+        return {
+          recordId: existing?.id ?? null,
+          studentId: e.studentId,
+          studentEnrollmentId: e.id,
+          admissionNumber: e.student.admissionNumber,
+          studentName: e.student.preferredDisplayName,
+          rollNumber: e.rollNumber ?? null,
+          status: suggestedStatus,
+          isLate: suggestedStatus === "LATE",
+          lateMinutes: existing?.lateMinutes ?? 0,
+          remarks:
+            existing?.remarks ??
+            (approvedLeaveName ? `Approved Leave: ${approvedLeaveName}` : null),
+          hasApprovedLeave: Boolean(approvedLeaveName),
+          leaveTypeName: approvedLeaveName,
+          hasLeaveConflict: Boolean(
+            approvedLeaveName &&
+              existing &&
+              ["PRESENT", "ABSENT", "LATE", "HALF_DAY", "EXCUSED_ABSENCE"].includes(existing.status),
+          ),
+        };
+      });
+
+      const unmarkedCount = roster.filter((r) => r.status === "NOT_MARKED").length;
+      return {
+        isHoliday: holidaySet.has(params.attendanceDate),
+        timetableEntryId: entry.id,
+        timetableVersionId: entry.versionId,
+        subjectId: entry.subjectId,
+        teachingGroupId: entry.teachingGroupId ?? null,
+        policy,
+        session: session
+          ? {
+              id: session.id,
+              submissionState: session.submissionState,
+              submittedAt: session.submittedAt,
+              finalizedAt: session.finalizedAt,
+              updatedAt: session.updatedAt,
+              version: session.updatedAt.getTime(),
+              revisionToken: session.updatedAt.toISOString(),
+            }
+          : null,
+        summary: {
+          totalEligible: roster.length,
+          markedCount: roster.length - unmarkedCount,
+          unmarkedCount,
+          presentCount: roster.filter((r) => r.status === "PRESENT").length,
+          absentCount: roster.filter((r) => r.status === "ABSENT").length,
+          lateCount: roster.filter((r) => r.status === "LATE").length,
+          halfDayCount: roster.filter((r) => r.status === "HALF_DAY").length,
+          approvedLeaveCount: roster.filter((r) => r.status === "APPROVED_LEAVE").length,
+          excusedAbsenceCount: roster.filter((r) => r.status === "EXCUSED_ABSENCE").length,
+          notRequiredCount: roster.filter((r) => r.status === "NOT_REQUIRED").length,
+        },
+        roster,
+      };
+    },
+    { allowSuspendedSchoolReadOnly: true, requestedBranchId: params.branchId, allowTeacherAssignedScope: true },
+  );
 }
 
 export async function reconcileStudentDailyAndPeriod(params: {

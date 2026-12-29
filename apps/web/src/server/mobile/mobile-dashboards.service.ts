@@ -1,6 +1,6 @@
 import "server-only";
 import {schoolNoticesForChild} from "@/server/workspace/parent-notices";
-import { isActiveOrUpcomingExam, isTeachingPeriod, pendingStudentWork } from "@arclivo/portal-core";
+import { hasTeacherRole, teacherDashboardAccess, isActiveOrUpcomingExam, isTeachingPeriod, pendingStudentWork } from "@arclivo/portal-core";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
 import { z } from "zod";
@@ -60,10 +60,10 @@ import {
   getVerifiedGuardianExaminationsOverview,
 } from "@/server/workspace/parent-portal.service";
 import { getLocalClockInTimezone } from "@/server/workspace/portal-time";
+import { resolveTeacherScheduleForDates } from "@/server/workspace/teacher-schedule-core";
 import {
   listAssignments,
   listOwnStudentAssignments,
-  listSubmissionsForAssignment,
   listVerifiedGuardianAssignments,
 } from "@/server/lms/lms-assignments-quizzes.service";
 import {
@@ -87,7 +87,6 @@ import {
 import { getOwnEmployeeProfile } from "@/server/workspace/personal-profile.service";
 import { listOwnEmployeeTasks } from "@/server/workspace/employee-self-service.service";
 import { getParentTeacherMeetingOverview } from "@/server/workspace/parent-meetings.service";
-import { getTeacherMeetingInbox } from "@/server/workspace/teacher-meetings.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 import { MobileServiceError } from "./mobile-core.service";
 import {
@@ -1192,376 +1191,615 @@ export async function getMobileTeacherDashboard() {
     throw new MobileServiceError(workspace.message, 403, workspace.status);
   }
 
-  const [classrooms, assignments, submissions, lessonPlans, meetings, announcements] =
-    await Promise.all([
-      listDigitalClassrooms().catch(() => []),
-      listAssignments().catch(() => []),
-      listSubmissionsForAssignment().catch(() => []),
-      listTeacherLessonPlans().catch(() => []),
-      getTeacherMeetingInbox().catch(() => ({ bookings: [] })),
-      listSchoolAnnouncements().catch(() => []),
-    ]);
+  if (!hasTeacherRole(workspace.context.roleKeys)) {
+    throw new MobileServiceError("Teacher access required.", 403, "FORBIDDEN");
+  }
 
+  const combinedPermissions = [
+    ...workspace.context.permissions,
+    ...workspace.context.scopedPermissions,
+  ];
+  const access = teacherDashboardAccess(combinedPermissions, workspace.context.enabledFeatures);
   const selectedBranchId =
     workspace.context.branchScopeMode === "SINGLE_BRANCH" ? workspace.context.branchId : undefined;
+  const branchFilter = selectedBranchId
+    ? { branchId: selectedBranchId }
+    : workspace.context.hasSchoolWideAccess
+      ? {}
+      : { branchId: { in: workspace.context.authorizedBranchIds } };
+  const sessionFilter = workspace.context.academicSessionId
+    ? { academicSessionId: workspace.context.academicSessionId }
+    : {};
 
-  const teacherData = await withTenantTransaction(
+  const txMeta = {
+    schoolId,
+    actorId: verified.actor.userId,
+    actorMembershipId: verified.actor.membershipId!,
+  };
+
+  const baseTeacher = await withTenantTransaction(
     getPrismaClient(),
-    { schoolId, actorId: verified.actor.userId, actorMembershipId: verified.actor.membershipId! },
+    txMeta,
     async (tx) => {
-      const [empLink, school] = await Promise.all([
+      const [empLink, school, sessionRow] = await Promise.all([
         tx.employeeAccountLink.findFirst({
           where: {
             schoolId,
             userId: verified.actor.userId,
             membershipId: verified.actor.membershipId!,
             status: "ACTIVE",
+            employee: { status: "ACTIVE" },
           },
-          select: { employeeId: true },
+          select: {
+            employeeId: true,
+            employee: { select: { displayName: true } },
+          },
         }),
         tx.school.findFirstOrThrow({
           where: { id: schoolId },
           select: { defaultTimezone: true },
         }),
+        workspace.context.academicSessionId
+          ? tx.academicSession.findFirst({
+              where: { id: workspace.context.academicSessionId, schoolId },
+              select: { name: true },
+            })
+          : Promise.resolve(null),
       ]);
       if (!empLink) {
-        return {
-          teachingAssignments: [],
-          currentPeriod: null,
-          todayPeriods: [],
-          nextPeriod: null,
-          pendingAttendanceDrafts: 0,
-          pendingMarksCount: 0,
-          upcomingExams: [],
-          isClassTeacher: false,
-          todayDate: getLocalClockInTimezone(school.defaultTimezone).dateIso,
-        };
+        throw new MobileServiceError("Active teacher profile required.", 403, "TEACHER_EMPLOYEE_REQUIRED");
       }
 
-      const clock = getLocalClockInTimezone(school.defaultTimezone);
+      const schoolTimezone = workspace.context.timezone || school.defaultTimezone || "UTC";
+      const clock = getLocalClockInTimezone(schoolTimezone);
       const todayDt = new Date(`${clock.dateIso}T00:00:00.000Z`);
 
-      const [
-        teachingAssignments,
-        classTeacherAssigns,
-        directSections,
-        publishedTimetables,
-        substitutePeriods,
-        todayHolidays,
-      ] = await Promise.all([
+      const [teachingAssignments, classTeacherAssigns, directSections] = await Promise.all([
         tx.teacherAcademicAssignment.findMany({
           where: {
             schoolId,
             employeeId: empLink.employeeId,
             status: "ACTIVE",
-            ...(selectedBranchId ? { branchId: selectedBranchId } : {}),
-            ...(workspace.context.academicSessionId
-              ? { academicSessionId: workspace.context.academicSessionId }
-              : {}),
+            effectiveFrom: { lte: todayDt },
+            ...branchFilter,
+            ...sessionFilter,
+            AND: [
+              { OR: [{ effectiveTo: null }, { effectiveTo: { gte: todayDt } }] },
+              { academicClass: { status: "ACTIVE", archivedAt: null } },
+              { OR: [{ sectionId: null }, { section: { status: "ACTIVE" } }] },
+            ],
           },
           include: {
             academicClass: { select: { id: true, name: true } },
             section: { select: { id: true, name: true } },
             subject: { select: { id: true, name: true, code: true } },
           },
-          take: 60,
+          take: 80,
         }),
         tx.classTeacherAssignment.findMany({
           where: {
             schoolId,
             employeeId: empLink.employeeId,
             isActive: true,
-            ...(selectedBranchId ? { branchId: selectedBranchId } : {}),
-            ...(workspace.context.academicSessionId
-              ? { academicSessionId: workspace.context.academicSessionId }
-              : {}),
+            effectiveFrom: { lte: todayDt },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gte: todayDt } }],
+            section: {
+              status: "ACTIVE",
+              academicClass: { status: "ACTIVE", archivedAt: null },
+            },
+            ...branchFilter,
+            ...sessionFilter,
           },
           include: {
             section: { include: { academicClass: { select: { id: true, name: true } } } },
           },
-          take: 25,
+          take: 30,
         }),
         tx.classSection.findMany({
           where: {
             schoolId,
             status: "ACTIVE",
-            ...(selectedBranchId ? { branchId: selectedBranchId } : {}),
-            ...(workspace.context.academicSessionId
-              ? { academicSessionId: workspace.context.academicSessionId }
-              : {}),
+            academicClass: { status: "ACTIVE", archivedAt: null },
+            ...branchFilter,
+            ...sessionFilter,
             OR: [
               { classTeacherEmployeeId: empLink.employeeId },
               { assistantClassTeacherEmployeeId: empLink.employeeId },
             ],
           },
           include: { academicClass: { select: { id: true, name: true } } },
-          take: 25,
-        }),
-        tx.timetable.findMany({
-          where: {
-            schoolId,
-            lifecycleStatus: "PUBLISHED",
-            publishedVersionId: { not: null },
-            archivedAt: null,
-            ...(selectedBranchId ? { branchId: selectedBranchId } : {}),
-            ...(workspace.context.academicSessionId
-              ? { academicSessionId: workspace.context.academicSessionId }
-              : {}),
-          },
-          select: { publishedVersionId: true },
-        }),
-        tx.substituteTeacherAssignment.findMany({
-          where: {
-            schoolId,
-            substituteTeacherEmployeeId: empLink.employeeId,
-            substituteDate: todayDt,
-            status: { in: ["ASSIGNED", "CONFIRMED"] },
-            ...(selectedBranchId ? { branchId: selectedBranchId } : {}),
-          },
-          include: {
-            subject: { select: { name: true } },
-            baseEntry: {
-              include: {
-                academicClass: { select: { name: true } },
-                section: { select: { name: true } },
-                classroom: { select: { code: true } },
-              },
-            },
-          },
-        }),
-        tx.academicHoliday.findFirst({
-          where: {
-            schoolId,
-            isWorkingOverride: false,
-            ...(selectedBranchId
-              ? { OR: [{ branchId: selectedBranchId }, { branchId: null }] }
-              : {}),
-            startDate: { lte: todayDt },
-            endDate: { gte: todayDt },
-          },
-          select: { title: true },
+          take: 30,
         }),
       ]);
 
-      const versionIds = publishedTimetables
-        .map((t) => t.publishedVersionId)
-        .filter((id): id is string => Boolean(id));
+      return {
+        employeeId: empLink.employeeId,
+        employeeName: empLink.employee.displayName,
+        schoolTimezone,
+        clock,
+        todayDt,
+        academicSessionName: sessionRow?.name ?? null,
+        teachingAssignments,
+        classTeacherAssigns,
+        directSections,
+      };
+    },
+  );
 
-      const [regularPeriods, todayOverrides] =
-        !todayHolidays && versionIds.length > 0
-          ? await Promise.all([
-              tx.timetableEntry.findMany({
-                where: {
-                  schoolId,
-                  versionId: { in: versionIds },
-                  weekday: clock.weekday,
-                  OR: [
-                    { primaryTeacherEmployeeId: empLink.employeeId },
-                    { coTeacherEmployeeIds: { array_contains: empLink.employeeId } },
-                  ],
-                },
-                include: {
-                  subject: { select: { name: true } },
-                  academicClass: { select: { name: true } },
-                  section: { select: { name: true } },
-                  classroom: { select: { code: true } },
-                },
-                orderBy: { startMinute: "asc" },
-                take: 15,
-              }),
-              tx.timetableOverride.findMany({
-                where: {
-                  schoolId,
-                  versionId: { in: versionIds },
-                  overrideDate: todayDt,
-                  status: "ACTIVE",
-                },
-                include: { newClassroom: { select: { code: true } } },
-              }),
-            ])
-          : [[], []];
+  const {
+    employeeId,
+    employeeName,
+    schoolTimezone,
+    clock,
+    todayDt,
+    academicSessionName,
+    teachingAssignments,
+    classTeacherAssigns,
+    directSections,
+  } = baseTeacher;
 
-      const scopedClassPairs = [
-        ...teachingAssignments.map((a) => ({
-          academicClassId: a.academicClassId,
-          sectionId: a.sectionId,
-        })),
-        ...classTeacherAssigns.map((c) => ({
-          academicClassId: c.section.academicClassId,
-          sectionId: c.sectionId,
-        })),
-        ...directSections.map((s) => ({
-          academicClassId: s.academicClassId,
-          sectionId: s.id,
-        })),
-      ];
+  const scopedPairMap = new Map<
+    string,
+    { academicClassId: string; sectionId: string | null; sectionName: string | null }
+  >();
+  for (const a of teachingAssignments) {
+    const key = `${a.academicClassId}:${a.sectionId ?? "ALL"}`;
+    if (!scopedPairMap.has(key)) {
+      scopedPairMap.set(key, {
+        academicClassId: a.academicClassId,
+        sectionId: a.sectionId,
+        sectionName: a.section?.name ?? null,
+      });
+    }
+  }
+  for (const c of classTeacherAssigns) {
+    const key = `${c.section.academicClassId}:${c.sectionId}`;
+    if (!scopedPairMap.has(key)) {
+      scopedPairMap.set(key, {
+        academicClassId: c.section.academicClassId,
+        sectionId: c.sectionId,
+        sectionName: c.section.name,
+      });
+    }
+  }
+  for (const ds of directSections) {
+    const key = `${ds.academicClassId}:${ds.id}`;
+    if (!scopedPairMap.has(key)) {
+      scopedPairMap.set(key, {
+        academicClassId: ds.academicClassId,
+        sectionId: ds.id,
+        sectionName: ds.name,
+      });
+    }
+  }
+  const scopedClassPairs = [...scopedPairMap.values()];
+  const isClassTeacher = classTeacherAssigns.length > 0 || directSections.length > 0;
+  const primaryBranchId =
+    selectedBranchId ??
+    (workspace.authorizedBranches.length === 1 ? workspace.authorizedBranches[0]?.id ?? null : null);
+  const branchName =
+    workspace.authorizedBranches.find((b) => b.id === primaryBranchId)?.name ?? null;
 
-      const classIds = [...new Set(scopedClassPairs.map((c) => c.academicClassId))];
+  const unavailableSections: string[] = [];
+  async function optional<T>(key: string, request: () => Promise<T>): Promise<T | null> {
+    try {
+      return await request();
+    } catch {
+      if (!unavailableSections.includes(key)) unavailableSections.push(key);
+      return null;
+    }
+  }
 
-      const [pendingDrafts, pendingMarksCount, upcomingExams] = await Promise.all([
-        scopedClassPairs.length > 0
-          ? tx.studentAttendanceSession.count({
+  const [
+    timetableResult,
+    pendingDrafts,
+    pendingReviews,
+    pendingMarksCount,
+    upcomingExamsResult,
+    pendingMeetingsCount,
+    classrooms,
+    assignments,
+    lessonPlans,
+    announcementsResult,
+    notificationsResult,
+  ] = await Promise.all([
+    optional("timetable", async () =>
+      withTenantTransaction(getPrismaClient(), txMeta, async (tx) => {
+        const resolved = await resolveTeacherScheduleForDates(tx, {
+          schoolId,
+          employeeId,
+          branchIds: selectedBranchId
+            ? [selectedBranchId]
+            : workspace.context.hasSchoolWideAccess
+              ? null
+              : workspace.context.authorizedBranchIds,
+          authorizedBranchesForHoliday: workspace.context.hasSchoolWideAccess
+            ? null
+            : workspace.context.authorizedBranchIds,
+          primaryBranchId,
+          activeAcademicSessionId: workspace.context.academicSessionId ?? null,
+          timezone: schoolTimezone,
+          dates: [clock.dateIso],
+        });
+        const day = resolved.days[0];
+        const sortedPeriods = day?.activePeriods ?? [];
+        const { currentPeriod, nextPeriod } = selectTeacherCurrentAndNextPeriod(
+          sortedPeriods,
+          clock.minutesOfDay,
+        );
+
+        const todayPeriods = sortedPeriods.map((p) => ({
+          id: p.id,
+          branchId: p.branchId,
+          academicClassId: p.academicClassId,
+          sectionId: p.sectionId,
+          subjectId: p.subjectId,
+          startTime: p.startTime,
+          endTime: p.endTime,
+          startMinute: p.startMinute,
+          endMinute: p.endMinute,
+          subjectName: p.subjectName,
+          className: p.className,
+          sectionName: p.sectionName,
+          roomCode: p.roomCode,
+          isSubstitute: p.isSubstitute,
+          status: (
+            currentPeriod?.id === p.id
+              ? "CURRENT"
+              : nextPeriod?.id === p.id
+                ? "NEXT"
+                : p.endMinute <= clock.minutesOfDay
+                  ? "COMPLETED"
+                  : "UPCOMING"
+          ) as "CURRENT" | "NEXT" | "COMPLETED" | "UPCOMING",
+        }));
+
+        const holiday = todayPeriods.length ? null : (day?.holidayTitle ?? null);
+        const isWeekend = !holiday && todayPeriods.length === 0 && Boolean(day?.isWeekend);
+
+        return {
+          currentPeriod: todayPeriods.find((p) => p.id === currentPeriod?.id) ?? null,
+          nextPeriod: todayPeriods.find((p) => p.id === nextPeriod?.id) ?? null,
+          todayPeriods,
+          holiday,
+          isWeekend,
+        };
+      }),
+    ),
+    access.attendance
+      ? optional("attendance", async () => {
+          if (scopedClassPairs.length === 0) return 0;
+          return withTenantTransaction(getPrismaClient(), txMeta, (tx) =>
+            tx.studentAttendanceSession.count({
               where: {
                 schoolId,
                 submissionState: "DRAFT",
-                ...(workspace.context.academicSessionId
-                  ? { academicSessionId: workspace.context.academicSessionId }
-                  : {}),
-                ...(selectedBranchId ? { branchId: selectedBranchId } : {}),
+                ...sessionFilter,
+                ...branchFilter,
                 OR: scopedClassPairs.map((p) => ({
                   academicClassId: p.academicClassId,
                   ...(p.sectionId ? { sectionId: p.sectionId } : {}),
                 })),
               },
-            })
-          : Promise.resolve(0),
-        teachingAssignments.length > 0
-          ? tx.marksSubmission.count({
+            }),
+          );
+        })
+      : Promise.resolve(null),
+    access.reviews
+      ? optional("reviews", async () => {
+          if (teachingAssignments.length === 0) return 0;
+          return withTenantTransaction(getPrismaClient(), txMeta, (tx) =>
+            tx.assignmentSubmission.count({
+              where: {
+                schoolId,
+                status: { in: ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED"] },
+                OR: teachingAssignments.map((a) => {
+                  const sectionName = a.section?.name ?? null;
+                  return {
+                    ...(a.sectionId && sectionName
+                      ? { studentEnrollment: { sectionName } }
+                      : {}),
+                    assignment: {
+                      branchId: a.branchId,
+                      academicSessionId: a.academicSessionId,
+                      academicClassId: a.academicClassId,
+                      subjectId: a.subjectId,
+                      status: { in: ["PUBLISHED", "CLOSED"] },
+                      ...(a.sectionId
+                        ? {
+                            OR: [
+                              { classroom: { classSectionId: a.sectionId } },
+                              {
+                                AND: [
+                                  {
+                                    OR: [
+                                      { classroomId: null },
+                                      { classroom: { classSectionId: null } },
+                                    ],
+                                  },
+                                  {
+                                    OR: [
+                                      {
+                                        audiences: {
+                                          some: { audienceType: "SECTION", targetId: a.sectionId },
+                                        },
+                                      },
+                                      { audiences: { none: { audienceType: "SECTION" } } },
+                                    ],
+                                  },
+                                ],
+                              },
+                            ],
+                          }
+                        : {}),
+                    },
+                  };
+                }),
+              },
+            }),
+          );
+        })
+      : Promise.resolve(null),
+    access.marks
+      ? optional("marks", async () => {
+          if (teachingAssignments.length === 0) return 0;
+          return withTenantTransaction(getPrismaClient(), txMeta, (tx) =>
+            tx.marksSubmission.count({
               where: {
                 schoolId,
                 status: { in: ["DRAFT", "CHANGES_REQUESTED", "REOPENED"] },
-                assignedEmployeeId: empLink.employeeId,
-                ...(workspace.context.academicSessionId
-                  ? { examination: { academicSessionId: workspace.context.academicSessionId } }
-                  : {}),
+                assignedEmployeeId: employeeId,
+                examination: {
+                  archivedAt: null,
+                  status: { in: ["CONFIGURED", "SCHEDULE_PUBLISHED", "IN_PROGRESS", "MARKS_ENTRY"] },
+                  ...branchFilter,
+                  ...sessionFilter,
+                },
                 OR: getTeacherMarksAssignmentScopes(teachingAssignments),
               },
-            })
-          : Promise.resolve(0),
-        classIds.length > 0
-          ? tx.examination.findMany({
+            }),
+          );
+        })
+      : Promise.resolve(null),
+    access.exams
+      ? optional("exams", async () => {
+          if (scopedClassPairs.length === 0) return [];
+          return withTenantTransaction(getPrismaClient(), txMeta, (tx) =>
+            tx.examination.findMany({
               where: {
                 schoolId,
                 archivedAt: null,
+                ...branchFilter,
+                ...sessionFilter,
                 status: { in: ["SCHEDULE_PUBLISHED", "IN_PROGRESS", "MARKS_ENTRY"] },
                 endDate: { gte: todayDt },
-                examClasses: { some: { academicClassId: { in: classIds } } },
+                examClasses: {
+                  some: {
+                    OR: scopedClassPairs.map((p) => ({
+                      academicClassId: p.academicClassId,
+                      ...(p.sectionId
+                        ? { OR: [{ classSectionId: null }, { classSectionId: p.sectionId }] }
+                        : {}),
+                    })),
+                  },
+                },
               },
               select: { id: true, name: true, status: true, startDate: true, endDate: true },
               orderBy: { startDate: "asc" },
               take: 5,
-            })
-          : Promise.resolve([]),
-      ]);
-
-      const todayPeriods = [
-        ...regularPeriods
-          .filter((p) => {
-            const ov = todayOverrides.find((o) => o.baseEntryId === p.id);
-            return ov?.overrideType !== "CANCELLED";
-          })
-          .map((p) => {
-            const ov = todayOverrides.find((o) => o.baseEntryId === p.id);
-            return {
-              id: p.id,
-              startTime: ov?.newStartTime ?? p.startTime,
-              endTime: ov?.newEndTime ?? p.endTime,
-              startMinute: ov?.newStartMinute ?? p.startMinute,
-              endMinute: ov?.newEndMinute ?? p.endMinute,
-              subjectName: p.subject.name,
-              className: p.academicClass.name,
-              sectionName: p.section?.name ?? null,
-              roomCode: ov?.newClassroom?.code ?? p.classroom?.code ?? null,
-              isSubstitute: false,
-            };
-          }),
-        ...substitutePeriods.map((s) => ({
-          id: `sub:${s.id}`,
-          startTime: s.startTime,
-          endTime: s.endTime,
-          startMinute: s.startMinute,
-          endMinute: s.endMinute,
-          subjectName: s.subject.name,
-          className: s.baseEntry.academicClass.name,
-          sectionName: s.baseEntry.section?.name ?? null,
-          roomCode: s.baseEntry.classroom?.code ?? null,
-          isSubstitute: true,
-        })),
-      ].sort((a, b) => a.startMinute - b.startMinute);
-
-      const { currentPeriod, nextPeriod } = selectTeacherCurrentAndNextPeriod(
-        todayPeriods,
-        clock.minutesOfDay,
+            }),
+          );
+        })
+      : Promise.resolve([]),
+    access.meetings
+      ? optional("meetings", async () =>
+          withTenantTransaction(getPrismaClient(), txMeta, (tx) =>
+            tx.parentTeacherMeetingBooking.count({
+              where: {
+                schoolId,
+                status: "PENDING",
+                slot: { teacherId: employeeId, startTime: { gt: new Date() } },
+                meeting: {
+                  isActive: true,
+                  ...branchFilter,
+                  ...sessionFilter,
+                },
+              },
+            }),
+          ),
+        )
+      : Promise.resolve(null),
+    optional("classrooms", () => listDigitalClassrooms()),
+    access.homework ? optional("homework", () => listAssignments()) : Promise.resolve(null),
+    access.lessons ? optional("lessons", () => listTeacherLessonPlans()) : Promise.resolve(null),
+    optional("announcements", async () => {
+      const now = new Date();
+      const allowedBranches = new Set(
+        selectedBranchId ? [selectedBranchId] : workspace.context.authorizedBranchIds,
       );
+      const teacherClassIds = new Set(scopedClassPairs.map((c) => c.academicClassId));
+      const teacherSectionIds = new Set(
+        scopedClassPairs.map((c) => c.sectionId).filter((id): id is string => Boolean(id)),
+      );
+      return withTenantTransaction(getPrismaClient(), txMeta, async (tx) => {
+        const rows = await tx.schoolAnnouncement.findMany({
+          where: {
+            schoolId,
+            status: "PUBLISHED",
+            AND: [
+              { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
+              { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+              ...(selectedBranchId
+                ? [{ OR: [{ branchId: null }, { branchId: selectedBranchId }] }]
+                : workspace.context.hasSchoolWideAccess
+                  ? []
+                  : [{ OR: [{ branchId: null }, { branchId: { in: workspace.context.authorizedBranchIds } }] }]),
+              ...(workspace.context.academicSessionId
+                ? [
+                    {
+                      OR: [
+                        { academicSessionId: null },
+                        { academicSessionId: workspace.context.academicSessionId },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          include: { audiences: true },
+          orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+          take: 30,
+        });
+        return rows.filter((row) => {
+          if (row.branchId && !workspace.context.hasSchoolWideAccess && !allowedBranches.has(row.branchId)) {
+            return false;
+          }
+          if (selectedBranchId && row.branchId && row.branchId !== selectedBranchId) {
+            return false;
+          }
+          if (row.audiences.length === 0) return true;
+          return row.audiences.some((a) => {
+            const kind = a.audienceKind.toUpperCase();
+            if (kind === "ALL" || kind === "ALL_SCHOOL" || kind === "SCHOOL") return true;
+            if (
+              kind === "TEACHERS" ||
+              kind === "TEACHER" ||
+              kind === "ALL_TEACHERS" ||
+              kind === "STAFF" ||
+              kind === "EMPLOYEES"
+            ) {
+              return true;
+            }
+            if (kind === "BRANCH" && a.targetId) {
+              return selectedBranchId
+                ? a.targetId === selectedBranchId
+                : workspace.context.hasSchoolWideAccess || allowedBranches.has(a.targetId);
+            }
+            if (kind === "CLASS" && a.targetId) return teacherClassIds.has(a.targetId);
+            if ((kind === "SECTION" || kind === "CLASS_SECTION") && a.targetId) {
+              return teacherSectionIds.has(a.targetId);
+            }
+            if (kind === "EMPLOYEE" && a.targetId) return a.targetId === employeeId;
+            if (kind === "USER" && a.targetId) return a.targetId === verified.actor.userId;
+            return false;
+          });
+        });
+      });
+    }),
+    optional("notifications", () => listSchoolNotifications(verified.actor, { page: 0, pageSize: 1 })),
+  ]);
 
-      return {
-        teachingAssignments: [
-          ...teachingAssignments.map((a) => ({
-            id: a.id,
-            branchId: a.branchId,
-            academicClassId: a.academicClassId,
-            className: a.academicClass.name,
-            sectionId: a.sectionId,
-            sectionName: a.section?.name ?? null,
-            subjectId: a.subjectId,
-            subjectName: a.subject.name,
-          })),
-          ...classTeacherAssigns.map((c) => ({
-            id: `ct:${c.id}`,
-            branchId: c.branchId,
-            academicClassId: c.section.academicClassId,
-            className: c.section.academicClass.name,
-            sectionId: c.sectionId,
-            sectionName: c.section.name,
-            subjectId: null,
-            subjectName: "Class Teacher",
-          })),
-          ...directSections
-            .filter((ds) => !classTeacherAssigns.some((c) => c.sectionId === ds.id))
-            .map((ds) => ({
-              id: `sec:${ds.id}`,
-              branchId: ds.branchId,
-              academicClassId: ds.academicClassId,
-              className: ds.academicClass.name,
-              sectionId: ds.id,
-              sectionName: ds.name,
-              subjectId: null,
-              subjectName: "Class Teacher",
-            })),
-        ],
-        currentPeriod,
-        todayPeriods,
-        nextPeriod,
-        pendingAttendanceDrafts: pendingDrafts,
-        pendingMarksCount,
-        upcomingExams: upcomingExams.map((ex) => ({
-          id: ex.id,
-          name: ex.name,
-          status: ex.status,
-          startDate: ex.startDate.toISOString().slice(0, 10),
-        })),
-        isClassTeacher: classTeacherAssigns.length > 0 || directSections.length > 0,
-        todayDate: clock.dateIso,
-      };
-    },
-  );
+  const mappedAssignments = [
+    ...teachingAssignments.map((a) => ({
+      id: a.id,
+      branchId: a.branchId,
+      academicClassId: a.academicClassId,
+      className: a.academicClass.name,
+      sectionId: a.sectionId,
+      sectionName: a.section?.name ?? null,
+      subjectId: a.subjectId,
+      subjectName: a.subject.name,
+    })),
+    ...classTeacherAssigns.map((c) => ({
+      id: `ct:${c.id}`,
+      branchId: c.branchId,
+      academicClassId: c.section.academicClassId,
+      className: c.section.academicClass.name,
+      sectionId: c.sectionId,
+      sectionName: c.section.name,
+      subjectId: null,
+      subjectName: "Class Teacher",
+    })),
+    ...directSections
+      .filter((ds) => !classTeacherAssigns.some((c) => c.sectionId === ds.id))
+      .map((ds) => ({
+        id: `sec:${ds.id}`,
+        branchId: ds.branchId,
+        academicClassId: ds.academicClassId,
+        className: ds.academicClass.name,
+        sectionId: ds.id,
+        sectionName: ds.name,
+        subjectId: null,
+        subjectName: "Class Teacher",
+      })),
+  ];
 
-  const pendingReviews = submissions.filter((s) =>
-    ["SUBMITTED", "SUBMITTED_LATE", "RESUBMITTED"].includes(s.status),
-  ).length;
-  const bookingRows = Array.isArray(
-    (meetings as { bookings?: Array<{ status?: string }> }).bookings,
-  )
-    ? (meetings as { bookings: Array<{ status?: string }> }).bookings
-    : [];
-  const pendingMeetingsCount = bookingRows.filter((b) => b.status === "PENDING").length;
+  const todayPeriods = timetableResult?.todayPeriods ?? [];
+  const hasTeachingAssignment =
+    mappedAssignments.length > 0 || isClassTeacher || todayPeriods.length > 0;
+
+  let scheduleState:
+    | "CURRENT"
+    | "NEXT"
+    | "COMPLETE"
+    | "NO_CLASSES"
+    | "HOLIDAY"
+    | "UNAVAILABLE"
+    | "NO_ASSIGNMENT";
+  if (unavailableSections.includes("timetable")) {
+    scheduleState = "UNAVAILABLE";
+  } else if (timetableResult?.currentPeriod) {
+    scheduleState = "CURRENT";
+  } else if (timetableResult?.nextPeriod) {
+    scheduleState = "NEXT";
+  } else if (timetableResult?.holiday) {
+    scheduleState = "HOLIDAY";
+  } else if (todayPeriods.length > 0) {
+    scheduleState = "COMPLETE";
+  } else if (!hasTeachingAssignment) {
+    scheduleState = "NO_ASSIGNMENT";
+  } else {
+    scheduleState = "NO_CLASSES";
+  }
 
   return {
-    todayDate: teacherData.todayDate,
-    isClassTeacher: teacherData.isClassTeacher,
-    currentPeriod: teacherData.currentPeriod,
-    nextPeriod: teacherData.nextPeriod,
-    todayPeriods: teacherData.todayPeriods,
-    assignedClasses: teacherData.teachingAssignments,
-    digitalClassroomsCount: classrooms.length,
-    pendingAttendanceDrafts: teacherData.pendingAttendanceDrafts,
-    pendingHomeworkReviews: pendingReviews,
-    pendingMarksCount: teacherData.pendingMarksCount,
-    upcomingExams: teacherData.upcomingExams,
-    assignmentsCount: assignments.length,
-    lessonPlansCount: lessonPlans.length,
-    meetingRequestsCount: pendingMeetingsCount,
-    announcements: Array.isArray(announcements) ? announcements.slice(0, 5) : [],
+    access,
+    unavailableSections,
+    holiday: timetableResult?.holiday ?? null,
+    isWeekend: timetableResult?.isWeekend ?? false,
+    hasTeachingAssignment,
+    scheduleState,
+    schoolName: workspace.branding.schoolName,
+    schoolLogoUrl: workspace.branding.logoUrl,
+    schoolTimezone,
+    branchId: primaryBranchId,
+    branchName,
+    academicSessionId: workspace.context.academicSessionId ?? null,
+    academicSessionName,
+    employeeName,
+    unreadNotificationsCount: notificationsResult?.unreadCount ?? 0,
+    todayDate: clock.dateIso,
+    isClassTeacher,
+    currentPeriod: timetableResult?.currentPeriod ?? null,
+    nextPeriod: timetableResult?.nextPeriod ?? null,
+    todayPeriods,
+    assignedClasses: mappedAssignments,
+    digitalClassroomsCount: classrooms?.length ?? null,
+    pendingAttendanceDrafts: access.attendance ? pendingDrafts : null,
+    pendingHomeworkReviews: access.reviews ? pendingReviews : null,
+    pendingMarksCount: access.marks ? pendingMarksCount : null,
+    upcomingExams: (upcomingExamsResult ?? []).map((ex) => ({
+      id: ex.id,
+      name: ex.name,
+      status: ex.status,
+      startDate: ex.startDate.toISOString().slice(0, 10),
+      endDate: ex.endDate.toISOString().slice(0, 10),
+    })),
+    assignmentsCount: assignments?.length ?? null,
+    lessonPlansCount: lessonPlans?.length ?? null,
+    meetingRequestsCount: access.meetings ? pendingMeetingsCount : null,
+    announcements: Array.isArray(announcementsResult)
+      ? announcementsResult.slice(0, 5).map((item) => {
+          const pub = item.publishedAt ?? item.createdAt;
+          return {
+            id: item.id,
+            title: item.title,
+            content: item.content,
+            publishedAt: pub ? new Date(pub).toISOString() : undefined,
+            priority: item.priority,
+          };
+        })
+      : [],
   };
 }
 

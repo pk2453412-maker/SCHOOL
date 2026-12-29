@@ -52,16 +52,6 @@ export function buildSubmissionRevision(input: {
   if (input.externalRefUrl?.trim() && (!cleanUrl || cleanUrl.length > 500)) {
     throw new SubmissionValidationError("Enter a valid web link of up to 500 characters.");
   }
-  if (
-    input.action !== "SAVE_DRAFT" &&
-    !cleanText.trim() &&
-    !cleanUrl &&
-    !uniqueAttachments.length
-  ) {
-    throw new SubmissionValidationError(
-      "Add an answer, a link or an attachment before submitting.",
-    );
-  }
   if (input.action === "SAVE_DRAFT") {
     return {
       revisionNumber: input.previousRevisionNumber + 1,
@@ -93,6 +83,12 @@ export function buildSubmissionRevision(input: {
   if (timing === "REJECTED_PAST_DEADLINE") {
     throw new SubmissionValidationError(
       "Submission rejected because the configured assignment deadline and grace period have passed.",
+    );
+  }
+
+  if (!cleanText.trim() && !cleanUrl && !uniqueAttachments.length) {
+    throw new SubmissionValidationError(
+      "Add an answer, a link or an attachment before submitting.",
     );
   }
 

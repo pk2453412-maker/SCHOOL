@@ -211,7 +211,67 @@ export const createAssignmentSchema = z
     publishFeedbackImmediately: z.boolean().default(false),
     status: z.enum(assignmentLifecycleStatuses).default("DRAFT"),
     audienceStudentIds: z.array(z.string().uuid()).max(500).default([]),
+    attachmentAssetIds: z.array(z.string().uuid()).max(15).default([]),
     copyFromAssignmentId: z.string().uuid().nullable().optional(),
+  })
+  .strict();
+
+export const updateAssignmentSchema = z
+  .object({
+    subjectId: z.string().uuid().optional(),
+    assignmentType: z.enum(assignmentTypes).optional(),
+    title: z.string().trim().min(2).max(200).optional(),
+    instructions: z.string().trim().min(2).max(20000).optional(),
+    submissionMode: z.enum(submissionModes).optional(),
+    maxMarks: z.number().min(0).max(1000).optional(),
+    rubricId: z.string().uuid().nullable().optional(),
+    availableFromIso: z.string().datetime().nullable().optional(),
+    dueAtIso: z.string().datetime().optional(),
+    allowLateSubmission: z.boolean().optional(),
+    gracePeriodMinutes: z.number().int().min(0).max(10080).optional(),
+    allowResubmission: z.boolean().optional(),
+    publishFeedbackImmediately: z.boolean().optional(),
+    status: z.enum(["DRAFT", "SCHEDULED", "PUBLISHED"]).optional(),
+    audienceStudentIds: z.array(z.string().uuid()).max(500).optional(),
+    attachmentAssetIds: z.array(z.string().uuid()).max(15).optional(),
+  })
+  .strict();
+
+export const updateLearningMaterialSchema = z
+  .object({
+    status: z.enum(["PUBLISHED", "UNPUBLISHED", "ARCHIVED"]).optional(),
+    title: z.string().trim().min(2).max(200).optional(),
+    description: z.string().trim().max(1500).nullable().optional(),
+    externalUrl: z.string().trim().url().max(1000).nullable().optional(),
+    fileAssetId: z.string().uuid().nullable().optional(),
+  })
+  .strict();
+
+export const createQuestionBankSchema = z
+  .object({
+    academicClassId: z.string().uuid(),
+    subjectId: z.string().uuid(),
+    title: z.string().trim().min(2).max(180),
+    visibility: z.enum(questionVisibilities).default("DEPARTMENT"),
+  })
+  .strict();
+
+export const quizAttemptGradeSchema = z
+  .object({
+    attemptId: z.string().uuid(),
+    grades: z
+      .array(
+        z
+          .object({
+            attemptQuestionId: z.string().uuid(),
+            awardedMarks: z.number().min(0).max(1000),
+            teacherComment: z.string().trim().max(500).optional(),
+          })
+          .strict(),
+      )
+      .max(200)
+      .default([]),
+    publishResults: z.boolean().default(false),
   })
   .strict();
 

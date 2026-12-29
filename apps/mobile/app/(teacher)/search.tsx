@@ -19,8 +19,8 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
+import { useTeacherQueryScope } from "@/features/teacher/teacher-queries";
 import { useAppLocale } from "@/localization/i18n";
-import { useAuthStore } from "@/stores/auth.store";
 
 interface SearchResponse {
   groups: Array<{
@@ -34,19 +34,30 @@ export default function TeacherSearchScreen() {
   const router = useRouter();
   const { spacing } = useAppTheme();
   const { t } = useAppLocale();
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const scope = useTeacherQueryScope();
   const [queryText, setQueryText] = useState("");
   const [category, setCategory] = useState("");
 
   const trimmed = queryText.trim();
   const searchQ = useQuery({
-    queryKey: ["teacher-search", trimmed, category, epoch],
+    queryKey: [
+      "teacher-search",
+      trimmed,
+      category,
+      scope.schoolId,
+      scope.branchId,
+      scope.sessionId,
+      scope.userId,
+      scope.activeRole,
+      scope.epoch,
+    ],
     enabled: trimmed.length >= 2,
     queryFn: ({ signal }) =>
       mobileApi.get<SearchResponse>(
-        buildQueryPath(MOBILE_ENDPOINTS.studentSearch, {
+        buildQueryPath(MOBILE_ENDPOINTS.teacherSearch, {
           q: trimmed,
           category: category || undefined,
+          platform: "mobile",
         }),
         { signal },
       ),

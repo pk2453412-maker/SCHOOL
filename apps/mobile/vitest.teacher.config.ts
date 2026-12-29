@@ -20,6 +20,7 @@ export default defineConfig({
     setupFiles: [path.resolve(__dirname, "tests/vitest.setup.ts")],
     include: [
       "tests/mobile-teacher-workflows.test.tsx",
+      "tests/mobile-phase4-teacher-lms.test.tsx",
       "tests/mobile-phase5-permissions.test.ts",
       "tests/mobile-phase5-cross-role.test.ts",
     ],

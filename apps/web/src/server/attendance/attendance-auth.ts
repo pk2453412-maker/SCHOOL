@@ -475,65 +475,84 @@ export async function resolveEffectiveAttendancePolicyInTx(
   const onDate = new Date(
     `${params.onDate ?? new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
   );
-  const candidates = await tx.attendancePolicy.findMany({
+  const resolve = await attendancePolicyResolverInTx(tx, schoolId, params.audience, onDate, onDate);
+  return resolve(params, onDate);
+}
+
+// Read the applicable policy versions once, even when a month spans a rule change.
+export async function attendancePolicyResolverInTx(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  audience: "STUDENT" | "EMPLOYEE",
+  start: Date,
+  end: Date,
+) {
+  const versions = await tx.attendancePolicy.findMany({
     where: {
       schoolId,
-      audience: params.audience,
+      audience,
       isActive: true,
-      effectiveFrom: { lte: onDate },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gte: onDate } }],
+      effectiveFrom: { lte: end },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gte: start } }],
     },
     orderBy: [{ versionNumber: "desc" }, { createdAt: "desc" }],
-    take: 25,
   });
+  return (
+    params: { branchId?: string | null; academicSessionId?: string | null },
+    date: Date,
+  ): AttendancePolicyConfig => {
+    const candidates = versions.filter(
+      (v) => v.effectiveFrom <= date && (!v.effectiveTo || v.effectiveTo >= date),
+    );
 
-  // Prefer branch + session specific > branch > school-wide default
-  const matched =
-    candidates.find(
-      (c) => c.branchId === params.branchId && c.academicSessionId === params.academicSessionId,
-    ) ??
-    candidates.find((c) => c.branchId === params.branchId && !c.academicSessionId) ??
-    candidates.find((c) => !c.branchId && c.academicSessionId === params.academicSessionId) ??
-    candidates.find((c) => !c.branchId && !c.academicSessionId);
+    // Prefer branch + session specific > branch > school-wide default
+    const matched =
+      candidates.find(
+        (c) => c.branchId === params.branchId && c.academicSessionId === params.academicSessionId,
+      ) ??
+      candidates.find((c) => c.branchId === params.branchId && !c.academicSessionId) ??
+      candidates.find((c) => !c.branchId && c.academicSessionId === params.academicSessionId) ??
+      candidates.find((c) => !c.branchId && !c.academicSessionId);
 
-  if (!matched) {
+    if (!matched) {
+      return {
+        id: null,
+        name: "Default Policy",
+        recordingMethod: "DAILY_ONLY",
+        lateThresholdMinutes: 15,
+        earlyDepartureThresholdMinutes: 15,
+        minWorkingMinutes: 240,
+        halfDayThresholdMinutes: 180,
+        gracePeriodMinutes: 10,
+        correctionWindowDays: 7,
+        submissionDeadlineTime: "17:00",
+        presentWeightForLateHundredths: 100,
+        halfDayWeightHundredths: 50,
+        countApprovedLeaveAsPresent: false,
+        countExcusedAsPresent: true,
+        lowAttendanceAlertPercent: 75,
+        overtimeEligible: false,
+      };
+    }
+
     return {
-      id: null,
-      name: "Default Policy",
-      recordingMethod: "DAILY_ONLY",
-      lateThresholdMinutes: 15,
-      earlyDepartureThresholdMinutes: 15,
-      minWorkingMinutes: 240,
-      halfDayThresholdMinutes: 180,
-      gracePeriodMinutes: 10,
-      correctionWindowDays: 7,
-      submissionDeadlineTime: "17:00",
-      presentWeightForLateHundredths: 100,
-      halfDayWeightHundredths: 50,
-      countApprovedLeaveAsPresent: false,
-      countExcusedAsPresent: true,
-      lowAttendanceAlertPercent: 75,
-      overtimeEligible: false,
+      id: matched.id,
+      name: matched.name,
+      recordingMethod: matched.recordingMethod as AttendancePolicyConfig["recordingMethod"],
+      lateThresholdMinutes: matched.lateThresholdMinutes,
+      earlyDepartureThresholdMinutes: matched.earlyDepartureThresholdMinutes,
+      minWorkingMinutes: matched.minWorkingMinutes,
+      halfDayThresholdMinutes: matched.halfDayThresholdMinutes,
+      gracePeriodMinutes: matched.gracePeriodMinutes,
+      correctionWindowDays: matched.correctionWindowDays,
+      submissionDeadlineTime: matched.submissionDeadlineTime,
+      presentWeightForLateHundredths: matched.presentWeightForLateHundredths,
+      halfDayWeightHundredths: matched.halfDayWeightHundredths,
+      countApprovedLeaveAsPresent: matched.countApprovedLeaveAsPresent,
+      countExcusedAsPresent: matched.countExcusedAsPresent,
+      lowAttendanceAlertPercent: matched.lowAttendanceAlertPercent,
+      overtimeEligible: matched.overtimeEligible,
     };
-  }
-
-  return {
-    id: matched.id,
-    name: matched.name,
-    recordingMethod: matched.recordingMethod as AttendancePolicyConfig["recordingMethod"],
-    lateThresholdMinutes: matched.lateThresholdMinutes,
-    earlyDepartureThresholdMinutes: matched.earlyDepartureThresholdMinutes,
-    minWorkingMinutes: matched.minWorkingMinutes,
-    halfDayThresholdMinutes: matched.halfDayThresholdMinutes,
-    gracePeriodMinutes: matched.gracePeriodMinutes,
-    correctionWindowDays: matched.correctionWindowDays,
-    submissionDeadlineTime: matched.submissionDeadlineTime,
-    presentWeightForLateHundredths: matched.presentWeightForLateHundredths,
-    halfDayWeightHundredths: matched.halfDayWeightHundredths,
-    countApprovedLeaveAsPresent: matched.countApprovedLeaveAsPresent,
-    countExcusedAsPresent: matched.countExcusedAsPresent,
-    lowAttendanceAlertPercent: matched.lowAttendanceAlertPercent,
-    overtimeEligible: matched.overtimeEligible,
   };
 }
 

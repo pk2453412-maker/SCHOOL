@@ -1,6 +1,9 @@
 import { AccessDeniedState, PageContainer, PageHeader } from "@arclivo/ui";
 import { SchoolCalendar } from "@/features/calendar/SchoolCalendar";
+import { isTeacherOnlyActor } from "@/features/teacher-portal/teacher-portal-config";
+import { TeacherCalendarView } from "@/features/teacher-portal/views/TeacherCalendarView";
 import { getSchoolCalendarFeed, SchoolErpError } from "@/server/school/school-erp.service";
+import { getTeacherCalendarOverview } from "@/server/workspace/teacher-portal.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +11,19 @@ export const dynamic = "force-dynamic";
 export default async function SchoolCalendarPage() {
   const workspace = await resolveSchoolWorkspaceContext();
   if (workspace.status !== "READY") return <AccessDeniedState />;
+
+  if (isTeacherOnlyActor(workspace.context.roleKeys)) {
+    const teacherCalendar = await getTeacherCalendarOverview();
+    const contextKey = [
+      workspace.context.schoolId,
+      workspace.context.branchScopeMode,
+      workspace.context.branchId ?? "",
+      workspace.context.academicSessionId ?? "",
+      workspace.user.id,
+    ].join(":");
+    return <TeacherCalendarView key={contextKey} initialData={teacherCalendar} />;
+  }
+
   const render = await (async () => {
     try {
       const feed = await getSchoolCalendarFeed({ workspace });

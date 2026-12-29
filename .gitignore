@@ -17,8 +17,15 @@ dist/
 coverage/
 playwright-report/
 test-results/
+qa-reports/
 artifacts/qa/
 storage/qa/**
+.build-native/
+.idea/
+.conda/
+b5bf2e54cb654f7b/
+apps/mobile/.gradle-home/
+outputs/
 
 .env
 .env.*
@@ -53,6 +60,7 @@ storage/backups/**
 *.db
 *.pem
 *.key
+*.keystore
 
 *.tsbuildinfo
 apps/web/next-env.d.ts

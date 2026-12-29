@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Download,
@@ -93,29 +94,24 @@ interface IdCardPayload {
   certificateRequests: CertificateRequestRow[];
 }
 
-function OfficialIdCardPreview({
-  card,
-  side,
-}: {
-  card: OfficialIdCard;
-  side: "front" | "back";
-}) {
+function OfficialIdCardPreview({ card, side }: { card: OfficialIdCard; side: "front" | "back" }) {
   const { locale } = useStudentT();
   const [photoErr, setPhotoErr] = useState(false);
   const [logoErr, setLogoErr] = useState(false);
 
-  const initials = card.studentName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("") || "ST";
+  const initials =
+    card.studentName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("") || "ST";
 
   const classText = [card.className, card.sectionName].filter(Boolean).join(" ") || "—";
 
   if (side === "back") {
     return (
-      <div className="mx-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-white text-[#182230] shadow-sm">
+      <div className="border-border mx-auto w-full max-w-sm overflow-hidden rounded-xl border bg-white text-[#182230] shadow-sm">
         <div
           className="flex items-center justify-between px-4 py-2.5 text-white"
           style={{ backgroundColor: card.accentColorHex || "#0F172A" }}
@@ -123,12 +119,12 @@ function OfficialIdCardPreview({
           <span className="text-xs font-semibold tracking-wide uppercase">
             Official Verification
           </span>
-          <span className="tabular-nums text-[11px] opacity-90">#{card.cardNumber}</span>
+          <span className="text-[11px] tabular-nums opacity-90">#{card.cardNumber}</span>
         </div>
         <div className="space-y-4 p-5 text-center">
           <div className="mx-auto flex size-24 flex-col items-center justify-center rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] p-2">
             <QrCode className="size-12 text-[#182230]" aria-hidden="true" />
-            <span className="tabular-nums mt-1 max-w-full truncate font-mono text-[9px] text-[#667085]">
+            <span className="mt-1 max-w-full truncate font-mono text-[9px] text-[#667085] tabular-nums">
               {card.qrReferenceCode ?? card.cardNumber}
             </span>
           </div>
@@ -140,13 +136,13 @@ function OfficialIdCardPreview({
           <dl className="grid grid-cols-2 gap-2 border-t border-[#E4E7EC] pt-3 text-left text-[11px]">
             <div>
               <dt className="text-[#667085]">Issued</dt>
-              <dd className="tabular-nums font-medium text-[#182230]">
+              <dd className="font-medium text-[#182230] tabular-nums">
                 {formatShortDate(card.issuedAt, locale)}
               </dd>
             </div>
             <div>
               <dt className="text-[#667085]">Valid until</dt>
-              <dd className="tabular-nums font-medium text-[#182230]">
+              <dd className="font-medium text-[#182230] tabular-nums">
                 {card.expiresAt ? formatShortDate(card.expiresAt, locale) : "Current session"}
               </dd>
             </div>
@@ -157,7 +153,7 @@ function OfficialIdCardPreview({
   }
 
   return (
-    <div className="mx-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-white text-[#182230] shadow-sm">
+    <div className="border-border mx-auto w-full max-w-sm overflow-hidden rounded-xl border bg-white text-[#182230] shadow-sm">
       <div
         className="flex items-center gap-2.5 px-4 py-3 text-white"
         style={{ backgroundColor: card.primaryColorHex || "#1D4ED8" }}
@@ -207,11 +203,11 @@ function OfficialIdCardPreview({
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
             <div>
               <dt className="text-[#667085]">Adm. No.</dt>
-              <dd className="tabular-nums font-medium text-[#182230]">{card.admissionNumber}</dd>
+              <dd className="font-medium text-[#182230] tabular-nums">{card.admissionNumber}</dd>
             </div>
             <div>
               <dt className="text-[#667085]">Roll No.</dt>
-              <dd className="tabular-nums font-medium text-[#182230]">{card.rollNumber ?? "—"}</dd>
+              <dd className="font-medium text-[#182230] tabular-nums">{card.rollNumber ?? "—"}</dd>
             </div>
           </dl>
         </div>
@@ -233,7 +229,24 @@ export function StudentDocumentsView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<"all" | "id-card" | "report-cards" | "certificates" | "personal">("all");
+  const searchParams = useSearchParams();
+  const requested = searchParams.get("tab");
+  const tab =
+    requested === "id-card" ||
+    requested === "report-cards" ||
+    requested === "certificates" ||
+    requested === "personal"
+      ? requested
+      : "all";
+  const [missing, setMissing] = useState<string[]>([]);
+  const [requestError, setRequestError] = useState("");
+  const setTab = (value: string) => {
+    const url = new URL(window.location.href);
+    if (value === "all") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", value);
+    window.history.replaceState(null, "", url);
+    setQuery("");
+  };
   const [cardSide, setCardSide] = useState<"front" | "back">("front");
   const [fullscreenCard, setFullscreenCard] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
@@ -242,88 +255,98 @@ export function StudentDocumentsView() {
   const [certReason, setCertReason] = useState("");
   const [requestBusy, setRequestBusy] = useState(false);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [docsRes, reportCardsRes, idCardRes] = await Promise.all([
-        portalApi.get<{
-          documents: Array<{
-            id: string;
-            title: string;
-            category: string;
-            status: string;
-            createdAt: string;
-            fileAssetId: string;
-            fileName: string;
-          }>;
-        }>("/api/v1/school/self-service/student/documents", { signal }),
-        portalApi.get<{
-          reportCards: Array<{
-            id: string;
-            issuedAt: string;
-            examination: { name: string };
-            resultVersion: { isPublished: boolean };
-          }>;
-        }>("/api/v1/school/self-service/student/report-cards", { signal }),
-        portalApi
-          .get<IdCardPayload>("/api/v1/school/self-service/student/id-card", { signal })
-          .catch(() => null),
-      ]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [files, reports, identity] = await Promise.allSettled([
+          portalApi.get<{
+            documents: Array<{
+              id: string;
+              title: string;
+              category: string;
+              status: string;
+              createdAt: string;
+              fileAssetId: string;
+              fileName: string;
+            }>;
+          }>("/api/v1/school/self-service/student/documents", { signal }),
+          portalApi.get<{
+            reportCards: Array<{
+              id: string;
+              issuedAt: string;
+              examination: { name: string };
+              resultVersion: { isPublished: boolean };
+            }>;
+          }>("/api/v1/school/self-service/student/report-cards", { signal }),
+          portalApi.get<IdCardPayload>("/api/v1/school/self-service/student/id-card", { signal }),
+        ]);
+        if (signal?.aborted) return;
+        const docsRes = files.status === "fulfilled" ? files.value : null;
+        const reportCardsRes = reports.status === "fulfilled" ? reports.value : null;
+        const idCardRes = identity.status === "fulfilled" ? identity.value : null;
+        const unavailable: string[] = [];
+        if (!docsRes) unavailable.push("personal");
+        if (!reportCardsRes) unavailable.push("report-cards");
+        if (!idCardRes) unavailable.push("id-card", "certificates");
+        setMissing(unavailable);
 
-      const merged: DocItem[] = [
-        ...(reportCardsRes.reportCards ?? [])
-          .filter((rc) => rc.resultVersion.isPublished)
-          .map((rc) => ({
-            id: `rc-${rc.id}`,
-            title: `Report card · ${rc.examination.name}`,
-            category: "REPORT_CARD",
-            status: "PUBLISHED",
-            createdAt: rc.issuedAt.slice(0, 10),
-            meta: `Report card · ${formatShortDate(rc.issuedAt, locale)}`,
-            downloadHref: `/api/v1/school/self-service/student/report-cards/${encodeURIComponent(rc.id)}/pdf`,
-            previewable: true,
-          })),
-        ...(idCardRes?.certificates ?? [])
-          .filter((c) => Boolean(c.pdfUrl))
-          .map((cert) => ({
-            id: `cert-${cert.id}`,
-            title: `${cert.certificateType.replaceAll("_", " ")} (${cert.certificateNumber})`,
-            category: "CERTIFICATE",
-            status: cert.status,
-            createdAt: (cert.issuedDate ?? "").slice(0, 10),
-            meta: [
-              "Certificate",
-              cert.issuedDate ? formatShortDate(cert.issuedDate, locale) : null,
-            ]
+        const merged: DocItem[] = [
+          ...(reportCardsRes?.reportCards ?? [])
+            .filter((rc) => rc.resultVersion.isPublished)
+            .map((rc) => ({
+              id: `rc-${rc.id}`,
+              title: `Report card · ${rc.examination.name}`,
+              category: "REPORT_CARD",
+              status: "PUBLISHED",
+              createdAt: rc.issuedAt.slice(0, 10),
+              meta: `Report card · ${formatShortDate(rc.issuedAt, locale)}`,
+              downloadHref: `/api/v1/school/self-service/student/report-cards/${encodeURIComponent(rc.id)}/pdf`,
+              previewable: true,
+            })),
+          ...(idCardRes?.certificates ?? [])
+            .filter((c) => Boolean(c.pdfUrl))
+            .map((cert) => ({
+              id: `cert-${cert.id}`,
+              title: `${cert.certificateType.replaceAll("_", " ")} (${cert.certificateNumber})`,
+              category: "CERTIFICATE",
+              status: cert.status,
+              createdAt: (cert.issuedDate ?? "").slice(0, 10),
+              meta: [
+                "Certificate",
+                cert.issuedDate ? formatShortDate(cert.issuedDate, locale) : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              downloadHref: cert.pdfUrl!,
+              previewable: true,
+            })),
+          ...(docsRes?.documents ?? []).map((d) => ({
+            id: `doc-${d.id}`,
+            title: d.title,
+            category: d.category,
+            status: d.status,
+            createdAt: d.createdAt.slice(0, 10),
+            meta: [d.category.replaceAll("_", " "), formatShortDate(d.createdAt, locale)]
               .filter(Boolean)
               .join(" · "),
-            downloadHref: cert.pdfUrl!,
-            previewable: true,
+            downloadHref: `/api/v1/school/self-service/student/documents/${encodeURIComponent(d.fileAssetId)}`,
+            previewable: d.fileName.toLowerCase().endsWith(".pdf"),
           })),
-        ...(docsRes.documents ?? []).map((d) => ({
-          id: `doc-${d.id}`,
-          title: d.title,
-          category: d.category,
-          status: d.status,
-          createdAt: d.createdAt.slice(0, 10),
-          meta: [d.category.replaceAll("_", " "), formatShortDate(d.createdAt, locale)]
-            .filter(Boolean)
-            .join(" · "),
-          downloadHref: `/api/v1/school/self-service/student/documents/${encodeURIComponent(d.fileAssetId)}`,
-          previewable: d.fileName.toLowerCase().endsWith(".pdf"),
-        })),
-      ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-      setDocs(merged);
-      setIdCardData(idCardRes);
-    } catch (cause) {
-      if (signal?.aborted) return;
-      setError(cause instanceof Error ? cause.message : "Could not load your documents.");
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [locale]);
+        setDocs(merged);
+        setIdCardData(idCardRes);
+      } catch (cause) {
+        if (signal?.aborted) return;
+        setError(cause instanceof Error ? cause.message : "Could not load your documents.");
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [locale],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -335,12 +358,13 @@ export function StudentDocumentsView() {
 
   const handleRequestCertificate = async (event: FormEvent) => {
     event.preventDefault();
-    if (!certReason.trim()) return;
+    if (requestBusy || !certReason.trim()) return;
     setRequestBusy(true);
-    setError(null);
+    setRequestError("");
     setNotice(null);
     try {
       await portalApi.post("/api/v1/school/self-service/requests", {
+        type: "service_request",
         category: "DOCUMENT_REQUEST",
         subject: `Request: ${certType}`,
         description: certReason.trim(),
@@ -351,7 +375,9 @@ export function StudentDocumentsView() {
       setNotice("Certificate request submitted to your school office.");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not submit certificate request.");
+      setRequestError(
+        cause instanceof Error ? cause.message : "Could not submit certificate request.",
+      );
     } finally {
       setRequestBusy(false);
     }
@@ -376,10 +402,10 @@ export function StudentDocumentsView() {
     <div className="space-y-5">
       <StudentPageHeader
         title={t("My Documents")}
-        subtitle="Official Digital Student ID card, published report cards, certificates, and verified school documents."
+        subtitle={t("Find your digital ID, report cards and school documents.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {tab !== "id-card" ? (
+            {tab !== "id-card" && tab !== "certificates" ? (
               <StudentSearchInput
                 value={query}
                 onChange={setQuery}
@@ -388,8 +414,15 @@ export function StudentDocumentsView() {
                 className="w-full sm:w-48"
               />
             ) : null}
-            <Button size="sm" variant="outline" onClick={() => setCertModalOpen(true)}>
-              Request certificate
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setRequestError("");
+                setCertModalOpen(true);
+              }}
+            >
+              {t("Request certificate")}
             </Button>
           </div>
         }
@@ -398,7 +431,7 @@ export function StudentDocumentsView() {
       {notice ? (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-md border border-[var(--success)]/30 bg-[var(--success)]/10 px-3.5 py-2.5 text-sm text-foreground"
+          className="text-foreground flex items-center gap-2 rounded-md border border-[var(--success)]/30 bg-[var(--success)]/10 px-3.5 py-2.5 text-sm"
         >
           <CheckCircle2 className="size-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
           <span>{notice}</span>
@@ -410,48 +443,70 @@ export function StudentDocumentsView() {
         value={tab}
         onChange={setTab}
         items={[
-          { value: "all", label: "All", count: docs.length },
+          {
+            value: "all",
+            label: t("All"),
+            count: loading || missing.length ? undefined : docs.length,
+          },
           { value: "id-card", label: t("Digital ID") },
           {
             value: "certificates",
-            label: "Certificates",
-            count: certificates.length,
+            label: t("Certificates"),
+            count: loading || missing.includes("certificates") ? undefined : certificates.length,
           },
           {
             value: "report-cards",
             label: t("Report Cards"),
-            count: docs.filter((d) => d.category === "REPORT_CARD").length,
+            count:
+              loading || missing.includes("report-cards")
+                ? undefined
+                : docs.filter((d) => d.category === "REPORT_CARD").length,
           },
           {
             value: "personal",
-            label: "School files",
-            count: docs.filter((d) => d.category !== "REPORT_CARD" && d.category !== "CERTIFICATE").length,
+            label: t("School files"),
+            count:
+              loading || missing.includes("personal")
+                ? undefined
+                : docs.filter((d) => d.category !== "REPORT_CARD" && d.category !== "CERTIFICATE")
+                    .length,
           },
         ]}
       />
 
+      {!loading && !error && tab === "all" && missing.length > 0 && docs.length > 0 && (
+        <StudentErrorState
+          message={t("Some documents could not be loaded.")}
+          onRetry={() => void load()}
+        />
+      )}
       {loading ? (
-        <div data-slot="surface" className="rounded-[10px] border border-border bg-card p-5">
+        <div data-slot="surface" className="border-border bg-card rounded-[10px] border p-5">
           <StudentSkeleton rows={4} />
         </div>
       ) : error ? (
         <StudentErrorState message={error} onRetry={() => void load()} />
+      ) : missing.includes(tab) || (tab === "all" && missing.length > 0 && !docs.length) ? (
+        <StudentErrorState
+          message={t("Some documents could not be loaded.")}
+          onRetry={() => void load()}
+        />
       ) : tab === "id-card" ? (
         <StudentSection
-          title="Official Digital Student ID Card"
+          title={t("Official Digital Student ID Card")}
           meta={idCardData?.idCard ? `Card #${idCardData.idCard.cardNumber}` : undefined}
         >
           {!idCardData?.idCard ? (
             <StudentEmptyState
-              title="Digital ID card not issued yet"
-              description="Once your school office issues an official Student ID card for this session, it will appear here."
+              title={t("Digital ID card not issued yet")}
+              description={t("Your digital ID will appear here once your school issues it.")}
               action={
                 <Link
                   href="/portal/account/requests"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
+                  className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
                 >
                   <MessageSquareText className="size-3.5" aria-hidden="true" />
-                  Request ID card
+                  {t("Request ID card")}
                 </Link>
               }
             />
@@ -489,7 +544,7 @@ export function StudentDocumentsView() {
                     </Button>
                     <a
                       href={idCardData.idCard.pdfUrl}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
+                      className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
                     >
                       <Download className="size-3.5" aria-hidden="true" />
                       Download PDF
@@ -502,7 +557,7 @@ export function StudentDocumentsView() {
                 </Button>
                 <Link
                   href="/portal/account/requests"
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
+                  className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
                 >
                   <IdCard className="size-3.5" aria-hidden="true" />
                   Request correction
@@ -520,18 +575,21 @@ export function StudentDocumentsView() {
                 description="Official bonafide, participation, character, and achievement certificates appear here once issued by your school."
               />
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="divide-border divide-y">
                 {certificates.map((cert) => (
-                  <li key={cert.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <li
+                    key={cert.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-[var(--student-surface-subtle)] text-muted-foreground">
+                      <div className="border-border text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md border bg-[var(--student-surface-subtle)]">
                         <FileText className="size-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
+                        <p className="text-foreground truncate text-sm font-medium">
                           {cert.certificateType.replaceAll("_", " ")}
                         </p>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="text-muted-foreground truncate text-xs">
                           {[
                             `#${cert.certificateNumber}`,
                             cert.issuedDate ? formatShortDate(cert.issuedDate, locale) : null,
@@ -554,14 +612,14 @@ export function StudentDocumentsView() {
                                 url: cert.pdfUrl!,
                               })
                             }
-                            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                            className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium"
                           >
                             <Eye className="size-3.5" aria-hidden="true" />
                             Preview
                           </button>
                           <a
                             href={cert.pdfUrl}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                            className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium"
                           >
                             <Download className="size-3.5" aria-hidden="true" />
                             PDF
@@ -582,11 +640,11 @@ export function StudentDocumentsView() {
                 description="Use 'Request certificate' above to request a bonafide or school-issued certificate."
               />
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="divide-border divide-y">
                 {certRequests.map((req) => (
                   <li key={req.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-foreground">{req.subject}</p>
+                      <p className="text-foreground text-sm font-medium">{req.subject}</p>
                       <StatusIndicator
                         label={req.status.replaceAll("_", " ").toLowerCase()}
                         tone={
@@ -598,9 +656,11 @@ export function StudentDocumentsView() {
                         }
                       />
                     </div>
-                    <p className="text-xs text-muted-foreground">{req.description}</p>
+                    <p className="text-muted-foreground text-xs">{req.description}</p>
                     {req.resolutionNotes ? (
-                      <p className="text-xs text-foreground/90">School response: {req.resolutionNotes}</p>
+                      <p className="text-foreground/90 text-xs">
+                        School response: {req.resolutionNotes}
+                      </p>
                     ) : null}
                   </li>
                 ))}
@@ -616,16 +676,19 @@ export function StudentDocumentsView() {
               description="Issued report cards, certificates, and verified school files appear here."
             />
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-border divide-y">
               {filtered.map((doc) => (
-                <li key={doc.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <li
+                  key={doc.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-[var(--student-surface-subtle)] text-muted-foreground">
+                    <div className="border-border text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md border bg-[var(--student-surface-subtle)]">
                       <FileText className="size-4" aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{doc.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">{doc.meta}</p>
+                      <p className="text-foreground truncate text-sm font-medium">{doc.title}</p>
+                      <p className="text-muted-foreground truncate text-xs">{doc.meta}</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -636,7 +699,7 @@ export function StudentDocumentsView() {
                       <button
                         type="button"
                         onClick={() => setPreviewDoc({ title: doc.title, url: doc.downloadHref })}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                        className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium"
                       >
                         <Eye className="size-3.5" aria-hidden="true" />
                         Preview
@@ -644,7 +707,7 @@ export function StudentDocumentsView() {
                     ) : null}
                     <a
                       href={doc.downloadHref}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                      className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium"
                     >
                       <Download className="size-3.5" aria-hidden="true" />
                       Download
@@ -682,7 +745,12 @@ export function StudentDocumentsView() {
       </Dialog>
 
       {/* Common Protected Document Viewer (official colors preserved) */}
-      <Dialog open={Boolean(previewDoc)} onOpenChange={(open) => { if (!open) setPreviewDoc(null); }}>
+      <Dialog
+        open={Boolean(previewDoc)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewDoc(null);
+        }}
+      >
         <DialogContent className="student-theme max-w-4xl">
           <DialogHeader>
             <DialogTitle className="truncate pr-6">{previewDoc?.title}</DialogTitle>
@@ -692,12 +760,12 @@ export function StudentDocumentsView() {
               <iframe
                 title={previewDoc.title}
                 src={previewDoc.url}
-                className="h-[72vh] w-full rounded-md border border-border bg-white"
+                className="border-border h-[72vh] w-full rounded-md border bg-white"
               />
               <div className="flex justify-end gap-2">
                 <a
                   href={previewDoc.url}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
+                  className="border-border bg-background text-foreground hover:bg-muted inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium"
                 >
                   <Download className="size-4" aria-hidden="true" />
                   Authorized download
@@ -709,18 +777,24 @@ export function StudentDocumentsView() {
       </Dialog>
 
       {/* Certificate Request Modal */}
-      <Dialog open={certModalOpen} onOpenChange={setCertModalOpen}>
+      <Dialog
+        open={certModalOpen}
+        onOpenChange={(open) => {
+          if (!requestBusy) setCertModalOpen(open);
+        }}
+      >
         <DialogContent className="student-theme max-w-md">
           <DialogHeader>
             <DialogTitle>Request Official Certificate</DialogTitle>
           </DialogHeader>
           <form onSubmit={(e) => void handleRequestCertificate(e)} className="space-y-4 text-sm">
             <label className="grid gap-1 text-xs">
-              <span className="font-medium text-foreground">Certificate type</span>
+              <span className="text-foreground font-medium">Certificate type</span>
               <select
+                disabled={requestBusy}
                 value={certType}
                 onChange={(e) => setCertType(e.currentTarget.value)}
-                className="h-9 rounded-md border border-input bg-background px-2.5 text-sm text-foreground"
+                className="border-input bg-background text-foreground h-9 rounded-md border px-2.5 text-sm"
               >
                 <option>Bonafide Certificate</option>
                 <option>Character Certificate</option>
@@ -731,21 +805,34 @@ export function StudentDocumentsView() {
               </select>
             </label>
             <label className="grid gap-1 text-xs">
-              <span className="font-medium text-foreground">Purpose / details</span>
+              <span className="text-foreground font-medium">Purpose / details</span>
               <textarea
                 required
                 rows={3}
+                disabled={requestBusy}
+                maxLength={2000}
                 value={certReason}
                 onChange={(e) => setCertReason(e.currentTarget.value)}
                 placeholder="Explain where this certificate is required..."
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                className="border-input bg-background text-foreground w-full rounded-md border px-3 py-2 text-sm"
               />
             </label>
+            {requestError && (
+              <p role="alert" className="text-destructive">
+                {requestError}
+              </p>
+            )}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setCertModalOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={requestBusy}
+                onClick={() => setCertModalOpen(false)}
+              >
                 Cancel
               </Button>
-              <Button type="submit" size="sm" disabled={requestBusy}>
+              <Button type="submit" size="sm" disabled={requestBusy || !certReason.trim()}>
                 {requestBusy ? "Submitting…" : "Submit request"}
               </Button>
             </div>

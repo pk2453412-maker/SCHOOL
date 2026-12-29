@@ -53,4 +53,19 @@ describe("Teacher dashboard metrics", () => {
       { academicClassId: "class-1", subjectId: "science" },
     ]);
   });
+
+  it("handles empty periods and equal boundary timestamps cleanly", () => {
+    expect(selectTeacherCurrentAndNextPeriod([], 540)).toEqual({
+      currentPeriod: null,
+      nextPeriod: null,
+    });
+    const backToBack = [
+      { id: "p2", startMinute: 540, endMinute: 585 },
+      { id: "p1", startMinute: 495, endMinute: 540 },
+    ];
+    expect(selectTeacherCurrentAndNextPeriod(backToBack, 540)).toEqual({
+      currentPeriod: backToBack[0],
+      nextPeriod: null,
+    });
+  });
 });

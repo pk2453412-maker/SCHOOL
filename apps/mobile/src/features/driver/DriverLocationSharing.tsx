@@ -1,13 +1,34 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, Platform, View } from "react-native";
-import * as Location from "expo-location";
-import * as TaskManager from "expo-task-manager";
+import type * as LocationTypes from "expo-location";
+import type * as TaskManagerTypes from "expo-task-manager";
+import { requireOptionalNativeModule } from "expo-modules-core";
 import { create } from "zustand";
 import { MobileApiError, mobileApi } from "@/api/session-client";
 import { AppButton, AppText, useAppTheme } from "@/design-system";
 import { useAppLocale } from "@/localization/i18n";
 import { useAuthStore } from "@/stores/auth.store";
 import { isDriverLocationFresh, type DriverLocationSharingState } from "./driver-location-state";
+
+function getLocation(): typeof LocationTypes | null {
+  try {
+    if (!requireOptionalNativeModule("ExpoLocation")) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("expo-location") as typeof LocationTypes;
+  } catch {
+    return null;
+  }
+}
+
+function getTaskManager(): typeof TaskManagerTypes | null {
+  try {
+    if (!requireOptionalNativeModule("ExpoTaskManager")) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("expo-task-manager") as typeof TaskManagerTypes;
+  } catch {
+    return null;
+  }
+}
 
 const task = "arclivo-driver-trip-location";
 type Consent = { tripId: string; epoch: number; background: boolean };
@@ -27,7 +48,7 @@ function currentConsent() {
   return consent;
 }
 
-async function sendLocation(location: Location.LocationObject) {
+async function sendLocation(location: LocationTypes.LocationObject) {
   const consent = currentConsent();
   if (!consent || sending || location.timestamp < latestSample + 15_000) return;
   const accuracy = location.coords.accuracy;
@@ -77,13 +98,15 @@ async function sendLocation(location: Location.LocationObject) {
 }
 
 async function stopNativeTracking() {
-  if (Platform.OS === "android" && (await Location.hasStartedLocationUpdatesAsync(task))) {
+  const Location = getLocation();
+  if (Location && Platform.OS === "android" && (await Location.hasStartedLocationUpdatesAsync(task))) {
     await Location.stopLocationUpdatesAsync(task);
   }
 }
 
-if (Platform.OS === "android" && !TaskManager.isTaskDefined(task)) {
-  TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
+const initialTaskManager = getTaskManager();
+if (Platform.OS === "android" && initialTaskManager && !initialTaskManager.isTaskDefined(task)) {
+  initialTaskManager.defineTask<{ locations: LocationTypes.LocationObject[] }>(
     task,
     async ({ data, error }) => {
       if (!currentConsent()) {
@@ -134,9 +157,11 @@ export function useDriverLocationIsLive(tripId?: string): boolean {
 export function DriverLocationController() {
   const consent = useSharing((state) => state.consent);
   const epoch = useAuthStore((state) => state.workspaceEpoch);
-  const foreground = useRef<Location.LocationSubscription | null>(null);
+  const foreground = useRef<LocationTypes.LocationSubscription | null>(null);
 
   useEffect(() => {
+    const Location = getLocation();
+    if (!Location) return;
     if (!consent || consent.epoch !== epoch) {
       if (consent) stopDriverLocation();
       void stopNativeTracking().catch(() => undefined);
@@ -151,7 +176,7 @@ export function DriverLocationController() {
     };
     const startForeground = async () => {
       const current = ++revision;
-      const subscription = await Location.watchPositionAsync(
+      const subscription = await Location!.watchPositionAsync(
         {
           accuracy: Location.Accuracy.Balanced,
           distanceInterval: 25,
@@ -167,24 +192,24 @@ export function DriverLocationController() {
 
     async function start() {
       latestSample = 0;
-      const permission = await Location.getForegroundPermissionsAsync();
+      const permission = await Location!.getForegroundPermissionsAsync();
       if (!live) return;
       if (!permission.granted) {
         useSharing.setState({ state: "denied" });
         return;
       }
-      if (!(await Location.hasServicesEnabledAsync())) {
+      if (!(await Location!.hasServicesEnabledAsync())) {
         useSharing.setState({ state: "unavailable" });
         return;
       }
       if (!live) return;
       if (Platform.OS === "android") {
-        const background = consent?.background && (await Location.getBackgroundPermissionsAsync());
+        const background = consent?.background && (await Location!.getBackgroundPermissionsAsync());
         if (!live) return;
         if (background && background.granted) {
-          if (!(await Location.hasStartedLocationUpdatesAsync(task))) {
-            await Location.startLocationUpdatesAsync(task, {
-              accuracy: Location.Accuracy.Balanced,
+          if (!(await Location!.hasStartedLocationUpdatesAsync(task))) {
+            await Location!.startLocationUpdatesAsync(task, {
+              accuracy: Location!.Accuracy.Balanced,
               distanceInterval: 25,
               timeInterval: 15_000,
               foregroundService: {
@@ -209,9 +234,9 @@ export function DriverLocationController() {
       stopForeground();
       if (state !== "active") return;
       void (async () => {
-        if (Platform.OS === "android" && (await Location.hasStartedLocationUpdatesAsync(task)))
+        if (Platform.OS === "android" && (await Location!.hasStartedLocationUpdatesAsync(task)))
           return;
-        if (live && !foreground.current && (await Location.getForegroundPermissionsAsync()).granted)
+        if (live && !foreground.current && (await Location!.getForegroundPermissionsAsync()).granted)
           await startForeground();
       })().catch(handleError);
     });
@@ -256,6 +281,11 @@ export function DriverLocationControls({
   }, [ownTrip]);
 
   async function start(background: boolean) {
+    const Location = getLocation();
+    if (!Location) {
+      useSharing.setState({ state: "unavailable" });
+      return;
+    }
     setBusy(true);
     try {
       const foreground = await Location.requestForegroundPermissionsAsync();

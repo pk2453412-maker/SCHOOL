@@ -1,28 +1,17 @@
-import React from "react";
+import { TeacherActions, TeacherOverview } from "@/features/teacher/TeacherOverview";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  Bell,
-  BookOpen,
-  Calendar,
-  CheckSquare,
-  ClipboardCheck,
-  FileSpreadsheet,
-  NotebookPen,
-  PlusSquare,
-  Search,
-  Users,
-} from "lucide-react-native";
+import { resolveLiveTeacherSchedule, teacherDate } from "@arclivo/portal-core";
+import { Bell, BookOpen, Search, Users } from "lucide-react-native";
 import {
   ApiQueryErrorState,
   AppHeader,
   AppScreen,
-  AppText,
   DashboardSkeleton,
   EmptyState,
   ICON_STROKE_WIDTH,
   ListRow,
-  MetricTile,
   NetworkStatusBanner,
   SectionHeader,
   StatusIndicator,
@@ -38,14 +27,26 @@ export type { TeacherDashboardPayload } from "@/features/teacher/teacher-types";
 
 export default function TeacherHomeScreen() {
   const router = useRouter();
-  const { colors, radius, spacing, touchTargets } = useAppTheme();
-  const { t } = useAppLocale();
+  const { colors, spacing, touchTargets } = useAppTheme();
+  const { t, deviceLocaleTag } = useAppLocale();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const activeRole = useAuthStore((s) => s.activeRole);
   const setActiveRole = useAuthStore((s) => s.setActiveRole);
 
   const dashQ = useTeacherDashboard();
-  const data = dashQ.data;
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowTick(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const data = useMemo(
+    () => (dashQ.data ? resolveLiveTeacherSchedule(dashQ.data, new Date(nowTick)) : undefined),
+    [dashQ.data, nowTick],
+  );
+
+  const unreadCount = data?.unreadNotificationsCount ?? 0;
 
   const headerActions = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -64,7 +65,9 @@ export default function TeacherHomeScreen() {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t("Notifications")}
+        accessibilityLabel={
+          unreadCount > 0 ? `${t("Notifications")} (${unreadCount})` : t("Notifications")
+        }
         onPress={() => router.push("/(shared)/notifications")}
         style={{
           minWidth: touchTargets.iconButtonSize,
@@ -73,10 +76,29 @@ export default function TeacherHomeScreen() {
           justifyContent: "center",
         }}
       >
-        <Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+        <View>
+          <Bell size={20} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+          {unreadCount > 0 ? (
+            <View
+              style={{
+                position: "absolute",
+                top: -2,
+                right: -2,
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: colors.error,
+              }}
+            />
+          ) : null}
+        </View>
       </Pressable>
     </View>
   );
+
+  const isTimetableUnavailable = data?.unavailableSections?.includes("timetable") ?? false;
+  const isExamsUnavailable = data?.unavailableSections?.includes("exams") ?? false;
+  const isAnnouncementsUnavailable = data?.unavailableSections?.includes("announcements") ?? false;
 
   return (
     <AppScreen
@@ -84,10 +106,11 @@ export default function TeacherHomeScreen() {
       onRefresh={() => void dashQ.refetch()}
       header={
         <AppHeader
-          title={bootstrap?.user.fullName ?? t("Teacher")}
+          title={data?.employeeName ?? bootstrap?.user.fullName ?? t("Teacher")}
           subtitle={[
-            bootstrap?.school.shortName || bootstrap?.school.name,
-            bootstrap?.academicSession.currentSession?.name,
+            data?.schoolName ?? bootstrap?.school.shortName ?? bootstrap?.school.name,
+            data?.branchName,
+            data?.academicSessionName ?? bootstrap?.academicSession.currentSession?.name,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -110,129 +133,78 @@ export default function TeacherHomeScreen() {
 
       {dashQ.isLoading && !data ? (
         <DashboardSkeleton />
-      ) : dashQ.isError ? (
+      ) : dashQ.isError && !data ? (
         <ApiQueryErrorState error={dashQ.error} onRetry={() => void dashQ.refetch()} />
       ) : data ? (
         <View style={{ gap: spacing.lg }}>
-          {data.currentPeriod || data.nextPeriod ? (
-            <SurfaceGroup>
-              {data.currentPeriod ? (
-                <ListRow
-                  title={`${t("Current Class")}: ${data.currentPeriod.subjectName}`}
-                  subtitle={`${data.currentPeriod.startTime}–${data.currentPeriod.endTime} · ${data.currentPeriod.className}${data.currentPeriod.sectionName ? ` ${data.currentPeriod.sectionName}` : ""}${data.currentPeriod.roomCode ? ` · ${t("Room")} ${data.currentPeriod.roomCode}` : ""}`}
-                  trailing={
-                    <StatusIndicator
-                      label={data.currentPeriod.isSubstitute ? t("Substitute") : t("Now")}
-                      tone={data.currentPeriod.isSubstitute ? "warning" : "success"}
-                      showIcon={false}
-                    />
-                  }
-                  showChevron
-                  showDivider={Boolean(data.nextPeriod)}
-                  onPress={() => router.push("/(teacher)/schedule")}
-                />
-              ) : null}
-              {data.nextPeriod ? (
-                <ListRow
-                  title={`${t("Next Class")}: ${data.nextPeriod.subjectName}`}
-                  subtitle={`${data.nextPeriod.startTime}–${data.nextPeriod.endTime} · ${data.nextPeriod.className}${data.nextPeriod.sectionName ? ` ${data.nextPeriod.sectionName}` : ""}${data.nextPeriod.roomCode ? ` · ${t("Room")} ${data.nextPeriod.roomCode}` : ""}`}
-                  trailing={
-                    <StatusIndicator
-                      label={data.nextPeriod.isSubstitute ? t("Substitute") : t("Scheduled")}
-                      tone={data.nextPeriod.isSubstitute ? "warning" : "accent"}
-                      showIcon={false}
-                    />
-                  }
-                  showChevron
-                  showDivider={false}
-                  onPress={() => router.push("/(teacher)/schedule")}
-                />
-              ) : null}
-            </SurfaceGroup>
+          {dashQ.isError ? (
+            <SectionHeader
+              title={t("Unable to reach Arclivo School Cloud. Check your connection and retry.")}
+              actionLabel={t("Retry")}
+              onActionPress={() => void dashQ.refetch()}
+            />
           ) : null}
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <View style={{ width: "48.5%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Pending Attendance")}
-                value={data.pendingAttendanceDrafts}
-                tone={data.pendingAttendanceDrafts > 0 ? "warning" : "success"}
-                onPress={() => router.push("/(teacher)/attendance")}
+          <TeacherOverview data={data} onRetry={() => void dashQ.refetch()} />
+
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title={t("Today's Timetable")}
+              actionLabel={t("Weekly")}
+              onActionPress={() => router.push("/(teacher)/schedule")}
+            />
+            {isTimetableUnavailable ? (
+              <EmptyState
+                title={t("Timetable temporarily unavailable")}
+                actionLabel={t("Retry")}
+                onAction={() => void dashQ.refetch()}
               />
-            </View>
-            <View style={{ width: "48.5%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Homework to Review")}
-                value={data.pendingHomeworkReviews}
-                tone={data.pendingHomeworkReviews > 0 ? "accent" : "primary"}
-                onPress={() => router.push("/(teacher)/submission-review")}
+            ) : data.todayPeriods.length === 0 ? (
+              <EmptyState
+                title={
+                  data.holiday ||
+                  t(
+                    data.hasTeachingAssignment === false
+                      ? "No teaching classes are currently assigned to your account in this session."
+                      : "No periods scheduled today",
+                  )
+                }
               />
-            </View>
-            <View style={{ width: "48.5%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("Pending Marks")}
-                value={data.pendingMarksCount}
-                tone={data.pendingMarksCount > 0 ? "warning" : "primary"}
-                onPress={() => router.push("/(teacher)/marks")}
-              />
-            </View>
-            <View style={{ width: "48.5%", flexGrow: 1 }}>
-              <MetricTile
-                label={t("PTM Requests")}
-                value={data.meetingRequestsCount}
-                tone={data.meetingRequestsCount > 0 ? "accent" : "primary"}
-                onPress={() => router.push("/(teacher)/meetings")}
-              />
-            </View>
+            ) : (
+              <SurfaceGroup>
+                {data.todayPeriods.map((p, idx, arr) => {
+                  const isNow = p.id === data.currentPeriod?.id;
+                  const isNext = !isNow && p.id === data.nextPeriod?.id;
+                  return (
+                    <ListRow
+                      key={p.id}
+                      title={`${p.subjectName} · ${p.className}${p.sectionName ? ` ${p.sectionName}` : ""}`}
+                      subtitle={[
+                        `${p.startTime}–${p.endTime}`,
+                        p.roomCode ? `${t("Room")} ${p.roomCode}` : null,
+                        p.isSubstitute ? t("Substitute") : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      trailing={
+                        isNow || isNext ? (
+                          <StatusIndicator
+                            label={t(isNow ? "Now" : "Next")}
+                            tone={isNow ? "success" : "info"}
+                            showIcon={false}
+                          />
+                        ) : undefined
+                      }
+                      showDivider={idx < arr.length - 1}
+                      onPress={() => router.push("/(teacher)/schedule")}
+                    />
+                  );
+                })}
+              </SurfaceGroup>
+            )}
           </View>
 
-          <SurfaceGroup>
-            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-              {[
-                { label: t("Attendance"), Icon: CheckSquare, route: "/(teacher)/attendance" as const },
-                { label: t("New Homework"), Icon: PlusSquare, route: "/(teacher)/homework-create" as const },
-                { label: t("Review"), Icon: ClipboardCheck, route: "/(teacher)/submission-review" as const },
-                { label: t("Enter Marks"), Icon: FileSpreadsheet, route: "/(teacher)/marks" as const },
-                { label: t("Timetable"), Icon: Calendar, route: "/(teacher)/schedule" as const },
-                { label: t("Lesson Plan"), Icon: NotebookPen, route: "/(teacher)/lesson-plans" as const },
-              ].map((qa) => {
-                const IconComp = qa.Icon;
-                return (
-                  <Pressable
-                    key={qa.route}
-                    accessibilityRole="button"
-                    accessibilityLabel={qa.label}
-                    onPress={() => router.push(qa.route)}
-                    style={{
-                      width: "33.33%",
-                      minHeight: Math.max(64, touchTargets.controlHeight + 12),
-                      alignItems: "center",
-                      justifyContent: "center",
-                      paddingVertical: spacing.sm,
-                      paddingHorizontal: 4,
-                      gap: 6,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: radius.md,
-                        backgroundColor: colors.accentSoft,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <IconComp size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-                    </View>
-                    <AppText variant="micro" numberOfLines={2} style={{ textAlign: "center" }}>
-                      {qa.label}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </SurfaceGroup>
+          <TeacherActions data={data} />
 
           {data.isClassTeacher ? (
             <SurfaceGroup>
@@ -247,67 +219,68 @@ export default function TeacherHomeScreen() {
             </SurfaceGroup>
           ) : null}
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader
-              title={t("Today's Timetable")}
-              actionLabel={t("Weekly")}
-              onActionPress={() => router.push("/(teacher)/schedule")}
-            />
-            {data.todayPeriods.length === 0 ? (
-              <EmptyState title={t("No periods scheduled today")} />
-            ) : (
-              <SurfaceGroup>
-                {data.todayPeriods.map((p, idx, arr) => (
-                  <ListRow
-                    key={p.id}
-                    title={`${p.subjectName} · ${p.className}${p.sectionName ? ` ${p.sectionName}` : ""}`}
-                    subtitle={[`${p.startTime}–${p.endTime}`, p.roomCode ? `${t("Room")} ${p.roomCode}` : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    trailing={
-                      p.isSubstitute ? (
-                        <StatusIndicator label={t("Sub")} tone="warning" showIcon={false} />
-                      ) : undefined
-                    }
-                    showDivider={idx < arr.length - 1}
-                    onPress={() => router.push("/(teacher)/schedule")}
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
-
-          {(data.upcomingExams ?? []).length > 0 ? (
+          {data.access?.exams !== false ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader
-                title={t("Upcoming Examinations")}
+                title={t("Upcoming exams")}
                 actionLabel={t("All")}
                 onActionPress={() => router.push("/(teacher)/examinations")}
               />
-              <SurfaceGroup>
-                {(data.upcomingExams ?? []).slice(0, 3).map((ex, idx, arr) => (
-                  <ListRow
-                    key={ex.id}
-                    leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-                    title={ex.name}
-                    subtitle={ex.startDate}
-                    trailing={<StatusIndicator label={ex.status.replace(/_/g, " ")} tone="info" showIcon={false} />}
-                    showChevron
-                    showDivider={idx < arr.length - 1}
-                    onPress={() => router.push("/(teacher)/examinations")}
-                  />
-                ))}
-              </SurfaceGroup>
+              {isExamsUnavailable ? (
+                <EmptyState
+                  title={t("Unable to load upcoming exams")}
+                  actionLabel={t("Retry")}
+                  onAction={() => void dashQ.refetch()}
+                />
+              ) : (data.upcomingExams ?? []).length === 0 ? (
+                <EmptyState title={t("No upcoming exams")} />
+              ) : (
+                <SurfaceGroup>
+                  {(data.upcomingExams ?? []).slice(0, 3).map((ex, idx, arr) => {
+                    const isOngoing =
+                      ex.status === "IN_PROGRESS" ||
+                      ex.status === "MARKS_ENTRY" ||
+                      (ex.startDate <= data.todayDate &&
+                        (!ex.endDate || ex.endDate >= data.todayDate));
+                    return (
+                      <ListRow
+                        key={ex.id}
+                        leading={
+                          <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
+                        }
+                        title={ex.name}
+                        subtitle={teacherDate(ex.startDate, deviceLocaleTag) || ex.startDate}
+                        trailing={
+                          <StatusIndicator
+                            label={t(isOngoing ? "Ongoing" : "Scheduled")}
+                            tone={isOngoing ? "success" : "info"}
+                            showIcon={false}
+                          />
+                        }
+                        showChevron
+                        showDivider={idx < arr.length - 1}
+                        onPress={() => router.push("/(teacher)/examinations")}
+                      />
+                    );
+                  })}
+                </SurfaceGroup>
+              )}
             </View>
           ) : null}
 
           <View style={{ gap: spacing.sm }}>
             <SectionHeader
               title={t("Announcements")}
-              actionLabel={t("Manage")}
+              actionLabel={t("All")}
               onActionPress={() => router.push("/(teacher)/announcements")}
             />
-            {(data.announcements ?? []).length === 0 ? (
+            {isAnnouncementsUnavailable ? (
+              <EmptyState
+                title={t("Unable to load announcements")}
+                actionLabel={t("Retry")}
+                onAction={() => void dashQ.refetch()}
+              />
+            ) : (data.announcements ?? []).length === 0 ? (
               <EmptyState title={t("No recent announcements")} />
             ) : (
               <SurfaceGroup>
@@ -315,11 +288,17 @@ export default function TeacherHomeScreen() {
                   <ListRow
                     key={ann.id}
                     title={ann.title}
-                    subtitle={ann.content ?? ""}
+                    onPress={() => router.push("/(teacher)/announcements")}
+                    subtitle={[
+                      ann.publishedAt ? teacherDate(ann.publishedAt, deviceLocaleTag) : null,
+                      ann.content,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                     trailing={
-                      ann.priority ? (
+                      ann.priority && ann.priority !== "NORMAL" ? (
                         <StatusIndicator
-                          label={ann.priority}
+                          label={t(ann.priority)}
                           tone={ann.priority === "EMERGENCY" ? "error" : "info"}
                           showIcon={false}
                         />

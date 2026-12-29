@@ -9,6 +9,8 @@ type Classroom = {
   id: string;
   title: string;
   academicSessionId: string;
+  academicClassId?: string;
+  classSectionId?: string | null;
   subjectId: string;
   subject?: { name: string } | null;
   academicClass?: { name: string } | null;
@@ -96,11 +98,26 @@ export function TeacherHomeworkPanel() {
     }
     const availableClassrooms =
       classroomResult.status === "fulfilled" ? classroomResult.value.classrooms : [];
-    setClassroomId((current) =>
-      availableClassrooms.some((room) => room.id === current)
-        ? current
-        : (availableClassrooms[0]?.id ?? ""),
-    );
+    const sp =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const reqClassId = sp?.get("classId") ?? "";
+    const reqSectionId = sp?.get("sectionId") ?? "";
+    const reqSubjectId = sp?.get("subjectId") ?? "";
+
+    setClassroomId((current) => {
+      if (availableClassrooms.some((room) => room.id === current)) return current;
+      if (reqClassId) {
+        const match = availableClassrooms.find(
+          (room) =>
+            room.academicClassId === reqClassId &&
+            (!reqSectionId || room.classSectionId === reqSectionId) &&
+            (!reqSubjectId || room.subjectId === reqSubjectId),
+        );
+        if (match) return match.id;
+        return "";
+      }
+      return availableClassrooms[0]?.id ?? "";
+    });
   }, []);
 
   useEffect(() => {
@@ -331,7 +348,7 @@ export function TeacherHomeworkPanel() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="submissions" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>Student submissions</CardTitle>
         </CardHeader>

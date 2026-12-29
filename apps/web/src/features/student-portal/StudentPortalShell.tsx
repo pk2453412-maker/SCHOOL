@@ -98,6 +98,11 @@ export function StudentPortalShell({
   const tabs = MOBILE_TABS.filter((tab) =>
     groups.some((group) => group.items.some((item) => item.key === tab.key)),
   );
+  const moreActive =
+    mobileOpen ||
+    !tabs.some(
+      (tab) => currentPath === tab.href || (!tab.exact && currentPath.startsWith(tab.href + "/")),
+    );
   const effectiveLogoUrl = studentContext?.schoolLogoUrl ?? schoolLogoUrl;
 
   return (
@@ -218,8 +223,9 @@ export function StudentPortalShell({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open full student menu"
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 text-[10.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+              aria-expanded={mobileOpen}
+              aria-label={t("More")}
+              className={`hover:text-foreground focus-visible:ring-ring flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 text-[10.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${moreActive ? "font-bold text-[var(--primary)] shadow-[inset_0_3px_var(--primary)]" : "text-muted-foreground"}`}
             >
               <Menu className="size-[19px]" aria-hidden="true" />
               <span className="truncate">{t("More")}</span>

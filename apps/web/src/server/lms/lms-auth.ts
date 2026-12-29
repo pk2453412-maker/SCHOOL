@@ -447,7 +447,7 @@ export async function assertTeacherAssignedToLmsScope(
         : {}),
       ...(input.classSectionId
         ? { OR: [{ sectionId: input.classSectionId }, { sectionId: null }] }
-        : { sectionId: null }),
+        : {}),
     },
     select: { id: true },
   });

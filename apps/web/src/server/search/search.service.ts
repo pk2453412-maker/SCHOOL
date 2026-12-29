@@ -1,4 +1,5 @@
 import "server-only";
+import { hasTeacherRole, teacherDashboardAccess } from "@arclivo/portal-core";
 import { isStudentInAssignmentAudience } from "@arclivo/lms/assignments";
 import { getPrismaClient } from "@arclivo/database/client";
 import { withTenantTransaction } from "@arclivo/database/tenant";
@@ -175,6 +176,8 @@ export async function executeGlobalErpSearch(options: {
   guardianStudentId?: string;
   category?: string | null;
   limitPerGroup?: number;
+  portalScope?: "TEACHER";
+  platform?: "web" | "mobile";
   actor?: VerifiedSchoolActor;
   workspace?: ResolvedSchoolWorkspaceReady;
   bypassRateLimit?: boolean;
@@ -186,7 +189,20 @@ export async function executeGlobalErpSearch(options: {
   }
 
   const perms = new Set(workspace.context.permissions);
-  if (!perms.has("school.search.use") && !perms.has("school.dashboard.view") && !perms.has("school.view")) {
+  const allPerms = new Set([
+    ...workspace.context.permissions,
+    ...workspace.context.scopedPermissions,
+  ]);
+  const isTeacherRoleHolder = hasTeacherRole(workspace.context.roleKeys);
+  if (options.portalScope === "TEACHER" && !isTeacherRoleHolder) {
+    throw new SearchServiceError("Teacher access required.", 403, "FORBIDDEN");
+  }
+  if (
+    !perms.has("school.search.use") &&
+    !perms.has("school.dashboard.view") &&
+    !perms.has("school.view") &&
+    !(isTeacherRoleHolder && (allPerms.has("school.search.use") || allPerms.has("school.dashboard.view") || allPerms.has("attendance.view") || allPerms.has("attendance.mark") || allPerms.has("homework.view") || allPerms.has("marks.view") || allPerms.has("school.exams.view")))
+  ) {
     throw new SearchServiceError("You are not authorized to use global search.", 403, "FORBIDDEN");
   }
 
@@ -308,16 +324,26 @@ export async function executeGlobalErpSearch(options: {
       !perms.has("school.lms.courses.create") &&
       !perms.has("school.exams.create");
     const isLinkedGuardianActor =
-      Boolean(options.guardianStudentId) ||
+      options.portalScope !== "TEACHER" &&
+      (Boolean(options.guardianStudentId) ||
+        (!isSelfStudentActor &&
+          workspace.context.roleKeys.includes("PARENT") &&
+          !perms.has("students.create") &&
+          !perms.has("students.update") &&
+          !perms.has("employees.view") &&
+          !perms.has("users.view") &&
+          !perms.has("attendance.mark") &&
+          !perms.has("school.lms.courses.create") &&
+          !perms.has("school.exams.create")));
+    const isTeacherScopedActor =
+      options.portalScope === "TEACHER" ||
       (!isSelfStudentActor &&
-        workspace.context.roleKeys.includes("PARENT") &&
-        !perms.has("students.create") &&
-        !perms.has("students.update") &&
-        !perms.has("employees.view") &&
-        !perms.has("users.view") &&
-        !perms.has("attendance.mark") &&
-        !perms.has("school.lms.courses.create") &&
-        !perms.has("school.exams.create"));
+        !isLinkedGuardianActor &&
+        isTeacherRoleHolder &&
+        !allPerms.has("students.create") &&
+        !allPerms.has("students.update") &&
+        !allPerms.has("users.view") &&
+        !allPerms.has("school.update"));
 
     await withTenantTransaction(
       getPrismaClient(),
@@ -970,6 +996,452 @@ export async function executeGlobalErpSearch(options: {
 
             await Promise.all(guardianTasks);
           }
+          perms.clear();
+          return;
+        }
+
+        if (isTeacherScopedActor) {
+          resultsByCategory.clear();
+          const teacherAccess = teacherDashboardAccess([...allPerms], workspace.context.enabledFeatures);
+          const sessionId = workspace.context.academicSessionId ?? null;
+          const teacherBranchIds = singleBranchId
+            ? [singleBranchId]
+            : workspace.context.hasSchoolWideAccess
+              ? null
+              : authorizedBranchIds;
+          const branchWhere = teacherBranchIds ? { branchId: { in: teacherBranchIds } } : {};
+          const sessionWhere = sessionId ? { academicSessionId: sessionId } : {};
+
+          const [empLink, schoolRow] = await Promise.all([
+            tx.employeeAccountLink.findFirst({
+              where: {
+                schoolId,
+                userId: workspace.context.userId,
+                membershipId: workspace.context.membershipId,
+                status: "ACTIVE",
+                employee: { status: "ACTIVE" },
+              },
+              select: { employeeId: true },
+            }),
+            tx.school.findFirstOrThrow({
+              where: { id: schoolId },
+              select: { defaultTimezone: true },
+            }),
+          ]);
+
+          if (!empLink) {
+            perms.clear();
+            return;
+          }
+
+          const tz = workspace.context.timezone || schoolRow.defaultTimezone || "UTC";
+          const localDateIso = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+          const todayDt = new Date(`${localDateIso}T00:00:00.000Z`);
+
+          const [teachingAssignments, classTeacherAssigns, directSections] = await Promise.all([
+            tx.teacherAcademicAssignment.findMany({
+              where: {
+                schoolId,
+                employeeId: empLink.employeeId,
+                status: "ACTIVE",
+                effectiveFrom: { lte: todayDt },
+                ...branchWhere,
+                ...sessionWhere,
+                AND: [
+                  { OR: [{ effectiveTo: null }, { effectiveTo: { gte: todayDt } }] },
+                  { academicClass: { status: "ACTIVE", archivedAt: null } },
+                  { OR: [{ sectionId: null }, { section: { status: "ACTIVE" } }] },
+                ],
+              },
+              include: {
+                academicClass: { select: { id: true, name: true, code: true } },
+                section: { select: { id: true, name: true, code: true } },
+                subject: { select: { id: true, name: true, code: true } },
+              },
+              take: 80,
+            }),
+            tx.classTeacherAssignment.findMany({
+              where: {
+                schoolId,
+                employeeId: empLink.employeeId,
+                isActive: true,
+                effectiveFrom: { lte: todayDt },
+                OR: [{ effectiveTo: null }, { effectiveTo: { gte: todayDt } }],
+                section: { status: "ACTIVE", academicClass: { status: "ACTIVE", archivedAt: null } },
+                ...branchWhere,
+                ...sessionWhere,
+              },
+              include: {
+                section: { include: { academicClass: { select: { id: true, name: true, code: true } } } },
+              },
+              take: 30,
+            }),
+            tx.classSection.findMany({
+              where: {
+                schoolId,
+                status: "ACTIVE",
+                academicClass: { status: "ACTIVE", archivedAt: null },
+                ...branchWhere,
+                ...sessionWhere,
+                OR: [
+                  { classTeacherEmployeeId: empLink.employeeId },
+                  { assistantClassTeacherEmployeeId: empLink.employeeId },
+                ],
+              },
+              include: { academicClass: { select: { id: true, name: true, code: true } } },
+              take: 30,
+            }),
+          ]);
+
+          const isClassTeacher = classTeacherAssigns.length > 0 || directSections.length > 0;
+          const isMobileTarget = options.platform === "mobile";
+          const routeFor = (webHref: string, mobileHref: string) =>
+            isMobileTarget ? mobileHref : webHref;
+
+          if (!categoryFilter || categoryFilter === "navigation") {
+            const teacherNavItems: Array<{
+              key: string;
+              title: string;
+              subtitle: string;
+              href: string;
+              visible: boolean;
+            }> = [
+              { key: "dashboard", title: "Teacher Dashboard", subtitle: "Overview, timetable & tasks", href: routeFor("/portal/teacher", "/(teacher)"), visible: true },
+              { key: "classes", title: "My Classes", subtitle: "Assigned classes & sections", href: routeFor("/portal/teacher/classes", "/(teacher)/classes"), visible: true },
+              { key: "schedule", title: "My Timetable", subtitle: "Daily & weekly teaching schedule", href: routeFor("/portal/teacher/schedule", "/(teacher)/schedule"), visible: true },
+              { key: "attendance", title: "Student Attendance", subtitle: "Mark daily register & drafts", href: routeFor("/portal/teacher/attendance", "/(teacher)/attendance"), visible: teacherAccess.attendance },
+              { key: "students", title: "My Students", subtitle: "Students in assigned sections", href: routeFor("/portal/teacher/students", "/(teacher)/students"), visible: true },
+              { key: "tasks", title: "My Tasks", subtitle: "Drafts, reviews & pending items", href: routeFor("/portal/teacher/tasks", "/(teacher)/tasks"), visible: true },
+              { key: "homework", title: "Homework & Review", subtitle: "Assign homework & review submissions", href: routeFor("/portal/teacher/homework", "/(teacher)/homework"), visible: teacherAccess.homework || teacherAccess.reviews },
+              { key: "lessons", title: "Lesson Plans", subtitle: "Weekly teaching plans", href: routeFor("/portal/teacher/lesson-plans", "/(teacher)/lesson-plans"), visible: teacherAccess.lessons },
+              { key: "examinations", title: "Examinations", subtitle: "Upcoming exams & schedules", href: routeFor("/portal/teacher/examinations", "/(teacher)/classes"), visible: teacherAccess.exams },
+              { key: "marks", title: "Marks Entry", subtitle: "Enter and submit assessment marks", href: routeFor("/portal/teacher/marks", "/(teacher)/marks"), visible: teacherAccess.marks },
+              { key: "class-teacher", title: "Class Teacher Workspace", subtitle: "Homeroom roster, leaves & remarks", href: routeFor("/portal/teacher/class-teacher", "/(teacher)/class-teacher"), visible: isClassTeacher },
+              { key: "announcements", title: "Announcements", subtitle: "School & class announcements", href: routeFor("/portal/teacher/announcements", "/(teacher)/more"), visible: true },
+              { key: "meetings", title: "Parent Meetings", subtitle: "PTM requests & bookings", href: routeFor("/portal/teacher/meetings", "/(teacher)/meetings"), visible: teacherAccess.meetings },
+            ];
+            for (const nav of teacherNavItems) {
+              if (!nav.visible) continue;
+              const hay = `${nav.title} ${nav.subtitle}`.toLowerCase();
+              if (hay.includes(needle)) {
+                pushResult({
+                  id: `t-nav:${nav.key}`,
+                  category: "navigation",
+                  categoryLabel: CATEGORY_LABELS.navigation,
+                  title: nav.title,
+                  subtitle: nav.subtitle,
+                  href: nav.href,
+                  badge: "Workspace",
+                });
+              }
+            }
+          }
+
+          if (!categoryFilter || categoryFilter === "classes") {
+            const seenClasses = new Set<string>();
+            for (const a of teachingAssignments) {
+              const label = `${a.subject.name} · ${a.academicClass.name}${a.section ? ` ${a.section.name}` : ""}`;
+              if (!label.toLowerCase().includes(needle)) continue;
+              const dedupe = `${a.academicClassId}:${a.sectionId ?? "all"}:${a.subjectId}`;
+              if (seenClasses.has(dedupe)) continue;
+              seenClasses.add(dedupe);
+              pushResult({
+                id: `t-class:${a.id}`,
+                category: "classes",
+                categoryLabel: CATEGORY_LABELS.classes,
+                title: label,
+                subtitle: "Assigned subject class",
+                href: routeFor(
+                  `/portal/teacher/classes/${encodeURIComponent(a.academicClassId)}${a.sectionId ? `?sectionId=${encodeURIComponent(a.sectionId)}` : ""}`,
+                  `/(teacher)/classes/${encodeURIComponent(a.academicClassId)}${a.sectionId ? `?sectionId=${encodeURIComponent(a.sectionId)}` : ""}`,
+                ),
+                badge: "Class",
+              });
+            }
+            for (const ds of directSections) {
+              const label = `${ds.academicClass.name} ${ds.name}`;
+              if (!label.toLowerCase().includes(needle)) continue;
+              pushResult({
+                id: `t-homeroom:${ds.id}`,
+                category: "classes",
+                categoryLabel: CATEGORY_LABELS.classes,
+                title: label,
+                subtitle: "Homeroom / Class Teacher",
+                href: routeFor("/portal/teacher/class-teacher", "/(teacher)/class-teacher"),
+                badge: "Homeroom",
+              });
+            }
+          }
+
+          const classScopes = [
+            ...teachingAssignments.map((a) => ({
+              academicClassId: a.academicClassId,
+              classNames: [a.academicClass.name, a.academicClass.code],
+              sectionId: a.sectionId,
+              sectionName: a.section?.name ?? null,
+              branchId: a.branchId,
+              academicSessionId: a.academicSessionId,
+            })),
+            ...classTeacherAssigns.map((c) => ({
+              academicClassId: c.section.academicClassId,
+              classNames: [c.section.academicClass.name, c.section.academicClass.code],
+              sectionId: c.sectionId,
+              sectionName: c.section.name,
+              branchId: c.branchId,
+              academicSessionId: c.academicSessionId,
+            })),
+            ...directSections.map((ds) => ({
+              academicClassId: ds.academicClassId,
+              classNames: [ds.academicClass.name, ds.academicClass.code],
+              sectionId: ds.id,
+              sectionName: ds.name,
+              branchId: ds.branchId,
+              academicSessionId: ds.academicSessionId,
+            })),
+          ];
+
+          const teacherTasks: Array<Promise<void>> = [];
+
+          if (classScopes.length > 0 && (!categoryFilter || categoryFilter === "students")) {
+            teacherTasks.push(
+              tx.student
+                .findMany({
+                  where: {
+                    schoolId,
+                    archivedAt: null,
+                    status: "ACTIVE",
+                    OR: [
+                      { preferredDisplayName: { contains: trimmed, mode: "insensitive" } },
+                      { admissionNumber: { contains: trimmed, mode: "insensitive" } },
+                    ],
+                    enrollments: {
+                      some: {
+                        status: "ACTIVE",
+                        OR: classScopes.map((cs) => ({
+                          branchId: cs.branchId,
+                          academicSessionId: cs.academicSessionId,
+                          className: { in: cs.classNames },
+                          ...(cs.sectionName ? { sectionName: cs.sectionName } : {}),
+                        })),
+                      },
+                    },
+                  },
+                  take: perGroupLimit,
+                  select: {
+                    id: true,
+                    preferredDisplayName: true,
+                    admissionNumber: true,
+                    enrollments: {
+                      where: { status: "ACTIVE", ...sessionWhere, ...branchWhere },
+                      take: 1,
+                      select: { className: true, sectionName: true },
+                    },
+                  },
+                })
+                .then((rows) => {
+                  for (const st of rows) {
+                    const en = st.enrollments[0];
+                    pushResult({
+                      id: `t-stu:${st.id}`,
+                      category: "students",
+                      categoryLabel: CATEGORY_LABELS.students,
+                      title: st.preferredDisplayName,
+                      subtitle: [en?.className, en?.sectionName, st.admissionNumber]
+                        .filter(Boolean)
+                        .join(" · "),
+                      href: routeFor(
+                        `/portal/teacher/students/${st.id}`,
+                        `/(teacher)/students/${st.id}`,
+                      ),
+                      badge: "Student",
+                    });
+                  }
+                })
+                .catch(() => undefined),
+            );
+          }
+
+          if (
+            (teacherAccess.homework || teacherAccess.reviews) &&
+            teachingAssignments.length > 0 &&
+            (!categoryFilter || categoryFilter === "lms")
+          ) {
+            teacherTasks.push(
+              tx.assignment
+                .findMany({
+                  where: {
+                    schoolId,
+                    status: { in: ["PUBLISHED", "CLOSED"] },
+                    title: { contains: trimmed, mode: "insensitive" },
+                    OR: teachingAssignments.map((a) => ({
+                      branchId: a.branchId,
+                      academicSessionId: a.academicSessionId,
+                      academicClassId: a.academicClassId,
+                      subjectId: a.subjectId,
+                      ...(a.sectionId
+                        ? {
+                            OR: [
+                              { classroom: { classSectionId: a.sectionId } },
+                              { classroomId: null },
+                              { classroom: { classSectionId: null } },
+                            ],
+                          }
+                        : {}),
+                    })),
+                  },
+                  take: perGroupLimit,
+                  select: {
+                    id: true,
+                    title: true,
+                    academicClass: { select: { name: true } },
+                    subject: { select: { name: true } },
+                  },
+                })
+                .then((items) => {
+                  for (const hw of items) {
+                    pushResult({
+                      id: `t-hw:${hw.id}`,
+                      category: "lms",
+                      categoryLabel: CATEGORY_LABELS.lms,
+                      title: hw.title,
+                      subtitle: `${hw.subject.name} · ${hw.academicClass.name}`,
+                      href: routeFor("/portal/teacher/homework", "/(teacher)/homework"),
+                      badge: "Homework",
+                    });
+                  }
+                })
+                .catch(() => undefined),
+            );
+          }
+
+          if (
+            teacherAccess.exams &&
+            classScopes.length > 0 &&
+            (!categoryFilter || categoryFilter === "examinations")
+          ) {
+            teacherTasks.push(
+              tx.examination
+                .findMany({
+                  where: {
+                    schoolId,
+                    archivedAt: null,
+                    ...branchWhere,
+                    ...sessionWhere,
+                    status: { in: ["SCHEDULE_PUBLISHED", "IN_PROGRESS", "MARKS_ENTRY"] },
+                    name: { contains: trimmed, mode: "insensitive" },
+                    examClasses: {
+                      some: {
+                        OR: classScopes.map((cs) => ({
+                          academicClassId: cs.academicClassId,
+                          ...(cs.sectionId
+                            ? { OR: [{ classSectionId: null }, { classSectionId: cs.sectionId }] }
+                            : {}),
+                        })),
+                      },
+                    },
+                  },
+                  take: perGroupLimit,
+                  select: { id: true, name: true, status: true, startDate: true },
+                })
+                .then((exams) => {
+                  for (const ex of exams) {
+                    pushResult({
+                      id: `t-exam:${ex.id}`,
+                      category: "examinations",
+                      categoryLabel: CATEGORY_LABELS.examinations,
+                      title: ex.name,
+                      subtitle: `${ex.status} · ${ex.startDate.toISOString().slice(0, 10)}`,
+                      href: routeFor("/portal/teacher/examinations", "/(teacher)/marks"),
+                      badge: "Exam",
+                    });
+                  }
+                })
+                .catch(() => undefined),
+            );
+          }
+
+          if (!categoryFilter || categoryFilter === "communication" || categoryFilter === "notices") {
+            const now = new Date();
+            const teacherClassIds = new Set(classScopes.map((cs) => cs.academicClassId));
+            const teacherSectionIds = new Set(
+              classScopes.map((cs) => cs.sectionId).filter((id): id is string => Boolean(id)),
+            );
+            const allowedBranches = teacherBranchIds
+              ? new Set(teacherBranchIds)
+              : new Set(workspace.authorizedBranches.map((b) => b.id));
+            teacherTasks.push(
+              tx.schoolAnnouncement
+                .findMany({
+                  where: {
+                    schoolId,
+                    status: "PUBLISHED",
+                    AND: [
+                      { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
+                      { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+                      ...(teacherBranchIds
+                        ? [{ OR: [{ branchId: null }, { branchId: { in: teacherBranchIds } }] }]
+                        : []),
+                      ...(sessionId
+                        ? [{ OR: [{ academicSessionId: null }, { academicSessionId: sessionId }] }]
+                        : []),
+                    ],
+                    OR: [
+                      { title: { contains: trimmed, mode: "insensitive" } },
+                      { content: { contains: trimmed, mode: "insensitive" } },
+                    ],
+                  },
+                  include: { audiences: true },
+                  orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+                  take: perGroupLimit * 3,
+                })
+                .then((rows) => {
+                  const visible = rows.filter((row) => {
+                    if (row.branchId && teacherBranchIds && !allowedBranches.has(row.branchId)) {
+                      return false;
+                    }
+                    if (row.audiences.length === 0) return true;
+                    return row.audiences.some((a) => {
+                      const kind = a.audienceKind.toUpperCase();
+                      if (kind === "ALL" || kind === "ALL_SCHOOL" || kind === "SCHOOL") return true;
+                      if (
+                        kind === "TEACHERS" ||
+                        kind === "TEACHER" ||
+                        kind === "ALL_TEACHERS" ||
+                        kind === "STAFF" ||
+                        kind === "EMPLOYEES"
+                      ) {
+                        return true;
+                      }
+                      if (kind === "BRANCH" && a.targetId) {
+                        return !teacherBranchIds || allowedBranches.has(a.targetId);
+                      }
+                      if (kind === "CLASS" && a.targetId) return teacherClassIds.has(a.targetId);
+                      if ((kind === "SECTION" || kind === "CLASS_SECTION") && a.targetId) {
+                        return teacherSectionIds.has(a.targetId);
+                      }
+                      if (kind === "EMPLOYEE" && a.targetId) return a.targetId === empLink.employeeId;
+                      if (kind === "USER" && a.targetId) return a.targetId === workspace.context.userId;
+                      return false;
+                    });
+                  });
+                  for (const n of visible.slice(0, perGroupLimit)) {
+                    const pub = n.publishedAt ?? n.createdAt;
+                    pushResult({
+                      id: `t-ann:${n.id}`,
+                      category: "communication",
+                      categoryLabel: CATEGORY_LABELS.communication,
+                      title: n.title,
+                      subtitle: pub.toISOString().slice(0, 10),
+                      href: routeFor("/portal/teacher/announcements", "/(teacher)/more"),
+                      badge: n.priority ?? "Notice",
+                    });
+                  }
+                })
+                .catch(() => undefined),
+            );
+          }
+
+          await Promise.all(teacherTasks);
           perms.clear();
           return;
         }

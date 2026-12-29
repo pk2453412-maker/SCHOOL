@@ -270,7 +270,7 @@ describe("mobile reusable UI states, navigation guards, and repaired admin scree
       <ChildSwitcher childrenList={children} selectedChildId="student-a" onSelectChild={onSelectChild} />,
     );
 
-    act(() => fireEvent.click(tree.getByLabelText("Switch child")));
+    act(() => fireEvent.click(tree.getByLabelText(/^Switch child/)));
     expect(tree.getByText("Select child")).toBeTruthy();
     const secondChildLabels = tree.getAllByText("Anaya Sharma");
     act(() => fireEvent.click(secondChildLabels[secondChildLabels.length - 1]!));
@@ -282,6 +282,17 @@ describe("mobile reusable UI states, navigation guards, and repaired admin scree
   it("registers five visible Parent tabs including Updates", () => {
     const bootstrap = makeAdminBootstrap([], []);
     bootstrap.workspaces.availableRoles = ["PARENT"];
+    bootstrap.workspaces.identities.children = [
+      {
+        id: "student-a",
+        fullName: "Fictional Student",
+        admissionNumber: "A-101",
+        can_access_academics: true,
+        can_access_fees: true,
+        can_receive_notices: true,
+        is_primary: true,
+      },
+    ];
     useAuthStore.getState().setAccessToken("parent-test-token");
     useAuthStore.getState().setBootstrap(bootstrap);
     const tree = renderMobile(<ParentTabsLayout />);
@@ -299,6 +310,12 @@ describe("mobile reusable UI states, navigation guards, and repaired admin scree
   it("retains five visible Teacher workspace tabs", () => {
     const bootstrap = makeAdminBootstrap([], []);
     bootstrap.workspaces.availableRoles = ["TEACHER"];
+    bootstrap.workspaces.identities.employee = {
+      id: "employee-1",
+      employeeCode: "EMP-1",
+      isTeacher: true,
+    } as typeof bootstrap.workspaces.identities.employee;
+    bootstrap.capabilities.permissions = ["attendance.mark"];
     useAuthStore.getState().setAccessToken("teacher-test-token");
     useAuthStore.getState().setBootstrap(bootstrap);
     const tree = renderMobile(<TeacherTabsLayout />);
@@ -362,11 +379,15 @@ describe("mobile reusable UI states, navigation guards, and repaired admin scree
       if (url.searchParams.get("studentId") !== "student-a") {
         throw new Error("Unexpected child selection");
       }
-      if (url.pathname.endsWith("/attendance")) {
-        return Response.json({ data: { children: [
-          { studentId: "student-b", days: [{ date: "2026-12-05", status: "ABSENT" }] },
-          { studentId: "student-a", days: [{ date: "2026-12-09", status: "PRESENT", isLate: true }] },
-        ] } });
+      if (url.pathname.endsWith("/attendance/detail")) {
+        return Response.json({
+          data: {
+            days: [
+              { date: "2026-12-09", status: "PRESENT", isLate: true },
+            ],
+            holidays: [],
+          },
+        });
       }
       if (url.pathname.endsWith("/homework")) {
         return Response.json({ data: { assignments: [
@@ -381,9 +402,9 @@ describe("mobile reusable UI states, navigation guards, and repaired admin scree
     });
     const tree = renderMobile(<ParentAcademicsScreen />);
     await waitFor(() => expect(tree.getByText("Mathematics")).toBeTruthy());
-    await waitFor(() => expect(tree.getByLabelText("2026-12-09: LATE")).toBeTruthy());
+    await waitFor(() => expect(tree.getByLabelText("2026-12-09: Late")).toBeTruthy());
     expect(tree.getByText("Fictional Term Report")).toBeTruthy();
-    expect(tree.queryByLabelText("2026-12-05: ABSENT")).toBeNull();
+    expect(tree.queryByLabelText("2026-12-05: Absent")).toBeNull();
   });
 
   it("uses the staff inventory API quantity and item label without loading other desks", async () => {

@@ -5,8 +5,16 @@ import { TAB_ICON_STROKE, useMobileTabScreenOptions } from "@/design-system/layo
 import { useAppLocale } from "@/localization/i18n";
 import { WorkspaceRouteGuard } from "@/navigation/guards";
 
+import { useMobileCapabilities } from "@/permissions/role-capabilities";
+import { StudentTheme } from "@/features/student/StudentTheme";
+
 export default function TeacherTabsLayout() {
+  return <StudentTheme><TeacherTabs /></StudentTheme>;
+}
+
+function TeacherTabs() {
   const { t } = useAppLocale();
+  const { canMarkTeacherAttendance } = useMobileCapabilities();
   const screenOptions = useMobileTabScreenOptions();
 
   return (
@@ -33,6 +41,7 @@ export default function TeacherTabsLayout() {
         <Tabs.Screen
           name="attendance"
           options={{
+            href: canMarkTeacherAttendance ? undefined : null,
             title: t("Attendance"),
             tabBarIcon: ({ color, size }) => (
               <CheckSquare size={size} color={color} strokeWidth={TAB_ICON_STROKE} />
@@ -59,6 +68,7 @@ export default function TeacherTabsLayout() {
         />
 
         <Tabs.Screen name="schedule" options={{ href: null }} />
+        <Tabs.Screen name="calendar" options={{ href: null }} />
         <Tabs.Screen name="classes/[id]" options={{ href: null }} />
         <Tabs.Screen name="students" options={{ href: null }} />
         <Tabs.Screen name="students/[id]" options={{ href: null }} />

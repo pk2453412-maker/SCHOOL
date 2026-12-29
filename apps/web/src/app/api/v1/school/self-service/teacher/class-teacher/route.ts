@@ -7,6 +7,7 @@ import {
   getTeacherClassTeacherOverview,
   saveClassTeacherReportCardRemark,
 } from "@/server/workspace/teacher-portal.service";
+import { WorkspaceError } from "@/server/workspace/workspace.service";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,16 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const input = leaveDecisionSchema.parse(await request.json());
+    if (
+      (input.action === "REJECT" || input.action === "REQUEST_CHANGES") &&
+      (!input.comments || input.comments.trim().length < 3)
+    ) {
+      throw new WorkspaceError(
+        "Provide a clear explanation (at least 3 characters) when rejecting or requesting changes.",
+        400,
+        "REASON_REQUIRED",
+      );
+    }
     return successResponse(
       await decideLeaveApplication(input.applicationId, {
         action: input.action,

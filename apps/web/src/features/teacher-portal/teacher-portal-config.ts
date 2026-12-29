@@ -175,7 +175,7 @@ export const ALL_TEACHER_NAV_GROUPS: readonly TeacherNavGroup[] = [
     key: "communication",
     label: "Communication",
     items: [
-      { key: "classTeacher", label: "Class Teacher", href: "/portal/teacher/class-teacher", icon: "classTeacher", group: "communication" },
+      { key: "classTeacher", label: "Class Teacher Workspace", href: "/portal/teacher/class-teacher", icon: "classTeacher", group: "communication", classTeacherOnly: true },
       { key: "messages", label: "Messages", href: "/portal/teacher/messages", icon: "messages", group: "communication" },
       { key: "announcements", label: "Announcements", href: "/portal/teacher/announcements", icon: "announcements", group: "communication" },
       { key: "meetings", label: "Parent Meetings", href: "/portal/teacher/meetings", icon: "meetings", group: "communication" },
@@ -200,7 +200,7 @@ export const ALL_TEACHER_NAV_GROUPS: readonly TeacherNavGroup[] = [
     items: [
       { key: "profile", label: "My Profile", href: "/portal/employee/profile", icon: "profile", group: "personal" },
       { key: "settings", label: "Settings", href: "/portal/account/preferences", icon: "settings", group: "personal" },
-      { key: "support", label: "Help & Support", href: "/portal/support", icon: "support", group: "personal" },
+      { key: "support", label: "Help & Support", href: "/portal/teacher/help", icon: "support", group: "personal" },
     ],
   },
 ];
@@ -266,6 +266,12 @@ export function isTeacherNavItemActive(item: TeacherNavItem, currentPath: string
     return true;
   }
   if (
+    item.key === "quizzes" &&
+    (clean.startsWith("/portal/lms/question-bank") || clean.startsWith("/portal/lms/quiz-results"))
+  ) {
+    return true;
+  }
+  if (
     item.key === "materials" &&
     (clean.startsWith("/portal/lms/lessons") ||
       clean.startsWith("/portal/lms/courses") ||
@@ -300,8 +306,11 @@ export function resolveTeacherPageTitle(pathname: string): string {
   if (clean.startsWith("/portal/lms/syllabus")) return "Subjects & Syllabus";
   if (clean.startsWith("/portal/lms/materials")) return "Study Materials";
   if (clean.startsWith("/portal/lms/quizzes")) return "Quizzes & Tests";
-  if (clean.startsWith("/portal/lms/homework")) return "Homework";
+  if (clean.startsWith("/portal/lms/question-bank")) return "Question Bank";
+  if (clean.startsWith("/portal/lms/quiz-results")) return "Quiz Results";
+  if (clean.startsWith("/portal/lms/homework")) return "Homework & Review";
   if (clean.startsWith("/portal/lms/submissions")) return "Submissions";
+  if (clean.startsWith("/portal/lms/assignments")) return "Homework & Review";
   if (clean.startsWith("/portal/lms/lesson-plans")) return "Lesson Plans";
   if (clean.startsWith("/portal/employee/attendance")) return "My Attendance";
   if (clean.startsWith("/portal/employee/leave")) return "Leave Requests";
@@ -314,7 +323,7 @@ export function resolveTeacherPageTitle(pathname: string): string {
   if (clean.startsWith("/portal/account/preferences")) return "Settings";
   if (clean.startsWith("/portal/account/security")) return "Account Security";
   if (clean.startsWith("/portal/account/requests")) return "My Requests";
-  if (clean.startsWith("/portal/support")) return "Help & Support";
+  if (clean.startsWith("/portal/support") || clean.startsWith("/portal/teacher/help")) return "Help & Support";
   return "Teacher Workspace";
 }
 
@@ -444,4 +453,82 @@ export const TEACHER_HINDI_LABELS: Record<string, string> = {
   "Subject Teacher": "विषय शिक्षक",
   "Collapse sidebar": "साइडबार संक्षिप्त करें",
   "Expand sidebar": "साइडबार विस्तृत करें",
+  Overview: "अवलोकन",
+  Appearance: "दिखावट",
+  "Search portal...": "पोर्टल में खोजें...",
+  "View timetable": "समय-सारणी देखें",
+  "Today's timetable": "आज की समय-सारणी",
+  "No classes today": "आज कोई कक्षा नहीं",
+  "Classes finished for today": "आज की कक्षाएँ समाप्त हो गई हैं",
+  "No teaching assignment": "कोई शिक्षण कार्य आवंटित नहीं",
+  "Assignment setup": "शिक्षण कार्य सेटअप",
+  "Timetable temporarily unavailable": "समय-सारणी अस्थायी रूप से अनुपलब्ध है",
+  "No teaching classes are currently assigned to your account in this session.": "इस सत्र में आपके खाते को अभी कोई शिक्षण कक्षा आवंटित नहीं की गई है।",
+  "Some dashboard data is unavailable.": "डैशबोर्ड की कुछ जानकारी उपलब्ध नहीं है।",
+  "Attendance drafts": "उपस्थिति के मसौदे",
+  "Homework to review": "जाँच के लिए गृहकार्य",
+  "Pending marks": "लंबित अंक",
+  "PTM requests": "अभिभावक बैठक अनुरोध",
+  Drafts: "मसौदे",
+  Reviews: "समीक्षा",
+  Marks: "अंक",
+  Meetings: "बैठकें",
+  "Pending work": "लंबित काम",
+  "Quick actions": "त्वरित कार्य",
+  "Upcoming exams": "आगामी परीक्षाएँ",
+  "No upcoming exams": "कोई आगामी परीक्षा नहीं",
+  "Lesson plans": "पाठ योजनाएँ",
+  Review: "समीक्षा",
+  Ongoing: "चल रही है",
+  "All >": "सभी >",
+  "Unable to load dashboard": "डैशबोर्ड लोड नहीं हो सका",
+  "Session expired. Please sign in again.": "सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।",
+  "Your account is not authorized for the Teacher Portal.": "आपका खाता शिक्षक पोर्टल के लिए अधिकृत नहीं है।",
+  "Unable to reach Arclivo School Cloud. Check your connection and retry.": "Arclivo School Cloud तक पहुँच नहीं हो रही। अपना कनेक्शन जाँचें और फिर प्रयास करें।",
+  Offline: "ऑफ़लाइन",
+  "You are currently offline. Data will refresh when reconnected.": "आप अभी ऑफ़लाइन हैं। कनेक्शन वापस आने पर डेटा ताज़ा होगा।",
+  "Archived academic session": "संग्रहीत शैक्षणिक सत्र",
+  "You are viewing records from a previous or locked session.": "आप पिछले या लॉक किए गए सत्र के रिकॉर्ड देख रहे हैं।",
+  // Phase 4 Web LMS labels
+  "Create Homework": "गृहकार्य बनाएँ",
+  "Assignment Type": "असाइनमेंट प्रकार",
+  "Submission Method": "जमा करने का तरीका",
+  "Maximum Marks": "अधिकतम अंक",
+  "Available From": "उपलब्ध होने की तिथि",
+  "Due Date": "अंतिम तिथि",
+  "Due Time": "अंतिम समय",
+  "Allow Late Submission": "विलंब से जमा की अनुमति दें",
+  "Grace Period": "छूट अवधि",
+  "Allow Resubmission": "पुनः जमा करने की अनुमति दें",
+  "Save Draft": "ड्राफ्ट सहेजें",
+  "Continue Editing": "संपादन जारी रखें",
+  "Publish Now": "अभी प्रकाशित करें",
+  "Schedule Later": "बाद के लिए निर्धारित करें",
+  Published: "प्रकाशित",
+  Closed: "बंद",
+  Archived: "संग्रहीत",
+  "Pending Review": "समीक्षा लंबित",
+  Submitted: "जमा किया गया",
+  "Submitted Late": "विलंब से जमा",
+  "Returned for Correction": "सुधार हेतु वापस",
+  Resubmitted: "पुनः जमा किया गया",
+  "Marks Obtained": "प्राप्त अंक",
+  Feedback: "प्रतिक्रिया",
+  "Save Evaluation": "मूल्यांकन सहेजें",
+  "Publish Feedback": "प्रतिक्रिया प्रकाशित करें",
+  "Return for Correction": "सुधार हेतु वापस करें",
+  "Learning Objectives": "शिक्षण उद्देश्य",
+  "Teaching Resources": "शिक्षण संसाधन",
+  "Upload File": "फ़ाइल अपलोड करें",
+  "Download File": "फ़ाइल डाउनलोड करें",
+  Preview: "पूर्वावलोकन",
+  "Chapter Progress": "अध्याय प्रगति",
+  "Question Bank": "प्रश्न बैंक",
+  "Quiz Duration": "क्विज़ अवधि",
+  "Attempt Limit": "प्रयास सीमा",
+  "Quiz Results": "क्विज़ परिणाम",
+  Instructions: "निर्देश",
+  Project: "परियोजना",
+  Classwork: "कक्षा कार्य",
+  Assignments: "असाइनमेंट",
 };

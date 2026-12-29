@@ -108,6 +108,10 @@ describe("Phase 27 — Mobile Route Policy & Workspace Isolation", () => {
       roleKeys: ["STUDENT"],
       permissions: ["school.fees.view_own"],
     });
+    student.workspaces.identities.student = {
+      id: "student-1",
+      admissionNumber: "STU-001",
+    };
     expect(isRouteAuthorizedForSession("/(student)", student, "STUDENT")).toBe(true);
     expect(isRouteAuthorizedForSession("/(parent)", student, "STUDENT")).toBe(false);
     expect(isRouteAuthorizedForSession("/(teacher)", student, "STUDENT")).toBe(false);

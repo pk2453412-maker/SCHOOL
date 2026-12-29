@@ -7,6 +7,7 @@ import {
   type WorkspaceKind,
 } from "@arclivo/portal-core";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
+import { getLocalClockInTimezone } from "./portal-time";
 import { resolveSchoolWorkspaceContext, WorkspaceError } from "./workspace.service";
 
 export async function getSelfServiceHome() {
@@ -100,6 +101,8 @@ export async function getSelfServiceHome() {
       const hasTeacherRole = ["TEACHER", "CLASS_TEACHER", "SUBJECT_TEACHER"].some((key) =>
         roleKeys.has(key),
       );
+      const clock = getLocalClockInTimezone(workspace.context.timezone ?? "UTC");
+      const todayDt = new Date(`${clock.dateIso}T00:00:00.000Z`);
       const [teacherAssignment, classTeacherAssignment, sectionTeacherAssignment] =
         employeeRows[0] && hasTeacherRole
           ? await Promise.all([
@@ -108,6 +111,12 @@ export async function getSelfServiceHome() {
                   schoolId: actor.schoolId!,
                   employeeId: employeeRows[0].id,
                   status: "ACTIVE",
+                  effectiveFrom: { lte: todayDt },
+                  AND: [
+                    { OR: [{ effectiveTo: null }, { effectiveTo: { gte: todayDt } }] },
+                    { academicClass: { status: "ACTIVE", archivedAt: null } },
+                    { OR: [{ sectionId: null }, { section: { status: "ACTIVE" } }] },
+                  ],
                   ...(workspace.context.academicSessionId
                     ? { academicSessionId: workspace.context.academicSessionId }
                     : {}),
@@ -119,6 +128,12 @@ export async function getSelfServiceHome() {
                   schoolId: actor.schoolId!,
                   employeeId: employeeRows[0].id,
                   isActive: true,
+                  effectiveFrom: { lte: todayDt },
+                  OR: [{ effectiveTo: null }, { effectiveTo: { gte: todayDt } }],
+                  section: {
+                    status: "ACTIVE",
+                    academicClass: { status: "ACTIVE", archivedAt: null },
+                  },
                   ...(workspace.context.academicSessionId
                     ? { academicSessionId: workspace.context.academicSessionId }
                     : {}),
@@ -128,6 +143,8 @@ export async function getSelfServiceHome() {
               tx.classSection.findFirst({
                 where: {
                   schoolId: actor.schoolId!,
+                  status: "ACTIVE",
+                  academicClass: { status: "ACTIVE", archivedAt: null },
                   OR: [
                     { classTeacherEmployeeId: employeeRows[0].id },
                     { assistantClassTeacherEmployeeId: employeeRows[0].id },
@@ -140,12 +157,12 @@ export async function getSelfServiceHome() {
               }),
             ])
           : [null, null, null];
+      const isClassTeacher =
+        hasTeacherRole && Boolean(classTeacherAssignment || sectionTeacherAssignment);
       const links: PortalIdentityLinks = {
         student: studentRows.length > 0,
         parent: guardianRows.length > 0,
-        teacher:
-          hasTeacherRole &&
-          Boolean(teacherAssignment || classTeacherAssignment || sectionTeacherAssignment),
+        teacher: hasTeacherRole && Boolean(teacherAssignment || isClassTeacher),
         employee: employeeRows.length > 0,
       };
       const availableWorkspaces: WorkspaceKind[] = availablePortalWorkspaces(links);
@@ -159,9 +176,16 @@ export async function getSelfServiceHome() {
         identities: {
           student: studentRows,
           children: guardianRows,
-          employee: employeeRows[0] ?? null,
+          employee: employeeRows[0]
+            ? {
+                ...employeeRows[0],
+                isTeacher: links.teacher,
+                isClassTeacher,
+              }
+            : null,
         },
         teacherAccess: links.teacher,
+        classTeacherAccess: isClassTeacher,
         note:
           availableWorkspaces.length === 0
             ? "Your school account is active, but no student, verified guardian, employee, or teacher workspace is linked yet. Contact your school administrator."

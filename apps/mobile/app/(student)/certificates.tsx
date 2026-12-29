@@ -38,6 +38,7 @@ export default function StudentCertificatesScreen() {
 
   const [requestOpen, setRequestOpen] = useState(false);
   const [certType, setCertType] = useState<(typeof CERT_TYPES)[number]>("BONAFIDE");
+  const [requestError, setRequestError] = useState("");
   const [purpose, setPurpose] = useState("");
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
 
@@ -59,9 +60,10 @@ export default function StudentCertificatesScreen() {
       setPurpose("");
       setToast({ msg: t("Certificate request submitted to school office."), tone: "success" });
       void qc.invalidateQueries({ queryKey: studentKeys.idCardAndCerts() });
+      void qc.invalidateQueries({ queryKey: ["service-requests"] });
     },
     onError: (err) => {
-      setToast({ msg: toConciseErrorMessage(err), tone: "error" });
+      setRequestError(toConciseErrorMessage(err));
     },
   });
 
@@ -77,14 +79,23 @@ export default function StudentCertificatesScreen() {
             <SecondaryButton
               compact
               label={t("Request")}
-              icon={<FilePlus2 size={14} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
-              onPress={() => setRequestOpen(true)}
+              icon={
+                <FilePlus2 size={14} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />
+              }
+              onPress={() => {
+                setRequestError("");
+                setRequestOpen(true);
+              }}
             />
           }
         />
       }
     >
-      <Toast message={toast?.msg ?? null} tone={toast?.tone ?? "info"} onDismiss={() => setToast(null)} />
+      <Toast
+        message={toast?.msg ?? null}
+        tone={toast?.tone ?? "info"}
+        onDismiss={() => setToast(null)}
+      />
 
       {query.isLoading ? (
         <ListSkeleton rows={4} rowHeight={64} />
@@ -100,9 +111,13 @@ export default function StudentCertificatesScreen() {
             <SectionHeader title={t("Issued certificates")} />
             {certificates.length === 0 ? (
               <EmptyState
-                icon={<Award size={18} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+                icon={
+                  <Award size={18} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />
+                }
                 title={t("No certificates issued yet")}
-                description={t("Official bonafide, participation, and achievement certificates will appear here.")}
+                description={t(
+                  "Official bonafide, participation, and achievement certificates will appear here.",
+                )}
                 actionLabel={t("Request Certificate")}
                 onAction={() => setRequestOpen(true)}
               />
@@ -114,7 +129,11 @@ export default function StudentCertificatesScreen() {
                     title={`${cert.certificateType.replaceAll("_", " ")} · #${cert.certificateNumber}`}
                     subtitle={`${cert.issuedDate ? formatDate(cert.issuedDate) : t("Issued")} · ${cert.signatoryName} (${cert.signatoryTitle})`}
                     leading={
-                      <FileCheck2 size={17} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />
+                      <FileCheck2
+                        size={17}
+                        color={colors.success}
+                        strokeWidth={ICON_STROKE_WIDTH}
+                      />
                     }
                     trailing={
                       cert.hasPdf ? (
@@ -150,7 +169,9 @@ export default function StudentCertificatesScreen() {
             {requests.length === 0 ? (
               <SurfaceGroup style={{ padding: spacing.md }}>
                 <AppText variant="meta" tone="secondary">
-                  {t("Official certificates require school administration review and cannot be self-issued.")}
+                  {t(
+                    "Official certificates require school administration review and cannot be self-issued.",
+                  )}
                 </AppText>
               </SurfaceGroup>
             ) : (
@@ -164,7 +185,13 @@ export default function StudentCertificatesScreen() {
                     trailing={
                       <StatusIndicator
                         label={req.status}
-                        tone={req.status === "RESOLVED" ? "success" : req.status === "REJECTED" ? "error" : "warning"}
+                        tone={
+                          req.status === "RESOLVED"
+                            ? "success"
+                            : req.status === "REJECTED"
+                              ? "error"
+                              : "warning"
+                        }
                       />
                     }
                   />
@@ -175,7 +202,13 @@ export default function StudentCertificatesScreen() {
         </View>
       )}
 
-      <BottomSheet visible={requestOpen} title={t("Request Certificate")} onClose={() => setRequestOpen(false)}>
+      <BottomSheet
+        visible={requestOpen}
+        title={t("Request Certificate")}
+        onClose={() => {
+          if (!submitCertRequest.isPending) setRequestOpen(false);
+        }}
+      >
         <View style={{ gap: spacing.md }}>
           <AppText variant="meta" tone="secondary">
             {t("Select certificate type")}
@@ -186,7 +219,9 @@ export default function StudentCertificatesScreen() {
                 key={ct}
                 label={ct}
                 selected={certType === ct}
-                onPress={() => setCertType(ct)}
+                onPress={() => {
+                  if (!submitCertRequest.isPending) setCertType(ct);
+                }}
               />
             ))}
           </View>
@@ -195,6 +230,9 @@ export default function StudentCertificatesScreen() {
             required
             multiline
             numberOfLines={3}
+            maxLength={2000}
+            editable={!submitCertRequest.isPending}
+            error={requestError}
             value={purpose}
             onChangeText={setPurpose}
             placeholder={t("e.g., Scholarship or passport verification purpose")}
@@ -203,8 +241,10 @@ export default function StudentCertificatesScreen() {
             label={t("Submit Request")}
             loading={submitCertRequest.isPending}
             onPress={() => {
+              if (submitCertRequest.isPending) return;
+              setRequestError("");
               if (purpose.trim().length < 5) {
-                setToast({ msg: t("Please describe the purpose (min 5 characters)."), tone: "error" });
+                setRequestError(t("Please describe the purpose (min 5 characters)."));
                 return;
               }
               submitCertRequest.mutate();

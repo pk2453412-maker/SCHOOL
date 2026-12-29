@@ -1,7 +1,14 @@
-import React, { useMemo, useState } from "react";
-import { View } from "react-native";
+import React, { useState } from "react";
+import { View, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { Calendar, CheckCircle2, FileWarning, Info } from "lucide-react-native";
+import {
+  attendanceBreakdown,
+  attendancePercent,
+  attendanceStatus,
+  correctionStatuses,
+  type StudentCorrectionStatus,
+  type StudentAttendanceResponse,
+} from "@arclivo/portal-core";
 import {
   AppScreen,
   AppText,
@@ -9,10 +16,7 @@ import {
   EmptyState,
   ErrorState,
   FilterChip,
-  ICON_STROKE_WIDTH,
-  ListRow,
   ListSkeleton,
-  MetricTile,
   PrimaryButton,
   ScreenHeader,
   SecondaryButton,
@@ -27,346 +31,392 @@ import { toConciseErrorMessage } from "@/api/session-client";
 import { useAppLocale } from "@/localization/i18n";
 import {
   useStudentAttendance,
-  useStudentProfile,
   useSubmitAttendanceCorrection,
 } from "@/features/student/student-queries";
-import type { StudentAttendanceResponse } from "@/features/student/student-types";
 import { StudentAttendanceCalendar } from "@/features/student/student-widgets";
-import { useMobileCapabilities } from "@/permissions/role-capabilities";
-
-type CalendarDayItem = StudentAttendanceResponse["monthly"]["calendarDays"][number];
-
-function statusTone(status: string): "success" | "warning" | "error" | "info" | "neutral" {
-  switch (status) {
-    case "PRESENT":
-      return "success";
-    case "ABSENT":
-    case "REJECTED":
-      return "error";
-    case "LATE":
-    case "HALF_DAY":
-    case "PENDING":
-      return "warning";
-    case "EXCUSED_LEAVE":
-    case "HOLIDAY":
-    case "APPROVED":
-      return "info";
-    default:
-      return "neutral";
-  }
-}
 
 export default function StudentAttendanceScreen() {
-  const router = useRouter();
+  const { t } = useAppLocale();
+  const { spacing } = useAppTheme();
+  const [session, setSession] = useState<string | null>(null);
+  const [month, setMonth] = useState<string>();
+  const attendance = useStudentAttendance(month, session);
+  const data = attendance.data;
+  const selectSession = (id: string | null) => {
+    setMonth(undefined);
+    setSession(id);
+  };
+  return (
+    <AppScreen
+      header={<ScreenHeader title={t("Attendance")} showBack subtitle={data?.policyName} />}
+      refreshing={attendance.isRefetching}
+      onRefresh={() => void attendance.refetch()}
+    >
+      {attendance.isLoading ? (
+        <ListSkeleton rows={6} rowHeight={52} />
+      ) : attendance.isError || !data ? (
+        <View style={{ gap: spacing.md }}>
+          <ErrorState
+            message={toConciseErrorMessage(attendance.error)}
+            onRetry={() => void attendance.refetch()}
+          />
+          {!!(month || session) && (
+            <SecondaryButton label={t("Current session")} onPress={() => selectSession(null)} />
+          )}
+        </View>
+      ) : !data.academicSessionId ? (
+        <EmptyState
+          title={t("No attendance recorded yet")}
+          description={t("No academic session available.")}
+        />
+      ) : (
+        <>
+          {data.availableSessions.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.xs }}
+            >
+              {data.availableSessions.map((s) => (
+                <FilterChip
+                  key={s.id}
+                  label={s.name}
+                  selected={s.id === data.academicSessionId}
+                  onPress={() => selectSession(s.id)}
+                />
+              ))}
+            </ScrollView>
+          )}
+          {data.isArchivedSession && (
+            <AppText variant="meta" tone="secondary">
+              {t("Archived Session (Read-only)")}
+            </AppText>
+          )}
+          <AttendanceDetails
+            key={data.academicSessionId + data.yearMonth}
+            data={data}
+            onChangeMonth={setMonth}
+          />
+        </>
+      )}
+    </AppScreen>
+  );
+}
+
+function AttendanceDetails({
+  data,
+  onChangeMonth,
+}: {
+  data: StudentAttendanceResponse;
+  onChangeMonth: (month: string) => void;
+}) {
   const { colors, spacing } = useAppTheme();
   const { t, formatDate } = useAppLocale();
-  const caps = useMobileCapabilities();
-
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-  const [yearMonth, setYearMonth] = useState<string | undefined>(undefined);
-  const [selectedDay, setSelectedDay] = useState<CalendarDayItem | null>(null);
-  const [correctionOpen, setCorrectionOpen] = useState(false);
-  const [correctionStatus, setCorrectionStatus] = useState<
-    "PRESENT" | "LATE" | "HALF_DAY" | "EXCUSED_LEAVE"
-  >("PRESENT");
-  const [correctionReason, setCorrectionReason] = useState("");
-  const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
-
-  const profileQuery = useStudentProfile();
-  const attendance = useStudentAttendance(yearMonth, selectedSessionId);
-  const submitCorrection = useSubmitAttendanceCorrection();
-
-  const data = attendance.data;
-  const activeDay = useMemo(() => {
-    if (!selectedDay || !data) return null;
-    return data.monthly.calendarDays.find((d) => d.date === selectedDay.date) ?? selectedDay;
-  }, [data, selectedDay]);
-
-  const handleCorrectionSubmit = () => {
-    if (!activeDay || correctionReason.trim().length < 5) {
-      setToast({ msg: t("Please enter a valid correction reason."), tone: "error" });
+  const router = useRouter();
+  const [selected, setSelected] = useState("");
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [requested, setRequested] = useState<StudentCorrectionStatus>("PRESENT");
+  const [notice, setNotice] = useState(false);
+  const [tab, setTab] = useState<"Recent" | "Corrections" | "Leave">("Recent");
+  const correction = useSubmitAttendanceCorrection();
+  const { overall } = data;
+  const days = data.monthly.calendarDays;
+  const day =
+    days.find((d) => d.date === selected) ??
+    days.find((d) => d.date === data.todayDate) ??
+    days.filter((d) => d.recordId).at(-1) ??
+    days[0];
+  const info = day && attendanceStatus(day.status, day.isLate);
+  const options = correctionStatuses.filter(
+    (s) => s !== (day?.isLate && day.status === "PRESENT" ? "LATE" : day?.status),
+  );
+  const eligible = day?.canRequestCorrection && !data.isArchivedSession && !day.correctionPending;
+  const send = () => {
+    if (
+      !day ||
+      !eligible ||
+      !data.academicSessionId ||
+      reason.trim().length < 5 ||
+      correction.isPending
+    )
       return;
-    }
-    submitCorrection.mutate(
+    correction.mutate(
       {
-        attendanceDate: activeDay.date,
-        requestedStatus: correctionStatus,
-        reason: correctionReason.trim(),
+        attendanceDate: day.date,
+        academicSessionId: data.academicSessionId,
+        requestedStatus: requested,
+        reason: reason.trim(),
       },
       {
         onSuccess: () => {
-          setCorrectionOpen(false);
-          setCorrectionReason("");
-          setToast({ msg: t("Attendance correction submitted for approval."), tone: "success" });
-        },
-        onError: (err) => {
-          setToast({ msg: toConciseErrorMessage(err), tone: "error" });
+          setOpen(false);
+          setNotice(true);
+          setTab("Corrections");
         },
       },
     );
   };
-
   return (
-    <AppScreen
-      refreshing={attendance.isRefetching}
-      onRefresh={() => void attendance.refetch()}
-      header={
-        <ScreenHeader
-          title={t("Attendance")}
-          subtitle={data ? data.policyName : undefined}
-          showBack
-        />
-      }
-    >
-      <Toast message={toast?.msg ?? null} tone={toast?.tone ?? "info"} onDismiss={() => setToast(null)} />
-
-      {(profileQuery.data?.availableSessions.length ?? 0) > 1 ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {profileQuery.data!.availableSessions.map((sess) => {
-            const active = selectedSessionId ? selectedSessionId === sess.id : sess.isCurrent;
-            return (
-              <FilterChip
-                key={sess.id}
-                label={sess.isArchived ? `${sess.name} · ${t("Archived records")}` : sess.name}
-                selected={active}
-                onPress={() => setSelectedSessionId(sess.id)}
-              />
-            );
-          })}
-        </View>
-      ) : null}
-
-      {data?.isArchivedSession ? (
-        <SurfaceGroup style={{ padding: spacing.md, backgroundColor: colors.infoSoft }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Info size={16} color={colors.info} strokeWidth={ICON_STROKE_WIDTH} />
-            <AppText variant="micro" color={colors.info} style={{ flex: 1 }}>
-              {t("Archived records")} · Read-only historical attendance.
+    <View style={{ gap: spacing.md }}>
+      <Toast
+        message={notice ? t("Attendance correction submitted for approval.") : null}
+        tone="success"
+        onDismiss={() => setNotice(false)}
+      />
+      <SurfaceGroup>
+        <View
+          style={{
+            padding: spacing.md,
+            backgroundColor: "#064d3b",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
+            flexWrap: "wrap",
+          }}
+        >
+          <View>
+            <AppText variant="meta" color="#b6edcf">
+              {t("Overall attendance")}
+            </AppText>
+            <AppText
+              variant="sectionTitle"
+              color="#ffffff"
+              style={{ fontSize: 26, lineHeight: 33 }}
+              tabular
+            >
+              {attendancePercent(overall.percentage)}
             </AppText>
           </View>
-        </SurfaceGroup>
-      ) : null}
-
-      {attendance.isLoading ? (
-        <ListSkeleton rows={6} rowHeight={58} />
-      ) : attendance.isError || !data ? (
-        <ErrorState
-          title={t("Attendance")}
-          message={toConciseErrorMessage(attendance.error)}
-          onRetry={() => void attendance.refetch()}
-        />
-      ) : (
-        <View style={{ gap: spacing.lg }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <MetricTile
-              label={t("Overall attendance")}
-              value={data.overall.percentage !== null ? `${data.overall.percentage.toFixed(1)}%` : t("Not Marked")}
-              hint={`${data.overall.recordedDays} recorded days`}
-              tone={
-                data.overall.percentage === null
-                  ? "primary"
-                  : data.overall.percentage >= 75
-                    ? "success"
-                    : "warning"
-              }
-            />
-            <MetricTile
-              label={t("Today")}
-              value={t(data.todayStatus === "NOT_MARKED" ? "Not Marked" : data.todayStatus)}
-              hint={formatDate(data.todayDate)}
-              tone={
-                data.todayStatus === "PRESENT"
-                  ? "success"
-                  : data.todayStatus === "ABSENT"
-                    ? "error"
-                    : "primary"
-              }
-            />
-          </View>
-
-          <SurfaceGroup style={{ padding: spacing.md }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: spacing.md }}>
-              <View style={{ minWidth: 72 }}>
-                <AppText variant="micro" tone="secondary">{t("Present")}</AppText>
-                <AppText variant="rowTitle" color={colors.success} tabular>{data.overall.presentDays}</AppText>
-              </View>
-              <View style={{ minWidth: 72 }}>
-                <AppText variant="micro" tone="secondary">{t("Absent")}</AppText>
-                <AppText variant="rowTitle" color={colors.error} tabular>{data.overall.absentDays}</AppText>
-              </View>
-              <View style={{ minWidth: 72 }}>
-                <AppText variant="micro" tone="secondary">{t("Leave")}</AppText>
-                <AppText variant="rowTitle" color={colors.info} tabular>{data.overall.leaveDays}</AppText>
-              </View>
-              <View style={{ minWidth: 72 }}>
-                <AppText variant="micro" tone="secondary">{t("Late")}</AppText>
-                <AppText variant="rowTitle" color={colors.warningText} tabular>{data.overall.lateDays}</AppText>
-              </View>
-              <View style={{ minWidth: 72 }}>
-                <AppText variant="micro" tone="secondary">{t("Not Marked")}</AppText>
-                <AppText variant="rowTitle" tone="secondary" tabular>{data.overall.unmarkedDays}</AppText>
-              </View>
+          <AppText variant="micro" color="#d2f3e2">
+            {overall.recordedDays}{" "}
+            {t(overall.recordedDays === 1 ? "recorded day" : "recorded days")}
+          </AppText>
+        </View>
+        <View
+          style={{
+            padding: spacing.md,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            rowGap: spacing.sm,
+          }}
+        >
+          {attendanceBreakdown(overall).map(([label, count]) => (
+            <View key={label} style={{ width: "33.33%" }}>
+              <AppText variant="micro" tone="secondary">
+                {t(label)}
+              </AppText>
+              <AppText variant="sectionTitle" tabular>
+                {count}
+              </AppText>
             </View>
-          </SurfaceGroup>
-
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader
-              title={t("Monthly attendance")}
-              rightSlot={
-                data.monthly.percentage !== null ? (
-                  <AppText variant="micro" color={colors.accent} tabular>
-                    {`${data.monthly.percentage.toFixed(1)}%`}
-                  </AppText>
-                ) : undefined
-              }
-            />
-            <StudentAttendanceCalendar
-              yearMonth={data.yearMonth}
-              days={data.monthly.calendarDays}
-              selectedDate={activeDay?.date ?? null}
-              onSelectDay={(day) => setSelectedDay(day)}
-              onChangeMonth={(nextYm) => {
-                setSelectedDay(null);
-                setYearMonth(nextYm);
+          ))}
+        </View>
+      </SurfaceGroup>
+      <StudentAttendanceCalendar
+        data={data}
+        selectedDate={day?.date}
+        onSelectDay={setSelected}
+        onChangeMonth={onChangeMonth}
+      />
+      {day && info && (
+        <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: spacing.xs,
+            }}
+          >
+            <AppText variant="bodyMedium">
+              {formatDate(day.date)}
+              {day.date === data.todayDate ? " · " + t("Today") : ""}
+            </AppText>
+            <StatusIndicator label={t(info.label)} tone={info.tone} />
+          </View>
+          {day.holidayTitle ? <AppText variant="meta">{day.holidayTitle}</AppText> : null}
+          {day.isLate && day.lateMinutes > 0 ? (
+            <AppText variant="meta">
+              {day.lateMinutes} {t("minutes late")}
+            </AppText>
+          ) : null}
+          {day.remarks ? (
+            <AppText variant="meta" tone="secondary">
+              {day.remarks}
+            </AppText>
+          ) : null}
+          {day.correctionPending && (
+            <AppText variant="meta" color={colors.accent}>
+              {t("Correction pending")}
+            </AppText>
+          )}
+          {eligible && (
+            <SecondaryButton
+              compact
+              label={t("Request Correction")}
+              onPress={() => {
+                correction.reset();
+                setReason("");
+                setRequested(options[0]!);
+                setOpen(true);
               }}
             />
-          </View>
-
-          {activeDay ? (
-            <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Calendar size={16} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />
-                  <AppText variant="rowTitle">{formatDate(activeDay.date)}</AppText>
-                </View>
-                <StatusIndicator label={t(activeDay.status === "NOT_MARKED" ? "Not Marked" : activeDay.status.replaceAll("_", " "))} tone={statusTone(activeDay.status)} />
-              </View>
-              {activeDay.holidayTitle ? (
-                <AppText variant="meta" tone="secondary">{activeDay.holidayTitle}</AppText>
-              ) : null}
-              {activeDay.isLate ? (
-                <AppText variant="meta" tone="secondary">
-                  {t("Late")} · {activeDay.lateMinutes} min
-                </AppText>
-              ) : null}
-              {activeDay.remarks ? (
-                <AppText variant="meta" tone="secondary">{activeDay.remarks}</AppText>
-              ) : null}
-              {activeDay.canRequestCorrection && !data.isArchivedSession ? (
-                <SecondaryButton
-                  compact
-                  label={t("Request Attendance Correction")}
-                  onPress={() => {
-                    setCorrectionReason("");
-                    setCorrectionStatus("PRESENT");
-                    setCorrectionOpen(true);
-                  }}
-                />
-              ) : null}
-            </SurfaceGroup>
-          ) : null}
-
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader title={t("Correction requests")} />
-            {data.corrections.length === 0 ? (
-              <EmptyState
-                icon={<CheckCircle2 size={18} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
-                title={t("No requests yet")}
-                description={t("Tap a recorded date above to submit a correction enquiry.")}
-              />
-            ) : (
-              <SurfaceGroup>
-                {data.corrections.map((req, idx) => (
-                  <ListRow
-                    key={req.id}
-                    title={`${formatDate(req.attendanceDate)} · ${t(req.requestedStatus.replaceAll("_", " "))}`}
-                    subtitle={`${req.reason}${req.reviewNotes ? ` · ${req.reviewNotes}` : ""}`}
-                    showDivider={idx < data.corrections.length - 1}
-                    trailing={<StatusIndicator label={t(req.status)} tone={statusTone(req.status)} />}
-                  />
-                ))}
-              </SurfaceGroup>
-            )}
-          </View>
-
-          <View style={{ gap: spacing.sm }}>
-            <SectionHeader
-              title={t("Leave requests")}
-              actionLabel={
-                data.canStudentApplyLeave || caps.canApplyStudentLeave ? t("New request") : t("Support")
-              }
-              onActionPress={() =>
-                router.push(
-                  data.canStudentApplyLeave || caps.canApplyStudentLeave
-                    ? "/(shared)/requests"
-                    : "/(shared)/requests",
-                )
-              }
-            />
-            {!data.canStudentApplyLeave && !caps.canApplyStudentLeave ? (
-              <SurfaceGroup style={{ padding: spacing.md }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <FileWarning size={16} color={colors.warningText} strokeWidth={ICON_STROKE_WIDTH} />
-                  <AppText variant="meta" tone="secondary" style={{ flex: 1 }}>
-                    Leave applications are submitted through a parent or guardian under school safeguarding policy.
-                  </AppText>
-                </View>
-              </SurfaceGroup>
-            ) : null}
-            {data.leaves.length > 0 ? (
-              <SurfaceGroup>
-                {data.leaves.map((lv, idx) => (
-                  <ListRow
-                    key={lv.id}
-                    title={`${lv.leaveTypeName} · ${formatDate(lv.startDate)}`}
-                    subtitle={lv.reason ?? lv.unitDuration}
-                    showDivider={idx < data.leaves.length - 1}
-                    trailing={<StatusIndicator label={lv.status} tone={statusTone(lv.status)} />}
-                  />
-                ))}
-              </SurfaceGroup>
-            ) : null}
-          </View>
-        </View>
+          )}
+        </SurfaceGroup>
       )}
-
+      <AppText variant="micro" tone="secondary">
+        {t("Unmarked days do not count as absences.")}
+      </AppText>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+        {(["Recent", "Corrections", "Leave"] as const).map((k) => (
+          <FilterChip key={k} label={t(k)} selected={tab === k} onPress={() => setTab(k)} />
+        ))}
+      </View>
+      {tab === "Recent" ? (
+        data.recent.length ? (
+          <SurfaceGroup style={{ padding: spacing.md, gap: spacing.md }}>
+            {data.recent.slice(0, 10).map((row) => {
+              const status = attendanceStatus(row.status, row.isLate);
+              return (
+                <View key={row.id} style={{ gap: spacing.xs }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: spacing.xs,
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <AppText variant="bodyMedium">{formatDate(row.date)}</AppText>
+                    <StatusIndicator label={t(status.label)} tone={status.tone} />
+                  </View>
+                  {row.remarks ? (
+                    <AppText variant="meta" tone="secondary">
+                      {row.remarks}
+                    </AppText>
+                  ) : null}
+                </View>
+              );
+            })}
+          </SurfaceGroup>
+        ) : (
+          <AppText variant="meta" tone="secondary">
+            {t("No attendance recorded yet")}
+          </AppText>
+        )
+      ) : (
+        <>
+          {tab === "Leave" && (
+            <SectionHeader
+              title={t("Leave Requests")}
+              actionLabel={data.isArchivedSession ? undefined : t("My Requests")}
+              onActionPress={() => router.push("/(shared)/requests")}
+            />
+          )}
+          <SurfaceGroup style={{ padding: spacing.md, gap: spacing.md }}>
+            {(tab === "Corrections" ? data.corrections : data.leaves).length === 0 && (
+              <AppText variant="meta" tone="secondary">
+                {t("No requests yet")}
+              </AppText>
+            )}
+            {(tab === "Corrections" ? data.corrections : data.leaves).map((row) => (
+              <View key={row.id} style={{ gap: spacing.xs }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    justifyContent: "space-between",
+                    gap: spacing.xs,
+                  }}
+                >
+                  <AppText variant="bodyMedium">
+                    {"attendanceDate" in row ? formatDate(row.attendanceDate) : row.leaveTypeName}
+                  </AppText>
+                  <StatusIndicator
+                    label={t(row.status)}
+                    tone={
+                      row.status === "APPROVED"
+                        ? "success"
+                        : row.status === "REJECTED"
+                          ? "error"
+                          : "neutral"
+                    }
+                  />
+                </View>
+                <AppText variant="meta">
+                  {"attendanceDate" in row
+                    ? t(attendanceStatus(row.previousStatus).label) +
+                      " → " +
+                      t(attendanceStatus(row.requestedStatus).label)
+                    : [...new Set([row.startDate, row.endDate])]
+                        .map((d) => formatDate(d))
+                        .join(" – ")}
+                </AppText>
+                {row.reason ? (
+                  <AppText variant="meta" tone="secondary">
+                    {row.reason}
+                  </AppText>
+                ) : null}
+                {"reviewNotes" in row && row.reviewNotes ? (
+                  <AppText variant="meta">{row.reviewNotes}</AppText>
+                ) : null}
+              </View>
+            ))}
+          </SurfaceGroup>
+        </>
+      )}
       <BottomSheet
-        visible={correctionOpen}
+        visible={open}
         title={t("Request Attendance Correction")}
-        onClose={() => setCorrectionOpen(false)}
+        onClose={() => {
+          if (!correction.isPending) setOpen(false);
+        }}
       >
         <View style={{ gap: spacing.md }}>
-          {activeDay ? (
-            <AppText variant="meta" tone="secondary">
-              {formatDate(activeDay.date)} · {t("Current")}: {activeDay.status.replaceAll("_", " ")}
+          {day && info && (
+            <AppText variant="meta">
+              {formatDate(day.date)} · {t(info.label)}
             </AppText>
-          ) : null}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {(["PRESENT", "LATE", "HALF_DAY", "EXCUSED_LEAVE"] as const).map((st) => (
+          )}
+          <AppText variant="bodyMedium">{t("Requested status")}</AppText>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+            {options.map((s) => (
               <FilterChip
-                key={st}
-                label={st.replaceAll("_", " ")}
-                selected={correctionStatus === st}
-                onPress={() => setCorrectionStatus(st)}
+                key={s}
+                label={t(attendanceStatus(s).label)}
+                selected={requested === s}
+                onPress={() => {
+                  if (!correction.isPending) setRequested(s);
+                }}
               />
             ))}
           </View>
           <TextInputField
-            label={t("Reason")}
+            label={t("Reason (5–500 characters)")}
             required
+            editable={!correction.isPending}
             multiline
             numberOfLines={3}
-            value={correctionReason}
-            onChangeText={setCorrectionReason}
-            placeholder={t("Explain why the attendance record needs review")}
+            maxLength={500}
+            value={reason}
+            onChangeText={setReason}
           />
+          {correction.isError && (
+            <AppText variant="meta" color={colors.error}>
+              {toConciseErrorMessage(correction.error)}
+            </AppText>
+          )}
           <PrimaryButton
             label={t("Submit Request")}
-            loading={submitCorrection.isPending}
-            onPress={handleCorrectionSubmit}
+            disabled={!eligible || reason.trim().length < 5}
+            loading={correction.isPending}
+            onPress={send}
           />
         </View>
       </BottomSheet>
-    </AppScreen>
+    </View>
   );
 }

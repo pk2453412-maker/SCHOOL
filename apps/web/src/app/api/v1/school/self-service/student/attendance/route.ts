@@ -18,7 +18,9 @@ export async function GET(request: NextRequest) {
       counts: {
         PRESENT: ws.overall.presentDays,
         ABSENT: ws.overall.absentDays,
-        EXCUSED_LEAVE: ws.overall.leaveDays,
+        APPROVED_LEAVE: ws.overall.leaveDays,
+        EXCUSED_ABSENCE: ws.overall.excusedDays,
+        EXCUSED_LEAVE: ws.overall.leaveDays, // compatibility for older clients
         LATE: ws.overall.lateDays,
         HALF_DAY: ws.overall.halfDays,
         NOT_MARKED: ws.overall.unmarkedDays,

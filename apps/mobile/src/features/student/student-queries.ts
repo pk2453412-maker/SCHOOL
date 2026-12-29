@@ -1,3 +1,4 @@
+import type { StudentCorrectionStatus } from "@arclivo/portal-core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildQueryPath, MOBILE_ENDPOINTS } from "@arclivo/api-client";
 import { mobileApi } from "@/api/session-client";
@@ -236,11 +237,12 @@ export function useSubmitAttendanceCorrection() {
   return useMutation({
     mutationFn: (payload: {
       attendanceDate: string;
-      requestedStatus: "PRESENT" | "LATE" | "HALF_DAY" | "EXCUSED_LEAVE";
+      academicSessionId?: string;
+      requestedStatus: StudentCorrectionStatus;
       reason: string;
     }) => mobileApi.post(MOBILE_ENDPOINTS.studentAttendanceCorrection, payload),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["student", "attendance"] });
+      return qc.invalidateQueries({ queryKey: ["student", "attendance"] });
     },
   });
 }

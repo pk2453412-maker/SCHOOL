@@ -35,7 +35,7 @@ import {
   SurfaceGroup,
   useAppTheme,
 } from "@/design-system";
-import { canUseLibraryDesk } from "@/features/workspace/role-routes";
+import {canUseLibraryDesk} from "@/features/workspace/role-routes";
 import { performSecureLogout } from "@/features/workspace/session-lifecycle";
 import { useAppLocale } from "@/localization/i18n";
 import { getFallbackRouteForUnauthenticated } from "@/navigation/guards";
@@ -50,121 +50,163 @@ export default function TeacherMoreScreen() {
   const caps = useMobileCapabilities();
   const brandedApp = getMobilePublicEnvironment().brandedApp;
 
+  const academicItems = [
+    {
+      key: "schedule",
+      title: t("Teaching Schedule"),
+      icon: <Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/schedule",
+      visible: true,
+    },
+    {
+      key: "calendar",
+      title: t("Academic Calendar"),
+      icon: <Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/calendar",
+      visible: true,
+    },
+    {
+      key: "students",
+      title: t("Student Directory"),
+      icon: <Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/students",
+      visible: true,
+    },
+    {
+      key: "homework",
+      title: t("Homework & Review"),
+      icon: <ClipboardCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/homework",
+      visible: caps.canManageTeacherHomework || caps.canGradeTeacherSubmissions,
+    },
+    {
+      key: "reviews",
+      title: t("Review Submissions"),
+      icon: <ClipboardCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/submission-review",
+      visible: caps.canGradeTeacherSubmissions,
+    },
+    {
+      key: "materials",
+      title: t("Learning Materials"),
+      icon: <BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/materials",
+      visible: caps.canManageTeacherLms,
+    },
+    {
+      key: "lesson-plans",
+      title: t("Lesson Plans"),
+      icon: <NotebookPen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/lesson-plans",
+      visible: caps.canManageLessonPlans,
+    },
+    {
+      key: "syllabus",
+      title: t("Syllabus Progress"),
+      icon: <ListChecks size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/syllabus",
+      visible: caps.canManageTeacherLms,
+    },
+    {
+      key: "examinations",
+      title: t("Examinations"),
+      icon: <GraduationCap size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/examinations",
+      visible: caps.canViewTeacherExaminations,
+    },
+    {
+      key: "marks",
+      title: t("Marks Entry"),
+      icon: <FileSpreadsheet size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/marks",
+      visible: caps.canEnterTeacherMarks,
+    },
+    {
+      key: "quizzes",
+      title: t("Online Assessments"),
+      icon: <FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/quizzes",
+      visible: caps.canManageTeacherQuizzes,
+    },
+    {
+      key: "analytics",
+      title: t("Academic Analytics"),
+      icon: <BarChart3 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/analytics",
+      visible: caps.canViewTeacherAnalytics,
+    },
+  ].filter((item) => item.visible);
+
+  const communicationItems = [
+    {key:"library-duty",title:t("Library"),icon:<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH}/>,route:"/(librarian)",visible:canUseLibraryDesk(bootstrap)},
+    {
+      key: "class-teacher",
+      title: t("Class Teacher Workspace"),
+      icon: <Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/class-teacher",
+      visible: caps.isClassTeacherProfile,
+    },
+    {
+      key: "announcements",
+      title: t("Class Announcements"),
+      icon: <Megaphone size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/announcements",
+      visible: true,
+    },
+    {
+      key: "messages",
+      title: t("Parent Messages"),
+      icon: <MessageCircle size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/messages",
+      visible: true,
+    },
+    {
+      key: "meetings",
+      title: t("PTM Meetings"),
+      icon: <Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/meetings",
+      visible: caps.canManageTeacherMeetings,
+    },
+    {
+      key: "search",
+      title: t("Search"),
+      icon: <Search size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />,
+      route: "/(teacher)/search",
+      visible: true,
+    },
+  ].filter((item) => item.visible);
+
   return (
     <AppScreen header={<AppHeader title={t("More")} subtitle={bootstrap?.school.name} />}>
       <View style={{ gap: spacing.sm }}>
-        {canUseLibraryDesk(bootstrap) && (
-          <SurfaceGroup>
-            <ListRow
-              title={t("Library")}
-              leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-              showChevron
-              onPress={() => router.push("/(librarian)")}
-            />
-          </SurfaceGroup>
-        )}
         <SectionHeader title={t("Teaching & Academics")} />
         <SurfaceGroup>
-          <ListRow
-            title={t("Teaching Schedule")}
-            leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/schedule")}
-          />
-          <ListRow
-            title={t("Student Directory")}
-            leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/students")}
-          />
-          <ListRow
-            title={t("Homework & Review")}
-            leading={<ClipboardCheck size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/homework")}
-          />
-          <ListRow
-            title={t("Learning Materials")}
-            leading={<BookOpen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/materials")}
-          />
-          <ListRow
-            title={t("Lesson Plans")}
-            leading={<NotebookPen size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/lesson-plans")}
-          />
-          <ListRow
-            title={t("Syllabus Progress")}
-            leading={<ListChecks size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/syllabus")}
-          />
-          <ListRow
-            title={t("Examinations")}
-            leading={<GraduationCap size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/examinations")}
-          />
-          <ListRow
-            title={t("Marks Entry")}
-            leading={<FileSpreadsheet size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/marks")}
-          />
-          <ListRow
-            title={t("Online Assessments")}
-            leading={<FileText size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/quizzes")}
-          />
-          <ListRow
-            title={t("Academic Analytics")}
-            leading={<BarChart3 size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            showDivider={false}
-            onPress={() => router.push("/(teacher)/analytics")}
-          />
+          {academicItems.map((item, idx, arr) => (
+            <ListRow
+              key={item.key}
+              title={item.title}
+              leading={item.icon}
+              showChevron
+              showDivider={idx < arr.length - 1}
+              onPress={() => router.push(item.route as never)}
+            />
+          ))}
         </SurfaceGroup>
       </View>
 
       <View style={{ gap: spacing.sm }}>
         <SectionHeader title={t("Communication & Homeroom")} />
         <SurfaceGroup>
-          {caps.isClassTeacherProfile ? (
+          {communicationItems.map((item, idx, arr) => (
             <ListRow
-              title={t("Class Teacher Workspace")}
-              leading={<Users size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
+              key={item.key}
+              title={item.title}
+              leading={item.icon}
               showChevron
-              onPress={() => router.push("/(teacher)/class-teacher")}
+              showDivider={idx < arr.length - 1}
+              onPress={() => router.push(item.route as never)}
             />
-          ) : null}
-          <ListRow
-            title={t("Class Announcements")}
-            leading={<Megaphone size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/announcements")}
-          />
-          <ListRow
-            title={t("Parent Messages")}
-            leading={<MessageCircle size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/messages")}
-          />
-          <ListRow
-            title={t("PTM Meetings")}
-            leading={<Calendar size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            onPress={() => router.push("/(teacher)/meetings")}
-          />
-          <ListRow
-            title={t("Search")}
-            leading={<Search size={17} color={colors.accent} strokeWidth={ICON_STROKE_WIDTH} />}
-            showChevron
-            showDivider={false}
-            onPress={() => router.push("/(teacher)/search")}
-          />
+          ))}
         </SurfaceGroup>
       </View>
 

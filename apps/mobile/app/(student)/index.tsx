@@ -98,7 +98,7 @@ export default function StudentHomeScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("Profile")}
-        onPress={() => router.push("/(student)/profile")}
+        onPress={() => router.push({ pathname: "/(student)/profile", params: { tab: "profile" } })}
         style={{ paddingLeft: 2 }}
       >
         <Avatar name={studentName} uri={photoUri} size={32} />

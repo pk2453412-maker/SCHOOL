@@ -1,5 +1,5 @@
-/* Scoped strictly to .student-theme so other portals retain their existing tokens unchanged. */
-.student-theme {
+/* Shared academic portal palette and campus panel. */
+.student-theme, .teacher-theme {
   color-scheme: light;
   --background: #fafbfb;
   --foreground: #182230;
@@ -38,7 +38,7 @@
   font-family: var(--student-font-sans);
 }
 
-.dark .student-theme {
+.dark .student-theme, .dark .teacher-theme {
   color-scheme: dark;
   --background: #101114;
   --foreground: #f4f5f7;
@@ -74,7 +74,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.student-theme [data-slot="surface"] {
+:is(.student-theme,.teacher-theme) [data-slot="surface"] {
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: 0.625rem;
@@ -89,7 +89,7 @@
   color: var(--primary);
 }
 
-.student-theme .student-focus {
+:is(.student-theme,.teacher-theme) .student-focus {
   position: relative;
   display: flex;
   align-items: center;
@@ -100,7 +100,7 @@
   background: linear-gradient(115deg, #035442, #043e35);
   color: white;
 }
-.student-theme .student-campus {
+:is(.student-theme,.teacher-theme) .student-campus {
   position: absolute;
   width: min(49%, 26rem);
   bottom: 0;
@@ -109,7 +109,7 @@
   mask-image: linear-gradient(to right, transparent, black 30%);
 }
 @media (max-width: 639px) {
-  .student-theme .student-campus {
+  :is(.student-theme,.teacher-theme) .student-campus {
     width: 88%;
     right: -32%;
     mask-image: linear-gradient(to right, transparent 10%, black 42%);

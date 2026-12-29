@@ -927,6 +927,18 @@ const EVENT_TEMPLATE_MAP: Record<
     templateCode: "lms.homework_assigned.en",
     subject: "New Homework Assigned",
   },
+  "lms.feedback.published": {
+    channel: "IN_APP",
+    purpose: "LMS_HOMEWORK",
+    templateCode: "lms.submission_graded.en",
+    subject: "Assignment Feedback Published",
+  },
+  "lms.quiz.published": {
+    channel: "IN_APP",
+    purpose: "LMS_HOMEWORK",
+    templateCode: "lms.quiz_published.en",
+    subject: "Quiz Available",
+  },
   "lms.assignment.published": {
     channel: "IN_APP",
     purpose: "LMS_HOMEWORK",

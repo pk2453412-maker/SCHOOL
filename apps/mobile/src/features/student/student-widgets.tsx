@@ -1,20 +1,15 @@
+import {attendanceLegend,attendanceStatus,attendanceWeekdays,attendanceMonthLabel,attendancePercent,shiftAttendanceMonth} from "@arclivo/portal-core";
 import React from "react";
 import { Image, Linking, Pressable, StyleSheet, View } from "react-native";
 import { VerificationCode } from "@/components/forms/VerificationCode";
 import {
-  CheckCircle2,
-  Clock,
+  ChevronLeft, ChevronRight,
   Coffee,
   ExternalLink,
-  FileText,
   MapPin,
-  MinusCircle,
   PlayCircle,
-  RefreshCw,
   RotateCcw,
-  UserCheck,
   Video,
-  XCircle,
 } from "lucide-react-native";
 import {
   AppText,
@@ -545,141 +540,125 @@ export function StudentDigitalIdCard({
 }
 
 export function StudentAttendanceCalendar({
-  yearMonth,
-  days,
+  data,
   selectedDate,
-  onSelectDay,
   onChangeMonth,
+  onSelectDay,
 }: {
-  yearMonth: string;
-  days: StudentAttendanceResponse["monthly"]["calendarDays"];
-  selectedDate?: string | null;
-  onSelectDay: (day: StudentAttendanceResponse["monthly"]["calendarDays"][number]) => void;
-  onChangeMonth: (nextYearMonth: string) => void;
+  data: StudentAttendanceResponse;
+  selectedDate?: string;
+  onChangeMonth: (month: string) => void;
+  onSelectDay: (date: string) => void;
 }) {
-  const { colors, radius, spacing } = useAppTheme();
-  const { t } = useAppLocale();
-
-  const shiftMonth = (delta: number) => {
-    const [yr, mo] = yearMonth.split("-").map(Number);
-    const dt = new Date(Date.UTC(yr, mo - 1 + delta, 1));
-    const next = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
-    onChangeMonth(next);
+  const { colors, spacing, radius } = useAppTheme();
+  const { t, language } = useAppLocale();
+  const locale = language === "hi" ? "hi-IN" : "en-IN";
+  const { yearMonth, monthly } = data;
+  const days = monthly.calendarDays;
+  const palette = {
+    success: [colors.successSoft, colors.success],
+    error: [colors.errorSoft, colors.error],
+    warning: [colors.warningSoft, colors.warningText],
+    info: [colors.infoSoft, colors.info],
+    neutral: [colors.surfaceMuted, colors.textSecondary],
+  } as const;
+  const nav = (direction: -1 | 1) => {
+    const disabled = direction < 0 ? yearMonth <= data.firstMonth : yearMonth >= data.lastMonth;
+    const Icon = direction < 0 ? ChevronLeft : ChevronRight;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t(direction < 0 ? "Previous month" : "Next month")}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
+        onPress={() => onChangeMonth(shiftAttendanceMonth(yearMonth, direction))}
+        style={{
+          height: 44,
+          width: 44,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: disabled ? 0.3 : 1,
+          borderRadius: radius.md,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <Icon color={colors.accent} size={18} />
+      </Pressable>
+    );
   };
-
-  const firstWeekday = days[0]?.weekday ?? 0;
-  const leadingBlanks = Array.from({ length: firstWeekday });
-
-  const statusMeta = (status: string) => {
-    switch (status) {
-      case "PRESENT":
-        return { code: "P", bg: colors.successSoft, fg: colors.success, Icon: CheckCircle2 };
-      case "ABSENT":
-        return { code: "A", bg: colors.errorSoft, fg: colors.error, Icon: XCircle };
-      case "LATE":
-        return { code: "LT", bg: colors.warningSoft, fg: colors.warningText, Icon: Clock };
-      case "EXCUSED_LEAVE":
-        return { code: "L", bg: colors.infoSoft, fg: colors.info, Icon: FileText };
-      case "HALF_DAY":
-        return { code: "HD", bg: colors.warningSoft, fg: colors.warningText, Icon: UserCheck };
-      case "HOLIDAY":
-        return { code: "H", bg: colors.accentSoft, fg: colors.accent, Icon: RefreshCw };
-      case "WEEKEND":
-        return { code: "W", bg: colors.surfaceMuted, fg: colors.textMuted, Icon: MinusCircle };
-      default:
-        return { code: "—", bg: "transparent", fg: colors.textMuted, Icon: MinusCircle };
-    }
-  };
-
-  const weekLabels = ["S", "M", "T", "W", "T", "F", "S"];
-
   return (
-    <SurfaceGroup style={{ padding: spacing.md, gap: spacing.md }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <BaseButton label="<" variant="outline" compact onPress={() => shiftMonth(-1)} accessibilityLabel="Previous month" />
-        <AppText variant="rowTitle" tabular>
-          {yearMonth}
-        </AppText>
-        <BaseButton label=">" variant="outline" compact onPress={() => shiftMonth(1)} accessibilityLabel="Next month" />
+    <SurfaceGroup style={{ padding: spacing.sm, gap: spacing.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+        {nav(-1)}
+        <View style={{ flex: 1, alignItems: "center" }}>
+          <AppText variant="rowTitle">{attendanceMonthLabel(yearMonth, locale)}</AppText>
+          <AppText variant="micro" tone="secondary" tabular>
+            {t("Monthly attendance")} · {attendancePercent(monthly.percentage)}
+          </AppText>
+        </View>
+        {nav(1)}
       </View>
-
       <View style={{ flexDirection: "row" }}>
-        {weekLabels.map((lbl, i) => (
-          <View key={i} style={{ flex: 1, alignItems: "center" }}>
-            <AppText variant="micro" tone="muted" style={{ fontWeight: "600" }}>
-              {lbl}
+        {attendanceWeekdays(locale).map((label) => (
+          <View key={label} style={{ flex: 1, alignItems: "center" }}>
+            <AppText variant="micro" tone="secondary">
+              {label}
             </AppText>
           </View>
         ))}
       </View>
-
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-        {leadingBlanks.map((_, i) => (
-          <View key={`blank-${i}`} style={{ width: "14.285%", aspectRatio: 1, padding: 2 }} />
+        {Array.from({ length: days[0]?.weekday ?? 0 }, (_, i) => (
+          <View key={i} style={{ width: "14.285%" }} />
         ))}
         {days.map((day) => {
-          const dayNum = Number(day.date.slice(8, 10));
-          const meta = statusMeta(day.status);
-          const isSelected = selectedDate === day.date;
+          const info = attendanceStatus(day.status, day.isLate);
+          const [bg, fg] = palette[info.tone];
+          const selected = day.date === selectedDate;
           return (
             <Pressable
               key={day.date}
               accessibilityRole="button"
-              accessibilityLabel={`${day.date} ${day.status}`}
-              onPress={() => onSelectDay(day)}
-              style={{
-                width: "14.285%",
-                padding: 2,
-              }}
+              accessibilityState={{ selected }}
+              accessibilityLabel={[day.date, t(info.label), day.holidayTitle]
+                .filter(Boolean)
+                .join(", ")}
+              onPress={() => onSelectDay(day.date)}
+              style={{ width: "14.285%", padding: 2 }}
             >
               <View
                 style={{
-                  minHeight: 44,
+                  minHeight: 42,
+                  borderWidth: 2,
+                  borderColor: selected ? colors.accent : "transparent",
                   borderRadius: radius.sm,
-                  backgroundColor: meta.bg,
-                  borderWidth: isSelected ? 2 : 1,
-                  borderColor: isSelected ? colors.accent : colors.border,
+                  backgroundColor: bg,
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: 1,
                 }}
               >
-                <AppText variant="micro" color={colors.textPrimary} tabular style={{ fontWeight: "600" }}>
-                  {dayNum}
+                <AppText variant="micro" style={{ fontWeight: "600" }} tabular>
+                  {Number(day.date.slice(-2))}
                 </AppText>
-                <AppText variant="micro" color={meta.fg} style={{ fontSize: 10, fontWeight: "700" }}>
-                  {meta.code}
+                <AppText variant="micro" color={fg} style={{ fontWeight: "700", fontSize: 10 }}>
+                  {info.code}
                 </AppText>
               </View>
             </Pressable>
           );
         })}
       </View>
-
       <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 10,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.divider,
-          paddingTop: spacing.sm,
-        }}
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, padding: spacing.xs }}
       >
-        {[
-          { code: "P", label: t("Present"), color: colors.success },
-          { code: "A", label: t("Absent"), color: colors.error },
-          { code: "L", label: t("Leave"), color: colors.info },
-          { code: "LT", label: t("Late"), color: colors.warningText },
-          { code: "H", label: t("Holiday"), color: colors.accent },
-          { code: "W", label: t("Weekend"), color: colors.textMuted },
-        ].map((item) => (
-          <View key={item.code} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <AppText variant="micro" color={item.color} style={{ fontWeight: "700" }}>
-              [{item.code}]
+        {attendanceLegend(days).map((info) => (
+          <View key={info.label} style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
+            <AppText color={palette[info.tone][1]} variant="micro" style={{ fontWeight: "700" }}>
+              {info.code}
             </AppText>
             <AppText variant="micro" tone="secondary">
-              {item.label}
+              {t(info.label)}
             </AppText>
           </View>
         ))}

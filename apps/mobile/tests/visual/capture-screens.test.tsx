@@ -1,3 +1,4 @@
+import { teacherKeys } from "@/features/teacher/teacher-queries";
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRequire } from "node:module";
@@ -394,7 +395,18 @@ function seedQueries(qc: QueryClient, epoch: number) {
     ],
   });
 
-  qc.setQueryData(["teacher-dashboard", "11111111-1111-4111-8111-111111111108", epoch], {
+  const auth = useAuthStore.getState();
+  qc.setQueryData(teacherKeys.dashboard({
+    schoolId: auth.bootstrap?.school.id ?? "",
+    branchId: auth.bootstrap?.branch.currentBranch?.id ?? "",
+    sessionId: auth.bootstrap?.academicSession.currentSession?.id ?? "",
+    userId: auth.bootstrap?.user.id ?? "",
+    employeeId: auth.bootstrap?.workspaces.identities.employee?.id ?? "",
+    activeRole: auth.activeRole ?? "",
+    epoch,
+  }), {
+    todayDate: "2026-12-15", isClassTeacher: true, pendingMarksCount: 2, announcements: [], upcomingExams: [],
+    nextPeriod: { id: "tp-1", startTime: "08:30", endTime: "09:15", subjectName: "Mathematics", className: "Grade 8", sectionName: "A", roomCode: "B-204" },
     todayPeriods: [
       { id: "tp-1", startTime: "08:30", endTime: "09:15", subjectName: "Mathematics", className: "Grade 8", sectionName: "A", roomCode: "B-204" },
       { id: "tp-2", startTime: "10:15", endTime: "11:00", subjectName: "Mathematics", className: "Grade 7", sectionName: "B", roomCode: "B-102" },

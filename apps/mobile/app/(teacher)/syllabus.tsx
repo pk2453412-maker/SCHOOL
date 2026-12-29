@@ -1,192 +1,284 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
+import { MOBILE_ENDPOINTS } from "@arclivo/api-client";
+import { useLocalSearchParams } from "expo-router";
+import { BookOpen, CheckCircle2, Edit3 } from "lucide-react-native";
+import { mobileApi } from "@/api/session-client";
 import {
-  ApiQueryErrorState,
   AppScreen,
   AppText,
-  BottomSheet,
   EmptyState,
-  ListRow,
+  ErrorState,
+  FilterChip,
+  ICON_STROKE_WIDTH,
   ListSkeleton,
   PrimaryButton,
+  ProgressIndicator,
   ScreenHeader,
+  SecondaryButton,
   SectionHeader,
-  SelectInput,
   StatusIndicator,
   SurfaceGroup,
   TextInputField,
-  Toast,
   useAppTheme,
 } from "@/design-system";
+import {
+  useInvalidateTeacherLms,
+  useTeacherSyllabuses,
+} from "@/features/teacher/teacher-queries";
 import { useAppLocale } from "@/localization/i18n";
-import { useAuthStore } from "@/stores/auth.store";
 
-interface SyllabusRow {
-  id: string;
-  subject?: { name: string };
-  academicClass?: { name: string };
-  versions?: Array<{
-    chapters: Array<{
-      id: string;
-      title: string;
-      topics?: Array<{ id: string; title: string }>;
-      progressRecords?: Array<{
-        status: string;
-        completedTopics: number;
-      }>;
-    }>;
-  }>;
+const CHAPTER_STATUSES = [
+  "NOT_STARTED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "REVIEW_REQUIRED",
+] as const;
+
+type ChapterStatus = (typeof CHAPTER_STATUSES)[number];
+
+function chapterTone(status: string): "success" | "warning" | "error" | "neutral" | "accent" {
+  switch (status) {
+    case "COMPLETED":
+      return "success";
+    case "IN_PROGRESS":
+      return "accent";
+    case "REVIEW_REQUIRED":
+      return "warning";
+    default:
+      return "neutral";
+  }
 }
 
 export default function TeacherSyllabusScreen() {
-  const qc = useQueryClient();
-  const { spacing } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const { t } = useAppLocale();
-  const epoch = useAuthStore((s) => s.workspaceEpoch);
+  const params = useLocalSearchParams<{ classId?: string; subjectId?: string }>();
 
-  const sylQ = useQuery({
-    queryKey: ["teacher-syllabus", epoch],
-    queryFn: ({ signal }) =>
-      mobileApi
-        .get<{ syllabuses?: SyllabusRow[] }>("/api/v1/school/lms/syllabus", { signal })
-        .then((r) => r.syllabuses ?? []),
-  });
+  const syllabusesQ = useTeacherSyllabuses();
+  const invalidateLms = useInvalidateTeacherLms();
+  const syllabuses = syllabusesQ.data ?? [];
 
-  const [editTarget, setEditTarget] = useState<{
-    chapterId: string;
-    title: string;
-    totalTopics: number;
-    completedTopics: number;
-    status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "REVISION";
-  } | null>(null);
+  const [selectedId, setSelectedId] = useState("");
+  const [editingChapterId, setEditingChapterId] = useState<string | null>(null);
   const [completedInput, setCompletedInput] = useState("0");
-  const [statusInput, setStatusInput] = useState<"NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "REVISION">("IN_PROGRESS");
-  const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
+  const [statusInput, setStatusInput] = useState<ChapterStatus>("IN_PROGRESS");
+  const [notesInput, setNotesInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const updateMutation = useMutation({
-    mutationFn: () =>
-      mobileApi.post("/api/v1/school/lms/syllabus/progress", {
-        syllabusChapterId: editTarget!.chapterId,
+  useEffect(() => {
+    if (syllabuses.length === 0 || syllabuses.some((s) => s.id === selectedId)) return;
+    const matched =
+      params.classId || params.subjectId
+        ? syllabuses.find(
+            (s) =>
+              (!params.classId || s.academicClassId === params.classId) &&
+              (!params.subjectId || s.subjectId === params.subjectId),
+          )
+        : null;
+    setSelectedId(matched?.id ?? syllabuses[0]!.id);
+  }, [syllabuses, selectedId, params.classId, params.subjectId]);
+
+  const active = useMemo(
+    () => syllabuses.find((s) => s.id === selectedId) ?? syllabuses[0] ?? null,
+    [syllabuses, selectedId],
+  );
+  const chapters = active?.versions[0]?.chapters ?? [];
+
+  async function saveChapter(chapterId: string, maxTopics: number) {
+    if (saving) return;
+    setErrorMsg(null);
+    setNotice(null);
+    const completed = Number(completedInput);
+    if (!Number.isInteger(completed) || completed < 0 || completed > maxTopics) {
+      setErrorMsg(`Completed topics must be between 0 and ${maxTopics}.`);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await mobileApi.post(MOBILE_ENDPOINTS.lmsSyllabusProgress, {
+        syllabusChapterId: chapterId,
         status: statusInput,
-        completedTopicsCount: Math.max(0, Math.min(editTarget!.totalTopics, Number(completedInput) || 0)),
-        totalTopicsCount: Math.max(1, editTarget!.totalTopics),
-      }),
-    onSuccess: () => {
-      setEditTarget(null);
-      setToast({ text: t("Syllabus progress updated."), tone: "success" });
-      void qc.invalidateQueries({ queryKey: ["teacher-syllabus"] });
-      void qc.invalidateQueries({ queryKey: ["teacher-analytics"] });
-    },
-    onError: (err) => setToast({ text: toConciseErrorMessage(err), tone: "error" }),
-  });
-
-  const syllabuses = sylQ.data ?? [];
+        completedTopicsCount: completed,
+        totalTopicsCount: maxTopics,
+        notes: notesInput.trim() || undefined,
+      });
+      setEditingChapterId(null);
+      setNotice("Syllabus progress updated and synced.");
+      invalidateLms();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not update chapter progress.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <AppScreen
-      refreshing={sylQ.isRefetching}
-      onRefresh={() => void sylQ.refetch()}
-      header={<ScreenHeader title={t("Syllabus Progress")} showBack />}
+      refreshing={syllabusesQ.isRefetching}
+      onRefresh={() => void syllabusesQ.refetch()}
+      header={
+        <ScreenHeader
+          title={t("Syllabus Progress")}
+          subtitle={`${syllabuses.length} subjects`}
+          showBack
+        />
+      }
     >
-      {toast ? <Toast message={toast.text} tone={toast.tone} /> : null}
+      <View style={{ gap: spacing.md }}>
+        {notice ? (
+          <SurfaceGroup style={{ padding: spacing.md, borderColor: colors.success }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <CheckCircle2 size={15} color={colors.success} strokeWidth={ICON_STROKE_WIDTH} />
+              <AppText variant="bodyMedium" color={colors.success}>
+                {notice}
+              </AppText>
+            </View>
+          </SurfaceGroup>
+        ) : null}
 
-      {sylQ.isLoading ? (
-        <ListSkeleton rows={5} />
-      ) : sylQ.isError ? (
-        <ApiQueryErrorState error={sylQ.error} onRetry={() => void sylQ.refetch()} />
-      ) : syllabuses.length === 0 ? (
-        <EmptyState title={t("No syllabus records assigned")} />
-      ) : (
-        <View style={{ gap: spacing.lg }}>
-          {syllabuses.map((syl) => {
-            const chapters = syl.versions?.[0]?.chapters ?? [];
-            return (
-              <View key={syl.id} style={{ gap: spacing.sm }}>
-                <SectionHeader
-                  title={`${syl.academicClass?.name ?? ""} · ${syl.subject?.name ?? t("Subject")}`}
+        {errorMsg ? (
+          <SurfaceGroup style={{ padding: spacing.md, borderColor: colors.error }}>
+            <AppText variant="bodyMedium" color={colors.error}>
+              {errorMsg}
+            </AppText>
+          </SurfaceGroup>
+        ) : null}
+
+        {syllabusesQ.isLoading ? (
+          <ListSkeleton rows={4} />
+        ) : syllabusesQ.isError ? (
+          <ErrorState
+            message={syllabusesQ.error?.message}
+            onRetry={() => void syllabusesQ.refetch()}
+          />
+        ) : syllabuses.length === 0 ? (
+          <EmptyState
+            icon={<BookOpen size={18} color={colors.textSecondary} strokeWidth={ICON_STROKE_WIDTH} />}
+            title="No published syllabus found"
+            description="Published curriculum syllabuses for your subjects appear here."
+          />
+        ) : (
+          <>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+              {syllabuses.map((s) => (
+                <FilterChip
+                  key={s.id}
+                  label={`${s.academicClass?.name ?? ""} · ${s.subject?.name ?? s.title}`}
+                  selected={active?.id === s.id}
+                  onPress={() => {
+                    setSelectedId(s.id);
+                    setEditingChapterId(null);
+                  }}
                 />
-                {chapters.length === 0 ? (
-                  <EmptyState title={t("No chapters published")} />
-                ) : (
-                  <SurfaceGroup>
-                    {chapters.map((ch, idx, arr) => {
-                      const pr = ch.progressRecords?.[0];
-                      const totalTopics = Math.max(1, ch.topics?.length ?? 1);
-                      const completed = pr?.completedTopics ?? 0;
-                      const st = (pr?.status ?? "NOT_STARTED") as
-                        | "NOT_STARTED"
-                        | "IN_PROGRESS"
-                        | "COMPLETED"
-                        | "REVISION";
-                      return (
-                        <ListRow
-                          key={ch.id}
-                          title={ch.title}
-                          subtitle={`${completed}/${totalTopics} ${t("topics completed")}`}
-                          trailing={
-                            <StatusIndicator
-                              label={st.replace(/_/g, " ")}
-                              tone={st === "COMPLETED" ? "success" : st === "IN_PROGRESS" ? "accent" : "neutral"}
-                              showIcon={false}
-                            />
-                          }
-                          showChevron
-                          showDivider={idx < arr.length - 1}
-                          onPress={() => {
-                            setCompletedInput(String(completed));
-                            setStatusInput(st);
-                            setEditTarget({
-                              chapterId: ch.id,
-                              title: ch.title,
-                              totalTopics,
-                              completedTopics: completed,
-                              status: st,
-                            });
-                          }}
-                        />
-                      );
-                    })}
-                  </SurfaceGroup>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      )}
+              ))}
+            </View>
 
-      <BottomSheet
-        visible={Boolean(editTarget)}
-        title={editTarget?.title ?? t("Update Progress")}
-        onClose={() => setEditTarget(null)}
-      >
-        <SelectInput
-          label={t("Chapter Status")}
-          value={statusInput}
-          options={[
-            { label: t("Not Started"), value: "NOT_STARTED" },
-            { label: t("In Progress"), value: "IN_PROGRESS" },
-            { label: t("Completed"), value: "COMPLETED" },
-            { label: t("Revision"), value: "REVISION" },
-          ]}
-          onSelect={(v) => setStatusInput(v as "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "REVISION")}
-        />
-        <TextInputField
-          label={`${t("Completed Topics")} (max ${editTarget?.totalTopics ?? 1})`}
-          keyboardType="number-pad"
-          value={completedInput}
-          onChangeText={setCompletedInput}
-        />
-        <AppText variant="micro" tone="secondary">
-          {t("Progress percentages are computed authoritatively on the school server.")}
-        </AppText>
-        <PrimaryButton
-          label={updateMutation.isPending ? t("Saving...") : t("Save Progress")}
-          loading={updateMutation.isPending}
-          onPress={() => updateMutation.mutate()}
-        />
-      </BottomSheet>
+            {active ? (
+              <SurfaceGroup style={{ padding: spacing.md, gap: spacing.sm }}>
+                <SectionHeader title={`${active.subject?.name ?? ""} · ${active.title}`} />
+                <ProgressIndicator
+                  label={`${active.completionSummary.completedChapters}/${active.completionSummary.totalChapters} chapters · ${active.completionSummary.completedTopics}/${active.completionSummary.totalTopics} topics`}
+                  value={Math.round(active.completionSummary.completionPercentage)}
+                />
+              </SurfaceGroup>
+            ) : null}
+
+            <View style={{ gap: spacing.md }}>
+              {chapters.map((ch) => {
+                const pr = ch.progressRecords[0];
+                const maxTopics = Math.max(1, ch.topics.length);
+                const completed = pr?.completedTopics ?? 0;
+                const status = (pr?.status ?? "NOT_STARTED") as ChapterStatus;
+                const editing = editingChapterId === ch.id;
+
+                return (
+                  <SurfaceGroup key={ch.id} style={{ padding: spacing.md, gap: spacing.sm }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: spacing.sm,
+                      }}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <AppText variant="rowTitle">
+                          {String(ch.chapterNumber).padStart(2, "0")} · {ch.title}
+                        </AppText>
+                        <AppText variant="micro" tone="secondary">
+                          {completed} / {maxTopics} topics covered
+                          {pr?.teachingNotes ? ` · ${pr.teachingNotes}` : ""}
+                        </AppText>
+                      </View>
+                      <StatusIndicator
+                        label={status.replace(/_/g, " ")}
+                        tone={chapterTone(status)}
+                      />
+                    </View>
+
+                    {!editing ? (
+                      <SecondaryButton
+                        label="Update Progress"
+                        compact
+                        icon={<Edit3 size={13} color={colors.textPrimary} strokeWidth={ICON_STROKE_WIDTH} />}
+                        onPress={() => {
+                          setEditingChapterId(ch.id);
+                          setCompletedInput(String(completed));
+                          setStatusInput(status);
+                          setNotesInput(pr?.teachingNotes ?? "");
+                          setErrorMsg(null);
+                        }}
+                      />
+                    ) : (
+                      <View style={{ gap: spacing.sm, paddingTop: 4 }}>
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                          {CHAPTER_STATUSES.map((st) => (
+                            <FilterChip
+                              key={st}
+                              label={st.replace(/_/g, " ")}
+                              selected={statusInput === st}
+                              onPress={() => setStatusInput(st)}
+                            />
+                          ))}
+                        </View>
+                        <TextInputField
+                          label={`Topics Covered (0 - ${maxTopics})`}
+                          value={completedInput}
+                          onChangeText={setCompletedInput}
+                          keyboardType="numeric"
+                        />
+                        <TextInputField
+                          label="Teaching Notes"
+                          value={notesInput}
+                          onChangeText={setNotesInput}
+                          placeholder="Optional remarks or revision note"
+                        />
+                        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                          <PrimaryButton
+                            label={t("Save")}
+                            compact
+                            loading={saving}
+                            onPress={() => void saveChapter(ch.id, maxTopics)}
+                          />
+                          <SecondaryButton
+                            label={t("Cancel")}
+                            compact
+                            onPress={() => setEditingChapterId(null)}
+                          />
+                        </View>
+                      </View>
+                    )}
+                  </SurfaceGroup>
+                );
+              })}
+            </View>
+          </>
+        )}
+      </View>
     </AppScreen>
   );
 }

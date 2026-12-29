@@ -422,68 +422,7 @@ export interface StudentLessonDetail {
   nextLessonTitle: string | null;
 }
 
-export interface StudentAttendanceResponse {
-  academicSessionId: string | null;
-  isArchivedSession: boolean;
-  yearMonth: string;
-  todayDate: string;
-  todayStatus: string;
-  policyName: string;
-  correctionWindowDays: number;
-  canStudentApplyLeave: boolean;
-  overall: {
-    percentage: number | null;
-    recordedDays: number;
-    presentDays: number;
-    absentDays: number;
-    leaveDays: number;
-    lateDays: number;
-    halfDays: number;
-    unmarkedDays: number;
-  };
-  monthly: {
-    percentage: number | null;
-    calendarDays: Array<{
-      date: string;
-      weekday: number;
-      status: string;
-      recordId: string | null;
-      isLate: boolean;
-      lateMinutes: number;
-      remarks: string | null;
-      holidayTitle: string | null;
-      canRequestCorrection: boolean;
-    }>;
-  };
-  recent: Array<{
-    id: string;
-    date: string;
-    status: string;
-    isLate: boolean;
-    lateMinutes: number;
-    remarks: string | null;
-  }>;
-  corrections: Array<{
-    id: string;
-    attendanceDate: string;
-    previousStatus: string;
-    requestedStatus: string;
-    reason: string;
-    status: string;
-    reviewNotes: string | null;
-    createdAt: string;
-  }>;
-  leaves: Array<{
-    id: string;
-    leaveTypeName: string;
-    startDate: string;
-    endDate: string;
-    unitDuration: string;
-    reason: string | null;
-    status: string;
-    createdAt: string;
-  }>;
-}
+export type { StudentAttendanceResponse } from "@arclivo/portal-core";
 
 export interface StudentExaminationItem {
   id: string;

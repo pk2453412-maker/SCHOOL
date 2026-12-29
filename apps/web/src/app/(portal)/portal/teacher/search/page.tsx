@@ -1,6 +1,7 @@
 import { AccessDeniedState } from "@arclivo/ui";
 import { TEACHER_ROLE_KEYS } from "@/features/teacher-portal/teacher-portal-config";
 import { TeacherSearchView } from "@/features/teacher-portal/views/TeacherSearchView";
+import { resolveTeacherShellContext } from "@/server/workspace/teacher-navigation.service";
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 
 export const dynamic = "force-dynamic";
@@ -11,5 +12,6 @@ export default async function TeacherSearchPage() {
   if (!workspace.context.roleKeys.some((r) => TEACHER_ROLE_KEYS.has(r.toUpperCase()))) {
     return <AccessDeniedState />;
   }
-  return <TeacherSearchView />;
+  const teacherContext = await resolveTeacherShellContext();
+  return <TeacherSearchView teacherContext={teacherContext} />;
 }

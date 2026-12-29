@@ -11,5 +11,12 @@ export default async function TeacherSchedulePage() {
   if (!workspace.context.roleKeys.some((r) => TEACHER_ROLE_KEYS.has(r.toUpperCase()))) {
     return <AccessDeniedState />;
   }
-  return <TeacherScheduleView />;
+  const contextKey = [
+    workspace.context.schoolId,
+    workspace.context.branchScopeMode,
+    workspace.context.branchId ?? "",
+    workspace.context.academicSessionId ?? "",
+    workspace.user.id,
+  ].join(":");
+  return <TeacherScheduleView key={contextKey} />;
 }

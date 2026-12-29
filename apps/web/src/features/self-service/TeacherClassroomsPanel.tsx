@@ -10,6 +10,7 @@ type Classroom = {
   academicSessionId: string;
   academicClassId: string;
   classSectionId: string | null;
+  subjectId?: string;
   title: string;
   subject?: { name: string } | null;
   academicClass?: { name: string } | null;
@@ -76,11 +77,46 @@ export function TeacherClassroomsPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const sp =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const reqClassId = sp?.get("classId") ?? "";
+    const reqSectionId = sp?.get("sectionId") ?? "";
+    const reqSubjectId = sp?.get("subjectId") ?? "";
+    const reqDate = sp?.get("date") ?? "";
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted && /^\d{4}-\d{2}-\d{2}$/.test(reqDate)) {
+        setAttendanceDate(reqDate);
+      }
+    });
+
     void portalApi
       .get<{ classrooms: Classroom[] }>("/api/v1/school/lms/classrooms", {
         signal: controller.signal,
       })
-      .then((payload) => setClassrooms(Array.isArray(payload.classrooms) ? payload.classrooms : []))
+      .then((payload) => {
+        const list = Array.isArray(payload.classrooms) ? payload.classrooms : [];
+        setClassrooms(list);
+        if (reqClassId) {
+          const exact = list.find(
+            (room) =>
+              room.academicClassId === reqClassId &&
+              (!reqSectionId || room.classSectionId === reqSectionId) &&
+              (!reqSubjectId || room.subjectId === reqSubjectId),
+          );
+          const byClassSection =
+            exact ??
+            list.find(
+              (room) =>
+                room.academicClassId === reqClassId &&
+                (!reqSectionId || room.classSectionId === reqSectionId),
+            );
+          if (byClassSection) {
+            setSelectedClassroomId(byClassSection.id);
+          } else {
+            setNotice("The requested class or section does not match a digital classroom for this register.");
+          }
+        }
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(

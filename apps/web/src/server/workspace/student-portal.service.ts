@@ -1,6 +1,6 @@
 import "server-only";
 import { isStudentInAssignmentAudience } from "@arclivo/lms/assignments";
-import { classifyAssignmentStatus, isPendingWork, studentAcademicAccess } from "@arclivo/portal-core";
+import { attendanceRange, attendanceCorrectionAllowed, correctionStatuses, classifyAssignmentStatus, isPendingWork, studentAcademicAccess } from "@arclivo/portal-core";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
@@ -20,6 +20,7 @@ import { getVerifiedSchoolActor } from "@/server/authorization-context";
 import {
   AttendanceServiceError,
   ensureAttendanceMonthUnlocked,
+  attendancePolicyResolverInTx,
   resolveEffectiveAttendancePolicyInTx,
 } from "@/server/attendance/attendance-auth";
 import { ExaminationsServiceError, readExaminationsPrivateFileByStorageKey } from "@/server/examinations/examinations-auth";
@@ -58,6 +59,8 @@ export interface ResolvedOwnStudentContext {
     academicSessionName: string;
     academicSessionStatus: string;
     academicSessionLocked: boolean;
+    sessionStart: string;
+    sessionEnd: string;
     className: string;
     sectionName: string | null;
     rollNumber: string | null;
@@ -161,6 +164,7 @@ async function runOwnStudentPortalTx<T>(
                 isCurrent: true,
                 isLocked: true,
                 startDate: true,
+                endDate: true,
               },
             },
           },
@@ -269,6 +273,8 @@ async function runOwnStudentPortalTx<T>(
               academicSessionName: chosen.academicSession.name,
               academicSessionStatus: chosen.academicSession.status,
               academicSessionLocked: chosen.academicSession.isLocked,
+              sessionStart: chosen.academicSession.startDate.toISOString().slice(0,10),
+              sessionEnd: chosen.academicSession.endDate.toISOString().slice(0,10),
               className: chosen.className,
               sectionName: chosen.sectionName,
               rollNumber: chosen.rollNumber,
@@ -1130,71 +1136,136 @@ export async function getOwnStudentAttendanceWorkspace(params?: {
     const actor = await getVerifiedSchoolActor();
     const summary = actor
       ? await getEffectiveSchoolAuthorizationSummaryInTransaction(tx, actor)
-      : { grants: [] };
-    const canStudentApplyLeave = summary.grants.some((g) => g.permissionKey === "leave.apply");
+      : null;
+    const canStudentApplyLeave = Boolean(
+      ctx.enrollment &&
+      !ctx.isArchivedSession &&
+      [...(summary?.grants ?? []), ...(summary?.scopedGrants ?? [])].some(
+        (g) => g.permissionKey === "leave.apply",
+      ),
+    );
 
     const clock = getLocalClockInTimezone(ctx.school.defaultTimezone);
-    const yearMonth =
-      params?.yearMonth && /^\d{4}-\d{2}$/.test(params.yearMonth)
-        ? params.yearMonth
-        : clock.dateIso.slice(0, 7);
+    const requested =
+      params?.yearMonth == null
+        ? undefined
+        : z
+            .string()
+            .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
+            .parse(params.yearMonth);
+    const { yearMonth, firstMonth, lastMonth } = attendanceRange(
+      ctx.enrollment?.sessionStart ?? clock.dateIso,
+      ctx.enrollment?.sessionEnd ?? clock.dateIso,
+      clock.dateIso,
+      requested,
+    );
     const [yr, mo] = yearMonth.split("-").map(Number);
     const monthStart = new Date(Date.UTC(yr, mo - 1, 1));
     const monthEnd = new Date(Date.UTC(yr, mo, 0));
     const sessionId = ctx.enrollment?.academicSessionId ?? null;
     const branchId = ctx.enrollment?.branchId ?? ctx.student.currentBranchId ?? null;
 
-    const [sessionRecords, policy, holidays, workingDays, leaves, corrections] = await Promise.all([
-      tx.studentDailyAttendance.findMany({
-        where: {
-          schoolId: ctx.schoolId,
-          studentId: ctx.studentId,
-          ...(sessionId ? { academicSessionId: sessionId } : {}),
-        },
-        orderBy: { attendanceDate: "asc" },
-      }),
-      resolveEffectiveAttendancePolicyInTx(tx, ctx.schoolId, {
-        audience: "STUDENT",
-        branchId,
-        academicSessionId: sessionId,
-      }),
-      sessionId
-        ? tx.academicHoliday.findMany({
-            where: {
-              schoolId: ctx.schoolId,
-              academicSessionId: sessionId,
-              ...(branchId ? { OR: [{ branchId: null }, { branchId }] } : {}),
-            },
-          })
-        : Promise.resolve([]),
-      sessionId && branchId
-        ? tx.workingDayConfig.findMany({
-            where: { schoolId: ctx.schoolId, academicSessionId: sessionId, branchId },
-          })
-        : Promise.resolve([]),
-      tx.leaveApplication.findMany({
-        where: {
-          schoolId: ctx.schoolId,
-          applicantKind: "STUDENT",
-          studentId: ctx.studentId,
-          ...(sessionId ? { academicSessionId: sessionId } : {}),
-        },
-        include: { leaveType: { select: { name: true, code: true } } },
-        orderBy: { startDate: "desc" },
-        take: 40,
-      }),
-      tx.attendanceCorrectionRequest.findMany({
-        where: {
-          schoolId: ctx.schoolId,
-          targetDomain: "STUDENT_DAILY",
-          requestedByUserId: ctx.actorId,
-        },
-        orderBy: { createdAt: "desc" },
-        take: 40,
-      }),
-    ]);
-
-    const policyTyped = policy as AttendancePolicyConfig;
+    const policyDate = new Date(
+      ctx.enrollment && ctx.enrollment.sessionEnd < clock.dateIso
+        ? ctx.enrollment.sessionEnd
+        : clock.dateIso,
+    );
+    const [sessionRecords, resolvePolicy, holidays, workingDays, leaves, locks] = await Promise.all(
+      [
+        sessionId
+          ? tx.studentDailyAttendance.findMany({
+              where: {
+                schoolId: ctx.schoolId,
+                studentId: ctx.studentId,
+                academicSessionId: sessionId,
+                attendanceDate: { lte: new Date(clock.dateIso) },
+              },
+              select: {
+                id: true,
+                attendanceDate: true,
+                status: true,
+                branchId: true,
+                remarks: true,
+                isLate: true,
+                lateMinutes: true,
+              },
+              orderBy: { attendanceDate: "asc" },
+            })
+          : Promise.resolve([]),
+        attendancePolicyResolverInTx(
+          tx,
+          ctx.schoolId,
+          "STUDENT",
+          monthStart < policyDate ? monthStart : policyDate,
+          monthEnd > policyDate ? monthEnd : policyDate,
+        ),
+        sessionId
+          ? tx.academicHoliday.findMany({
+              where: {
+                schoolId: ctx.schoolId,
+                academicSessionId: sessionId,
+                ...(branchId ? { OR: [{ branchId: null }, { branchId }] } : {}),
+              },
+            })
+          : Promise.resolve([]),
+        sessionId && branchId
+          ? tx.workingDayConfig.findMany({
+              where: { schoolId: ctx.schoolId, academicSessionId: sessionId, branchId },
+            })
+          : Promise.resolve([]),
+        sessionId
+          ? tx.leaveApplication.findMany({
+              where: {
+                schoolId: ctx.schoolId,
+                applicantKind: "STUDENT",
+                studentId: ctx.studentId,
+                academicSessionId: sessionId,
+              },
+              include: { leaveType: { select: { name: true, code: true } } },
+              orderBy: { startDate: "desc" },
+            })
+          : Promise.resolve([]),
+        sessionId && !ctx.isArchivedSession
+          ? tx.attendanceLockPeriod.findMany({
+              where: {
+                schoolId: ctx.schoolId,
+                periodStart: { lte: monthEnd },
+                periodEnd: { gte: monthStart },
+                status: { in: ["FINALIZED", "LOCKED"] },
+              },
+              select: { periodStart: true, periodEnd: true, branchId: true },
+            })
+          : Promise.resolve([]),
+      ],
+    );
+    const policy = resolvePolicy({ branchId, academicSessionId: sessionId }, policyDate);
+    const corrections = sessionRecords.length
+      ? await tx.attendanceCorrectionRequest.findMany({
+          where: {
+            schoolId: ctx.schoolId,
+            targetDomain: "STUDENT_DAILY",
+            targetRecordId: { in: sessionRecords.map((r) => r.id) },
+            OR: [{ requestedByUserId: ctx.actorId }, { status: "PENDING" }],
+          },
+          select: {
+            id: true,
+            requestedByUserId: true,
+            targetRecordId: true,
+            attendanceDate: true,
+            previousStatus: true,
+            requestedStatus: true,
+            reason: true,
+            status: true,
+            reviewNotes: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+        })
+      : [];
+    const pending = new Set(
+      corrections.filter((c) => c.status === "PENDING").map((c) => c.targetRecordId),
+    );
+    const policyTyped: AttendancePolicyConfig = policy;
     const overallCalc = calculateStudentAttendancePercentage(
       sessionRecords.map((r) => ({
         attendanceDate: r.attendanceDate.toISOString().slice(0, 10),
@@ -1229,6 +1300,7 @@ export async function getOwnStudentAttendanceWorkspace(params?: {
       lateMinutes: number;
       remarks: string | null;
       holidayTitle: string | null;
+      correctionPending: boolean;
       canRequestCorrection: boolean;
     }> = [];
 
@@ -1237,26 +1309,25 @@ export async function getOwnStudentAttendanceWorkspace(params?: {
       const iso = d.toISOString().slice(0, 10);
       const dow = d.getUTCDay();
       const rec = recordMap.get(iso);
-      const holiday = holidays.find(
-        (h) => !h.isWorkingOverride && iso >= h.startDate.toISOString().slice(0, 10) && iso <= h.endDate.toISOString().slice(0, 10),
-      );
+      const exceptions = holidays.filter((h) => h.startDate <= d && h.endDate >= d);
+      const workingOverride = exceptions.some((h) => h.isWorkingOverride);
+      const holiday = workingOverride ? undefined : exceptions[0];
       const approvedLeave = leaves.find(
-        (l) => l.status === "APPROVED" && iso >= l.startDate.toISOString().slice(0, 10) && iso <= l.endDate.toISOString().slice(0, 10),
+        (l) => l.status === "APPROVED" && d >= l.startDate && d <= l.endDate,
       );
       const explicitWorking = workingDayMap.get(dow);
       const isWeekend = explicitWorking !== undefined ? !explicitWorking : dow === 0;
 
-      let status = "NOT_MARKED";
-      if (rec) {
-        status = rec.status;
-      } else if (holiday) {
-        status = "HOLIDAY";
-      } else if (approvedLeave) {
-        status = "EXCUSED_LEAVE";
-      } else if (isWeekend) {
-        status = "WEEKEND";
+      let status = rec?.status as string | undefined;
+      if (!status || status === "NOT_MARKED") {
+        if (!ctx.enrollment || iso < ctx.enrollment.sessionStart || iso > ctx.enrollment.sessionEnd)
+          status = "NOT_REQUIRED";
+        else if (holiday) status = "HOLIDAY";
+        else if (isWeekend && !workingOverride) status = "WEEKEND";
+        else if (approvedLeave) status = "APPROVED_LEAVE";
+        else status = iso > clock.dateIso ? "UPCOMING" : "NOT_MARKED";
       }
-
+      const correctionPending = Boolean(rec && pending.has(rec.id));
       calendarDays.push({
         date: iso,
         weekday: dow,
@@ -1265,35 +1336,65 @@ export async function getOwnStudentAttendanceWorkspace(params?: {
         isLate: rec?.isLate ?? false,
         lateMinutes: rec?.lateMinutes ?? 0,
         remarks: rec?.remarks ?? null,
-        holidayTitle: holiday?.title ?? null,
-        canRequestCorrection: !ctx.isArchivedSession && Boolean(rec) && iso <= clock.dateIso,
+        holidayTitle: status === "HOLIDAY" ? (holiday?.title ?? null) : null,
+        correctionPending,
+        canRequestCorrection: Boolean(
+          rec &&
+          attendanceCorrectionAllowed({
+            today: clock.dateIso,
+            date: iso,
+            windowDays: resolvePolicy({ branchId: rec.branchId, academicSessionId: sessionId }, d)
+              .correctionWindowDays,
+            archived: ctx.isArchivedSession,
+            status: rec.status,
+            pending: correctionPending,
+            locked: locks.some(
+              (l) => l.branchId === rec.branchId && l.periodStart <= d && l.periodEnd >= d,
+            ),
+          }),
+        ),
       });
     }
 
     const todayRec = sessionRecords.find(
       (r) => r.attendanceDate.toISOString().slice(0, 10) === clock.dateIso,
     );
-    const countStatus = (list: typeof sessionRecords, s: string) =>
-      list.filter((r) => r.status === s).length;
+    const countStatus = (status: string) =>
+      sessionRecords.filter(
+        (r) => (r.isLate && r.status === "PRESENT" ? "LATE" : r.status) === status,
+      ).length;
 
     return {
       academicSessionId: sessionId,
       isArchivedSession: ctx.isArchivedSession,
       yearMonth,
+      firstMonth,
+      lastMonth,
+      availableSessions: ctx.availableSessions.map(({ id, name, isArchived }) => ({
+        id,
+        name,
+        isArchived,
+      })),
       todayDate: clock.dateIso,
-      todayStatus: todayRec?.status ?? "NOT_MARKED",
+      todayStatus:
+        todayRec?.isLate && todayRec.status === "PRESENT"
+          ? "LATE"
+          : (calendarDays.find((day) => day.date === clock.dateIso)?.status ??
+            todayRec?.status ??
+            "NOT_MARKED"),
       policyName: policy.name ?? "School Policy",
       correctionWindowDays: policy.correctionWindowDays,
       canStudentApplyLeave,
       overall: {
         percentage: overallCalc.status === "AVAILABLE" ? overallCalc.percentage : null,
-        recordedDays: sessionRecords.filter((r) => r.status !== "NOT_MARKED").length,
-        presentDays: countStatus(sessionRecords, "PRESENT"),
-        absentDays: countStatus(sessionRecords, "ABSENT"),
-        leaveDays: countStatus(sessionRecords, "EXCUSED_LEAVE"),
-        lateDays: sessionRecords.filter((r) => r.isLate || r.status === "LATE").length,
-        halfDays: countStatus(sessionRecords, "HALF_DAY"),
-        unmarkedDays: countStatus(sessionRecords, "NOT_MARKED"),
+        recordedDays: overallCalc.status === "AVAILABLE" ? overallCalc.markedDays : 0,
+        presentDays: countStatus("PRESENT"),
+        absentDays: countStatus("ABSENT"),
+        leaveDays: countStatus("APPROVED_LEAVE"),
+        excusedDays: countStatus("EXCUSED_ABSENCE"),
+        lateDays: countStatus("LATE"),
+        halfDays: countStatus("HALF_DAY"),
+        unmarkedDays: overallCalc.unmarkedDays,
       },
       monthly: {
         percentage: monthCalc.status === "AVAILABLE" ? monthCalc.percentage : null,
@@ -1310,17 +1411,19 @@ export async function getOwnStudentAttendanceWorkspace(params?: {
           lateMinutes: r.lateMinutes,
           remarks: r.remarks,
         })),
-      corrections: corrections.map((c) => ({
-        id: c.id,
-        attendanceDate: c.attendanceDate.toISOString().slice(0, 10),
-        previousStatus: c.previousStatus,
-        requestedStatus: c.requestedStatus,
-        reason: c.reason,
-        status: c.status,
-        reviewNotes: c.reviewNotes,
-        createdAt: c.createdAt.toISOString(),
-      })),
-      leaves: leaves.map((l) => ({
+      corrections: corrections
+        .filter((c) => c.requestedByUserId === ctx.actorId)
+        .map((c) => ({
+          id: c.id,
+          attendanceDate: c.attendanceDate.toISOString().slice(0, 10),
+          previousStatus: c.previousStatus,
+          requestedStatus: c.requestedStatus,
+          reason: c.reason,
+          status: c.status,
+          reviewNotes: c.reviewNotes,
+          createdAt: c.createdAt.toISOString(),
+        })),
+      leaves: leaves.slice(0, 40).map((l) => ({
         id: l.id,
         leaveTypeName: l.leaveType.name,
         startDate: l.startDate.toISOString().slice(0, 10),
@@ -1336,15 +1439,19 @@ export async function getOwnStudentAttendanceWorkspace(params?: {
 
 const ownStudentCorrectionSchema = z
   .object({
-    attendanceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    requestedStatus: z.enum(["PRESENT", "LATE", "HALF_DAY", "EXCUSED_LEAVE"]),
+    attendanceDate: z.iso.date(),
+    academicSessionId: z.uuid().optional(),
+    requestedStatus: z.preprocess(
+      (value) => (value === "EXCUSED_LEAVE" ? "EXCUSED_ABSENCE" : value),
+      z.enum(correctionStatuses),
+    ),
     reason: z.string().trim().min(5).max(500),
   })
   .strict();
 
 export async function submitOwnStudentAttendanceCorrection(rawInput: unknown) {
   const input = ownStudentCorrectionSchema.parse(rawInput);
-  return runOwnStudentPortalTx(undefined, async (tx, ctx) => {
+  return runOwnStudentPortalTx(input.academicSessionId, async (tx, ctx) => {
     if (ctx.isArchivedSession || !ctx.enrollment) {
       throw new AttendanceServiceError(
         "Attendance corrections cannot be submitted for archived or inactive sessions.",
@@ -1357,6 +1464,7 @@ export async function submitOwnStudentAttendanceCorrection(rawInput: unknown) {
       where: {
         schoolId: ctx.schoolId,
         studentId: ctx.studentId,
+        academicSessionId: ctx.enrollment.academicSessionId,
         attendanceDate: new Date(`${input.attendanceDate}T00:00:00.000Z`),
       },
     });
@@ -1376,9 +1484,27 @@ export async function submitOwnStudentAttendanceCorrection(rawInput: unknown) {
       onDate: input.attendanceDate,
     });
 
-    const targetMs = Date.parse(`${input.attendanceDate}T00:00:00.000Z`);
-    const daysDiff = Math.floor((Date.now() - targetMs) / (24 * 60 * 60_000));
-    if (daysDiff < 0 || daysDiff > policy.correctionWindowDays) {
+    if (
+      input.requestedStatus ===
+      (record.status === "PRESENT" && record.isLate ? "LATE" : record.status)
+    ) {
+      throw new AttendanceServiceError(
+        "Select a different attendance status.",
+        400,
+        "UNCHANGED_STATUS",
+      );
+    }
+    if (
+      !attendanceCorrectionAllowed({
+        today: getLocalClockInTimezone(ctx.school.defaultTimezone).dateIso,
+        date: input.attendanceDate,
+        windowDays: policy.correctionWindowDays,
+        archived: ctx.isArchivedSession,
+        status: record.status,
+        pending: false,
+        locked: false,
+      })
+    ) {
       throw new AttendanceServiceError(
         `Correction window of ${policy.correctionWindowDays} days does not permit this date.`,
         409,
@@ -1386,6 +1512,8 @@ export async function submitOwnStudentAttendanceCorrection(rawInput: unknown) {
       );
     }
 
+    // Serialize duplicate checks when the same date is submitted from two devices.
+    await tx.$queryRaw`SELECT id FROM student_daily_attendances WHERE school_id = ${ctx.schoolId}::uuid AND id = ${record.id}::uuid FOR UPDATE`;
     const existingPending = await tx.attendanceCorrectionRequest.findFirst({
       where: {
         schoolId: ctx.schoolId,

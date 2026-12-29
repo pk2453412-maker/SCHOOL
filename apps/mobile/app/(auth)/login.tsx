@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Globe, LockKeyhole } from "lucide-react-native";
 import { MOBILE_ENDPOINTS, type MobileAuthResponse } from "@arclivo/api-client";
+import { MobileApiError } from "@/api/http-core";
 import { mobileApi, toConciseErrorMessage } from "@/api/session-client";
 import { BrandedLogoMark } from "@/components/branding/BrandedLogoMark";
 import { getMobilePublicEnvironment } from "@/config/public-env";
@@ -69,8 +70,10 @@ export default function LoginScreen() {
     if (isSubmitting) return;
     setServerErrorState(null);
     useAuthStore.getState().setAuthState("authenticating", null);
+    let awaitingLogin = false;
     try {
       const deviceKeyId = await getOrCreateDeviceKeyId();
+      awaitingLogin = true;
       const result = await mobileApi.post<MobileAuthResponse>(
         MOBILE_ENDPOINTS.login,
         {
@@ -85,6 +88,7 @@ export default function LoginScreen() {
         { skipAuth: true },
       );
 
+      awaitingLogin = false;
       if (result.requiresTwoFactor && result.challengeToken) {
         useAuthStore.getState().setAuthState("verification_required");
         router.push({
@@ -104,7 +108,9 @@ export default function LoginScreen() {
       useAuthStore.getState().setAuthState("unauthenticated");
       setServerErrorState({
         schoolCode: selectedSchool.schoolCode,
-        message: t(toConciseErrorMessage(err, "Sign-in failed. Verify your credentials and try again.")),
+        message: awaitingLogin && err instanceof MobileApiError && err.status === 401
+          ? t("Check your login ID and password.")
+          : t(toConciseErrorMessage(err, "Sign-in failed. Verify your credentials and try again.")),
       });
     }
   };

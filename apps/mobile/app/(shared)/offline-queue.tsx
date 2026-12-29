@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Trash2 } from "lucide-react-native";
 import { mobileApi } from "@/api/session-client";
 import { runOfflineSynchronization } from "@/offline/sync-engine";
@@ -22,6 +23,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { useOfflineQueueStore } from "@/stores/offline.store";
 
 export default function OfflineQueueScreen() {
+  const qc = useQueryClient();
   const { colors, spacing } = useAppTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const operations = useOfflineQueueStore((s) => s.operations);
@@ -45,6 +47,14 @@ export default function OfflineQueueScreen() {
 
   const handleSync = async () => {
     const res = await runOfflineSynchronization((path, body) => mobileApi.post(path, body));
+    if (res.synced > 0) {
+      void qc.invalidateQueries({ queryKey: ["teacher-student-register"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-period-register"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-att-history"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-class-teacher"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["teacher-tasks"] });
+    }
     setSummary(
       res.error
         ? res.error

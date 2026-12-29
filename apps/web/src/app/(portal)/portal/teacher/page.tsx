@@ -11,8 +11,18 @@ export default async function TeacherDashboardPage() {
   if (!workspace.context.roleKeys.some((r) => TEACHER_ROLE_KEYS.has(r.toUpperCase()))) {
     return <AccessDeniedState />;
   }
+  const contextKey = [
+    workspace.context.schoolId,
+    workspace.user.id,
+    workspace.currentBranch?.id ?? "",
+    workspace.currentSession?.id ?? "",
+    workspace.context.roleKeys.join(","),
+  ].join(":");
+
   return (
     <TeacherDashboardView
+      key={contextKey}
+      contextKey={contextKey}
       teacherName={workspace.user.fullName}
       sessionName={workspace.currentSession?.name ?? null}
       branchName={workspace.currentBranch?.name ?? null}

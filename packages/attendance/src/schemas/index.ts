@@ -94,6 +94,8 @@ export const markStudentDailyAttendanceBatchSchema = z.object({
   attendanceDate: isoDateSchema,
   source: z.enum(["MANUAL_TEACHER", "QR_CHALLENGE", "OFFLINE_SYNC"]).default("MANUAL_TEACHER"),
   submitImmediately: z.boolean().default(false),
+  expectedVersion: z.number().int().min(0).optional(),
+  expectedRevisionToken: z.string().trim().min(1).max(64).optional(),
   records: z.array(
     z.object({
       studentId: uuidSchema,
@@ -102,7 +104,15 @@ export const markStudentDailyAttendanceBatchSchema = z.object({
       lateMinutes: z.number().int().min(0).max(360).default(0),
       remarks: z.string().trim().max(400).optional(),
     }).strict(),
-  ).min(1).max(250),
+  ).min(1).max(1500),
+}).strict();
+
+export const transitionStudentAttendanceSessionSchema = z.object({
+  sessionId: uuidSchema,
+  action: z.enum(["SUBMIT", "FINALIZE", "REOPEN"]),
+  reason: z.string().trim().max(500).optional(),
+  expectedVersion: z.number().int().min(0).optional(),
+  expectedRevisionToken: z.string().trim().min(1).max(64).optional(),
 }).strict();
 
 export const markStudentPeriodAttendanceBatchSchema = z.object({
@@ -116,6 +126,9 @@ export const markStudentPeriodAttendanceBatchSchema = z.object({
   subjectId: uuidSchema,
   attendanceDate: isoDateSchema,
   conductedByEmployeeId: uuidSchema.nullish(),
+  submitImmediately: z.boolean().default(true),
+  expectedVersion: z.number().int().min(0).optional(),
+  expectedRevisionToken: z.string().trim().min(1).max(64).optional(),
   records: z.array(
     z.object({
       studentId: uuidSchema,
@@ -124,7 +137,7 @@ export const markStudentPeriodAttendanceBatchSchema = z.object({
       lateMinutes: z.number().int().min(0).max(360).default(0),
       remarks: z.string().trim().max(400).optional(),
     }).strict(),
-  ).min(1).max(250),
+  ).min(1).max(1500),
 }).strict();
 
 export const recordEmployeePunchSchema = z.object({

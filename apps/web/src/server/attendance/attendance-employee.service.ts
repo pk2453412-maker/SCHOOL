@@ -683,6 +683,32 @@ export async function createAttendanceCorrectionRequest(rawInput: unknown) {
       assertAttendanceBranchAuthorized(scope, input.branchId);
       await ensureAttendanceMonthUnlocked(tx, scope.schoolId, input.branchId, input.attendanceDate);
 
+      const targetDateObj = new Date(`${input.attendanceDate}T00:00:00.000Z`);
+      if (
+        Number.isNaN(targetDateObj.getTime()) ||
+        targetDateObj.toISOString().slice(0, 10) !== input.attendanceDate
+      ) {
+        throw new AttendanceServiceError("Invalid attendance date.", 400, "INVALID_DATE");
+      }
+
+      const duplicatePending = await tx.attendanceCorrectionRequest.findFirst({
+        where: {
+          schoolId: scope.schoolId,
+          targetDomain: input.targetDomain,
+          targetRecordId: input.targetRecordId,
+          attendanceDate: targetDateObj,
+          status: "PENDING",
+        },
+        select: { id: true },
+      });
+      if (duplicatePending) {
+        throw new AttendanceServiceError(
+          "A pending correction request already exists for this record and date.",
+          409,
+          "DUPLICATE_PENDING_CORRECTION",
+        );
+      }
+
       let previousStatus = "NOT_MARKED";
       let previousCheckIn: Date | null = null;
       let previousCheckOut: Date | null = null;
@@ -694,7 +720,134 @@ export async function createAttendanceCorrectionRequest(rawInput: unknown) {
         const rec = await tx.studentDailyAttendance.findFirst({
           where: { schoolId: scope.schoolId, id: input.targetRecordId },
         });
-        if (!rec) throw new AttendanceServiceError("Student attendance record not found.", 404, "RECORD_NOT_FOUND");
+        if (!rec || rec.branchId !== input.branchId) {
+          throw new AttendanceServiceError("Student attendance record not found.", 404, "RECORD_NOT_FOUND");
+        }
+        if (!scope.hasStaffSchoolOrBranchAccess && !scope.permissions.has("attendance.approve")) {
+          const sess = await tx.studentAttendanceSession.findFirst({
+            where: { schoolId: scope.schoolId, id: rec.sessionId },
+            select: { academicClassId: true, sectionId: true, academicSessionId: true },
+          });
+          const empLink = await tx.employeeAccountLink.findFirst({
+            where: {
+              schoolId: scope.schoolId,
+              userId: scope.actorId,
+              membershipId: scope.actorMembershipId,
+              status: "ACTIVE",
+            },
+            select: { employeeId: true },
+          });
+          if (!sess || !empLink) {
+            throw new AttendanceServiceError("Missing authorized teacher scope for correction.", 403, "FORBIDDEN");
+          }
+          const [secMatch, clsTeach, subjAssign] = await Promise.all([
+            sess.sectionId
+              ? tx.classSection.findFirst({
+                  where: {
+                    schoolId: scope.schoolId,
+                    id: sess.sectionId,
+                    OR: [
+                      { classTeacherEmployeeId: empLink.employeeId },
+                      { assistantClassTeacherEmployeeId: empLink.employeeId },
+                    ],
+                  },
+                  select: { id: true },
+                })
+              : null,
+            sess.sectionId
+              ? tx.classTeacherAssignment.findFirst({
+                  where: {
+                    schoolId: scope.schoolId,
+                    employeeId: empLink.employeeId,
+                    sectionId: sess.sectionId,
+                    academicSessionId: sess.academicSessionId,
+                    isActive: true,
+                  },
+                  select: { id: true },
+                })
+              : null,
+            tx.teacherAcademicAssignment.findFirst({
+              where: {
+                schoolId: scope.schoolId,
+                employeeId: empLink.employeeId,
+                academicClassId: sess.academicClassId,
+                academicSessionId: sess.academicSessionId,
+                ...(sess.sectionId ? { sectionId: sess.sectionId } : {}),
+                status: "ACTIVE",
+              },
+              select: { id: true },
+            }),
+          ]);
+          if (!secMatch && !clsTeach && !subjAssign) {
+            throw new AttendanceServiceError(
+              "You may only request corrections for your assigned classes or homeroom sections.",
+              403,
+              "TEACHER_CLASS_FORBIDDEN",
+            );
+          }
+        }
+        previousStatus = rec.status;
+      } else if (input.targetDomain === "STUDENT_PERIOD") {
+        if (!scope.hasStaffSchoolOrBranchAccess && !scope.permissions.has("attendance.correct")) {
+          throw new AttendanceServiceError("Missing permission for period attendance correction.", 403, "FORBIDDEN");
+        }
+        const rec = await tx.studentPeriodAttendance.findFirst({
+          where: { schoolId: scope.schoolId, id: input.targetRecordId },
+        });
+        if (!rec || rec.branchId !== input.branchId) {
+          throw new AttendanceServiceError("Student period attendance record not found.", 404, "RECORD_NOT_FOUND");
+        }
+        if (!scope.hasStaffSchoolOrBranchAccess && !scope.permissions.has("attendance.approve")) {
+          const empLink = await tx.employeeAccountLink.findFirst({
+            where: {
+              schoolId: scope.schoolId,
+              userId: scope.actorId,
+              membershipId: scope.actorMembershipId,
+              status: "ACTIVE",
+            },
+            select: { employeeId: true },
+          });
+          const entry = empLink
+            ? await tx.timetableEntry.findFirst({
+                where: { schoolId: scope.schoolId, id: rec.timetableEntryId },
+                select: {
+                  academicClassId: true,
+                  sectionId: true,
+                  primaryTeacherEmployeeId: true,
+                  coTeacherEmployeeIds: true,
+                },
+              })
+            : null;
+          const coIds = Array.isArray(entry?.coTeacherEmployeeIds)
+            ? (entry.coTeacherEmployeeIds as string[])
+            : [];
+          const allowedByEntry =
+            entry &&
+            empLink &&
+            (entry.primaryTeacherEmployeeId === empLink.employeeId ||
+              coIds.includes(empLink.employeeId));
+          const allowedAssign =
+            entry && empLink
+              ? await tx.teacherAcademicAssignment.findFirst({
+                  where: {
+                    schoolId: scope.schoolId,
+                    employeeId: empLink.employeeId,
+                    academicClassId: entry.academicClassId,
+                    academicSessionId: rec.academicSessionId,
+                    ...(entry.sectionId ? { sectionId: entry.sectionId } : {}),
+                    status: "ACTIVE",
+                  },
+                  select: { id: true },
+                })
+              : null;
+          if (!allowedByEntry && !allowedAssign) {
+            throw new AttendanceServiceError(
+              "You may only request corrections for your assigned period classes.",
+              403,
+              "TEACHER_CLASS_FORBIDDEN",
+            );
+          }
+        }
         previousStatus = rec.status;
       } else if (input.targetDomain === "EMPLOYEE_DAILY") {
         const rec = await tx.employeeDailyAttendance.findFirst({
@@ -715,8 +868,15 @@ export async function createAttendanceCorrectionRequest(rawInput: unknown) {
         onDate: input.attendanceDate,
       });
 
-      const targetMs = Date.parse(`${input.attendanceDate}T00:00:00.000Z`);
+      const targetMs = targetDateObj.getTime();
       const daysDiff = Math.floor((Date.now() - targetMs) / (24 * 60 * 60_000));
+      if (daysDiff < -1) {
+        throw new AttendanceServiceError(
+          "Attendance corrections cannot be requested for future dates.",
+          400,
+          "FUTURE_DATE_NOT_ALLOWED",
+        );
+      }
       if (daysDiff > policy.correctionWindowDays) {
         throw new AttendanceServiceError(
           `Correction window of ${policy.correctionWindowDays} days has expired for this date.`,
@@ -793,11 +953,44 @@ export async function decideAttendanceCorrectionRequest(
     if (decision.action === "APPROVE") {
       // NOTE: Raw EmployeeAttendanceEvent rows remain completely immutable; derived summary is updated cleanly!
       if (req.targetDomain === "STUDENT_DAILY") {
-        await tx.studentDailyAttendance.update({
+        const updatedRow = await tx.studentDailyAttendance.update({
           where: { id: req.targetRecordId },
           data: {
-            status: req.requestedStatus as StudentAttendanceStatus,
+            status: (req.requestedStatus === "EXCUSED_LEAVE" ? "EXCUSED_ABSENCE" : req.requestedStatus) as StudentAttendanceStatus,
+            isLate: req.requestedStatus === "LATE",
+            ...(req.requestedStatus !== "LATE" ? { lateMinutes: 0 } : {}),
             remarks: `Approved correction: ${decision.reviewNotes ?? req.reason}`,
+          },
+        });
+        const sessionRows = await tx.studentDailyAttendance.findMany({
+          where: { schoolId: scope.schoolId, sessionId: updatedRow.sessionId },
+          select: { status: true },
+        });
+        await tx.studentAttendanceSession.update({
+          where: { id: updatedRow.sessionId },
+          data: {
+            markedCount: sessionRows.filter((sr) => sr.status !== "NOT_MARKED").length,
+            updatedAt: new Date(),
+          },
+        });
+      } else if (req.targetDomain === "STUDENT_PERIOD") {
+        const updatedRow = await tx.studentPeriodAttendance.update({
+          where: { id: req.targetRecordId },
+          data: {
+            status: (req.requestedStatus === "EXCUSED_LEAVE" ? "EXCUSED_ABSENCE" : req.requestedStatus) as StudentAttendanceStatus,
+            ...(req.requestedStatus !== "LATE" ? { lateMinutes: 0 } : {}),
+            remarks: `Approved correction: ${decision.reviewNotes ?? req.reason}`,
+          },
+        });
+        const periodRows = await tx.studentPeriodAttendance.findMany({
+          where: { schoolId: scope.schoolId, sessionId: updatedRow.sessionId },
+          select: { status: true },
+        });
+        await tx.studentAttendanceSession.update({
+          where: { id: updatedRow.sessionId },
+          data: {
+            markedCount: periodRows.filter((pr) => pr.status !== "NOT_MARKED").length,
+            updatedAt: new Date(),
           },
         });
       } else if (req.targetDomain === "EMPLOYEE_DAILY") {

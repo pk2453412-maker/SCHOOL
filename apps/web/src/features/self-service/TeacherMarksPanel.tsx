@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  assessTeacherMark,
+  teacherMarkStatuses,
+  teacherMarksLocked,
+  type TeacherMarkStatus,
+} from "@arclivo/portal-core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { portalApi } from "@arclivo/api-client";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@arclivo/ui";
@@ -13,7 +19,7 @@ type TeacherMarkExamination = {
   academicSession: { id: string; name: string };
 };
 
-type MarksStatus = "NOT_MARKED" | "PRESENT" | "ABSENT" | "EXEMPTED" | "DEFERRED";
+type MarksStatus = TeacherMarkStatus;
 
 type MarksRosterRow = {
   studentId: string;
@@ -99,11 +105,7 @@ export function TeacherMarksPanel() {
     [workspace?.subjects],
   );
   const activeComponent = components.find((component) => component.id === componentId);
-  const submissionReadOnly =
-    workspace?.submissionStatus === "SUBMITTED" ||
-    workspace?.submissionStatus === "UNDER_REVIEW" ||
-    workspace?.submissionStatus === "APPROVED" ||
-    workspace?.submissionStatus === "LOCKED";
+  const submissionReadOnly = teacherMarksLocked(workspace?.submissionStatus);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -154,10 +156,47 @@ export function TeacherMarksPanel() {
         );
         if (signal?.aborted) return;
         setWorkspace(result);
-        if (result.activeComponentId && result.activeComponentId !== componentId) {
+        const sp =
+          typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+        const reqClassId = sp?.get("classId") ?? "";
+        const reqSectionId = sp?.get("sectionId") ?? "";
+        const reqSubjectId = sp?.get("subjectId") ?? "";
+        const allComps = result.subjects.flatMap((s) =>
+          s.components.map((c) => ({
+            id: c.id,
+            academicClassId: s.academicClass.id,
+            subjectId: s.subject.id,
+          })),
+        );
+        const matchedComp =
+          reqClassId && !componentId
+            ? allComps.find(
+                (c) =>
+                  c.academicClassId === reqClassId &&
+                  (!reqSubjectId || c.subjectId === reqSubjectId),
+              )
+            : null;
+        const matchedScope =
+          reqSectionId && !scopeKey
+            ? result.submissionScopes.find((sc) => sc.classSectionId === reqSectionId)
+            : null;
+
+        if (matchedComp && matchedComp.id !== componentId) {
+          setComponentId(matchedComp.id);
+        } else if (
+          !componentId &&
+          result.activeComponentId &&
+          result.activeComponentId !== componentId
+        ) {
           setComponentId(result.activeComponentId);
         }
-        if (result.activeSubmissionScope && result.activeSubmissionScope !== scopeKey) {
+        if (matchedScope && matchedScope.key !== scopeKey) {
+          setScopeKey(matchedScope.key);
+        } else if (
+          !scopeKey &&
+          result.activeSubmissionScope &&
+          result.activeSubmissionScope !== scopeKey
+        ) {
           setScopeKey(result.activeSubmissionScope);
         }
         setDrafts(
@@ -190,14 +229,24 @@ export function TeacherMarksPanel() {
 
   async function saveMarks(submitForReview: boolean) {
     if (!workspace || !activeComponent || !workspace.activeSubmissionScope) return;
-    const incomplete = workspace.roster.some((row) => {
-      const draft = drafts[row.studentId] ?? getDefaultDraft(row);
-      return (
-        draft.attendanceStatus === "NOT_MARKED" ||
-        (draft.attendanceStatus === "PRESENT" && draft.obtainedMarks.trim() === "")
+    if (submissionReadOnly) return;
+    const checks = workspace.roster
+      .filter((row) => !row.isLocked)
+      .map((row) => {
+        const draft = drafts[row.studentId] ?? getDefaultDraft(row);
+        return assessTeacherMark(
+          draft.attendanceStatus,
+          draft.obtainedMarks,
+          Number(activeComponent.maxMarks),
+        );
+      });
+    if (!checks.length || checks.some((mark) => mark.invalid)) {
+      setError(
+        "Check the marks. Use a value between zero and the maximum with up to two decimal places.",
       );
-    });
-    if (submitForReview && incomplete) {
+      return;
+    }
+    if (submitForReview && checks.some((mark) => !mark.complete)) {
       setError(
         "Record marks or an attendance status for every eligible student before submitting.",
       );
@@ -228,9 +277,11 @@ export function TeacherMarksPanel() {
             .filter((row) => !row.isLocked)
             .map((row) => {
               const draft = drafts[row.studentId] ?? getDefaultDraft(row);
-              const numericMarks =
-                draft.obtainedMarks.trim() === "" ? null : Number(draft.obtainedMarks);
-              const obtainedMarks = draft.attendanceStatus === "PRESENT" ? numericMarks : null;
+              const obtainedMarks = assessTeacherMark(
+                draft.attendanceStatus,
+                draft.obtainedMarks,
+                Number(activeComponent.maxMarks),
+              ).value;
               return {
                 studentId: row.studentId,
                 obtainedMarks,
@@ -394,11 +445,9 @@ export function TeacherMarksPanel() {
                             }}
                             className="border-input bg-background focus-visible:ring-ring min-h-9 rounded-md border px-2 focus-visible:ring-2 focus-visible:outline-none"
                           >
-                            {(
-                              ["NOT_MARKED", "PRESENT", "ABSENT", "EXEMPTED", "DEFERRED"] as const
-                            ).map((status) => (
+                            {Object.entries(teacherMarkStatuses).map(([status, label]) => (
                               <option key={status} value={status}>
-                                {status.replaceAll("_", " ")}
+                                {label}
                               </option>
                             ))}
                           </select>
@@ -414,7 +463,11 @@ export function TeacherMarksPanel() {
                             value={draft.obtainedMarks}
                             disabled={marksUnavailable}
                             onKeyDown={(event) => {
-                              if (event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowUp") {
+                              if (
+                                event.key === "Enter" ||
+                                event.key === "ArrowDown" ||
+                                event.key === "ArrowUp"
+                              ) {
                                 event.preventDefault();
                                 const delta = event.key === "ArrowUp" ? -1 : 1;
                                 const next = document.querySelector<HTMLInputElement>(
