@@ -1,6 +1,7 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { nextTenantNumber } from "@arclivo/database/numbering";
@@ -650,41 +651,6 @@ export async function uploadStudentDocumentOrPhoto(input: {
   const res = await runStudentTransaction("students.manage_documents", async (tx, scope) => {
     await loadAuthorizedStudentRowInTx(tx, scope, input.studentId);
 
-    // Check school storage quota against current PRIVATE/PUBLIC file_assets bytes if subscription limit exists
-    const [usageRows, subRows] = await Promise.all([
-      tx.$queryRaw<Array<{ total_bytes: string | number }>>`
-        SELECT COALESCE(SUM("size_bytes"), 0)::bigint AS "total_bytes"
-        FROM "file_assets"
-        WHERE "school_id" = ${scope.schoolId}::uuid AND "lifecycle_status" = 'ACTIVE'::"FileLifecycleStatus"
-      `.catch(() => [{ total_bytes: 0 }]),
-      tx.$queryRaw<Array<{ configuration: unknown }>>`
-        SELECT pv."configuration"
-        FROM "school_subscriptions" ss
-        INNER JOIN "plan_versions" pv ON pv."id" = ss."plan_version_id"
-        WHERE ss."school_id" = ${scope.schoolId}::uuid
-          AND ss."status"::text IN ('TRIALING', 'PENDING_PAYMENT', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD')
-        ORDER BY ss."created_at" DESC LIMIT 1
-      `.catch(() => []),
-    ]);
-
-    const currentBytes = Number(usageRows[0]?.total_bytes ?? 0);
-    const limitRaw = (
-      subRows[0]?.configuration as { limits?: Record<string, string | number | null> } | undefined
-    )?.limits?.storageBytes;
-    const limitBytes =
-      typeof limitRaw === "number"
-        ? limitRaw
-        : typeof limitRaw === "string" && /^\d+$/.test(limitRaw)
-          ? Number(limitRaw)
-          : null;
-    if (limitBytes !== null && currentBytes + input.bytes.byteLength > limitBytes) {
-      throw new StudentServiceError(
-        "School storage quota exceeded.",
-        409,
-        "STORAGE_QUOTA_EXCEEDED",
-      );
-    }
-
     const bucket = mapDocCategoryToBucket(category);
     const { storageKey, fileId } = createStudentPrivateStorageKey(
       scope.schoolId,
@@ -699,7 +665,7 @@ export async function uploadStudentDocumentOrPhoto(input: {
       fileId,
     );
     await ensureStorageDirectory(diskPath.replace(/[/\\][^/\\]+$/, ""), getStorageRoot());
-    await writeFile(diskPath, input.bytes);
+    await writeSchoolFiles(tx, scope.schoolId, [{ path: diskPath, bytes: input.bytes }], StudentServiceError);
 
     await tx.$executeRaw`
       INSERT INTO "file_assets" (
@@ -1111,7 +1077,7 @@ export async function generateIdCardsForStudents(rawInput: unknown) {
         fileId,
       );
       await ensureStorageDirectory(diskPath.replace(/[/\\][^/\\]+$/, ""), getStorageRoot());
-      await writeFile(diskPath, singlePdf);
+      await writeSchoolFiles(tx, scope.schoolId, [{ path: diskPath, bytes: singlePdf }], StudentServiceError);
 
       await tx.$executeRaw`
         INSERT INTO "file_assets" (
@@ -1662,7 +1628,7 @@ export async function transitionStudentCertificate(certificateId: string, rawInp
       fileId,
     );
     await ensureStorageDirectory(diskPath.replace(/[/\\][^/\\]+$/, ""), getStorageRoot());
-    await writeFile(diskPath, pdfBuffer);
+    await writeSchoolFiles(tx, scope.schoolId, [{ path: diskPath, bytes: pdfBuffer }], StudentServiceError);
 
     await tx.$executeRaw`
       INSERT INTO "file_assets" (

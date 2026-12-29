@@ -652,7 +652,7 @@ export async function loadBuilderWorkspaceData(
           storageUsedBytes: Number(entitlements.usedStorageBytes),
           storageLimitBytes: entitlements.maxStorageBytes
             ? Number(entitlements.maxStorageBytes)
-            : 5 * 1024 * 1024 * 1024,
+            : null,
         },
       };
     },

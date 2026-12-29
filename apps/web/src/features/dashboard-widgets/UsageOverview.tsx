@@ -10,7 +10,7 @@ export function UsageOverview({ metric }: { metric: MetricResult }) {
   if (metric.status !== "AVAILABLE") {
     return (
       <MetricUnavailableState
-        title="VPS storage usage"
+        title="School storage"
         reason={metric.reason}
         isPlanned={false}
         isError={metric.status === "ERROR"}
@@ -18,7 +18,8 @@ export function UsageOverview({ metric }: { metric: MetricResult }) {
     );
   }
 
-  const pct = Number((metric.meta as { percentUsed?: number } | undefined)?.percentUsed ?? metric.value ?? 0);
+  const pct = metric.meta?.percentUsed === null ? null : Number(metric.meta?.percentUsed ?? metric.value ?? 0);
+  const warning = metric.meta?.warning;
   const chartData = (metric.chartData ?? []).map((row) => ({
     name: String(row.name ?? "Category"),
     mb: Number(row.mb ?? 0),
@@ -29,16 +30,17 @@ export function UsageOverview({ metric }: { metric: MetricResult }) {
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-medium">
           <HardDrive className="size-4 text-primary" aria-hidden="true" />
-          VPS storage usage
+          School storage
         </CardTitle>
         <span className="text-xs font-semibold tabular-nums">{metric.displayValue}</span>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
         <div className="space-y-1">
-          <Progress value={pct} aria-label="Storage quota consumed percentage" />
+          {typeof warning === "string" && <p role="status" className="font-medium">{warning}</p>}
+          {pct !== null && <Progress value={pct} aria-label="Storage quota consumed percentage" />}
           <div className="flex justify-between text-muted-foreground">
             <span>{metric.subtitle}</span>
-            <Link href="/portal/billing" className="font-medium text-primary hover:underline">
+            <Link href="/portal/billing#storage" className="font-medium text-primary hover:underline">
               Quota details
             </Link>
           </div>

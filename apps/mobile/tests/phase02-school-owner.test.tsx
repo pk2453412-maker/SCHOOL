@@ -458,6 +458,16 @@ describe("Phase 02 — School Owner Executive Mobile Workspace", () => {
               currentPeriodEnd: "2027-03-31T00:00:00.000Z",
             },
             invoices: [{ id: "bi-1", status: "PAID" }],
+            storage: {
+              usedBytes: "9663676416", limitBytes: "10737418240", reservedBytes: "0",
+              remainingBytes: "1073741824", percent: 90, warning: "Space is running low.",
+              today: "2026-01-01",
+              terms: { baseGiB: 5, bonusGiB: 2, bonusUntil: "2027-03-31" },
+              paidGiB: 3,
+              paidPacks: [{ key: "pack", name: "Extra", quantity: 3, gib: 3, recurring: false,
+                expiresAt: "2026-02-01T12:00:00.000Z" }],
+              categories: [{ name: "Documents", bytes: "9663676416", count: 43 }],
+            },
             usageCounters: [],
             profile: null,
           },
@@ -478,5 +488,11 @@ describe("Phase 02 — School Owner Executive Mobile Workspace", () => {
     expect(subTree.getByText("ACTIVE")).toBeTruthy();
     expect(subTree.getByText("2027-03-31")).toBeTruthy();
     expect(subTree.getByText("fees")).toBeTruthy();
+    expect(subTree.getByText("School storage")).toBeTruthy();
+    expect(subTree.getByText("1 GiB available")).toBeTruthy();
+    expect(subTree.getByText("Extra × 3")).toBeTruthy();
+    expect(subTree.getByText("Ends 2026-02-01 12:00 UTC")).toBeTruthy();
+    expect(subTree.getByText("Documents")).toBeTruthy();
+    expect(subTree.getByText("Space is running low.")).toBeTruthy();
   });
 });

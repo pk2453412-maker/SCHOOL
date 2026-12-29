@@ -1,6 +1,7 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { ensureStorageDirectory, getStorageRoot, resolveSafeStoragePath, sanitizeFilename } from "@arclivo/storage";
 import { hasValidSupportAttachmentSignature } from "@arclivo/support";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
@@ -8,6 +9,12 @@ import type { VerifiedPlatformActor } from "@arclivo/permissions/server";
 import { z } from "zod";
 import { lockSchool, schoolControl } from "./school-control.service";
 import { PlatformReportingError } from "./platform-reporting.service";
+
+class DocumentStorageError extends PlatformReportingError {
+  constructor(message: string) {
+    super(message, "INVALID_INPUT");
+  }
+}
 
 const MIME = ["application/pdf", "image/png", "image/jpeg"] as const;
 export const schoolDocumentCategories = ["REGISTRATION", "AFFILIATION", "AGREEMENT", "CONTACT", "SETUP", "BRANDING", "FINANCE", "OTHER"] as const;
@@ -40,48 +47,41 @@ export async function uploadSchoolControlDocument(actor: VerifiedPlatformActor, 
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!hasValidSupportAttachmentSignature(file.type, bytes)) throw new PlatformReportingError("The file does not match its stated format.", "INVALID_INPUT");
   const input = parsed.data;
-  let written: string | undefined;
-  try {
-    return await schoolControl(actor, schoolId, "platform.schools.documents.manage", async (tx, id, member) => {
-      const school = await lockSchool(tx, id);
-      if (school.status === "ARCHIVED") throw new PlatformReportingError("Restore the school before uploading documents.", "INVALID_INPUT");
-      const [current] = input.replace ? await tx.$queryRaw<Array<{ family_id: string; version: number; category: string }>>`
-        SELECT family_id, version, category FROM company_school_documents
-        WHERE id = ${input.replace}::uuid AND school_id = ${id}::uuid AND superseded_at IS NULL
-      ` : [undefined];
-      if (input.replace && (!current || current.category !== input.category)) {
-        throw new PlatformReportingError("Choose a current document in this school and category to replace.", "INVALID_INPUT");
-      }
-      const assetId = randomUUID();
-      const documentId = randomUUID();
-      const root = getStorageRoot();
-      const storageKey = "private/schools/" + id + "/company-documents/" + assetId;
-      const dir = resolveSafeStoragePath(root, "private", "schools", id, "company-documents");
-      await ensureStorageDirectory(dir, root);
-      const target = resolveSafeStoragePath(root, ...storageKey.split("/"));
-      await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
-      written = target;
-      await tx.fileAsset.create({ data: {
-        id: assetId, schoolId: id, storageKey, originalFilename: sanitizeFilename(file.name).slice(0, 255) || "document",
-        visibility: "PRIVATE", category: "DOCUMENTS", lifecycleStatus: "ACTIVE", mimeType: file.type, sizeBytes: BigInt(bytes.length),
-        checksumSha256: createHash("sha256").update(bytes).digest("hex"),
-      } });
-      if (current) await tx.$executeRaw`UPDATE company_school_documents SET superseded_at = CURRENT_TIMESTAMP WHERE id = ${input.replace}::uuid AND school_id = ${id}::uuid`;
-      await tx.$executeRaw`
-        INSERT INTO company_school_documents(id, school_id, asset_id, family_id, version, category, reference, issued, expires)
-        VALUES (${documentId}::uuid, ${id}::uuid, ${assetId}::uuid, ${current?.family_id ?? documentId}::uuid, ${(current?.version ?? 0) + 1},
-          ${input.category}, ${input.reference}, ${input.issued || null}::date, ${input.expires || null}::date)
-      `;
-      await writePlatformAuditEvent(tx, { actorId: actor.userId, platformMembershipId: member }, {
-        action: current ? "school.document.replaced" : "school.document.uploaded", entityType: "School", entityId: id,
-        metadata: { documentId, category: input.category, version: (current?.version ?? 0) + 1 },
-      });
-      return { id: documentId };
+  return await schoolControl(actor, schoolId, "platform.schools.documents.manage", async (tx, id, member) => {
+    const school = await lockSchool(tx, id);
+    if (school.status === "ARCHIVED") throw new PlatformReportingError("Restore the school before uploading documents.", "INVALID_INPUT");
+    const [current] = input.replace ? await tx.$queryRaw<Array<{ family_id: string; version: number; category: string }>>`
+      SELECT family_id, version, category FROM company_school_documents
+      WHERE id = ${input.replace}::uuid AND school_id = ${id}::uuid AND superseded_at IS NULL
+    ` : [undefined];
+    if (input.replace && (!current || current.category !== input.category)) {
+      throw new PlatformReportingError("Choose a current document in this school and category to replace.", "INVALID_INPUT");
+    }
+    const assetId = randomUUID();
+    const documentId = randomUUID();
+    const root = getStorageRoot();
+    const storageKey = "private/schools/" + id + "/company-documents/" + assetId;
+    const dir = resolveSafeStoragePath(root, "private", "schools", id, "company-documents");
+    await ensureStorageDirectory(dir, root);
+    const target = resolveSafeStoragePath(root, ...storageKey.split("/"));
+    await writeSchoolFiles(tx, id, [{ path: target, bytes }], DocumentStorageError);
+    await tx.fileAsset.create({ data: {
+      id: assetId, schoolId: id, storageKey, originalFilename: sanitizeFilename(file.name).slice(0, 255) || "document",
+      visibility: "PRIVATE", category: "DOCUMENTS", lifecycleStatus: "ACTIVE", mimeType: file.type, sizeBytes: BigInt(bytes.length),
+      checksumSha256: createHash("sha256").update(bytes).digest("hex"),
+    } });
+    if (current) await tx.$executeRaw`UPDATE company_school_documents SET superseded_at = CURRENT_TIMESTAMP WHERE id = ${input.replace}::uuid AND school_id = ${id}::uuid`;
+    await tx.$executeRaw`
+      INSERT INTO company_school_documents(id, school_id, asset_id, family_id, version, category, reference, issued, expires)
+      VALUES (${documentId}::uuid, ${id}::uuid, ${assetId}::uuid, ${current?.family_id ?? documentId}::uuid, ${(current?.version ?? 0) + 1},
+        ${input.category}, ${input.reference}, ${input.issued || null}::date, ${input.expires || null}::date)
+    `;
+    await writePlatformAuditEvent(tx, { actorId: actor.userId, platformMembershipId: member }, {
+      action: current ? "school.document.replaced" : "school.document.uploaded", entityType: "School", entityId: id,
+      metadata: { documentId, category: input.category, version: (current?.version ?? 0) + 1 },
     });
-  } catch (error) {
-    if (written) await unlink(written).catch(() => undefined);
-    throw error;
-  }
+    return { id: documentId };
+  });
 }
 
 export function getSchoolDocumentDownload(actor: VerifiedPlatformActor, schoolId: string, documentId: string) {

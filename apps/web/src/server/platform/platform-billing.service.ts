@@ -1,5 +1,7 @@
 import { billingStatuses } from "@/features/platform/billing-filters";
 import "server-only";
+import { storageSalesEnabled } from "../school/storage-rollout";
+import { invoiceTaxSettings } from "@/server/billing/invoice-tax";
 import { billingDocumentParties, renderIssuedInvoice } from "@/server/billing/invoice-document";
 import { randomUUID } from "node:crypto";
 import { getPrismaClient, Prisma } from "@arclivo/database/client";
@@ -373,12 +375,6 @@ export async function issuePlatformSubscriptionInvoice(
   });
 }
 
-const invoiceTaxSettings = z.object({
-  mode: z.enum(["EXCLUSIVE", "INCLUSIVE"]),
-  code: z.string().trim().regex(/^[A-Z0-9._-]{1,64}$/),
-  basisPoints: z.coerce.number().int().min(0).max(10000),
-}).strict();
-
 export function saveSchoolInvoiceTax(actor: VerifiedPlatformActor, input: unknown) {
   const { schoolId, reason, ...settings } = parse(invoiceTaxSettings.extend({
     schoolId: z.uuid(), reason: z.string().trim().min(5).max(500),
@@ -454,6 +450,7 @@ export async function createPlatformSubscriptionInvoice(
       throw new PlatformBillingError("An invoice already exists for this subscription period.", 409, "CONFLICT");
     }
     const configuration = planVersionConfigurationSchema.parse(subscription.planVersion.configuration);
+    let includedStorage = configuration.limits.storageBytes;
     const agreed = BigInt(subscription.agreedPriceMinor);
     const recordedAgreement = negotiatedQuote.safeParse(subscription.snapshot);
     const agreement = recordedAgreement.data?.pricingAgreement;
@@ -478,6 +475,7 @@ export async function createPlatformSubscriptionInvoice(
         throw new PlatformBillingError("The replacement plan must be published by the renewal start.", 409, "CONFLICT");
       }
       const replacement = planVersionConfigurationSchema.parse(version.configuration);
+      includedStorage = replacement.limits.storageBytes;
       if (replacement.pricing.currency !== subscription.currency || !replacement.billingCycles.includes(cycle)) {
         throw new PlatformBillingError("Choose a replacement plan supporting the same currency and billing cycle.", 409, "CONFLICT");
       }
@@ -495,12 +493,20 @@ export async function createPlatformSubscriptionInvoice(
     }
     const baseCharge = nextPlan ? BigInt(nextPlan.basePriceMinor) : agreed;
     const description = ((nextPlan?.planCode ?? configuration.name) + " · " + cycle).slice(0, 200);
-    const addOns = await tx.$queryRaw<Array<{ code: string; name: string; quantity: number; unit_minor: string }>>`
-      SELECT code, name, quantity, unit_minor FROM billing_subscription_add_ons WHERE subscription_id = ${subscription.id}::uuid
-        AND school_id = ${subscription.schoolId}::uuid AND quantity > 0 ORDER BY code`;
+    const addOns = await tx.$queryRaw<Array<{ code: string; name: string; quantity: number; unit_minor: string; storage_gib: number | null }>>`
+      SELECT a.code, a.name, a.quantity, a.unit_minor, c.storage_gib FROM billing_subscription_add_ons a
+        JOIN billing_add_on_catalog c ON c.code = a.code WHERE a.subscription_id = ${subscription.id}::uuid
+        AND school_id = ${subscription.schoolId}::uuid AND quantity > 0 ORDER BY a.code`;
+    if (includedStorage == null && addOns.some(item => item.storage_gib !== null)) {
+      await tx.$queryRaw`SELECT set_config('app.current_school_id', ${subscription.schoolId}, true)`;
+      const [override] = await tx.$queryRaw<Array<{ base: string | null }>>`
+        SELECT selection->'storage'->>'baseGiB' AS base FROM school_access_plans WHERE school_id=${subscription.schoolId}::uuid`;
+      if (override?.base == null) throw new PlatformBillingError(
+        "Set a finite storage allowance or remove storage packs before invoicing.", 409, "CONFLICT");
+    }
     if (addOns.length > 99) throw new PlatformBillingError("Review the subscription's add-on count before invoicing.", 409, "CONFLICT");
     const lines = [{ description, quantity: 1, unitPrice: { currency: subscription.currency, amountMinor: baseCharge } },
-      ...addOns.map((item) => ({ description: item.name + " (" + item.code + ")", quantity: item.quantity,
+      ...addOns.map((item) => ({ description: item.name + (item.storage_gib ? " · " + item.storage_gib + " GiB" : "") + " (" + item.code + ")", quantity: item.quantity,
         unitPrice: { currency: subscription.currency, amountMinor: BigInt(item.unit_minor) } }))];
     const undiscounted = lines.reduce((sum, item) => sum + item.unitPrice.amountMinor * BigInt(item.quantity), 0n);
     let discount: DiscountConfiguration | undefined;
@@ -1597,8 +1603,8 @@ const addOnCode = z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9_]{1,39}$/
 export function getPlatformBillingAddOns(actor: VerifiedPlatformActor) {
   return transaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.billing.plans.view");
-    return tx.$queryRaw<Array<{ code: string; name: string; currency: string; billing_cycle: string; price_minor: string; active: boolean }>>`
-      SELECT code, name, currency, billing_cycle, price_minor, active FROM billing_add_on_catalog ORDER BY active DESC, name, code LIMIT 100`;
+    return tx.$queryRaw<Array<{ code: string; name: string; currency: string; billing_cycle: string; price_minor: string; storage_gib: number | null; active: boolean }>>`
+      SELECT code, name, currency, billing_cycle, price_minor, storage_gib, active FROM billing_add_on_catalog ORDER BY active DESC, name, code LIMIT 100`;
   });
 }
 
@@ -1606,6 +1612,8 @@ export function savePlatformBillingAddOn(actor: VerifiedPlatformActor, input: un
   const parsed = parse(z.discriminatedUnion("operation", [
     z.object({ operation: z.literal("create"), code: addOnCode, name: z.string().trim().min(2).max(120),
       currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/), cycle: z.enum(billingCycles),
+      storageGiB: z.union([z.literal(""), z.string().regex(/^[1-9]\d{0,6}$/).transform(Number), z.number()])
+        .transform(value => value === "" ? undefined : value).pipe(z.number().int().min(1).max(1_000_000).optional()).optional(),
       priceMinor: z.string().regex(/^[0-9]{1,19}$/) }).strict(),
     z.object({ operation: z.literal("retire"), code: addOnCode, reason: z.string().trim().min(5).max(500), confirm: z.literal(true) }).strict(),
     z.object({ operation: z.literal("assign"), subscriptionId: z.uuid(), code: addOnCode,
@@ -1617,8 +1625,8 @@ export function savePlatformBillingAddOn(actor: VerifiedPlatformActor, input: un
     if (parsed.operation === "create") {
       const amount = BigInt(parsed.priceMinor);
       if (amount <= 0n || amount > 9_223_372_036_854_775_807n) return fail("Enter a valid positive add-on price.");
-      const inserted = await tx.$executeRaw`INSERT INTO billing_add_on_catalog (code, name, currency, billing_cycle, price_minor)
-        VALUES (${parsed.code}, ${parsed.name}, ${parsed.currency}, ${parsed.cycle}, ${amount.toString()}) ON CONFLICT (code) DO NOTHING`;
+      const inserted = await tx.$executeRaw`INSERT INTO billing_add_on_catalog (code, name, currency, billing_cycle, price_minor, storage_gib)
+        VALUES (${parsed.code}, ${parsed.name}, ${parsed.currency}, ${parsed.cycle}, ${amount.toString()}, ${parsed.storageGiB ?? null}::int) ON CONFLICT (code) DO NOTHING`;
       if (!inserted) return fail("This add-on code is already reserved.");
     } else if (parsed.operation === "retire") {
       const retired = await tx.$executeRaw`UPDATE billing_add_on_catalog SET active = false WHERE code = ${parsed.code} AND active`;
@@ -1630,10 +1638,15 @@ export function savePlatformBillingAddOn(actor: VerifiedPlatformActor, input: un
       const [demo] = await tx.$queryRaw<Array<{ demo: boolean }>>`
         SELECT demo_expires_at IS NOT NULL AS demo FROM company_school_management WHERE school_id = ${sub.schoolId}::uuid`;
       if (demo?.demo) return fail("Demo subscriptions cannot receive commercial add-ons.");
-      const [catalog] = await tx.$queryRaw<Array<{ name: string; price_minor: string; active: boolean }>>`
-        SELECT name, price_minor, active FROM billing_add_on_catalog
+      const [catalog] = await tx.$queryRaw<Array<{ name: string; price_minor: string; active: boolean; storage_gib: number | null }>>`
+        SELECT name, price_minor, active, storage_gib FROM billing_add_on_catalog
         WHERE code = ${parsed.code} AND currency = ${sub.currency} AND billing_cycle = ${sub.billingCycle} FOR UPDATE`;
       if (!catalog || !catalog.active && parsed.quantity > 0) return fail("This add-on is unavailable for the subscription currency and cycle.");
+      if (catalog.storage_gib && parsed.quantity > 0 && !storageSalesEnabled(sub.schoolId)) {
+        const [current] = await tx.$queryRaw<Array<{quantity: number}>>`
+          SELECT quantity FROM billing_subscription_add_ons WHERE subscription_id=${sub.id}::uuid AND code=${parsed.code}`;
+        if (parsed.quantity > (current?.quantity ?? 0)) return fail("New storage purchases are paused for this school.");
+      }
       const edited = await tx.$executeRaw`INSERT INTO billing_subscription_add_ons
         (school_id, subscription_id, code, quantity, name, unit_minor)
         VALUES (${sub.schoolId}::uuid, ${sub.id}::uuid, ${parsed.code}, ${parsed.quantity}, ${catalog.name}, ${catalog.price_minor})

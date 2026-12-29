@@ -1,4 +1,5 @@
 import "server-only";
+import { assertSchoolStorageCapacity, getSchoolStorageSummary, readStorageCapacity } from "./storage-quota";
 import { renderIssuedInvoice } from "@/server/billing/invoice-document";
 import { randomUUID } from "node:crypto";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
@@ -10,11 +11,17 @@ import {
 import { billingProfileInputSchema } from "@arclivo/billing";
 import { z } from "zod";
 
-export class SchoolBillingError extends Error {
-  constructor(message: string, readonly status: number, readonly code: string) {
-    super(message);
-    this.name = "SchoolBillingError";
-  }
+import { SchoolBillingError } from "./school-billing-error";
+import { getStorageOffers, issueStorageInvoice } from "./storage-orders";
+export { SchoolBillingError };
+
+export async function orderSchoolStorage(actor: VerifiedSchoolActor, input: unknown) {
+  const context = tenant(actor);
+  return withTenantTransaction(getPrismaClient(), context, async (tx) => {
+    await requirePermission(tx, actor, "school.billing.view");
+    await requirePermission(tx, actor, "school.billing.pay");
+    return issueStorageInvoice(tx, context, input);
+  });
 }
 
 async function requirePermission(
@@ -61,7 +68,11 @@ export async function getSchoolBillingOverview(actor: VerifiedSchoolActor) {
       }),
       tx.schoolBillingProfile.findUnique({ where: { schoolId: context.schoolId } }),
     ]);
-    return { subscription, invoices, usageCounters, profile };
+    const storage = await getSchoolStorageSummary(tx, context.schoolId);
+    const storageOffers = subscription?.status === "ACTIVE" && storage.eligible && storage.limitBytes != null
+      ? await getStorageOffers(tx, context.schoolId, subscription.currency)
+      : [];
+    return { subscription, invoices, usageCounters, profile, storage, storageOffers };
   });
 }
 
@@ -112,7 +123,9 @@ export async function reserveSchoolUsage(
     const planConfiguration = z.object({
       limits: z.record(z.string(), z.string().nullable()),
     }).passthrough().parse(subscription.planVersion.configuration);
-    const configuredLimit = planConfiguration.limits[parsed.data.resourceKey];
+    const configuredLimit = parsed.data.resourceKey === "storageBytes"
+      ? (await readStorageCapacity(tx, context.schoolId)).limitBytes
+      : planConfiguration.limits[parsed.data.resourceKey];
     if (configuredLimit === undefined) throw new SchoolBillingError("Usage for this resource is unknown.", 409, "USAGE_UNKNOWN");
     const amount = BigInt(parsed.data.amount);
     if (configuredLimit === null) {
@@ -124,7 +137,9 @@ export async function reserveSchoolUsage(
     });
     const used = BigInt(counter?.usedValue ?? "0");
     const reserved = BigInt(counter?.reservedValue ?? "0");
-    if (used + reserved + amount > limit) {
+    if (parsed.data.resourceKey === "storageBytes") {
+      await assertSchoolStorageCapacity(tx, context.schoolId, amount, SchoolBillingError);
+    } else if (used + reserved + amount > limit) {
       throw new SchoolBillingError("Usage limit reached.", 409, "LIMIT_REACHED");
     }
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);

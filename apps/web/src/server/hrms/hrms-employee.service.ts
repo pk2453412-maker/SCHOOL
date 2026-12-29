@@ -1122,7 +1122,7 @@ export async function uploadEmployeePrivateDocument(input: {
   return runHrmsTransaction("employees.manage_documents", async (tx, scope) => {
     const emp = await loadAuthorizedEmployeeRowInTx(tx, scope, input.employeeId);
     const bucket = mapEmpDocCategoryToBucket(category);
-    const { storageKey } = await writeHrmsPrivateFile(scope.schoolId, input.employeeId, bucket, input.bytes);
+    const { storageKey } = await writeHrmsPrivateFile(tx, scope.schoolId, input.employeeId, bucket, input.bytes);
     const safeName = `${Date.now()}-${sanitizeFilename(input.fileName)}`;
     const storageRelativePath = storageKey;
     const assetId = randomUUID();

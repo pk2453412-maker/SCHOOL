@@ -907,7 +907,7 @@ export async function publishTimetableVersion(
         generatedAt: new Date().toISOString(),
       });
 
-      const stored = await writeAcademicPrivateFile(scope.schoolId, "timetables", pdfRes.buffer);
+      const stored = await writeAcademicPrivateFile(tx, scope.schoolId, "timetables", pdfRes.buffer);
       const checksumSha256 = createHash("sha256").update(pdfRes.buffer).digest("hex");
 
       await tx.$executeRaw`

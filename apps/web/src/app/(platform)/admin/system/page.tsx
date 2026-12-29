@@ -64,7 +64,7 @@ export default async function PlatformSystemPage() {
         {[
           { label: "Database size", value: snapshot.database ? `${(Number(snapshot.database.sizeBytes) / 1024 ** 3).toFixed(2)} GB` : "Unavailable", href: "/admin/system/database" },
           { label: "Active connections", value: snapshot.database ? `${snapshot.database.activeConnections} / ${snapshot.database.maxConnections}` : "Unavailable", href: "/admin/system/database" },
-          { label: "Logical file usage", value: `${(Number(snapshot.storage.usedBytes) / 1024 ** 3).toFixed(2)} GB`, href: "/admin/system/storage" },
+          { label: "Logical file usage", value: snapshot.storage.authorized ? `${(Number(snapshot.storage.usedBytes) / 1024 ** 3).toFixed(2)} GiB` : "Unavailable", href: "/admin/system/storage" },
           { label: "Active schools", value: snapshot.schools.active.toLocaleString(), href: "/admin/system/database" },
         ].map((metric) => <Link href={metric.href} key={metric.label} className="rounded-lg border bg-card p-4 hover:border-primary/40"><p className="text-xs text-muted-foreground">{metric.label}</p><p className="mt-1 text-xl font-semibold">{metric.value}</p></Link>)}
       </section>

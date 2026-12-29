@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { mobileApi } from "@/api/session-client";
 import { formatMinorMoney } from "@/features/accountant/accountant-api";
 import { useAuthStore } from "@/stores/auth.store";
+import type { SchoolStorageSummary } from "@arclivo/portal-core";
 
 export type OwnerReportingPeriod = "TODAY" | "THIS_MONTH" | "THIS_SESSION";
 
@@ -119,6 +120,7 @@ export interface OwnerInsightItem {
 }
 
 export interface OwnerBillingOverview {
+  storage?: SchoolStorageSummary;
   subscription: {
     id?: string;
     status?: string | null;
@@ -326,6 +328,7 @@ export function useOwnerBillingOverview(enabled = true) {
   const { schoolId, epoch } = useOwnerScopeKey();
   return useQuery({
     queryKey: ["owner-billing", schoolId, epoch],
+    refetchInterval: 60_000,
     enabled: enabled && Boolean(schoolId),
     queryFn: ({ signal }) =>
       mobileApi.get<OwnerBillingOverview>("/api/v1/school/billing/overview", { signal }),

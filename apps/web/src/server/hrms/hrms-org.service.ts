@@ -23,19 +23,12 @@ import {
   validateCustomFieldValue,
 } from "@arclivo/hrms";
 import {
-  createEmployeePrivateStorageKey,
-  ensureStorageDirectory,
-  getStorageRoot,
-  resolveEmployeePrivateStoragePath,
-} from "@arclivo/storage";
-import {
   allocateHrmsSequence,
   getAllowedEmployeeBranchFilterList,
   HrmsServiceError,
   invalidateHrmsWorkspaceCaches,
   recordHrmsAudit,
   runHrmsTransaction,
-  writeHrmsPrivateFile,
 } from "./hrms-auth";
 import { commitOrReleaseEmployeeCapacityInTx, reserveEmployeeCapacityInTx } from "./hrms-capacity";
 
@@ -766,7 +759,7 @@ export async function exportEmployeesAuthorized(input: {
       ext = "csv";
     }
 
-    await writeHrmsPrivateFile(scope.schoolId, scope.schoolId, "exports", buffer);
+    // The caller downloads the buffer directly. No retained roster copy is needed.
 
     await recordHrmsAudit(tx, scope, {
       action: "HRMS_ROSTER_EXPORTED",

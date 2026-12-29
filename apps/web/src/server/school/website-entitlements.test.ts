@@ -4,7 +4,7 @@ import { getWebsiteEntitlementsInTransaction } from "@/server/school/website-ent
 describe("website entitlements", () => {
   it("supports an active local trial whose plan version has no commercial plan row", async () => {
     const tx = {
-      $queryRaw: vi.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ matches: true, reserved: "5", terms: { baseGiB: 4, bonusGiB: 0, bonusUntil: null } }]),
       schoolSubscription: {
         findFirst: vi.fn().mockResolvedValue({
           status: "TRIALING",
@@ -37,6 +37,8 @@ describe("website entitlements", () => {
       websiteBuilderEnabled: true,
       premiumTemplatesEnabled: true,
       maxPages: 20,
+      maxStorageBytes: "4294967296",
+      usedStorageBytes: "5",
       usedPages: 20,
       readOnlyDueToBilling: false,
     });

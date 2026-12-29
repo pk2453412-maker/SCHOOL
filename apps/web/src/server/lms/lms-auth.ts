@@ -1,5 +1,6 @@
 import "server-only";
-import { open, stat, writeFile } from "node:fs/promises";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
+import { open, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { createHash } from "node:crypto";
 import Redis from "ioredis";
@@ -536,17 +537,12 @@ export async function saveLmsPrivateFile(input: {
     );
   }
 
-  const usedAggregate = await input.tx.fileAsset.aggregate({
-    where: { schoolId: input.schoolId, lifecycleStatus: "ACTIVE" },
-    _sum: { sizeBytes: true },
-  });
-  const usedBytes = Number(usedAggregate._sum.sizeBytes ?? 0n);
-
   const policyCheck = evaluateLmsMediaUploadPolicy({
     sizeBytes: input.data.length,
     category: input.categoryKind ?? "OTHER",
-    usedSchoolBytes: usedBytes,
-    schoolQuotaBytes: 5 * 1024 * 1024 * 1024, // 5 GiB tenant safety ceiling
+    // School capacity is checked using bigint in writeSchoolFiles.
+    usedSchoolBytes: 0,
+    schoolQuotaBytes: 0,
     dailyUploadedBytes: 0,
   });
   if (!policyCheck.allowed) {
@@ -561,7 +557,7 @@ export async function saveLmsPrivateFile(input: {
   const { storageKey, fileId } = createLmsPrivateStorageKey(input.schoolId, input.bucket);
   const absPath = resolveLmsPrivateStoragePath(root, input.schoolId, input.bucket, fileId);
   await ensureStorageDirectory(dirname(absPath), root);
-  await writeFile(absPath, input.data);
+  await writeSchoolFiles(input.tx, input.schoolId, [{ path: absPath, bytes: input.data }], LmsServiceError);
 
   const asset = await input.tx.fileAsset.create({
     data: {

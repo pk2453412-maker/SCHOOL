@@ -1512,7 +1512,7 @@ export async function generateAttendanceReportExport(params: {
       });
 
       const fileName = `attendance-${params.yearMonth}-${randomUUID().slice(0, 8)}.pdf`;
-      const stored = await writeAttendancePrivateFile(scope.schoolId, "reports", pdf.buffer);
+      const stored = await writeAttendancePrivateFile(tx, scope.schoolId, "reports", pdf.buffer);
 
       await tx.fileAsset.create({
         data: {

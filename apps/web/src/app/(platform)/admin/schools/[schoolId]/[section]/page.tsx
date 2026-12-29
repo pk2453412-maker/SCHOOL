@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { authorizePlatformPermission } from "@arclivo/permissions/server";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle } from "@arclivo/ui";
 import type { ReactNode } from "react";
+import { storageSize } from "@arclivo/portal-core";
 import { formatBillingAmount, formatBillingDate } from "@/features/platform/billing-format";
 import { ControlField, SchoolChangeConfirmation, SchoolControlForm } from "@/features/platform/school-control-form";
 import { SchoolEmailForm } from "@/features/platform/school-email-form";
@@ -250,18 +251,19 @@ async function sectionView(section: string, { actor, school, path, api }: Contex
     case "usage": {
       const usage = await getSchoolControlUsage(actor, school.id);
       const rows = [["Active students",usage.active,"activeStudents"],["Teachers",usage.teachers,"teachers"],["Employees",usage.employees,"staff"],
-        ["Active branches",usage.branches,"branches"],["Website pages",usage.pages,"websitePages"],["Stored bytes",usage.storedBytes,"storageBytes"]] as const;
+        ["Active branches",usage.branches,"branches"],["Website pages",usage.pages,"websitePages"],["Storage including reservations",usage.storedBytes + usage.reservedBytes,"storageBytes"]] as const;
       return <Panel title="School usage and limits">
         <Empty>Plan {usage.plan ?? "unassigned"}</Empty>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map(([label, count, key]) => {
           const raw = usage.limits[key];
+          const format = (n: bigint) => key === "storageBytes" ? storageSize(String(n)) : n.toLocaleString("en-IN");
           const maximum = typeof raw === "string" && /^\d+$/.test(raw) ? BigInt(raw) : null;
           const current = BigInt(count);
           const percent = maximum && maximum > 0n ? Number(current * 100n / maximum) : null;
           return <article className="rounded-lg border p-3" key={key}><h3 className="text-sm font-semibold">{label}</h3>
-            <p className="my-2 text-sm tabular-nums">{current.toLocaleString("en-IN")} / {maximum?.toLocaleString("en-IN") ?? "No plan limit"}</p>
+            <p className="my-2 text-sm tabular-nums">{format(current)} / {maximum !== null ? format(maximum) : key === "storageBytes" && raw === undefined ? "Not configured" : "No plan limit"}</p>
             {percent !== null && <progress className="w-full accent-primary" aria-label={label + " usage"} value={Math.min(100, percent)} max={100} />}
-            {maximum !== null && <Empty>{current >= maximum ? "At or above limit" : (maximum - current).toLocaleString("en-IN") + " remaining"}{percent !== null ? " · " + percent + "% used" : ""}</Empty>}
+            {maximum !== null && <Empty>{current >= maximum ? "At or above limit" : format(maximum - current) + " remaining"}{percent !== null ? " · " + percent + "% used" : ""}</Empty>}
           </article>;
         })}</div>
         <Values rows={[["Registered students", usage.students],["Active parent accounts", usage.parents],["Stored files", usage.files]]} />

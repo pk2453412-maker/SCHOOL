@@ -1,6 +1,6 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import Redis from "ioredis";
-import { writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { invalidateSchoolDashboardCache } from "@arclivo/cache";
 import { writeAuditEvent } from "@arclivo/database/audit";
@@ -680,6 +680,7 @@ export async function invalidateAttendanceWorkspaceCaches(schoolId: string): Pro
 }
 
 export async function writeAttendancePrivateFile(
+  tx: Prisma.TransactionClient,
   schoolId: string,
   bucket: AttendancePrivateBucket,
   bytes: Uint8Array | Buffer,
@@ -688,6 +689,6 @@ export async function writeAttendancePrivateFile(
   const { fileId, storageKey } = createAttendancePrivateStorageKey(schoolId, bucket);
   const absPath = resolveAttendancePrivateStoragePath(root, schoolId, bucket, fileId);
   await ensureStorageDirectory(dirname(absPath), root);
-  await writeFile(absPath, bytes);
+  await writeSchoolFiles(tx, schoolId, [{ path: absPath, bytes }], AttendanceServiceError);
   return { fileId, storageKey, absPath };
 }

@@ -7,6 +7,11 @@ export function checkPublicRateLimit(
 ): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now();
   const cutoff = now - windowMs;
+  // Keep the in-process prefilter bounded even when every request has a new key.
+  if (buckets.size >= 10000 && !buckets.has(key)) {
+    const first = buckets.keys().next().value;
+    if (first !== undefined) buckets.delete(first);
+  }
   const recent = (buckets.get(key) ?? []).filter((ts) => ts > cutoff);
 
   if (recent.length >= maxRequests) {

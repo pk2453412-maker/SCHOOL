@@ -221,12 +221,12 @@ export const marketingUiDictionary = {
     hi: "उत्पाद मार्गदर्शक",
   },
   assistantTitle: {
-    en: "Connected Campus Product Assistant",
-    hi: "संपर्क परिसर उत्पाद मार्गदर्शक",
+    en: "Arclivo Product Guide",
+    hi: "आर्कलिवो मार्गदर्शक",
   },
   assistantModeBadge: {
-    en: "Search-Grounded Public Guide (No LLM Connected)",
-    hi: "खोज-आधारित सार्वजनिक मार्गदर्शक (लाइव AI मॉडल नहीं)",
+    en: "Answers from FAQs and help guides",
+    hi: "सार्वजनिक प्रश्नोत्तर और गाइड से जवाब",
   },
   assistantInputPlaceholder: {
     en: "Ask about websites, Android APK, iPhone PWA, fees, attendance, or live demo...",

@@ -1,3 +1,4 @@
+import { visitorControls } from "@/server/marketing/visitor-controls";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { marketingFonts } from "@/features/marketing/styles/fonts";
@@ -54,7 +55,7 @@ export default function MarketingLayout({
             <MarketingHeader />
             <div className="flex-1">{children}</div>
             <MarketingFooter />
-            <ProductAssistantWidget />
+            <ProductAssistantWidget supportMode={visitorControls().mode} />
           </div>
         </MarketingMotionProvider>
       </MarketingLocaleProvider>

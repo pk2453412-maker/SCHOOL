@@ -1,6 +1,7 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { randomUUID } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { z } from "zod";
 import type { Prisma } from "@arclivo/database/client";
@@ -83,52 +84,45 @@ export async function uploadHostelAttachment(raw: unknown) {
       "INVALID_ATTACHMENT",
     );
   }
-  let createdPath: string | undefined;
-  try {
-    return await runOperationsTransaction("hostel.view", async (tx, scope) => {
-      const { branchId } = await authorizeAttachment(tx, scope, input.recordId);
-      const assetId = randomUUID();
-      const storageParts = [...storagePrefix(scope.schoolId, input.recordId), assetId];
-      const storageRoot = getStorageRoot();
-      const path = resolveSafeStoragePath(storageRoot, ...storageParts);
-      await ensureStorageDirectory(dirname(path), storageRoot);
-      await writeFile(path, bytes, { flag: "wx" });
-      createdPath = path;
-      const asset = await tx.fileAsset.create({
-        data: {
-          id: assetId,
-          schoolId: scope.schoolId,
-          branchId,
-          originalFilename: sanitizeFilename(input.fileName),
-          storageKey: storageParts.join("/"),
-          mimeType: input.mimeType,
-          sizeBytes: BigInt(bytes.length),
-          visibility: "PRIVATE",
-          category: "DOCUMENTS",
-          lifecycleStatus: "ACTIVE",
-        },
-        select: { id: true, originalFilename: true, mimeType: true },
-      });
-      await writeAuditEvent(
-        tx,
-        {
-          schoolId: scope.schoolId,
-          actorId: scope.actor.userId,
-          actorMembershipId: scope.actor.membershipId!,
-        },
-        {
-          action: "HOSTEL_ATTACHMENT_UPLOADED",
-          entityType: "FileAsset",
-          entityId: asset.id,
-          metadata: { recordId: input.recordId },
-        },
-      );
-      return asset;
+  return await runOperationsTransaction("hostel.view", async (tx, scope) => {
+    const { branchId } = await authorizeAttachment(tx, scope, input.recordId);
+    const assetId = randomUUID();
+    const storageParts = [...storagePrefix(scope.schoolId, input.recordId), assetId];
+    const storageRoot = getStorageRoot();
+    const path = resolveSafeStoragePath(storageRoot, ...storageParts);
+    await ensureStorageDirectory(dirname(path), storageRoot);
+    await writeSchoolFiles(tx, scope.schoolId, [{ path, bytes }], OperationsServiceError);
+    const asset = await tx.fileAsset.create({
+      data: {
+        id: assetId,
+        schoolId: scope.schoolId,
+        branchId,
+        originalFilename: sanitizeFilename(input.fileName),
+        storageKey: storageParts.join("/"),
+        mimeType: input.mimeType,
+        sizeBytes: BigInt(bytes.length),
+        visibility: "PRIVATE",
+        category: "DOCUMENTS",
+        lifecycleStatus: "ACTIVE",
+      },
+      select: { id: true, originalFilename: true, mimeType: true },
     });
-  } catch (error) {
-    if (createdPath) await unlink(createdPath).catch(() => {});
-    throw error;
-  }
+    await writeAuditEvent(
+      tx,
+      {
+        schoolId: scope.schoolId,
+        actorId: scope.actor.userId,
+        actorMembershipId: scope.actor.membershipId!,
+      },
+      {
+        action: "HOSTEL_ATTACHMENT_UPLOADED",
+        entityType: "FileAsset",
+        entityId: asset.id,
+        metadata: { recordId: input.recordId },
+      },
+    );
+    return asset;
+  });
 }
 
 export async function readHostelAttachments(raw: unknown) {

@@ -1,6 +1,7 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeSchoolFiles, lockSchoolStorage } from "@/server/school/storage-quota";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
@@ -14,7 +15,7 @@ import {
   hasValidWebsiteMediaSignature,
   stripImageMetadataSegments,
 } from "@/server/school/website-media.service";
-import { assertWebsiteStorageQuota } from "@/server/school/website-entitlements";
+import { assertWebsiteBuilderWriteEntitlement } from "@/server/school/website-entitlements";
 
 const categoryToEnum = {
   website: "WEBSITE",
@@ -361,6 +362,7 @@ export async function replaceSchoolWebsiteMediaBytes(
         throw new WebsiteMediaError("Media permission required.", 403, "FORBIDDEN");
       }
 
+      await lockSchoolStorage(tx, schoolId);
       const asset = await tx.fileAsset.findFirst({
         where: { id: assetId, schoolId, lifecycleStatus: "ACTIVE" },
       });
@@ -368,20 +370,25 @@ export async function replaceSchoolWebsiteMediaBytes(
         throw new WebsiteMediaError("Media asset not found for this school.", 404, "ASSET_NOT_FOUND");
       }
 
-      const deltaBytes = Math.max(0, sanitizedBytes.length - Number(asset.sizeBytes));
-      if (deltaBytes > 0) {
-        await assertWebsiteStorageQuota(tx, schoolId, BigInt(deltaBytes));
-      }
-
       const segments = asset.storageKey.split("/");
+      if (asset.visibility !== "PUBLIC" || segments.length !== 5 || segments[0] !== "public" ||
+          segments[1] !== "schools" || segments[2] !== schoolId || !enumToCategory[asset.category]) {
+        throw new WebsiteMediaError("Invalid website media asset.", 404, "ASSET_NOT_FOUND");
+      }
+      await assertWebsiteBuilderWriteEntitlement(tx, schoolId);
+      const previousPath = resolveSafeStoragePath(getStorageRoot(), ...segments);
+      segments[4] = randomUUID();
       const absolutePath = resolveSafeStoragePath(getStorageRoot(), ...segments);
       await mkdir(path.dirname(absolutePath), { recursive: true });
-      await writeFile(absolutePath, sanitizedBytes);
+      await writeSchoolFiles(tx, schoolId, [
+        { path: absolutePath, bytes: sanitizedBytes, mode: 0o640 },
+      ], WebsiteMediaError, { path: previousPath, sizeBytes: asset.sizeBytes });
 
       const cleanName = input.fileName.trim().slice(0, 200) || asset.originalFilename;
       const updated = await tx.fileAsset.update({
         where: { id: assetId },
         data: {
+          storageKey: segments.join("/"),
           originalFilename: cleanName,
           mimeType: normalizedMime,
           sizeBytes: BigInt(sanitizedBytes.length),

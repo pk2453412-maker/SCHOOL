@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
+import { storageSize } from "@arclivo/portal-core";
 import {
   AlertTriangle,
   BarChart3,
@@ -38,6 +39,7 @@ import {
   readOwnerWidgetMetric,
   useOwnerActivity,
   useOwnerAdminDashboard,
+  useOwnerBillingOverview,
   useOwnerBranches,
   useOwnerFinanceDashboard,
   useOwnerHrReports,
@@ -65,6 +67,9 @@ export default function OwnerExecutiveHomeScreen() {
 
   const canFinance = caps.canViewFinanceDashboard || caps.canCollectFees;
   const adminQ = useOwnerAdminDashboard(true);
+  const canViewBilling = bootstrap?.capabilities.permissions.includes("school.billing.view") ?? false;
+  const billing = useOwnerBillingOverview(canViewBilling);
+  const storage = canViewBilling ? billing.data?.storage : undefined;
   const finQ = useOwnerFinanceDashboard(canFinance);
   const branchQ = useOwnerBranches(true);
   const hrQ = useOwnerHrReports(true);
@@ -159,6 +164,7 @@ export default function OwnerExecutiveHomeScreen() {
       refreshing={adminQ.isRefetching || finQ.isRefetching || branchQ.isRefetching}
       onRefresh={() => {
         void adminQ.refetch();
+        if (canViewBilling) void billing.refetch();
         void finQ.refetch();
         void branchQ.refetch();
         void hrQ.refetch();
@@ -282,6 +288,19 @@ export default function OwnerExecutiveHomeScreen() {
           </View>
         )}
 
+        {storage && (
+          <SurfaceGroup>
+            <ListRow
+              title={t("School storage")}
+              subtitle={storage.warning ? t(storage.warning) : storageSize(storage.remainingBytes) + " " + t("available")}
+              trailing={<StatusIndicator
+                label={storage.percent === null ? storageSize(storage.usedBytes) : storage.percent + "%"}
+                tone={storage.warning ? "warning" : "success"} showIcon={false} />}
+              onPress={() => router.push("/(owner)/subscription" as never)}
+              showChevron showDivider={false}
+            />
+          </SurfaceGroup>
+        )}
         {/* Action Required */}
         <View style={{ gap: spacing.sm }}>
           <SectionHeader

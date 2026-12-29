@@ -483,7 +483,7 @@ export async function transitionEmploymentOffer(offerId: string, rawInput: unkno
     let pdfFileAssetId: string | null = null;
     if (input.toStatus === "ISSUED") {
       const pdfBytes = await generateOfferLetterPdf(offer.immutable_snapshot);
-      const { storageKey } = await writeHrmsPrivateFile(scope.schoolId, offer.candidate_id, "offers", pdfBytes);
+      const { storageKey } = await writeHrmsPrivateFile(tx, scope.schoolId, offer.candidate_id, "offers", pdfBytes);
       const fileName = `${offer.offer_number}.pdf`;
 
       pdfFileAssetId = randomUUID();

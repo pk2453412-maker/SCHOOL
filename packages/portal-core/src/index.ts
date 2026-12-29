@@ -1,5 +1,6 @@
 import {parentHindi} from "./parent-hindi";
 export {parentHindi};
+export * from "./school-storage";
 export * from "./parent-campus";
 export * from "./library-desk";
 export * from "./library-circulation";

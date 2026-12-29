@@ -1,4 +1,5 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { recordSupportTicket } from "@/server/support/record-support-ticket";
 import { randomUUID, createHash } from "node:crypto";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
@@ -22,7 +23,7 @@ import {
   hasValidSupportAttachmentSignature,
 } from "@arclivo/support";
 import { z } from "zod";
-import { writeFile, unlink, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import {
   assertUploadSize,
   ensureStorageDirectory,
@@ -382,57 +383,50 @@ export async function uploadSchoolSupportAttachment(
   const fileId = randomUUID();
   const storageKey = `private/schools/${context.schoolId}/support/${ticketId}/${fileId}`;
   const absolutePath = resolveSafeStoragePath(root, ...storageKey.split("/"));
-  let wrote = false;
-  try {
-    await ensureStorageDirectory(resolveSafeStoragePath(root, "private", "schools", context.schoolId, "support", ticketId), root);
-    await writeFile(absolutePath, bytes, { flag: "wx", mode: 0o600 });
-    wrote = true;
-    const checksum = createHash("sha256").update(bytes).digest("hex");
-    return await withTenantTransaction(getPrismaClient(), context, async (tx) => {
-      await requirePermission(tx, actor, "school.support.reply");
-      const ticket = await tx.supportTicket.findFirst({
-        where: { id: ticketId, schoolId: context.schoolId, createdByUserId: context.actorId },
-        select: { id: true },
-      });
-      if (!ticket) throw new SchoolSupportError("Ticket not found.", 404, "NOT_FOUND");
-      const fileAsset = await tx.fileAsset.create({
-        data: {
-          id: fileId,
-          schoolId: context.schoolId,
-          originalFilename: sanitizeFilename(filename),
-          storageKey,
-          mimeType,
-          sizeBytes: bytes.length,
-          checksumSha256: checksum,
-          visibility: "PRIVATE",
-          category: "SUPPORT",
-          lifecycleStatus: "ACTIVE",
-        },
-      });
-      const attachment = await tx.ticketAttachment.create({
-        data: {
-          id: randomUUID(),
-          ticketId,
-          schoolId: context.schoolId,
-          fileAssetId: fileAsset.id,
-          visibility: "PUBLIC",
-          originalName: sanitizeFilename(filename),
-          mimeType,
-          sizeBytes: bytes.length,
-        },
-      });
-      await writeAuditEvent(tx, context, {
-        action: "support.ticket.attachment.uploaded",
-        entityType: "TicketAttachment",
-        entityId: attachment.id,
-        metadata: { ticketId, mimeType, sizeBytes: bytes.length },
-      });
-      return attachment;
+  await ensureStorageDirectory(resolveSafeStoragePath(root, "private", "schools", context.schoolId, "support", ticketId), root);
+  const checksum = createHash("sha256").update(bytes).digest("hex");
+  return await withTenantTransaction(getPrismaClient(), context, async (tx) => {
+    await requirePermission(tx, actor, "school.support.reply");
+    const ticket = await tx.supportTicket.findFirst({
+      where: { id: ticketId, schoolId: context.schoolId, createdByUserId: context.actorId },
+      select: { id: true },
     });
-  } catch (error) {
-    if (wrote) await unlink(absolutePath).catch(() => undefined);
-    throw error;
-  }
+    if (!ticket) throw new SchoolSupportError("Ticket not found.", 404, "NOT_FOUND");
+    await writeSchoolFiles(tx, context.schoolId, [{ path: absolutePath, bytes }], SchoolSupportError);
+    const fileAsset = await tx.fileAsset.create({
+      data: {
+        id: fileId,
+        schoolId: context.schoolId,
+        originalFilename: sanitizeFilename(filename),
+        storageKey,
+        mimeType,
+        sizeBytes: bytes.length,
+        checksumSha256: checksum,
+        visibility: "PRIVATE",
+        category: "SUPPORT",
+        lifecycleStatus: "ACTIVE",
+      },
+    });
+    const attachment = await tx.ticketAttachment.create({
+      data: {
+        id: randomUUID(),
+        ticketId,
+        schoolId: context.schoolId,
+        fileAssetId: fileAsset.id,
+        visibility: "PUBLIC",
+        originalName: sanitizeFilename(filename),
+        mimeType,
+        sizeBytes: bytes.length,
+      },
+    });
+    await writeAuditEvent(tx, context, {
+      action: "support.ticket.attachment.uploaded",
+      entityType: "TicketAttachment",
+      entityId: attachment.id,
+      metadata: { ticketId, mimeType, sizeBytes: bytes.length },
+    });
+    return attachment;
+  });
 }
 
 export async function downloadSchoolSupportAttachment(actor: VerifiedSchoolActor, ticketId: string, attachmentId: string) {

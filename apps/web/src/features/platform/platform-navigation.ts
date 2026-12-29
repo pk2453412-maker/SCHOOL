@@ -151,6 +151,7 @@ export const platformNavigation: NavigationSection[] = [
   { id: "operations", label: "Support & operations", items: [
     item("support-overview", "Support overview", "/admin/support", "dashboard", "platform.support.view_analytics"),
     item("support-unified-inbox", "Unified support inbox", "/admin/support/inbox", "help", "platform.support.view"),
+    item("support-website-visitors", "Website visitors", "/admin/support/visitors", "help", "platform.support.view"),
     item("support-school-requests", "School support", "/admin/support/schools", "school", "platform.support.view"),
     item("support-partner-requests", "Partner support", "/admin/support/partners", "users", "platform.sales.leads.assign"),
     item("support-complaints", "Complaints", "/admin/support/complaints", "help", "platform.support.view"),

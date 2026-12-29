@@ -1,6 +1,7 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { getPrismaClient } from "@arclivo/database/client";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { nextTenantNumber } from "@arclivo/database/numbering";
@@ -40,7 +41,7 @@ import {
   hashTrackingToken,
 } from "@arclivo/cms/forms-tokens";
 import { executeCmsBackgroundJob } from "@arclivo/cms/jobs";
-import { assertWebsiteBuilderWriteEntitlement, assertWebsiteStorageQuota } from "@/server/school/website-entitlements";
+import { assertWebsiteBuilderWriteEntitlement } from "@/server/school/website-entitlements";
 import { CmsServiceError, runSchoolCmsTransaction } from "./cms-auth";
 
 const PUBLIC_UPLOAD_ALLOWED_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
@@ -204,34 +205,29 @@ export async function uploadPublicCmsPrivateFile(params: {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const safeName = sanitizeFilename(params.file.name);
 
-  try {
-    return await withTenantTransaction(
-      getPrismaClient(),
-      { schoolId: params.schoolId, requestId: randomUUID() },
-      async (tx) => {
-        await assertWebsiteStorageQuota(tx, params.schoolId, BigInt(bytes.byteLength));
-        await writeFile(absPath, bytes, { mode: 0o600 });
-        await tx.fileAsset.create({
-          data: {
-            id: fileId,
-            schoolId: params.schoolId,
-            originalFilename: safeName,
-            storageKey,
-            mimeType: params.file.type,
-            sizeBytes: BigInt(bytes.byteLength),
-            checksumSha256: sha256,
-            visibility: "PRIVATE",
-            category: "DOCUMENTS",
-            lifecycleStatus: "ACTIVE",
-          },
-        });
-        return { assetId: fileId, filename: safeName };
-      },
-    );
-  } catch (err) {
-    await unlink(absPath).catch(() => undefined);
-    throw err;
-  }
+  return withTenantTransaction(
+    getPrismaClient(),
+    { schoolId: params.schoolId, requestId: randomUUID() },
+    async (tx) => {
+      await assertWebsiteBuilderWriteEntitlement(tx, params.schoolId);
+      await writeSchoolFiles(tx, params.schoolId, [{ path: absPath, bytes }], CmsServiceError);
+      await tx.fileAsset.create({
+        data: {
+          id: fileId,
+          schoolId: params.schoolId,
+          originalFilename: safeName,
+          storageKey,
+          mimeType: params.file.type,
+          sizeBytes: BigInt(bytes.byteLength),
+          checksumSha256: sha256,
+          visibility: "PRIVATE",
+          category: "DOCUMENTS",
+          lifecycleStatus: "ACTIVE",
+        },
+      });
+      return { assetId: fileId, filename: safeName };
+    },
+  );
 }
 
 export async function submitPublicIntakeForm(params: {

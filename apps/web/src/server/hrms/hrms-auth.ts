@@ -1,6 +1,6 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import Redis from "ioredis";
-import { writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { invalidateSchoolDashboardCache } from "@arclivo/cache";
 import { writeAuditEvent } from "@arclivo/database/audit";
@@ -241,6 +241,7 @@ export async function allocateHrmsSequence(
 }
 
 export async function writeHrmsPrivateFile(
+  tx: Prisma.TransactionClient,
   schoolId: string,
   entityId: string,
   bucket: EmployeePrivateBucket,
@@ -250,6 +251,6 @@ export async function writeHrmsPrivateFile(
   const { fileId, storageKey } = createEmployeePrivateStorageKey(schoolId, entityId, bucket);
   const absPath = resolveEmployeePrivateStoragePath(root, schoolId, entityId, bucket, fileId);
   await ensureStorageDirectory(dirname(absPath), root);
-  await writeFile(absPath, bytes);
+  await writeSchoolFiles(tx, schoolId, [{ path: absPath, bytes }], HrmsServiceError);
   return { fileId, storageKey, absPath };
 }

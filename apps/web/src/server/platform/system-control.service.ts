@@ -1,4 +1,5 @@
 import "server-only";
+import { platformStorage } from "./storage-monitor";
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
@@ -121,74 +122,7 @@ export async function getPlatformSystemSnapshot(actor: VerifiedPlatformActor, in
         (SELECT greatest(0, floor(extract(epoch FROM now() - min(xact_start))))::int FROM pg_stat_activity
           WHERE datname = current_database() AND xact_start IS NOT NULL AND state <> 'idle') AS "oldestTransactionSeconds"
     `;
-    const [storageSummary] = await tx.$queryRaw<Array<{ usedBytes: string; fileCount: number; schools: number }>>`
-      SELECT coalesce(sum(size_bytes), 0)::text AS "usedBytes", count(*)::int AS "fileCount",
-        count(DISTINCT school_id)::int AS schools FROM file_assets WHERE lifecycle_status = 'ACTIVE'
-    `;
-    let storageDetails: {
-      categories: Array<{ category: string; usedBytes: string; fileCount: number }>;
-      largestSchools: Array<{ schoolId: string; schoolName: string; usedBytes: string; fileCount: number }>;
-      byPlan: Array<{ planCode: string; schools: number; usedBytes: string; allowanceBytes: string | null }>;
-      nearLimit: Array<{ schoolId: string; schoolName: string; usedBytes: string; allowanceBytes: string; utilizationPercent: number }>;
-    } = { categories: [], largestSchools: [], byPlan: [], nearLimit: [] };
-    if (includeStorageDetails) {
-    const storageRows = await tx.$queryRaw<Array<{
-      schoolId: string; schoolName: string; category: string; usedBytes: string; fileCount: number; planCode: string; allowanceBytes: string | null;
-    }>>`
-      WITH current_subscription AS (
-        SELECT DISTINCT ON (sub.school_id) sub.school_id, plan.code AS plan_code,
-          CASE WHEN plan_version.configuration #>> '{limits,storageBytes}' ~ '^[0-9]{1,18}$'
-            THEN (plan_version.configuration #>> '{limits,storageBytes}') ELSE NULL END AS allowance_bytes
-        FROM school_subscriptions sub JOIN plan_versions plan_version ON plan_version.id = sub.plan_version_id
-        JOIN subscription_plans plan ON plan.id = plan_version.plan_id
-        WHERE sub.status IN ('ACTIVE','TRIALING','GRACE_PERIOD')
-        ORDER BY sub.school_id, sub.updated_at DESC, sub.id DESC
-      )
-      SELECT f.school_id::text AS "schoolId", school.name AS "schoolName", f.category::text AS category,
-        sum(f.size_bytes)::text AS "usedBytes", count(*)::int AS "fileCount",
-        coalesce(subscription.plan_code, 'Unassigned') AS "planCode", subscription.allowance_bytes AS "allowanceBytes"
-      FROM file_assets f JOIN schools school ON school.id = f.school_id
-      LEFT JOIN current_subscription subscription ON subscription.school_id = f.school_id
-      WHERE f.lifecycle_status = 'ACTIVE'
-      GROUP BY f.school_id, school.name, f.category, subscription.plan_code, subscription.allowance_bytes
-      ORDER BY sum(f.size_bytes) DESC
-    `;
-    type SchoolStorage = { schoolId: string; schoolName: string; usedBytes: bigint; fileCount: number; planCode: string; allowanceBytes: bigint | null };
-    const schoolStorage = new Map<string, SchoolStorage>();
-    const categories = new Map<string, { usedBytes: bigint; fileCount: number }>();
-    for (const row of storageRows) {
-      const bytes = BigInt(row.usedBytes);
-      const category = categories.get(row.category) ?? { usedBytes: 0n, fileCount: 0 };
-      category.usedBytes += bytes; category.fileCount += row.fileCount; categories.set(row.category, category);
-      const school = schoolStorage.get(row.schoolId) ?? {
-        schoolId: row.schoolId, schoolName: row.schoolName, usedBytes: 0n, fileCount: 0,
-        planCode: row.planCode, allowanceBytes: row.allowanceBytes === null ? null : BigInt(row.allowanceBytes),
-      };
-      school.usedBytes += bytes; school.fileCount += row.fileCount; schoolStorage.set(row.schoolId, school);
-    }
-    const schoolsByStorage = [...schoolStorage.values()].sort((left, right) => left.usedBytes === right.usedBytes ? 0 : left.usedBytes > right.usedBytes ? -1 : 1);
-    const storage = {
-      usedBytes: schoolsByStorage.reduce((sum, row) => sum + row.usedBytes, 0n).toString(),
-      fileCount: storageRows.reduce((sum, row) => sum + row.fileCount, 0),
-      schools: schoolStorage.size,
-      categories: [...categories.entries()].map(([category, usage]) => ({ category, usedBytes: usage.usedBytes.toString(), fileCount: usage.fileCount })).sort((left, right) => {
-        const leftBytes = BigInt(left.usedBytes); const rightBytes = BigInt(right.usedBytes);
-        return leftBytes === rightBytes ? left.category.localeCompare(right.category) : leftBytes > rightBytes ? -1 : 1;
-      }),
-      largestSchools: schoolsByStorage.slice(0, 10).map((row) => ({ schoolId: row.schoolId, schoolName: row.schoolName, usedBytes: row.usedBytes.toString(), fileCount: row.fileCount })),
-      byPlan: [...schoolStorage.values()].reduce((plans, school) => {
-        const plan = plans.get(school.planCode) ?? { planCode: school.planCode, schools: 0, usedBytes: 0n, allowanceBytes: 0n, unlimited: false };
-        plan.schools += 1; plan.usedBytes += school.usedBytes;
-        if (school.allowanceBytes === null) plan.unlimited = true; else plan.allowanceBytes += school.allowanceBytes;
-        plans.set(school.planCode, plan); return plans;
-      }, new Map<string, { planCode: string; schools: number; usedBytes: bigint; allowanceBytes: bigint; unlimited: boolean }>()).values(),
-    };
-    const byPlan = [...storage.byPlan].map((row) => ({ ...row, usedBytes: row.usedBytes.toString(), allowanceBytes: row.unlimited ? null : row.allowanceBytes.toString() })).sort((left, right) => BigInt(left.usedBytes) > BigInt(right.usedBytes) ? -1 : 1);
-    const schoolsNearStorageLimit = schoolsByStorage.filter((row) => row.allowanceBytes !== null && row.allowanceBytes > 0n && row.usedBytes * 100n >= row.allowanceBytes * 85n)
-      .map((row) => ({ schoolId: row.schoolId, schoolName: row.schoolName, usedBytes: row.usedBytes.toString(), allowanceBytes: row.allowanceBytes!.toString(), utilizationPercent: Number((row.usedBytes * 1000n / row.allowanceBytes!) / 10n) }))
-      .sort((left, right) => right.utilizationPercent - left.utilizationPercent).slice(0, 50);
-      storageDetails = { categories: storage.categories, largestSchools: storage.largestSchools, byPlan, nearLimit: schoolsNearStorageLimit };
-    }
+    const storage = await platformStorage(tx, includeStorageDetails);
     const [schools] = await tx.$queryRaw<Array<{ total: number; active: number; trial: number; suspended: number; branches: number }>>`
       SELECT count(*)::int AS total,
         count(*) FILTER (WHERE status::text = 'ACTIVE')::int AS active,
@@ -205,7 +139,7 @@ export async function getPlatformSystemSnapshot(actor: VerifiedPlatformActor, in
     return {
       collectedAt: new Date().toISOString(),
       database: database ?? null,
-      storage: { ...(storageSummary ?? { usedBytes: "0", fileCount: 0, schools: 0 }), ...storageDetails },
+      storage,
       schools: schools ?? { total: 0, active: 0, trial: 0, suspended: 0, branches: 0 },
       apiMetrics,
       errors: errorCounts,
@@ -580,16 +514,16 @@ export async function getPlatformIntegrationStatus(actor: VerifiedPlatformActor)
   const env = getServerEnv();
   const backupProvider = backupRunnerConfiguration();
   const core = await companyTransaction(actor, "platform.system.health", async (tx) => {
-    const [storage] = await tx.$queryRaw<Array<{ fileAssetCount: number }>>`SELECT count(*)::int AS "fileAssetCount" FROM file_assets WHERE lifecycle_status = 'ACTIVE'`;
+    const storage = await platformStorage(tx, false);
     const [pool] = await tx.$queryRaw<Array<{ available: boolean }>>`SELECT true AS available`;
-    return { fileAssetCount: storage?.fileAssetCount ?? 0, postgres: pool?.available ?? false };
+    return { fileAssetCount: storage.authorized ? storage.fileCount : null, postgres: pool?.available ?? false };
   });
   return {
     checkedAt: new Date().toISOString(),
     integrations: [
       { key: "postgresql", name: "PostgreSQL", category: "Database", status: core.postgres ? "CONNECTED" : "UNKNOWN", detail: "Application database connection is available; credentials are not exposed." },
       { key: "redis", name: "Redis and BullMQ", category: "Queue and cache", status: env.REDIS_URL ? "CONFIGURED_UNVERIFIED" : "NOT_CONFIGURED", detail: env.REDIS_URL ? "Redis is configured. Live queue depth and worker heartbeat require the job collector." : "REDIS_URL is not configured." },
-      { key: "storage", name: "Application file storage", category: "Storage", status: env.STORAGE_ROOT ? "CONFIGURED" : "NOT_CONFIGURED", detail: `${core.fileAssetCount.toLocaleString()} active file metadata records. Physical capacity requires a host collector.` },
+      { key: "storage", name: "Application file storage", category: "Storage", status: env.STORAGE_ROOT ? "CONFIGURED" : "NOT_CONFIGURED", detail: core.fileAssetCount === null ? "Storage totals require company admin access." : `${core.fileAssetCount.toLocaleString()} active or uploading files. Open Storage management for disk capacity.` },
       { key: "backup", name: "Encrypted backup runner", category: "Backup", status: backupProvider.configured ? "CONFIGURED_UNVERIFIED" : "NOT_CONFIGURED", detail: "Existing host backup script configuration is checked without reading secrets. Execution and isolated restore evidence are shown separately." },
       { key: "billing", name: "Subscription payment provider", category: "Payments", status: env.BILLING_GATEWAY_ENABLED === "true" ? "CONFIGURED_UNVERIFIED" : "DISABLED", detail: "The active gateway setting is reported without provider credentials." },
       { key: "communications", name: "Communication delivery", category: "Communication", status: env.COMMUNICATION_LIVE_DELIVERY_ENABLED === "true" ? "CONFIGURED_UNVERIFIED" : "DISABLED", detail: "Live delivery setting only; no test message is sent." },

@@ -1,4 +1,13 @@
 import "server-only";
+import { savePlanSelection } from "./save-plan-selection";
+import { hasCompanyPermission } from "./company-access";
+import {
+  getSchoolStorageSummary,
+  lockSchoolStorage,
+  readStorageCapacity,
+  storageTermsSchema,
+} from "@/server/school/storage-quota";
+import type { SchoolStorageSummary } from "@arclivo/portal-core";
 import { applyPricing, loadPricing, pricingChange } from "./school-plan-billing";
 import type { PricingPanel } from "@/features/platform/school-pricing";
 import { loadRoleCatalog, validateRoleChanges, writeRoleChanges } from "./school-plan-roles";
@@ -26,6 +35,7 @@ const change = z
     version: z.number().int().nonnegative(),
     selection: selectionSchema,
     billing: pricingChange.optional(),
+    storage: storageTermsSchema.optional(),
     confirm: z.literal(true),
     reason: z.string().trim().min(5).max(500),
   })
@@ -149,12 +159,22 @@ async function load(tx: Prisma.TransactionClient, schoolId: string) {
   };
 }
 
-export type BuilderData = Awaited<ReturnType<typeof load>> & { billing?: PricingPanel };
+export type BuilderData = Awaited<ReturnType<typeof load>> & {
+  billing?: PricingPanel;
+  storage?: { usage: SchoolStorageSummary; canManage: boolean };
+};
 export function getSchoolPlan(actor: VerifiedPlatformActor, id: string) {
-  return schoolControl(actor, id, permission, async (tx, schoolId) => ({
-    ...(await load(tx, schoolId)),
-    billing: await loadPricing(tx, schoolId, actor),
-  }));
+  return schoolControl(actor, id, permission, async (tx, schoolId) => {
+    const data = await load(tx, schoolId);
+    const billing = await loadPricing(tx, schoolId, actor);
+    const storage = billing
+      ? {
+          canManage: await hasCompanyPermission(tx, actor, "platform.subscriptions.manage"),
+          usage: await getSchoolStorageSummary(tx, schoolId),
+        }
+      : undefined;
+    return { ...data, billing, storage };
+  });
 }
 
 export async function saveSchoolPlan(
@@ -169,6 +189,26 @@ export async function saveSchoolPlan(
   const result = await schoolControl(actor, schoolId, permission, async (tx, id, membershipId) => {
     await lockSchool(tx, id);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('school-plan:' || ${id}::uuid::text, 0))`;
+    const storage = parsed.data.storage;
+    if (
+      storage &&
+      (!(await hasCompanyPermission(tx, actor, "platform.subscriptions.view")) ||
+        !(await hasCompanyPermission(tx, actor, "platform.subscriptions.manage")))
+    ) {
+      throw new PlatformReportingError(
+        "Subscription management access is required to edit storage.",
+        "FORBIDDEN",
+      );
+    }
+    if (storage || parsed.data.billing) await lockSchoolStorage(tx, id);
+    const before = storage ? await readStorageCapacity(tx, id) : undefined;
+    if (
+      storage?.bonusUntil &&
+      before &&
+      storage.bonusUntil < before.today &&
+      (storage.bonusUntil !== before.terms.bonusUntil || storage.bonusGiB !== before.terms.bonusGiB)
+    )
+      return fail("Choose a current or future bonus end date.");
     if (parsed.data.billing) {
       if (((await readSchoolPlan(tx, id))?.version ?? 0) !== version)
         return fail("This plan changed in another session. Reload to review the latest version.");
@@ -186,10 +226,7 @@ export async function saveSchoolPlan(
       return fail(
         "A feature, role or teacher assignment is unavailable. Reload and review your selections.",
       );
-    const [saved] = await tx.$queryRaw<{ version: number }[]>`
-   INSERT INTO school_access_plans (school_id,selection) VALUES (${id}::uuid,${JSON.stringify(selection)}::jsonb)
-   ON CONFLICT (school_id) DO UPDATE SET selection=excluded.selection, version=school_access_plans.version+1, updated_at=now()
-   WHERE school_access_plans.version=${version} RETURNING version`;
+    const saved = await savePlanSelection(tx, id, version, selection, storage);
     if (!saved) return fail("Plan changed. Reload before saving.");
     try {
       await writeRoleChanges(tx, id, membershipId, current.initial, selection, reason);
@@ -218,6 +255,12 @@ export async function saveSchoolPlan(
         metadata: {
           reason,
           version: saved.version,
+          ...(storage && before
+            ? {
+                previousStorage: JSON.stringify(before.terms),
+                newStorage: JSON.stringify(storage),
+              }
+            : {}),
           features: selection.features.length,
           roles: selection.roles.length,
           duties: selection.duties.length,
@@ -227,7 +270,11 @@ export async function saveSchoolPlan(
         },
       },
     );
-    return parsed.data.billing ? { ...saved, billing: await loadPricing(tx, id, actor) } : saved;
+    return {
+      ...saved,
+      ...(parsed.data.billing ? { billing: await loadPricing(tx, id, actor) } : {}),
+      ...(storage || parsed.data.billing ? { usage: await getSchoolStorageSummary(tx, id) } : {}),
+    };
   });
   await invalidateDashboardCacheForSchool(schoolId).catch(() => 0);
   return result;

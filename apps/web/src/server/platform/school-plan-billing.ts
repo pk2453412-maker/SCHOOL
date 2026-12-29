@@ -94,6 +94,7 @@ export async function loadPricing(
           features: config.features,
           cycles,
           trialDays: config.trialDays,
+          storageBytes: config.limits.storageBytes,
           customRoleLimit: customLimit(config.limits.customRoles),
         });
     }

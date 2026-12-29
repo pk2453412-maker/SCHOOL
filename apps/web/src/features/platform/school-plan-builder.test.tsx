@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { SchoolPlanBuilder } from "./school-plan-builder";
@@ -9,7 +10,77 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 afterEach(() => {
+  refresh.mockClear();
   vi.unstubAllGlobals();
+});
+
+it("reviews a storage-only change, validates expiry and saves it separately from billing", async () => {
+  const catalog = {
+    staff: [],
+    teachers: [],
+    permissions: [],
+    customRoleLimit: null,
+    features: [],
+    roles: [{ key: "SCHOOL_OWNER", name: "School Owner", accounts: 1 }],
+  } satisfies Catalog;
+  const selection = preset(1, catalog);
+  const data = {
+    schoolId: "example",
+    name: "Test School",
+    version: 2,
+    initial: selection,
+    selection,
+    catalog,
+    counts: { staff: 0, parents: 0, students: 0 },
+    editable: true,
+    storage: {
+      canManage: false,
+      usage: {
+        planBytes: "10737418240",
+        limitBytes: "10737418240",
+        eligible: true,
+        today: "2026-07-01",
+        terms: { baseGiB: null, bonusGiB: 0, bonusUntil: null },
+        usedBytes: "8589934592",
+        reservedBytes: "0",
+        remainingBytes: "2147483648",
+        percent: 80,
+        warning: null,
+        categories: [],
+      },
+    },
+  };
+  const save = vi
+    .fn()
+    .mockResolvedValue({ ok: true, json: async () => ({ data: { version: 3 } }) });
+  vi.stubGlobal("fetch", save);
+  const { rerender } = render(<SchoolPlanBuilder data={data} />);
+  fireEvent.click(screen.getByText("School storage"));
+  const base = screen.getByLabelText(/Custom base/);
+  expect(base).toBeDisabled();
+  rerender(<SchoolPlanBuilder data={{ ...data, storage: { ...data.storage, canManage: true } }} />);
+  fireEvent.change(base, { target: { value: "5" } });
+  expect(screen.getByText(/3 GiB over the limit/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/Bonus storage/), { target: { value: "7" } });
+  expect(screen.getAllByText(/future end date/).length).toBeGreaterThan(0);
+  fireEvent.change(screen.getByLabelText(/Bonus through/), { target: { value: "2027-12-31" } });
+  fireEvent.click(screen.getByRole("button", { name: /Next · Staff duties/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Next · Review/ }));
+  expect(screen.getByText("10 GiB → 12 GiB")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/Reason for change/), {
+    target: { value: "School agreement" },
+  });
+  const review = screen.getByRole("checkbox", { name: /I reviewed/ });
+  fireEvent.click(review);
+  fireEvent.change(base, { target: { value: "6" } });
+  expect(review).not.toBeChecked();
+  fireEvent.click(review);
+  fireEvent.click(screen.getByRole("button", { name: "Save custom plan" }));
+  expect(await screen.findByText(/Plan saved/)).toBeInTheDocument();
+  const body = JSON.parse(save.mock.calls[0]![1].body);
+  expect(body.storage).toEqual({ baseGiB: 6, bonusGiB: 7, bonusUntil: "2027-12-31" });
+  expect(body.selection.storage).toBeUndefined();
+  expect(body.billing).toBeUndefined();
 });
 
 it("saves negotiated pricing with the selected access and requires review after rate changes", async () => {

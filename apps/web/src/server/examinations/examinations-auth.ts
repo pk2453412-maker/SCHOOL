@@ -1,5 +1,6 @@
 import "server-only";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
+import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { createHash } from "node:crypto";
 import Redis from "ioredis";
@@ -592,7 +593,7 @@ export async function saveExaminationsPrivateFile(input: {
   const { storageKey, fileId } = createExaminationsPrivateStorageKey(input.schoolId, input.bucket);
   const absPath = resolveExaminationsPrivateStoragePath(root, input.schoolId, input.bucket, fileId);
   await ensureStorageDirectory(dirname(absPath), root);
-  await writeFile(absPath, input.data);
+  await writeSchoolFiles(input.tx, input.schoolId, [{ path: absPath, bytes: input.data }], ExaminationsServiceError);
 
   const asset = await input.tx.fileAsset.create({
     data: {

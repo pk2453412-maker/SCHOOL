@@ -1,6 +1,6 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import Redis from "ioredis";
 import {
@@ -435,7 +435,7 @@ export async function saveCommunicationPrivateFile(input: {
   const { storageKey, fileId } = createCommunicationPrivateStorageKey(input.schoolId, input.bucket);
   const absPath = resolveCommunicationPrivateStoragePath(root, input.schoolId, input.bucket, fileId);
   await ensureStorageDirectory(dirname(absPath), root);
-  await writeFile(absPath, input.data);
+  await writeSchoolFiles(input.tx, input.schoolId, [{ path: absPath, bytes: input.data }], CommunicationServiceError);
 
   const asset = await input.tx.fileAsset.create({
     data: {

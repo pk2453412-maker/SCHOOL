@@ -1,6 +1,7 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import crypto from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { $Enums, type Prisma } from "@arclivo/database/client";
 import {
@@ -401,7 +402,7 @@ export async function exportSavedReport(reportId: string, format: $Enums.ReportE
       fileId,
     );
     await mkdir(path.dirname(diskPath), { recursive: true });
-    await writeFile(diskPath, buffer);
+    await writeSchoolFiles(tx, scope.schoolId, [{ path: diskPath, bytes: buffer }], AnalyticsServiceError);
 
     const checksumSha256 = crypto.createHash("sha256").update(buffer).digest("hex");
     await tx.fileAsset.create({

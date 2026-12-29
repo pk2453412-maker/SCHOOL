@@ -45,7 +45,7 @@ export interface EditorEntitlementContext {
   allowPremiumComponents: boolean;
   allowedTemplateKeys: readonly string[] | null;
   storageUsedBytes: number;
-  storageLimitBytes: number;
+  storageLimitBytes: number | null;
 }
 
 export interface EditorPermissions {

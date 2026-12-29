@@ -610,7 +610,7 @@ export async function issueEmployeeIdCard(employeeId: string, rawInput: unknown)
       { orientation: input.orientation, includeQrCode: input.includeQrCode },
     );
 
-    const { storageKey } = await writeHrmsPrivateFile(scope.schoolId, employeeId, "id-cards", pdfBytes);
+    const { storageKey } = await writeHrmsPrivateFile(tx, scope.schoolId, employeeId, "id-cards", pdfBytes);
     const fileName = `${cardNumber}.pdf`;
 
     const pdfAssetId = randomUUID();
@@ -737,7 +737,7 @@ export async function issueEmployeeCertificate(employeeId: string, rawInput: unk
     };
 
     const pdfBytes = await generateEmployeeCertificatePdf(snapshot);
-    const { storageKey } = await writeHrmsPrivateFile(scope.schoolId, employeeId, "certificates", pdfBytes);
+    const { storageKey } = await writeHrmsPrivateFile(tx, scope.schoolId, employeeId, "certificates", pdfBytes);
     const fileName = `${certNumber}.pdf`;
 
     const pdfAssetId = randomUUID();

@@ -498,6 +498,32 @@
 #ar-school-builder .pricing-panel .rate {
   float: right;
 }
+#ar-school-builder .storage-panel .price-fields {
+  border: 0;
+  margin: 16px 0 8px;
+  padding: 0;
+}
+#ar-school-builder .storage-panel input { width: 100%; }
+#ar-school-builder .storage-stats, #ar-school-builder .storage-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-size: 13px;
+  color: var(--sub);
+}
+#ar-school-builder .storage-stats b {
+  display: block;
+  color: var(--ink);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+#ar-school-builder .storage-panel progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--leaf);
+  margin-top: 8px;
+}
+#ar-school-builder .storage-categories { margin-top: 10px; }
 #ar-school-builder .pricing-panel a {
   font-weight: 600;
   margin-top: 10px;

@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma, PrismaClient } from "../../generated/client/client";
 import { tenantContextSchema, type TenantContext } from "./tenant-context";
 import { validateTenantResources } from "./tenant-validation";
+import { withFileTransaction } from "./file-transaction";
 
 export async function applyTenantContext(
   transaction: Prisma.TransactionClient,
@@ -26,7 +27,8 @@ export async function withTenantTransaction<Result>(
   operation: (transaction: Prisma.TransactionClient) => Promise<Result>,
 ): Promise<Result> {
   const validatedContext = tenantContextSchema.parse(context);
-  return prisma.$transaction(
+  return withFileTransaction(
+    prisma,
     async (transaction) => {
       await applyTenantContext(transaction, validatedContext);
       await validateTenantResources(transaction, validatedContext);

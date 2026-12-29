@@ -1,4 +1,5 @@
 import "server-only";
+import { readStorageCapacity } from "./storage-quota";
 import { effectivePlan } from "@arclivo/database/school-plan";
 import { z } from "zod";
 import type { Prisma } from "@arclivo/database/client";
@@ -125,10 +126,8 @@ export async function getWebsiteEntitlementsInTransaction(
   const maxPublicForms = parseNullableIntLimit(limits.websitePublicForms);
   const maxLanguages = parseNullableIntLimit(limits.websiteLanguages);
   const customDomainsAllowed = parseNullableIntLimit(limits.customDomains);
-  const maxStorageBytes =
-    typeof limits.storageBytes === "string" && /^\d+$/.test(limits.storageBytes)
-      ? limits.storageBytes
-      : null;
+  const capacity = await readStorageCapacity(tx, schoolId);
+  const maxStorageBytes = capacity.limitBytes === undefined ? "0" : capacity.limitBytes;
 
   const premiumComponentsEnabled =
     websiteBuilderEnabled && (!access || premiumOverride !== false) &&
@@ -152,7 +151,7 @@ export async function getWebsiteEntitlementsInTransaction(
     parseNullableIntLimit(limits.websiteRetainedReleases) ??
     (Number.isInteger(defaultRetention) && defaultRetention >= 3 ? defaultRetention : 20);
 
-  const usedStorageBytes = (storageAggregate._sum.sizeBytes ?? 0n).toString();
+  const usedStorageBytes = ((storageAggregate._sum.sizeBytes ?? 0n) + BigInt(capacity.reservedBytes)).toString();
 
   return {
     planCode,
@@ -204,28 +203,6 @@ export async function assertWebsitePageCreationQuota(
   const summary = await assertWebsiteBuilderWriteEntitlement(tx, schoolId);
   if (summary.maxPages !== null && summary.usedPages + 1 > summary.maxPages) {
     throw new Error("WEBSITE_PAGE_LIMIT_REACHED");
-  }
-  return summary;
-}
-
-export async function assertWebsiteStorageQuota(
-  tx: Prisma.TransactionClient,
-  schoolId: string,
-  additionalBytes: bigint,
-): Promise<WebsiteEntitlementSummary> {
-  await tx.$executeRaw`
-    SELECT pg_advisory_xact_lock(
-      hashtext(${schoolId}),
-      hashtext('storageBytes')
-    )
-  `;
-  const summary = await assertWebsiteBuilderWriteEntitlement(tx, schoolId);
-  if (summary.maxStorageBytes !== null) {
-    const used = BigInt(summary.usedStorageBytes);
-    const limit = BigInt(summary.maxStorageBytes);
-    if (used + additionalBytes > limit) {
-      throw new Error("WEBSITE_STORAGE_LIMIT_REACHED");
-    }
   }
   return summary;
 }

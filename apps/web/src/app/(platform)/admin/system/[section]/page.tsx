@@ -133,15 +133,192 @@ export default async function PlatformSystemSectionPage({ params, searchParams }
       <Stat label="PostgreSQL migration ledger" value={snapshot.migrations.applied === null ? "Unavailable" : String(snapshot.migrations.applied)} detail={snapshot.migrations.applied === null ? "Ledger not available" : `Completed, non-rolled-back migrations · latest ${snapshot.migrations.lastMigration ?? "unknown"}`} />
       <Stat label="Oldest active transaction" value={db?.oldestTransactionSeconds === null || !db ? "Unavailable" : `${db.oldestTransactionSeconds}s`} detail="Idle transactions are excluded" />
     </section>}
-    {section === "storage" && snapshot && storage && <>
-      <section className="grid gap-3 sm:grid-cols-3"><Stat label="Logical storage used" value={<Bytes value={storage.usedBytes} />} detail="From active FileAsset metadata" /><Stat label="Tracked files" value={storage.fileCount.toLocaleString()} detail={`${storage.schools.toLocaleString()} schools`} /><Stat label="Physical capacity" value="Unavailable" detail="No host or storage provider capacity collector" /></section>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card><CardHeader><CardTitle>Storage by file category</CardTitle></CardHeader><CardContent>{storage.categories.length ? <div className="space-y-3">{storage.categories.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.category}><span>{row.category.replaceAll("_", " ")}</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> · {row.fileCount.toLocaleString()} files</span></div>)}</div> : <p className="text-sm text-muted-foreground">No active file metadata was found.</p>}</CardContent></Card>
-        <Card><CardHeader><CardTitle>Largest storage consumers</CardTitle></CardHeader><CardContent>{storage.largestSchools.length ? <div className="space-y-3">{storage.largestSchools.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.schoolId}><span>{row.schoolName}</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> · {row.fileCount.toLocaleString()} files</span></div>)}</div> : <p className="text-sm text-muted-foreground">No active school file usage was found.</p>}</CardContent></Card>
-        <Card><CardHeader><CardTitle>Storage by subscription plan</CardTitle></CardHeader><CardContent>{storage.byPlan.length ? <div className="space-y-3">{storage.byPlan.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.planCode}><span>{row.planCode} · {row.schools} schools</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> used · {row.allowanceBytes ? <><Bytes value={row.allowanceBytes} /> allowance</> : "Unlimited or not configured"}</span></div>)}</div> : <p className="text-sm text-muted-foreground">Current plan usage is unavailable.</p>}</CardContent></Card>
-        <Card><CardHeader><CardTitle>Schools approaching storage limit</CardTitle></CardHeader><CardContent>{storage.nearLimit.length ? <div className="space-y-3">{storage.nearLimit.map((row) => <div className="flex items-center justify-between gap-3 border-b pb-2 text-sm" key={row.schoolId}><span>{row.schoolName}</span><span className="text-muted-foreground"><Bytes value={row.usedBytes} /> / <Bytes value={row.allowanceBytes} /> · {row.utilizationPercent}%</span></div>)}</div> : <p className="text-sm text-muted-foreground">No school with a configured plan storage limit is above 85% of allowance.</p>}</CardContent></Card>
-      </div>
-    </>}
+      {section === "storage" && storage && !storage.authorized && (
+        <p>Storage totals require company admin access.</p>
+      )}
+      {section === "storage" && storage?.authorized && (
+        <>
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat
+              label="School files"
+              value={<Bytes value={storage.usedBytes} />}
+              detail={storage.fileCount.toLocaleString() + " active or uploading files"}
+            />
+            <Stat
+              label="Reserved"
+              value={<Bytes value={storage.reservedBytes} />}
+              detail={storage.schools.toLocaleString() + " schools monitored"}
+            />
+            <Stat
+              label="Storage volume free"
+              value={
+                storage.volume ? <Bytes value={storage.volume.availableBytes} /> : "Unavailable"
+              }
+              detail={
+                storage.volume
+                  ? storage.volume.percent + "% used across the volume"
+                  : "Check the storage mount"
+              }
+            />
+            <Stat
+              label="Schools to review"
+              value={storage.reviewCount.toLocaleString()}
+              detail={storage.mismatchCount + " with counter differences"}
+            />
+          </section>
+          {storage.volume && storage.volume.percent >= 80 && (
+            <p role="alert" className="rounded-lg border p-3 font-medium">
+              {storage.volume.percent >= 95
+                ? "Critical disk usage."
+                : "Storage volume is filling up."}{" "}
+              Check free space before selling more packs.
+            </p>
+          )}
+          {storage.reviewCount > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Storage checks · {storage.reviewCount}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <p className="text-muted-foreground text-sm">
+                  Limits use file records and unexpired reservations. Check differences before
+                  changing counters. Showing up to 50 schools.
+                </p>
+                {storage.review.map((row) => (
+                  <div
+                    key={row.schoolId}
+                    className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm"
+                  >
+                    <span>{row.schoolName}</span>
+                    <span>
+                      {[row.issue, row.mismatch ? "Counter differs from current usage" : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Storage by file category</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {storage.categories.length ? (
+                  <div className="space-y-3">
+                    {storage.categories.map((row) => (
+                      <div
+                        className="flex items-center justify-between gap-3 border-b pb-2 text-sm"
+                        key={row.category}
+                      >
+                        <span>{row.category.replaceAll("_", " ")}</span>
+                        <span className="text-muted-foreground">
+                          <Bytes value={row.usedBytes} /> · {row.fileCount.toLocaleString()} files
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    No active file metadata was found.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Largest storage consumers</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {storage.largestSchools.length ? (
+                  <div className="space-y-3">
+                    {storage.largestSchools.map((row) => (
+                      <div
+                        className="flex items-center justify-between gap-3 border-b pb-2 text-sm"
+                        key={row.schoolId}
+                      >
+                        <span>{row.schoolName}</span>
+                        <span className="text-muted-foreground">
+                          <Bytes value={row.usedBytes} /> · {row.fileCount.toLocaleString()} files
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    No active school file usage was found.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Storage by subscription plan</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {storage.byPlan.length ? (
+                  <div className="space-y-3">
+                    {storage.byPlan.map((row) => (
+                      <div
+                        className="flex items-center justify-between gap-3 border-b pb-2 text-sm"
+                        key={row.planCode}
+                      >
+                        <span>
+                          {row.planCode} · {row.schools} schools
+                        </span>
+                        <span className="text-muted-foreground">
+                          <Bytes value={row.usedBytes} /> used ·{" "}
+                          {row.missing ? (
+                            row.missing + " missing limits"
+                          ) : row.allowanceBytes === null ? (
+                            "Includes unlimited"
+                          ) : (
+                            <>
+                              <Bytes value={row.allowanceBytes} /> allowance
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    Current plan usage is unavailable.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Schools at 80% or higher · {storage.nearCount}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p className="text-muted-foreground">
+                  Includes unexpired reservations. Showing up to 50 schools.
+                </p>
+                {storage.nearLimit.length ? (
+                  storage.nearLimit.map((row) => (
+                    <div key={row.schoolId} className="border-b pb-2">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span>{row.schoolName}</span>
+                        <span>
+                          <Bytes value={row.allocatedBytes} /> /{" "}
+                          <Bytes value={row.allowanceBytes!} /> · {row.utilizationPercent}%
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground">{row.warning}</p>
+                    </div>
+                  ))
+                ) : (
+                  <p>No schools have reached the warning threshold.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
     {section === "api" && telemetry && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><Stat label="Requests (24h)" value={telemetry.apiMetrics.requests24h === null ? "Unavailable" : telemetry.apiMetrics.requests24h.toLocaleString()} detail={telemetry.apiMetrics.requests24h === null ? "No API telemetry collector has written records" : "Aggregated request buckets"} /><Stat label="Successful requests" value={telemetry.apiMetrics.successes24h === null ? "Unavailable" : telemetry.apiMetrics.successes24h.toLocaleString()} /><Stat label="Failed requests" value={telemetry.apiMetrics.failures24h === null ? "Unavailable" : telemetry.apiMetrics.failures24h.toLocaleString()} /><Stat label="Timeouts" value={telemetry.apiMetrics.timeouts24h === null ? "Unavailable" : telemetry.apiMetrics.timeouts24h.toLocaleString()} /><Stat label="Average response" value={telemetry.apiMetrics.averageMs === null ? "Unavailable" : `${telemetry.apiMetrics.averageMs} ms`} detail="Percentiles need request duration samples" /></section>}
     {section === "errors" && telemetry && <><section className="grid gap-3 sm:grid-cols-2"><Stat label="Open grouped errors" value={telemetry.errors.open === null ? "Unavailable" : telemetry.errors.open.toLocaleString()} detail={telemetry.errors.open === null ? "No records have been collected" : "Sanitized grouped application errors"} /><Stat label="Critical errors" value={telemetry.errors.critical === null ? "Unavailable" : telemetry.errors.critical.toLocaleString()} /></section>{applicationErrors && <PlatformApplicationErrorsWorkspace canEdit={await allowed("platform.incidents.manage")} initialErrors={applicationErrors} />}</>}
     {section === "servers" && <section className="grid gap-3 sm:grid-cols-2"><Stat label="Application process" value="Available" detail="Page and database health checks use the current server" /><Stat label="Host CPU" value="Unavailable" detail="Requires an authorized host metrics provider" /><Stat label="Host memory" value="Unavailable" detail="Requires an authorized host metrics provider" /><Stat label="Worker heartbeat" value="Unavailable" detail="Queue worker heartbeat collector is not connected" /></section>}

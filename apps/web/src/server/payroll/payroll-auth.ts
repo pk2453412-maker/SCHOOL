@@ -1,5 +1,5 @@
 import "server-only";
-import { writeFile } from "node:fs/promises";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { dirname } from "node:path";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
@@ -273,7 +273,7 @@ export async function savePayrollPrivateFile(input: {
   const { storageKey, fileId } = createPayrollPrivateStorageKey(input.schoolId, input.bucket);
   const absPath = resolvePayrollPrivateStoragePath(root, input.schoolId, input.bucket, fileId);
   await ensureStorageDirectory(dirname(absPath), root);
-  await writeFile(absPath, input.data);
+  await writeSchoolFiles(input.tx, input.schoolId, [{ path: absPath, bytes: input.data }], PayrollServiceError);
 
   const asset = await input.tx.fileAsset.create({
     data: {

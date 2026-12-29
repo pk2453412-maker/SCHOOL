@@ -16,6 +16,12 @@ import { RoleControls, StaffRoles, AccessReview } from "./school-plan-access";
 import { withPlanRoles, responsibilityIssue } from "./school-plan";
 import { PlanPricing, RateSummary } from "./school-plan-pricing";
 import { emptyPricing, pricingPreview, type PricingDraft } from "./school-pricing";
+import {
+  SchoolPlanStorage,
+  StorageReview,
+  previewStorage,
+  storageDraft,
+} from "./school-plan-storage";
 import "./school-plan-builder.css";
 
 const pages = ["Features", "Roles", "Staff duties", "Review"];
@@ -92,6 +98,9 @@ export function SchoolPlanBuilder({ data }: { data: BuilderData }) {
   const [panel, setPanel] = useState(data.billing);
   const [pricing, setPricing] = useState(emptyPricing);
   const quote = pricingPreview(panel, pricing);
+  const [usage, setUsage] = useState(data.storage?.usage);
+  const [storage, setStorage] = useState(() => storageDraft(usage?.terms));
+  const capacity = usage ? previewStorage(usage, storage, quote.offer, pricing.trial) : undefined;
   function pricedCatalog(value: PricingDraft) {
     const offer = pricingPreview(panel, value).offer;
     if (!offer) return data.catalog;
@@ -123,9 +132,10 @@ export function SchoolPlanBuilder({ data }: { data: BuilderData }) {
   );
   const issue = disabledEdit
     ? "Enable " + disabledEdit.name + " to save its changes or reset the draft."
-    : quote.issue || responsibilityIssue(draft, catalog);
+    : capacity?.issue || quote.issue || responsibilityIssue(draft, catalog);
   const { features, roles, duties } = draft;
-  const changed = quote.changed || JSON.stringify(base) !== JSON.stringify(draft);
+  const changed =
+    capacity?.changed || quote.changed || JSON.stringify(base) !== JSON.stringify(draft);
   const portals = roles.filter((k) => ["STUDENT", "PARENT"].includes(k)).length;
   const person = catalog.teachers.find((t) => dutyKey(t) === teacher) ?? catalog.teachers[0];
   const actions = duties.find((d) => person && dutyKey(d) === dutyKey(person))?.actions ?? [];
@@ -182,6 +192,7 @@ export function SchoolPlanBuilder({ data }: { data: BuilderData }) {
             version,
             selection: draft,
             billing: quote.request,
+            storage: capacity?.changed ? capacity.terms : undefined,
             confirm: confirmed,
             reason,
           }),
@@ -197,6 +208,10 @@ export function SchoolPlanBuilder({ data }: { data: BuilderData }) {
       if (result.data.billing) {
         setPanel(result.data.billing);
         setPricing(emptyPricing());
+      }
+      if (result.data.usage) {
+        setUsage(result.data.usage);
+        setStorage(storageDraft(result.data.usage.terms));
       }
       setBase(draft);
       setVersion(result.data.version);
@@ -322,6 +337,20 @@ export function SchoolPlanBuilder({ data }: { data: BuilderData }) {
             update={updatePrice}
           />
         )}
+        {usage && capacity && data.storage && (
+          <SchoolPlanStorage
+            usage={usage}
+            draft={storage}
+            preview={capacity}
+            editable={data.editable && data.storage.canManage}
+            update={(value) => {
+              setStorage(value);
+              setConfirmed(false);
+              setError("");
+              setSaved(false);
+            }}
+          />
+        )}
         <nav ref={nav} className="nav" aria-label="Plan sections">
           {pages.map((title, i) => (
             <button type="button" key={title} aria-pressed={page === i} onClick={() => go(i)}>
@@ -420,6 +449,9 @@ export function SchoolPlanBuilder({ data }: { data: BuilderData }) {
               <>
                 {head("Review access", status)}
                 {panel && quote.changed && <RateSummary panel={panel} draft={pricing} />}
+                {usage && capacity && !capacity.issue && (capacity.changed || quote.offer) && (
+                  <StorageReview usage={usage} preview={capacity} />
+                )}
                 {saved && (
                   <p className="soft" role="status">
                     Plan saved for {data.name} · Version {version}
@@ -544,6 +576,7 @@ export function SchoolPlanBuilder({ data }: { data: BuilderData }) {
                   className="linker"
                   onClick={() => {
                     setPricing(emptyPricing());
+                    setStorage(storageDraft(usage?.terms));
                     update(base, "current");
                     setReason("");
                   }}

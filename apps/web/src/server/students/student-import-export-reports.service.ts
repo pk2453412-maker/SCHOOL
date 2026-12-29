@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import {
   buildXlsxBuffer,
@@ -16,7 +15,6 @@ import {
   studentReportFilterSchema,
   type StandardImportColumnKey,
 } from "@arclivo/students";
-import { ensureStorageDirectory, getStorageRoot, resolveSafeStoragePath } from "@arclivo/storage";
 import {
   assertBranchAuthorized,
   getAllowedBranchFilterList,
@@ -585,12 +583,8 @@ export async function exportAuthorizedStudents(rawInput: unknown) {
       ext = "csv";
     }
 
-    const exportId = randomUUID();
     const fileName = `students-${input.reportType.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.${ext}`;
-    const exportPath = resolveSafeStoragePath(getStorageRoot(), "private", "schools", scope.schoolId, "students", "exports", `${exportId}.${ext}`);
-    await ensureStorageDirectory(exportPath.replace(/[/\\][^/\\]+$/, ""), getStorageRoot());
-    await writeFile(exportPath, buffer);
-
+    // Return this export directly without retaining a second copy on disk.
     await writeAuditEvent(
       tx,
       { schoolId: scope.schoolId, actorId: scope.actorId, actorMembershipId: scope.actorMembershipId },

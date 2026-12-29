@@ -2007,6 +2007,61 @@ model SupportTeam {
   @@map("support_teams")
 }
 
+/// Public website requests never carry a school, portal actor or tenant grant.
+model VisitorSupportUsage {
+  dimension String   @db.VarChar(16)
+  subject   String   @db.VarChar(64)
+  resetsAt  DateTime @map("resets_at") @db.Timestamptz(3)
+  used      Int
+
+  @@id([dimension, subject, resetsAt])
+  @@index([resetsAt])
+  @@map("visitor_support_usage")
+}
+
+model VisitorSupportTicket {
+  assignedMembershipId String? @map("assigned_membership_id") @db.Uuid
+  assignee PlatformMembership? @relation(fields: [assignedMembershipId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  leadId String? @unique @map("lead_id") @db.Uuid
+  lead SalesLead? @relation(fields: [leadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesContact Json? @map("sales_contact")
+  salesConsentAt DateTime? @map("sales_consent_at") @db.Timestamptz(3)
+  revision Int @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  messages VisitorSupportMessage[]
+  id             String   @id @default(uuid()) @db.Uuid
+  ticketNumber   String   @unique @map("ticket_number") @db.VarChar(32)
+  requestHash    String   @unique @map("request_hash") @db.VarChar(64)
+  department     String   @db.VarChar(24)
+  email          String   @db.VarChar(254)
+  message        String   @db.VarChar(1500)
+  language       String   @db.VarChar(8)
+  status         String   @default("NEW") @db.VarChar(24)
+  consentVersion String   @map("consent_version") @db.VarChar(24)
+  consentAt      DateTime @map("consent_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([department, status, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([assignedMembershipId, status])
+  @@index([updatedAt(sort: Desc)])
+  @@map("visitor_support_tickets")
+}
+
+model VisitorSupportMessage {
+  id String @id @default(uuid()) @db.Uuid
+  ticketId String @map("ticket_id") @db.Uuid
+  ticket VisitorSupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  authorMembershipId String? @map("author_membership_id") @db.Uuid
+  author PlatformMembership? @relation(fields: [authorMembershipId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  body String @db.VarChar(1500)
+  delivery String @default("IN_APP") @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([ticketId, createdAt])
+  @@map("visitor_support_messages")
+}
+
 model SupportTicket {
   id             String              @id @default(uuid()) @db.Uuid
   schoolId       String              @map("school_id") @db.Uuid
@@ -3335,6 +3390,8 @@ model BranchMembership {
 }
 
 model PlatformMembership {
+  visitorTickets VisitorSupportTicket[]
+  visitorMessages VisitorSupportMessage[]
   id        String                  @id @default(uuid()) @db.Uuid
   userId    String                  @map("user_id") @db.Uuid
   type      PlatformMembershipType
@@ -18479,6 +18536,7 @@ enum SalesOnboardingStage {
 }
 
 model SalesLead {
+  visitorTicket             VisitorSupportTicket?
   id                        String           @id @default(uuid()) @db.Uuid
   referenceCode             String           @unique @map("reference_code") @db.VarChar(40)
   inquiryType               SalesInquiryType @default(DEMO_REQUEST) @map("inquiry_type")
@@ -19409,6 +19467,7 @@ model CompanySchoolInvoiceTax {
 }
 
 model BillingAddOnCatalog {
+  storageGiB   Int? @map("storage_gib")
   code         String @id @db.VarChar(40)
   name         String @db.VarChar(120)
   currency     String @db.Char(3)

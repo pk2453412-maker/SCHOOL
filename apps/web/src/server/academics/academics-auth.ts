@@ -1,6 +1,6 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import Redis from "ioredis";
-import { writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { invalidateSchoolDashboardCache } from "@arclivo/cache";
 import { writeAuditEvent } from "@arclivo/database/audit";
@@ -326,6 +326,7 @@ export async function allocateAcademicSequence(
 }
 
 export async function writeAcademicPrivateFile(
+  tx: Prisma.TransactionClient,
   schoolId: string,
   bucket: AcademicPrivateBucket,
   bytes: Uint8Array | Buffer,
@@ -334,6 +335,6 @@ export async function writeAcademicPrivateFile(
   const { fileId, storageKey } = createAcademicPrivateStorageKey(schoolId, bucket);
   const absPath = resolveAcademicPrivateStoragePath(root, schoolId, bucket, fileId);
   await ensureStorageDirectory(dirname(absPath), root);
-  await writeFile(absPath, bytes);
+  await writeSchoolFiles(tx, schoolId, [{ path: absPath, bytes }], AcademicsServiceError);
   return { fileId, storageKey, absPath };
 }

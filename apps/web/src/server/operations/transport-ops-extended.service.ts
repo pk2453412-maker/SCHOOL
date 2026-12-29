@@ -1,6 +1,7 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import type { Prisma } from "@arclivo/database/client";
 import { nextTenantNumber } from "@arclivo/database/numbering";
@@ -1622,7 +1623,7 @@ export async function uploadPrivateTransportFile(rawInput: {
       const { fileId, storageKey } = createTransportPrivateStorageKey(scope.schoolId, input.bucket);
       const diskPath = resolveTransportPrivateStoragePath(getStorageRoot(), scope.schoolId, input.bucket, fileId);
       await ensureStorageDirectory(diskPath.replace(/[/\\][^/\\]+$/, ""), getStorageRoot());
-      await writeFile(diskPath, bytes);
+      await writeSchoolFiles(tx, scope.schoolId, [{ path: diskPath, bytes }], OperationsServiceError);
       const safeName = sanitizeFilename(input.fileName);
       const sha256 = createHash("sha256").update(bytes).digest("hex");
 

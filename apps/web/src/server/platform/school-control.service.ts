@@ -1,4 +1,5 @@
 import "server-only";
+import { readStorageCapacity } from "@/server/school/storage-quota";
 import { effectivePlan } from "@arclivo/database/school-plan";
 import { Prisma } from "@arclivo/database/client";
 import { writePlatformAuditEvent } from "@arclivo/database/audit";
@@ -135,8 +136,10 @@ export function getSchoolControlUsage(actor: VerifiedPlatformActor, schoolId: st
     ]);
     const config = subscription?.planVersion.configuration;
     const raw = config && typeof config === "object" && !Array.isArray(config) ? config.limits : null;
-    const limits = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const limits: Record<string, unknown> = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw } : {};
+    const capacity = await readStorageCapacity(tx, id);
+    limits.storageBytes = capacity.limitBytes;
     return { students, active, employees, teachers, parents, branches, files: storage._count._all,
-      storedBytes: storage._sum.sizeBytes ?? 0n, pages, limits, plan: subscription?.planVersion.plan.code };
+      storedBytes: storage._sum.sizeBytes ?? 0n, reservedBytes: BigInt(capacity.reservedBytes), pages, limits, plan: subscription?.planVersion.plan.code };
   });
 }

@@ -83,6 +83,10 @@ async function runWorkerRuntime() {
   await companyFinanceQueue.waitUntilReady();
   await domainQueue.waitUntilReady();
   await supportQueue.waitUntilReady();
+  await supportQueue.upsertJobScheduler("visitor-support-maintenance", { every: 3_600_000 }, {
+    name: "support.visitor-maintenance", data: {},
+    opts: { attempts: 3, backoff: { type: "exponential", delay: 30_000 }, removeOnComplete: 48, removeOnFail: 100 },
+  });
   const [supportJobFunctions] = await getPrismaClient().$queryRaw<Array<{ slaProcessor: string | null; announcementPublisher: string | null }>>`
     SELECT to_regprocedure('public.evaluate_due_support_slas(timestamp with time zone)')::text AS "slaProcessor",
       to_regprocedure('public.publish_due_platform_announcements(timestamp with time zone)')::text AS "announcementPublisher"`;
@@ -219,6 +223,13 @@ async function runWorkerRuntime() {
   const supportWorker = new Worker(
     "arclivo-support",
     async (job: Job) => {
+      if (job.name === "support.visitor-maintenance") {
+        // The queue payload never determines deletion scope or retention.
+        const purge = process.env.VISITOR_PURGE_CLOSED === "true";
+        const [result] = await getPrismaClient().$queryRaw<Array<{ removed: number }>>`
+          SELECT public.visitor_maintenance(${purge}) AS removed`;
+        return { removedClosedTickets: result?.removed ?? 0 };
+      }
       if (job.name === "support.evaluate-sla") {
         const [result] = await getPrismaClient().$queryRaw<Array<{ updated: number }>>`
           SELECT public.evaluate_due_support_slas() AS updated`;

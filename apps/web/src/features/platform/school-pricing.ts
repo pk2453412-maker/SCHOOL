@@ -8,6 +8,7 @@ export type Offer = {
   features: string[];
   cycles: { key: string; minor: string }[];
   trialDays: number;
+  storageBytes?: string | null;
   customRoleLimit: number | null;
 };
 export type PricingPanel = {

@@ -1,7 +1,10 @@
+import { SchoolStorageOrder } from "@/features/platform/school-storage-order";
+import { formatBillingAmount } from "@/features/platform/billing-format";
 import { AccessDeniedState, Badge, Card, CardContent, CardHeader, CardTitle, EmptyState, PageContainer, PageHeader } from "@arclivo/ui";
 import { getVerifiedSchoolActor } from "@/server/authorization-context";
 import { getSchoolBillingOverview, SchoolBillingError } from "@/server/school/school-billing.service";
 import { SchoolInvoiceCheckout } from "@/features/platform/school-invoice-checkout";
+import { SchoolStorageCard } from "@/features/dashboard-widgets/SchoolStorageCard";
 import { authorizeSchoolPermission } from "@arclivo/permissions/server";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +21,7 @@ export default async function SchoolBillingPage() {
     throw error;
   }
 
+  const otherCounters = overview.usageCounters.filter(counter => counter.resourceKey !== "storageBytes");
   return (
     <PageContainer className="space-y-5">
       <PageHeader title="Billing" description="Subscription, invoice, and usage information for this school." />
@@ -37,6 +41,9 @@ export default async function SchoolBillingPage() {
           )}
         </CardContent>
       </Card>
+      <SchoolStorageCard storage={overview.storage} />
+      {canPay.allowed && overview.subscription && overview.storageOffers?.length > 0 &&
+        <SchoolStorageOrder offers={overview.storageOffers} subscriptionId={overview.subscription.id} />}
       <Card>
         <CardHeader><CardTitle>Invoices</CardTitle></CardHeader>
         <CardContent>
@@ -50,7 +57,8 @@ export default async function SchoolBillingPage() {
                     <p className="font-medium">{invoice.invoiceNumber}</p>
                     {invoice.issueDate && <a className="text-sm text-primary hover:underline"
                       href={"/api/v1/school/billing/invoices/" + invoice.id + "/pdf"}>Invoice PDF</a>}
-                    <p className="text-sm text-muted-foreground">{invoice.currency} {invoice.totalMinor}</p>
+                    <p className="text-sm text-muted-foreground">{formatBillingAmount(invoice.currency, invoice.totalMinor)}</p>
+                    {invoice.items.map(item => <p key={item.id} className="text-sm">{item.description} × {item.quantity}</p>)}
                   </div>
                   <div className="flex items-center gap-3">
                     <Badge variant={invoice.status === "PAID" ? "success" : "secondary"}>{invoice.status}</Badge>
@@ -65,13 +73,13 @@ export default async function SchoolBillingPage() {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>Usage</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Other usage</CardTitle></CardHeader>
         <CardContent>
-          {overview.usageCounters.length === 0 ? (
+          {otherCounters.length === 0 ? (
             <EmptyState title="Usage unavailable" description="No usage counters have been measured for this school." />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
-              {overview.usageCounters.map((counter) => (
+              {otherCounters.map((counter) => (
                 <div key={counter.id} className="rounded-md border border-border p-3">
                   <p className="text-sm font-medium">{counter.resourceKey}</p>
                   <p className="text-sm text-muted-foreground">Used: {counter.usedValue} · Reserved: {counter.reservedValue}</p>

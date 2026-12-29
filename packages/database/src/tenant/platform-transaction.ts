@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma, PrismaClient } from "../../generated/client/client";
 import { platformContextSchema, type PlatformContext } from "./platform-context";
 import { TenantAccessError } from "./tenant-errors";
+import { withFileTransaction } from "./file-transaction";
 
 export async function applyPlatformContext(
   transaction: Prisma.TransactionClient,
@@ -28,7 +29,7 @@ export async function withPlatformTransaction<Result>(
   options?: { maxWait?: number; timeout?: number },
 ): Promise<Result> {
   const validatedContext = platformContextSchema.parse(context);
-  return prisma.$transaction(async (transaction) => {
+  return withFileTransaction(prisma, async (transaction) => {
     await applyPlatformContext(transaction, validatedContext);
     const membership = await transaction.platformMembership.findFirst({
       where: {

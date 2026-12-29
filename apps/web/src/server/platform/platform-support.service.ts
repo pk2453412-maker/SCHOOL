@@ -1,4 +1,5 @@
 import "server-only";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { recordSupportTicket } from "@/server/support/record-support-ticket";
 import { nextPlatformNumber } from "@arclivo/database/numbering";
 import { randomUUID, createHash } from "node:crypto";
@@ -22,7 +23,7 @@ import {
   hasValidSupportAttachmentSignature,
 } from "@arclivo/support";
 import { z } from "zod";
-import { writeFile, unlink, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import {
   assertUploadSize,
   ensureStorageDirectory,
@@ -955,56 +956,51 @@ export async function uploadPlatformSupportAttachment(
     const fileId = randomUUID();
     const storageKey = `private/schools/${ticket.schoolId}/support/${ticketId}/${fileId}`;
     const absolutePath = resolveSafeStoragePath(root, ...storageKey.split("/"));
-    let wrote = false;
-    try {
-      await ensureStorageDirectory(
-        resolveSafeStoragePath(root, "private", "schools", ticket.schoolId, "support", ticketId),
-        root,
-      );
-      await writeFile(absolutePath, bytes, { flag: "wx", mode: 0o600 });
-      wrote = true;
-      const checksum = createHash("sha256").update(bytes).digest("hex");
-      const fileAsset = await tx.fileAsset.create({
-        data: {
-          id: fileId,
-          schoolId: ticket.schoolId,
-          originalFilename: sanitizeFilename(filename),
-          storageKey,
-          mimeType,
-          sizeBytes: bytes.length,
-          checksumSha256: checksum,
-          visibility: "PRIVATE",
-          category: "SUPPORT",
-          lifecycleStatus: "ACTIVE",
-        },
-      });
-      const attachment = await tx.ticketAttachment.create({
-        data: {
-          id: randomUUID(),
-          ticketId,
-          schoolId: ticket.schoolId,
-          fileAssetId: fileAsset.id,
-          visibility,
-          originalName: sanitizeFilename(filename),
-          mimeType,
-          sizeBytes: bytes.length,
-        },
-      });
-      await writePlatformAuditEvent(
-        tx,
-        { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! },
-        {
-          action: "support.ticket.attachment.uploaded",
-          entityType: "TicketAttachment",
-          entityId: attachment.id,
-          metadata: { ticketId, visibility, mimeType, sizeBytes: bytes.length },
-        },
-      );
-      return attachment;
-    } catch (error) {
-      if (wrote) await unlink(absolutePath).catch(() => undefined);
-      throw error;
-    }
+    await ensureStorageDirectory(
+      resolveSafeStoragePath(root, "private", "schools", ticket.schoolId, "support", ticketId),
+      root,
+    );
+    // Scope the quota read to the authorized ticket, never to a request parameter.
+    await tx.$queryRaw`SELECT set_config('app.current_school_id', ${ticket.schoolId}, true)`;
+    await writeSchoolFiles(tx, ticket.schoolId, [{ path: absolutePath, bytes }], PlatformSupportError);
+    const checksum = createHash("sha256").update(bytes).digest("hex");
+    const fileAsset = await tx.fileAsset.create({
+      data: {
+        id: fileId,
+        schoolId: ticket.schoolId,
+        originalFilename: sanitizeFilename(filename),
+        storageKey,
+        mimeType,
+        sizeBytes: bytes.length,
+        checksumSha256: checksum,
+        visibility: "PRIVATE",
+        category: "SUPPORT",
+        lifecycleStatus: "ACTIVE",
+      },
+    });
+    const attachment = await tx.ticketAttachment.create({
+      data: {
+        id: randomUUID(),
+        ticketId,
+        schoolId: ticket.schoolId,
+        fileAssetId: fileAsset.id,
+        visibility,
+        originalName: sanitizeFilename(filename),
+        mimeType,
+        sizeBytes: bytes.length,
+      },
+    });
+    await writePlatformAuditEvent(
+      tx,
+      { actorId: actor.userId, platformMembershipId: actor.platformMembershipId! },
+      {
+        action: "support.ticket.attachment.uploaded",
+        entityType: "TicketAttachment",
+        entityId: attachment.id,
+        metadata: { ticketId, visibility, mimeType, sizeBytes: bytes.length },
+      },
+    );
+    return attachment;
   });
 }
 

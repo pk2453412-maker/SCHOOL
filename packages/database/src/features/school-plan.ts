@@ -124,7 +124,7 @@ export async function readSchoolPlan(
   schoolId: string,
 ): Promise<SchoolPlan | null> {
   const [row] = await tx.$queryRaw<Array<{ selection: unknown; version: number }>>`
-  SELECT selection, version FROM school_access_plans WHERE school_id=${schoolId}::uuid`;
+  SELECT selection - 'storage' AS selection, version FROM school_access_plans WHERE school_id=${schoolId}::uuid`;
   return row ? { ...selectionSchema.parse(row.selection), version: row.version } : null;
 }
 

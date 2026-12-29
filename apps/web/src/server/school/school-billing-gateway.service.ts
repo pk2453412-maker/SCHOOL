@@ -1,3 +1,4 @@
+import { storageSubscription } from "./storage-orders";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
@@ -158,6 +159,8 @@ export async function createSchoolInvoiceCheckout(actor: VerifiedSchoolActor, in
     if (!invoice?.issueDate || !["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status)) {
       throw new SchoolBillingError("Only an issued invoice with a balance can be paid online.", 409, "CONFLICT");
     }
+    const storage = z.object({ purpose: z.literal("STORAGE_PACK"), subscriptionId: z.uuid() }).safeParse(invoice.snapshot);
+    if (storage.success) await storageSubscription(tx, context.schoolId, storage.data.subscriptionId, invoice.currency);
     const outstanding = BigInt(invoice.totalMinor) - BigInt(invoice.paidMinor);
     if (outstanding <= 0n) throw new SchoolBillingError("This invoice has no outstanding balance.", 409, "CONFLICT");
     if (outstanding > BigInt(Number.MAX_SAFE_INTEGER)) {

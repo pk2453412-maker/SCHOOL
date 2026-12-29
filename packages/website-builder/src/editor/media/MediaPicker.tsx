@@ -36,13 +36,13 @@ export function MediaPickerPanel({
   });
 
   const storagePct =
-    entitlements.storageLimitBytes > 0
+    entitlements.storageLimitBytes !== null && entitlements.storageLimitBytes > 0
       ? Math.min(100, Math.round((entitlements.storageUsedBytes / entitlements.storageLimitBytes) * 100))
-      : 0;
+      : entitlements.storageLimitBytes === 0 ? 100 : 0;
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file || !onUploadFile) return;
-    if (entitlements.storageUsedBytes + file.size > entitlements.storageLimitBytes) {
+    if (entitlements.storageLimitBytes !== null && entitlements.storageUsedBytes + file.size > entitlements.storageLimitBytes) {
       setUploadError("School storage quota exceeded. Upgrade plan or remove unused draft files.");
       return;
     }
@@ -86,10 +86,10 @@ export function MediaPickerPanel({
 
       <div className="wb-card" style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
-          <span>Storage Usage ({storagePct}%)</span>
+          <span>Storage usage {entitlements.storageLimitBytes === null ? "" : "(" + storagePct + "%)"}</span>
           <span>
-            {Math.round(entitlements.storageUsedBytes / (1024 * 1024))} /{" "}
-            {Math.round(entitlements.storageLimitBytes / (1024 * 1024))} MB
+            {Math.round(entitlements.storageUsedBytes / (1024 * 1024))} MiB /{" "}
+            {entitlements.storageLimitBytes === null ? "Unlimited" : Math.round(entitlements.storageLimitBytes / (1024 * 1024)) + " MiB"}
           </span>
         </div>
         <div

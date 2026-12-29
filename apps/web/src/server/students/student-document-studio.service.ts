@@ -1,6 +1,8 @@
 import "server-only";
+import { fileCheckpoint } from "@arclivo/database/tenant";
+import { writeSchoolFiles } from "@/server/school/storage-quota";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { type Prisma } from "@arclivo/database/client";
@@ -1149,7 +1151,7 @@ export async function uploadSchoolDocumentBrandingAsset(input: {
     const root = getStorageRoot();
     const absPath = resolveSafeStoragePath(root, ...storageKey.split("/"));
     await ensureStorageDirectory(path.dirname(absPath), root);
-    await writeFile(absPath, normalizedPng);
+    await writeSchoolFiles(tx, scope.schoolId, [{ path: absPath, bytes: normalizedPng }], StudentServiceError);
 
     const safeName = sanitizeFilename(`${input.kind}-${input.fileName.replace(/\.[^.]+$/, "")}.png`);
     const checksum = createHash("sha256").update(normalizedPng).digest("hex");
@@ -1452,8 +1454,9 @@ export async function issueStudioIdCards(rawInput: unknown) {
           failed.push({ studentId: stuId, reason: "Student not found or unauthorized for branch." });
           continue;
         }
+        const rollbackFiles = fileCheckpoint(tx);
+        await tx.$executeRawUnsafe("SAVEPOINT sp_stu_id_card");
         try {
-          await tx.$executeRawUnsafe("SAVEPOINT sp_stu_id_card");
           const cardNumber = await allocateUniqueDocumentNumber(
             tx,
             { schoolId: scope.schoolId, actorId: scope.actorId, actorMembershipId: scope.actorMembershipId },
@@ -1490,7 +1493,10 @@ export async function issueStudioIdCards(rawInput: unknown) {
           const pngPath = resolveStudentPrivateStoragePath(root, scope.schoolId, stu.id, "id-cards", pngSlot.fileId);
 
           await ensureStorageDirectory(path.dirname(pdfPath), root);
-          await Promise.all([writeFile(pdfPath, pdfBytes), writeFile(pngPath, frontPngBytes)]);
+          await writeSchoolFiles(tx, scope.schoolId, [
+            { path: pdfPath, bytes: pdfBytes },
+            { path: pngPath, bytes: frontPngBytes },
+          ], StudentServiceError);
 
           const pdfChecksum = createHash("sha256").update(pdfBytes).digest("hex");
           const pngChecksum = createHash("sha256").update(frontPngBytes).digest("hex");
@@ -1569,7 +1575,9 @@ export async function issueStudioIdCards(rawInput: unknown) {
           });
           await tx.$executeRawUnsafe("RELEASE SAVEPOINT sp_stu_id_card");
         } catch (err) {
-          await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT sp_stu_id_card").catch(() => undefined);
+          await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT sp_stu_id_card");
+          await rollbackFiles();
+          await tx.$executeRawUnsafe("RELEASE SAVEPOINT sp_stu_id_card");
           failed.push({
             studentId: stuId,
             reason: err instanceof Error ? err.message : "Failed to generate ID card",
@@ -2022,6 +2030,8 @@ export async function bulkGenerateStudioCertificates(rawInput: unknown) {
           failed.push({ studentId: stuId, reason: "Student not found or unauthorized for branch." });
           continue;
         }
+        const rollbackFiles = fileCheckpoint(tx);
+        await tx.$executeRawUnsafe("SAVEPOINT sp_stu_certificate");
         try {
           if (catalogEntry.requiresActiveEnrollment && !stu.hasActiveEnrollment && input.actionMode === "ISSUE_IMMEDIATELY") {
             failed.push({
@@ -2151,7 +2161,10 @@ export async function bulkGenerateStudioCertificates(rawInput: unknown) {
             const pdfPath = resolveStudentPrivateStoragePath(root, scope.schoolId, stu.id, "certificates", pdfSlot.fileId);
             const pngPath = resolveStudentPrivateStoragePath(root, scope.schoolId, stu.id, "certificates", pngSlot.fileId);
             await ensureStorageDirectory(path.dirname(pdfPath), root);
-            await Promise.all([writeFile(pdfPath, renderedPdf), writeFile(pngPath, renderedPng)]);
+            await writeSchoolFiles(tx, scope.schoolId, [
+              { path: pdfPath, bytes: renderedPdf },
+              { path: pngPath, bytes: renderedPng },
+            ], StudentServiceError);
 
             const pdfSha = createHash("sha256").update(renderedPdf).digest("hex");
             const pngSha = createHash("sha256").update(renderedPng).digest("hex");
@@ -2230,11 +2243,15 @@ export async function bulkGenerateStudioCertificates(rawInput: unknown) {
             pdfBytes,
           });
         } catch (err) {
+          await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT sp_stu_certificate");
+          await rollbackFiles();
           failed.push({
             studentId: stu.id,
             studentName: stu.fullName,
             reason: err instanceof Error ? err.message : "Failed to process certificate",
           });
+        } finally {
+          await tx.$executeRawUnsafe("RELEASE SAVEPOINT sp_stu_certificate");
         }
       }
     }
@@ -2685,7 +2702,10 @@ export async function transitionStudioCertificateWorkflow(
     const pdfPath = resolveStudentPrivateStoragePath(root, scope.schoolId, cert.student_id, "certificates", pdfSlot.fileId);
     const pngPath = resolveStudentPrivateStoragePath(root, scope.schoolId, cert.student_id, "certificates", pngSlot.fileId);
     await ensureStorageDirectory(path.dirname(pdfPath), root);
-    await Promise.all([writeFile(pdfPath, pdfBytes), writeFile(pngPath, pngBytes)]);
+    await writeSchoolFiles(tx, scope.schoolId, [
+      { path: pdfPath, bytes: pdfBytes },
+      { path: pngPath, bytes: pngBytes },
+    ], StudentServiceError);
 
     await tx.$executeRaw`
       INSERT INTO "file_assets" (

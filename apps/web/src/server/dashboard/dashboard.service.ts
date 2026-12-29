@@ -1,4 +1,6 @@
 import "server-only";
+import { getSchoolStorageSummary } from "@/server/school/storage-quota";
+import { storageSize } from "@arclivo/portal-core";
 import { createHash, randomUUID } from "node:crypto";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
@@ -352,14 +354,6 @@ function resolveBranchScopeSqlCondition(
     branchIds: workspace.context.authorizedBranchIds,
     includeNullSchoolWide,
   };
-}
-
-function formatBytesHuman(bytes: bigint): string {
-  const num = Number(bytes);
-  if (!Number.isFinite(num) || num <= 0) return "0 MB";
-  if (num >= 1024 ** 3) return `${(num / 1024 ** 3).toFixed(2)} GB`;
-  if (num >= 1024 ** 2) return `${(num / 1024 ** 2).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(num / 1024))} KB`;
 }
 
 async function computeWidgetMetric(
@@ -1009,52 +1003,20 @@ async function computeWidgetMetric(
       }
 
       case "subscription.storage_usage": {
-        const [assetsByCategory, storageCounter, subscription] = await Promise.all([
-          tx.fileAsset.groupBy({
-            by: ["category"],
-            where: { schoolId, lifecycleStatus: { in: ["UPLOADING", "ACTIVE"] } },
-            _sum: { sizeBytes: true },
-          }),
-          tx.usageCounter.findUnique({
-            where: { schoolId_resourceKey: { schoolId, resourceKey: "storageBytes" } },
-          }),
-          tx.schoolSubscription.findFirst({
-            where: { schoolId, status: { in: ["TRIALING", "PENDING_PAYMENT", "ACTIVE", "PAST_DUE", "GRACE_PERIOD"] } },
-            orderBy: { createdAt: "desc" },
-            include: { planVersion: true },
-          }),
-        ]);
-        const trackedBytes = assetsByCategory.reduce(
-          (sum, row) => sum + (row._sum.sizeBytes ?? 0n),
-          0n,
-        );
-        const effectiveBytes = storageCounter ? BigInt(storageCounter.usedValue) : trackedBytes;
-        const limitRaw = subscription?.planVersion?.configuration
-          ? (subscription.planVersion.configuration as { limits?: Record<string, string | null> }).limits?.storageBytes
-          : null;
-        const limitBytes = limitRaw ? BigInt(limitRaw) : null;
-        const pct =
-          limitBytes && limitBytes > 0n
-            ? Math.min(100, Number((effectiveBytes * 100n) / limitBytes))
-            : 0;
-
+        const storage = await getSchoolStorageSummary(tx, schoolId);
         return {
           status: "AVAILABLE",
-          value: pct,
-          displayValue: formatBytesHuman(effectiveBytes),
+          value: storage.percent ?? 0,
+          displayValue: storageSize(storage.usedBytes),
           calculatedAt: nowIso,
           dateFilterApplied: false,
-          subtitle: limitBytes ? `Used of ${formatBytesHuman(limitBytes)} quota` : "VPS local object storage usage",
-          definition: "Active file asset storage consumed on Arclivo VPS storage grouped by category.",
-          chartData: assetsByCategory.map((row) => ({
-            name: String(row.category),
-            mb: Number(((Number(row._sum.sizeBytes ?? 0n)) / (1024 * 1024)).toFixed(2)),
+          subtitle: storage.limitBytes === undefined ? "Storage limit unavailable" : storageSize(storage.remainingBytes) + " available",
+          definition: "School files across branches, including uploads in progress.",
+          chartData: storage.categories.map(row => ({
+            name: row.name,
+            mb: Number((Number(row.bytes) / 1048576).toFixed(2)),
           })),
-          meta: {
-            usedBytes: effectiveBytes.toString(),
-            limitBytes: limitBytes ? limitBytes.toString() : null,
-            percentUsed: pct,
-          },
+          meta: { usedBytes: storage.usedBytes, limitBytes: storage.limitBytes, percentUsed: storage.percent, warning: storage.warning },
         };
       }
 
@@ -2730,7 +2692,8 @@ export async function getAuthorizedDashboardPayload(options?: {
       });
       continue;
     }
-    if (redis) {
+    // Storage holds and bonus dates can expire between dashboard requests.
+    if (redis && def.key !== "subscription.storage_usage") {
       const key = dashboardCacheKey({
         environment: getCacheEnvironment(),
         schoolId: resolved.context.schoolId,
@@ -2773,7 +2736,7 @@ export async function getAuthorizedDashboardPayload(options?: {
         );
         for (const { def, metric } of results) {
           metricsMap.set(def.key, metric);
-          if (redis && metric.status === "AVAILABLE") {
+          if (redis && def.key !== "subscription.storage_usage" && metric.status === "AVAILABLE") {
             const key = dashboardCacheKey({
               environment: getCacheEnvironment(),
               schoolId: resolved.context.schoolId,

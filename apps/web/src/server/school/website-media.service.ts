@@ -1,9 +1,10 @@
 import "server-only";
+import { writeSchoolFiles, lockSchoolStorage } from "@/server/school/storage-quota";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
-import { withTenantTransaction } from "@arclivo/database/tenant";
+import { transactionFiles, withTenantTransaction } from "@arclivo/database/tenant";
 import { writeAuditEvent } from "@arclivo/database/audit";
 import { authorizeSchoolPermissionInTransaction, type VerifiedSchoolActor } from "@arclivo/permissions/server";
 import {
@@ -16,7 +17,7 @@ import {
   type PublicSchoolCategory,
 } from "@arclivo/storage";
 import { buildPublicWebsiteMediaUrl, collectSnapshotMediaAssetIds } from "@arclivo/website-builder";
-import { assertWebsiteStorageQuota } from "@/server/school/website-entitlements";
+import { assertWebsiteBuilderWriteEntitlement } from "@/server/school/website-entitlements";
 
 export class WebsiteMediaError extends Error {
   constructor(message: string, readonly status: number, readonly code: string) {
@@ -272,100 +273,89 @@ export async function uploadSchoolWebsiteMedia(
     );
   }
 
-  let wrote = false;
-  try {
-    await ensureStorageDirectory(directoryPath, root);
-    await writeFile(absolutePath, sanitizedBytes, { flag: "wx", mode: 0o640 });
-    wrote = true;
-
-    return await withTenantTransaction(getPrismaClient(), context, async (tx) => {
-      await requirePermission(tx, actor, "school.website.manage_media");
-      try {
-        await assertWebsiteStorageQuota(tx, context.schoolId, BigInt(sanitizedBytes.length));
-      } catch (err) {
-        const code = err instanceof Error ? err.message : "";
-        if (code === "WEBSITE_STORAGE_LIMIT_REACHED") {
-          throw new WebsiteMediaError("School storage limit reached for the current plan.", 409, "LIMIT_REACHED");
-        }
-        throw new WebsiteMediaError("An active subscription with website storage is required.", 403, "ENTITLEMENT_REQUIRED");
-      }
-
-      const website = await tx.website.findUnique({ where: { schoolId: context.schoolId } });
-      if (!website) {
-        throw new WebsiteMediaError("Website not found.", 404, "NOT_FOUND");
-      }
-
-      const asset = await tx.fileAsset.create({
-        data: {
-          id: fileId,
-          schoolId: context.schoolId,
-          originalFilename: safeName,
-          storageKey,
-          mimeType: normalizedMime,
-          sizeBytes: BigInt(sanitizedBytes.length),
-          checksumSha256: checksum,
-          visibility: "PUBLIC",
-          category: categoryMap[category],
-          lifecycleStatus: "ACTIVE",
-        },
-      });
-
-      const ref = await tx.websiteMediaReference.create({
-        data: {
-          id: randomUUID(),
-          schoolId: context.schoolId,
-          websiteId: website.id,
-          fileAssetId: asset.id,
-          usageKind: (input.usageKind ?? "section").slice(0, 32),
-          approvedForPublic,
-          consentStatus,
-          altText: input.altText?.trim().slice(0, 300) || null,
-          variants: {
-            thumb: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "thumb"),
-            small: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "small"),
-            medium: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "medium"),
-            large: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "large"),
-            hero: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "hero"),
-          },
-          createdBy: context.actorId,
-          approvedBy: approvedForPublic ? context.actorId : null,
-          approvedAt: approvedForPublic ? new Date() : null,
-        },
-      });
-
-      await writeAuditEvent(tx, context, {
-        action: "website.media.uploaded",
-        entityType: "WebsiteMediaReference",
-        entityId: ref.id,
-        metadata: {
-          fileAssetId: asset.id,
-          category,
-          sizeBytes: sanitizedBytes.length,
-          approvedForPublic,
-          consentStatus,
-        },
-      });
-
-      return {
-        id: ref.id,
-        assetId: asset.id,
-        filename: asset.originalFilename,
-        mimeType: asset.mimeType,
-        sizeBytes: asset.sizeBytes.toString(),
-        approvedForPublic: ref.approvedForPublic,
-        consentStatus: ref.consentStatus,
-        altText: ref.altText,
-        publicUrl: ref.approvedForPublic
-          ? buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "medium")
-          : null,
-      };
-    });
-  } catch (error) {
-    if (wrote) {
-      await unlink(absolutePath).catch(() => undefined);
+  await ensureStorageDirectory(directoryPath, root);
+  return await withTenantTransaction(getPrismaClient(), context, async (tx) => {
+    await requirePermission(tx, actor, "school.website.manage_media");
+    try {
+      await assertWebsiteBuilderWriteEntitlement(tx, context.schoolId);
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "WEBSITE_ENTITLEMENT_UNAVAILABLE") throw err;
+      throw new WebsiteMediaError("An active subscription with website storage is required.", 403, "ENTITLEMENT_REQUIRED");
     }
-    throw error;
-  }
+
+    const website = await tx.website.findUnique({ where: { schoolId: context.schoolId } });
+    if (!website) {
+      throw new WebsiteMediaError("Website not found.", 404, "NOT_FOUND");
+    }
+
+    await writeSchoolFiles(tx, context.schoolId, [
+      { path: absolutePath, bytes: sanitizedBytes, mode: 0o640 },
+    ], WebsiteMediaError);
+    const asset = await tx.fileAsset.create({
+      data: {
+        id: fileId,
+        schoolId: context.schoolId,
+        originalFilename: safeName,
+        storageKey,
+        mimeType: normalizedMime,
+        sizeBytes: BigInt(sanitizedBytes.length),
+        checksumSha256: checksum,
+        visibility: "PUBLIC",
+        category: categoryMap[category],
+        lifecycleStatus: "ACTIVE",
+      },
+    });
+
+    const ref = await tx.websiteMediaReference.create({
+      data: {
+        id: randomUUID(),
+        schoolId: context.schoolId,
+        websiteId: website.id,
+        fileAssetId: asset.id,
+        usageKind: (input.usageKind ?? "section").slice(0, 32),
+        approvedForPublic,
+        consentStatus,
+        altText: input.altText?.trim().slice(0, 300) || null,
+        variants: {
+          thumb: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "thumb"),
+          small: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "small"),
+          medium: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "medium"),
+          large: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "large"),
+          hero: buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "hero"),
+        },
+        createdBy: context.actorId,
+        approvedBy: approvedForPublic ? context.actorId : null,
+        approvedAt: approvedForPublic ? new Date() : null,
+      },
+    });
+
+    await writeAuditEvent(tx, context, {
+      action: "website.media.uploaded",
+      entityType: "WebsiteMediaReference",
+      entityId: ref.id,
+      metadata: {
+        fileAssetId: asset.id,
+        category,
+        sizeBytes: sanitizedBytes.length,
+        approvedForPublic,
+        consentStatus,
+      },
+    });
+
+    return {
+      id: ref.id,
+      assetId: asset.id,
+      filename: asset.originalFilename,
+      mimeType: asset.mimeType,
+      sizeBytes: asset.sizeBytes.toString(),
+      approvedForPublic: ref.approvedForPublic,
+      consentStatus: ref.consentStatus,
+      altText: ref.altText,
+      publicUrl: ref.approvedForPublic
+        ? buildPublicWebsiteMediaUrl(context.schoolId, asset.id, "medium")
+        : null,
+    };
+  });
 }
 
 export async function updateSchoolWebsiteMediaApproval(
@@ -445,6 +435,7 @@ export async function deleteSchoolWebsiteMedia(actor: VerifiedSchoolActor, asset
 
   return withTenantTransaction(getPrismaClient(), context, async (tx) => {
     await requirePermission(tx, actor, "school.website.manage_media");
+    await lockSchoolStorage(tx, context.schoolId);
 
     const asset = await tx.fileAsset.findFirst({
       where: { id: assetId, schoolId: context.schoolId, lifecycleStatus: "ACTIVE" },
@@ -528,7 +519,7 @@ export async function deleteSchoolWebsiteMedia(actor: VerifiedSchoolActor, asset
       const parts = asset.storageKey.split("/");
       if (parts.length >= 5) {
         const absolutePath = resolveSafeStoragePath(getStorageRoot(), ...parts);
-        await unlink(absolutePath).catch(() => undefined);
+        transactionFiles(tx).retired.push(absolutePath);
       }
     }
 
