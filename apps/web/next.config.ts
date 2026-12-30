@@ -1,4 +1,21 @@
 import type { NextConfig } from "next";
+import { copyFileSync, mkdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+// Ship the engine and language files with public/ for dev and standalone builds.
+// No CDN or per-user model cache is needed. Bump v1 when updating these assets.
+const ocrRoot = join(__dirname, "public", "guide-ocr", "v1");
+mkdirSync(ocrRoot, { recursive: true });
+for (const [file, source] of Object.entries({
+  "core.js": "tesseract.js-core/tesseract-core-lstm.wasm.js",
+  "LICENSE.txt": "tesseract.js-core/LICENSE",
+  "eng.gz": "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
+  "hin.gz": "@tesseract.js-data/hin/4.0.0_best_int/hin.traineddata.gz",
+})) {
+  const from = join(__dirname, "node_modules", source);
+  const to = join(ocrRoot, file);
+  if (statSync(to, { throwIfNoEntry: false })?.size !== statSync(from).size) copyFileSync(from, to);
+}
 
 const nextConfig: NextConfig = {
   output: "standalone",

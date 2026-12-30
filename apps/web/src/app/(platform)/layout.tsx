@@ -10,6 +10,8 @@ import { getVerifiedPlatformActor } from "@/server/authorization-context";
 import { getCompanyAccountSettings, getCompanyProfile } from "@/server/platform/company-settings.service";
 import { getPlatformProfile } from "@/server/platform/platform-reporting.service";
 import { currentEpochMilliseconds } from "@/server/current-time";
+import { WorkspaceAssistant } from "@/features/marketing/product-assistant/WorkspaceAssistant";
+import { adminContextKey } from "@/server/platform/admin-assistant-context";
 
 export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const actor = await getVerifiedPlatformActor();
@@ -45,6 +47,7 @@ export default async function PlatformLayout({ children }: { children: ReactNode
       showNotifications={keys.has("platform.notifications.view")}
     >
       {children}
+      <WorkspaceAssistant key={adminContextKey(actor)} adminScope={adminContextKey(actor)} workspace="platform" role={profile.role} permissions={keys} />
     </PlatformAppShell>
   );
 }

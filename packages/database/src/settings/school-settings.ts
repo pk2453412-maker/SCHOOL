@@ -11,6 +11,10 @@ const timezoneSchema = z.string().trim().min(1).max(64).refine((value) => {
 
 export const schoolSettingsSchema = z
   .object({
+    assistantHiddenTopics: z
+      .array(z.enum(["admissions", "fees", "contact", "hours", "notices"]))
+      .max(5)
+      .optional(),
     regional: z
       .object({
         timezone: timezoneSchema.optional(),

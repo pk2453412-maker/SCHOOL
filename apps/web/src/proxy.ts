@@ -4,7 +4,7 @@ import { readMobilePortalSelection } from "@/features/navigation/mobile-portal-e
 
 export const config = {
   // Next's optimizer fetches these public files internally without a Host header.
-  matcher: ["/((?!_next/static|_next/image|marketing/images/|favicon.ico|robots.txt|sitemap.xml).*)"],
+  matcher: ["/((?!_next/static|_next/image|guide-ocr/|marketing/images/|favicon.ico|robots.txt|sitemap.xml).*)"],
 };
 
 function isPrivateIpv4Hostname(hostname: string): boolean {

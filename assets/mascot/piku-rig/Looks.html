@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piku · Expression sheet</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f4ef;font:16px/1.35 "Segoe UI",Arial,sans-serif;color:#172d46;max-width:1180px;margin:0 auto;padding:3%}
+header{display:flex;align-items:end;justify-content:space-between;margin:0 0 24px;gap:1em;flex-wrap:wrap}
+strong{font-weight:700;font-size:14px;letter-spacing:.1em;display:block;text-transform:uppercase}
+h1{font-size:clamp(28px,4vw,54px);letter-spacing:-.052em;margin:2px 0 0;line-height:1.15}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+a{color:inherit;text-decoration:none;background:#fff;border-radius:18px;border:1px solid #e7e6df;overflow:hidden;position:relative;transition:box-shadow .15s ease}
+a::before{content:"";width:50%;left:25%;height:13%;position:absolute;bottom:16%;background:radial-gradient(ellipse,#6730001c,transparent 64%)}
+a:hover{box-shadow:0 6px 24px #1b2b4016}
+img{width:100%;display:block;position:relative}
+footer{display:flex;gap:10px;font-weight:650;padding:0 8% 7%;align-items:center;font-size:clamp(14px,1.7vw,20px);letter-spacing:-.02em}
+span{font-weight:500;color:#698096;font-size:80%;font-variant-numeric:tabular-nums}
+aside{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;padding-bottom:5px}
+i{width:clamp(14px,2vw,24px);aspect-ratio:1;display:block;border-radius:50%;box-shadow:0 0 0 1px #0001}
+@media(max-width:650px){nav{grid-template-columns:repeat(2,1fr);gap:9px}header{margin:10px 0}footer{gap:5px}}
+</style>
+<header><div><strong>Arclivo &nbsp; / &nbsp; AI Support</strong><h1>Piku expressions</h1></div><aside aria-label="Colour palette"></aside></header>
+<nav aria-label="Open transparent renders"></nav>
+<script>
+const {expressions,colours}={
+  "expressions": [
+    "Neutral",
+    "Happy",
+    "Wink",
+    "Thinking",
+    "Excited",
+    "Sad",
+    "Surprised",
+    "Cool",
+    "Sleepy",
+    "Celebration",
+    "Reading",
+    "Polite",
+    "Serious",
+    "Laughing",
+    "Relaxed",
+    "Welcome"
+  ],
+  "colours": {
+    "Classic Yellow": "FFBC09",
+    "Sky Blue": "64AEFF",
+    "Mint Green": "80DAAA",
+    "Lavender": "B49AFB",
+    "Orange": "FF903E",
+    "Pink": "FF89AF",
+    "Cream": "FFE5BE",
+    "Red": "F45054",
+    "Chocolate": "B57652",
+    "Turquoise": "43D2C6",
+    "Navy Blue": "384E7F",
+    "Golden": "EAA022"
+  },
+  "defaultExpression": 15
+}
+expressions.forEach((name,i)=>{
+  const a=document.createElement("a")
+  a.href="previews/"+name+".png"
+  a.innerHTML='<img alt="" src="'+a.href+'"><footer><span>'+String(i).padStart(2,"0")+'</span>'+name+'</footer>'
+  document.querySelector("nav").append(a)
+})
+Object.entries(colours).forEach(([name,hex])=>{
+  const el=document.createElement("i")
+  el.style.backgroundColor="#"+hex
+  el.title=name
+  document.querySelector("aside").append(el)
+})
+</script>
+</html>

@@ -1,0 +1,877 @@
+{
+  "body": {
+    "id": "piku",
+    "bytes": 2035560
+  },
+  "looks": [
+    {
+      "id": 1,
+      "name": "Classic",
+      "colour": 0,
+      "expression": 1,
+      "signature": null,
+      "parts": []
+    },
+    {
+      "id": 2,
+      "name": "Smart Glasses",
+      "colour": 0,
+      "expression": 15,
+      "signature": null,
+      "parts": [
+        {
+          "id": "specs",
+          "mount": "Mount.Glasses",
+          "bytes": 75276
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Baseball Cap",
+      "colour": 0,
+      "expression": 2,
+      "signature": null,
+      "parts": [
+        {
+          "id": "cap",
+          "mount": "Mount.Crown",
+          "bytes": 144324
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Graduate",
+      "colour": 0,
+      "expression": 15,
+      "signature": null,
+      "parts": [
+        {
+          "id": "mortarboard",
+          "mount": "Mount.Crown",
+          "bytes": 75544
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Bow Tie",
+      "colour": 0,
+      "expression": 13,
+      "signature": null,
+      "parts": [
+        {
+          "id": "bow",
+          "mount": "Mount.Collar",
+          "bytes": 67936
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "School Bag",
+      "colour": 0,
+      "expression": 4,
+      "signature": null,
+      "parts": [
+        {
+          "id": "bag",
+          "mount": "Mount.Backpack",
+          "bytes": 186248
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Support Headset",
+      "colour": 0,
+      "expression": 1,
+      "signature": null,
+      "parts": [
+        {
+          "id": "headset",
+          "mount": "Mount.Ear.L",
+          "bytes": 177072
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Notebook",
+      "colour": 0,
+      "expression": 15,
+      "signature": null,
+      "parts": [
+        {
+          "id": "journal",
+          "mount": "Mount.Hand.L",
+          "bytes": 134520
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Winter Hat",
+      "colour": 0,
+      "expression": 1,
+      "signature": null,
+      "parts": [
+        {
+          "id": "beanie",
+          "mount": "Mount.Crown",
+          "bytes": 452752
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Scarf",
+      "colour": 0,
+      "expression": 2,
+      "signature": null,
+      "parts": [
+        {
+          "id": "scarf",
+          "mount": "Mount.Collar",
+          "bytes": 163376
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Cool Shades",
+      "colour": 0,
+      "expression": 0,
+      "signature": null,
+      "parts": [
+        {
+          "id": "shades",
+          "mount": "Mount.Glasses",
+          "bytes": 132956
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "Celebration Star",
+      "colour": 0,
+      "expression": 2,
+      "signature": null,
+      "parts": [
+        {
+          "id": "star",
+          "mount": "Mount.Hand.L",
+          "bytes": 58964
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "Robot",
+      "colour": 6,
+      "expression": 0,
+      "signature": null,
+      "parts": [
+        {
+          "id": "antenna",
+          "mount": "Mount.Crown",
+          "bytes": 25380
+        },
+        {
+          "id": "visor",
+          "mount": "Mount.Glasses",
+          "bytes": 96080
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "Teacher",
+      "colour": 1,
+      "expression": 15,
+      "signature": null,
+      "parts": [
+        {
+          "id": "specs",
+          "mount": "Mount.Glasses",
+          "bytes": 75276
+        },
+        {
+          "id": "tie",
+          "mount": "Mount.Collar",
+          "bytes": 44676
+        },
+        {
+          "id": "pointer",
+          "mount": "Mount.Hand.L",
+          "bytes": 50076
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Business Suit",
+      "colour": 3,
+      "expression": 7,
+      "signature": null,
+      "parts": [
+        {
+          "id": "suit",
+          "mount": "Mount.Collar",
+          "bytes": 82496
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "Superhero",
+      "colour": 1,
+      "expression": 4,
+      "signature": null,
+      "parts": [
+        {
+          "id": "cape",
+          "mount": "Mount.Backpack",
+          "bytes": 130620
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "name": "Sports",
+      "colour": 4,
+      "expression": 2,
+      "signature": null,
+      "parts": [
+        {
+          "id": "band",
+          "mount": "Mount.Crown",
+          "bytes": 62640
+        },
+        {
+          "id": "ball",
+          "mount": "Mount.Hand.L",
+          "bytes": 83780
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Scientist",
+      "colour": 2,
+      "expression": 4,
+      "signature": null,
+      "parts": [
+        {
+          "id": "lab",
+          "mount": "Mount.Glasses",
+          "bytes": 75256
+        },
+        {
+          "id": "flask",
+          "mount": "Mount.Hand.L",
+          "bytes": 90960
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "name": "Festival",
+      "colour": 0,
+      "expression": 15,
+      "signature": null,
+      "parts": [
+        {
+          "id": "turban",
+          "mount": "Mount.Crown",
+          "bytes": 108444
+        },
+        {
+          "id": "diya",
+          "mount": "Mount.Hand.L",
+          "bytes": 69308
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "name": "Birthday",
+      "colour": 5,
+      "expression": 9,
+      "signature": null,
+      "parts": [
+        {
+          "id": "party",
+          "mount": "Mount.Crown",
+          "bytes": 65564
+        },
+        {
+          "id": "gift",
+          "mount": "Mount.Hand.L",
+          "bytes": 72828
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "name": "Prince Ribbit",
+      "colour": 2,
+      "expression": 13,
+      "signature": "ribbit",
+      "parts": [
+        {
+          "id": "froggy",
+          "mount": "Mount.Crown",
+          "bytes": 147488
+        },
+        {
+          "id": "bow",
+          "mount": "Mount.Collar",
+          "bytes": 67936
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "Chef Momo",
+      "colour": 6,
+      "expression": 2,
+      "signature": "achoo",
+      "parts": [
+        {
+          "id": "chef",
+          "mount": "Mount.Crown",
+          "bytes": 161092
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "name": "Buzz Babu",
+      "colour": 0,
+      "expression": 1,
+      "signature": "buzz",
+      "parts": [
+        {
+          "id": "bumble",
+          "mount": "Mount.Crown",
+          "bytes": 93724
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "name": "Ziggy UFO",
+      "colour": 3,
+      "expression": 6,
+      "signature": "orbit",
+      "parts": [
+        {
+          "id": "martian",
+          "mount": "Mount.Crown",
+          "bytes": 272272
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "name": "DJ Bun Bun",
+      "colour": 5,
+      "expression": 2,
+      "signature": "remix",
+      "parts": [
+        {
+          "id": "bunny",
+          "mount": "Mount.Crown",
+          "bytes": 197068
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "name": "Dino Chomp",
+      "colour": 1,
+      "expression": 4,
+      "signature": "roar",
+      "parts": [
+        {
+          "id": "dino",
+          "mount": "Mount.Crown",
+          "bytes": 153176
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "name": "Popcorn Pop",
+      "colour": 7,
+      "expression": 13,
+      "signature": "kernel",
+      "parts": [
+        {
+          "id": "popcorn",
+          "mount": "Mount.Crown",
+          "bytes": 529600
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Captain Quack",
+      "colour": 1,
+      "expression": 15,
+      "signature": "quack",
+      "parts": [
+        {
+          "id": "ducky",
+          "mount": "Mount.Crown",
+          "bytes": 114968
+        },
+        {
+          "id": "tie",
+          "mount": "Mount.Collar",
+          "bytes": 44676
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "Professor Poof",
+      "colour": 3,
+      "expression": 3,
+      "signature": "poof",
+      "parts": [
+        {
+          "id": "magic",
+          "mount": "Mount.Crown",
+          "bytes": 171000
+        },
+        {
+          "id": "specs",
+          "mount": "Mount.Glasses",
+          "bytes": 75276
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "name": "Foxy Fizz",
+      "colour": 4,
+      "expression": 2,
+      "signature": "sneak",
+      "parts": [
+        {
+          "id": "foxy",
+          "mount": "Mount.Crown",
+          "bytes": 117576
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "name": "Inspector Oops",
+      "colour": 11,
+      "expression": 3,
+      "signature": "clue",
+      "parts": [
+        {
+          "id": "sleuth",
+          "mount": "Mount.Crown",
+          "bytes": 106896
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "name": "Berry Blush",
+      "colour": 5,
+      "expression": 1,
+      "signature": "jelly",
+      "parts": [
+        {
+          "id": "berry",
+          "mount": "Mount.Crown",
+          "bytes": 211796
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "name": "Inky Wiggles",
+      "colour": 9,
+      "expression": 6,
+      "signature": "noodle",
+      "parts": [
+        {
+          "id": "octopus",
+          "mount": "Mount.Crown",
+          "bytes": 163296
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "name": "Giggle Bean",
+      "colour": 0,
+      "expression": 13,
+      "signature": "honk",
+      "parts": [
+        {
+          "id": "jester",
+          "mount": "Mount.Crown",
+          "bytes": 129764
+        },
+        {
+          "id": "bow",
+          "mount": "Mount.Collar",
+          "bytes": 67936
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "name": "Panda Nap",
+      "colour": 6,
+      "expression": 8,
+      "signature": "snooze",
+      "parts": [
+        {
+          "id": "panda",
+          "mount": "Mount.Crown",
+          "bytes": 122504
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "name": "Prickly Pete",
+      "colour": 4,
+      "expression": 4,
+      "signature": "ouch",
+      "parts": [
+        {
+          "id": "cactus",
+          "mount": "Mount.Crown",
+          "bytes": 143644
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "name": "Mushroom Max",
+      "colour": 6,
+      "expression": 1,
+      "signature": "sprout",
+      "parts": [
+        {
+          "id": "mushroom",
+          "mount": "Mount.Crown",
+          "bytes": 158080
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "name": "Sharky Snack",
+      "colour": 9,
+      "expression": 6,
+      "signature": "chomp",
+      "parts": [
+        {
+          "id": "shark",
+          "mount": "Mount.Crown",
+          "bytes": 124952
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "name": "Banana Boss",
+      "colour": 11,
+      "expression": 13,
+      "signature": "slip",
+      "parts": [
+        {
+          "id": "monkey",
+          "mount": "Mount.Crown",
+          "bytes": 134516
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "name": "Clacky Crab",
+      "colour": 0,
+      "expression": 2,
+      "signature": "clack",
+      "parts": [
+        {
+          "id": "crabby",
+          "mount": "Mount.Crown",
+          "bytes": 153284
+        }
+      ]
+    }
+  ],
+  "expressions": [
+    "Neutral",
+    "Happy",
+    "Wink",
+    "Thinking",
+    "Excited",
+    "Sad",
+    "Surprised",
+    "Cool",
+    "Sleepy",
+    "Celebration",
+    "Reading",
+    "Polite",
+    "Serious",
+    "Laughing",
+    "Relaxed",
+    "Welcome"
+  ],
+  "colours": {
+    "Classic Yellow": "FFBC09",
+    "Sky Blue": "64AEFF",
+    "Mint Green": "80DAAA",
+    "Lavender": "B49AFB",
+    "Orange": "FF903E",
+    "Pink": "FF89AF",
+    "Cream": "FFE5BE",
+    "Red": "F45054",
+    "Chocolate": "B57652",
+    "Turquoise": "43D2C6",
+    "Navy Blue": "384E7F",
+    "Golden": "EAA022"
+  },
+  "defaultExpression": 15,
+  "actions": [
+    {
+      "id": "wave",
+      "name": "Wave",
+      "group": "Gestures"
+    },
+    {
+      "id": "nod",
+      "name": "Nod",
+      "group": "Gestures"
+    },
+    {
+      "id": "hello",
+      "name": "Hello bow",
+      "group": "Gestures"
+    },
+    {
+      "id": "point",
+      "name": "Point",
+      "group": "Gestures"
+    },
+    {
+      "id": "wink",
+      "name": "Wink & lean",
+      "group": "Gestures"
+    },
+    {
+      "id": "idle",
+      "name": "Float",
+      "group": "Support"
+    },
+    {
+      "id": "listen",
+      "name": "Listening",
+      "group": "Support"
+    },
+    {
+      "id": "think",
+      "name": "Thinking",
+      "group": "Support"
+    },
+    {
+      "id": "read",
+      "name": "Reading",
+      "group": "Support"
+    },
+    {
+      "id": "write",
+      "name": "Writing",
+      "group": "Support"
+    },
+    {
+      "id": "scan",
+      "name": "Scan image",
+      "group": "Support"
+    },
+    {
+      "id": "concern",
+      "name": "Concerned",
+      "group": "Support"
+    },
+    {
+      "id": "calm",
+      "name": "Reassure",
+      "group": "Support"
+    },
+    {
+      "id": "sleep",
+      "name": "Sleep",
+      "group": "Support"
+    },
+    {
+      "id": "wake",
+      "name": "Wake up",
+      "group": "Support"
+    },
+    {
+      "id": "jump",
+      "name": "Jump",
+      "group": "Stunts"
+    },
+    {
+      "id": "spin",
+      "name": "Spin",
+      "group": "Stunts"
+    },
+    {
+      "id": "flip",
+      "name": "Front flip",
+      "group": "Stunts"
+    },
+    {
+      "id": "backflip",
+      "name": "Backflip",
+      "group": "Stunts"
+    },
+    {
+      "id": "dance",
+      "name": "Dance",
+      "group": "Stunts"
+    },
+    {
+      "id": "sway",
+      "name": "Side glide",
+      "group": "Stunts"
+    },
+    {
+      "id": "twirl",
+      "name": "Twirl",
+      "group": "Stunts"
+    },
+    {
+      "id": "rocket",
+      "name": "Rocket",
+      "group": "Stunts"
+    },
+    {
+      "id": "laugh",
+      "name": "Giggle",
+      "group": "Stunts"
+    },
+    {
+      "id": "celebrate",
+      "name": "Celebrate",
+      "group": "Stunts"
+    },
+    {
+      "id": "ribbit",
+      "name": "Double hop",
+      "group": "Stunts"
+    },
+    {
+      "id": "achoo",
+      "name": "Pepper sneeze",
+      "group": "Stunts"
+    },
+    {
+      "id": "buzz",
+      "name": "Buzzing zigzag",
+      "group": "Stunts"
+    },
+    {
+      "id": "orbit",
+      "name": "Zero gravity",
+      "group": "Stunts"
+    },
+    {
+      "id": "remix",
+      "name": "Record scratch",
+      "group": "Stunts"
+    },
+    {
+      "id": "roar",
+      "name": "Tiny roar",
+      "group": "Stunts"
+    },
+    {
+      "id": "kernel",
+      "name": "Pop pop pop",
+      "group": "Stunts"
+    },
+    {
+      "id": "quack",
+      "name": "Quack waddle",
+      "group": "Stunts"
+    },
+    {
+      "id": "poof",
+      "name": "Magic misfire",
+      "group": "Stunts"
+    },
+    {
+      "id": "sneak",
+      "name": "Sneaky peek",
+      "group": "Stunts"
+    },
+    {
+      "id": "clue",
+      "name": "Lost my clue",
+      "group": "Stunts"
+    },
+    {
+      "id": "jelly",
+      "name": "Jelly wobble",
+      "group": "Stunts"
+    },
+    {
+      "id": "noodle",
+      "name": "Noodle arms",
+      "group": "Stunts"
+    },
+    {
+      "id": "honk",
+      "name": "Honk and recoil",
+      "group": "Stunts"
+    },
+    {
+      "id": "snooze",
+      "name": "Sleepy startle",
+      "group": "Stunts"
+    },
+    {
+      "id": "ouch",
+      "name": "Prickle panic",
+      "group": "Stunts"
+    },
+    {
+      "id": "sprout",
+      "name": "Instant sprout",
+      "group": "Stunts"
+    },
+    {
+      "id": "chomp",
+      "name": "Snap snap",
+      "group": "Stunts"
+    },
+    {
+      "id": "slip",
+      "name": "Banana slip",
+      "group": "Stunts"
+    },
+    {
+      "id": "clack",
+      "name": "Claw shuffle",
+      "group": "Stunts"
+    }
+  ]
+}

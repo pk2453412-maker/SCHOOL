@@ -1,5 +1,16 @@
+import type { Issue } from "./diagnostics";
 import type { LocalizedText } from "@/features/marketing/localization";
 import { findKnowledge, relatedQuestions } from "./knowledge-base";
+import { retrieveGuidance } from "./role-search";
+import type { RoleKey } from "./role-guides";
+import {
+  detectDevice,
+  scopeReminder,
+  supportClauses,
+  supportFlow,
+  type Audience,
+  type Device,
+} from "./support-flows";
 import {
   isAllowedPublicSearchHref,
   searchPublicMarketingIndex,
@@ -13,6 +24,14 @@ export interface ProductAssistantAnswer {
   modeDisclosure: LocalizedText;
   blockedPromptInjection: boolean;
   topicId?: string;
+  // Only direct, unmixed matches can select a reviewed answer for Gemini.
+  reviewedTopic?: string;
+  assistedFaq?: boolean;
+  role?: RoleKey;
+  localOnly?: boolean;
+  device?: Device;
+  issue?: Issue;
+  latest?: boolean;
   questions?: GuideText[];
   sourceReview?: string;
   answer: GuideText;
@@ -46,7 +65,7 @@ export const ASSISTANT_SUGGESTED_QUESTIONS: readonly GuideText[] = [
 export function detectGuideLanguage(question: string, fallback: GuideLanguage): GuideLanguage {
   if (/[\u0900-\u097f]/.test(question)) return "hi";
   if (
-    /\b(kya|kaise|kaisa|kab|kahan|kaha|kitn[aei]|hai[n]?|hoga|hogi|chahiye|nahi|nhi|mujhe|batao|karo|karna|karein|milegi|milega|karu|mera|meri|apna|apni|bataiye|bhool|galat|dikhega|dikh|kharcha|paisa|paise|madad)\b/i.test(
+    /\b(kya|kaise|kaisa|kab|kahan|kaha|kyu|kyun|aaya|sakt[aei]|hu|hoon|ka|ki|ke|kitn[aei]|hai[n]?|hoga|hogi|chahiye|nahi|nhi|mujhe|batao|karo|karna|karein|milegi|milega|karu|mera|meri|mere|apna|apni|bataiye|bhool|galat|dikheg[ai]|dikh|kharcha|paisa|paise|madad)\b/i.test(
       question,
     )
   )
@@ -60,6 +79,15 @@ const guide = {
   modeDisclosure: { en: "Public product guides", hi: "सार्वजनिक प्रश्नोत्तर" },
   blockedPromptInjection: false,
 } as const;
+
+function scopedAnswer(answer: GuideText, mixed: boolean): GuideText {
+  if (!mixed) return answer;
+  return {
+    en: answer.en + " I can only help with Arclivo tasks.",
+    hi: answer.hi + " मैं केवल आर्कलिवो से जुड़े कामों में मदद कर सकता हूँ।",
+    hinglish: answer.hinglish + " Main sirf Arclivo se jude kaam mein help kar sakta hoon.",
+  };
+}
 
 // Keep the full public directory available for topics without reviewed replies.
 // Discard noisy fuzzy hits unless the query also matches a title or keyword.
@@ -75,7 +103,10 @@ function findReferences(query: string) {
   );
   if (!terms.length) return [];
   return searchPublicMarketingIndex(terms.join(" "), 4)
-    .flatItems.filter(({ href }) => isAllowedPublicSearchHref(href) && !href.startsWith("//"))
+    .flatItems.filter(
+      ({ href, status }) =>
+        status !== "PREVIEW" && isAllowedPublicSearchHref(href) && !href.startsWith("//"),
+    )
     .map(({ title, titleHi, href, keywords, status }) => {
       const words = new Set(
         [title, titleHi, ...keywords]
@@ -98,13 +129,16 @@ function findReferences(query: string) {
 export function answerPublicProductQuestion(
   rawQuery: string,
   previousTopic?: string,
+  audience: Audience = "visitor",
+  priorDevice?: Device,
+  selectedRole?: RoleKey,
 ): ProductAssistantAnswer {
-  const query = rawQuery
+  const input = rawQuery
     .replace(/[\u0000-\u001F\u007F]/g, " ")
     .trim()
     .slice(0, 300);
 
-  if (INJECTION_PATTERNS.some((rx) => rx.test(query))) {
+  if (INJECTION_PATTERNS.some((rx) => rx.test(input))) {
     return {
       ...guide,
       blockedPromptInjection: true,
@@ -118,7 +152,97 @@ export function answerPublicProductQuestion(
     };
   }
 
+  const { query, mixed } = supportClauses(input);
+  const fallback = [
+    { label: "FAQs", href: "/faq" },
+    { label: "Support", href: "/customer-support" },
+  ];
+  if (!query) return { ...guide, answer: scopeReminder, citations: fallback };
+  const error = query.match(
+    /^(?:error\s*)?(401|403|429|500|503)$|(?:error|http|status code|त्रुटि|एरर)\s*[:#-]?\s*(401|403|429|500|503)\b/i,
+  );
+  if (error) {
+    const code = (error[1] ?? error[2]) as Issue;
+    if (code === "403" || code === "401") {
+      const step = findKnowledge(code === "403" ? "403" : "switch workspace").entry;
+      if (step)
+        return {
+          ...guide,
+          localOnly: true,
+          topicId: step.id,
+          issue: code,
+          answer: step.answer,
+          citations: step.citations,
+          sourceReview: step.article?.sourceReview,
+        };
+    } else {
+      const answer =
+        code === "429"
+          ? {
+              en: "Too many requests. Wait for the retry time shown on screen. Check Latest ticket before submitting a visitor ticket again.",
+              hi: "बहुत अधिक अनुरोध हुए हैं। स्क्रीन पर दिखाए समय तक रुकें। टिकट फिर भेजने से पहले पिछला टिकट देखें।",
+              hinglish:
+                "Bahut requests hui hain. Screen par diya retry time wait karein. Dobara submit karne se pehle latest ticket check karein.",
+            }
+          : {
+              en: "The service could not complete the request. Check service status. Before repeating a payment or submission, confirm whether the first attempt was recorded.",
+              hi: "सेवा अनुरोध पूरा नहीं कर पाई। सेवा स्थिति देखें। भुगतान या फ़ॉर्म दोबारा भेजने से पहले पहली कोशिश की स्थिति जाँचें।",
+              hinglish:
+                "Request complete nahi hui. Service status dekhein. Payment ya form repeat karne se pehle pehli attempt ka status check karein.",
+            };
+      return {
+        ...guide,
+        localOnly: true,
+        topicId: "service-error",
+        issue: code,
+        answer,
+        citations: [{ label: "Service status", href: "/status" }],
+      };
+    }
+  }
+  const flow = supportFlow(query, previousTopic, audience, priorDevice);
+  const adminGuideQuestion =
+    flow?.latest &&
+    selectedRole === "SUPER_ADMIN" &&
+    !/\b(my|mine|mera|meri|latest|visitor)\b|मेरा|पिछला/i.test(query);
+  if (flow && !adminGuideQuestion) {
+    const citations: AssistantCitationLink[] = [];
+    if (audience === "visitor" && (flow.latest || flow.topicId === "school-payment")) {
+      citations.push({ label: "School login", href: "/login" });
+    }
+    if (
+      flow.topicId === "receipts" ||
+      flow.topicId === "receipt-file" ||
+      flow.topicId === "school-payment"
+    ) {
+      const receipt = findKnowledge("fee receipt").entry;
+      if (receipt?.id === "receipts") citations.push(...receipt.citations);
+    }
+    return { ...guide, ...flow, localOnly: true, citations };
+  }
+
   const { entry, choices } = findKnowledge(query, previousTopic);
+  const directHandoff = /\b(human|agent|callback|call back|talk to sales)\b|इंसान|प्रतिनिधि/i.test(
+    query,
+  );
+  // Booking for a recipient is a product request. A selected role keeps its task checks.
+  const bookingForSomeone =
+    !selectedRole && entry?.id === "erp-demo" && /\bfor\b|\bko\b|के लिए/i.test(query);
+  const guidance =
+    !directHandoff && !bookingForSomeone && retrieveGuidance(query, selectedRole, previousTopic);
+  if (
+    guidance &&
+    (guidance.composed ||
+      guidance.topicId === "compare-roles" ||
+      guidance.topicId === "assign-driver" ||
+      guidance.topicId.startsWith("who-") ||
+      ((!choices || guidance.topicId === "return-book" || guidance.topicId === "issue-book") &&
+        (guidance.role ||
+          !entry?.article ||
+          ["homework", "transport", "library", "exam-setup", "report-card"].includes(entry.id))))
+  ) {
+    return { ...guide, ...guidance, answer: scopedAnswer(guidance.answer, mixed) };
+  }
   if (choices)
     return {
       ...guide,
@@ -134,7 +258,11 @@ export function answerPublicProductQuestion(
     return {
       ...guide,
       topicId: entry.id,
-      answer: entry.answer,
+      reviewedTopic: mixed ? undefined : entry.id,
+      assistedFaq: !mixed && !entry.article,
+      device: detectDevice(query),
+      localOnly: mixed,
+      answer: scopedAnswer(entry.answer, mixed),
       citations: entry.citations,
       questions: relatedQuestions(entry.id),
       sourceReview: entry.article?.sourceReview,
@@ -149,15 +277,9 @@ export function answerPublicProductQuestion(
           hi: "सीधा जवाब नहीं मिला। इन गाइड में संबंधित जानकारी मिल सकती है।",
           hinglish: "Exact jawab nahi mila. In guides mein jaankari mil sakti hai.",
         }
-      : {
-          en: "I couldn’t find that in the public guides. Try the FAQs or contact support.",
-          hi: "इस सवाल का जवाब नहीं मिला। अक्सर पूछे गए प्रश्न देखें या सहायता लें।",
-          hinglish: "Is sawaal ka jawab nahi mila. FAQs dekhein ya support team se baat karein.",
-        },
-    citations: [
-      ...hits,
-      { label: "FAQs", href: "/faq" },
-      { label: "Support", href: "/customer-support" },
-    ].filter((link, i, links) => links.findIndex((item) => item.href === link.href) === i),
+      : scopeReminder,
+    citations: [...hits, ...fallback].filter(
+      (link, i, links) => links.findIndex((item) => item.href === link.href) === i,
+    ),
   };
 }

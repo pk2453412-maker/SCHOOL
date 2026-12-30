@@ -1,0 +1,143 @@
+.modes {
+  grid-template-columns: 1fr 1fr 1.1fr 1.2fr;
+}
+#motionPanel select {
+  font: inherit;
+  font-size: 14px;
+  background: white;
+  border: 1px solid #cfd9dc;
+  color: #122b44;
+  border-radius: 10px;
+  padding: 9px;
+  min-width: 0;
+}
+#transport {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.9fr 0.9fr;
+  gap: 7px;
+  margin: 14px 0 10px;
+}
+#transport button {
+  padding: 11px 2px;
+}
+#motionPanel button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+#timeline {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: #077461;
+  margin: 9px 0 17px;
+}
+#timeline::-webkit-progress-bar {
+  border-radius: 5px;
+  background: #eff3f2;
+}
+#timeline::-webkit-progress-value {
+  background: #13866f;
+  border-radius: 5px;
+}
+#now {
+  font-size: 14px;
+  font-weight: 650;
+}
+#events {
+  background: #e9f6f1;
+  border-radius: 14px;
+  padding: 12px 15px;
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  align-items: center;
+  gap: 6px;
+  color: #12483f;
+}
+#events label {
+  font-weight: 700;
+  font-size: 14px;
+}
+#policy {
+  grid-column: 1/-1;
+  color: #326459;
+}
+#actions h3 {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 17px 0 8px;
+}
+#actions > div {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+#actions button {
+  padding: 9px 1px 11px;
+  min-height: 50px;
+  font-size: 13px;
+  border-radius: 10px;
+  line-height: 1.15;
+}
+#actions button span {
+  display: block;
+  font-size: 10px;
+  opacity: 0.67;
+  margin-bottom: 5px;
+  letter-spacing: 0.06em;
+}
+#actions button[aria-pressed="true"] {
+  color: #122b44;
+  background: #ffedb7;
+  border-color: #cc8d24;
+}
+#actions button:hover:enabled {
+  border-color: #93631d;
+}
+#motionTab {
+  font-weight: 700;
+}
+figure:before {
+  transform: translateX(var(--shadow-x, 0px)) scaleX(var(--shadow-size, 1));
+  opacity: var(--shadow-alpha, 1);
+}
+@media (max-width: 980px) {
+  .modes {
+    grid-template-columns: 1fr 0.95fr 0.8fr 1.25fr;
+    gap: 2px;
+  }
+  #actions > div {
+    gap: 4px;
+  }
+  #actions button {
+    font-size: 12px;
+  }
+  #events {
+    padding: 9px;
+  }
+  #events label,
+  #motionPanel select {
+    font-size: 12px;
+  }
+  #transport {
+    gap: 4px;
+  }
+  #motionPanel button {
+    scroll-margin-top: calc(34svh + 175px);
+  }
+}
+@media (max-width: 460px) {
+  #actions > div {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #motionPanel select {
+    padding: 9px 3px;
+  }
+  #actions button {
+    min-height: 45px;
+  }
+  .modes button {
+    font-size: 11px;
+  }
+}

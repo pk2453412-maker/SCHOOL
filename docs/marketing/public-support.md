@@ -1,5 +1,13 @@
 # Arclivo visitor support
 
+For the current assistant rollout, see the [seven-phase support bot plan](support-bot-upgrade-plan.md). The phases below describe the original visitor support implementation.
+
+**Attach image** lets you pick, drop or paste one PNG or JPEG in chat. Add a question if you like, then press Send to analyze the image on this device. Crop out private information before attaching it. The guide can recognize common support errors and QR codes. A QR image cannot confirm a payment. You can remove the attachment or cancel a scan. Closing the chat clears thumbnails. Only an editable issue summary and steps you explicitly select can be added to a ticket.
+
+**Find school** now connects the guide to the [published school directory](support-bot-upgrade-plan.md#phase-3--published-school-information). The first-party endpoint receives the search or the selected website, release reference, optional campus and topic. Chat text stays in the browser. On a school website the guide is scoped to that school. Visitor tickets remain on the marketing site.
+
+**Open secure view** starts a [verified personal lookup](support-bot-upgrade-plan.md#phase-4--verified-personal-lookups) on the school portal. The signed-in user selects an eligible child, their own record or an assigned class. Private answers stay on the portal. Sign out before leaving a shared device.
+
 ## Delivery plan
 
 | Phase | Scope | Acceptance check |
@@ -16,7 +24,7 @@ Open a marketing page such as `/faq` and choose **Product Guide**. The widget ch
 
 ## Phase 2
 
-The public guide now has 13 product FAQs and 21 answers based on Help Center workflows, each in English, Hindi and Hinglish. It matches the words in a question to reviewed phrases, gives specific workflows priority, and offers choices for equally strong matches. It uses only the immediately preceding topic for short follow-ups. Unmatched questions can return relevant links from the public search index, including published documentation, followed by FAQ and support links.
+The public guide now has 13 product FAQs, 35 Help Center workflows and 59 additional role tasks in English, Hindi and Hinglish. The Role guide dropdown covers 28 roles and links to `/help/role-guide`. Selection only changes the guidance and never grants permissions. The assistant matches related terms, checks the default role's supported tasks and offers follow-up choices. Short follow-ups use the selected role and last recognized topic in the in-memory chat. Receipt troubleshooting can retain a device across unrelated questions. Unmatched questions can return links to published material and support.
 
 Try asking “Fees kaise manage hoti hai?” and choosing “Fees ki receipt”. The answer explains the payment requirement and links to the receipt guide. Try “invoice or receipt” for a choice of topics. Clear the chat to reset follow-up context.
 
@@ -25,13 +33,19 @@ Try asking “Fees kaise manage hoti hai?” and choosing “Fees ki receipt”.
 - The local preview lists each answer, translation, owner role, revision and source. These owner roles identify who should review content. They do not assign staff accounts or route tickets.
 - Sales owns plans and demos. Website owns domains and publishing. Finance owns fees, billing and payroll. Academics owns classroom and exam workflows. Support owns account access and general operational help. Product owns platform overviews, security, mobile availability and onboarding.
 - Maintain product FAQs in `apps/web/src/features/marketing/product-assistant/support-topics.ts`. Check linked public pages, preserve availability qualifications and increment the answer revision when wording changes.
-- Maintain workflow answers in `guide-articles.ts` beside the FAQs. Check all three translations against the steps, prerequisites and troubleshooting in the bundled Help Center catalog. Update the revision and pin the article's current `lastReviewed` value in `sourceReview`. Record source changes by updating the catalog date. Git records the wording history.
+- Maintain workflow answers in `guide-articles.ts` and `additional-guides.ts` beside the FAQs. Check all three translations against the steps, prerequisites and troubleshooting in the bundled Help Center catalog. Update the revision and pin the article's current `lastReviewed` value in `sourceReview`. Record source changes by updating the catalog date. Git records the wording history.
 - The runtime excludes workflow answers with missing, preview-only or differently dated catalog entries. The local preview flags them and the knowledge tests fail until they are reconciled. Dates refer to the bundled catalog. CMS overrides at the same URL require a separate content check.
 - Run the checks below before publishing. Keep the sample questions independent of the matching phrases so that tests exercise common wording, spelling errors, mixed languages, ambiguous requests and unsupported questions.
 
 ### Provider decision
 
-Public support remains local. The support pages serve students as well as adults. [Gemini API terms](https://ai.google.dev/gemini-api/terms) restrict use on sites likely to be accessed by people under 18 and prohibit personal, sensitive or confidential information on unpaid services. Enabling billing alone cannot resolve the audience restriction. The local adult developer preview accepts an allowlisted topic and language and can display a model rewrite alongside the reviewed answer. It has no access to live school records. Reassess audience, region, retention and data processing before any provider rollout.
+The public guide serves students as well as adults. It shows published answers locally, including the 13 Gemini-assisted FAQs reviewed in English, Hindi and Hinglish. Visitor traffic cannot invoke Gemini. [Gemini API terms](https://ai.google.dev/gemini-api/terms) restrict use on services likely to be accessed by people under 18. Limit live generation to eligible adult business workspaces and check regional, billing, retention and data-processing requirements before deployment.
+
+### Authenticated workspace replies
+
+School Owners and Super Admins can get a live rewrite of a directly matched public FAQ or help article. The widget sends its existing workspace scope, an allowlisted topic ID, the language and the `gemini` action to the existing assistant route. The server verifies the session, workspace and support permission, then finishes the authorization transaction before calling Gemini. The only provider input is reviewed public text and formatting instructions. Keep school records, role-specific guidance, screenshots, prompts, ticket actions and private lookups on their existing paths.
+
+Set the server-only `ARCLIVO_ASSISTANT_GEMINI_KEY` secret, choose a positive `VISITOR_GEMINI_DAILY_LIMIT` and use active support mode. Check the effective daily limit in Super Admin → Admin tools → Daily limits. A zero limit, missing key, rejected answer, timeout or provider error leaves the original guide visible. A successful response shows **Gemini · Arclivo** and the original text is available for comparison.
 
 ## Phase 3
 
@@ -78,8 +92,8 @@ Apply `20270523000000_visitor_launch_controls` after the two ticket migrations. 
 | `VISITOR_SUPPORT_MODE` | Behaviour |
 | --- | --- |
 | `active` (default) | Normal operation within the configured budgets |
-| `paused` | Reject new submissions and preview requests. Existing receipts and follow-ups remain available. |
-| `faq` or invalid | Keep local answers and authorized staff access to existing records. Block public ticket APIs, staff replies, developer previews and new CRM handoffs. |
+| `paused` | Reject new submissions and Gemini requests. Existing receipts and follow-ups remain available. |
+| `faq` or invalid | Keep local answers and authorized staff access to existing records. Block public ticket APIs, staff replies, Gemini requests and new CRM handoffs. |
 
 To roll back a provider, set its daily limit to zero on all replicas and restart. Already dispatched requests may finish. To change widget controls, also rebuild or revalidate cached marketing pages. A cached page cannot override the server checks. Restore the previous settings to resume service.
 
@@ -87,7 +101,7 @@ To roll back a provider, set its daily limit to zero on all replicas and restart
 | --- | --- | --- |
 | `VISITOR_TICKET_DAILY_LIMIT` | 200 | New committed tickets. Identical retries reuse the receipt. |
 | `VISITOR_EMAIL_DAILY_LIMIT` | 0 | Optional notice attempts. In-app replies remain available if email is suppressed. |
-| `VISITOR_GEMINI_DAILY_LIMIT` | 20 locally, 0 in deployment examples | Local preview requests, including unsuccessful provider attempts. |
+| `VISITOR_GEMINI_DAILY_LIMIT` | 20 locally, 0 in deployment examples | Shared workspace and preview attempts, including provider failures. |
 | `VISITOR_PURGE_CLOSED` | false in worker | Enable only after approval of the 90-day retention period. |
 
 Budgets reset at 00:00 UTC (05:30 IST). Use whole numbers from 0 to 100,000. Zero and invalid limits block that channel. The shared limits count requests and cannot guarantee a provider's billing tier. The preview falls back to the reviewed answer if a reservation fails.
@@ -109,11 +123,11 @@ The hourly `support.visitor-maintenance` job removes expired counters. When expl
 ## Optional Gemini test for adult developers
 
 1. Use an unbilled project with free quota for [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/pricing). Check [active limits](https://aistudio.google.com/rate-limit) and [terms](https://ai.google.dev/gemini-api/terms) before use. A key from a billed project can incur charges.
-2. Put `ARCLIVO_ASSISTANT_GEMINI_KEY` in the repository root’s ignored `.env`. Keep it out of client variables, source control and chat.
+2. Put `ARCLIVO_ASSISTANT_GEMINI_KEY` in the ignored `apps/web/.env.development.local`. Keep it out of client variables, source control and chat.
 3. From the repository root run `pnpm --filter @arclivo/web dev --hostname 127.0.0.1 --port 3124` and visit [the local preview](http://127.0.0.1:3124/dev/product-assistant). Keep the dev server on loopback.
 4. Choose a suggested question. **Gemini preview** identifies a generated response. **Gemini unavailable · FAQ** identifies a local fallback. Remove the key and restart to disable external requests.
 
-The preview sends a topic ID and language to the local server. Only reviewed FAQ copy and formatting instructions go to Gemini. Unmatched questions and blocked prompts stay local. The server limits previews to five attempts per minute per process and enforces a shared daily cap through PostgreSQL. This requires a migrated database and cannot verify the provider's billing tier. The public widget stays local even when the key is present.
+The preview sends a topic ID and language to the local server. Only reviewed FAQ copy and formatting instructions go to Gemini. Unmatched questions and blocked prompts stay local. The server limits combined Gemini calls to five attempts per minute per process and enforces a shared daily cap through PostgreSQL. This requires a migrated database and cannot verify the provider's billing tier. The public widget stays local even when the key is present.
 
 ## Verification
 

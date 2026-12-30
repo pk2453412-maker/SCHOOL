@@ -22,6 +22,7 @@ COPY apps/web ./apps/web
 RUN pnpm --filter @arclivo/database generate
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
+ARG NEXT_PUBLIC_SUPPORT_SCREENSHOTS=off
 RUN NODE_OPTIONS="--max-old-space-size=8192" pnpm --filter @arclivo/web build
 
 FROM node:24-bookworm-slim AS runner

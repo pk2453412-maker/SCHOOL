@@ -1,4 +1,5 @@
 import "server-only";
+import { currentLimits } from "./assistant-budgets";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
 import { visitorControls, visitorFingerprint } from "./visitor-controls";
 
@@ -18,6 +19,8 @@ export async function reserve(
   subject?: string,
 ) {
   const fingerprint = subject ? visitorFingerprint(kind, subject) : "";
+  if (kind === "tickets" || kind === "notices" || kind === "preview")
+    max = Math.min(max, (await currentLimits(tx))[kind]);
   const [row] = await tx.$queryRaw<
     { retry: number }[]
   >`SELECT public.visitor_reserve(${kind},${fingerprint},${max}::integer) AS retry`;
@@ -54,7 +57,7 @@ export async function visitorReport(tx: Prisma.TransactionClient) {
  (SELECT count(*)::int FROM visitor_support_messages WHERE created_at>=CURRENT_TIMESTAMP-INTERVAL '7 days'
  AND (delivery IN ('FAILED','UNKNOWN') OR (delivery='SENDING' AND created_at<CURRENT_TIMESTAMP-INTERVAL '10 minutes'))) AS failed
  FROM visitor_support_tickets t`;
-  const limits = visitorControls();
+  const limits = { ...visitorControls(), ...(await currentLimits(tx)) };
   const used = await tx.$queryRaw<
     { dimension: string; used: number }[]
   >`SELECT dimension,used FROM visitor_support_usage WHERE subject='' AND resets_at>CURRENT_TIMESTAMP`;

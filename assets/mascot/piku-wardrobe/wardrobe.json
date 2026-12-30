@@ -1,0 +1,804 @@
+{
+  "version": 1,
+  "characters": [
+    {
+      "id": "piku",
+      "name": "Piku",
+      "model": "Piku_Rig.glb",
+      "preview": "previews/01.png",
+      "controls": "controls.json",
+      "fallback": 1,
+      "looks": [
+        {
+          "id": 1,
+          "name": "Classic",
+          "items": [],
+          "expression": 1,
+          "colour": 0,
+          "preview": "previews/01.png"
+        },
+        {
+          "id": 2,
+          "name": "Smart Glasses",
+          "items": [
+            "specs"
+          ],
+          "expression": 15,
+          "colour": 0,
+          "preview": "previews/02.png"
+        },
+        {
+          "id": 3,
+          "name": "Baseball Cap",
+          "items": [
+            "cap"
+          ],
+          "expression": 2,
+          "colour": 0,
+          "preview": "previews/03.png"
+        },
+        {
+          "id": 4,
+          "name": "Graduate",
+          "items": [
+            "mortarboard"
+          ],
+          "expression": 15,
+          "colour": 0,
+          "preview": "previews/04.png"
+        },
+        {
+          "id": 5,
+          "name": "Bow Tie",
+          "items": [
+            "bow"
+          ],
+          "expression": 13,
+          "colour": 0,
+          "preview": "previews/05.png"
+        },
+        {
+          "id": 6,
+          "name": "School Bag",
+          "items": [
+            "bag"
+          ],
+          "expression": 4,
+          "colour": 0,
+          "preview": "previews/06.png"
+        },
+        {
+          "id": 7,
+          "name": "Support Headset",
+          "items": [
+            "headset"
+          ],
+          "expression": 1,
+          "colour": 0,
+          "preview": "previews/07.png"
+        },
+        {
+          "id": 8,
+          "name": "Notebook",
+          "items": [
+            "journal"
+          ],
+          "expression": 15,
+          "colour": 0,
+          "preview": "previews/08.png"
+        },
+        {
+          "id": 9,
+          "name": "Winter Hat",
+          "items": [
+            "beanie"
+          ],
+          "expression": 1,
+          "colour": 0,
+          "preview": "previews/09.png"
+        },
+        {
+          "id": 10,
+          "name": "Scarf",
+          "items": [
+            "scarf"
+          ],
+          "expression": 2,
+          "colour": 0,
+          "preview": "previews/10.png"
+        },
+        {
+          "id": 11,
+          "name": "Cool Shades",
+          "items": [
+            "shades"
+          ],
+          "expression": 0,
+          "colour": 0,
+          "preview": "previews/11.png"
+        },
+        {
+          "id": 12,
+          "name": "Celebration Star",
+          "items": [
+            "star"
+          ],
+          "expression": 2,
+          "colour": 0,
+          "preview": "previews/12.png"
+        },
+        {
+          "id": 13,
+          "name": "Robot",
+          "items": [
+            "antenna",
+            "visor"
+          ],
+          "expression": 0,
+          "colour": 6,
+          "preview": "previews/13.png"
+        },
+        {
+          "id": 14,
+          "name": "Teacher",
+          "items": [
+            "specs",
+            "tie",
+            "pointer"
+          ],
+          "expression": 15,
+          "colour": 1,
+          "preview": "previews/14.png"
+        },
+        {
+          "id": 15,
+          "name": "Business Suit",
+          "items": [
+            "suit"
+          ],
+          "expression": 7,
+          "colour": 3,
+          "preview": "previews/15.png"
+        },
+        {
+          "id": 16,
+          "name": "Superhero",
+          "items": [
+            "cape"
+          ],
+          "expression": 4,
+          "colour": 1,
+          "preview": "previews/16.png"
+        },
+        {
+          "id": 17,
+          "name": "Sports",
+          "items": [
+            "band",
+            "ball"
+          ],
+          "expression": 2,
+          "colour": 4,
+          "preview": "previews/17.png"
+        },
+        {
+          "id": 18,
+          "name": "Scientist",
+          "items": [
+            "lab",
+            "flask"
+          ],
+          "expression": 4,
+          "colour": 2,
+          "preview": "previews/18.png"
+        },
+        {
+          "id": 19,
+          "name": "Festival",
+          "items": [
+            "turban",
+            "diya"
+          ],
+          "expression": 15,
+          "colour": 0,
+          "preview": "previews/19.png"
+        },
+        {
+          "id": 20,
+          "name": "Birthday",
+          "items": [
+            "party",
+            "gift"
+          ],
+          "expression": 9,
+          "colour": 5,
+          "preview": "previews/20.png"
+        },
+        {
+          "id": 21,
+          "name": "Prince Ribbit",
+          "items": [
+            "froggy",
+            "bow"
+          ],
+          "expression": 13,
+          "colour": 2,
+          "preview": "previews/21.png"
+        },
+        {
+          "id": 22,
+          "name": "Chef Momo",
+          "items": [
+            "chef"
+          ],
+          "expression": 2,
+          "colour": 6,
+          "preview": "previews/22.png"
+        },
+        {
+          "id": 23,
+          "name": "Buzz Babu",
+          "items": [
+            "bumble"
+          ],
+          "expression": 1,
+          "colour": 0,
+          "preview": "previews/23.png"
+        },
+        {
+          "id": 24,
+          "name": "Ziggy UFO",
+          "items": [
+            "martian"
+          ],
+          "expression": 6,
+          "colour": 3,
+          "preview": "previews/24.png"
+        },
+        {
+          "id": 25,
+          "name": "DJ Bun Bun",
+          "items": [
+            "bunny"
+          ],
+          "expression": 2,
+          "colour": 5,
+          "preview": "previews/25.png"
+        },
+        {
+          "id": 26,
+          "name": "Dino Chomp",
+          "items": [
+            "dino"
+          ],
+          "expression": 4,
+          "colour": 1,
+          "preview": "previews/26.png"
+        },
+        {
+          "id": 27,
+          "name": "Popcorn Pop",
+          "items": [
+            "popcorn"
+          ],
+          "expression": 13,
+          "colour": 7,
+          "preview": "previews/27.png"
+        },
+        {
+          "id": 28,
+          "name": "Captain Quack",
+          "items": [
+            "ducky",
+            "tie"
+          ],
+          "expression": 15,
+          "colour": 1,
+          "preview": "previews/28.png"
+        },
+        {
+          "id": 29,
+          "name": "Professor Poof",
+          "items": [
+            "magic",
+            "specs"
+          ],
+          "expression": 3,
+          "colour": 3,
+          "preview": "previews/29.png"
+        },
+        {
+          "id": 30,
+          "name": "Foxy Fizz",
+          "items": [
+            "foxy"
+          ],
+          "expression": 2,
+          "colour": 4,
+          "preview": "previews/30.png"
+        },
+        {
+          "id": 31,
+          "name": "Inspector Oops",
+          "items": [
+            "sleuth"
+          ],
+          "expression": 3,
+          "colour": 11,
+          "preview": "previews/31.png"
+        },
+        {
+          "id": 32,
+          "name": "Berry Blush",
+          "items": [
+            "berry"
+          ],
+          "expression": 1,
+          "colour": 5,
+          "preview": "previews/32.png"
+        },
+        {
+          "id": 33,
+          "name": "Inky Wiggles",
+          "items": [
+            "octopus"
+          ],
+          "expression": 6,
+          "colour": 9,
+          "preview": "previews/33.png"
+        },
+        {
+          "id": 34,
+          "name": "Giggle Bean",
+          "items": [
+            "jester",
+            "bow"
+          ],
+          "expression": 13,
+          "colour": 0,
+          "preview": "previews/34.png"
+        },
+        {
+          "id": 35,
+          "name": "Panda Nap",
+          "items": [
+            "panda"
+          ],
+          "expression": 8,
+          "colour": 6,
+          "preview": "previews/35.png"
+        },
+        {
+          "id": 36,
+          "name": "Prickly Pete",
+          "items": [
+            "cactus"
+          ],
+          "expression": 4,
+          "colour": 4,
+          "preview": "previews/36.png"
+        },
+        {
+          "id": 37,
+          "name": "Mushroom Max",
+          "items": [
+            "mushroom"
+          ],
+          "expression": 1,
+          "colour": 6,
+          "preview": "previews/37.png"
+        },
+        {
+          "id": 38,
+          "name": "Sharky Snack",
+          "items": [
+            "shark"
+          ],
+          "expression": 6,
+          "colour": 9,
+          "preview": "previews/38.png"
+        },
+        {
+          "id": 39,
+          "name": "Banana Boss",
+          "items": [
+            "monkey"
+          ],
+          "expression": 13,
+          "colour": 11,
+          "preview": "previews/39.png"
+        },
+        {
+          "id": 40,
+          "name": "Clacky Crab",
+          "items": [
+            "crabby"
+          ],
+          "expression": 2,
+          "colour": 0,
+          "preview": "previews/40.png"
+        }
+      ]
+    }
+  ],
+  "pieces": {
+    "specs": {
+      "name": "Smart glasses",
+      "slot": "Eyes",
+      "mount": "Mount.Glasses",
+      "file": "pieces/specs.glb",
+      "blocks": []
+    },
+    "shades": {
+      "name": "Cool shades",
+      "slot": "Eyes",
+      "mount": "Mount.Glasses",
+      "file": "pieces/shades.glb",
+      "blocks": []
+    },
+    "lab": {
+      "name": "Safety goggles",
+      "slot": "Eyes",
+      "mount": "Mount.Glasses",
+      "file": "pieces/lab.glb",
+      "blocks": []
+    },
+    "cap": {
+      "name": "Baseball cap",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/cap.glb",
+      "blocks": []
+    },
+    "mortarboard": {
+      "name": "Graduate cap",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/mortarboard.glb",
+      "blocks": []
+    },
+    "bow": {
+      "name": "Silk bow",
+      "slot": "Neck",
+      "mount": "Mount.Collar",
+      "file": "pieces/bow.glb",
+      "blocks": []
+    },
+    "bag": {
+      "name": "School bag",
+      "slot": "Back",
+      "mount": "Mount.Backpack",
+      "file": "pieces/bag.glb",
+      "blocks": [
+        "cape"
+      ]
+    },
+    "headset": {
+      "name": "Support headphones",
+      "slot": "Audio",
+      "mount": "Mount.Ear.L",
+      "file": "pieces/headset.glb",
+      "blocks": [
+        "Head",
+        "Eyes",
+        "Back"
+      ]
+    },
+    "journal": {
+      "name": "Spiral notebook",
+      "slot": "Hand",
+      "mount": "Mount.Hand.L",
+      "file": "pieces/journal.glb",
+      "blocks": []
+    },
+    "beanie": {
+      "name": "Winter hat",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/beanie.glb",
+      "blocks": []
+    },
+    "scarf": {
+      "name": "Striped scarf",
+      "slot": "Neck",
+      "mount": "Mount.Collar",
+      "file": "pieces/scarf.glb",
+      "blocks": []
+    },
+    "star": {
+      "name": "Celebration star",
+      "slot": "Hand",
+      "mount": "Mount.Hand.L",
+      "file": "pieces/star.glb",
+      "blocks": []
+    },
+    "visor": {
+      "name": "Robot visor",
+      "slot": "Eyes",
+      "mount": "Mount.Glasses",
+      "file": "pieces/visor.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "antenna": {
+      "name": "Signal antenna",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/antenna.glb",
+      "blocks": []
+    },
+    "pointer": {
+      "name": "Class pointer",
+      "slot": "Hand",
+      "mount": "Mount.Hand.L",
+      "file": "pieces/pointer.glb",
+      "blocks": [
+        "headset"
+      ]
+    },
+    "tie": {
+      "name": "School tie",
+      "slot": "Neck",
+      "mount": "Mount.Collar",
+      "file": "pieces/tie.glb",
+      "blocks": []
+    },
+    "suit": {
+      "name": "Tailored jacket",
+      "slot": "Neck",
+      "mount": "Mount.Collar",
+      "file": "pieces/suit.glb",
+      "blocks": [
+        "Back"
+      ]
+    },
+    "cape": {
+      "name": "Adventure cape",
+      "slot": "Back",
+      "mount": "Mount.Backpack",
+      "file": "pieces/cape.glb",
+      "blocks": [
+        "Neck",
+        "bag"
+      ]
+    },
+    "band": {
+      "name": "Team headband",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/band.glb",
+      "blocks": []
+    },
+    "ball": {
+      "name": "Basketball",
+      "slot": "Hand",
+      "mount": "Mount.Hand.L",
+      "file": "pieces/ball.glb",
+      "blocks": [
+        "headset"
+      ]
+    },
+    "flask": {
+      "name": "Experiment flask",
+      "slot": "Hand",
+      "mount": "Mount.Hand.L",
+      "file": "pieces/flask.glb",
+      "blocks": [
+        "headset"
+      ]
+    },
+    "turban": {
+      "name": "Festive turban",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/turban.glb",
+      "blocks": []
+    },
+    "diya": {
+      "name": "Festival lamp",
+      "slot": "Hand",
+      "mount": "Mount.Hand.L",
+      "file": "pieces/diya.glb",
+      "blocks": [
+        "headset"
+      ]
+    },
+    "party": {
+      "name": "Party cone",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/party.glb",
+      "blocks": []
+    },
+    "gift": {
+      "name": "Wrapped present",
+      "slot": "Hand",
+      "mount": "Mount.Hand.L",
+      "file": "pieces/gift.glb",
+      "blocks": [
+        "headset"
+      ]
+    },
+    "froggy": {
+      "name": "Prince Ribbit",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/froggy.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "chef": {
+      "name": "Chef Momo",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/chef.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "bumble": {
+      "name": "Buzz Babu",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/bumble.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "martian": {
+      "name": "Ziggy UFO",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/martian.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "bunny": {
+      "name": "DJ Bun Bun",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/bunny.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "dino": {
+      "name": "Dino Chomp",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/dino.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "popcorn": {
+      "name": "Popcorn Pop",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/popcorn.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "ducky": {
+      "name": "Captain Quack",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/ducky.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "magic": {
+      "name": "Professor Poof",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/magic.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "foxy": {
+      "name": "Foxy Fizz",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/foxy.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "sleuth": {
+      "name": "Inspector Oops",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/sleuth.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "berry": {
+      "name": "Berry Blush",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/berry.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "octopus": {
+      "name": "Inky Wiggles",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/octopus.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "jester": {
+      "name": "Giggle Bean",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/jester.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "panda": {
+      "name": "Panda Nap",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/panda.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "cactus": {
+      "name": "Prickly Pete",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/cactus.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "mushroom": {
+      "name": "Mushroom Max",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/mushroom.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "shark": {
+      "name": "Sharky Snack",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/shark.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "monkey": {
+      "name": "Banana Boss",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/monkey.glb",
+      "blocks": [
+        "Audio"
+      ]
+    },
+    "crabby": {
+      "name": "Clacky Crab",
+      "slot": "Head",
+      "mount": "Mount.Crown",
+      "file": "pieces/crabby.glb",
+      "blocks": [
+        "Audio"
+      ]
+    }
+  }
+}

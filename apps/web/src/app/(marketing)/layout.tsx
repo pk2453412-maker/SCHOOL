@@ -1,4 +1,5 @@
 import { visitorControls } from "@/server/marketing/visitor-controls";
+import { portalOrigin } from "@/server/marketing/verified-portal";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { marketingFonts } from "@/features/marketing/styles/fonts";
@@ -8,6 +9,7 @@ import { MarketingLocaleProvider } from "@/features/marketing/localization";
 import { MarketingFooter } from "@/features/marketing/navigation/MarketingFooter";
 import { MarketingHeader } from "@/features/marketing/navigation/MarketingHeader";
 import { MarketingMotionProvider } from "@/features/marketing/motion/MarketingMotion";
+import { SupportAppearance } from "@/features/marketing/product-assistant/character/Character";
 import { ProductAssistantWidget } from "@/features/marketing/product-assistant";
 import { buildMarketingStructuredData } from "@/features/marketing/content/seo-data";
 import "@/features/marketing/styles/marketing.css";
@@ -55,7 +57,7 @@ export default function MarketingLayout({
             <MarketingHeader />
             <div className="flex-1">{children}</div>
             <MarketingFooter />
-            <ProductAssistantWidget supportMode={visitorControls().mode} />
+            <SupportAppearance audience="visitor"><ProductAssistantWidget supportMode={visitorControls().mode} portalOrigin={portalOrigin} /></SupportAppearance>
           </div>
         </MarketingMotionProvider>
       </MarketingLocaleProvider>

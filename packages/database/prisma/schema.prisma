@@ -2008,6 +2008,17 @@ model SupportTeam {
 }
 
 /// Public website requests never carry a school, portal actor or tenant grant.
+model AssistantFeedbackDaily {
+  day DateTime @db.Date
+  language String @db.VarChar(8)
+  department String @db.VarChar(24)
+  outcome String @db.VarChar(16)
+  total Int
+
+  @@id([day, language, department, outcome])
+  @@map("assistant_feedback_daily")
+}
+
 model VisitorSupportUsage {
   dimension String   @db.VarChar(16)
   subject   String   @db.VarChar(64)

@@ -15,6 +15,9 @@ import { loadPublicCmsContextForSchool, loadPublicGalleryAlbumItems } from "@/se
 import { resolvePublicDomain } from "@/server/public-domain.service";
 import { loadPublishedWebsite } from "@/server/public-website.service";
 import { loadPublicPageSeoContext } from "@/server/publishing/seo.service";
+import { currentSiteSchool } from "@/server/marketing/public-school-guide.service";
+import { DashboardLauncher } from "@/features/marketing/product-assistant/DashboardLauncher";
+import { portalOrigin } from "@/server/marketing/verified-portal";
 
 export const dynamic = "force-dynamic";
 
@@ -286,6 +289,10 @@ export default async function PublicSchoolTenantPage({
     notFound();
   }
 
+  const guideSchool =
+    mapping.websitePublished && !mapping.isDemoFixture && website.mode === "published" && website.releaseId
+      ? await currentSiteSchool(hostname, mapping.schoolId, website.releaseId)
+      : undefined;
   const matchedSnapshotPage = website.snapshot.pages.find((candidate) =>
     normalizedSlug.slug === ""
       ? candidate.kind === "HOME" || normalizePageSlug(candidate.slug).slug === ""
@@ -356,6 +363,15 @@ export default async function PublicSchoolTenantPage({
         cms={cms}
         albumDetail={albumDetail}
       />
+      {guideSchool && (
+        <DashboardLauncher
+          site={guideSchool}
+          portalOrigin={portalOrigin}
+          marketingOrigin={
+            "https://" + (process.env.PLATFORM_MARKETING_DOMAIN ?? process.env.PLATFORM_DOMAIN ?? "localhost")
+          }
+        />
+      )}
     </>
   );
 }

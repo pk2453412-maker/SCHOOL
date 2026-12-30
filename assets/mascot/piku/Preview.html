@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Piku · Arclivo character study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f5ef;color:#132940;font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+main{width:min(1120px,93%);margin:auto;padding:36px 0}
+header,nav,.tools,.status{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #dbdcd7;padding-bottom:20px}
+small{font-size:12px;font-weight:700;letter-spacing:.14em}
+strong{font-size:23px;letter-spacing:-.04em}
+i{display:inline-block;height:14px;width:14px;margin:0 8px 0 0;border-radius:50%;background:#ffbc09}
+article{display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:6%;padding-top:28px}
+figure{position:relative;display:grid;place-items:center;aspect-ratio:1;background:radial-gradient(circle at 42% 42%,#fff 0,#fff 45%,#f0efed);margin:0;overflow:hidden;border-radius:28px}
+figure img,video{width:100%;position:relative}
+figure:before{content:"";position:absolute;bottom:4%;width:48%;height:10%;background:radial-gradient(ellipse,#69432128,transparent 68%)}
+h1{font-size:clamp(55px,8vw,105px);letter-spacing:-.07em;line-height:1;margin:10px 0 14px}
+h2{font-size:21px;font-weight:500;margin:0 0 27px}
+button,a{font:inherit;color:inherit;cursor:pointer;font-weight:600;text-decoration:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+nav button{padding:7px 2px;background:white;border:2px solid transparent;border-radius:15px;font-size:13px}
+nav img{display:block;width:100%;margin-bottom:4px}
+button[aria-pressed=true]{border-color:#173556;background:#fffaf1}
+button:focus-visible,a:focus-visible{outline:3px solid #3579c9;outline-offset:2px}
+button:hover,a:hover{box-shadow:0 3px 12px #122c4917}
+.tools{margin-top:22px;gap:10px}
+.tools>*{display:inline-flex;align-items:center;justify-content:center;border-radius:30px;border:1px solid #c5c9cc;padding:11px 19px;font-size:15px}
+.tools button{background:#132940;color:white;border-color:#132940}
+.status{font-size:13px;border-top:1px solid #dbdcd7;padding-top:18px;margin-top:28px;gap:9px;color:#4e5e6c}
+.dot{display:block;width:20px;height:20px;border-radius:50%;background:var(--color)}
+#tip{margin:0 0 0 8px}
+@media(max-width:740px){
+main{padding:16px 0 28px}article{display:flex;flex-direction:column;gap:16px;padding-top:18px}
+header{padding-bottom:10px}strong{font-size:20px}small{font-size:10px}
+figure{width:min(100%,46vh)}section{width:100%}h1{font-size:50px;display:inline-block;margin:4px 8px 12px 0}
+h2{display:inline-block;font-size:16px;margin-bottom:15px}.tools{margin-top:16px}.status{margin-top:20px}
+nav img{width:min(100%,86px);margin:auto}nav button{font-size:12px}.tools>*{font-size:13px;padding:10px 13px}}
+</style>
+<main>
+<header><strong><i></i>Arclivo</strong><small>SCHOOL CLOUD &nbsp; / &nbsp; AI SUPPORT</small></header>
+<article>
+<figure>
+<img id="hero" src="previews/Piku_Front.png" alt="Piku smiling with both arms raised">
+<video hidden controls muted loop playsinline preload="none" src="previews/Piku_360.mp4" aria-label="Piku rotating through a full turn"></video>
+</figure>
+<section>
+<small>01 &nbsp; / &nbsp; CLASSIC YELLOW</small><br>
+<h1>Piku</h1>
+<h2 aria-live="polite">Happy · Front view</h2>
+<nav aria-label="Character views">
+<button aria-pressed="true" data-title="Happy · Front view"><img src="previews/Piku_Front.png" alt="">Happy</button>
+<button aria-pressed="false" data-title="Curious · Three-quarter view"><img src="previews/Piku_Curious.png" alt="">Curious</button>
+<button aria-pressed="false" data-title="Profile · Side view"><img src="previews/Piku_Side.png" alt="">Side</button>
+<button aria-pressed="false" data-title="Arclivo pin · Back view"><img src="previews/Piku_Back.png" alt="">Back</button>
+</nav>
+<div class="tools"><button id="rotate">↻ &nbsp; Play 360°</button><a href="Piku_Master.blend" download>Blender file ↓</a><a id="web" href="Piku_Base.glb" download>GLB ↓</a></div>
+<div class="status"><span class="dot" style="--color:#FFBC09"></span><span class="dot" style="--color:#FD689A"></span><span class="dot" style="--color:#B2B5C7"></span><span class="dot" style="--color:#FFDFB2"></span><span class="dot" style="--color:#40404A"></span><span id="tip">Classic palette</span></div>
+</section></article>
+</main>
+<script>
+const hero=document.querySelector('#hero'), video=document.querySelector('video'), views=[...document.querySelectorAll('nav button')], title=document.querySelector('h2'), link=document.querySelector('#web');
+function select(button){
+  views.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  link.href=button===views[1]?'Piku_Curious.glb':'Piku_Base.glb';
+  hero.hidden=!button; video.hidden=!!button;
+  if(button){
+    video.pause();
+    hero.src=button.querySelector('img').src;
+    title.textContent=button.dataset.title;
+    hero.alt='Piku · '+button.dataset.title;
+  }else{
+    title.textContent='Happy · 360° turntable';
+    video.currentTime=0;
+    video.play().catch(()=>{if(!video.hidden)title.textContent='Open previews/Piku_360.mp4 to play';});
+  }
+}
+views.forEach(item=>item.onclick=()=>select(item));
+document.querySelector('#rotate').onclick=()=>select(null);
+</script>
+</html>

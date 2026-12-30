@@ -1,0 +1,425 @@
+{
+  "fps": 24,
+  "defaults": {
+    "tilt": 0,
+    "stretch": 100,
+    "armL": 0,
+    "armR": 0,
+    "handL": 0,
+    "handR": 0,
+    "x": 0,
+    "y": 0,
+    "turn": 0,
+    "pitch": 0,
+    "shift": 0,
+    "lift": 0,
+    "blink": 0
+  },
+  "clips": [
+    {
+      "id": "wave",
+      "name": "Wave",
+      "file": "clips/wave.json",
+      "frames": 44,
+      "outfit": 1,
+      "start": 1,
+      "group": "Gestures"
+    },
+    {
+      "id": "nod",
+      "name": "Nod",
+      "file": "clips/nod.json",
+      "frames": 32,
+      "outfit": 5,
+      "start": 45,
+      "group": "Gestures"
+    },
+    {
+      "id": "hello",
+      "name": "Hello bow",
+      "file": "clips/hello.json",
+      "frames": 40,
+      "outfit": 15,
+      "start": 77,
+      "group": "Gestures"
+    },
+    {
+      "id": "point",
+      "name": "Point",
+      "file": "clips/point.json",
+      "frames": 42,
+      "outfit": 14,
+      "start": 117,
+      "group": "Gestures"
+    },
+    {
+      "id": "wink",
+      "name": "Wink & lean",
+      "file": "clips/wink.json",
+      "frames": 33,
+      "outfit": 3,
+      "start": 159,
+      "group": "Gestures"
+    },
+    {
+      "id": "idle",
+      "name": "Float",
+      "file": "clips/idle.json",
+      "frames": 68,
+      "outfit": 7,
+      "start": 192,
+      "group": "Support"
+    },
+    {
+      "id": "listen",
+      "name": "Listening",
+      "file": "clips/listen.json",
+      "frames": 50,
+      "outfit": 6,
+      "start": 260,
+      "group": "Support"
+    },
+    {
+      "id": "think",
+      "name": "Thinking",
+      "file": "clips/think.json",
+      "frames": 62,
+      "outfit": 10,
+      "start": 310,
+      "group": "Support"
+    },
+    {
+      "id": "read",
+      "name": "Reading",
+      "file": "clips/read.json",
+      "frames": 58,
+      "outfit": 2,
+      "start": 372,
+      "group": "Support"
+    },
+    {
+      "id": "write",
+      "name": "Writing",
+      "file": "clips/write.json",
+      "frames": 54,
+      "outfit": 8,
+      "start": 430,
+      "group": "Support"
+    },
+    {
+      "id": "scan",
+      "name": "Scan image",
+      "file": "clips/scan.json",
+      "frames": 48,
+      "outfit": 18,
+      "start": 484,
+      "group": "Support"
+    },
+    {
+      "id": "concern",
+      "name": "Concerned",
+      "file": "clips/concern.json",
+      "frames": 48,
+      "outfit": 7,
+      "start": 532,
+      "group": "Support"
+    },
+    {
+      "id": "calm",
+      "name": "Reassure",
+      "file": "clips/calm.json",
+      "frames": 56,
+      "outfit": 9,
+      "start": 580,
+      "group": "Support"
+    },
+    {
+      "id": "sleep",
+      "name": "Sleep",
+      "file": "clips/sleep.json",
+      "frames": 80,
+      "outfit": 11,
+      "start": 636,
+      "group": "Support"
+    },
+    {
+      "id": "wake",
+      "name": "Wake up",
+      "file": "clips/wake.json",
+      "frames": 36,
+      "outfit": 13,
+      "start": 716,
+      "group": "Support"
+    },
+    {
+      "id": "jump",
+      "name": "Jump",
+      "file": "clips/jump.json",
+      "frames": 34,
+      "outfit": 17,
+      "start": 752,
+      "group": "Stunts"
+    },
+    {
+      "id": "spin",
+      "name": "Spin",
+      "file": "clips/spin.json",
+      "frames": 42,
+      "outfit": 4,
+      "start": 786,
+      "group": "Stunts"
+    },
+    {
+      "id": "flip",
+      "name": "Front flip",
+      "file": "clips/flip.json",
+      "frames": 44,
+      "outfit": 16,
+      "start": 828,
+      "group": "Stunts"
+    },
+    {
+      "id": "backflip",
+      "name": "Backflip",
+      "file": "clips/backflip.json",
+      "frames": 46,
+      "outfit": 1,
+      "start": 872,
+      "group": "Stunts"
+    },
+    {
+      "id": "dance",
+      "name": "Dance",
+      "file": "clips/dance.json",
+      "frames": 60,
+      "outfit": 20,
+      "start": 918,
+      "group": "Stunts"
+    },
+    {
+      "id": "sway",
+      "name": "Side glide",
+      "file": "clips/sway.json",
+      "frames": 52,
+      "outfit": 19,
+      "start": 978,
+      "group": "Stunts"
+    },
+    {
+      "id": "twirl",
+      "name": "Twirl",
+      "file": "clips/twirl.json",
+      "frames": 52,
+      "outfit": 10,
+      "start": 1030,
+      "group": "Stunts"
+    },
+    {
+      "id": "rocket",
+      "name": "Rocket",
+      "file": "clips/rocket.json",
+      "frames": 44,
+      "outfit": 16,
+      "start": 1082,
+      "group": "Stunts"
+    },
+    {
+      "id": "laugh",
+      "name": "Giggle",
+      "file": "clips/laugh.json",
+      "frames": 40,
+      "outfit": 5,
+      "start": 1126,
+      "group": "Stunts"
+    },
+    {
+      "id": "celebrate",
+      "name": "Celebrate",
+      "file": "clips/celebrate.json",
+      "frames": 54,
+      "outfit": 12,
+      "start": 1166,
+      "group": "Stunts"
+    },
+    {
+      "id": "ribbit",
+      "name": "Double hop",
+      "file": "clips/ribbit.json",
+      "frames": 51,
+      "outfit": 21,
+      "start": 1220,
+      "group": "Stunts"
+    },
+    {
+      "id": "achoo",
+      "name": "Pepper sneeze",
+      "file": "clips/achoo.json",
+      "frames": 54,
+      "outfit": 22,
+      "start": 1271,
+      "group": "Stunts"
+    },
+    {
+      "id": "buzz",
+      "name": "Buzzing zigzag",
+      "file": "clips/buzz.json",
+      "frames": 48,
+      "outfit": 23,
+      "start": 1325,
+      "group": "Stunts"
+    },
+    {
+      "id": "orbit",
+      "name": "Zero gravity",
+      "file": "clips/orbit.json",
+      "frames": 58,
+      "outfit": 24,
+      "start": 1373,
+      "group": "Stunts"
+    },
+    {
+      "id": "remix",
+      "name": "Record scratch",
+      "file": "clips/remix.json",
+      "frames": 53,
+      "outfit": 25,
+      "start": 1431,
+      "group": "Stunts"
+    },
+    {
+      "id": "roar",
+      "name": "Tiny roar",
+      "file": "clips/roar.json",
+      "frames": 50,
+      "outfit": 26,
+      "start": 1484,
+      "group": "Stunts"
+    },
+    {
+      "id": "kernel",
+      "name": "Pop pop pop",
+      "file": "clips/kernel.json",
+      "frames": 44,
+      "outfit": 27,
+      "start": 1534,
+      "group": "Stunts"
+    },
+    {
+      "id": "quack",
+      "name": "Quack waddle",
+      "file": "clips/quack.json",
+      "frames": 54,
+      "outfit": 28,
+      "start": 1578,
+      "group": "Stunts"
+    },
+    {
+      "id": "poof",
+      "name": "Magic misfire",
+      "file": "clips/poof.json",
+      "frames": 60,
+      "outfit": 29,
+      "start": 1632,
+      "group": "Stunts"
+    },
+    {
+      "id": "sneak",
+      "name": "Sneaky peek",
+      "file": "clips/sneak.json",
+      "frames": 55,
+      "outfit": 30,
+      "start": 1692,
+      "group": "Stunts"
+    },
+    {
+      "id": "clue",
+      "name": "Lost my clue",
+      "file": "clips/clue.json",
+      "frames": 58,
+      "outfit": 31,
+      "start": 1747,
+      "group": "Stunts"
+    },
+    {
+      "id": "jelly",
+      "name": "Jelly wobble",
+      "file": "clips/jelly.json",
+      "frames": 50,
+      "outfit": 32,
+      "start": 1805,
+      "group": "Stunts"
+    },
+    {
+      "id": "noodle",
+      "name": "Noodle arms",
+      "file": "clips/noodle.json",
+      "frames": 48,
+      "outfit": 33,
+      "start": 1855,
+      "group": "Stunts"
+    },
+    {
+      "id": "honk",
+      "name": "Honk and recoil",
+      "file": "clips/honk.json",
+      "frames": 53,
+      "outfit": 34,
+      "start": 1903,
+      "group": "Stunts"
+    },
+    {
+      "id": "snooze",
+      "name": "Sleepy startle",
+      "file": "clips/snooze.json",
+      "frames": 61,
+      "outfit": 35,
+      "start": 1956,
+      "group": "Stunts"
+    },
+    {
+      "id": "ouch",
+      "name": "Prickle panic",
+      "file": "clips/ouch.json",
+      "frames": 46,
+      "outfit": 36,
+      "start": 2017,
+      "group": "Stunts"
+    },
+    {
+      "id": "sprout",
+      "name": "Instant sprout",
+      "file": "clips/sprout.json",
+      "frames": 50,
+      "outfit": 37,
+      "start": 2063,
+      "group": "Stunts"
+    },
+    {
+      "id": "chomp",
+      "name": "Snap snap",
+      "file": "clips/chomp.json",
+      "frames": 48,
+      "outfit": 38,
+      "start": 2113,
+      "group": "Stunts"
+    },
+    {
+      "id": "slip",
+      "name": "Banana slip",
+      "file": "clips/slip.json",
+      "frames": 54,
+      "outfit": 39,
+      "start": 2161,
+      "group": "Stunts"
+    },
+    {
+      "id": "clack",
+      "name": "Claw shuffle",
+      "file": "clips/clack.json",
+      "frames": 52,
+      "outfit": 40,
+      "start": 2215,
+      "group": "Stunts"
+    }
+  ]
+}

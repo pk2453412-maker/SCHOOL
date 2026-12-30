@@ -65,3 +65,4 @@ storage/backups/**
 *.tsbuildinfo
 apps/web/next-env.d.ts
 packages/database/generated/
+apps/web/public/guide-ocr/v1/

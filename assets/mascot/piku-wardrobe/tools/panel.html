@@ -1,0 +1,23 @@
+<div class="wardrobe">
+  <div class="modes" role="group" aria-label="Studio controls">
+    <button id="looksTab" aria-pressed="true">Outfits</button>
+    <button id="mixTab" aria-pressed="false">Mix accessories</button>
+    <button id="faceTab" aria-pressed="false">Face &amp; pose</button>
+  </div>
+  <div id="looksPanel">
+    <div class="row">
+      <h2>40 looks</h2>
+      <label class="match"
+        ><input type="checkbox" id="match" checked /> Match face &amp; colour</label
+      >
+    </div>
+    <div id="looks" aria-label="Piku outfits" role="group"></div>
+  </div>
+  <div id="mixPanel" hidden>
+    <h2>Build a look</h2>
+    <p>Choose one piece per slot. Remove a conflicting piece to unlock more options.</p>
+    <div id="slots"></div>
+    <button id="clearMix">Remove all accessories</button>
+  </div>
+  <p id="outfitStatus" role="status"></p>
+</div>

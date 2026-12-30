@@ -95,41 +95,45 @@ export async function getSchoolSupportCategories(actor: VerifiedSchoolActor) {
 }
 
 export async function createSchoolSupportTicket(actor: VerifiedSchoolActor, input: unknown) {
+  return withTenantTransaction(getPrismaClient(), tenant(actor), (tx) =>
+    createSchoolSupportTicketInTransaction(tx, actor, input),
+  );
+}
+
+export async function createSchoolSupportTicketInTransaction(tx: Prisma.TransactionClient, actor: VerifiedSchoolActor, input: unknown) {
   const context = tenant(actor);
   const parsed = ticketCreateInputSchema.safeParse(input);
   if (!parsed.success) throw new SchoolSupportError("The support ticket is invalid.", 400, "INVALID_INPUT");
   const idempotencyKey = createHash("sha256").update(parsed.data.idempotencyKey).digest("hex");
-  return withTenantTransaction(getPrismaClient(), context, async (tx) => {
-    await requirePermission(tx, actor, "school.support.create");
-    const existing = await tx.supportTicket.findFirst({
-      where: { schoolId: context.schoolId, relatedResourceRef: idempotencyKey },
-      select: { id: true },
-    });
-    if (existing) throw new SchoolSupportError("This support submission was already accepted.", 409, "DUPLICATE");
-    const category = await tx.supportTicketCategory.findUnique({
-      where: { id: parsed.data.categoryId },
-      select: { id: true, isActive: true, priority: true },
-    });
-    if (!category?.isActive) throw new SchoolSupportError("The selected support category is unavailable.", 400, "INVALID_CATEGORY");
-    if (parsed.data.branchId) {
-      const branch = await tx.branch.findFirst({ where: { id: parsed.data.branchId, schoolId: context.schoolId }, select: { id: true } });
-      if (!branch) throw new SchoolSupportError("The selected branch is not in this school.", 400, "INVALID_BRANCH");
-    }
-
-    const ticketNumber = await nextTenantNumber(tx, context, {
-      seriesKey: "SUPPORT_TICKET",
-      prefix: "TKT-",
-      padding: 6,
-    });
-    const ticket = await recordSupportTicket(tx, { ...context, ticketNumber, idempotencyKey, source: "SCHOOL_PORTAL" }, parsed.data);
-    await writeAuditEvent(tx, context, {
-      action: "support.ticket.created",
-      entityType: "SupportTicket",
-      entityId: ticket.id,
-      metadata: { ticketNumber, categoryId: category.id, priority: parsed.data.priority },
-    });
-    return ticket;
+  await requirePermission(tx, actor, "school.support.create");
+  const existing = await tx.supportTicket.findFirst({
+    where: { schoolId: context.schoolId, relatedResourceRef: idempotencyKey },
+    select: { id: true },
   });
+  if (existing) throw new SchoolSupportError("This support submission was already accepted.", 409, "DUPLICATE");
+  const category = await tx.supportTicketCategory.findUnique({
+    where: { id: parsed.data.categoryId },
+    select: { id: true, isActive: true, priority: true },
+  });
+  if (!category?.isActive) throw new SchoolSupportError("The selected support category is unavailable.", 400, "INVALID_CATEGORY");
+  if (parsed.data.branchId) {
+    const branch = await tx.branch.findFirst({ where: { id: parsed.data.branchId, schoolId: context.schoolId }, select: { id: true } });
+    if (!branch) throw new SchoolSupportError("The selected branch is not in this school.", 400, "INVALID_BRANCH");
+  }
+
+  const ticketNumber = await nextTenantNumber(tx, context, {
+    seriesKey: "SUPPORT_TICKET",
+    prefix: "TKT-",
+    padding: 6,
+  });
+  const ticket = await recordSupportTicket(tx, { ...context, ticketNumber, idempotencyKey, source: "SCHOOL_PORTAL" }, parsed.data);
+  await writeAuditEvent(tx, context, {
+    action: "support.ticket.created",
+    entityType: "SupportTicket",
+    entityId: ticket.id,
+    metadata: { ticketNumber, categoryId: category.id, priority: parsed.data.priority },
+  });
+  return ticket;
 }
 
 export async function getSchoolSupportTicket(actor: VerifiedSchoolActor, ticketId: string) {

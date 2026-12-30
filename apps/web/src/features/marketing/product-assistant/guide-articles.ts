@@ -1,4 +1,5 @@
 import type { GuideText, TopicOwner } from "./support-topics";
+import { additionalGuides } from "./additional-guides";
 
 export interface GuideArticle {
   id: string;
@@ -13,6 +14,7 @@ export interface GuideArticle {
 
 // Each translation summarizes the linked public article at the pinned review date.
 export const guideArticles: readonly GuideArticle[] = [
+  ...additionalGuides,
   {
     id: "recover",
     source: "account-invitation-and-password-recovery",

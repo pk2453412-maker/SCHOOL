@@ -1,0 +1,27 @@
+<div id="motionPanel">
+  <div class="row">
+    <h2>Action library</h2>
+    <span class="legend">45 clips · 24 fps</span>
+  </div>
+  <div id="transport">
+    <button id="reel" class="primary">Play all 45</button>
+    <button id="pauseMotion" disabled>Pause</button>
+    <button id="stopMotion" disabled>Stop</button>
+    <select id="speed" aria-label="Playback speed">
+      <option value=".5">0.5×</option>
+      <option value="1" selected>1×</option>
+      <option value="1.5">1.5×</option>
+    </select>
+  </div>
+  <div class="row">
+    <span id="now" role="status">Choose a clip</span
+    ><label class="match"><input type="checkbox" id="repeat" />Loop</label>
+  </div>
+  <progress id="timeline" max="1" value="0" aria-label="Clip progress"></progress>
+  <div id="events">
+    <label for="supportEvent">AI Support reaction</label>
+    <select id="supportEvent"></select>
+    <p id="policy">Choose a support event to preview its reaction.</p>
+  </div>
+  <div id="actions"></div>
+</div>

@@ -9,6 +9,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("Workspace Gemini", () => {
+  it.each(["owner", "admin"] as const)(
+    "uses only reviewed topic IDs for %s and falls back on failure",
+    async (audience) => {
+      const scope = "a".repeat(64);
+      const network = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ answer: "Generated reply" }))
+        .mockResolvedValueOnce(Response.json({ answer: null }));
+      vi.stubGlobal("fetch", network);
+      render(<ProductAssistantWidget audience={audience} ownerScope={scope} adminScope={scope} />);
+      const ask = (value: string) => {
+        fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+        fireEvent.click(screen.getByRole("button", { name: "Send question" }));
+      };
+      ask("demo for user@example.org");
+      expect(await screen.findByText("Generated reply")).toBeTruthy();
+      const [path, init] = network.mock.calls[0]!;
+      expect(path).toBe(
+        audience === "admin"
+          ? "/api/v1/platform/support/assistant"
+          : "/api/v1/school/owner-assistant",
+      );
+      expect(JSON.parse(init.body)).toEqual({
+        scope,
+        action: "gemini",
+        topic: "erp-demo",
+        language: "en",
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Login help" }));
+      expect(await screen.findByText("Gemini unavailable · FAQ")).toBeTruthy();
+      expect(screen.getByText(/Keep your password and OTP private/)).toBeTruthy();
+      ask("show student records");
+      ask("weather in Delhi");
+      expect(network).toHaveBeenCalledTimes(2);
+    },
+  );
+});
+
 describe("Public product guide", () => {
   it("matches every translated suggestion to the same reviewed FAQ", () => {
     for (const suggestion of ASSISTANT_SUGGESTED_QUESTIONS) {
@@ -54,6 +93,7 @@ describe("Public product guide", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hinglish" }));
     fireEvent.click(screen.getByText("Demo book karna hai"));
     expect(screen.getByText(/Team ke saath/)).toBeTruthy();
+    expect(screen.getByText("Gemini ki madad se taiyar FAQ")).toBeTruthy();
     expect(answerPublicProductQuestion("zzzzqxy").citations.map((link) => link.href)).toContain(
       "/customer-support",
     );

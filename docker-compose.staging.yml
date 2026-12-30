@@ -48,6 +48,8 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SUPPORT_SCREENSHOTS: ${NEXT_PUBLIC_SUPPORT_SCREENSHOTS:-off}
     image: ${ARCLIVO_WEB_IMAGE:-arclivo-web:staging}
     restart: unless-stopped
     env_file:

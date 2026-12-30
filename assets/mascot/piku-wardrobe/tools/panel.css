@@ -1,0 +1,236 @@
+main {
+  max-width: 1390px;
+  padding-left: 3%;
+  padding-right: 3%;
+}
+article {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+}
+article > div {
+  position: sticky;
+  top: 12px;
+}
+.panel {
+  padding: 20px;
+  min-width: 0;
+}
+.modes {
+  display: grid;
+  grid-template-columns: 0.9fr 1.25fr 1fr;
+  gap: 4px;
+  background: #f1f3f5;
+  padding: 4px;
+  border-radius: 14px;
+  margin-bottom: 18px;
+}
+.modes button {
+  border: 0;
+  background: transparent;
+  padding: 12px 3px;
+}
+.modes button[aria-pressed="true"] {
+  background: #172d46;
+}
+.match {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 8px;
+}
+.match input {
+  width: 16px;
+  height: 16px;
+}
+#looks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+#looks button {
+  background: #fff;
+  border: 1px solid #e0e3e4;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: start;
+  color: #172d46;
+  padding: 2px 1px 8px;
+  font-size: 12px;
+  min-width: 0;
+}
+#looks button:hover {
+  border-color: #345373;
+}
+#looks button[aria-pressed="true"] {
+  background: #fff6da;
+  box-shadow: inset 0 0 0 1px #aa6816;
+  border-color: #aa6816;
+}
+#looks img {
+  width: 100%;
+  max-width: 106px;
+  display: block;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+#looks button span {
+  min-height: 29px;
+  display: grid;
+  align-items: center;
+}
+#outfitStatus:empty {
+  display: none;
+}
+#outfitStatus {
+  padding: 12px 4px;
+  color: #944620;
+}
+#slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 12px;
+  margin: 20px 0;
+}
+#slots label {
+  min-width: 0;
+}
+#slots select {
+  font: inherit;
+  font-size: 15px;
+  border-radius: 9px;
+  border: 1px solid #ced6dd;
+  background: white;
+  color: #172d46;
+  padding: 12px 5px;
+  width: 100%;
+}
+#gearBar {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+}
+#gearBar button {
+  padding: 10px 15px;
+  border-radius: 30px;
+}
+#gearBar span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #485a67;
+}
+#gearBar #rotateLooks {
+  background: #ffca51;
+  border-color: #ffca51;
+  color: #172d46;
+}
+#gearBar #rotateLooks[aria-pressed="true"] {
+  background: #162b47;
+  border-color: #162b47;
+  color: white;
+}
+#gearBar {
+  padding-top: 12px;
+}
+#tip {
+  margin-top: 4px;
+}
+h1 {
+  font-size: 27px;
+}
+#view {
+  aspect-ratio: 1.08;
+}
+figcaption {
+  padding-bottom: 16px;
+}
+figure:before {
+  bottom: 21%;
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  #looks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .modes button {
+    font-size: 12px;
+  }
+  .panel {
+    padding: 12px;
+  }
+}
+@media (max-width: 760px) {
+  main {
+    padding: 10px;
+    max-width: 510px;
+  }
+  article {
+    display: block;
+  }
+  article > div {
+    position: static;
+  }
+  #looks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #looks button {
+    font-size: 11px;
+    scroll-margin-top: calc(34svh + 165px);
+  }
+  #view {
+    height: min(32svh, 77vw);
+    aspect-ratio: auto;
+  }
+  h1 {
+    font-size: 21px;
+  }
+  header {
+    margin-bottom: 8px;
+  }
+  small {
+    font-size: 9px;
+  }
+  .panel {
+    padding: 10px;
+  }
+  .modes {
+    margin-bottom: 10px;
+  }
+  .modes button {
+    font-size: 12px;
+  }
+  #gearBar {
+    padding-top: 7px;
+  }
+  #gearBar button {
+    padding: 8px 13px;
+  }
+  figure:before {
+    bottom: 27%;
+  }
+  #slots select {
+    font-size: 13px;
+  }
+  .tools {
+    gap: 5px;
+  }
+  .tools button {
+    padding: 9px 7px;
+    font-size: 12px;
+  }
+  .match {
+    font-size: 11px;
+  }
+  figcaption {
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 760px) and (min-height: 650px) {
+  article > div {
+    position: sticky;
+    top: 0;
+    background: #f6f5ef;
+    z-index: 2;
+  }
+}

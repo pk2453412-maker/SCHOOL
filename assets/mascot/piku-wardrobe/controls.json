@@ -1,0 +1,35 @@
+{
+  "expressions": [
+    "Neutral",
+    "Happy",
+    "Wink",
+    "Thinking",
+    "Excited",
+    "Sad",
+    "Surprised",
+    "Cool",
+    "Sleepy",
+    "Celebration",
+    "Reading",
+    "Polite",
+    "Serious",
+    "Laughing",
+    "Relaxed",
+    "Welcome"
+  ],
+  "colours": {
+    "Classic Yellow": "FFBC09",
+    "Sky Blue": "64AEFF",
+    "Mint Green": "80DAAA",
+    "Lavender": "B49AFB",
+    "Orange": "FF903E",
+    "Pink": "FF89AF",
+    "Cream": "FFE5BE",
+    "Red": "F45054",
+    "Chocolate": "B57652",
+    "Turquoise": "43D2C6",
+    "Navy Blue": "384E7F",
+    "Golden": "EAA022"
+  },
+  "defaultExpression": 15
+}

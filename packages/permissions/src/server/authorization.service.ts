@@ -583,6 +583,7 @@ export interface SchoolAuthorizationSummary {
   roleNames: string[];
   grants: AuthorizationGrant[];
   scopedGrants?: AuthorizationGrant[];
+  scopedDenies?: AuthorizationGrant[];
   denies: AuthorizationGrant[];
   enabledFeatures: string[];
 }
@@ -685,6 +686,9 @@ export async function getEffectiveSchoolAuthorizationSummaryInTransaction(
         ),
       }))
       .filter((grant) => grant.scopes.length > 0),
+    scopedDenies: snapshot.denies.filter((deny) =>
+      deny.scopes.some((scope) => scope !== "SCHOOL" && scope !== "BRANCH"),
+    ),
     denies: snapshot.denies
       .map((deny) => ({
         ...deny,

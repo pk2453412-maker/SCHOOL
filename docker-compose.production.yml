@@ -56,6 +56,8 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SUPPORT_SCREENSHOTS: ${NEXT_PUBLIC_SUPPORT_SCREENSHOTS:-off}
     image: ${ARCLIVO_WEB_IMAGE:-arclivo-web:latest}
     restart: unless-stopped
     stop_grace_period: 30s

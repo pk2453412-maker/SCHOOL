@@ -21,6 +21,11 @@ export const departments: Record<Department, GuideText> = {
 
 // Suggest locally. The visitor reviews this choice before sharing any details.
 export function suggestDepartment(question: string, topic?: string): Department {
+  if (topic === "service-error" || topic === "permissions" || topic === "workspace")
+    return "TECHNICAL";
+  if (topic === "payment-pending" || topic === "subscription-payment" || topic === "school-payment")
+    return "BILLING";
+  if (topic === "otp" || topic === "otp-help" || topic === "receipt-file") return "TECHNICAL";
   if (/\b(partner\w*|reseller\w*|distributor\w*)\b|साझेदारी|पार्टनर/i.test(question))
     return "PARTNERSHIPS";
   if (

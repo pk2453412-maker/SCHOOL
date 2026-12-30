@@ -208,6 +208,7 @@ export async function replyPlatformSupportTicket(
   actor: VerifiedPlatformActor,
   ticketId: string,
   input: unknown,
+  reviewedSchoolVersion?: string,
 ) {
   if (!z.uuid().safeParse(ticketId).success)
     throw new PlatformSupportError("Invalid ticket identifier.", 400, "INVALID_INPUT");
@@ -216,8 +217,14 @@ export async function replyPlatformSupportTicket(
     throw new PlatformSupportError("The support reply is invalid.", 400, "INVALID_INPUT");
   return platformTransaction(actor, async (tx) => {
     await requirePermission(tx, actor, "platform.support.reply");
+    if (reviewedSchoolVersion) {
+      await requirePermission(tx, actor, "platform.support.view");
+      await tx.$queryRaw`SELECT id FROM support_tickets WHERE id = ${ticketId}::uuid FOR UPDATE`;
+    }
     const ticket = await tx.supportTicket.findUnique({ where: { id: ticketId }, include: { sla: true } });
     if (!ticket) throw new PlatformSupportError("Ticket not found.", 404, "NOT_FOUND");
+    if (reviewedSchoolVersion && (ticket.source !== "SCHOOL_PORTAL" || ticket.updatedAt.toISOString() !== reviewedSchoolVersion))
+      throw new PlatformSupportError("Review the latest school ticket before replying.", 409, "CONFLICT");
     if (["RESOLVED", "CLOSED", "CANCELLED"].includes(ticket.status))
       throw new PlatformSupportError("Reopen this ticket before sending another reply.", 409, "CONFLICT");
     const nextStatus = ["NEW", "OPEN", "REOPENED", "WAITING_FOR_INTERNAL_TEAM"].includes(ticket.status)

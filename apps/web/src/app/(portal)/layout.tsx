@@ -18,6 +18,8 @@ import { resolveTeacherShellContext } from "@/server/workspace/teacher-navigatio
 import { resolveSchoolWorkspaceContext } from "@/server/workspace/workspace.service";
 import { PortalLocaleProvider } from "@/features/self-service/PortalLocaleProvider";
 import { QueryProvider } from "@/providers/query-provider";
+import { WorkspaceAssistant } from "@/features/marketing/product-assistant/WorkspaceAssistant";
+import { ownerContextKey } from "@/server/school/owner-assistant-context";
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
@@ -161,6 +163,7 @@ export default async function PortalGroupLayout({
     );
   }
 
+  const ownerScope = ownerContextKey(workspace.context);
   return (
     <QueryProvider>
         {sync}
@@ -168,6 +171,13 @@ export default async function PortalGroupLayout({
         <SchoolPortalLayout workspace={workspace}>
           {children}
         </SchoolPortalLayout>
+        <WorkspaceAssistant
+          key={ownerScope}
+          ownerScope={ownerScope}
+          workspace="school"
+          roleKeys={workspace.context.roleKeys}
+          permissions={workspace.context.permissions}
+        />
       </PortalLocaleProvider>
     </QueryProvider>
   );

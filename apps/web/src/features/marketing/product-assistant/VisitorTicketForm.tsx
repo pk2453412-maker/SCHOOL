@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { diagnosticLabels } from "./diagnostics";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, LoaderCircle } from "lucide-react";
 import { departmentCodes, departments, type Department } from "./visitor-departments";
 import type { GuideLanguage } from "./support-topics";
@@ -138,30 +139,42 @@ const fieldStyle =
 export function VisitorTicketForm({
   language,
   initialTeam,
+  summary,
   paused = false,
+  latestOnly = false,
   onBack,
+  onCreated,
 }: {
   language: GuideLanguage;
   initialTeam: Department;
+  summary?: string;
   paused?: boolean;
+  latestOnly?: boolean;
   onBack: () => void;
+  onCreated?: () => void;
 }) {
+  const message = useRef<HTMLTextAreaElement>(null);
   const [team, setTeam] = useState(initialTeam);
   const [opted, setOpted] = useState(false);
   const ui = ticketCopy[language];
   const key = useRef<string | null>(null);
   const busy = useRef(false);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState(latestOnly);
   const [receipt, setReceipt] = useState<Receipt>();
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-  async function request(event?: FormEvent<HTMLFormElement>) {
+  function request(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (busy.current) return;
-    busy.current = true;
     setPending(true);
     setError("");
+    void sendRequest(event);
+  }
+
+  async function sendRequest(event?: FormEvent<HTMLFormElement>) {
+    if (busy.current) return;
+    busy.current = true;
     try {
       let options: RequestInit = {};
       if (event && receipt) {
@@ -215,6 +228,7 @@ export function VisitorTicketForm({
       const { data } = await response.json();
       if (!data?.ticketNumber || !departmentCodes.includes(data.department)) throw new Error();
       setReceipt(data);
+      if (event && !receipt) onCreated?.();
       setSubmitted(Boolean(event && !receipt));
     } catch {
       setError(receipt && event ? ui.retry : event ? ui.error : ui.checkError);
@@ -223,6 +237,12 @@ export function VisitorTicketForm({
       setPending(false);
     }
   }
+
+  // Only mounted in lookup mode after an explicit click on Latest ticket.
+  const lookup = useEffectEvent(() => void sendRequest());
+  useEffect(() => {
+    if (latestOnly) lookup();
+  }, [latestOnly]);
 
   return (
     <div className="min-h-0 overflow-y-auto overscroll-contain p-4">
@@ -297,6 +317,11 @@ export function VisitorTicketForm({
             </p>
           )}
         </div>
+      ) : latestOnly ? (
+        <div className="p-2 text-sm">
+          {pending && <p role="status">{ui.recent}…</p>}
+          {error && <p role="alert">{error}</p>}
+        </div>
       ) : paused ? (
         <div className="p-2 text-sm">
           <p>{ui.paused}</p>
@@ -347,6 +372,7 @@ export function VisitorTicketForm({
               {ui.message}
               <textarea
                 className={fieldStyle}
+                ref={message}
                 name="message"
                 rows={3}
                 minLength={10}
@@ -355,6 +381,21 @@ export function VisitorTicketForm({
                 placeholder="10–1,500"
               />
             </label>
+            {summary && (
+              <button
+                type="button"
+                disabled={pending}
+                className="text-xs font-semibold text-(--marketing-cobalt) underline"
+                onClick={() => {
+                  const field = message.current;
+                  if (!field) return;
+                  if (!field.value.trim()) field.value = summary;
+                  field.focus();
+                }}
+              >
+                {diagnosticLabels.use[language]}
+              </button>
+            )}
             {(team === "SALES" || team === "PARTNERSHIPS") && (
               <>
                 <label className="flex items-start gap-2 text-xs leading-relaxed">

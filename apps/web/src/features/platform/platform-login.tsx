@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,6 +24,7 @@ type Props = {
   mode: LoginMode;
   destination?: string;
   initialSchoolCode?: string;
+  verifiedSupport?: boolean;
   selection?: Parameters<typeof mobilePortalQuery>[0] | null;
 };
 
@@ -39,13 +40,17 @@ const headings = {
   partner: "Sales Partner sign in",
 };
 
+const subscribeHydration = () => () => {};
+
 export function PlatformLogin({
   mode,
   destination = "/partner/dashboard",
   initialSchoolCode = "",
+  verifiedSupport = false,
   selection,
 }: Props) {
   const [stage, setStage] = useState<Stage>("login");
+  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
   const [school, setSchool] = useState(mode === "school");
   const [schoolCode, setSchoolCode] = useState(initialSchoolCode);
   const [identifier, setIdentifier] = useState("");
@@ -161,6 +166,10 @@ export function PlatformLogin({
         changeStage("login");
         setNotice("Password updated. Sign in with your new password.");
       } else {
+        if (verifiedSupport && school) {
+          window.location.reload();
+          return;
+        }
         window.location.assign(
           signInDestination(stage === "verify" ? Boolean(result.session?.schoolId) : school),
         );
@@ -201,14 +210,16 @@ export function PlatformLogin({
   const verifyId = mode === "school" ? "totpCode" : "verification-code";
   const schoolHelp = stage === "recover" && school;
 
+  if (verifiedSupport && !hydrated) return <p role="status" className="p-6">Opening school sign-in…</p>;
+
   return (
-    <LoginFrame mode={mode} showAccounts={stage === "login"}>
+    <LoginFrame mode={mode} showAccounts={stage === "login" && !verifiedSupport}>
       <div aria-live="polite" className={s.intro}>
         <h1>{titles[stage]}</h1>
         <p>{hints[stage]}</p>
       </div>
       <form key={stage} method="post" onSubmit={submit} className={s.form} aria-busy={pending}>
-        {stage === "login" && mode === "school" && (
+        {stage === "login" && mode === "school" && !verifiedSupport && (
           <fieldset className={s.switcher} disabled={pending}>
             <legend className="sr-only">Sign in as</legend>
             {(["school", "platform"] as const).map((context) => {
