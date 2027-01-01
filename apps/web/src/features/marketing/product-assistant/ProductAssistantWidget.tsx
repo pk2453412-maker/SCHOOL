@@ -1,4 +1,6 @@
 "use client";
+import { useActivityLog } from "./useActivityLog";
+import { activityHeaders } from "./activity-client";
 import dynamic from "next/dynamic";
 import { adminLabels, type AdminTopic } from "./admin-guide";
 import { diagnosticLabels, issueSummary, screenshotEnabled } from "./diagnostics";
@@ -8,6 +10,7 @@ import { guideRoute } from "./guide-routing";
 import { GuideFeedback } from "./GuideFeedback";
 import { Mascot, CharacterButtons, useCharacter } from "./character/Character";
 import type { Reaction } from "./character/settings";
+import { useActivity } from "./character/useActivity";
 import { PanelReaction } from "./character/panel-reaction";
 import { OwnerPanel } from "./OwnerPanel";
 import { ownerLabels, type OwnerTopic } from "./owner-guide";
@@ -204,6 +207,7 @@ export function ProductAssistantWidget({
 
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const activityLog = useActivityLog(turns, audience, guideRole, preview);
   const [handoff, setHandoff] = useState<"form" | "latest" | null>(null);
   const last = turns.at(-1);
   const active = turns.filter((turn) => turn.response.topicId).at(-1);
@@ -236,37 +240,38 @@ export function ProductAssistantWidget({
   const character = useCharacter();
   const [panelReaction, signal] = useState<Reaction>();
   const [notice, setNotice] = useState<"ticket" | "solved">();
-  const [rest, setRest] = useState<"open" | "ready" | "inactive">("open");
-  useEffect(() => {
-    if (!open) return;
-    setRest("open");
-    const settle = setTimeout(() => setRest("ready"), 1900);
-    const sleep = setTimeout(() => setRest("inactive"), 90000);
-    return () => {
-      clearTimeout(settle);
-      clearTimeout(sleep);
-    };
-  }, [open]);
+  const [helpedTurn, setHelpedTurn] = useState<number>();
+  const [animated, setAnimated] = useState(false);
+  const motion = character.settings?.motion;
+  const activity = useActivity({
+    motion,
+    surface: animated && character.mode === "play" ? (open ? "dialog" : "launcher") : undefined,
+    busy: open && (!!pending || panelReaction === "searching"),
+    attachment: !!image.draft?.thumb,
+    composing: !!input,
+    reply: pending ? undefined : last?.id,
+  });
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(undefined), 2600);
+    const timer = setTimeout(() => setNotice(undefined), 2600 / (motion?.speed ?? 1));
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [notice, motion?.speed]);
   // Resolve the event here so that the animation layer never sees chat content.
   function currentReaction(): Reaction {
-    if (!open) return "ready";
     if (scanning) return "scanning";
+    if (pending || panelReaction === "searching") return "searching";
+    const { gesture } = activity;
+    if (gesture === "inactive" || gesture === "wake" || gesture === "open") return gesture;
     if (panelReaction) return panelReaction;
-    if (input) return "typing";
+    if (gesture === "typing" || gesture === "scanning") return gesture;
     const topicId = last?.response.topicId;
     if (schoolPayment || topicId === "verified-payment") return "payment";
     if (topicId === "login" || topicId === "recover") return "recovery";
-    if (pending) return "searching";
     if (topicId === "service-error") return "offline";
     if (notice) return notice;
     if (handoff === "form") return "writing";
-    if (handoff || tool || adminTool || choosing || last) return "reading";
-    return rest;
+    if (handoff || tool || adminTool || choosing) return "reading";
+    return gesture;
   }
 
   function chooseSchool(next?: SchoolSelection) {
@@ -474,7 +479,7 @@ export function ProductAssistantWidget({
       const result = await fetch(endpoint, {
         method: "POST",
         ...(!preview && {
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...activityHeaders(id) },
           body: JSON.stringify({ action: "gemini", scope, topic, language: replyIn }),
         }),
         signal: AbortSignal.timeout(12_000),
@@ -511,6 +516,7 @@ export function ProductAssistantWidget({
       {!open ? (
         <button
           ref={launcher}
+          {...activity.launcherEvents}
           style={
             character.settings && character.mode !== "hide"
               ? {
@@ -532,7 +538,7 @@ export function ProductAssistantWidget({
               : "marketing-guide"
           }
         >
-          <Mascot control={character} event="ready" />
+          <Mascot control={character} event={activity.gesture} onAnimated={setAnimated} />
           <span className="sr-only">
             {workspace ? "Arclivo support" : t("assistantButtonLabel")}
           </span>
@@ -604,7 +610,14 @@ export function ProductAssistantWidget({
                 />
               </svg>
               <div className={styles.avatar}>
-                <Mascot control={character} header event={currentReaction()} />
+                {open && (
+                  <Mascot
+                    control={character}
+                    header
+                    event={currentReaction()}
+                    onAnimated={setAnimated}
+                  />
+                )}
               </div>
             </div>
             {welcome && (
@@ -921,10 +934,40 @@ export function ProductAssistantWidget({
                             turn.id === last?.id && (
                               <GuideFeedback
                                 onHelpful={() => setNotice("solved")}
+                                onOutcome={(outcome) =>
+                                  activityLog.send({ kind: "feedback", outcome })
+                                }
                                 language={turn.language}
                                 department={suggestDepartment(turn.question, turn.response.topicId)}
                                 matched={!!turn.response.topicId}
                               />
+                            )}
+                          {(admin || owner || site) &&
+                            turn.response.reviewedTopic &&
+                            turn.id === last?.id &&
+                            !pending && (
+                              <button
+                                type="button"
+                                className="text-xs font-semibold text-(--marketing-cobalt) hover:underline disabled:no-underline"
+                                disabled={helpedTurn === turn.id}
+                                onClick={() => {
+                                  setHelpedTurn(turn.id);
+                                  setNotice("solved");
+                                  activityLog.send({ kind: "feedback", outcome: "helpful" });
+                                }}
+                              >
+                                {helpedTurn === turn.id
+                                  ? {
+                                      en: "Glad that helped!",
+                                      hi: "खुशी हुई कि मदद मिली!",
+                                      hinglish: "Khushi hui ki help mili!",
+                                    }[turn.language]
+                                  : {
+                                      en: "That helped",
+                                      hi: "इससे मदद मिली",
+                                      hinglish: "Isse help mili",
+                                    }[turn.language]}
+                              </button>
                             )}
                           {last?.id === turn.id &&
                             summary &&
@@ -1031,7 +1074,10 @@ export function ProductAssistantWidget({
                       <button
                         type="button"
                         className={styles.inbox}
-                        onClick={() => setHandoff("form")}
+                        onClick={() => {
+                          setHandoff("form");
+                          activityLog.send({ kind: "handoff", outcome: "requested" });
+                        }}
                       >
                         <TicketCheck size={16} aria-hidden />
                         {supportMode === "paused"
@@ -1107,7 +1153,10 @@ export function ProductAssistantWidget({
                         autoComplete="off"
                         aria-label={placeholder}
                         value={input}
-                        onChange={(event) => setInput(event.target.value)}
+                        onChange={(event) => {
+                          setInput(event.target.value);
+                          activity.typing();
+                        }}
                         placeholder={placeholder}
                       />
                       <button
@@ -1119,6 +1168,24 @@ export function ProductAssistantWidget({
                       </button>
                     </div>
                   </div>
+                  {!preview && (
+                    <label className="flex items-start gap-2 px-1 text-[11px] text-slate-500">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={activityLog.transcript}
+                        onChange={(e) => activityLog.setTranscript(e.target.checked)}
+                      />
+                      {
+                        {
+                          en: "Allow text from new messages to be saved for admin review for 30 days. Images are excluded.",
+                          hi: "नए संदेशों का टेक्स्ट 30 दिन तक एडमिन समीक्षा के लिए सेव करने दें। चित्र सेव नहीं होंगे।",
+                          hinglish:
+                            "Naye messages ka text 30 din admin review ke liye save hone dein. Images save nahi hongi.",
+                        }[language]
+                      }
+                    </label>
+                  )}
                   <p className={styles.privacy}>
                     <ShieldCheck
                       className="size-3.5 shrink-0 text-(--marketing-mint-ink)"

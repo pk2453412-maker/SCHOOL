@@ -3,6 +3,19 @@
     "id": "piku",
     "bytes": 2035560
   },
+  "magic": {
+    "names": [
+      "Candy cloud",
+      "Orbit spin",
+      "Stardust",
+      "Sky dash",
+      "Gift pop",
+      "Bubble burst"
+    ],
+    "frames": 29,
+    "fps": 24,
+    "bytes": 1328232
+  },
   "looks": [
     {
       "id": 1,
@@ -871,6 +884,36 @@
     {
       "id": "clack",
       "name": "Claw shuffle",
+      "group": "Stunts"
+    },
+    {
+      "id": "hiccup",
+      "name": "Hiccup hops",
+      "group": "Stunts"
+    },
+    {
+      "id": "paddle",
+      "name": "Air swimmer",
+      "group": "Stunts"
+    },
+    {
+      "id": "rubber",
+      "name": "Rubber rebound",
+      "group": "Stunts"
+    },
+    {
+      "id": "peek",
+      "name": "Peekaboo",
+      "group": "Stunts"
+    },
+    {
+      "id": "windup",
+      "name": "Wind-up whirl",
+      "group": "Stunts"
+    },
+    {
+      "id": "boomerang",
+      "name": "Boomerang bounce",
       "group": "Stunts"
     }
   ]

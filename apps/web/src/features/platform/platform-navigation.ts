@@ -149,6 +149,7 @@ export const platformNavigation: NavigationSection[] = [
     item("app-analytics", "Download analytics", "/admin/mobile-apps/analytics", "reports", "platform.mobile_apps.analytics.view"),
   ] },
   { id: "operations", label: "Support & operations", items: [
+    item("support-ai-overview", "AI Support · Overview", "/admin/support/ai-overview", "dashboard", "platform.support.view_analytics"),
     item("support-character", "AI Support · Character Studio", "/admin/support/character-studio", "settings", "platform.configuration.manage"),
     item("support-overview", "Support overview", "/admin/support", "dashboard", "platform.support.view_analytics"),
     item("support-unified-inbox", "Unified support inbox", "/admin/support/inbox", "help", "platform.support.view"),

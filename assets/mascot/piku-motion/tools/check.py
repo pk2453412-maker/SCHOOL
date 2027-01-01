@@ -10,11 +10,11 @@ rig = bpy.data.objects['Piku']
 scene = bpy.context.scene
 library = json.loads((out / 'motion.json').read_text())
 assert not any("Foot." in o.name for o in scene.objects)
-assert len(scene.timeline_markers) == 45 == sum(bool(a.asset_data) for a in bpy.data.actions)
+assert len(scene.timeline_markers) == 51 == sum(bool(a.asset_data) for a in bpy.data.actions)
 assert scene.frame_end == sum(c['frames'] for c in library['clips'])
 assert len(rig.pose.bones) == 7
 assert not any('Foot' in b.name for b in rig.pose.bones)
-assert rig.animation_data.action.name == 'Piku | All 45'
+assert rig.animation_data.action.name == 'Piku | All 51'
 for i,c in enumerate(library['clips'],1):
     a = bpy.data.actions[f"{i:02}  {c['name']}"]
     assert tuple(a.frame_range)==(1,c['frames'])
@@ -34,7 +34,7 @@ for i,c in enumerate(library['clips'],1):
             for part in ('Arm','Hand'):
                 v = rig.pose.bones[part+'.'+side].rotation_euler.z
                 assert abs(v-radians(sign*p[part.lower()+side]))<.0002
-    if '--proof' in sys.argv:
+    if '--proof' in sys.argv and ('--new-only' not in sys.argv or i > 25):
         path = out / 'previews'
         path.mkdir(exist_ok=True)
         scene.frame_set(c['start']+int(c['frames']*(.5 if c['id'] in ['flip','backflip','jump'] else .33)))

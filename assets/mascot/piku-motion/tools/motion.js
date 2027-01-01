@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const tracks = JSON.parse("CLIPS_DATA");
 const clips = library.clips.map((c) => ({ ...c, ...tracks[c.id] }));
 const byId = new Map(clips.map((c) => [c.id, c]));
+const funny = clips.slice(25, 45);
 const rad = Math.PI / 180;
 
 export function installMotion({
@@ -77,6 +78,7 @@ export function installMotion({
     pause.textContent = paused ? "Resume" : "Pause";
     stop.disabled = !current && event.value === "manual";
     $("reel").disabled = quiet.has(event.value) || reduced;
+    $("funnyReel").disabled = $("reel").disabled;
     for (const [c, b] of buttons) {
       b.disabled = !permit(c);
       b.setAttribute("aria-pressed", String(c === current));
@@ -109,10 +111,11 @@ export function installMotion({
       originalFace = expression();
       match = $("match").checked;
     }
-    if (kind === "single" && mode === "event") restore();
+    if (kind === "single" && (mode === "event" || mode === "funny")) restore();
     setPlay(false);
     autoColour(false);
     $("match").checked = false;
+    if (kind === "funny") wardrobe.preset(c.outfit, true);
     held = false;
     mode = kind;
     from = state || base();
@@ -133,7 +136,7 @@ export function installMotion({
       finish();
       return;
     }
-    const keepGlasses = value === "scanning" && !!restoreLook;
+    const keepGlasses = value === "scanning" && mode === "event" && !!restoreLook;
     if (!keepGlasses) restore();
     let c = byId.get(events[value][1]);
     if (!permit(c)) c = byId.get("idle");
@@ -148,6 +151,11 @@ export function installMotion({
   $("reel").onclick = () => {
     react("manual");
     start(clips[0], "all");
+  };
+  $("funnyReel").onclick = () => {
+    react("manual");
+    restoreLook = wardrobe.snapshot(true);
+    start(funny[0], "funny");
   };
   stop.onclick = () => finish();
   pause.onclick = () => {
@@ -183,6 +191,7 @@ export function installMotion({
       "click",
       () => {
         restoreLook = undefined;
+        if (mode === "funny") finish();
       },
       true,
     );
@@ -204,9 +213,10 @@ export function installMotion({
     if (!document.hidden) invalidate();
   });
   function next() {
-    if (mode === "all") {
-      const n = clips.indexOf(current) + 1;
-      if (n < clips.length || loop.checked) return start(clips[n % clips.length], "all");
+    if (mode === "all" || mode === "funny") {
+      const list = mode === "funny" ? funny : clips;
+      const n = list.indexOf(current) + 1;
+      if (n < list.length || loop.checked) return start(list[n % list.length], mode);
     } else if (mode === "event") {
       const target = events[event.value][2];
       if (target === "hold") {

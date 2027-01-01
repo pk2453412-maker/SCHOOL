@@ -74,6 +74,13 @@ async function test() {
         await click('[data-clip="' + c.id + '"]');
         assert.equal(await action(), c.id);
       }
+      await click("#funnyReel");
+      await wait("ribbit");
+      await page.waitForSelector('[data-outfit="21"]');
+      await wait("achoo");
+      await page.waitForSelector('[data-outfit="22"]');
+      await click("#stopMotion");
+      await page.waitForSelector('[data-outfit="1"]');
       await click("#reel");
       await wait("wave");
       await wait("nod");
@@ -89,6 +96,7 @@ async function test() {
       await send("typing");
       await wait("listen");
       assert(await page.isDisabled("#reel"));
+      assert(await page.isDisabled("#funnyReel"));
       await page.evaluate(() => window.hideTab(true));
       const frozen = await at();
       await page.waitForTimeout(250);
@@ -140,7 +148,7 @@ async function test() {
       console.log(
         "Passed",
         width,
-        "all 45 clips, playback, interruption, support states, visibility, reduced motion and reset",
+        "all 51 clips, playback, interruption, support states, visibility, reduced motion and reset",
       );
     }
   } finally {

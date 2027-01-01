@@ -1,3 +1,4 @@
+import { observeAction } from "@/server/marketing/assistant-activity";
 import { adminRequest, adminAssistant } from "@/server/platform/admin-assistant.service";
 import { AdminDenied } from "@/server/platform/admin-assistant-views";
 
@@ -37,7 +38,10 @@ export async function POST(request: Request) {
   const parsed = adminRequest.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply(400);
   try {
-    return reply(200, await adminAssistant(parsed.data));
+    return reply(
+      200,
+      await observeAction(request, "admin", parsed.data, () => adminAssistant(parsed.data)),
+    );
   } catch (error) {
     return reply(error instanceof AdminDenied ? error.status : 403);
   }

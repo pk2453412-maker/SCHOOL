@@ -420,6 +420,60 @@
       "outfit": 40,
       "start": 2215,
       "group": "Stunts"
+    },
+    {
+      "id": "hiccup",
+      "name": "Hiccup hops",
+      "file": "clips/hiccup.json",
+      "frames": 54,
+      "outfit": 21,
+      "start": 2267,
+      "group": "Stunts"
+    },
+    {
+      "id": "paddle",
+      "name": "Air swimmer",
+      "file": "clips/paddle.json",
+      "frames": 58,
+      "outfit": 28,
+      "start": 2321,
+      "group": "Stunts"
+    },
+    {
+      "id": "rubber",
+      "name": "Rubber rebound",
+      "file": "clips/rubber.json",
+      "frames": 48,
+      "outfit": 32,
+      "start": 2379,
+      "group": "Stunts"
+    },
+    {
+      "id": "peek",
+      "name": "Peekaboo",
+      "file": "clips/peek.json",
+      "frames": 58,
+      "outfit": 35,
+      "start": 2427,
+      "group": "Stunts"
+    },
+    {
+      "id": "windup",
+      "name": "Wind-up whirl",
+      "file": "clips/windup.json",
+      "frames": 56,
+      "outfit": 24,
+      "start": 2485,
+      "group": "Stunts"
+    },
+    {
+      "id": "boomerang",
+      "name": "Boomerang bounce",
+      "file": "clips/boomerang.json",
+      "frames": 60,
+      "outfit": 39,
+      "start": 2541,
+      "group": "Stunts"
     }
   ]
 }

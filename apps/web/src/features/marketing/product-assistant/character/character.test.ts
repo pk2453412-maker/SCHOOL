@@ -5,11 +5,11 @@ import catalog from "./catalog.json";
 import data from "./tracks.json";
 
 describe("Piku support appearance", () => {
-  it("ships one validated set of 40 footless looks and 45 actions", () => {
+  it("ships one validated set of 40 footless looks and 51 actions", () => {
     expect(characterSchema.parse(initial)).toEqual(initial);
     expect(catalog.looks.map((l) => l.id)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
     expect(data.tracks.map((t) => t.id)).toEqual(initial.actions);
-    expect(data.tracks).toHaveLength(45);
+    expect(data.tracks).toHaveLength(51);
     expect(
       catalog.looks
         .flatMap((l) => l.parts)
@@ -23,6 +23,15 @@ describe("Piku support appearance", () => {
       expect(catalog.actions.find((a) => a.id === move)?.group).toBe("Stunts");
     const legacy = { ...initial, outfit: 20, actions: initial.actions.slice(0, 25) };
     expect(characterSchema.parse(legacy)).toEqual(legacy);
+  });
+  it("loops only the 20 funny looks from the selected character and respects schedules", () => {
+    const s = characterSchema.parse({ ...initial, rotation: 15, outfit: 39 });
+    const cycle = Array.from({ length: 20 }, (_, i) => outfitAt(s, 0, i));
+    expect(cycle).toEqual([39, 40, ...Array.from({ length: 18 }, (_, i) => 21 + i)]);
+    expect(outfitAt(s, 0, 20)).toBe(39);
+    expect(outfitAt({ ...s, outfit: 1 }, 0, 0)).toBe(21);
+    const schedule = { start: "2030-01-01T00:00:00Z", end: "2030-01-02T00:00:00Z", outfit: 2 };
+    expect(outfitAt({ ...s, schedule }, Date.parse(schedule.start), 10)).toBe(2);
   });
   it("rejects unreviewed assets, invalid dates, names and audiences", () => {
     for (const bad of [

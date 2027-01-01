@@ -3,6 +3,7 @@ import { createContext, useContext, type ReactNode, useEffect, useState, useRef 
 import { MessageCircleQuestion, Pause, Play, Eye, EyeOff } from "lucide-react";
 import {
   actionFor,
+  funnyRotationSeconds,
   isActive,
   outfitAt,
   portrait,
@@ -13,6 +14,7 @@ import {
 } from "./settings";
 import type { SceneInput, mount } from "./renderer";
 import catalog from "./catalog.json";
+import { useSmartRotation } from "./useSmartRotation";
 
 type Mode = "play" | "pause" | "hide";
 let bucket: number | undefined;
@@ -65,8 +67,12 @@ function useSettings(audience: Audience) {
         });
         if (!response.ok) return;
         const data: Settings = await response.json();
-        if (active && id === generation)
-          setSettings(isActive(data, audience, bucket!) ? data : undefined);
+        if (active && id === generation) {
+          const next = isActive(data, audience, bucket!) ? data : undefined;
+          setSettings((previous) =>
+            JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
+          );
+        }
       } catch {
         /* Keep the last published look when offline. */
       }
@@ -126,10 +132,12 @@ export function CharacterButtons({ control }: { control: ReturnType<typeof useCh
 export function Mascot({
   control,
   event,
+  onAnimated,
   header = false,
 }: {
   control: ReturnType<typeof useCharacter>;
   event: Reaction;
+  onAnimated?: (ready: boolean) => void;
   header?: boolean;
 }) {
   if (!control.settings || control.mode === "hide")
@@ -139,6 +147,7 @@ export function Mascot({
     <Character
       settings={s}
       event={event}
+      onAnimated={onAnimated}
       paused={control.mode === "pause"}
       size={header ? Math.min(s.size, 58) : s.size}
     />
@@ -148,15 +157,21 @@ export function Mascot({
 export function Character({
   settings: s,
   event,
+  onAnimated,
   size,
   paused = false,
   demo,
+  previewEffect,
+  previewChange,
 }: {
   settings: Settings;
   event: Reaction;
+  onAnimated?: (ready: boolean) => void;
   size: number;
   paused?: boolean;
   demo?: string;
+  previewEffect?: SceneInput["effect"];
+  previewChange?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof mount> | null>(null);
@@ -168,16 +183,25 @@ export function Character({
     [stunt, setStunt] = useState<string>();
   const actions = s.actions.join(",");
   useEffect(() => {
+    if (!ready || !onAnimated) return;
+    onAnimated(true);
+    return () => onAnimated(false);
+  }, [ready, onAnimated]);
+  useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const device = navigator as Navigator & {
       deviceMemory?: number;
-      connection?: { saveData?: boolean };
+      connection?: EventTarget & { saveData?: boolean };
     };
     const check = () =>
       setStill(media.matches || (device.deviceMemory ?? 8) <= 2 || !!device.connection?.saveData);
     check();
     media.addEventListener("change", check);
-    return () => media.removeEventListener("change", check);
+    device.connection?.addEventListener?.("change", check);
+    return () => {
+      media.removeEventListener("change", check);
+      device.connection?.removeEventListener?.("change", check);
+    };
   }, []);
   useEffect(() => {
     setNow(Date.now());
@@ -188,21 +212,39 @@ export function Character({
     return () => clearInterval(timer);
   }, [s.schedule]);
   const fixed = scheduled(s, now);
-  const auto = event === "ready" && !still && !paused && !demo;
+  const auto = event === "ready" && !still && !paused && !demo && !failed;
+  // Reopening a paused chat only needs its portrait. Keep an already mounted pose frozen.
+  const renderModel = !still && !failed && (!paused || ready);
+  const smart = useSmartRotation(s, auto && !fixed && ready);
+  const legacyRotation = typeof s.rotation === "number" ? s.rotation : 0;
   useEffect(() => {
     setStep(0);
   }, [s.rotation, s.outfit]);
   useEffect(() => {
-    if (!auto || fixed || !s.rotation) return;
+    if (!auto || fixed || !legacyRotation) return;
     const timer = setInterval(() => {
       if (!document.hidden) setStep((x) => x + 1);
-    }, s.rotation * 1000);
+    }, legacyRotation * 1000);
     return () => clearInterval(timer);
-  }, [auto, fixed, s.rotation]);
-  const outfit = event === "scanning" ? 2 : outfitAt(s, now, step);
+  }, [auto, fixed, legacyRotation]);
+  const inspecting =
+    event === "scanning" && actionFor(s, event) !== null && !paused && !still && !failed;
+  const inspector = catalog.looks[30]; // Inspector Oops has a magnifying glass.
+  const outfit = inspecting ? inspector.id : (fixed ?? smart?.outfit ?? outfitAt(s, now, step));
+  const preset =
+    (smart || s.rotation === funnyRotationSeconds) && !fixed && !inspecting
+      ? catalog.looks[outfit - 1]
+      : s;
+  const colour = inspecting
+    ? inspector.colour
+    : smart && outfit === s.outfit
+      ? s.colour
+      : preset.colour;
+  const expression = smart && !fixed && auto ? smart.expression : preset.expression;
+  const legacyStunts = !smart && s.stunts;
   useEffect(() => {
     setStunt(undefined);
-    if (!auto || !s.stunts) return;
+    if (!auto || !legacyStunts) return;
     const pool = catalog.actions.filter(
       (a) => a.group === "Stunts" && actions.split(",").includes(a.id),
     );
@@ -223,29 +265,51 @@ export function Character({
       clearInterval(timer);
       clearTimeout(timeout);
     };
-  }, [auto, s.stunts, actions, outfit]);
-  const action = demo ?? actionFor(s, event, auto ? stunt : undefined);
+  }, [auto, legacyStunts, actions, outfit]);
+  const move = smart ? (!fixed && smart.move) || undefined : stunt;
+  const action = demo ?? actionFor(s, event, auto ? move : undefined);
   const loop =
     !!demo ||
-    (!stunt &&
+    ((!move || !auto) &&
       ["ready", "typing", "searching", "reading", "writing", "scanning", "inactive"].includes(
         event,
       ));
+  const transition = s.motion?.effect ?? "shuffle";
+  const effect =
+    smart && ready && auto && !fixed
+      ? transition === "off"
+        ? undefined
+        : transition
+      : previewEffect;
+  const speed = event === "ready" ? 1 : (s.motion?.speed ?? 1);
   const input: SceneInput = {
     outfit,
-    colour: s.colour,
-    expression: s.expression,
+    colour,
+    expression,
     action,
     paused,
     loop,
+    speed,
+    effect,
+    previewChange,
   };
   const latest = useRef(input);
   useEffect(() => {
-    latest.current = { outfit, colour: s.colour, expression: s.expression, action, paused, loop };
+    latest.current = {
+      outfit,
+      colour,
+      expression,
+      action,
+      paused,
+      loop,
+      speed,
+      effect,
+      previewChange,
+    };
     engine.current?.update(latest.current);
-  }, [outfit, s.colour, s.expression, action, paused, loop]);
+  }, [outfit, colour, expression, action, paused, loop, speed, effect, previewChange]);
   useEffect(() => {
-    if (still || failed || !ref.current) return;
+    if (!renderModel || !ref.current) return;
     let alive = true;
     const error = () => {
       if (alive) {
@@ -272,12 +336,13 @@ export function Character({
       engine.current = null;
       setReady(false);
     };
-  }, [still, failed]);
+  }, [renderModel]);
   return (
     <span
       aria-hidden="true"
       data-piku={ready ? "animated" : "still"}
       data-outfit={outfit}
+      data-expression={expression}
       data-reaction={event}
       data-action={action ?? "none"}
       className="relative inline-block shrink-0"
@@ -295,7 +360,7 @@ export function Character({
           className="absolute inset-0 size-full object-contain"
         />
       )}
-      {!still && !failed && (
+      {renderModel && (
         <canvas
           ref={ref}
           className="absolute inset-0 size-full"

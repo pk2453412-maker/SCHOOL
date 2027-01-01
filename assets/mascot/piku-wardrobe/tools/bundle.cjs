@@ -86,6 +86,6 @@ if (motion) {
       '<button id="motionTab" aria-pressed="true">Motion</button><button id="looksTab" aria-pressed="false">',
     )
     .replace('<div id="looksPanel">', () => extra("motion.html") + '<div id="looksPanel" hidden>')
-    .replace("Wardrobe_Demo.mp4", "Piku_Motion.mp4");
+    .replace("Wardrobe_Demo.mp4", process.argv.includes("--funny") ? "Funny_20.mp4" : "Piku_Motion.mp4");
 }
 fs.writeFileSync(path.join(out, motion ? "Piku_Motion.html" : "Piku_Wardrobe.html"), page);

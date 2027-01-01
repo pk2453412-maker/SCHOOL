@@ -27,7 +27,7 @@ test("visitor can pause and hide Piku without losing support", async ({ page, co
   await page.setViewportSize({ width: 375, height: 810 });
   await page.goto("/", { timeout: 85000 });
   await page.locator("button:has([data-piku=animated])").first().click({ timeout: 35000 });
-  const dialog = page.locator("[role=dialog]:has([data-piku])").first();
+  const dialog = page.getByRole("dialog", { name: "Arclivo Product Guide" });
   await expect(dialog.locator("[data-piku=animated]")).toBeVisible({ timeout: 15000 });
   await dialog.getByRole("textbox").first().fill("my school");
   await expect(dialog.locator("[data-reaction=typing]")).toBeVisible();
@@ -104,7 +104,15 @@ test("verified Super Admin can publish and restore a character release", async (
     await page.waitForTimeout(550);
     await page.screenshot({ path: "outputs/piku5/Studio.png", fullPage: true });
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+    const filter = page.getByLabel("Filter characters");
+    await filter.selectOption("funny");
+    await button("Clacky Crab").click();
+    await expect(page.locator('section [data-outfit="40"][data-action="clack"]')).toBeVisible();
+    await filter.selectOption("all");
     await button("Motion").click();
+    await page.getByLabel("Change outfit").selectOption("15");
+    await expect(page.getByLabel("Play stunts while idle")).toBeChecked();
+    await button("Discard").click();
     await page.getByLabel("Preview animation").selectOption("flip");
     await button("Release").click();
     await page.getByLabel("Override the wardrobe", { exact: false }).check();

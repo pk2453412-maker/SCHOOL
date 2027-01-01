@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { SupportAppearance, Mascot, useCharacter } from "./character/Character";
+import { useActivity } from "./character/useActivity";
 import { marketingColorVariables } from "../brand/identity";
 import type { CSSProperties } from "react";
 import type { PublishedSchool } from "./school-guide";
@@ -43,6 +44,11 @@ function Launcher(props: LauncherProps) {
   const control = useCharacter();
   const show = control.settings && control.mode !== "hide";
   const [loaded, setLoaded] = useState(false);
+  const [animated, setAnimated] = useState(false);
+  const activity = useActivity({
+    motion: control.settings?.motion,
+    surface: !loaded && animated && control.mode === "play" ? "launcher" : undefined,
+  });
   return (
     <div
       style={control.settings?.side === "left" ? { ...colors, right: "auto", left: 12 } : colors}
@@ -56,6 +62,7 @@ function Launcher(props: LauncherProps) {
         )
       ) : (
         <button
+          {...activity.launcherEvents}
           aria-label="Arclivo support"
           title="Arclivo support"
           aria-haspopup="dialog"
@@ -74,7 +81,7 @@ function Launcher(props: LauncherProps) {
           }
           className="grid size-12 cursor-pointer place-items-center rounded-full border border-white bg-(--marketing-navy) text-white shadow-lg hover:text-(--marketing-gold)"
         >
-          <Mascot control={control} event="ready" />
+          <Mascot control={control} event={activity.gesture} onAnimated={setAnimated} />
         </button>
       )}
     </div>

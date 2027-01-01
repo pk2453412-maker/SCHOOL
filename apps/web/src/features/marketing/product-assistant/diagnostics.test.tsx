@@ -1,3 +1,8 @@
+// Activity transport has dedicated consent and ingestion tests.
+vi.mock("./activity-client", async (original) => ({
+  ...await original<typeof import("./activity-client")>(),
+  reportActivity: vi.fn(),
+}));
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";

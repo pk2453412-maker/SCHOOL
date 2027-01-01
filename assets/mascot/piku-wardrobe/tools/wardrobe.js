@@ -38,6 +38,7 @@ export async function installWardrobe({
   pose,
   select,
   paint,
+  colour,
   setPlay,
   autoColour,
   setYaw,
@@ -171,8 +172,9 @@ export async function installWardrobe({
       $("outfitStatus").textContent = "Accessory unavailable. Classic restored.";
     }
   }
-  function preset(id) {
+  function preset(id, matchColour = false) {
     const look = piku.looks.find((l) => l.id === id) ?? piku.looks[piku.fallback - 1];
+    if (matchColour) paint(look.colour);
     return wear(look.items, look);
   }
   function change(delta) {
@@ -263,10 +265,14 @@ export async function installWardrobe({
   return {
     preset,
     cycle,
-    snapshot() {
+    snapshot(restoreColour = false) {
       const items = $("view").dataset.pieces.split(" ").filter(Boolean);
       const prior = piku.looks.find((l) => l.id === current);
-      return () => wear(items, prior);
+      const saved = colour();
+      return () => {
+        if (restoreColour) paint(saved);
+        return wear(items, prior);
+      };
     },
   };
 }

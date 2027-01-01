@@ -11,7 +11,7 @@ Extract the ZIP and open **Piku_Wardrobe.html** in a WebGL 2 browser. All models
 
 ## Blender
 
-Open [Piku_Wardrobe.blend](Piku_Wardrobe.blend). Select the **Piku** armature and open **Object Properties → Custom Properties**. Set **Outfit** from 1 to 20. The **Wardrobe guide** text block lists the numbers. **Expression** (0–15) and **Colour** (0–11) are independent in the master. See [controls.json](controls.json) for their order. The headset and robot presets constrain the arm pose for ear clearance.
+Open [Piku_Wardrobe.blend](Piku_Wardrobe.blend). Select the **Piku** armature and open **Object Properties → Custom Properties**. Set **Outfit** from 1 to 40. The **Wardrobe guide** text block lists the numbers. **Expression** (0–15) and **Colour** (0–11) are independent in the master. See [controls.json](controls.json) for their order. The headset and robot presets constrain the arm pose for ear clearance.
 
 | # | Outfit | # | Outfit |
 | --- | --- | --- | --- |
@@ -26,11 +26,38 @@ Open [Piku_Wardrobe.blend](Piku_Wardrobe.blend). Select the **Piku** armature an
 | 09 | Winter Hat | 19 | Festival |
 | 10 | Scarf | 20 | Birthday |
 
-[Wardrobe_Demo.blend](Wardrobe_Demo.blend) has separate keyframes for the 300-frame film. Each look lasts 15 frames at 15 fps. Use the master for manual outfit edits. Check extreme poses and new combinations from multiple angles before rendering.
+### Funny looks
+
+These costumes share Piku’s footless rig. Their matching animations are in [Piku Motion](../piku-motion/README.md).
+
+| # | Character | Move | Start frame |
+| --- | --- | --- | --- |
+| 21 | Prince Ribbit | Double hop | 1220 |
+| 22 | Chef Momo | Pepper sneeze | 1271 |
+| 23 | Buzz Babu | Buzzing zigzag | 1325 |
+| 24 | Ziggy UFO | Zero gravity | 1373 |
+| 25 | DJ Bun Bun | Record scratch | 1431 |
+| 26 | Dino Chomp | Tiny roar | 1484 |
+| 27 | Popcorn Pop | Pop pop pop | 1534 |
+| 28 | Captain Quack | Quack waddle | 1578 |
+| 29 | Professor Poof | Magic misfire | 1632 |
+| 30 | Foxy Fizz | Sneaky peek | 1692 |
+| 31 | Inspector Oops | Lost my clue | 1747 |
+| 32 | Berry Blush | Jelly wobble | 1805 |
+| 33 | Inky Wiggles | Noodle arms | 1855 |
+| 34 | Giggle Bean | Honk and recoil | 1903 |
+| 35 | Panda Nap | Sleepy startle | 1956 |
+| 36 | Prickly Pete | Prickle panic | 2017 |
+| 37 | Mushroom Max | Instant sprout | 2063 |
+| 38 | Sharky Snack | Snap snap | 2113 |
+| 39 | Banana Boss | Banana slip | 2161 |
+| 40 | Clacky Crab | Claw shuffle | 2215 |
+
+The original 20-look demo in [Wardrobe_Demo.blend](Wardrobe_Demo.blend) has separate keyframes for the 300-frame film. Each look lasts 15 frames at 15 fps. Use the master for manual outfit edits. Check extreme poses and new combinations from multiple angles before rendering.
 
 ## Library and checks
 
-[wardrobe.json](wardrobe.json) describes one character, its 20 presets, the Classic fallback, and 25 accessory models in `pieces/`. Parent each piece to its named mount on `Piku_Rig.glb` using the exported local transform. Check the socket on its root node. Each `blocks` entry excludes a slot or an individual accessory. Check both directions before a swap. For example, the headset excludes headwear, eyewear and back items. The viewer limits some arm and wrist angles while props are attached.
+[wardrobe.json](wardrobe.json) describes one character, its 40 presets, the Classic fallback, and 45 accessory models in `pieces/`. Parent each piece to its named mount on `Piku_Rig.glb` using the exported local transform. Check the socket on its root node. Each `blocks` entry excludes a slot or an individual accessory. Check both directions before a swap. For example, the headset excludes headwear, eyewear and back items. The viewer limits some arm and wrist angles while props are attached.
 
 The previews include one portrait and two inspection views per preset. The browser tests exercise Chromium at desktop and emulated touch sizes. Physical devices, live chat integration and administrator publishing are outside this offline preview.
 

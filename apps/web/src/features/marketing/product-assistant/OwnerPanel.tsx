@@ -1,4 +1,5 @@
 "use client";
+import { activityHeaders } from "./activity-client";
 import { usePanelReaction } from "./character/panel-reaction";
 import { useEffect, useRef, useState } from "react";
 import { diagnosticLabels } from "./diagnostics";
@@ -114,7 +115,7 @@ async function request<T>(scope: string, body: object, signal: AbortSignal): Pro
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...activityHeaders() },
     body: JSON.stringify({ scope, ...body }),
     signal,
   });

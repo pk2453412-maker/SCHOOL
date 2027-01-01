@@ -9,11 +9,13 @@ export function GuideFeedback({
   department,
   matched,
   onHelpful,
+  onOutcome,
 }: {
   language: GuideLanguage;
   department: Department;
   matched: boolean;
   onHelpful?: () => void;
+  onOutcome?: (outcome: "helpful" | "unmatched" | "unresolved" | "abandoned") => void;
 }) {
   const [state, setState] = useState<"idle" | "saving" | "thanks" | "error">("idle");
   async function vote(outcome: "helpful" | "unmatched" | "unresolved" | "abandoned") {
@@ -32,6 +34,7 @@ export function GuideFeedback({
         }),
       });
       if (response.ok && outcome === "helpful") onHelpful?.();
+      if (response.ok) onOutcome?.(outcome);
       setState(response.ok ? "thanks" : "error");
     } catch {
       setState("error");

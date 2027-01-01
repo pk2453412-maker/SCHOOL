@@ -1,3 +1,4 @@
+import { observeAction } from "@/server/marketing/assistant-activity";
 import { isPortal, portalOrigin } from "@/server/marketing/verified-portal";
 import { OwnerDenied, ownerRequest, ownerAssistant } from "@/server/school/owner-assistant.service";
 
@@ -33,7 +34,10 @@ export async function POST(request: Request) {
   const body = ownerRequest.safeParse(await request.json().catch(() => null));
   if (!body.success) return reply(400);
   try {
-    return reply(200, await ownerAssistant(body.data));
+    return reply(
+      200,
+      await observeAction(request, "owner", body.data, () => ownerAssistant(body.data)),
+    );
   } catch (error) {
     return reply(error instanceof OwnerDenied ? error.status : 403);
   }

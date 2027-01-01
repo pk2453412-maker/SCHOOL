@@ -335,6 +335,7 @@ async function init() {
       pose,
       select,
       paint,
+      colour: () => finish,
       setPlay,
       autoColour,
       reduceMotion,

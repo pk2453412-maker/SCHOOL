@@ -20,6 +20,12 @@
 #transport button {
   padding: 11px 2px;
 }
+#funnyReel {
+  grid-column: 1 / -1;
+  border-color: #efc35b;
+  background: #ffedb7;
+  color: #182f48;
+}
 #motionPanel button:disabled {
   opacity: 0.48;
   cursor: default;

@@ -23,7 +23,7 @@ span{font-size:.82em;color:#337267}
 @media(max-width:800px){nav{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:560px){nav{grid-template-columns:repeat(2,1fr);gap:6px}header{display:block}b{font-size:11px}}
 </style>
-<header><div><b>Arclivo &nbsp; / &nbsp; AI Support</b><h1>Piku in motion</h1></div><b>25 actions &nbsp; · &nbsp; 24 fps</b></header>
+<header><div><b>Arclivo &nbsp; / &nbsp; AI Support</b><h1>Piku in motion</h1></div><b>${clips.length} actions &nbsp; · &nbsp; 24 fps</b></header>
 <nav>${clips.map((c, i) => '<a href="previews/' + c.id + '.png"><img src="previews/' + c.id + '.png" alt=""><footer><span>' + String(i + 1).padStart(2, "0") + "</span>" + c.name + "</footer></a>").join("\n")}</nav></html>`;
 fs.writeFileSync(file, sheet);
 (async () => {

@@ -1,3 +1,8 @@
+// Activity transport has dedicated consent and ingestion tests.
+vi.mock("./activity-client", async (original) => ({
+  ...await original<typeof import("./activity-client")>(),
+  reportActivity: vi.fn(),
+}));
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProductAssistantWidget } from "./ProductAssistantWidget";

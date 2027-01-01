@@ -4,6 +4,7 @@ const { chromium } = require("@playwright/test");
 const { pathToFileURL } = require("node:url");
 const {
   characters: [piku],
+  pieces,
 } = require("../wardrobe.json");
 const dir = path.resolve(__dirname, "..");
 const target = path.resolve(process.argv[2] || ".");
@@ -18,7 +19,7 @@ const page = path.join(dir, "Looks.html");
 fs.writeFileSync(
   page,
   head +
-    "<header><div><strong>Arclivo &nbsp; / &nbsp; AI Support</strong><h1>Piku’s wardrobe</h1></div><strong>20 looks &nbsp; · &nbsp; 25 accessories</strong></header><nav>" +
+    `<header><div><strong>Arclivo &nbsp; / &nbsp; AI Support</strong><h1>Piku’s wardrobe</h1></div><strong>${piku.looks.length} looks &nbsp; · &nbsp; ${Object.keys(pieces).length} accessories</strong></header><nav>` +
     piku.looks
       .map(
         ({ name, preview, id }) =>

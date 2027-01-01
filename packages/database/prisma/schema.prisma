@@ -2008,6 +2008,30 @@ model SupportTeam {
 }
 
 /// Public website requests never carry a school, portal actor or tenant grant.
+model AssistantActivity {
+  id           String   @id @db.Uuid
+  conversation String   @db.VarChar(64)
+  audience     String   @db.VarChar(8)
+  schoolId     String?  @map("school_id") @db.Uuid
+  evidence     String   @db.VarChar(8)
+  kind         String   @db.VarChar(24)
+  outcome      String   @db.VarChar(32)
+  source       String   @db.VarChar(16)
+  topic        String   @default("") @db.VarChar(80)
+  turn         String   @default("") @db.VarChar(48)
+  roleGuide    String   @default("") @map("role_guide") @db.VarChar(80)
+  language     String   @default("") @db.VarChar(8)
+  duration     Int      @default(0)
+  question     String   @default("")
+  answer       String   @default("")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt(sort: Desc)], map: "assistant_activity_time_idx")
+  @@index([conversation, createdAt], map: "assistant_activity_conversation_idx")
+  @@index([schoolId, createdAt(sort: Desc)], map: "assistant_activity_school_idx")
+  @@map("assistant_activity")
+}
+
 model AssistantFeedbackDaily {
   day DateTime @db.Date
   language String @db.VarChar(8)

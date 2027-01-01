@@ -5,7 +5,7 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const { clips: all, fps } = require("../motion.json");
-const clips = process.argv.includes("--funny") ? all.slice(25) : all;
+const clips = process.argv.includes("--funny") ? all.slice(25,45) : all;
 const out = path.resolve(process.argv[2] || "outputs/piku4");
 async function render() {
   fs.mkdirSync(path.join(out, "frames"), { recursive: true });

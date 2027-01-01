@@ -30,7 +30,7 @@ scene.frame_end = sum(a[2] for a in ACTIONS)
 scene.timeline_markers.clear()
 assert len(rig.pose.bones) == 7
 assert not any("Foot." in o.name for o in scene.objects)
-assert len({a[0] for a in ACTIONS}) == len(ACTIONS) == 45
+assert len({a[0] for a in ACTIONS}) == len(ACTIONS) == 51
 channels = dict(tilt=0, stretch=100, armL=0, armR=0, handL=0, handR=0,
                 x=0, y=0, turn=0, pitch=0, shift=0, lift=0, blink=0)
 frames = []
@@ -101,7 +101,7 @@ for i,(name,label,n,face,look,tracks) in enumerate(ACTIONS,1):
     catalog.append(dict(id=name,name=label,file=file,frames=n,outfit=look,start=start,
                         group="Gestures" if i<=5 else "Support" if i<=15 else "Stunts"))
 (OUT/"motion.json").write_text(json.dumps(dict(fps=24,defaults=channels,clips=catalog),indent=2)+'\n')
-reel = action("Piku | All 45")
+reel = action("Piku | All 51")
 for f,(p,face,look) in enumerate(frames,1):
     pose(p,f)
     if f==1 or f==len(frames) or (face,look)!=frames[f-2][1:] or (face,look)!=frames[f][1:]:

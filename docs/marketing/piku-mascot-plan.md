@@ -46,14 +46,20 @@ Use coarse events only. The animation layer never receives chat text, screenshot
 
 ## Phase 5 delivery
 
-Open **Super Admin → Support & operations → AI Support · Character Studio** at `/admin/support/character-studio`. The [studio](../../apps/web/src/features/marketing/product-assistant/character/CharacterStudio.tsx) edits one shared Piku character with 20 outfits. The [runtime](../../apps/web/src/features/marketing/product-assistant/character/Character.tsx) replaces the existing support icon for public visitors, School Owners and Super Admins. It leaves existing support access checks in place. The headset is decorative.
+Open **Super Admin → Support & operations → AI Support · Character Studio** at `/admin/support/character-studio`. The [studio](../../apps/web/src/features/marketing/product-assistant/character/CharacterStudio.tsx) edits one shared Piku character with 40 outfits, 51 animation clips and six outfit transitions. The [runtime](../../apps/web/src/features/marketing/product-assistant/character/Character.tsx) replaces the existing support icon for public visitors, School Owners and Super Admins. It leaves existing support access checks in place. The headset is decorative.
 
 ### Operating the studio
 
 1. Use **Looks** to choose an outfit, colour, resting face, launcher size and side. The upper preview uses the 3D rig. The smaller desktop and phone diagrams illustrate placement with a static outfit thumbnail. Under reduced motion, on low-memory devices or when 3D fails, users see a static outfit portrait.
-2. Select clips for preview. Use **Motion** to set the permitted actions, enable an idle stunt every 24 seconds or change outfits every 3–5 minutes. Rotation and random stunts are off by default. Visitors can pause or hide Piku while keeping the support dialog.
+2. Use **Motion → Change outfit** to choose a fixed look, the original 15-second funny sequence, a 3–5 minute cycle, or smart rotation. The two smart options shuffle either the 20 funny looks or all 40. Choose a starting outfit and its colour and resting face under **Looks**. Each subsequent look uses its own preset. The idle action checkbox and action list control which stunts can play. Visitors can pause or hide Piku while keeping the support dialog.
 3. Use **Release** to choose audiences, a percentage of eligible browser sessions and an optional temporary outfit. Schedule inputs use the editor’s local timezone and save UTC instants. The selected outfit or rotation resumes at the end. Screenshot review temporarily uses glasses. Typing, reviewing an answer and sensitive flows interrupt idle stunts.
 4. **Publish → Confirm release** creates a new version. Other open pages refresh within about a minute. **History** offers the last 20 releases and the original defaults. Restoring an older version creates a new audited release. Reload before publishing if another editor changed the active version.
+
+### Smart rotation
+
+The launcher and open chat share progress in the current browser tab. Each cycle uses every selected look once and avoids a repeat across cycles. Looks last 20–30 seconds of active idle time. The first move starts after 3.2 seconds, then moves start every 8–12 seconds. Resting faces change every 5–8 seconds. An available special stunt takes a regular move slot about once a minute, with a surprise on every third occasion. Smart mode also shuffles six transitions. Use **Motion → Preview transition → Play effect** to preview them independently. The rig changes costumes at the midpoint, after the next accessories are ready. If the effects file cannot load, the outfit still changes. Uploaded media and chat content never enter the animation layer.
+
+Hidden tabs, paused animation, scheduled looks and active support reactions suspend the countdown. Reduced motion and low-memory devices use the still portrait. When session storage is available, refreshing or navigating in the same tab resumes the shuffled order and remaining time. The saved state contains only animation settings and playback progress.
 
 ### Deployment and verification
 

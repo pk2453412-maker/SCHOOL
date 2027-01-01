@@ -15,8 +15,9 @@ const { defaults, clips } = require(path.join(motion, "motion.json"));
 const controls = require(path.join(wardrobe, "controls.json"));
 const assert = require("node:assert/strict");
 assert.equal(p.looks.length, 40);
-assert.equal(new Set(clips.map((c) => c.id)).size, 45);
-const signatures = clips.filter((c) => c.outfit > 20);
+assert.equal(new Set(clips.map((c) => c.id)).size, 51);
+assert.equal(new Set(clips.map((c) => c.name)).size, clips.length);
+const signatures = clips.slice(25, 45);
 assert.deepEqual(
   signatures.map((c) => c.outfit),
   Array.from({ length: 20 }, (_, i) => i + 21),
@@ -33,6 +34,23 @@ function model(file, id, mount) {
   return { id, mount, bytes: b.length };
 }
 const body = model(p.model, "piku");
+const magic = require(path.join(motion, "magic.json"));
+const fx = fs.readFileSync(path.join(motion, "magic.glb"));
+assert.equal(magic.names.length, 6);
+assert.equal(fx.length, magic.bytes);
+const scene = JSON.parse(fx.subarray(20, 20 + fx.readUInt32LE(12)));
+assert(
+  scene.nodes.some((n) => n.name === "MorphPivot") &&
+    !scene.images?.length &&
+    !scene.buffers.some((b) => b.uri),
+);
+assert(
+  scene.animations.length &&
+    scene.animations.every((a) =>
+      a.samplers.every((s) => scene.accessors[s.input].count === magic.names.length * magic.frames),
+    ),
+);
+fs.writeFileSync(path.join(dir, "outfit-fx.glb"), fx);
 const looks = p.looks.map(({ id, name, items, colour, expression }, index) => {
   assert.equal(id, index + 1);
   const signature = signatures.find((c) => c.outfit === id)?.id ?? null;
@@ -61,6 +79,7 @@ fs.writeFileSync(
   JSON.stringify(
     {
       body,
+      magic,
       looks,
       ...controls,
       actions: clips.map(({ id, name, group }) => ({ id, name, group })),
