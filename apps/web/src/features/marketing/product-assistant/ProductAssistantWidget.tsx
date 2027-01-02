@@ -279,6 +279,7 @@ export function ProductAssistantWidget({
     setSelection(site && !next ? { school: site } : next);
     setChoosing(false);
     const resume = !selection && next && last?.lookup;
+    if (!resume) activityLog.reset();
     setTurns(
       resume ? [{ ...last, response: { ...last.response, answer: privateCopy.intro } }] : [],
     );
@@ -386,6 +387,17 @@ export function ProductAssistantWidget({
     if (response.role && !schoolTopic && !lookup) setGuideRole(response.role);
     const replyIn =
       selected ?? suggestedLanguage ?? detectGuideLanguage(question, previous?.language ?? locale);
+    const id = ++counter.current;
+    if (adminTopic || ownerTopic) {
+      // Tool questions may include account identifiers. Keep only the routing metadata.
+      activityLog.send({
+        kind: "question",
+        outcome: "received",
+        turn: String(id),
+        language: replyIn,
+        topic: adminTopic || ownerTopic || "",
+      });
+    }
     if (adminTopic) {
       setInput("");
       setAdminTool({ topic: adminTopic, language: replyIn });
@@ -396,7 +408,6 @@ export function ProductAssistantWidget({
       setTool({ topic: ownerTopic, language: replyIn });
       return;
     }
-    const id = ++counter.current;
     const scope = admin || owner;
     const topic =
       ((preview && !workspace) || (scope && supportMode === "active")) &&
@@ -762,6 +773,7 @@ export function ProductAssistantWidget({
                         if (next) void handleAsk(roleGuides[next].name[language], language, next);
                         else {
                           setGuideRole(undefined);
+                          activityLog.reset();
                           setTurns([]);
                           setInput("");
                           setLimited(false);
@@ -935,7 +947,12 @@ export function ProductAssistantWidget({
                               <GuideFeedback
                                 onHelpful={() => setNotice("solved")}
                                 onOutcome={(outcome) =>
-                                  activityLog.send({ kind: "feedback", outcome })
+                                  activityLog.send({
+                                    kind: "feedback",
+                                    outcome,
+                                    turn: String(turn.id),
+                                    language: turn.language,
+                                  })
                                 }
                                 language={turn.language}
                                 department={suggestDepartment(turn.question, turn.response.topicId)}

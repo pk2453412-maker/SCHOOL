@@ -1,4 +1,5 @@
 import "server-only";
+import { activeAssistantOwner } from "./assistant-owner-role";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getPrismaClient, type Prisma } from "@arclivo/database/client";
@@ -195,22 +196,7 @@ export async function ownerAssistant(input: z.infer<typeof ownerRequest>) {
   const result = await withTenantTransaction(getPrismaClient(), tenant, async (tx) => {
     const now = new Date();
     const owner = await tx.schoolRoleAssignment.findFirst({
-      where: {
-        schoolId,
-        membershipId,
-        branchId: null,
-        status: "ACTIVE",
-        revokedAt: null,
-        startsAt: { lte: now },
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        role: {
-          key: "SCHOOL_OWNER",
-          context: "SCHOOL",
-          isSystem: true,
-          isActive: true,
-          archivedAt: null,
-        },
-      },
+      where: activeAssistantOwner(schoolId, membershipId, now),
       select: { id: true },
     });
     if (!owner) throw new OwnerDenied();

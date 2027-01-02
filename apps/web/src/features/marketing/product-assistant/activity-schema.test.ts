@@ -20,6 +20,9 @@ describe("AI activity recording", () => {
     expect(clientEvent.safeParse(valid).success).toBe(true);
     for (const patch of [
       { kind: "confirm" },
+      { kind: "image" },
+      { kind: "feedback" },
+      { outcome: "helpful" },
       { evidence: "server" },
       { school: "any" },
       { duration: -5 },
@@ -62,8 +65,29 @@ describe("AI activity recording", () => {
       );
       expect(bodies[0].transcript).toBe(consent);
       expect(bodies[1].transcript).toBe(consent);
+      expect(bodies[0].question).toBe(consent ? turn.question : "");
+      expect(bodies[1].answer).toBe(consent ? turn.response.answer.en : "");
       expect(bodies[0].conversation).toBe(bodies[1].conversation);
     });
+  it("starts a separate conversation without consent after reset", () => {
+    const fetch = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const hook = renderHook(({ turns }) => useActivityLog(turns, "visitor", undefined, false), {
+      initialProps: { turns: [] as (typeof turn)[] },
+    });
+    act(() => hook.result.current.setTranscript(true));
+    hook.rerender({ turns: [turn] });
+    hook.rerender({ turns: [] });
+    act(() => hook.result.current.reset());
+    hook.rerender({ turns: [turn] });
+    const events = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+    expect(events).toHaveLength(4);
+    expect(events[2].conversation).not.toEqual(events[0].conversation);
+    expect(events[2].question).toBe("");
+    expect(events[3].answer).toBe("");
+  });
   it("logs one completed answer after generation and never records preview activity", async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetch);

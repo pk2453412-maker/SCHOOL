@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const body = clientEvent.safeParse(await request.json().catch(() => null));
   if (!body.success) return new Response(null, { status: 400 });
   return new Response(null, {
-    status: (await recordClient(h, body.data)) ? 204 : 403,
+    status: await recordClient(h, body.data).catch(() => 503),
     headers: { "Cache-Control": "no-store" },
   });
 }

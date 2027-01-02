@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reportActivity } from "./activity-client";
+import { reportActivity, resetActivityTrace } from "./activity-client";
 import type { ClientEvent } from "./activity-schema";
 type Turn = {
   id: number;
@@ -82,5 +82,10 @@ export function useActivityLog(
       });
     }
   }, [turns, disabled, transcript]);
-  return { transcript, setTranscript, send };
+  function reset() {
+    setTranscript(false);
+    seen.current.clear();
+    if (!disabled) resetActivityTrace();
+  }
+  return { transcript, setTranscript, send, reset };
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AccessDeniedState, Card, CardContent, PageContainer, PageHeader } from "@arclivo/ui";
 import {
   aiOverview,
+  InvalidSchoolFilter,
   OverviewDenied,
   type ActivityRow,
 } from "@/server/platform/ai-overview.service";
@@ -15,12 +16,12 @@ function Event({ event: e }: { event: ActivityRow }) {
       <div className="flex flex-wrap justify-between gap-2 text-sm">
         <strong>
           {e.kind === "confirm"
-            ? "Confirmed action"
+            ? "Action confirmation"
             : e.kind === "review"
               ? "Action review"
               : e.kind === "gemini"
-                ? "Generate reply"
-                : e.kind}
+                ? "Gemini request"
+                : e.kind.charAt(0).toUpperCase() + e.kind.slice(1)}
         </strong>
         <span className={e.outcome === "failed" ? "text-red-600" : "text-muted-foreground"}>
           {e.outcome.replaceAll("_", " ")}
@@ -28,20 +29,18 @@ function Event({ event: e }: { event: ActivityRow }) {
       </div>
       <p className="text-muted-foreground text-xs">
         {time(e.created_at)} · {e.evidence === "server" ? "Server verified" : "Browser reported"} ·{" "}
-        {e.source}
+        {e.source === "none" ? "Chat" : e.source}
         {e.topic ? " · " + e.topic : ""}
         {e.duration ? " · " + (e.duration / 1000).toFixed(2) + "s" : ""}
         {e.role_guide ? " · Role guide " + e.role_guide : ""}
       </p>
       {e.question && (
         <div>
-          <p className="text-xs font-semibold">Question</p>
           <p className="text-sm break-words whitespace-pre-wrap">{e.question}</p>
         </div>
       )}
       {e.answer && (
         <div>
-          <p className="text-xs font-semibold">Answer</p>
           <p className="text-sm break-words whitespace-pre-wrap">{e.answer}</p>
         </div>
       )}
@@ -63,6 +62,18 @@ export default async function AIOverview({
     data = await aiOverview(await searchParams);
   } catch (error) {
     if (error instanceof OverviewDenied) return <AccessDeniedState />;
+    if (error instanceof InvalidSchoolFilter)
+      return (
+        <PageContainer>
+          <PageHeader
+            title="AI Overview"
+            description="Enter a valid school UUID or leave School ID empty."
+          />
+          <Link className="text-primary" href="/admin/support/ai-overview">
+            Clear filters
+          </Link>
+        </PageContainer>
+      );
     return (
       <PageContainer>
         <PageHeader
@@ -160,6 +171,8 @@ export default async function AIOverview({
             name="school"
             defaultValue={f.school}
             placeholder="Optional school UUID"
+            pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            title="Enter a school UUID or leave this field empty"
             className="bg-background mt-1 w-full rounded-lg border p-2"
           />
         </label>

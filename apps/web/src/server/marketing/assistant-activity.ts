@@ -2,7 +2,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getPrismaClient } from "@arclivo/database/client";
+import { withTenantTransaction } from "@arclivo/database/tenant";
 import { getVerifiedRequestSession } from "@/server/authorization-context";
+import { getPlatformProfile } from "@/server/platform/platform-reporting.service";
+import { activeAssistantOwner } from "@/server/school/assistant-owner-role";
 import { visitorClient, visitorFingerprint } from "./visitor-controls";
 import {
   reviewText,
@@ -16,13 +19,35 @@ export async function activityIdentity(
 ) {
   const identity = audience === "visitor" ? null : await getVerifiedRequestSession();
   const session = identity?.authMode === "COOKIE" ? identity.session : null;
-  if (audience === "admin" && !session?.platformMembershipId) return null;
-  if (audience === "owner" && (!session?.schoolId || !session.membershipId)) return null;
+  if (audience !== "visitor" && session?.userStatus !== "ACTIVE") return null;
+  if (audience === "admin") {
+    if (!session?.platformMembershipId || session.schoolId || session.membershipId) return null;
+    const { userId, platformMembershipId, twoFactorVerifiedAt } = session;
+    if (
+      (await getPlatformProfile({ userId, platformMembershipId, twoFactorVerifiedAt })).role !==
+      "Admin"
+    )
+      return null;
+  }
+  if (audience === "owner") {
+    if (!session?.schoolId || !session.membershipId || session.platformMembershipId) return null;
+    const { schoolId, membershipId, userId } = session;
+    const owner = await withTenantTransaction(
+      getPrismaClient(),
+      { schoolId, actorMembershipId: membershipId, actorId: userId },
+      (tx) =>
+        tx.schoolRoleAssignment.findFirst({
+          where: activeAssistantOwner(schoolId, membershipId, new Date()),
+          select: { id: true },
+        }),
+    );
+    if (!owner) return null;
+  }
+  const participant = session
+    ? [session.sessionId, session.schoolId].join("/")
+    : (visitorClient(h) ?? "anonymous");
   return {
-    conversation: visitorFingerprint(
-      "ai-conversation",
-      audience + "/" + (session?.userId ?? visitorClient(h) ?? "anonymous") + "/" + trace,
-    ),
+    conversation: visitorFingerprint("ai-conversation", audience + "/" + participant + "/" + trace),
     school: audience === "owner" ? session!.schoolId : null,
     audience,
   };
@@ -31,21 +56,25 @@ export async function recordActivity(event: Record<string, unknown>) {
   try {
     await getPrismaClient()
       .$executeRaw`SELECT public.assistant_record(${JSON.stringify(event)}::jsonb)`;
+    return true;
   } catch {
     console.warn("AI activity could not be recorded");
+    return false;
   }
 }
 export async function recordClient(h: Headers, event: ClientEvent) {
   const identity = await activityIdentity(h, event.conversation, event.audience);
-  if (!identity) return false;
-  await recordActivity({
+  if (!identity) return 403;
+  const retain =
+    event.transcript && event.source !== "image" && !event.topic.startsWith("verified-");
+  const saved = await recordActivity({
     ...event,
     ...identity,
     evidence: "client",
-    question: event.transcript ? reviewText(event.question) : "",
-    answer: event.transcript ? reviewText(event.answer) : "",
+    question: retain && event.kind === "question" ? reviewText(event.question).slice(0, 300) : "",
+    answer: retain && event.kind === "answer" ? reviewText(event.answer) : "",
   });
-  return true;
+  return saved ? 204 : 503;
 }
 
 // The wrapper observes successful authorized operations and their returned outcome.
